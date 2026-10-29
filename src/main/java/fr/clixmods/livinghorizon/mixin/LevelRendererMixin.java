@@ -270,6 +270,7 @@ import fr.clixmods.livinghorizon.compat.LycaniteMobs;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
+import fr.clixmods.livinghorizon.render.StructureRenderer;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -343,6 +344,7 @@ abstract class LevelRendererMixin {
         GhostRenderer.draw(pose, buffers, camera.position());
         Sink sink = new Sink(buffers);
         AmbientRenderer.submit(pose, camera.position(), sink);
+        StructureRenderer.submit(pose, camera.position(), sink);
         ImpostorRenderer.submit(pose, sink);
         DistancePreview.submit(pose, camera.position(), sink);
         // Lycanites Mobs keeps most of its models for a later stage: drawn while the far depth is in.

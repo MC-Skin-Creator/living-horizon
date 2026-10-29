@@ -133,6 +133,7 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 integer("maxDistantEntities", 0, FarConfig.MAX_MOBS, c.maxDistantEntities,
                         v -> c.maxDistantEntities = v, FarConfig.UNLIMITED_MOBS));
         list.addBig(distance(Shape.AROUND, reach("entityMaxDistance", c.entityMaxDistance, v -> c.entityMaxDistance = v)));
+        list.addBig(bool("distantStructures", c.distantStructures, v -> c.distantStructures = v));
 
         header(Component.translatable(KEY + "birds"));
         list.addSmall(
