@@ -35,10 +35,10 @@ public final class OptionsButtonScenario implements Scenario {
             for (int gui : new int[] {1, 4}) {
                 context.runOnClient(minecraft -> {
                     minecraft.options.guiScale().set(gui);
-                    minecraft.resizeDisplay();
+                    resize(minecraft);
                 });
                 Screen[] options = new Screen[1];
-                context.setScreen(() -> options[0] = new OptionsScreen(new TitleScreen(), Minecraft.getInstance().options));
+                context.setScreen(() -> options[0] = opened());
                 context.waitTicks(3);
                 List<String> first = context.computeOnClient(minecraft -> layout(minecraft.screen));
                 Scene.screenshot(context, this, "gui" + gui + "-opened");
@@ -77,12 +77,30 @@ public final class OptionsButtonScenario implements Scenario {
         } finally {
             context.runOnClient(minecraft -> {
                 minecraft.options.guiScale().set(scale);
-                minecraft.resizeDisplay();
+                resize(minecraft);
             });
             context.setScreen(() -> null);
         }
         problems.forEach(problem -> Scene.log("optionsbutton: " + problem));
         if (!problems.isEmpty()) throw new AssertionError(problems.size() + " problems on the Options screen");
+    }
+
+    /** The Options screen as the title screen opens it. */
+    private static Screen opened() {
+        //? if >=26.1 && <26.3 {
+        /*return new OptionsScreen(new TitleScreen(), Minecraft.getInstance().options, false);
+        *///?} else {
+        return new OptionsScreen(new TitleScreen(), Minecraft.getInstance().options);
+        //?}
+    }
+
+    /** Lays the screen out again at the new GUI scale. */
+    private static void resize(Minecraft minecraft) {
+        //? if >=26.1 {
+        /*minecraft.resizeGui();
+        *///?} else {
+        minecraft.resizeDisplay();
+        //?}
     }
 
     private static List<AbstractWidget> widgets(Screen screen) {
