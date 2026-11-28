@@ -39,7 +39,9 @@ public final class EmfScenario implements Scenario {
             writePack(minecraft.getResourcePackDirectory().resolve(PACK));
             // The game stops drawing a cow at about 35 blocks here: past it the mod draws them.
             minecraft.options.entityDistanceScaling().set(0.5);
-            minecraft.options.fov().set(30);
+            // EMF scales its skipping by the field of view over 70: at 150 blocks and 40 degrees
+            // it plays a cow once in 4 frames, where this test makes sure it plays every one.
+            minecraft.options.fov().set(40);
         });
         Scene.packs(context, List.of("file/" + PACK), true);
         Scene.configure(context, config -> {
@@ -47,7 +49,7 @@ public final class EmfScenario implements Scenario {
             config.impostors = false;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
-            Scene.row(world, new String[]{"cow"}, 5, 90, 6);
+            Scene.row(world, new String[]{"cow"}, 5, 150, 6);
             context.waitTicks(40);
             long before = context.computeOnClient(minecraft -> EmfLink.played());
             context.waitTicks(60);
@@ -77,7 +79,7 @@ public final class EmfScenario implements Scenario {
                           "id": "head",
                           "attach": true,
                           "animations": [
-                            {"head.rx": "sin(age * 0.4) * 0.6"}
+                            {"head.rx": "sin(age * 1.0) * 0.8"}
                           ]
                         }
                       ]
