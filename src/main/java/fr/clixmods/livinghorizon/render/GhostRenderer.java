@@ -9,6 +9,7 @@ import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.ambient.Herd;
 import fr.clixmods.livinghorizon.compat.DrawnGround;
 import fr.clixmods.livinghorizon.compat.EcstaticLink;
+import fr.clixmods.livinghorizon.compat.EmfLink;
 import fr.clixmods.livinghorizon.compat.EntityCulling;
 //? if <1.21.9
 /*import fr.clixmods.livinghorizon.compat.EtfLink;*/
@@ -295,6 +296,7 @@ public final class GhostRenderer {
     public static void beginFrame() {
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
+        EmfLink.beginFrame();
         EXTRACTED.clear();
         TRANSFORMS.clear();
         transforms = 0;
@@ -384,6 +386,7 @@ public final class GhostRenderer {
         sinceLastTick(entity);
         Puppets.skin(entity);
         Puppets.cape(entity);
+        EmfLink.drawn(entity);
         int before = extractLight;
         extractLight = light;
         try {
