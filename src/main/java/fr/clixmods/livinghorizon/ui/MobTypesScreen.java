@@ -18,6 +18,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -43,6 +44,8 @@ public final class MobTypesScreen extends SideOptionsScreen {
 
     /** The tab shown: the entities that are not mobs, or the mobs. Kept while the game runs. */
     private static boolean entities;
+    /** The kinds of mobs the Mobs tab lists, by the game's mob category. Kept while the game runs. */
+    private static Group group = Group.ALL;
     private @Nullable StringWidget titleWidget;
     private @Nullable Button mobsTab, entitiesTab;
 
@@ -120,6 +123,7 @@ public final class MobTypesScreen extends SideOptionsScreen {
     /** Whether a kind is listed under the tab shown, and matches the search. */
     private boolean listed(EntityType<?> type, String needle) {
         if (MobList.creature(type) == entities) return false;
+        if (!entities && !group.holds(type)) return false;
         String id = EntityType.getKey(type).toString();
         return needle.isEmpty() || type.getDescription().getString().toLowerCase(Locale.ROOT).contains(needle)
                 || id.contains(needle);
@@ -128,13 +132,29 @@ public final class MobTypesScreen extends SideOptionsScreen {
     @Override
     protected void addOptions() {
         if (list == null) return;
-        EditBox search = new EditBox(font, 0, 0, 310, 20, Component.translatable(KEY + "search"));
+        EditBox search = new EditBox(font, 0, 0, entities ? 310 : 150, 20, Component.translatable(KEY + "search"));
         search.setHint(Component.translatable(KEY + "search"));
         search.setValue(filter);
         search.setResponder(text -> {
             if (!text.equals(filter)) reopen(text);
         });
-        list.addSmall(search, null);
+        // The mobs of one category only, water mobs above all: All and None then act on those.
+        CycleButton<Group> groups = null;
+        if (!entities) {
+            //? if >=1.21.11 {
+            groups = CycleButton.builder(Group::label, group)
+            //?} else {
+            /*groups = CycleButton.builder(Group::label).withInitialValue(group)
+            *///?}
+                    .withValues(Group.values())
+                    .displayOnlyValue()
+                    .withTooltip(OptionInstance.cachedConstantTooltip(Component.translatable(KEY + "group.tooltip")))
+                    .create(0, 0, 150, 20, Component.translatable(KEY + "group"), (b, chosen) -> {
+                        group = chosen;
+                        reopen(filter);
+                    });
+        }
+        list.addSmall(search, groups);
         setInitialFocus(search);
 
         FarConfig config = FarConfig.get();
@@ -227,6 +247,27 @@ public final class MobTypesScreen extends SideOptionsScreen {
         graphics.disableScissor();
     }
 
+    /** The mobs of one or several of the game's mob categories. */
+    private enum Group {
+        ALL, HOSTILE, FRIENDLY, WATER, OTHER;
+
+        Component label() {
+            return Component.translatable(KEY + "group." + name().toLowerCase(Locale.ROOT));
+        }
+
+        boolean holds(EntityType<?> type) {
+            MobCategory category = type.getCategory();
+            return switch (this) {
+                case ALL -> true;
+                case HOSTILE -> category == MobCategory.MONSTER;
+                case FRIENDLY -> category == MobCategory.CREATURE || category == MobCategory.AMBIENT;
+                case WATER -> category == MobCategory.WATER_CREATURE || category == MobCategory.WATER_AMBIENT
+                        || category == MobCategory.UNDERGROUND_WATER_CREATURE || category == MobCategory.AXOLOTLS;
+                case OTHER -> category == MobCategory.MISC;
+            };
+        }
+    }
+
     /** How one kind of mob is shown far away. */
     private enum Mode {
         HIDDEN, ANIMATED, STILL, SHOWN;
@@ -274,7 +315,7 @@ public final class MobTypesScreen extends SideOptionsScreen {
         row.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(74).build());
     }
 
-    /** Every mob the tab and the search show: hidden, or shown (still ones stay still). */
+    /** Every mob the tab, the category and the search show: hidden, or shown (still ones stay still). */
     private void setAll(boolean on) {
         String needle = filter.toLowerCase(Locale.ROOT).trim();
         for (EntityType<?> type : types) {

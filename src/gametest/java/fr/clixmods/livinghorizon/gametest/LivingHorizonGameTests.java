@@ -89,6 +89,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.StrandedScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UndergroundScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UnloadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VehiclesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.MobCategoriesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.WalkingPicturesScenario;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -134,6 +135,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OverVoidScenario(),
             new MannequinsScenario(),
             new VehiclesScenario(),
+            new MobCategoriesScenario(),
             new ShipsScenario(),
             new GlidersScenario(),
             new OutlinesScenario(),
