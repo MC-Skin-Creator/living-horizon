@@ -140,7 +140,7 @@ public final class MobTypesScreen extends SideOptionsScreen {
         search.setResponder(text -> {
             if (!text.equals(filter)) reopen(text);
         });
-        // The mobs of one category only, water mobs above all: All and None then act on those.
+        // "Filter: All" by default; the mobs of one category only, water mobs above all: All and None then act on those.
         groups = null;
         if (!entities) {
             //? if >=1.21.11 {
@@ -149,7 +149,6 @@ public final class MobTypesScreen extends SideOptionsScreen {
             /*groups = CycleButton.builder(Group::label).withInitialValue(group)
             *///?}
                     .withValues(Group.values())
-                    .displayOnlyValue()
                     .withTooltip(OptionInstance.cachedConstantTooltip(Component.translatable(KEY + "group.tooltip")))
                     .create(0, 0, 150, 20, Component.translatable(KEY + "group"), (b, chosen) -> {
                         group = chosen;
