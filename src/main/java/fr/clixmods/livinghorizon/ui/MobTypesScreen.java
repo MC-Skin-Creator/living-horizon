@@ -106,12 +106,12 @@ public final class MobTypesScreen extends SideOptionsScreen {
         // "Filter: All" by default; the mobs of one category only, water mobs above all.
         groups = null;
         if (!entities) {
+            // Before 1.21.11 the initial value is found among the values given so far: values first.
             //? if >=1.21.11 {
-            groups = CycleButton.builder(Group::label, group)
+            groups = CycleButton.builder(Group::label, group).withValues(Group.values())
             //?} else {
-            /*groups = CycleButton.builder(Group::label).withInitialValue(group)
+            /*groups = CycleButton.builder(Group::label).withValues(Group.values()).withInitialValue(group)
             *///?}
-                    .withValues(Group.values())
                     .withTooltip(OptionInstance.cachedConstantTooltip(Component.translatable(KEY + "group.tooltip")))
                     .create(0, 0, 150, 20, Component.translatable(KEY + "group"), (b, chosen) -> {
                         group = chosen;
@@ -197,10 +197,11 @@ public final class MobTypesScreen extends SideOptionsScreen {
             String tooltip = (alive ? "" : "vehicle.") + (shared ? "shared.tooltip" : "local.tooltip");
             //? if >=1.21.11 {
             CycleButton<Mode> button = CycleButton.builder(Mode::label, Mode.of(id, alive))
-            //?} else {
-            /*CycleButton<Mode> button = CycleButton.builder(Mode::label).withInitialValue(Mode.of(id, alive))
-            *///?}
                     .withValues(alive ? Mode.MOVING : Mode.PLACED)
+            //?} else {
+            /*CycleButton<Mode> button = CycleButton.builder(Mode::label)
+                    .withValues(alive ? Mode.MOVING : Mode.PLACED).withInitialValue(Mode.of(id, alive))
+            *///?}
                     .withTooltip(OptionInstance.cachedConstantTooltip(locked(id)
                             ? Component.translatable(KEY + "locked.tooltip", id, FarConfig.wholeMod(id))
                             : Component.translatable(KEY + tooltip, id)))
@@ -373,6 +374,11 @@ public final class MobTypesScreen extends SideOptionsScreen {
     /** Show All or Hide All: what the game tests click and read. */
     public @Nullable AbstractWidget shortcutButton(boolean show) {
         return show ? showAll : hideAll;
+    }
+
+    /** A kind's switch, or null when it is not listed: what the game tests click. */
+    public @Nullable AbstractWidget switchButton(String id) {
+        return buttons.get(id);
     }
 
     /** The middle of a kind's switch on screen, or null when it is not drawn: what the game tests click. */

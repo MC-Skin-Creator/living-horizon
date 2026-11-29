@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * The list of mobs narrowed to one category (issue #384): with *Water mobs* chosen, only the
- * water mobs are listed, the button under the filter reads *Hide All: Water*, and it hides every
+ * water mobs are listed, a switch on Still goes on to Hidden, the button under the filter reads *Hide All: Water*, and it hides every
  * one of them, while the others keep their switch. The search, the filter and its two buttons stay
  * above the list, which starts below them. Every button holds its text in every language, the
  * shortcuts named after each category.
@@ -27,6 +27,7 @@ public final class MobCategoriesScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
             config.setMobShown("minecraft:cod", true);
+            config.stillMobTypes.add("minecraft:cod");
             config.setMobShown("minecraft:cow", true);
         });
         context.setScreen(() -> new MobTypesScreen(null));
@@ -46,6 +47,15 @@ public final class MobCategoriesScenario implements Scenario {
         if (water.contains("minecraft:cow") || water.contains("minecraft:zombie")) {
             throw new AssertionError("mobcategories: a mob of another category among the water mobs: " + water);
         }
+        // A switch goes on from where it stands: Still, then Hidden (before 1.21.11 it went back to Roaming).
+        click(context, (types, unused) -> {
+            int[] at = types.switchAt("minecraft:cod");
+            return at == null ? null : types.switchButton("minecraft:cod");
+        }, false);
+        String cod = context.computeOnClient(minecraft -> minecraft.screen instanceof MobTypesScreen types
+                ? types.switchText("minecraft:cod") : "");
+        String hidden = context.computeOnClient(minecraft -> net.minecraft.network.chat.Component.translatable(KEY + "mode.hidden").getString());
+        if (!cod.endsWith(hidden)) throw new AssertionError("mobcategories: the cod's switch went from Still to \"" + cod + "\", not Hidden");
         String hideText = context.computeOnClient(minecraft -> minecraft.screen instanceof MobTypesScreen types
                 && types.shortcutButton(false) != null ? types.shortcutButton(false).getMessage().getString() : "");
         String expected = context.computeOnClient(minecraft -> net.minecraft.network.chat.Component.translatable(KEY + "none.group",
