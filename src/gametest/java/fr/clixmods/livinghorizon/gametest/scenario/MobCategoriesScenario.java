@@ -143,7 +143,8 @@ public final class MobCategoriesScenario implements Scenario {
         });
         if (at == null) throw new AssertionError("mobcategories: the button is not on screen");
         context.getInput().setCursorPos(at[0], at[1]);
-        context.getInput().pressMouse(0);
+        // The left button is 0 up to 26.2 and 1 from 26.3.
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         // Off the button, or its tooltip covers the list in the screenshots.
         context.getInput().setCursorPos(4, 4);
         context.waitTicks(2);
