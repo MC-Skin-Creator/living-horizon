@@ -87,7 +87,9 @@ public final class PositionPublisher {
     private static final Map<MinecraftServer, PositionPublisher> PUBLISHERS = new WeakHashMap<>();
 
     static {
-        for (int i = 0; i < MobKinds.TYPES.size(); i++) KINDS.put(MobKinds.TYPES.get(i), i + 1);
+        for (int i = 0; i < MobKinds.TYPES.size(); i++) {
+            if (MobKinds.shared(MobKinds.TYPES.get(i))) KINDS.put(MobKinds.TYPES.get(i), i + 1);
+        }
     }
 
     /** The publisher of a server, made the first time it is asked for. */

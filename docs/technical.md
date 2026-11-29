@@ -589,6 +589,15 @@ has its herds from afar, about where the game will put them.
 - **Where.** Only a dimension of the usual terrain (`NoiseBasedChunkGenerator`, mobs not
   switched off by its settings, no ceiling) with mobs spawning (`doMobSpawning`, from 1.21.11
   where the game reads it there too).
+- **The End.** The End (its own biome source, `TheEndBiomeSource`) gets no first animals: its endermen spawn
+  round the players and despawn once they leave, so a generated chunk keeps none either. Its
+  monsters are guessed instead (`SeedDraws.Source.filled`, `SeedDraws.filled`): three chunks in
+  ten get a group of one to four of a kind its biome lists (endermen), on columns of land, drawn
+  from the seed and the chunk, never the game's draws. Generated chunks are not left out there,
+  only loaded ones. The enderman has a kind number (`MobKinds`) for that alone: a server never
+  remembers nor shares a real one (`MobKinds.shared`). A server sharing its seed names the End's
+  generator too (`minecraft:end`, `SeedDraws.END_BIOMES`), which a client builds again with the
+  game's `TheEndBiomeSource`.
 
 Three ways in, all of them the same draws:
 
@@ -619,7 +628,7 @@ Who works out what this client asks for:
 - **Another server with the mod whose owner shares the seed** (`shareSeed`, off by default): the
   server sends it (a `SEED` message, every five seconds) with, for each dimension whose generator
   is the game's own, its noise settings and biome preset (`SeedDraws.vanillaKeys`: the overworld,
-  large biomes or amplified, with no biome of a mod or a data pack). This client builds that
+  large biomes or amplified, with no biome of a mod or a data pack, and the End). This client builds that
   generator again from the game's own registries (`SeedDraws.vanilla`, `VanillaRegistries`, a
   second or two the first time) and draws on a thread of its own. It knows only the chunks it has
   held itself; a chunk generated elsewhere may show its foreseen animals beside its real ones.

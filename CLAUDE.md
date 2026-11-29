@@ -927,7 +927,8 @@ come back, add it here in the same pull request: this file is what the next sess
   server around players with the mod (`SeedMobs`) and by the client within *Mob Render Distance*,
   through a spyglass and by *Guess Nearby Mobs* (`Foresight`: in a world played here, or from the
   seed a server shares with `shareSeed`), in a dimension of the usual terrain only (a flat world
-  has none, the client game tests' consistent settings included). A chunk is left out once loaded
+  has none, the client game tests' consistent settings included). The End's endermen are guessed at random on
+  its land (`SeedDraws.filled`), generated chunks included, since none stay there (the `endmobs` scenario). A chunk is left out once loaded
   or saved past the step that puts its animals there; one generated with the mod off, explored,
   or pregenerated (Chunky, Distant Horizons' `INTERNAL_SERVER` mode) has its real ones instead,
   which only the scan or the server's memory shows. The client never draws one in a chunk it
