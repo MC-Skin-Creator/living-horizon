@@ -48,6 +48,8 @@ public final class MobTypesScreen extends SideOptionsScreen {
     private static Group group = Group.ALL;
     private @Nullable StringWidget titleWidget;
     private @Nullable Button mobsTab, entitiesTab;
+    /** The category button beside the search field, on the Mobs tab only. */
+    private @Nullable CycleButton<Group> groups;
 
     /** Every mob type, sorted by its name in the current language. */
     private final List<EntityType<?>> types;
@@ -139,7 +141,7 @@ public final class MobTypesScreen extends SideOptionsScreen {
             if (!text.equals(filter)) reopen(text);
         });
         // The mobs of one category only, water mobs above all: All and None then act on those.
-        CycleButton<Group> groups = null;
+        groups = null;
         if (!entities) {
             //? if >=1.21.11 {
             groups = CycleButton.builder(Group::label, group)
@@ -338,6 +340,12 @@ public final class MobTypesScreen extends SideOptionsScreen {
     public String switchText(String id) {
         CycleButton<Mode> button = buttons.get(id);
         return button == null ? "" : button.getMessage().getString();
+    }
+
+    /** The middle of the category button on screen, or null on the Entities tab: what the game tests click. */
+    public int @Nullable [] groupAt() {
+        if (groups == null) return null;
+        return new int[]{groups.getX() + groups.getWidth() / 2, groups.getY() + groups.getHeight() / 2};
     }
 
     /** The middle of a kind's switch on screen, or null when it is not drawn: what the game tests click. */

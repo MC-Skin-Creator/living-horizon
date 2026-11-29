@@ -10,7 +10,8 @@ import java.util.Set;
 
 /**
  * The list of mobs narrowed to one category (issue #384): with *Water mobs* chosen, only the
- * water mobs are listed, and *None* hides every one of them, while the others keep their switch.
+ * water mobs are listed, and *None* hides every one of them, while the others keep their switch;
+ * the list is shown in French too.
  */
 public final class MobCategoriesScenario implements Scenario {
     private static final String KEY = "livinghorizon.options.mobTypes.";
@@ -33,10 +34,7 @@ public final class MobCategoriesScenario implements Scenario {
             throw new AssertionError("mobcategories: every mob is not listed at first: " + all);
         }
         // All, Hostile, Friendly, then Water.
-        for (String group : new String[]{"all", "hostile", "friendly"}) {
-            context.clickScreenButton(KEY + "group." + group);
-            context.waitTicks(2);
-        }
+        for (int i = 0; i < 3; i++) nextGroup(context);
         Set<String> water = listed(context);
         Scene.log("mobcategories water=" + water);
         Scene.screenshot(context, this, "water");
@@ -56,13 +54,47 @@ public final class MobCategoriesScenario implements Scenario {
             return out.toString();
         });
         Scene.screenshot(context, this, "water-none");
+        // The same list in French, where the labels are longest.
+        context.setScreen(() -> null);
+        setLanguage(context, "fr_fr");
+        context.setScreen(() -> new MobTypesScreen(null));
+        context.waitTicks(3);
+        Scene.screenshot(context, this, "water-fr");
+        context.setScreen(() -> null);
+        setLanguage(context, "en_us");
+        context.setScreen(() -> new MobTypesScreen(null));
+        context.waitTicks(2);
         // Back to every mob for the scenarios after this one.
-        for (String group : new String[]{"water", "other"}) {
-            context.clickScreenButton(KEY + "group." + group);
-            context.waitTicks(2);
-        }
+        nextGroup(context);
+        nextGroup(context);
         context.setScreen(() -> null);
         if (!wrong.isEmpty()) throw new AssertionError("mobcategories:" + wrong);
+    }
+
+    /** Clicks the category button, inside the list where the screen's own search for buttons does not look. */
+    private static void nextGroup(ClientGameTestContext context) {
+        double[] at = context.computeOnClient(minecraft -> {
+            int[] middle = minecraft.screen instanceof MobTypesScreen types ? types.groupAt() : null;
+            double scale = minecraft.getWindow().getGuiScale();
+            return middle == null ? null : new double[]{middle[0] * scale, middle[1] * scale};
+        });
+        if (at == null) throw new AssertionError("mobcategories: the category button is not on screen");
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.getInput().pressMouse(0);
+        // Off the button, or its tooltip covers the list in the screenshots.
+        context.getInput().setCursorPos(4, 4);
+        context.waitTicks(2);
+    }
+
+    /** Switches the game's language and waits for it to be read. */
+    private static void setLanguage(ClientGameTestContext context, String code) {
+        context.runOnClient(minecraft -> {
+            minecraft.getLanguageManager().setSelected(code);
+            minecraft.options.languageCode = code;
+            minecraft.reloadResourcePacks();
+        });
+        context.waitFor(minecraft -> minecraft.getOverlay() == null);
+        context.waitTicks(5);
     }
 
     private static Set<String> listed(ClientGameTestContext context) {
