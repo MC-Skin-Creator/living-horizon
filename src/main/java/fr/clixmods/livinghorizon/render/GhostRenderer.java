@@ -614,7 +614,7 @@ public final class GhostRenderer {
         if (config.enabled) rest(frame, minecraft, dispatcher, eye, partialTick, config);
         mobs(frame, minecraft, dispatcher, eye, partialTick, config);
         unseen(frame, minecraft, dispatcher, eye, partialTick, config);
-        if (config.debugAllPictured) forced(minecraft, eye, partialTick, config);
+        forced(minecraft, eye, partialTick, config);
         if (config.easterEggs) eggs(frame, minecraft, dispatcher, eye, partialTick, config);
         if (config.skyBirds && debug) AmbientRenderer.markBirds();
         if (config.skyBirds) {
@@ -1484,21 +1484,35 @@ public final class GhostRenderer {
     }
 
     /**
-     * With Always Simplify (a debug switch, {@code debugAllPictured}): whether the game should
-     * leave a mob it would draw itself to the mod, which draws its picture ({@link #forced}). Only a
-     * mob whose picture is baked, asked for otherwise: until then the game draws it.
+     * Whether the game should leave a mob it would draw itself to the mod, which draws its picture
+     * ({@link #forced}): past *Simplification Distance* or under *Simplification Size*, as the copies
+     * past the game's distance are, or always with Always Simplify (a debug switch,
+     * {@code debugAllPictured}). Only a mob whose picture is baked, asked for otherwise: until then
+     * the game draws it.
      */
     public static boolean forcedPicture(Entity entity) {
         FarConfig config = FarConfig.get();
-        if (!config.debugAllPictured || !config.impostors || !ImpostorAtlas.usable() || !(entity instanceof LivingEntity living)
-                || entity instanceof Player || entity.isPassenger() || entity.isVehicle() || living.isFallFlying()
-                || unpictured(entity) || entity.isInvisible()) {
+        if (!config.enabled || !ImpostorAtlas.usable() || !(entity instanceof LivingEntity living)
+                || entity instanceof Player || !(creature(entity) ? config.impostors : config.impostorEntities)
+                || entity.isPassenger() || entity.isVehicle() || living.isFallFlying()
+                || unpictured(entity) || entity.isInvisible() || pixelsPerRadian <= 0) {
             return false;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || entity.level() != minecraft.level || !drawable(minecraft.getEntityRenderDispatcher(), entity)) {
-            return false;
+        if (minecraft.level == null || entity.level() != minecraft.level) return false;
+        if (!config.debugAllPictured) {
+            // The thresholds the copies past the game's distance go by, from the camera.
+            Vec3 eye = minecraft.gameRenderer.getMainCamera().position();
+            double dx = entity.getX() - eye.x, dy = entity.getY() - eye.y, dz = entity.getZ() - eye.z;
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
+            double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
+            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), config.impostorDistance,
+                    config.impostorPixels)) {
+                return false;
+            }
         }
+        if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
         if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
             key = seenFrom(key, entity, minecraft.gameRenderer.getMainCamera().position(), 1f, 0, ImpostorAtlas.middle(entity), 0);
@@ -1508,7 +1522,7 @@ public final class GhostRenderer {
         return false;
     }
 
-    /** The mobs the game left to the mod with Always Simplify ({@link #forcedPicture}), as pictures. */
+    /** The mobs the game left to the mod ({@link #forcedPicture}), as pictures. */
     private static void forced(Minecraft minecraft, Vec3 eye, float partialTick, FarConfig config) {
         if (minecraft.level == null) return;
         for (Entity entity : minecraft.level.entitiesForRendering()) {

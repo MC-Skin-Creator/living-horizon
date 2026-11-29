@@ -48,12 +48,21 @@ public final class OctahedralScenario implements Scenario {
             Scene.screenshotAtlas(context, this);
 
             // Back to classic, then octahedral again: both kinds are kept, nothing is baked anew.
+            // A figure whose look changed meanwhile (a horse grazing) gets a sheet of its own: only the
+            // sheets already baked are counted.
+            java.util.Set<ImpostorKey> baked = context.computeOnClient(minecraft -> {
+                java.util.Set<ImpostorKey> keys = new java.util.HashSet<>();
+                ImpostorAtlas.baked().forEach(row -> keys.add(row.key()));
+                return keys;
+            });
             int before = context.computeOnClient(minecraft -> ImpostorAtlas.bakes());
             bake(context, false);
             bake(context, true);
             int after = context.computeOnClient(minecraft -> ImpostorAtlas.bakes());
-            Scene.log("octahedral toggled twice: " + (after - before) + " bakes");
-            if (after != before) throw new AssertionError("Switching Octahedral Mode baked " + (after - before) + " pictures again");
+            long kept = context.computeOnClient(minecraft ->
+                    ImpostorAtlas.baked().stream().filter(row -> baked.contains(row.key())).count());
+            Scene.log("octahedral toggled twice: " + kept + " of " + baked.size() + " sheets kept, " + (after - before) + " bakes");
+            if (kept != baked.size()) throw new AssertionError("Switching Octahedral Mode lost " + (baked.size() - kept) + " sheets");
 
             // On a block of glass 40 blocks up: the rows are seen from 25 to 40 degrees above.
             Scene.command(world, "execute as @p at @s run setblock ~ ~39 ~ glass");
@@ -64,6 +73,31 @@ public final class OctahedralScenario implements Scenario {
             Scene.screenshot(context, this, "above-classic");
             Scene.configure(context, config -> config.impostors = false);
             Scene.screenshot(context, this, "above-models");
+
+            // The game drawing the rows itself (Entity Distance at its most): past Simplification
+            // Distance they are pictures all the same.
+            context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(5.0));
+            Scene.configure(context, config -> {
+                config.impostors = true;
+                config.impostorOctahedral = true;
+                config.impostorDistance = 32;
+            });
+            context.waitTicks(150);
+            int pictured = context.computeOnClient(minecraft -> {
+                int count = 0;
+                for (Entity entity : minecraft.level.entitiesForRendering()) {
+                    if (entity instanceof LivingEntity && entity != minecraft.player
+                            && fr.clixmods.livinghorizon.render.GhostRenderer.forcedPicture(entity)) {
+                        count++;
+                    }
+                }
+                Scene.log("octahedral game's own mobs pictured: " + count + ", drawn=" + PolygonStats.impostors()
+                        + " models=" + PolygonStats.models());
+                return count;
+            });
+            Scene.screenshot(context, this, "game-mobs");
+            if (pictured < 40) throw new AssertionError("Only " + pictured + " of the game's own mobs past the distance are pictures");
+            context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(1.0));
         }
     }
 

@@ -1005,10 +1005,14 @@ normal map), with `OverrideBake`; every other version keeps the classic sheets. 
 outlines (debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it
 sees the horizon's frames).
 
-*Always Simplify* (`debugAllPictured`, *Debug Options...*) draws every mob as its picture whatever
-its distance and size, through a spyglass too, the game's own nearby ones included: the game leaves
-a mob whose sheet is baked to the mod (`GhostRenderer.forcedPicture`, from
-`EntityRenderDispatcherMixin`), which draws it (`GhostRenderer.forced`).
+The mobs the game draws itself are pictures past the same thresholds as the copies (*Simplification
+Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
+(`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it
+(`GhostRenderer.forced`); until it is baked the game draws it. *Always Simplify* (`debugAllPictured`,
+*Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
+Octahedral Mode on, with a *Simplification Distance* of 24 (Potato), 32, 40 (the default), 52 and 64
+blocks (Ultra); settings version 16 moves settings that were on a preset to its new values
+(`QualityPreset.matchesFormer`).
 
 Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
 Size* raised): it was a model past twice its picture's pixels, which made those settings look

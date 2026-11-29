@@ -54,7 +54,7 @@ public final class FarConfig {
     @SerializedName(value = "depthOcclusion", alternate = "voxyOcclusion")
     public boolean depthOcclusion = true;
 
-    private static final int CURRENT = 15;
+    private static final int CURRENT = 16;
 
     /** The game's own namespace, the one an id without a colon belongs to. */
     private static final String GAME = "minecraft";
@@ -375,8 +375,11 @@ public final class FarConfig {
         return impostors || impostorEntities || impostorPlayers;
     }
 
-    /** Blocks: past this distance an impostor stands in for the model. 0 goes by the size alone. */
-    public int impostorDistance = 128;
+    /**
+     * Blocks: past this distance an impostor stands in for the model, of a mob the game draws
+     * itself too. 0 goes by the size alone. 40: the octahedral pictures are close to the models.
+     */
+    public int impostorDistance = 40;
 
     /**
      * Pixels: a figure shorter than this on screen is an impostor too, even closer than
@@ -423,9 +426,10 @@ public final class FarConfig {
      * Octahedral impostors: each mob or entity is baked from 25 directions round and above it,
      * with a normal map for each, and the graphics card blends the three nearest to the camera
      * and lights them as the game lights a model (see {@code OctahedralImpostors}). Off: the
-     * classic eight pictures round it. Only on 1.21.11 and 26.3, and never under a shader pack.
+     * classic eight pictures round it. Only on 1.21.11 and 26.3; under a shader pack the CPU
+     * picks the nearest frame. On by default, and turned on by every preset.
      */
-    public boolean impostorOctahedral = false;
+    public boolean impostorOctahedral = true;
 
     /**
      * Frames along a side of an octahedral sheet ({@link #impostorOctahedral}): 8 takes 64 frames
@@ -808,7 +812,20 @@ public final class FarConfig {
             // Animated pictures came with a distance of their own, which the presets set: settings on
             // a preset stay on it.
             for (QualityPreset preset : QualityPreset.values()) {
-                if (preset.matchesScale(config)) config.impostorAnimationDistance = preset.animationDistance();
+                if (preset.matchesFormer(config)) config.impostorAnimationDistance = preset.animationDistance();
+            }
+        }
+        if (config.version < 16) {
+            // The presets turned Octahedral Mode on, with a shorter Simplification Distance: settings on
+            // a preset move to it. A custom setup keeps its distance and the mode off, as it was.
+            // Already on one of the new presets: the defaults, written before the file had them.
+            if (QualityPreset.of(config) == null) {
+                QualityPreset on = null;
+                for (QualityPreset preset : QualityPreset.values()) {
+                    if (preset.matchesFormer(config) && config.impostorAnimationDistance == preset.animationDistance()) on = preset;
+                }
+                if (on != null) on.apply(config);
+                else config.impostorOctahedral = false;
             }
         }
         // Written by hand out of range: the nearest end.
