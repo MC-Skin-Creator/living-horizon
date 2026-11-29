@@ -303,17 +303,20 @@ public final class MobTypesScreen extends SideOptionsScreen {
         //? if >=1.20.2 {
         LinearLayout row = layout.addToFooter(LinearLayout.horizontal().spacing(8));
         //?} else {
-        /*// Before 1.20.2 the row spreads its buttons over its own width: four of 74 and three gaps of 8.
-        LinearLayout row = layout.addToFooter(new LinearLayout(4 * 74 + 3 * 8, 20, LinearLayout.Orientation.HORIZONTAL));
+        /*// Before 1.20.2 the row spreads its buttons over its own width: two of 86, one of 78, one of 70 and three gaps of 8.
+        LinearLayout row = layout.addToFooter(new LinearLayout(2 * 86 + 78 + 70 + 3 * 8, 20, LinearLayout.Orientation.HORIZONTAL));
         *///?}
-        row.addChild(Button.builder(Component.translatable(KEY + "all"), b -> setAll(true)).width(74).build());
-        row.addChild(Button.builder(Component.translatable(KEY + "none"), b -> setAll(false)).width(74).build());
+        // The shortcuts for the list as filtered: Hide All with Filter: Water hides every water mob.
+        row.addChild(Button.builder(Component.translatable(KEY + "all"), b -> setAll(true))
+                .tooltip(Tooltip.create(Component.translatable(KEY + "all.tooltip"))).width(86).build());
+        row.addChild(Button.builder(Component.translatable(KEY + "none"), b -> setAll(false))
+                .tooltip(Tooltip.create(Component.translatable(KEY + "none.tooltip"))).width(86).build());
         row.addChild(Button.builder(Component.translatable(KEY + "defaults"), b -> {
             FarConfig.get().resetMobs(MobList.all());
             refreshButtons();
             changed();
-        }).width(74).build());
-        row.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(74).build());
+        }).width(78).build());
+        row.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(70).build());
     }
 
     /** Every mob the tab, the category and the search show: hidden, or shown (still ones stay still). */

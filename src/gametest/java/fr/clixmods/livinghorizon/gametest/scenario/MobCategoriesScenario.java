@@ -11,7 +11,7 @@ import java.util.Set;
 /**
  * The list of mobs narrowed to one category (issue #384): with *Water mobs* chosen, only the
  * water mobs are listed, and *None* hides every one of them, while the others keep their switch;
- * the list is shown in French too.
+ * the filter and the buttons under the list hold their text in every language.
  */
 public final class MobCategoriesScenario implements Scenario {
     private static final String KEY = "livinghorizon.options.mobTypes.";
@@ -54,14 +54,29 @@ public final class MobCategoriesScenario implements Scenario {
             return out.toString();
         });
         Scene.screenshot(context, this, "water-none");
-        // The same list in French, where the labels are longest.
-        context.setScreen(() -> null);
-        setLanguage(context, "fr_fr");
-        context.setScreen(() -> new MobTypesScreen(null));
-        context.waitTicks(3);
-        Scene.screenshot(context, this, "water-fr");
+        // In every language: the filter and the buttons under the list hold their text. French shown.
+        StringBuilder tooWide = new StringBuilder();
+        for (String code : context.computeOnClient(MobCategoriesScenario::languages)) {
+            context.setScreen(() -> null);
+            setLanguage(context, code);
+            context.setScreen(() -> new MobTypesScreen(null));
+            context.waitTicks(3);
+            String wide = context.computeOnClient(minecraft -> {
+                StringBuilder out = new StringBuilder();
+                for (var child : minecraft.screen.children()) {
+                    if (!(child instanceof net.minecraft.client.gui.components.Button button)) continue;
+                    int width = minecraft.font.width(button.getMessage());
+                    if (width > button.getWidth() - 4) out.append(' ').append(code).append(": \"")
+                            .append(button.getMessage().getString()).append("\" is ").append(width).append(" px;");
+                }
+                return out.toString();
+            });
+            tooWide.append(wide);
+            if (code.equals("fr_fr")) Scene.screenshot(context, this, "water-fr");
+        }
         context.setScreen(() -> null);
         setLanguage(context, "en_us");
+        if (!tooWide.isEmpty()) throw new AssertionError("mobcategories: too wide:" + tooWide);
         context.setScreen(() -> new MobTypesScreen(null));
         context.waitTicks(2);
         // Back to every mob for the scenarios after this one.
@@ -95,6 +110,15 @@ public final class MobCategoriesScenario implements Scenario {
         });
         context.waitFor(minecraft -> minecraft.getOverlay() == null);
         context.waitTicks(5);
+    }
+
+    /** The languages the mod has a file for. */
+    private static java.util.List<String> languages(net.minecraft.client.Minecraft minecraft) {
+        return minecraft.getResourceManager()
+                .listResources("lang", id -> id.getNamespace().equals("livinghorizon") && id.getPath().endsWith(".json"))
+                .keySet().stream()
+                .map(id -> id.getPath().substring("lang/".length(), id.getPath().length() - ".json".length()))
+                .sorted().toList();
     }
 
     private static Set<String> listed(ClientGameTestContext context) {
