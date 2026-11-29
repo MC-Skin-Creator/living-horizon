@@ -57,15 +57,14 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
     }
 
     /**
-     * Reads the mobs of the chunks around from the world itself: only in single player,
-     * where the world is in this game. Back to the game, where the chat says what it found.
+     * Reads the mobs of the chunks around from the world itself: only in single player, where the
+     * world is in this game. Opens its map, which starts it, shows it going and stops it.
      */
     private Button scanButton() {
         boolean available = MobScan.available(minecraft);
         Button button = Button.builder(Component.translatable(KEY + "scanMobs"), b -> {
                     FarConfig.save();
-                    minecraft.setScreen(null);
-                    MobScan.start(minecraft, FarConfig.get().scanRadius);
+                    minecraft.setScreen(new ProgressMapScreen(this, ProgressMapScreen.Kind.SCAN));
                 })
                 .tooltip(Tooltip.create(Component.translatable(
                         KEY + (available ? "scanMobs.tooltip" : "scanMobs.unavailable"))))
@@ -74,13 +73,15 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
         return button;
     }
 
-    /** <i>Guess Nearby Mobs</i>: in a world played here, or on a server that shares its seed. */
+    /**
+     * <i>Guess Nearby Mobs</i>: in a world played here, or on a server that shares its seed. Opens
+     * its map: the chunks guessed already round the player, the button that starts it, and its progress.
+     */
     private Button foreseeButton() {
         boolean available = FarPlayerTracker.get().mobs().foresight().available(minecraft);
         Button button = Button.builder(Component.translatable(KEY + "foreseeMobs"), b -> {
                     FarConfig.save();
-                    minecraft.setScreen(null);
-                    FarPlayerTracker.get().mobs().foresight().start(minecraft, FarConfig.get().foreseeRadius);
+                    minecraft.setScreen(new ProgressMapScreen(this, ProgressMapScreen.Kind.GUESS));
                 })
                 .tooltip(Tooltip.create(Component.translatable(
                         KEY + (available ? "foreseeMobs.tooltip" : "foreseeMobs.unavailable"))))

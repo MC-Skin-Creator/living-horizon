@@ -66,8 +66,13 @@ public final class Foresight {
     public static final int MAX_RADIUS = 1024;
     /** Ticks between two automatic requests, two through the spyglass, two saves. */
     private static final int AUTO_EVERY = 5, SCOPE_EVERY = 4, SAVE_EVERY = 6000;
-    /** Chunks in an automatic request; through the spyglass; in one part of a scan. */
-    private static final int BATCH = 1024, SCOPE_BATCH = 256, SCAN_BATCH = 65536;
+    /**
+     * Chunks in an automatic request; through the spyglass; in one part of a scan, small enough
+     * that a scan stops within a second or two and its map fills as it goes.
+     */
+    private static final int BATCH = 1024, SCOPE_BATCH = 256, SCAN_BATCH = 4096;
+    /** A scan this large says in the chat each quarter of the way. */
+    private static final int TOLD_FROM = 65536;
     /** What the player sees by itself, asked for first: this far either side of where they look. */
     private static final double VIEW_COS = Math.cos(Math.toRadians(75));
     /** How far the spyglass looks, in chunks, and how wide: about what it shows. */
@@ -125,14 +130,27 @@ public final class Foresight {
         }
     }
 
-    /** A scan by hand under way. */
+    /** A scan by hand: under way, or the last one, until the world or dimension changes. */
     private static final class Scan {
-        final int radius;
+        final int radius, centerX, centerZ;
         int chunks, done, mobs, told;
+        volatile boolean stopping;
+        boolean stopped, finished;
 
-        Scan(int radius) {
+        Scan(int radius, int centerX, int centerZ) {
             this.radius = radius;
+            this.centerX = centerX;
+            this.centerZ = centerZ;
         }
+    }
+
+    /**
+     * Where a scan by hand stands, for its map ({@code ui/ProgressMapScreen}): its middle and
+     * radius in chunks, the chunks within it and those done (asked for before included), the mobs
+     * found, and whether it runs, was stopped or is done.
+     */
+    public record ScanView(int centerX, int centerZ, int radius, int chunks, int done, int mobs,
+                           boolean running, boolean stopped) {
     }
 
     /** What a file held: the chunks asked for, those with mobs, and the seed their ids come from. */
@@ -153,7 +171,7 @@ public final class Foresight {
     private int generation;
     private int clock;
     private @Nullable CompletableFuture<?> asking, scoping;
-    private @Nullable Scan scan;
+    private @Nullable Scan scan, lastScan;
     private @Nullable Scope scope;
     private @Nullable String sharedKey;
     private SeedDraws.@Nullable Source shared;
@@ -201,7 +219,10 @@ public final class Foresight {
         int asked = generation;
         return seer.foresee(chunks, null, urgent).whenComplete((found, error) -> minecraft.execute(() -> {
             if (error != null) LivingHorizonClient.LOGGER.debug("Could not foresee the mobs of the chunks around", error);
-            if (found != null && asked == generation) take(found);
+            if (asked != generation) return;
+            if (found != null) take(found);
+            // Asked again later: a chunk marked and never worked out would stay empty for good.
+            else for (long chunk : chunks) worked.unmark(chunk);
         }));
     }
 
@@ -215,7 +236,7 @@ public final class Foresight {
         generation++;
         version++;
         asking = scoping = null;
-        scan = null;
+        scan = lastScan = null;
         scope = null;
         seed = null;
         dirty = false;
@@ -437,8 +458,9 @@ public final class Foresight {
     // --- By hand ---------------------------------------------------------------------------
 
     /**
-     * Foresees every chunk within {@code radius} chunks, saying so in the chat: the settings
-     * button and {@code /livinghorizon foresee}. One at a time.
+     * Foresees every chunk within {@code radius} chunks not asked for yet, the nearest first,
+     * saying so in the chat: the button of its map ({@code ui/ProgressMapScreen}) and
+     * {@code /livinghorizon foresee}. One at a time; {@link #stop} ends it within a part.
      */
     public void start(Minecraft minecraft, int radius) {
         ClientLevel level = minecraft.level;
@@ -454,50 +476,86 @@ public final class Foresight {
             return;
         }
         int r = Mth.clamp(radius, MIN_RADIUS, MAX_RADIUS);
-        Scan running = new Scan(r);
+        int cx = Mth.floor(self.getX()) >> 4, cz = Mth.floor(self.getZ()) >> 4;
+        Scan running = new Scan(r, cx, cz);
+        running.chunks = chunksWithin(r);
+        running.done = worked.count(cx, cz, r);
         scan = running;
         int asked = generation;
-        double x = self.getX(), z = self.getZ();
         tell(minecraft, Component.translatable("livinghorizon.foresee.started", r));
-        int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
+        // What was asked for already is left out: a copy, read off the game's thread.
+        Worked before = worked.copy();
         CompletableFuture.runAsync(() -> {
-            // Listed here, all of them: those asked for already are asked again, in case.
-            long[] all = rings(cx, cz, r, Integer.MAX_VALUE, (any, other) -> true);
-            running.chunks = all.length;
-            for (int from = 0; from < all.length; from += SCAN_BATCH) {
-                if (asked != generation) return;
-                long[] part = java.util.Arrays.copyOfRange(all, from, Math.min(all.length, from + SCAN_BATCH));
-                int before = from;
-                Long2ObjectMap<List<PositionsMessage.Mob>> found = seer.foresee(part,
-                        done -> minecraft.execute(() -> progress(minecraft, running, before + done)), false).join();
+            long[] left = rings(cx, cz, r, Integer.MAX_VALUE, (x, z) -> !before.contains(SeedDraws.chunk(x, z)));
+            for (int from = 0; from < left.length; from += SCAN_BATCH) {
+                if (asked != generation || running.stopping) return;
+                long[] part = java.util.Arrays.copyOfRange(left, from, Math.min(left.length, from + SCAN_BATCH));
+                Long2ObjectMap<List<PositionsMessage.Mob>> found = seer.foresee(part, null, false).join();
                 int mobs = 0;
                 for (List<PositionsMessage.Mob> list : found.values()) mobs += list.size();
-                int counted = mobs, reached = before + part.length;
+                int counted = mobs;
                 minecraft.execute(() -> {
                     if (asked != generation) return;
                     for (long chunk : part) worked.mark(chunk);
                     take(found);
                     running.mobs += counted;
-                    progress(minecraft, running, reached);
+                    running.done += part.length;
+                    progress(minecraft, running);
                 });
             }
         }, THREAD).whenComplete((done, error) -> minecraft.execute(() -> {
             if (scan == running) scan = null;
             if (asked != generation) return;
+            running.finished = true;
+            running.stopped = running.stopping;
+            lastScan = running;
             if (error != null) {
                 LivingHorizonClient.LOGGER.warn("Living Horizon: could not foresee the mobs of the chunks around", error);
                 tell(minecraft, Component.translatable("livinghorizon.foresee.failed"));
                 return;
             }
             save();
-            tell(minecraft, Component.translatable("livinghorizon.foresee.done", running.mobs, running.radius));
+            tell(minecraft, running.stopped
+                    ? Component.translatable("livinghorizon.foresee.stopped", running.mobs)
+                    : Component.translatable("livinghorizon.foresee.done", running.mobs, running.radius));
         }));
     }
 
+    /** Stops the scan by hand under way, once the part it works on is done. */
+    public void stop() {
+        Scan running = scan;
+        if (running != null) running.stopping = true;
+    }
+
+    /** The scan by hand under way, or else the last one in this world and dimension; null before any. */
+    public @Nullable ScanView scanView() {
+        Scan shown = scan != null ? scan : lastScan;
+        if (shown == null) return null;
+        return new ScanView(shown.centerX, shown.centerZ, shown.radius, shown.chunks, Math.min(shown.done, shown.chunks),
+                shown.mobs, !shown.finished, shown.stopped || shown.stopping && !shown.finished);
+    }
+
+    /** Whether a chunk was asked for already (or held by this client): its guessed mobs, if any, are known. */
+    public boolean guessed(int cx, int cz) {
+        return worked.contains(SeedDraws.chunk(cx, cz));
+    }
+
+    /** How many of the chunks within {@code radius} chunks of a chunk were asked for already. */
+    public int guessedWithin(int cx, int cz, int radius) {
+        return worked.count(cx, cz, radius);
+    }
+
+    /** How many chunks are within {@code radius} chunks of one: its middle to theirs, as the scan goes round. */
+    public static int chunksWithin(int radius) {
+        long r2 = (long) radius * radius;
+        int count = 0;
+        for (int dx = -radius; dx <= radius; dx++) count += 2 * (int) Math.floor(Math.sqrt(r2 - (long) dx * dx)) + 1;
+        return count;
+    }
+
     /** Every quarter of the way, in the chat. */
-    private void progress(Minecraft minecraft, Scan running, int done) {
-        running.done = Math.max(running.done, done);
-        if (running.chunks < SCAN_BATCH) return;
+    private void progress(Minecraft minecraft, Scan running) {
+        if (running.chunks < TOLD_FROM) return;
         int quarter = running.done * 4 / Math.max(1, running.chunks);
         if (quarter <= running.told || quarter >= 4) return;
         running.told = quarter;
@@ -663,6 +721,44 @@ public final class Foresight {
             long[] bits = regions.computeIfAbsent(SeedDraws.chunk(cx >> 5, cz >> 5), key -> new long[16]);
             int i = (cx & 31) + (cz & 31) * 32;
             bits[i >> 6] |= 1L << (i & 63);
+        }
+
+        void unmark(long chunk) {
+            int cx = SeedDraws.chunkX(chunk), cz = SeedDraws.chunkZ(chunk);
+            long[] bits = regions.get(SeedDraws.chunk(cx >> 5, cz >> 5));
+            if (bits == null) return;
+            int i = (cx & 31) + (cz & 31) * 32;
+            bits[i >> 6] &= ~(1L << (i & 63));
+        }
+
+        /**
+         * How many chunks within {@code radius} chunks of one are marked: a block of 32 by 32 wholly
+         * inside counted from its bits at once, the others chunk by chunk. Quick enough to ask once a
+         * second for a thousand chunks round.
+         */
+        int count(int cx, int cz, int radius) {
+            long r2 = (long) radius * radius;
+            int count = 0;
+            for (int rx = (cx - radius) >> 5; rx <= (cx + radius) >> 5; rx++) {
+                for (int rz = (cz - radius) >> 5; rz <= (cz + radius) >> 5; rz++) {
+                    long[] bits = regions.get(SeedDraws.chunk(rx, rz));
+                    if (bits == null) continue;
+                    int x0 = rx << 5, z0 = rz << 5;
+                    // Its farthest corner within the radius: every chunk of it is.
+                    long fx = Math.max(Math.abs(x0 - cx), Math.abs(x0 + 31 - cx));
+                    long fz = Math.max(Math.abs(z0 - cz), Math.abs(z0 + 31 - cz));
+                    if (fx * fx + fz * fz <= r2) {
+                        for (long word : bits) count += Long.bitCount(word);
+                        continue;
+                    }
+                    for (int i = 0; i < 1024; i++) {
+                        if ((bits[i >> 6] & 1L << (i & 63)) == 0) continue;
+                        long dx = x0 + (i & 31) - cx, dz = z0 + (i >> 5) - cz;
+                        if (dx * dx + dz * dz <= r2) count++;
+                    }
+                }
+            }
+            return count;
         }
 
         boolean contains(long chunk) {
@@ -850,6 +946,7 @@ public final class Foresight {
         worked = new Worked();
         generation++;
         asking = scoping = null;
+        scan = lastScan = null;
         loading = null;
         dirty = false;
         coneKey = Long.MIN_VALUE;
