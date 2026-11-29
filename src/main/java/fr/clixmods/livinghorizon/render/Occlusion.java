@@ -95,6 +95,53 @@ public final class Occlusion {
         return HIDDEN.getOrDefault(key, false);
     }
 
+    /** Mobs asked about under their feet, and those the GPU saw terrain under, since the game started: for the game tests. */
+    public static long groundAsked, groundSeen;
+    /** For the game tests only: look under the feet even where the terrain is known already (the game's own chunks). */
+    public static boolean lookWhereKnown;
+
+    /** A key for a box on the line of sight under a mob's feet, nearer ({@code far} false) or farther. */
+    private record Underfoot(Object key, boolean far) {
+    }
+
+    /**
+     * Whether the GPU sees terrain right under a mob's feet, for {@link FarConfig#onlyOverTerrain}.
+     * Two small boxes along the line of sight through the feet: one a little nearer and just above
+     * them, one a little farther and just under them. The surface lies between them when the farther
+     * is hidden and the nearer shows: terrain drawn right there (the game's, the far terrain's merged
+     * in). Both hidden is something nearer in the way, both shown the sky or the void: neither says
+     * terrain, and the far world is asked, as before. Seen almost edge on, a point a little under the
+     * ground is hidden by ground far in front of it: the nearer box is kept above the ground for that. False too while not answered,
+     * or where the GPU does not answer in one draw (two more queries a mob would cost frames).
+     *
+     * @param x the feet, relative to the camera, with {@code y} and {@code z}
+     */
+    public static boolean groundSeen(Object key, double x, double y, double z) {
+        // The boxes are drawn only for Skip Hidden Mobs: without it, the far world is asked as before.
+        if (!FarConfig.get().hideOccludedMobs || !byDepth() || !(FarDepth.gpuPath() || OcclusionQueries.oneDraw())) {
+            return false;
+        }
+        // Without a far-terrain mod nothing is drawn past the game's chunks, which answer already.
+        if (!lookWhereKnown && !LodWorld.present()) return false;
+        FarDepth.needed();
+        double distance = Math.sqrt(x * x + y * y + z * z);
+        if (distance < 1) return false;
+        // How far either side of the feet: a few blocks, more far off, where the far terrain is coarse.
+        double step = Math.max(2.0, distance * 0.02), size = Math.max(0.25, distance * 0.002);
+        double ux = x / distance, uy = y / distance, uz = z / distance;
+        FarDepth.around(x, y, z, step + 2 * size + 1.0);
+        groundAsked++;
+        // Each a cube of 2 size, its bottom given: the nearer's a little over the feet, the farther's top a little under.
+        double lift = 0.1;
+        Boolean near = OcclusionQueries.probe(new Underfoot(key, false), x - ux * step, y - uy * step + lift,
+                z - uz * step, size, 2 * size);
+        Boolean far = OcclusionQueries.probe(new Underfoot(key, true), x + ux * step, y + uy * step - lift - 2 * size,
+                z + uz * step, size, 2 * size);
+        boolean seen = Boolean.TRUE.equals(near) && Boolean.FALSE.equals(far);
+        if (seen) groundSeen++;
+        return seen;
+    }
+
     /** Every client tick, from where the camera is. */
     public static void tick(Vec3 eye) {
         if (!FarConfig.get().hideOccludedMobs || byDepth() || byPixels()) {

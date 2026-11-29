@@ -127,6 +127,28 @@ public final class DrawnGround {
     /** The camera's chunk, as last asked from: the chunks kept are those nearest it. */
     private static int eyeX, eyeZ;
 
+    /**
+     * The GPU sees terrain right under the mob {@code key} this frame ({@code Occlusion.groundSeen}):
+     * drawn, and kept so while its chunk has no answer. The chunk itself is not taken as terrain:
+     * an island between the camera and the mob's feet hides them as well.
+     */
+    public static void seen(Object key) {
+        DECISIONS.decide(key, Answer.TERRAIN, System.nanoTime());
+    }
+
+    /**
+     * Whether terrain is already known under {@code (x, z)}, asking nothing: the game's own chunk,
+     * or one the far world said has terrain, now or in an earlier game. The GPU need not look then.
+     */
+    public static boolean known(ClientLevel level, Vec3 eye, double x, double z) {
+        int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
+        int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
+        if (reach(eye, cx, cz) < (long) distance * distance && level.hasChunk(cx, cz)) return true;
+        long key = (long) cx << 32 | (cz & 0xFFFFFFFFL);
+        Chunk chunk = CHUNKS.get(key);
+        return chunk != null && chunk.ground || GroundMemory.has(key);
+    }
+
     private static Answer answer(ClientLevel level, Vec3 eye, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z), cx = bx >> 4, cz = bz >> 4;
         eyeX = Mth.floor(eye.x) >> 4;
