@@ -614,6 +614,7 @@ public final class GhostRenderer {
         if (config.enabled) rest(frame, minecraft, dispatcher, eye, partialTick, config);
         mobs(frame, minecraft, dispatcher, eye, partialTick, config);
         unseen(frame, minecraft, dispatcher, eye, partialTick, config);
+        if (config.debugAllPictured) forced(minecraft, eye, partialTick, config);
         if (config.easterEggs) eggs(frame, minecraft, dispatcher, eye, partialTick, config);
         if (config.skyBirds && debug) AmbientRenderer.markBirds();
         if (config.skyBirds) {
@@ -1098,7 +1099,8 @@ public final class GhostRenderer {
             if (puppet == null || !config.shows(creature(puppet)) || unpictured(puppet)
                     || !(creature(puppet) ? config.impostors : config.impostorEntities)) continue;
             ImpostorKey key = ImpostorKey.of(puppet);
-            if (!fromHeights(puppet)) {
+            // Octahedral: one sheet holds every height.
+            if (!fromHeights(puppet) || ImpostorAtlas.octahedral()) {
                 ImpostorAtlas.request(key, puppet);
                 // Its walk once it has its resting picture, which stands in for every step meanwhile,
                 // only within Animated Picture Distance, and only while it walks: the walk takes video
@@ -1193,8 +1195,11 @@ public final class GhostRenderer {
         float yaw = !Float.isNaN(facing) ? facing : entity instanceof LivingEntity living
                 ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
                 : Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
-        boolean aloft = fromHeights(entity);
-        if (aloft) {
+        boolean aloft = fromHeights(entity) || ImpostorAtlas.octahedral();
+        if (ImpostorAtlas.octahedral()) {
+            // Octahedral: baked from every height round its middle, which the shader turns to the camera.
+            dy += ImpostorAtlas.middle(entity);
+        } else if (aloft) {
             // A phantom, a ghast, a dragon, an aircraft, often seen from below: the picture baked from the nearest
             // height, round its middle, turned to the camera up and down as a bird's is.
             dy += ImpostorAtlas.middle(entity);
@@ -1291,11 +1296,11 @@ public final class GhostRenderer {
         float yaw = Mth.rotLerp(partialTick, facingO, facing);
         double extent = Math.max(Math.max(mount.getBbHeight(), seat.y + rider.getBbHeight()), mount.getBbWidth());
         // On an aircraft, a boat or a happy ghast, the rider is pictured from the heights its mount is.
-        boolean aloft = fromHeights(mount);
+        boolean aloft = fromHeights(mount) || ImpostorAtlas.octahedral();
         double dy = 0;
         if (aloft) {
             dy = ImpostorAtlas.middle(mount, new ImpostorAtlas.Rider(rider, seat, turned));
-            key = seenFrom(key, mount, eye, partialTick, 0, dy, 0);
+            if (!ImpostorAtlas.octahedral()) key = seenFrom(key, mount, eye, partialTick, 0, dy, 0);
         }
         return picture(minecraft, eye, rider, mount, key, seat, turned, partialTick, config, 0, dy, 0, yaw, extent, aloft,
                 carrying(mount, partialTick, config));
@@ -1321,9 +1326,13 @@ public final class GhostRenderer {
         double distance = Math.sqrt(ax * ax + ay * ay + az * az);
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        if (!ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)) {
+        if (!config.debugAllPictured
+                && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)) {
             if (last != null) SHOWN.remove(shown);
-            if (seat == null && config.impostorTurn) turn(shown, key, last, yaw, ax, az, distance, apparent, size, config);
+            // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
+            if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral()) {
+                turn(shown, key, last, yaw, ax, az, distance, apparent, size, config);
+            }
             return false;
         }
         // A rider is pictured with its mount, at the mount's place.
@@ -1340,12 +1349,8 @@ public final class GhostRenderer {
         }
         // As large as its model would be drawn: a figure turning into its picture keeps its size.
         double boost = Apparent.boost(Apparent.extent(size), distance, pixelsPerRadian, config.minApparentPixels);
-        // Far larger on screen than its picture holds (a huge mob just past the distance): its
-        // model, rather than a picture blown up into blocks.
-        if (ImpostorThreshold.enlarged(sheet.worldSize() * boost / distance * pixelsPerRadian, sheet.tile(), last != null)) {
-            if (last != null) SHOWN.remove(shown);
-            return false;
-        }
+        // However large on screen (a giant close by, a Min. Size raised): past the thresholds the
+        // player set it stays a picture, its pixels sharp, never its model.
         // Past Animated Picture Distance it stands, walking or not, and its walk is never asked for.
         if (walk > 0 && distance <= config.impostorAnimationDistance) {
             // A step of its walk, drawn at its own size and feet: one baked larger fits the same figure.
@@ -1384,7 +1389,7 @@ public final class GhostRenderer {
         int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
-                outline, facing);
+                outline, facing, yaw);
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;
@@ -1403,10 +1408,7 @@ public final class GhostRenderer {
         double share = ImpostorThreshold.approach(distance, apparent, config.impostorDistance, config.impostorPixels,
                 config.impostorTurnDistance);
         ImpostorAtlas.Sheet sheet = share <= 0 || !(shown instanceof LivingEntity) ? null : ImpostorAtlas.sheet(key);
-        // A figure too large for its picture stays a model: never turned in steps.
-        if (sheet == null || ImpostorThreshold.enlarged(sheet.worldSize()
-                * Apparent.boost(Apparent.extent(size), distance, pixelsPerRadian, config.minApparentPixels)
-                / distance * pixelsPerRadian, sheet.tile(), false)) {
+        if (sheet == null) {
             TURNS.remove(shown);
             return;
         }
@@ -1481,6 +1483,42 @@ public final class GhostRenderer {
         };
     }
 
+    /**
+     * With Always Simplify (a debug switch, {@code debugAllPictured}): whether the game should
+     * leave a mob it would draw itself to the mod, which draws its picture ({@link #forced}). Only a
+     * mob whose picture is baked, asked for otherwise: until then the game draws it.
+     */
+    public static boolean forcedPicture(Entity entity) {
+        FarConfig config = FarConfig.get();
+        if (!config.debugAllPictured || !config.impostors || !ImpostorAtlas.usable() || !(entity instanceof LivingEntity living)
+                || entity instanceof Player || entity.isPassenger() || entity.isVehicle() || living.isFallFlying()
+                || unpictured(entity) || entity.isInvisible()) {
+            return false;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || entity.level() != minecraft.level || !drawable(minecraft.getEntityRenderDispatcher(), entity)) {
+            return false;
+        }
+        ImpostorKey key = ImpostorKey.of(entity);
+        if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
+            key = seenFrom(key, entity, minecraft.gameRenderer.getMainCamera().position(), 1f, 0, ImpostorAtlas.middle(entity), 0);
+        }
+        if (ImpostorAtlas.sheet(key) != null) return true;
+        ImpostorAtlas.request(key, entity);
+        return false;
+    }
+
+    /** The mobs the game left to the mod with Always Simplify ({@link #forcedPicture}), as pictures. */
+    private static void forced(Minecraft minecraft, Vec3 eye, float partialTick, FarConfig config) {
+        if (minecraft.level == null) return;
+        for (Entity entity : minecraft.level.entitiesForRendering()) {
+            // Already pictured this frame: a copy, a mob past the game's distance.
+            Shown shown = SHOWN.get(entity);
+            if (shown != null && shown.frame == frame) continue;
+            if (forcedPicture(entity)) impostor(minecraft, eye, entity, partialTick, config);
+        }
+    }
+
     /** The body rotation the game lays a sleeper at in a bed facing {@code bed}. */
     private static float sleeping(Direction bed) {
         return switch (bed) {
@@ -1489,6 +1527,11 @@ public final class GhostRenderer {
             case NORTH -> 270f;
             default -> 180f;
         };
+    }
+
+    /** Pixels on screen per radian of the view this frame, the field of view a spyglass narrows included. */
+    public static double pixelsPerRadian() {
+        return pixelsPerRadian;
     }
 
     /** Whether a figure was drawn as a picture in the last frames: for the game tests and the debug tools. */
@@ -1545,6 +1588,8 @@ public final class GhostRenderer {
                     mount.getBbWidth());
             at = mount;
         }
+        // Always Simplify, the debug switch: whatever the distance and the size.
+        if (config.debugAllPictured) return true;
         double dx = at.getX() - camX, dy = at.getY() - camY, dz = at.getZ() - camZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;

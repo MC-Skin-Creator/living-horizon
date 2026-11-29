@@ -132,7 +132,7 @@ final class GlBake implements BakeBackend {
             target.bindWrite(true);
             for (int view = 0; view < ImpostorViews.VIEWS; view++) {
                 RenderSystem.viewport(view * render, 0, render, render);
-                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, size, render), buffers);
+                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, size, render, view), buffers);
                 buffers.endBatch();
             }
             download(target, pictures, render);

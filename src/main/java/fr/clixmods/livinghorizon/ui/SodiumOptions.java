@@ -95,6 +95,21 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(bool(b, "impostorAnimation", d.impostorAnimation,
                                 v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(bool(b, "impostorOctahedral", d.impostorOctahedral, v -> FarConfig.get().impostorOctahedral = v,
+                                () -> FarConfig.get().impostorOctahedral)
+                                .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(integer(b, "impostorOctaGrid", FarConfig.MIN_OCTA_GRID, FarConfig.MAX_OCTA_GRID,
+                                d.impostorOctaGrid, v -> FarConfig.get().impostorOctaGrid = v, () -> FarConfig.get().impostorOctaGrid,
+                                v -> Component.translatable(KEY + "impostorOctaGrid.value", v)))
+                        .addOption(bool(b, "impostorOctaBlend", d.impostorOctaBlend, v -> FarConfig.get().impostorOctaBlend = v,
+                                () -> FarConfig.get().impostorOctaBlend))
+                        .addOption(bool(b, "impostorOctaParallax", d.impostorOctaParallax, v -> FarConfig.get().impostorOctaParallax = v,
+                                () -> FarConfig.get().impostorOctaParallax))
+                        .addOption(bool(b, "impostorOctaNormals", d.impostorOctaNormals, v -> FarConfig.get().impostorOctaNormals = v,
+                                () -> FarConfig.get().impostorOctaNormals))
+                        .addOption(bool(b, "impostorOctaBands", d.impostorOctaBands, v -> FarConfig.get().impostorOctaBands = v,
+                                () -> FarConfig.get().impostorOctaBands))
+                        .addOption(opens(b, "impostorOctaSettings", OctahedralScreen::new))
                         .addOption(blocks(b, "impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE, d.impostorDistance,
                                 v -> FarConfig.get().impostorDistance = v, () -> FarConfig.get().impostorDistance)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))

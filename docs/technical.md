@@ -950,6 +950,66 @@ picture loses nothing, and the game no longer builds a render state and a model 
 frame. A boat or a vehicle is pictured from every height, as a phantom or a ghast is
 (`ImpostorViews.HEIGHTS`): an aircraft flies overhead, and a parked one is seen from a cliff.
 
+### Octahedral impostors
+
+*Octahedral Mode* (`impostorOctahedral`, off by default; *Octahedral Settings...*, `ui/OctahedralScreen`,
+and the same rows on Sodium's page) bakes every mob and entity (not the birds) into an octahedral
+sheet instead: `impostorOctaGrid` by `impostorOctaGrid` frames (8 by default, 4 to 16) over the
+half sphere above the figure, unfolded on a hemi-octahedron, the edge of the grid on the horizon
+and its middle straight above (`ImpostorViews.frameDirection`). Each frame is drawn round the
+figure's middle. Frames are 32 pixels, four to a 64-pixel tile, eight tiles a row, the rows
+stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`, `frameY`): a sheet of
+grid 8 is two rows of tiles tall, of grid 16 eight. `SheetAllocator` gives such a kind pages whose
+rows are that tall (`tall`), counted as many rows against the budget, and the files on disk hold
+them as they are. The disk's fingerprint says how they were baked (`ImpostorAtlas.bakeLine`).
+Changing the mode, the grid, the normal maps or turning a shader pack on or off bakes every
+sheet again.
+
+**Drawn by the mod's shader** (no shader pack): a render type of its own (`OctahedralImpostors`),
+one pipeline per variant of the options, made the first time it is drawn, so that an option off
+costs nothing. The CPU writes four vertices per figure that differ only in their corner: its
+middle, its yaw and the grid (in the colour), its size and where its sheet is. The vertex shader
+(`octahedral_impostor.vsh`, the maths in `include/octahedral_impostor.glsl`) turns the quad to the
+camera, folds the way to the camera onto the grid and picks the frames:
+- *Blend Views* (`impostorOctaBlend`, `BLEND`): the three of the half cell it falls in, with
+  their weights; off, the nearest of the cell's four corners by angle.
+- The fragment shader reads each frame where the line of sight meets its plane. *Parallax*
+  (`impostorOctaParallax`, `PARALLAX`) moves that point, in one step, to where the frame's depth
+  puts the surface. The depth is the blue of the normal map: 0 at the front of the frame's sphere,
+  1 at its back. The normal's part towards the camera is worked out from red and green.
+- *Normal Map* (`impostorOctaNormals`, `NORMALS`): frames baked lit evenly, their normals turned
+  into the world's and lit with the game's two lights; off, baked with the game's shading and no
+  normal map (half the memory, and no parallax, whose depth it holds).
+- *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
+  kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
+  CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes
+  a rectangle per strip (`UV1`) instead of one quad: two, four, then one strip as the figure gets
+  under 32, 16 and 8 pixels. Off by default: every vertex is written by the CPU here, and most
+  figures are a few pixels tall.
+
+Then the light where the figure stands and the fog, as `entity.fsh` does. A model is never turned
+to a picture's angle before the switch (`impostorTurn`): the picture shows the way it faces.
+
+**Under a shader pack** the pack draws every entity with its own shaders, which know nothing of
+ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn through the classic
+render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
+(`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there.
+
+Only on 1.21.11 and 26.3 (`OctahedralImpostors.SUPPORTED`; 26.3's shaders take their includes and
+locations another way, `octahedral_impostor_renderpearl`, and its pipeline a bind group for the
+normal map), with `OverrideBake`; every other version keeps the classic sheets. Not done yet:
+outlines (debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it
+sees the horizon's frames).
+
+*Always Simplify* (`debugAllPictured`, *Debug Options...*) draws every mob as its picture whatever
+its distance and size, through a spyglass too, the game's own nearby ones included: the game leaves
+a mob whose sheet is baked to the mod (`GhostRenderer.forcedPicture`, from
+`EntityRenderDispatcherMixin`), which draws it (`GhostRenderer.forced`).
+
+Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
+Size* raised): it was a model past twice its picture's pixels, which made those settings look
+broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
+
 ### Baking the pictures
 
 - **By the game's own renderers.** `ImpostorAtlas` draws each figure the way the inventory

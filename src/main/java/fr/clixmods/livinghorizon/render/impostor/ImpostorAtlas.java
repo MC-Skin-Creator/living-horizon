@@ -159,7 +159,7 @@ public final class ImpostorAtlas {
 
     /** Bytes of video memory a row takes, with its normal map's while {@link #relief}. */
     private static long rowBytesNow() {
-        return relief ? 2 * ROW_BYTES : ROW_BYTES;
+        return normalMaps() ? 2 * ROW_BYTES : ROW_BYTES;
     }
 
     /** Bytes of video memory one sheet takes now, its normal map's included. */
@@ -217,7 +217,36 @@ public final class ImpostorAtlas {
      * how big a tile is in blocks, and how far down a tile the figure's origin is ({@link #FEET}
      * for an entity's feet).
      */
-    public record Sheet(int index, int rows, double worldSize, float feet) {
+    public record Sheet(int index, int rows, double worldSize, float feet, int grid, int tall) {
+        /** A classic sheet: one row of {@link ImpostorViews#VIEWS} views. */
+        public Sheet(int index, int rows, double worldSize, float feet) {
+            this(index, rows, worldSize, feet, 0, 1);
+        }
+
+        /** Whether it is octahedral: {@code grid * grid} frames over the half sphere above the figure. */
+        public boolean octahedral() {
+            return grid > 0;
+        }
+
+        /** The left edge of an octahedral frame, as a fraction of the page's width. */
+        public float frameU(int frame) {
+            return ImpostorViews.frameX(frame) / (float) pageWidth();
+        }
+
+        /** The top edge of an octahedral frame, as a fraction of the page's height. */
+        public float frameV(int frame) {
+            return v() + ImpostorViews.frameY(frame) / (float) (ImpostorViews.TILE * tall) * vSpan();
+        }
+
+        /** An octahedral frame's width, as a fraction of the page's. */
+        public float frameUSpan() {
+            return ImpostorViews.FRAME / (float) pageWidth();
+        }
+
+        /** An octahedral frame's height, as a fraction of the page's. */
+        public float frameVSpan() {
+            return ImpostorViews.FRAME / (float) (ImpostorViews.TILE * tall) * vSpan();
+        }
         public int page() {
             return index / SheetAllocator.ROWS;
         }
@@ -226,9 +255,9 @@ public final class ImpostorAtlas {
             return index % SheetAllocator.ROWS;
         }
 
-        /** Pixels along a side of one of its tiles. */
+        /** Pixels along a side of one of its pictures: a frame's on an octahedral sheet. */
         public int tile() {
-            return ImpostorViews.TILE;
+            return octahedral() ? ImpostorViews.FRAME : ImpostorViews.TILE;
         }
 
         /** The left edge of a view's tile, as a fraction of the page's width. */
@@ -253,12 +282,12 @@ public final class ImpostorAtlas {
 
         /** Pixels across its page. */
         public int pageWidth() {
-            return tile() * ImpostorViews.VIEWS;
+            return ImpostorViews.TILE * ImpostorViews.VIEWS;
         }
 
         /** Pixels down its page. */
         public int pageHeight() {
-            return rows * tile();
+            return rows * tall * ImpostorViews.TILE;
         }
     }
 
@@ -285,7 +314,7 @@ public final class ImpostorAtlas {
      * {@code centred} down its tiles once moved there ({@link #CENTRED}), NaN until then.
      */
     record Request(ImpostorKey key, @Nullable Entity puppet, @Nullable ImpostorFigure figure, double grow,
-                   @Nullable Rider rider, float centred, int walk, boolean again) {
+                   @Nullable Rider rider, float centred, int walk, boolean again, int grid) {
         static Request of(ImpostorKey key, Entity puppet, double grow) {
             return of(key, puppet, grow, null);
         }
@@ -294,12 +323,33 @@ public final class ImpostorAtlas {
             // A picture of a movement stands in its tiles where its resting picture was moved to.
             ImpostorKey.Walk walk = ImpostorKey.walk(key);
             float centred = CENTRED.getOrDefault(key, walk == null ? Float.NaN : CENTRED.getOrDefault(walk.rest(), Float.NaN));
-            return new Request(key, puppet, null, grow, rider, centred, walk == null ? 0 : walk.frame(), false);
+            return new Request(key, puppet, null, grow, rider, centred, walk == null ? 0 : walk.frame(), false,
+                    ImpostorAtlas.octahedral ? ImpostorAtlas.grid : 0);
         }
 
-        /** One of the mod's own figures: its tile is the size it asks for, never grown. */
+        /** One of the mod's own figures: its tile is the size it asks for, never grown, never octahedral. */
         static Request of(ImpostorKey key, ImpostorFigure figure) {
-            return new Request(key, null, figure, 1.0, null, Float.NaN, 0, false);
+            return new Request(key, null, figure, 1.0, null, Float.NaN, 0, false, 0);
+        }
+
+        /** Whether it is baked into an octahedral sheet, {@code grid} frames a side. */
+        boolean octahedral() {
+            return grid > 0;
+        }
+
+        /** Views to draw: {@code grid * grid} frames for an octahedral sheet, {@link ImpostorViews#VIEWS} otherwise. */
+        int views() {
+            return octahedral() ? ImpostorViews.frames(grid) : ImpostorViews.VIEWS;
+        }
+
+        /** The yaw its body is turned to for view {@code view}, as {@link ImpostorViews#facing} gives it. */
+        float facing(int view) {
+            return octahedral() ? 180f - ImpostorViews.frameAround(view, grid) : ImpostorViews.facing(view);
+        }
+
+        /** Degrees the camera looks down on it from in view {@code view}. */
+        float elevation(int view) {
+            return octahedral() ? ImpostorViews.frameElevation(view, grid) : elevation();
         }
 
         /** The same figure, baked again with its picture covering {@code grow} times its box. */
@@ -310,20 +360,24 @@ public final class ImpostorAtlas {
 
         /** Baked again over the sheet it has: its picture is replaced once the new one is ready, never missing. */
         Request anew() {
-            return new Request(key, puppet, figure, grow, rider, centred, walk, true);
+            return new Request(key, puppet, figure, grow, rider, centred, walk, true, grid);
         }
 
         /** Blocks along a side of its tiles: a mount's, with its rider on top. */
         double size() {
             if (figure != null) return figure.worldSize();
+            double height = rider == null ? puppet.getBbHeight() : Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight());
+            double width = rider == null ? puppet.getBbWidth() : Math.max(puppet.getBbWidth(), rider.entity.getBbWidth());
+            // Seen from any side and from above, round its middle: as wide as its box is across.
+            if (octahedral()) return octahedralSize(height, width) * grow;
             if (rider == null) return ImpostorAtlas.size(puppet) * grow;
-            return ImpostorViews.worldSize(Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight()),
-                    Math.max(puppet.getBbWidth(), rider.entity.getBbWidth())) * grow;
+            return ImpostorViews.worldSize(height, width) * grow;
         }
 
         /** How far down a tile its origin is. */
         float feet() {
             if (figure != null) return figure.feet();
+            if (octahedral()) return MIDDLE;
             return Float.isNaN(centred) ? ImpostorAtlas.feet(key) : centred;
         }
 
@@ -356,6 +410,79 @@ public final class ImpostorAtlas {
     /** Whether the pages hold pictures for a shader pack, with their normal maps: see {@link #relief()}. */
     private static boolean relief;
 
+    /** Whether the entities' sheets are octahedral: see {@link #octahedral()}. */
+    private static boolean octahedral;
+    /** Whether the octahedral sheets are drawn by the mod's own shader: see {@link #octahedralShader()}. */
+    private static boolean octahedralShader;
+    /** Whether the octahedral sheets drawn by the mod's shader have normal maps ({@code impostorOctaNormals}). */
+    private static boolean octahedralNormals;
+    /** Frames along a side of the octahedral sheets ({@code impostorOctaGrid}). */
+    private static int grid = 8;
+    /** The mod's own figures (birds): never octahedral, one tile tall. */
+    private static final Set<ImpostorKey> FIGURES = new HashSet<>();
+
+    /**
+     * Whether the entities are baked into octahedral sheets ({@code impostorOctahedral}): seen
+     * from {@link ImpostorViews#FRAMES} directions round and above them, each with its normal map,
+     * which {@link OctahedralImpostors} blends three at a time on the graphics card and lights as
+     * the game lights a model. Only without a shader pack, and where that shader exists.
+     */
+    public static boolean octahedral() {
+        return octahedral;
+    }
+
+    /**
+     * Whether the octahedral sheets are drawn by the mod's own shader, which blends their frames.
+     * Under a shader pack they are not: the pack draws every entity with its own shaders, which
+     * know nothing of ours, so the frame nearest the camera is picked on the CPU
+     * ({@link ImpostorViews#pick}) and drawn as a classic picture, which the pack lights from its
+     * normal map as it lights the classic ones ({@link #relief()}).
+     */
+    public static boolean octahedralShader() {
+        return octahedral && octahedralShader;
+    }
+
+    /**
+     * How the octahedral sheets are baked now, for the disk's fingerprint: empty when they are
+     * not; else the grid, and whether for the mod's shader (with or without normal maps) or a pack.
+     */
+    static String bakeLine() {
+        if (!octahedral) return "";
+        return "grid " + grid + (octahedralShader ? octahedralNormals ? " shader normals depth" : " shader" : " pack");
+    }
+
+    /** Whether the octahedral sheets drawn by the mod's shader have normal maps now (with the depth for the parallax). */
+    public static boolean octahedralNormals() {
+        return octahedralShader() && octahedralNormals;
+    }
+
+    /** Frames along a side of the octahedral sheets baked now. */
+    public static int grid() {
+        return grid;
+    }
+
+    /** Whether the pages have normal maps beside them: for a shader pack, or for the octahedral shader. */
+    static boolean normalMaps() {
+        return relief || octahedralShader() && octahedralNormals;
+    }
+
+    /** Whether a sheet baked for {@code request} is lit evenly, the light being worked out later from its normal map. */
+    static boolean evenLight(Request request) {
+        return relief || request.octahedral() && octahedralShader() && octahedralNormals;
+    }
+
+    /** Tiles down its page the sheet of {@code key} takes: several for an octahedral one. */
+    private static int tall(ImpostorKey key) {
+        return octahedral && !FIGURES.contains(key) ? ImpostorViews.tall(grid) : 1;
+    }
+
+    /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */
+    static double octahedralSize(double height, double width) {
+        height = Math.max(0.3, height);
+        width = Math.max(0.3, width);
+        return Math.sqrt(height * height + 2 * width * width) * 1.1;
+    }
+
     /** The normal map of each page, by its number, while {@link #relief}. */
     private static final Map<Integer, AbstractTexture> NORMALS = new HashMap<>();
 
@@ -380,6 +507,11 @@ public final class ImpostorAtlas {
             reliefRead = true;
             reliefAsked = now;
             reliefWanted = FarConfig.get().impostorShading && BACKEND.reliefs() && IrisNormals.packReadsNormalMaps();
+            FarConfig config = FarConfig.get();
+            octahedralWanted = config.impostorOctahedral && BACKEND.reliefs() && OctahedralImpostors.SUPPORTED;
+            octahedralShaderWanted = !IrisNormals.shaderPackOn();
+            octahedralNormalsWanted = config.impostorOctaNormals;
+            gridWanted = config.impostorOctaGrid;
         }
         return reliefWanted;
     }
@@ -387,11 +519,12 @@ public final class ImpostorAtlas {
     /** Nanoseconds between two readings of whether the pack lights the pictures with normal maps. */
     private static final long RELIEF_EVERY = 250_000_000L;
     private static long reliefAsked;
-    private static boolean reliefRead, reliefWanted;
+    private static boolean reliefRead, reliefWanted, octahedralWanted, octahedralShaderWanted, octahedralNormalsWanted;
+    private static int gridWanted = 8;
 
-    /** How many levels a sheet has: its colours, then its normal map's while {@link #relief}. */
+    /** How many levels a sheet has: its colours, then its normal map's while {@link #normalMaps}. */
     static int levels() {
-        return relief ? 2 * MIPS : MIPS;
+        return normalMaps() ? 2 * MIPS : MIPS;
     }
 
     /** The texture Iris is handed as the normal map of {@code page}, or null for none. */
@@ -412,9 +545,12 @@ public final class ImpostorAtlas {
                 public AbstractTexture open(int number, int width, int height) {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
                     Minecraft.getInstance().getTextureManager().register(id(number), texture);
-                    if (relief) {
-                        IrisNormals.register(texture.getClass(), ImpostorAtlas::normalsOf);
-                        NORMALS.put(number, BACKEND.create("living horizon impostor normals " + number, width, height));
+                    if (relief) IrisNormals.register(texture.getClass(), ImpostorAtlas::normalsOf);
+                    if (normalMaps()) {
+                        AbstractTexture normals = BACKEND.create("living horizon impostor normals " + number, width, height);
+                        NORMALS.put(number, normals);
+                        // The octahedral shader reads them by name, as the page's colours are.
+                        if (octahedralShader()) Minecraft.getInstance().getTextureManager().register(normalsId(number), BACKEND.borrowed(normals));
                     }
                     return texture;
                 }
@@ -422,11 +558,12 @@ public final class ImpostorAtlas {
                 @Override
                 public void release(int number, AbstractTexture texture) {
                     Minecraft.getInstance().getTextureManager().release(id(number));
+                    if (octahedralShader() && NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
                 }
             },
-            ImpostorAtlas::forget);
+            ImpostorAtlas::forget, ImpostorAtlas::tall);
 
     private static final Deque<Request> QUEUE = new ArrayDeque<>();
     /**
@@ -457,6 +594,17 @@ public final class ImpostorAtlas {
     private static final Map<Look, ImpostorKey> LOOKS = new HashMap<>();
 
     private record Look(String type, long pixels) {
+    }
+
+    /**
+     * The bands of each octahedral sheet, by its index: per frame, eight strips down it, each a
+     * byte, its left column in the low four bits and its right one in the high four, of sixteen.
+     */
+    private static final Map<Integer, long[]> BANDS = new HashMap<>();
+
+    /** The bands of an octahedral sheet ({@link ImpostorPixels#bands}), null when it has none. */
+    public static long @Nullable [] bands(Sheet sheet) {
+        return BANDS.get(sheet.index());
     }
 
     /** How much larger each figure was last baked: asked for again, it starts there. */
@@ -685,6 +833,7 @@ public final class ImpostorAtlas {
      * from disk when an earlier game baked it, as a mob's sheet is.
      */
     public static void request(ImpostorKey key, ImpostorFigure figure) {
+        FIGURES.add(key);
         if (failed || sheet(key) != null || refused(key) || !QUEUED.add(key)) return;
         if (!ImpostorDisk.ready()) {
             UNLISTED_FIGURES.put(key, figure);
@@ -793,16 +942,33 @@ public final class ImpostorAtlas {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page);
     }
 
+    /** The normal map of one atlas page, by name, while {@link #octahedral}. */
+    public static Identifier normalsId(int page) {
+        return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page + "_normals");
+    }
+
     /** Drops what a reload or a switch-off made stale. */
     private static void settle() {
         boolean wanted = wantsRelief();
-        if (wanted != relief) dirty = true;
+        boolean octahedralNow = octahedralWanted;
+        // Only what changes how a sheet is baked: the pack or not, the normal maps, the grid.
+        boolean shaderNow = octahedralShaderWanted, normalsNow = octahedralNormalsWanted;
+        int gridNow = gridWanted;
+        if (wanted != relief || octahedralNow != octahedral
+                || octahedralNow && (shaderNow != octahedralShader || normalsNow != octahedralNormals || gridNow != grid)) {
+            dirty = true;
+        }
         if (!dirty) return;
         dirty = false;
         generation++;
         ALLOCATOR.clear();
         // Every page was released just now: the pictures to come are baked the new way.
         relief = wanted;
+        octahedral = octahedralNow;
+        octahedralShader = shaderNow;
+        octahedralNormals = normalsNow;
+        grid = gridNow;
+        BANDS.clear();
         ORIGINS.clear();
         ALIASES.clear();
         LOOKS.clear();
@@ -875,7 +1041,7 @@ public final class ImpostorAtlas {
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
-            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels())) {
+            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(), tall(loaded.key))) {
                 ImpostorDisk.forget(loaded.key);
                 queue(loaded.bake());
                 continue;
@@ -889,7 +1055,8 @@ public final class ImpostorAtlas {
             }
             try {
                 float feet = Float.isNaN(loaded.stored.feet()) ? feet(loaded.key) : loaded.stored.feet();
-                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels());
+                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels(),
+                        loaded.figure == null && octahedral ? grid : 0);
                 if (ALLOCATOR.contains(loaded.key)) {
                     ORIGINS.put(loaded.key, new Origin(Source.DISK, loaded.stored.bakedAt(), loaded.stored.world()));
                 }
@@ -1022,24 +1189,25 @@ public final class ImpostorAtlas {
     /** A figure's state for one view, still and lit evenly; seated if its key says so. */
     private static EntityRenderState staged(Minecraft minecraft, Request request, int view) {
         Entity puppet = request.puppet;
+        float facing = request.facing(view);
         // A boat, a minecart: no body to turn in its state, the entity itself is turned
         // for each view, the way stage turns a mob's body. Put back after the bake.
         // A boat, a minecart: no body to turn in its state, the entity itself is turned
         // for each view, the way stage turns a mob's body. Put back after the bake. A mob is turned
         // in its state only: Fresh Animations smooths a body turning, and a mob turned view by view
         // was pictured from the side where its back should be.
-        if (!(puppet instanceof LivingEntity)) turn(puppet, ImpostorViews.facing(view));
+        if (!(puppet instanceof LivingEntity)) turn(puppet, facing);
         if (puppet instanceof LivingEntity living) stride(living, request.walk);
         EntityRenderState state = GhostRenderer.extract(minecraft.getEntityRenderDispatcher(), puppet, 1.0f, FULL_BRIGHT);
         if (state == null) throw new LeftOut();
         if (puppet instanceof LivingEntity && !(state instanceof LivingEntityRenderState)) {
             // A mob drawn by another mod's renderer that reads its body from the mob itself
             // (Ambient Birds' birds): no body in its state either, the mob is turned as well.
-            turn(puppet, ImpostorViews.facing(view));
+            turn(puppet, facing);
             state = GhostRenderer.extract(minecraft.getEntityRenderDispatcher(), puppet, 1.0f, FULL_BRIGHT);
             if (state == null) throw new LeftOut();
         }
-        stage(state, view);
+        stage(state, facing);
         if (request.walk > 0) moving(state, request.walk);
         Posture.baked(state, request.key.posture());
         // Water mobs were in water when last seen; a puppet is in no world.
@@ -1077,6 +1245,11 @@ public final class ImpostorAtlas {
      * lowered by half its height when it is a flyer seen from a height, its middle where the tile turns.
      */
     private static double lift(Request request) {
+        // Octahedral: turned round its middle, which stands in the middle of its frames.
+        if (request.octahedral()) {
+            return (request.rider == null ? Posture.bakedLift(request.key.posture()) : 0)
+                    - middle(request.puppet, request.rider);
+        }
         if (request.puppet != null && !Float.isNaN(ImpostorKey.elevation(request.key))) {
             return -middle(request.puppet, request.rider);
         }
@@ -1149,19 +1322,18 @@ public final class ImpostorAtlas {
     }
 
     /** A rider's state for one view: on the mount, turned with it, in the riding pose. */
-    private static EntityRenderState stagedRider(Minecraft minecraft, Rider rider, int view) {
+    private static EntityRenderState stagedRider(Minecraft minecraft, Rider rider, float facing) {
         if (rider.entity instanceof LivingEntity living) stride(living, 0);
         EntityRenderState state = GhostRenderer.extract(minecraft.getEntityRenderDispatcher(), rider.entity, 1.0f, FULL_BRIGHT);
         if (state == null) throw new LeftOut();
-        stage(state, view);
+        stage(state, facing);
         if (state instanceof LivingEntityRenderState living) living.bodyRot += rider.yaw;
         Posture.seat(state);
         return state;
     }
 
     /** Where a rider's feet are drawn in a view: its seat, turned with the mount. */
-    private static Vec3 seat(Rider rider, int view) {
-        float mount = ImpostorViews.facing(view);
+    private static Vec3 seat(Rider rider, float mount) {
         return rider.seat.yRot((float) -Math.toRadians(mount));
     }
 
@@ -1169,14 +1341,15 @@ public final class ImpostorAtlas {
      * As the inventory does it: pixels for blocks, y down, so turned over to stand. A figure
      * of the mod's seen from above has its top tipped towards the camera, which looks along +z.
      */
-    static PoseStack pose(Request request, double size, int render) {
+    static PoseStack pose(Request request, double size, int render, int view) {
         PoseStack pose = new PoseStack();
         float scale = (float) (render / size);
         pose.translate(render / 2f, render * request.feet(), 0f);
         pose.scale(scale, scale, -scale);
         pose.mulPose(new Quaternionf().rotateZ((float) Math.PI));
-        if (request.elevation() != 0f) {
-            pose.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-request.elevation())));
+        float elevation = request.elevation(view);
+        if (elevation != 0f) {
+            pose.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-elevation)));
         }
         return pose;
     }
@@ -1188,13 +1361,13 @@ public final class ImpostorAtlas {
     //? if >=1.21.9 {
     static void draw(Minecraft minecraft, Request request, int view, PoseStack pose, SubmitNodeStorage storage) {
         if (request.figure != null) {
-            request.figure.draw(pose, new Sink(storage), ImpostorViews.facing(view));
+            request.figure.draw(pose, new Sink(storage), request.facing(view));
         } else {
             minecraft.getEntityRenderDispatcher().submit(staged(minecraft, request, view), new CameraRenderState(),
                     0.0, lift(request), 0.0, pose, storage);
             if (request.rider != null) {
-                Vec3 seat = seat(request.rider, view);
-                minecraft.getEntityRenderDispatcher().submit(stagedRider(minecraft, request.rider, view),
+                Vec3 seat = seat(request.rider, request.facing(view));
+                minecraft.getEntityRenderDispatcher().submit(stagedRider(minecraft, request.rider, request.facing(view)),
                         new CameraRenderState(), seat.x, seat.y + lift(request), seat.z, pose, storage);
             }
         }
@@ -1202,12 +1375,12 @@ public final class ImpostorAtlas {
     //?} else {
     /*static void draw(Minecraft minecraft, Request request, int view, PoseStack pose, MultiBufferSource buffers) {
         if (request.figure != null) {
-            request.figure.draw(pose, new Sink(buffers), ImpostorViews.facing(view));
+            request.figure.draw(pose, new Sink(buffers), request.facing(view));
         } else {
             GhostRenderer.drawState(staged(minecraft, request, view), 0.0, lift(request), 0.0, pose, buffers, FULL_BRIGHT);
             if (request.rider != null) {
-                Vec3 seat = seat(request.rider, view);
-                GhostRenderer.drawState(stagedRider(minecraft, request.rider, view), seat.x, seat.y + lift(request), seat.z,
+                Vec3 seat = seat(request.rider, request.facing(view));
+                GhostRenderer.drawState(stagedRider(minecraft, request.rider, request.facing(view)), seat.x, seat.y + lift(request), seat.z,
                         pose, buffers, FULL_BRIGHT);
             }
             // Lycanites Mobs queues most of its models for later: drawn into this picture now.
@@ -1270,19 +1443,29 @@ public final class ImpostorAtlas {
                 }
                 return;
             }
-            int[][] levels = ImpostorPixels.sheet(pictures, request.render(), ImpostorViews.TILE, MIPS);
-            if (relief) {
-                // Baked for a pack that lights it: its normal map's levels after the colours'.
+            // Octahedral: its frames laid four to a view, at half the side.
+            // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
+            int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
+            int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
+            int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
+                    ImpostorViews.TILE, tall);
+            if (normalMaps()) {
+                // Baked for a pack or the octahedral shader to light: its normal map's levels after the colours'.
+                // The octahedral shader's hold the depth too, for the parallax; a pack's are leant for Iris.
+                boolean shaded = request.octahedral() && octahedralShader();
                 int[][] normals = new int[pictures.length][];
                 for (int view = 0; view < pictures.length; view++) {
-                    normals[view] = depths == null ? ImpostorPixels.flat(pictures[view])
+                    normals[view] = depths == null || !request.octahedral() && !relief ? ImpostorPixels.flat(pictures[view])
+                            : shaded ? ImpostorPixels.frameNormals(pictures[view], depths[view], request.render())
                             : ImpostorPixels.normals(pictures[view], depths[view], request.render());
                 }
+                if (request.octahedral()) normals = ImpostorPixels.octahedral(normals, request.render(), tall);
                 int[][] both = Arrays.copyOf(levels, 2 * MIPS);
-                System.arraycopy(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS), 0, both, MIPS, MIPS);
+                System.arraycopy(ImpostorPixels.stack(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS),
+                        ImpostorViews.TILE, tall), 0, both, MIPS, MIPS);
                 levels = both;
             }
-            if (!place(key, index, size, request.feet(), levels)) return;
+            if (!place(key, index, size, request.feet(), levels, request.grid())) return;
             BAKING.remove(index);
             if (request.walk == 0 && request.puppet != null) BAKED_FROM.put(key, request.puppet.getUUID());
             // Mobs and the mod's own figures are kept; players come and go.
@@ -1305,7 +1488,7 @@ public final class ImpostorAtlas {
      * Writes a sheet's levels, its views side by side, into its row: it can be used. The same
      * pixels as a sheet of its kind already baked: it shares that one, and its row is freed.
      */
-    private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels) {
+    private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels, int grid) {
         AbstractTexture page = ALLOCATOR.texture(index);
         if (page == null) return false;
         Look look = new Look(key.type(), ImpostorPixels.hash(levels[0]));
@@ -1321,18 +1504,22 @@ public final class ImpostorAtlas {
         LOOKS.values().removeIf(key::equals);
         LOOKS.put(look, key);
         int row = index % SheetAllocator.ROWS;
+        // Tiles down its row: several for an octahedral sheet.
+        int tall = Math.max(1, levels[0].length / (ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE));
         for (int level = 0; level < MIPS; level++) {
             int tile = ImpostorViews.TILE >> level;
-            BACKEND.write(page, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile, levels[level]);
+            BACKEND.write(page, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
         }
         AbstractTexture normals = NORMALS.get(index / SheetAllocator.ROWS);
         if (normals != null && levels.length == 2 * MIPS) {
             for (int level = 0; level < MIPS; level++) {
                 int tile = ImpostorViews.TILE >> level;
-                BACKEND.write(normals, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile, levels[MIPS + level]);
+                BACKEND.write(normals, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
             }
         }
-        ALLOCATOR.put(key, index, size, feet);
+        Sheet placed = ALLOCATOR.put(key, index, size, feet, grid);
+        // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).
+        if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid));
         return true;
     }
 
@@ -1367,7 +1554,7 @@ public final class ImpostorAtlas {
      * a figure whose body faces 180 degrees, as in the inventory; a camera that sees it
      * from {@code r} degrees round its front sees the figure turned by minus {@code r}.
      */
-    private static void stage(EntityRenderState state, int view) {
+    private static void stage(EntityRenderState state, float facing) {
         // Before 1.21.9 the light is handed over when the figure is drawn, and no shadow or
         // outline is drawn along with it.
         //? if >=1.21.9 {
@@ -1380,7 +1567,7 @@ public final class ImpostorAtlas {
         state.ageInTicks = 0;
         state.displayFireAnimation = false;
         if (state instanceof LivingEntityRenderState living) {
-            living.bodyRot = ImpostorViews.facing(view);
+            living.bodyRot = facing;
             living.yRot = 0;
             living.xRot = 0;
             living.walkAnimationPos = 0;

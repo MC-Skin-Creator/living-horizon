@@ -1,6 +1,8 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.GhostRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -36,6 +38,8 @@ public final class ImpostorRenderer {
         int outline;
         /** Turned to the camera up and down too, not only round: for a picture baked as seen from that height. */
         boolean facing;
+        /** The way its body faces, in the game's yaw degrees: for an octahedral sheet, whose shader picks the frames. */
+        float yaw;
         /** The camera's right along the ground, and the picture's up, as it is submitted. */
         float rightX, rightZ;
         final float[] up = new float[3];
@@ -52,7 +56,10 @@ public final class ImpostorRenderer {
 
         @Override
         public void draw(PoseStack.Pose at, VertexConsumer out) {
-            for (Billboard board : boards) quad(at, out, board);
+            for (Billboard board : boards) {
+                if (board.sheet.octahedral() && ImpostorAtlas.octahedralShader()) octahedral(at, out, board);
+                else quad(at, out, board);
+            }
         }
     }
 
@@ -114,6 +121,12 @@ public final class ImpostorRenderer {
      */
     public static void add(double x, double y, double z, double size, ImpostorAtlas.Sheet sheet, int view, int light,
                            int outline, boolean facing) {
+        add(x, y, z, size, sheet, view, light, outline, facing, 0f);
+    }
+
+    /** The same, for a figure whose body faces {@code yaw}: read by the shader of an octahedral sheet. */
+    public static void add(double x, double y, double z, double size, ImpostorAtlas.Sheet sheet, int view, int light,
+                           int outline, boolean facing, float yaw) {
         if (count == FRAME.size()) FRAME.add(new Billboard());
         Billboard board = FRAME.get(count++);
         board.x = x;
@@ -125,6 +138,7 @@ public final class ImpostorRenderer {
         board.light = light;
         board.outline = outline;
         board.facing = facing;
+        board.yaw = yaw;
     }
 
     /** From the entity submission, with the pose at the camera. */
@@ -148,7 +162,8 @@ public final class ImpostorRenderer {
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
             up(board, board.up);
-            int page = board.sheet.page();
+            // An octahedral sheet is drawn by a render type of its own, its page's number doubled.
+            int page = board.sheet.page() * 2 + (shaded(board.sheet) ? 1 : 0);
             if (page >= byPage.length) byPage = Arrays.copyOf(byPage, Math.max(page + 1, byPage.length * 2));
             PageBatch batch = byPage[page];
             if (batch == null) {
@@ -157,7 +172,7 @@ public final class ImpostorRenderer {
             }
             batch.boards.add(board);
             //? if >=1.21.9 && <26.2 {
-            if (board.outline != 0) {
+            if (board.outline != 0 && !shaded(board.sheet)) {
                 if (outlinePose == null) outlinePose = pose.last().copy();
                 OUTLINED.add(new Outlined(outlinePose, board));
             }
@@ -166,9 +181,10 @@ public final class ImpostorRenderer {
         }
         for (int i = first; i < batches; i++) {
             PageBatch batch = BATCHES.get(i);
-            int page = batch.boards.get(0).sheet.page();
-            byPage[page] = null;
-            collector.draw(pose, ImpostorAtlas.type(page), batch);
+            ImpostorAtlas.Sheet sheet = batch.boards.get(0).sheet;
+            int page = sheet.page();
+            byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
+            collector.draw(pose, shaded(sheet) ? OctahedralImpostors.type(page) : ImpostorAtlas.type(page), batch);
         }
     }
 
@@ -221,9 +237,17 @@ public final class ImpostorRenderer {
         float bottom = -(1 - feet - INSET) * (float) board.size;
         float top = (feet - INSET) * (float) board.size;
         // A tile of the page, the top of the picture at the top.
-        float uSpan = board.sheet.uSpan(), vSpan = board.sheet.vSpan();
-        float u0 = board.sheet.u(board.view) + INSET * uSpan, u1 = u0 + (1f - 2 * INSET) * uSpan;
-        float vTop = board.sheet.v() + INSET * vSpan, vBottom = board.sheet.v() + (1f - INSET) * vSpan;
+        float uSpan = board.sheet.uSpan(), vSpan = board.sheet.vSpan(), uLeft = board.sheet.u(board.view), vUp = board.sheet.v();
+        if (board.sheet.octahedral()) {
+            // Under a shader pack: the frame nearest the camera, picked here, as the shader would pick it.
+            int frame = ImpostorViews.pick(board.sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS)[0];
+            uLeft = board.sheet.frameU(frame);
+            vUp = board.sheet.frameV(frame);
+            uSpan = board.sheet.frameUSpan();
+            vSpan = board.sheet.frameVSpan();
+        }
+        float u0 = uLeft + INSET * uSpan, u1 = u0 + (1f - 2 * INSET) * uSpan;
+        float vTop = vUp + INSET * vSpan, vBottom = vUp + (1f - INSET) * vSpan;
         float lx = -rightX * half, lz = -rightZ * half, rx = rightX * half, rz = rightZ * half;
         float bx = up[0] * bottom, by = up[1] * bottom, bz = up[2] * bottom;
         float tx = up[0] * top, ty = up[1] * top, tz = up[2] * top;
@@ -250,6 +274,75 @@ public final class ImpostorRenderer {
         vertex(at, out, board.light, ox + corners[3], oy + corners[4], oz + corners[5], u1, vBottom);
         vertex(at, out, board.light, ox + corners[6], oy + corners[7], oz + corners[8], u1, vTop);
         vertex(at, out, board.light, ox + corners[9], oy + corners[10], oz + corners[11], u0, vTop);
+    }
+
+    /** Whether a sheet is drawn by the octahedral shader: an octahedral one, without a shader pack. */
+    private static boolean shaded(ImpostorAtlas.Sheet sheet) {
+        return sheet.octahedral() && ImpostorAtlas.octahedralShader();
+    }
+
+    /** The weights {@link ImpostorViews#pick} writes: one frame at a time, on the render thread. */
+    private static final double[] WEIGHTS = new double[3];
+
+    /**
+     * An octahedral billboard for its shader: four vertices at the figure's middle that differ only
+     * in which corner they are, or four for each of its bands ({@code impostorOctaBands}), fitted to
+     * the outline of the frames the shader blends. Its shader places the corners and picks the frames.
+     */
+    private static void octahedral(PoseStack.Pose at, VertexConsumer out, Billboard board) {
+        ImpostorAtlas.Sheet sheet = board.sheet;
+        float x = (float) board.x, y = (float) board.y, z = (float) board.z;
+        int yaw = (int) Math.round(Math.floorMod(Math.round(board.yaw * 1000.0), 360_000L) / 360_000.0 * 65536.0) & 0xFFFF;
+        float code = sheet.row() + 64 * (sheet.rows() + 64 * sheet.tall());
+        long[] bands = FarConfig.get().impostorOctaBands ? ImpostorAtlas.bands(sheet) : null;
+        if (bands == null) {
+            octahedralRect(at, out, board, x, y, z, yaw, code, 0, ImpostorPixels.BANDS, 0, ImpostorPixels.BAND_COLUMNS - 1);
+            return;
+        }
+        // The frames the shader picks, picked the same way: their bands, side by side, cover what it draws.
+        FarConfig config = FarConfig.get();
+        int[] picked = ImpostorViews.pick(sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS);
+        long union0 = config.impostorOctaBlend ? 0 : bands[picked[0]];
+        int[] left = new int[ImpostorPixels.BANDS], right = new int[ImpostorPixels.BANDS];
+        for (int band = 0; band < ImpostorPixels.BANDS; band++) {
+            left[band] = ImpostorPixels.BAND_COLUMNS;
+            right[band] = -1;
+            for (int i = 0; i < 3; i++) {
+                long packed = config.impostorOctaBlend ? bands[picked[1 + i]] : union0;
+                int l = (int) (packed >>> (8 * band)) & 0xF, r = (int) (packed >>> (8 * band + 4)) & 0xF;
+                if (l > r) continue;
+                left[band] = Math.min(left[band], l);
+                right[band] = Math.max(right[band], r);
+            }
+        }
+        // Small on screen, the bands go two by two, then four, then one: thin strips cost more than they save.
+        double distance = Math.sqrt(board.x * board.x + board.y * board.y + board.z * board.z);
+        double pixels = distance < 1e-3 ? Double.MAX_VALUE : board.size / distance * GhostRenderer.pixelsPerRadian();
+        int strips = pixels < 8 ? 8 : pixels < 16 ? 4 : pixels < 32 ? 2 : 1;
+        for (int first = 0; first < ImpostorPixels.BANDS; first += strips) {
+            int l = ImpostorPixels.BAND_COLUMNS, r = -1;
+            for (int band = first; band < first + strips; band++) {
+                if (left[band] > right[band]) continue;
+                l = Math.min(l, left[band]);
+                r = Math.max(r, right[band]);
+            }
+            // An empty strip is not drawn at all.
+            if (l > r) continue;
+            octahedralRect(at, out, board, x, y, z, yaw, code, first, strips, l, r);
+        }
+    }
+
+    private static void octahedralRect(PoseStack.Pose at, VertexConsumer out, Billboard board, float x, float y, float z,
+                                       int yaw, float code, int first, int strips, int left, int right) {
+        int band = left | right << 4 | strips << 8;
+        for (int corner = 0; corner < 4; corner++) {
+            out.addVertex(at, x, y, z)
+                    .setColor(yaw >> 8, yaw & 0xFF, board.sheet.grid(), 255)
+                    .setUv((float) board.size, code)
+                    .setOverlay(corner + 4 * first | band << 16)
+                    .setLight(board.light)
+                    .setNormal(at, 0f, 1f, 0f);
+        }
     }
 
     private static void vertex(PoseStack.Pose at, VertexConsumer out, int light, float x, float y, float z,

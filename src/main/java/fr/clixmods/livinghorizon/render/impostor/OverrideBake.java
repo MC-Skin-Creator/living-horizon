@@ -68,6 +68,13 @@ final class OverrideBake implements BakeBackend {
     private static final boolean DIRECT_DEPTH = false;
     //?}
 
+    /** Whether {@link #readDepth} can read a depth texture straight from OpenGL on this version. */
+    //? if >=1.21.11 {
+    private static final boolean DIRECT_DEPTH_READS = true;
+    //?} else {
+    /*private static final boolean DIRECT_DEPTH_READS = false;
+    *///?}
+
     /** Whether the depth runs from 1 near to 0 far, as it does from 26.2. */
     //? if >=26.2 {
     /*private static final boolean REVERSED = true;
@@ -153,8 +160,7 @@ final class OverrideBake implements BakeBackend {
         return created;
     }
 
-    private Lighting lighting() {
-        boolean even = ImpostorAtlas.relief();
+    private Lighting lighting(boolean even) {
         if (lighting == null || evenLighting != even) {
             if (lighting == null) lighting = new Lighting();
             evenLighting = even;
@@ -197,14 +203,18 @@ final class OverrideBake implements BakeBackend {
         int render = request.render();
         GpuDevice device = RenderSystem.getDevice();
         int bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
+        int views = request.views();
         GpuBuffer buffer = device.createBuffer(() -> "living horizon impostor read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ bytes * ImpostorViews.VIEWS);
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ bytes * views);
         // The depth, one float a pixel, for the normal maps.
         int depthBytes = render * render * Float.BYTES;
-        GpuBuffer depths = !ImpostorAtlas.relief() || DIRECT_DEPTH ? null : device.createBuffer(() -> "living horizon impostor depth read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ depthBytes * ImpostorViews.VIEWS);
+        // Octahedral frames read their depth straight from OpenGL too: the game's copy of a depth
+        // texture reads from a framebuffer without colour, which some drivers (Mesa) refuse.
+        boolean directDepth = DIRECT_DEPTH || request.octahedral() && DIRECT_DEPTH_READS;
+        GpuBuffer depths = !ImpostorAtlas.normalMaps() || directDepth ? null : device.createBuffer(() -> "living horizon impostor depth read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ depthBytes * views);
         // Read straight from OpenGL, view by view (DIRECT_DEPTH).
-        float[][] direct = ImpostorAtlas.relief() && DIRECT_DEPTH ? new float[ImpostorViews.VIEWS][] : null;
+        float[][] direct = ImpostorAtlas.normalMaps() && directDepth ? new float[views][] : null;
         boolean sent = false;
         try {
             Target target = target();
@@ -218,7 +228,7 @@ final class OverrideBake implements BakeBackend {
             RenderSystem.outputColorTextureOverride = target.colorView;
             RenderSystem.outputDepthTextureOverride = target.depthView;
             //?}
-            for (int view = 0; view < ImpostorViews.VIEWS; view++) {
+            for (int view = 0; view < views; view++) {
                 //? if >=26.2 {
                 /*// Depth runs from 1 near to 0 far from 26.2.
                 encoder.clearColorAndDepthTextures(target.color, new Vector4f(0f), target.depth, 0.0);
@@ -233,8 +243,8 @@ final class OverrideBake implements BakeBackend {
                 encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
                 RenderSystem.setProjectionMatrix(target.projection.getBuffer(render, render), ProjectionType.ORTHOGRAPHIC);
                 //?}
-                PoseStack pose = ImpostorAtlas.pose(request, size, render);
-                lighting().setupFor(Lighting.Entry.LEVEL);
+                PoseStack pose = ImpostorAtlas.pose(request, size, render, view);
+                lighting(ImpostorAtlas.evenLight(request)).setupFor(Lighting.Entry.LEVEL);
                 //? if >=26.3 {
                 /*ImpostorAtlas.draw(minecraft, request, view, pose, target.storage);
                 try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
@@ -255,7 +265,7 @@ final class OverrideBake implements BakeBackend {
                 buffers.endBatch();
                 *///?}
                 if (direct != null) direct[view] = readDepth(target.depth, render);
-                boolean last = view == ImpostorViews.VIEWS - 1;
+                boolean last = view == views - 1;
                 // Before the colour: done by the time the last colour copy says it is.
                 if (depths != null) {
                     encoder.copyTextureToBuffer(target.depth, depths, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ depthBytes * view,
@@ -286,8 +296,8 @@ final class OverrideBake implements BakeBackend {
      * another renderer. The pack state OpenGL reads it with is put back as it was found.
      */
     private static float @Nullable [] readDepth(GpuTexture depth, int render) {
-        //? if >=26.3 {
-        /*if (!(depth instanceof com.mojang.blaze3d.opengl.GlTexture gl)) return null;
+        //? if >=1.21.11 {
+        if (!(depth instanceof com.mojang.blaze3d.opengl.GlTexture gl)) return null;
         float[] out = new float[render * render];
         int pack = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
         int alignment = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT);
@@ -309,9 +319,9 @@ final class OverrideBake implements BakeBackend {
             org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, pack);
         }
         return out;
-        *///?} else {
-        return null;
-        //?}
+        //?} else {
+        /*return null;
+        *///?}
     }
 
     /** The views are read back: their pixels go on to {@code readBack}. */
@@ -328,7 +338,7 @@ final class OverrideBake implements BakeBackend {
                 *///?} else {
                 try (GpuBuffer.MappedView mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, true, false)) {
                 //?}
-                    pictures = ImpostorPixels.views(mapped.data(), ImpostorViews.VIEWS, request.render());
+                    pictures = ImpostorPixels.views(mapped.data(), request.views(), request.render());
                 }
                 if (depthBuffer != null) {
                     //? if >=26.2 {
@@ -336,7 +346,7 @@ final class OverrideBake implements BakeBackend {
                     *///?} else {
                     try (GpuBuffer.MappedView mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(depthBuffer, true, false)) {
                     //?}
-                        depths = ImpostorPixels.depths(mapped.data(), ImpostorViews.VIEWS, request.render(), REVERSED);
+                        depths = ImpostorPixels.depths(mapped.data(), request.views(), request.render(), REVERSED);
                     }
                 } else if (direct != null) {
                     depths = new float[direct.length][];

@@ -420,6 +420,46 @@ public final class FarConfig {
     public static final int MIN_ANIMATION_DISTANCE = 16, MAX_ANIMATION_DISTANCE = 2000;
 
     /**
+     * Octahedral impostors: each mob or entity is baked from 25 directions round and above it,
+     * with a normal map for each, and the graphics card blends the three nearest to the camera
+     * and lights them as the game lights a model (see {@code OctahedralImpostors}). Off: the
+     * classic eight pictures round it. Only on 1.21.11 and 26.3, and never under a shader pack.
+     */
+    public boolean impostorOctahedral = false;
+
+    /**
+     * Frames along a side of an octahedral sheet ({@link #impostorOctahedral}): 8 takes 64 frames
+     * of 32 pixels, two rows of a page; 16 takes 256, eight rows, four times the memory. Every
+     * sheet is baked again when it changes.
+     */
+    public int impostorOctaGrid = 8;
+
+    /** Range of {@link #impostorOctaGrid}. */
+    public static final int MIN_OCTA_GRID = 4, MAX_OCTA_GRID = 16;
+
+    /** Octahedral: the three frames round the camera blended; off, the nearest one alone. */
+    public boolean impostorOctaBlend = true;
+
+    /**
+     * Octahedral: each frame read where its depth puts the surface, not where its plane does:
+     * sharper while blending. Needs {@link #impostorOctaNormals}, whose map holds the depth.
+     */
+    public boolean impostorOctaParallax = true;
+
+    /**
+     * Octahedral: frames baked lit evenly with a normal map each, lit in the world as a model is;
+     * off, baked with the game's shading and no normal map, half the memory.
+     */
+    public boolean impostorOctaNormals = true;
+
+    /**
+     * Octahedral: each figure drawn as eight strips fitted to its outline instead of one square,
+     * fewer empty pixels shaded for eight times the vertices the CPU writes. Off by default:
+     * here the CPU writes every vertex, and most figures are a few pixels tall.
+     */
+    public boolean impostorOctaBands = false;
+
+    /**
      * Megabytes of video memory the mobs' impostor pictures may take, apart from the players':
      * taken only as looks are met, the picture used longest ago making room when full.
      */
@@ -597,6 +637,11 @@ public final class FarConfig {
     public int joinHurrySpeed = 200;
     /** A panel of what the mod does and costs, in the corner of the screen. */
     public boolean debugHud = false;
+    /**
+     * Every mob and entity drawn as its simplified image whatever its distance and size, the game's
+     * own ones near the player included, through a spyglass too: to look at the pictures up close.
+     */
+    public boolean debugAllPictured = false;
     /** 0: off; 1: the game's depth; 2: with the far terrain merged in; 3: after the entities; 4: the whole world drawn. */
     public int debugDepthView = 0;
 
@@ -770,6 +815,7 @@ public final class FarConfig {
         config.impostorMobMemory = Math.clamp(config.impostorMobMemory, MIN_MOB_MEMORY, MAX_MOB_MEMORY);
         config.impostorPlayerMemory = Math.clamp(config.impostorPlayerMemory, MIN_PLAYER_MEMORY, MAX_PLAYER_MEMORY);
         config.impostorPixels = Math.clamp(config.impostorPixels, 0, MAX_IMPOSTOR_PIXELS);
+        config.impostorOctaGrid = Math.clamp(config.impostorOctaGrid, MIN_OCTA_GRID, MAX_OCTA_GRID);
         config.impostorDistance = Math.clamp(config.impostorDistance, 0, MAX_IMPOSTOR_DISTANCE);
         config.impostorAnimationDistance = Math.clamp(config.impostorAnimationDistance, MIN_ANIMATION_DISTANCE,
                 MAX_ANIMATION_DISTANCE);

@@ -94,7 +94,7 @@ final class DeviceBake implements BakeBackend {
                     ProjectionType.ORTHOGRAPHIC);
             for (int view = 0; view < ImpostorViews.VIEWS; view++) {
                 encoder.clearColorAndDepthTextures(target.getColorTexture(), 0, target.getDepthTexture(), 1.0);
-                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, size, render), buffers);
+                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, size, render, view), buffers);
                 buffers.endBatch();
                 boolean last = view == ImpostorViews.VIEWS - 1;
                 encoder.copyTextureToBuffer(target.getColorTexture(), buffer, bytes * view,
