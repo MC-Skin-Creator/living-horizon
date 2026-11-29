@@ -948,7 +948,10 @@ come back, add it here in the same pull request: this file is what the next sess
   building alone (sorting 26 000 used it all, and those out of view were never built); a still
   copy with nothing left to walk or turn is looked at once in sixteen ticks; the choice sorts only when something is cut or the
   spyglass is up, and the guessed mobs are worked out again only when what they depend on
-  changed (`Foresight.wantedIfChanged`). The `seedcrowd` scenario measures it all; the
+  changed (`Foresight.wantedIfChanged`). A guessed or shared mob's tag (`MobMemory.packTag`) is read
+  at once too: queued on that executor while the player flew over new land, thousands of copies
+  showed as *waiting* (violet boxes), under the spyglass as well, which is now served first. The
+  `seedcrowd` scenario measures it all, `spyglassbuild` with that executor kept busy; the
   *Statistics...* screen counts what is kept.
 - **The debug panel's costs compared** (*Tick: choosing mobs* and *Frame: extraction* the
   largest): each time is per call. Choosing runs once a second, the guessed mobs nested in it;

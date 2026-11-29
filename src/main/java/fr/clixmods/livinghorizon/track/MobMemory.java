@@ -1172,21 +1172,23 @@ public final class MobMemory {
         boolean background = config.optBackgroundBuild;
         long budget = System.nanoTime() + BUILD_BUDGET;
         int reads = 0;
-        // Those the player sees first, the nearest first, then the others: sorted out before the
-        // budget starts, which counts the building alone, however many wait.
+        // Those the spyglass looks at first, then those the player sees, the nearest first, then the
+        // others: sorted out before the budget starts, which counts the building alone, however many
+        // wait. Through the spyglass thousands may be in view: those it points at come first.
         int builds = 0, unbuilt = 0;
         if (background) {
             Vec3 sight = self.getViewVector(1f);
-            List<Remembered> seen = new ArrayList<>(), unseen = new ArrayList<>();
+            List<Remembered> scoped = new ArrayList<>(), seen = new ArrayList<>(), unseen = new ArrayList<>();
             for (Remembered mob : shown()) {
                 if (mob.gone || mob.handover != null || mob.puppet != null || mob.failed) continue;
-                (seen(mob, sight) ? seen : unseen).add(mob);
+                if (foresight.inScope(mob.x, mob.y + 1, mob.z)) scoped.add(mob);
+                else (seen(mob, sight) ? seen : unseen).add(mob);
             }
-            unbuilt = seen.size() + unseen.size();
+            unbuilt = scoped.size() + seen.size() + unseen.size();
             long started = System.nanoTime();
             budget = started + BUILD_BUDGET;
             building:
-            for (List<Remembered> group : List.of(seen, unseen)) {
+            for (List<Remembered> group : List.of(scoped, seen, unseen)) {
                 for (Remembered mob : group) {
                     if (System.nanoTime() >= budget) break building;
                     CompletableFuture<CompoundTag> parsed = reading(mob, true);
@@ -1604,7 +1606,11 @@ public final class MobMemory {
 
     /** A mob known only from the server, read off the game's thread when {@code background}. */
     private static CompletableFuture<CompoundTag> packTag(String type, SharedPositions.MobReport report, boolean background) {
-        return background
+        // A kind, a variant and an age are a few bytes: read at once, never queued behind the
+        // game's background executor, which world generation keeps busy (the copies of guessed
+        // mobs waited there for minutes, under the spyglass too). Only what a mob wears may be long.
+        String extra = report.extra();
+        return background && extra != null && extra.length() > READ_AT_ONCE
                 ? CompletableFuture.supplyAsync(() -> packTag(type, report), Util.backgroundExecutor())
                 : CompletableFuture.completedFuture(packTag(type, report));
     }
