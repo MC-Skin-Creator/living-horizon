@@ -63,6 +63,8 @@ public final class ImpostorScreenScenario implements Scenario {
                 throw new AssertionError("Expected two villager pictures, got " + keys.size() + " keys, " + baked + " baked");
             }
 
+            // Figures turning and walking on their cards would tell the two screenshots apart.
+            ImpostorScreen.still(true);
             context.setScreen(() -> new ImpostorScreen(null));
             context.runOnClient(minecraft -> keys.forEach(ImpostorAtlas::sheet));
             Path first = Scene.screenshot(context, this, "first");
@@ -70,7 +72,27 @@ public final class ImpostorScreenScenario implements Scenario {
                 for (int i = keys.size() - 1; i >= 0; i--) ImpostorAtlas.sheet(keys.get(i));
             });
             Path second = Scene.screenshot(context, this, "second");
+            // A card opened: its whole sheet.
+            context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(keys.get(0)));
+            Scene.screenshot(context, this, "sheet");
+            ImpostorScreen.still(false);
+
+            // The same villagers octahedral: tagged so on their cards, their sheets taller.
+            Scene.configure(context, config -> config.impostorOctahedral = true);
             context.setScreen(() -> null);
+            context.waitTicks(10);
+            context.runOnClient(minecraft -> {
+                for (Entity entity : minecraft.level.entitiesForRendering()) {
+                    if (entity instanceof LivingEntity && entity != minecraft.player) ImpostorAtlas.request(ImpostorKey.of(entity), entity);
+                }
+            });
+            context.waitTicks(120);
+            context.setScreen(() -> new ImpostorScreen(null));
+            Scene.screenshot(context, this, "octahedral");
+            context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(ImpostorAtlas.shown(keys.get(0))));
+            Scene.screenshot(context, this, "octahedral-sheet");
+            context.setScreen(() -> null);
+            Scene.configure(context, config -> config.impostorOctahedral = false);
 
             context.runOnClient(minecraft -> minecraft.options.showAutosaveIndicator().set(true));
             long changed = changedPixels(first, second);

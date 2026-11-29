@@ -490,7 +490,7 @@ public final class ImpostorAtlas {
      * Octahedral Mode (the mod's own figures excepted), the key itself otherwise. Both kinds stay in
      * the pages: switching the mode finds the other kind baked already.
      */
-    static ImpostorKey shown(ImpostorKey key) {
+    public static ImpostorKey shown(ImpostorKey key) {
         if (!octahedral || FIGURES.contains(key) || ImpostorKey.octahedral(key) != null) return key;
         boolean shader = octahedralShader;
         return ImpostorKey.octahedral(key, grid, shader, shader ? octahedralNormals : relief);

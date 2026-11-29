@@ -962,8 +962,12 @@ stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`, `frameY`)
 grid 8 is two rows of tiles tall, of grid 16 eight. `SheetAllocator` gives such a kind pages whose
 rows are that tall (`tall`), counted as many rows against the budget, and the files on disk hold
 them as they are. The disk's fingerprint says how they were baked (`ImpostorAtlas.bakeLine`).
-Changing the mode, the grid, the normal maps or turning a shader pack on or off bakes every
-sheet again.
+An octahedral sheet has a key of its own (`ImpostorKey.octahedral`: the classic key, the grid,
+for the shader or a pack, with normal maps or not), so classic and octahedral sheets live side by
+side, in the pages and on disk: switching the mode, the grid or the normal maps only changes which
+keys are asked for (`ImpostorAtlas.shown`) and bakes nothing already baked. A page gets its normal
+map with the first sheet that has one. Turning a shader pack that reads normal maps on or off still
+bakes every sheet again (`relief`).
 
 **Drawn by the mod's shader** (no shader pack): a render type of its own (`OctahedralImpostors`),
 one pipeline per variant of the options, made the first time it is drawn, so that an option off
@@ -1196,7 +1200,7 @@ video memory the walks take as well as which mobs walk.
 - **Cost.** Two sheets more per look of a mob that walks: 340 KB more video memory (680 KB with
   normal maps), three times its resting picture. The frame's cost is unchanged: one quad a figure.
   `walkingpictures` shows the stride in two screenshots and the three sheets of each look.
-- **Preview.** *Picture Preview...* shows a walk as one row, not three: *Animated* under its name
+- **Preview.** *Simplified Images...* shows a walk as one card, not three: *Animated* under its name
   while every picture of its walk is baked, its views stepping through them; *Still* otherwise
   (the setting off, past the distance, not baked yet). The line under the memory counts the
   animated looks and what their walks take.
@@ -1328,10 +1332,14 @@ that a mob met in an earlier game is read back rather than baked.
 
 ### Preview
 
-*Picture Preview...* in the settings, or `/livinghorizon impostors`: every figure baked,
-its eight views, and its front view at 32, 16 and 8 screen pixels, as it looks far away.
-*Rebuild* throws every picture away, on disk too, and bakes the figures on hand anew, even
-after a failed bake.
+*Simplified Images...* in the settings, or `/livinghorizon impostors` (`ui/ImpostorScreen`): every
+figure baked, a card each in a row that scrolls across, the figure turning round on itself (the
+eight views of a classic sheet, or the frames on the horizon of an octahedral one, in the order a
+camera going round meets them) and walking when its pictures walk; under it its name, *Classic* or
+*Octahedral*, and where, when and in which world its pictures were made. A click on a card shows
+its whole sheet as the atlas holds it; a click or Escape goes back. `ImpostorScreen.still` stops
+the figures for the game tests, which compare screenshots. *Rebuild* throws every picture away, on
+disk too, and bakes the figures on hand anew, even after a failed bake.
 
 ## Far terrain depth
 
@@ -1855,7 +1863,7 @@ update, measure the same scene. Birds still choose where they fly by chance.
 |---|---|
 | `/livinghorizon` | Whether positions are shared, how many mobs are remembered and drawn, the cost per tick and per frame, and every distant player followed, with where their position comes from and how far they are |
 | `/livinghorizon config` | Opens the settings |
-| `/livinghorizon impostors` | Opens the impostor preview (*Picture Preview...*) |
+| `/livinghorizon impostors` | Opens the impostor preview (*Simplified Images...*) |
 | `/livinghorizon scan [radius]` | Reads the mobs of the chunks around, in single player (see [Scanning nearby mobs](#scanning-nearby-mobs)) |
 | `/livinghorizon foresee [radius]` | Foresees the animals of the land nobody explored within that many chunks, up to 1024 (see [Animals of unexplored land](#animals-of-unexplored-land)) |
 | `/livinghorizon bird <kind>` | Calls a group of birds of that kind (see [Calling birds](#calling-birds)) |
