@@ -275,7 +275,7 @@ public final class ImpostorDisk {
         Inputs inputs = new Inputs(Platform.configDir().resolve("livinghorizon").resolve("impostors"),
                 minecraft.gameDirectory, minecraft.getLaunchedVersion(),
                 List.copyOf(minecraft.getResourcePackRepository().getSelectedIds()), ImpostorAtlas.relief(),
-                ImpostorAtlas.bakeLine());
+                "");
         return CompletableFuture.supplyAsync(() -> find(inputs), IO).exceptionally(error -> {
             LivingHorizonClient.LOGGER.warn("Could not look for the saved impostors", error);
             return new Found(Set.of(), Map.of());

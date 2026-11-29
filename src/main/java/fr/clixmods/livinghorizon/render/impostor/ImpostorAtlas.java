@@ -321,10 +321,13 @@ public final class ImpostorAtlas {
 
         static Request of(ImpostorKey key, Entity puppet, double grow, @Nullable Rider rider) {
             // A picture of a movement stands in its tiles where its resting picture was moved to.
-            ImpostorKey.Walk walk = ImpostorKey.walk(key);
-            float centred = CENTRED.getOrDefault(key, walk == null ? Float.NaN : CENTRED.getOrDefault(walk.rest(), Float.NaN));
+            // An octahedral key is the picture of a classic one, whose walk it shares.
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            ImpostorKey.Walk walk = ImpostorKey.walk(ImpostorKey.classic(key));
+            float centred = octa != null ? Float.NaN
+                    : CENTRED.getOrDefault(key, walk == null ? Float.NaN : CENTRED.getOrDefault(walk.rest(), Float.NaN));
             return new Request(key, puppet, null, grow, rider, centred, walk == null ? 0 : walk.frame(), false,
-                    ImpostorAtlas.octahedral ? ImpostorAtlas.grid : 0);
+                    octa == null ? 0 : octa.grid());
         }
 
         /** One of the mod's own figures: its tile is the size it asks for, never grown, never octahedral. */
@@ -442,15 +445,6 @@ public final class ImpostorAtlas {
         return octahedral && octahedralShader;
     }
 
-    /**
-     * How the octahedral sheets are baked now, for the disk's fingerprint: empty when they are
-     * not; else the grid, and whether for the mod's shader (with or without normal maps) or a pack.
-     */
-    static String bakeLine() {
-        if (!octahedral) return "";
-        return "grid " + grid + (octahedralShader ? octahedralNormals ? " shader normals depth" : " shader" : " pack");
-    }
-
     /** Whether the octahedral sheets drawn by the mod's shader have normal maps now (with the depth for the parallax). */
     public static boolean octahedralNormals() {
         return octahedralShader() && octahedralNormals;
@@ -461,19 +455,45 @@ public final class ImpostorAtlas {
         return grid;
     }
 
-    /** Whether the pages have normal maps beside them: for a shader pack, or for the octahedral shader. */
+    /** Whether the sheets baked now may have normal maps: for a shader pack, or for the octahedral shader. */
     static boolean normalMaps() {
         return relief || octahedralShader() && octahedralNormals;
     }
 
+    /**
+     * Whether the sheet of {@code key} has a normal map: an octahedral one as it was baked, a
+     * classic one for a shader pack ({@link #relief}).
+     */
+    static boolean normalMaps(ImpostorKey key) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        return octa != null ? octa.normals() : relief;
+    }
+
+    /** Whether the sheet {@code request} bakes has a normal map: its depth is read back for it. */
+    static boolean normalMaps(Request request) {
+        return normalMaps(request.key);
+    }
+
     /** Whether a sheet baked for {@code request} is lit evenly, the light being worked out later from its normal map. */
     static boolean evenLight(Request request) {
-        return relief || request.octahedral() && octahedralShader() && octahedralNormals;
+        return normalMaps(request.key);
     }
 
     /** Tiles down its page the sheet of {@code key} takes: several for an octahedral one. */
     private static int tall(ImpostorKey key) {
-        return octahedral && !FIGURES.contains(key) ? ImpostorViews.tall(grid) : 1;
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        return octa != null ? ImpostorViews.tall(octa.grid()) : 1;
+    }
+
+    /**
+     * The key the pictures of {@code key} are baked and looked up under now: its octahedral key in
+     * Octahedral Mode (the mod's own figures excepted), the key itself otherwise. Both kinds stay in
+     * the pages: switching the mode finds the other kind baked already.
+     */
+    static ImpostorKey shown(ImpostorKey key) {
+        if (!octahedral || FIGURES.contains(key) || ImpostorKey.octahedral(key) != null) return key;
+        boolean shader = octahedralShader;
+        return ImpostorKey.octahedral(key, grid, shader, shader ? octahedralNormals : relief);
     }
 
     /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */
@@ -527,6 +547,11 @@ public final class ImpostorAtlas {
         return normalMaps() ? 2 * MIPS : MIPS;
     }
 
+    /** How many levels the sheet of {@code key} has. */
+    static int levels(ImpostorKey key) {
+        return normalMaps(key) ? 2 * MIPS : MIPS;
+    }
+
     /** The texture Iris is handed as the normal map of {@code page}, or null for none. */
     public static @Nullable AbstractTexture normalsOf(Object page) {
         if (!relief) return null;
@@ -546,19 +571,14 @@ public final class ImpostorAtlas {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
                     Minecraft.getInstance().getTextureManager().register(id(number), texture);
                     if (relief) IrisNormals.register(texture.getClass(), ImpostorAtlas::normalsOf);
-                    if (normalMaps()) {
-                        AbstractTexture normals = BACKEND.create("living horizon impostor normals " + number, width, height);
-                        NORMALS.put(number, normals);
-                        // The octahedral shader reads them by name, as the page's colours are.
-                        if (octahedralShader()) Minecraft.getInstance().getTextureManager().register(normalsId(number), BACKEND.borrowed(normals));
-                    }
+                    // The normal map comes with the first sheet that has one (place).
                     return texture;
                 }
 
                 @Override
                 public void release(int number, AbstractTexture texture) {
                     Minecraft.getInstance().getTextureManager().release(id(number));
-                    if (octahedralShader() && NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
+                    if (NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
                 }
@@ -704,6 +724,7 @@ public final class ImpostorAtlas {
     /** The pictures of a figure, if baked. Counts as a use, so the sheets in use are kept. */
     public static @Nullable Sheet sheet(ImpostorKey key) {
         settle();
+        key = shown(key);
         return ALLOCATOR.get(ALIASES.getOrDefault(key, key));
     }
 
@@ -712,6 +733,8 @@ public final class ImpostorAtlas {
      * it counts as a use: the figures on hand keep their sheets.
      */
     public static void request(ImpostorKey key, Entity puppet) {
+        settle();
+        key = shown(key);
         ImpostorKey.Walk walk = ImpostorKey.walk(key);
         if (walk != null) {
             walking(walk.rest(), puppet);
@@ -824,6 +847,8 @@ public final class ImpostorAtlas {
      * kept on disk: a rider is a player, whose skin may change.
      */
     public static void request(ImpostorKey key, Entity mount, Rider rider) {
+        settle();
+        key = shown(key);
         if (failed || sheet(key) != null || UNDRAWABLE.contains(key) || refused(key) || !QUEUED.add(key)) return;
         queue(Request.of(key, mount, grown(key), rider));
     }
@@ -950,24 +975,19 @@ public final class ImpostorAtlas {
     /** Drops what a reload or a switch-off made stale. */
     private static void settle() {
         boolean wanted = wantsRelief();
-        boolean octahedralNow = octahedralWanted;
-        // Only what changes how a sheet is baked: the pack or not, the normal maps, the grid.
-        boolean shaderNow = octahedralShaderWanted, normalsNow = octahedralNormalsWanted;
-        int gridNow = gridWanted;
-        if (wanted != relief || octahedralNow != octahedral
-                || octahedralNow && (shaderNow != octahedralShader || normalsNow != octahedralNormals || gridNow != grid)) {
-            dirty = true;
-        }
+        // Octahedral Mode and its options only change which keys are asked for (shown): every
+        // sheet already baked, classic or octahedral, stays.
+        octahedral = octahedralWanted;
+        octahedralShader = octahedralShaderWanted;
+        octahedralNormals = octahedralNormalsWanted;
+        grid = gridWanted;
+        if (wanted != relief) dirty = true;
         if (!dirty) return;
         dirty = false;
         generation++;
         ALLOCATOR.clear();
         // Every page was released just now: the pictures to come are baked the new way.
         relief = wanted;
-        octahedral = octahedralNow;
-        octahedralShader = shaderNow;
-        octahedralNormals = normalsNow;
-        grid = gridNow;
         BANDS.clear();
         ORIGINS.clear();
         ALIASES.clear();
@@ -1041,7 +1061,7 @@ public final class ImpostorAtlas {
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
-            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(), tall(loaded.key))) {
+            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(loaded.key), tall(loaded.key))) {
                 ImpostorDisk.forget(loaded.key);
                 queue(loaded.bake());
                 continue;
@@ -1055,8 +1075,8 @@ public final class ImpostorAtlas {
             }
             try {
                 float feet = Float.isNaN(loaded.stored.feet()) ? feet(loaded.key) : loaded.stored.feet();
-                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels(),
-                        loaded.figure == null && octahedral ? grid : 0);
+                ImpostorKey.Octahedral octa = ImpostorKey.octahedral(loaded.key);
+                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels(), octa == null ? 0 : octa.grid());
                 if (ALLOCATOR.contains(loaded.key)) {
                     ORIGINS.put(loaded.key, new Origin(Source.DISK, loaded.stored.bakedAt(), loaded.stored.world()));
                 }
@@ -1449,10 +1469,11 @@ public final class ImpostorAtlas {
             int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
             int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
                     ImpostorViews.TILE, tall);
-            if (normalMaps()) {
+            if (normalMaps(request)) {
                 // Baked for a pack or the octahedral shader to light: its normal map's levels after the colours'.
                 // The octahedral shader's hold the depth too, for the parallax; a pack's are leant for Iris.
-                boolean shaded = request.octahedral() && octahedralShader();
+                ImpostorKey.Octahedral octa = ImpostorKey.octahedral(request.key);
+                boolean shaded = octa != null && octa.shader();
                 int[][] normals = new int[pictures.length][];
                 for (int view = 0; view < pictures.length; view++) {
                     normals[view] = depths == null || !request.octahedral() && !relief ? ImpostorPixels.flat(pictures[view])
@@ -1510,8 +1531,8 @@ public final class ImpostorAtlas {
             int tile = ImpostorViews.TILE >> level;
             BACKEND.write(page, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
         }
-        AbstractTexture normals = NORMALS.get(index / SheetAllocator.ROWS);
-        if (normals != null && levels.length == 2 * MIPS) {
+        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(index / SheetAllocator.ROWS, page) : null;
+        if (normals != null) {
             for (int level = 0; level < MIPS; level++) {
                 int tile = ImpostorViews.TILE >> level;
                 BACKEND.write(normals, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
@@ -1521,6 +1542,19 @@ public final class ImpostorAtlas {
         // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).
         if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid));
         return true;
+    }
+
+    /**
+     * The normal map of a page, made with the first sheet placed in it that has one, as large as
+     * the page, and named for the octahedral shader, which reads it by name as it reads the colours.
+     */
+    private static AbstractTexture normalsPage(int number, AbstractTexture page) {
+        AbstractTexture normals = NORMALS.get(number);
+        if (normals != null) return normals;
+        normals = BACKEND.create("living horizon impostor normals " + number, ALLOCATOR.pageWidth(number), ALLOCATOR.pageHeight(number));
+        NORMALS.put(number, normals);
+        Minecraft.getInstance().getTextureManager().register(normalsId(number), BACKEND.borrowed(normals));
+        return normals;
     }
 
     /** Whether a figure is pictured round its middle, from a height: a flyer, a boat, a vehicle. */

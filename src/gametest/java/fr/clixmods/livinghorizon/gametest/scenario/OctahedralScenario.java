@@ -47,6 +47,14 @@ public final class OctahedralScenario implements Scenario {
             Scene.screenshot(context, this, "level-octahedral");
             Scene.screenshotAtlas(context, this);
 
+            // Back to classic, then octahedral again: both kinds are kept, nothing is baked anew.
+            int before = context.computeOnClient(minecraft -> ImpostorAtlas.bakes());
+            bake(context, false);
+            bake(context, true);
+            int after = context.computeOnClient(minecraft -> ImpostorAtlas.bakes());
+            Scene.log("octahedral toggled twice: " + (after - before) + " bakes");
+            if (after != before) throw new AssertionError("Switching Octahedral Mode baked " + (after - before) + " pictures again");
+
             // On a block of glass 40 blocks up: the rows are seen from 25 to 40 degrees above.
             Scene.command(world, "execute as @p at @s run setblock ~ ~39 ~ glass");
             Scene.command(world, "execute as @p at @s run tp @s ~ ~40 ~ 0 30");
