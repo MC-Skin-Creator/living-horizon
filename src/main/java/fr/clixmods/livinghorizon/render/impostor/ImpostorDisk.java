@@ -148,6 +148,11 @@ public final class ImpostorDisk {
         return true;
     }
 
+    /** How many sheets earlier games saved for the current fingerprint; 0 until {@link #ready()}. */
+    public static int saved() {
+        return ready() ? SAVED.size() : 0;
+    }
+
     /** Whether a sheet is on disk, never for a player. False until {@link #ready()}. */
     public static boolean has(ImpostorKey key) {
         return ready() && SAVED.contains(key);

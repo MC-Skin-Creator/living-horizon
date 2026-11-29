@@ -393,7 +393,8 @@ public final class ImpostorAtlas {
 
         /** Pixels along a side of the target a view is drawn in. */
         int render() {
-            return RENDER;
+            // An octahedral frame is half a tile: drawn at half the size, it is still twice its pixels.
+            return octahedral() ? RENDER / 2 : RENDER;
         }
     }
 
@@ -881,6 +882,26 @@ public final class ImpostorAtlas {
         return false;
     }
 
+    /**
+     * Nanoseconds the render thread spent baking since the game started: drawing the views, reading
+     * them back, making the pictures; then how many sheets were drawn. For the game tests and the
+     * debug tools, to see what a bake costs.
+     */
+    static final long[] COSTS = new long[4];
+
+    /** {@link #COSTS}, a copy. */
+    public static long[] costs() {
+        return COSTS.clone();
+    }
+
+    /** Sheets baked and placed since the game started, read back from disk not counted. */
+    private static int placed;
+
+    /** Sheets ready since the game started: baked, or read back from disk. For the progress bar. */
+    public static int finished() {
+        return placed + loads;
+    }
+
     /** Sheets read from disk rather than baked, since the game started. */
     public static int loads() {
         return loads;
@@ -1025,6 +1046,7 @@ public final class ImpostorAtlas {
 
     private static void bakeQueued() {
         settle();
+        finishPictured();
         if (!usable()) {
             for (Request request : QUEUE) QUEUED.remove(request.key);
             for (Request request : WALK_QUEUE) QUEUED.remove(request.key);
@@ -1057,6 +1079,8 @@ public final class ImpostorAtlas {
                 request(figure.getKey(), figure.getValue());
             }
         }
+        // A figure drawn over several frames is finished first.
+        if (!resumePending(minecraft)) return;
         long end = System.nanoTime() + BUDGET;
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
@@ -1095,15 +1119,7 @@ public final class ImpostorAtlas {
                 QUEUED.remove(request.key);
                 continue;
             }
-            Runnable back = request.puppet != null ? Puppets.atRest(request.puppet) : () -> {
-            };
-            Runnable turnedBack = request.puppet != null ? facingBack(request.puppet) : () -> {
-            };
-            // Its clocks and legs held, as its rider's: see steady.
-            Runnable played = request.puppet != null ? steady(request.puppet) : () -> {
-            };
-            Runnable riderPlayed = request.rider != null ? steady(request.rider.entity()) : () -> {
-            };
+            Runnable held = hold(request);
             try {
                 bake(minecraft, request);
             } catch (LeftOut leftOut) {
@@ -1114,12 +1130,10 @@ public final class ImpostorAtlas {
                 fail(error);
                 return;
             } finally {
-                back.run();
-                turnedBack.run();
-                played.run();
-                riderPlayed.run();
+                held.run();
             }
-            if (System.nanoTime() > end) return;
+            // A figure drawn over several frames: the next ones finish it before another starts.
+            if (PENDING != null || System.nanoTime() > end) return;
         }
     }
 
@@ -1183,8 +1197,9 @@ public final class ImpostorAtlas {
         bakes++;
         int baking = generation;
         boolean sent = false;
+        long drawing = System.nanoTime();
         try {
-            BACKEND.drawViews(minecraft, request, size, new BakeBackend.ReadBack() {
+            Object batch = BACKEND.start(minecraft, request, size, new BakeBackend.ReadBack() {
                 @Override
                 public boolean wanted() {
                     return baking == generation;
@@ -1196,7 +1211,18 @@ public final class ImpostorAtlas {
                     store(request, index, size, pictures, depths, baking);
                 }
             });
+            // Many views (an octahedral sheet's 64): a few now, the rest in the next frames.
+            if (batch != null) {
+                try {
+                    if (!resumeWithin(minecraft, batch, drawing + BUDGET)) PENDING = new Pending(request, batch, index, baking);
+                } catch (RuntimeException | LinkageError error) {
+                    BACKEND.abandon(batch);
+                    throw error;
+                }
+            }
             sent = true;
+            COSTS[0] += System.nanoTime() - drawing;
+            COSTS[3]++;
         } finally {
             if (!sent) {
                 BAKING.remove(index);
@@ -1204,6 +1230,85 @@ public final class ImpostorAtlas {
                 QUEUED.remove(request.key);
             }
         }
+    }
+
+    /** Views of a figure with many drawn at a time, as long as the frame's budget lasts. */
+    private static final int VIEWS_AT_ONCE = 2;
+
+    /**
+     * Draws views of a figure with many until they are all drawn (true) or the frame's budget is
+     * spent ({@code until}, nanoseconds): two at least, so that a slow computer still gets on.
+     */
+    private static boolean resumeWithin(Minecraft minecraft, Object batch, long until) {
+        boolean done;
+        do {
+            done = BACKEND.resume(minecraft, batch, VIEWS_AT_ONCE);
+        } while (!done && System.nanoTime() < until);
+        return done;
+    }
+
+    /** A figure whose views are being drawn over several frames, and the row it goes into. */
+    private record Pending(Request request, Object batch, int index, int generation) {
+    }
+
+    /** The figure being drawn over several frames, null for none: nothing else is drawn until it is done. */
+    private static @Nullable Pending PENDING;
+
+    /** Draws a few more views of the figure being drawn over several frames; false while some are left. */
+    private static boolean resumePending(Minecraft minecraft) {
+        Pending pending = PENDING;
+        if (pending == null) return true;
+        Request request = pending.request;
+        if (pending.generation != generation || request.puppet != null && request.puppet.level() != minecraft.level) {
+            // Thrown away meanwhile, or its figure left the world: its row back, asked for again later.
+            PENDING = null;
+            BACKEND.abandon(pending.batch);
+            if (pending.generation == generation) {
+                BAKING.remove(pending.index);
+                ALLOCATOR.free(pending.index);
+                QUEUED.remove(request.key);
+            }
+            return true;
+        }
+        Runnable held = hold(request);
+        long drawing = System.nanoTime();
+        try {
+            if (resumeWithin(minecraft, pending.batch, drawing + BUDGET)) PENDING = null;
+        } catch (LeftOut leftOut) {
+            PENDING = null;
+            BACKEND.abandon(pending.batch);
+            UNDRAWABLE.add(request.key);
+            BAKING.remove(pending.index);
+            ALLOCATOR.free(pending.index);
+            QUEUED.remove(request.key);
+        } catch (RuntimeException | LinkageError error) {
+            PENDING = null;
+            BACKEND.abandon(pending.batch);
+            fail(error);
+        } finally {
+            held.run();
+            COSTS[0] += System.nanoTime() - drawing;
+        }
+        return PENDING == null;
+    }
+
+    /** Stands a figure (and its rider) still for its views to be drawn; what puts it back as it was. */
+    private static Runnable hold(Request request) {
+        Runnable back = request.puppet != null ? Puppets.atRest(request.puppet) : () -> {
+        };
+        Runnable turnedBack = request.puppet != null ? facingBack(request.puppet) : () -> {
+        };
+        // Its clocks and legs held, as its rider's: see steady.
+        Runnable played = request.puppet != null ? steady(request.puppet) : () -> {
+        };
+        Runnable riderPlayed = request.rider != null ? steady(request.rider.entity()) : () -> {
+        };
+        return () -> {
+            back.run();
+            turnedBack.run();
+            played.run();
+            riderPlayed.run();
+        };
     }
 
     /** A figure's state for one view, still and lit evenly; seated if its key says so. */
@@ -1421,13 +1526,14 @@ public final class ImpostorAtlas {
             storeSheet(request, index, size, pictures, depths, generation);
         } finally {
             Profile.end(Profile.Section.BAKE_STORE, started);
+            COSTS[2] += System.nanoTime() - started;
         }
     }
 
     private static void storeSheet(Request request, int index, double size, int @Nullable [][] pictures,
                                    float @Nullable [][] depths, int generation) {
         ImpostorKey key = request.key;
-        boolean again = false;
+        boolean again = false, deferred = false;
         try {
             if (generation != ImpostorAtlas.generation || pictures == null) return;
             double growth = request.figure != null ? 1 : growth(pictures, request.render(), request.feet());
@@ -1463,30 +1569,90 @@ public final class ImpostorAtlas {
                 }
                 return;
             }
-            // Octahedral: its frames laid four to a view, at half the side.
-            // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
-            int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
-            int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
-            int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
-                    ImpostorViews.TILE, tall);
-            if (normalMaps(request)) {
-                // Baked for a pack or the octahedral shader to light: its normal map's levels after the colours'.
-                // The octahedral shader's hold the depth too, for the parallax; a pack's are leant for Iris.
-                ImpostorKey.Octahedral octa = ImpostorKey.octahedral(request.key);
-                boolean shaded = octa != null && octa.shader();
-                int[][] normals = new int[pictures.length][];
-                for (int view = 0; view < pictures.length; view++) {
-                    normals[view] = depths == null || !request.octahedral() && !relief ? ImpostorPixels.flat(pictures[view])
-                            : shaded ? ImpostorPixels.frameNormals(pictures[view], depths[view], request.render())
-                            : ImpostorPixels.normals(pictures[view], depths[view], request.render());
+            // The pixels are worked out on a thread of their own, then placed on the render thread
+            // (finish): a sheet of 64 frames took 14 ms of the frame it was read back in.
+            boolean normals = normalMaps(request), reliefNow = relief;
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            deferred = true;
+            PIXELS.execute(() -> {
+                int[][] levels = null;
+                Throwable failure = null;
+                try {
+                    levels = levels(request, pictures, depths, normals, reliefNow, octa);
+                } catch (RuntimeException | LinkageError error) {
+                    failure = error;
                 }
-                if (request.octahedral()) normals = ImpostorPixels.octahedral(normals, request.render(), tall);
-                int[][] both = Arrays.copyOf(levels, 2 * MIPS);
-                System.arraycopy(ImpostorPixels.stack(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS),
-                        ImpostorViews.TILE, tall), 0, both, MIPS, MIPS);
-                levels = both;
+                PICTURED.add(new Pictured(request, index, size, levels, generation, failure));
+            });
+        } catch (RuntimeException | LinkageError error) {
+            if (generation == ImpostorAtlas.generation) fail(error);
+        } finally {
+            if (generation == ImpostorAtlas.generation && !deferred) {
+                if (!again) QUEUED.remove(key);
+                if (BAKING.remove(index)) ALLOCATOR.free(index);
             }
-            if (!place(key, index, size, request.feet(), levels, request.grid())) return;
+        }
+    }
+
+    /** A sheet's levels worked out off the render thread ({@link #storeSheet}), to place on it ({@link #finish}). */
+    private record Pictured(Request request, int index, double size, int @Nullable [][] levels, int generation,
+                            @Nullable Throwable failure) {
+    }
+
+    private static final Queue<Pictured> PICTURED = new ConcurrentLinkedQueue<>();
+
+    /** The thread the pictures' pixels are worked out on: their mip levels, normal maps, frames laid out. */
+    private static final java.util.concurrent.ExecutorService PIXELS = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "Living Horizon pictures");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    /**
+     * The levels of a sheet from its views as read back: its colours, then its normal map's
+     * (lit by a shader pack or the octahedral shader). Asks the game nothing: any thread.
+     */
+    private static int[][] levels(Request request, int[][] pictures, float @Nullable [][] depths, boolean normalMaps,
+                                  boolean relief, ImpostorKey.@Nullable Octahedral octa) {
+        // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
+        int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
+        int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
+        int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
+                ImpostorViews.TILE, tall);
+        if (!normalMaps) return levels;
+        // The octahedral shader's normal maps hold the depth too, for the parallax; a pack's are leant for Iris.
+        boolean shaded = octa != null && octa.shader();
+        int[][] normals = new int[pictures.length][];
+        for (int view = 0; view < pictures.length; view++) {
+            normals[view] = depths == null || !request.octahedral() && !relief ? ImpostorPixels.flat(pictures[view])
+                    : shaded ? ImpostorPixels.frameNormals(pictures[view], depths[view], request.render())
+                    : ImpostorPixels.normals(pictures[view], depths[view], request.render());
+        }
+        if (request.octahedral()) normals = ImpostorPixels.octahedral(normals, request.render(), tall);
+        int[][] both = Arrays.copyOf(levels, 2 * MIPS);
+        System.arraycopy(ImpostorPixels.stack(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS),
+                ImpostorViews.TILE, tall), 0, both, MIPS, MIPS);
+        return both;
+    }
+
+    /** Places the sheets whose pixels are ready, on the render thread. */
+    private static void finishPictured() {
+        Pictured done;
+        while ((done = PICTURED.poll()) != null) finish(done);
+    }
+
+    private static void finish(Pictured done) {
+        if (done.generation != generation) return;
+        Request request = done.request;
+        ImpostorKey key = request.key;
+        int index = done.index;
+        try {
+            if (done.failure != null) {
+                fail(done.failure);
+                return;
+            }
+            if (done.levels == null || !place(key, index, done.size, request.feet(), done.levels, request.grid())) return;
+            placed++;
             BAKING.remove(index);
             if (request.walk == 0 && request.puppet != null) BAKED_FROM.put(key, request.puppet.getUUID());
             // Mobs and the mod's own figures are kept; players come and go.
@@ -1494,14 +1660,12 @@ public final class ImpostorAtlas {
             long now = System.currentTimeMillis();
             String world = world();
             if (ALLOCATOR.contains(key)) ORIGINS.put(key, new Origin(kept ? Source.SAVED : Source.TEMPORARY, now, world));
-            if (kept) ImpostorDisk.write(key, size, request.feet(), levels, now, world);
+            if (kept) ImpostorDisk.write(key, done.size, request.feet(), done.levels, now, world);
         } catch (RuntimeException | LinkageError error) {
-            if (generation == ImpostorAtlas.generation) fail(error);
+            fail(error);
         } finally {
-            if (generation == ImpostorAtlas.generation) {
-                if (!again) QUEUED.remove(key);
-                if (BAKING.remove(index)) ALLOCATOR.free(index);
-            }
+            QUEUED.remove(key);
+            if (BAKING.remove(index)) ALLOCATOR.free(index);
         }
     }
 

@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Impostori di Living Horizon: %s fogli generati, %s in attesa",
   "livinghorizon.debug.f3.birds": "Uccelli di Living Horizon: %s disegnati - %s modelli, %s impostori",
   "livinghorizon.debug.f3.impostorsFailed": "Impostori di Living Horizon: generazione non riuscita, si usano i modelli completi (vedi i registri)",
+  "livinghorizon.bake.progress": "Preparazione delle immagini semplificate: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon sta preparando per la prima volta le immagini semplificate delle creature lontane: il gioco potrebbe scattare per qualche secondo.",
   "livinghorizon.impostors.title": "Immagini semplificate",
   "livinghorizon.impostors.mode.octahedral": "Ottaedrica",
   "livinghorizon.impostors.mode.classic": "Classica",

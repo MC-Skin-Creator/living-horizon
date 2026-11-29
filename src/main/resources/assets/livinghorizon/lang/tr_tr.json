@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living Horizon taklitleri: %s sayfa oluşturuldu, %s bekliyor",
   "livinghorizon.debug.f3.birds": "Living Horizon kuşları: %s çizildi - %s model, %s taklit",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon taklitleri: oluşturma başarısız oldu, tam modeller kullanılıyor (günlüğe bakın)",
+  "livinghorizon.bake.progress": "Basit resimler hazırlanıyor: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon uzaktaki canlıların basit resimlerini ilk kez hazırlıyor: oyun birkaç saniye takılabilir.",
   "livinghorizon.impostors.title": "Basit Resimler",
   "livinghorizon.impostors.mode.octahedral": "Oktahedral",
   "livinghorizon.impostors.mode.classic": "Klasik",

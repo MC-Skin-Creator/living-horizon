@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living Horizon简化图片：已烘焙%s张图集，等待中%s",
   "livinghorizon.debug.f3.birds": "Living Horizon鸟类：绘制%s只 - 模型%s，简化图片%s",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon简化图片：烘焙失败，改用完整模型（请查看日志）",
+  "livinghorizon.bake.progress": "正在准备简化图像：%s / %s",
+  "livinghorizon.bake.first": "Living Horizon 正在首次准备远处生物的简化图像：游戏可能会卡顿几秒钟。",
   "livinghorizon.impostors.title": "简化图像",
   "livinghorizon.impostors.mode.octahedral": "八面体",
   "livinghorizon.impostors.mode.classic": "经典",

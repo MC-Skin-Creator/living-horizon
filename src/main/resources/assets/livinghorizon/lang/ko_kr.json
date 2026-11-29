@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living Horizon 임포스터: 시트 %s개 베이크됨, %s개 대기 중",
   "livinghorizon.debug.f3.birds": "Living Horizon 새: %s마리 그림 - 모델 %s, 임포스터 %s",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon 임포스터: 베이크에 실패해 완전한 모델을 사용합니다 (로그 참조)",
+  "livinghorizon.bake.progress": "간소화된 이미지 준비 중: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon이 먼 곳에 있는 몹의 간소화된 이미지를 처음으로 준비하고 있습니다: 몇 초 동안 게임이 끊길 수 있습니다.",
   "livinghorizon.impostors.title": "간소화된 이미지",
   "livinghorizon.impostors.mode.octahedral": "팔면체",
   "livinghorizon.impostors.mode.classic": "클래식",

@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Імпостори Living Horizon: аркушів запечено %s, очікує %s",
   "livinghorizon.debug.f3.birds": "Птахи Living Horizon: намальовано %s - моделей %s, імпосторів %s",
   "livinghorizon.debug.f3.impostorsFailed": "Імпостори Living Horizon: запікання не вдалося, використовуються повні моделі (див. журнал)",
+  "livinghorizon.bake.progress": "Підготовка спрощених зображень: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon уперше готує спрощені зображення далеких мобів: гра може підгальмовувати кілька секунд.",
   "livinghorizon.impostors.title": "Спрощені зображення",
   "livinghorizon.impostors.mode.octahedral": "Октаедричне",
   "livinghorizon.impostors.mode.classic": "Класичне",

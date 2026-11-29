@@ -171,6 +171,7 @@ public final class LivingHorizonClient {
      */
     public static void drawHud(GuiGraphics graphics) {
         OfflineHud.draw(graphics);
+        fr.clixmods.livinghorizon.ui.BakeProgress.draw(graphics);
         DebugHud.draw(graphics);
     }
 

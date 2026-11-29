@@ -107,6 +107,19 @@ public final class OctahedralScenario implements Scenario {
 
     /** Pictures on, octahedral or not, baked anew for every mob in view. */
     private void bake(ClientGameTestContext context, boolean octahedral) {
+        long[] before = context.computeOnClient(minecraft -> ImpostorAtlas.costs());
+        try {
+            bakeOnly(context, octahedral);
+        } finally {
+            long[] after = context.computeOnClient(minecraft -> ImpostorAtlas.costs());
+            long sheets = Math.max(1, after[3] - before[3]);
+            Scene.log(String.format(java.util.Locale.ROOT, "octahedral bake cost (%s): %d sheets, per sheet draw %.1f ms,"
+                    + " read back %.1f ms, pictures %.1f ms", octahedral ? "octahedral" : "classic", after[3] - before[3],
+                    (after[0] - before[0]) / 1e6 / sheets, (after[1] - before[1]) / 1e6 / sheets, (after[2] - before[2]) / 1e6 / sheets));
+        }
+    }
+
+    private void bakeOnly(ClientGameTestContext context, boolean octahedral) {
         Scene.configure(context, config -> {
             config.impostors = true;
             config.impostorOctahedral = octahedral;
@@ -118,7 +131,10 @@ public final class OctahedralScenario implements Scenario {
                 if (entity instanceof LivingEntity) ImpostorAtlas.request(ImpostorKey.of(entity), entity);
             }
         });
-        context.waitTicks(120);
+        // The progress bar at the top, while they are made.
+        context.waitTicks(6);
+        Scene.screenshot(context, this, "progress-" + (octahedral ? "octahedral" : "classic"));
+        context.waitTicks(114);
         boolean failed = context.computeOnClient(minecraft -> {
             Scene.log("octahedral=" + ImpostorAtlas.octahedral() + " baked=" + ImpostorAtlas.sheets()
                     + " waiting=" + ImpostorAtlas.waiting() + " failed=" + ImpostorAtlas.failed()

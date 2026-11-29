@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living Horizonのインポスター：%sシートをベイク済み、%s待機中",
   "livinghorizon.debug.f3.birds": "Living Horizonの鳥：%s羽を描画 - モデル%s、インポスター%s",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizonのインポスター：ベイクに失敗したため、完全なモデルを使用します（ログを参照）",
+  "livinghorizon.bake.progress": "簡略化画像を準備中：%s / %s",
+  "livinghorizon.bake.first": "Living Horizonが遠くのMobの簡略化画像を初めて準備しています：数秒間ゲームがカクつくことがあります。",
   "livinghorizon.impostors.title": "簡略化画像",
   "livinghorizon.impostors.mode.octahedral": "八面体",
   "livinghorizon.impostors.mode.classic": "クラシック",

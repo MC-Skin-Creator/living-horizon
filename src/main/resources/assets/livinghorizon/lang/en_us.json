@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living Horizon impostors: %s sheets baked, %s waiting",
   "livinghorizon.debug.f3.birds": "Living Horizon birds: %s drawn - %s models, %s impostors",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon impostors: baking failed, full models are used (see the log)",
+  "livinghorizon.bake.progress": "Preparing simplified images: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon is preparing the simplified images of distant mobs for the first time: the game may stutter for a few seconds.",
   "livinghorizon.impostors.title": "Simplified Images",
   "livinghorizon.impostors.mode.octahedral": "Octahedral",
   "livinghorizon.impostors.mode.classic": "Classic",

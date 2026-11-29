@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living‐Horizon‐Impostoren: %s Bögen gebacken, %s wartend",
   "livinghorizon.debug.f3.birds": "Living‐Horizon‐Vögel: %s gezeichnet - %s Modelle, %s Impostoren",
   "livinghorizon.debug.f3.impostorsFailed": "Living‐Horizon‐Impostoren: Backen fehlgeschlagen, volle Modelle werden verwendet (siehe Protokoll)",
+  "livinghorizon.bake.progress": "Vereinfachte Bilder werden vorbereitet: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon bereitet zum ersten Mal die vereinfachten Bilder entfernter Kreaturen vor: Das Spiel kann einige Sekunden lang ruckeln.",
   "livinghorizon.impostors.title": "Vereinfachte Bilder",
   "livinghorizon.impostors.mode.octahedral": "Oktaedrisch",
   "livinghorizon.impostors.mode.classic": "Klassisch",

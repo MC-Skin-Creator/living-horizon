@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Imposteurs Living Horizon : %s planches générées, %s en attente",
   "livinghorizon.debug.f3.birds": "Oiseaux Living Horizon : %s dessinés - %s modèles, %s imposteurs",
   "livinghorizon.debug.f3.impostorsFailed": "Imposteurs Living Horizon : la génération a échoué, les modèles complets sont utilisés (voir le journal)",
+  "livinghorizon.bake.progress": "Préparation des images simplifiées : %s / %s",
+  "livinghorizon.bake.first": "Living Horizon prépare pour la première fois les images simplifiées des créatures lointaines : le jeu peut saccader quelques secondes.",
   "livinghorizon.impostors.title": "Images simplifiées",
   "livinghorizon.impostors.mode.octahedral": "Octaédrique",
   "livinghorizon.impostors.mode.classic": "Classique",

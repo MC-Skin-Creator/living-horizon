@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Living Horizon 簡化圖片：已烘焙 %s 張圖集，等待中 %s",
   "livinghorizon.debug.f3.birds": "Living Horizon 鳥類：繪製 %s 隻 - 模型 %s，簡化圖片 %s",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon 簡化圖片：烘焙失敗，改用完整模型（請查看記錄檔）",
+  "livinghorizon.bake.progress": "正在準備簡化圖像：%s / %s",
+  "livinghorizon.bake.first": "Living Horizon 正在首次準備遠處生物的簡化圖像：遊戲可能會卡頓幾秒鐘。",
   "livinghorizon.impostors.title": "簡化圖像",
   "livinghorizon.impostors.mode.octahedral": "八面體",
   "livinghorizon.impostors.mode.classic": "經典",

@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Impostory Living Horizon: wypalone arkusze %s, oczekujące %s",
   "livinghorizon.debug.f3.birds": "Ptaki Living Horizon: narysowane %s - modele %s, impostory %s",
   "livinghorizon.debug.f3.impostorsFailed": "Impostory Living Horizon: wypalanie nie powiodło się, używane są pełne modele (zobacz dziennik)",
+  "livinghorizon.bake.progress": "Przygotowywanie uproszczonych obrazów: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon po raz pierwszy przygotowuje uproszczone obrazy odległych stworzeń: gra może przez kilka sekund przycinać.",
   "livinghorizon.impostors.title": "Uproszczone obrazy",
   "livinghorizon.impostors.mode.octahedral": "Oktaedryczny",
   "livinghorizon.impostors.mode.classic": "Klasyczny",

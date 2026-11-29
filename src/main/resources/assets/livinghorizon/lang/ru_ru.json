@@ -486,6 +486,8 @@
   "livinghorizon.debug.f3.impostors": "Импосторы Living Horizon: листов запечено %s, ожидает %s",
   "livinghorizon.debug.f3.birds": "Птицы Living Horizon: нарисовано %s - моделей %s, импосторов %s",
   "livinghorizon.debug.f3.impostorsFailed": "Импосторы Living Horizon: запекание не удалось, используются полные модели (см. журнал)",
+  "livinghorizon.bake.progress": "Подготовка упрощённых изображений: %s / %s",
+  "livinghorizon.bake.first": "Living Horizon впервые готовит упрощённые изображения далёких мобов: игра может подтормаживать несколько секунд.",
   "livinghorizon.impostors.title": "Упрощённые изображения",
   "livinghorizon.impostors.mode.octahedral": "Октаэдрическое",
   "livinghorizon.impostors.mode.classic": "Классическое",

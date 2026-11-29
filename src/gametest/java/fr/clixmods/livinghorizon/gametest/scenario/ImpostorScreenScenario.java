@@ -72,9 +72,58 @@ public final class ImpostorScreenScenario implements Scenario {
                 for (int i = keys.size() - 1; i >= 0; i--) ImpostorAtlas.sheet(keys.get(i));
             });
             Path second = Scene.screenshot(context, this, "second");
-            // A card opened: its whole sheet.
-            context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(keys.get(0)));
+            // More figures than the screen holds at GUI scale 2, for the scroll bar.
+            for (String kind : new String[]{"cow", "sheep", "pig", "chicken", "horse", "wolf"}) {
+                Scene.command(world, "execute at @p run summon " + kind + " ~ ~ ~8 {NoAI:1b}");
+            }
+            context.waitTicks(10);
+            context.runOnClient(minecraft -> {
+                for (Entity entity : minecraft.level.entitiesForRendering()) {
+                    if (entity instanceof LivingEntity && entity != minecraft.player) ImpostorAtlas.request(ImpostorKey.of(entity), entity);
+                }
+            });
+            context.waitTicks(60);
+            // A click on the first card opens its whole sheet, a second click goes back.
+            context.getInput().setCursorPos(62, 110);
+            context.getInput().pressMouse(0);
+            context.waitTicks(2);
+            boolean openedAtOne = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).opened() != null);
+            context.getInput().pressMouse(0);
+            context.waitTicks(2);
+            // At GUI scale 2, as most players have it: the window's pixels are twice the screen's.
+            context.runOnClient(minecraft -> minecraft.options.guiScale().set(2));
+            // A new size makes the game work its GUI scale out again.
+            context.getInput().resizeWindow(856, 480);
+            context.setScreen(() -> new ImpostorScreen(null));
+            context.waitTicks(5);
+            context.getInput().setCursorPos(124, 220);
+            context.getInput().pressMouse(0);
+            context.waitTicks(2);
+            boolean opened = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).opened() != null);
             Scene.screenshot(context, this, "sheet");
+            context.getInput().pressMouse(0);
+            context.waitTicks(2);
+            boolean closed = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).opened() == null);
+            // The scroll bar under the cards, dragged from its left end to the right.
+            double barY = context.computeOnClient(minecraft -> (double) ((ImpostorScreen) minecraft.screen).barY());
+            double before = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).scrolled());
+            context.getInput().setCursorPos(30, barY * 2 + 6);
+            context.getInput().holdMouse(0);
+            context.waitTicks(2);
+            context.getInput().moveCursor(500, 0);
+            context.waitTicks(2);
+            context.getInput().releaseMouse(0);
+            context.waitTicks(2);
+            double after = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).scrolled());
+            Scene.screenshot(context, this, "scrolled");
+            context.runOnClient(minecraft -> minecraft.options.guiScale().set(1));
+            context.getInput().resizeWindow(854, 480);
+            Scene.log("impostorscreen click at scale 1 opened=" + openedAtOne + ", at scale 2 opened=" + opened
+                    + " closed=" + closed + ", scroll bar dragged " + before + " -> " + after);
+            if (!openedAtOne || !opened || !closed) {
+                throw new AssertionError("A click on a card did not open its sheet, or a second did not close it");
+            }
+            if (after <= before) throw new AssertionError("Dragging the scroll bar did not scroll the cards");
             ImpostorScreen.still(false);
 
             // The same villagers octahedral: tagged so on their cards, their sheets taller.

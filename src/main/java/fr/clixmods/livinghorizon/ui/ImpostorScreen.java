@@ -72,6 +72,16 @@ public final class ImpostorScreen extends Screen {
         still = on;
     }
 
+    /** The key whose whole sheet is shown, null for the cards: for the game tests. */
+    public @Nullable ImpostorKey opened() {
+        return opened;
+    }
+
+    /** Pixels the cards are scrolled across: for the game tests. */
+    public double scrolled() {
+        return scroll;
+    }
+
     /** Shows the whole sheet of {@code key}, or the cards again (null): for the game tests. */
     public void open(@Nullable ImpostorKey key) {
         opened = key;
@@ -220,7 +230,8 @@ public final class ImpostorScreen extends Screen {
         return FIGURE + 6 * LINE + 8;
     }
 
-    private int barY() {
+    /** Where the scroll bar is, from the top of the screen: for the game tests too. */
+    public int barY() {
         return cardTop() + cardHeight() + 4;
     }
 
