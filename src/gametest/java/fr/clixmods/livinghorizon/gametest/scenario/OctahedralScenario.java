@@ -76,6 +76,10 @@ public final class OctahedralScenario implements Scenario {
 
             // The game drawing the rows itself (Entity Distance at its most): past Simplification
             // Distance they are pictures all the same.
+            // Boats and a minecart too: entities the mod knows as vehicles.
+            Scene.command(world, "execute at @p run summon oak_boat ~-3 ~-40 ~70");
+            Scene.command(world, "execute at @p run summon birch_boat ~0 ~-40 ~70");
+            Scene.command(world, "execute at @p run summon minecart ~3 ~-40 ~70");
             context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(5.0));
             Scene.configure(context, config -> {
                 config.impostors = true;
@@ -84,15 +88,15 @@ public final class OctahedralScenario implements Scenario {
             });
             context.waitTicks(150);
             int pictured = context.computeOnClient(minecraft -> {
-                int count = 0;
+                int count = 0, vehicles = 0;
                 for (Entity entity : minecraft.level.entitiesForRendering()) {
-                    if (entity instanceof LivingEntity && entity != minecraft.player
-                            && fr.clixmods.livinghorizon.render.GhostRenderer.forcedPicture(entity)) {
-                        count++;
-                    }
+                    if (entity == minecraft.player || !fr.clixmods.livinghorizon.render.GhostRenderer.forcedPicture(entity)) continue;
+                    if (entity instanceof LivingEntity) count++;
+                    else vehicles++;
                 }
-                Scene.log("octahedral game's own mobs pictured: " + count + ", drawn=" + PolygonStats.impostors()
-                        + " models=" + PolygonStats.models());
+                Scene.log("octahedral game's own mobs pictured: " + count + ", vehicles: " + vehicles
+                        + ", drawn=" + PolygonStats.impostors() + " models=" + PolygonStats.models());
+                if (vehicles < 3) throw new AssertionError("Only " + vehicles + " of the game's own boats and minecart are pictures");
                 return count;
             });
             Scene.screenshot(context, this, "game-mobs");

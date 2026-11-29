@@ -1492,9 +1492,13 @@ public final class GhostRenderer {
      */
     public static boolean forcedPicture(Entity entity) {
         FarConfig config = FarConfig.get();
-        if (!config.enabled || !ImpostorAtlas.usable() || !(entity instanceof LivingEntity living)
+        // A mob, or a boat or vehicle (an entity the mod knows as one, never an arrow or an item);
+        // one carrying someone stays a model, a player and their mount being pictured together.
+        boolean living = entity instanceof LivingEntity;
+        if (!config.enabled || !ImpostorAtlas.usable() || !living && !fr.clixmods.livinghorizon.track.Vehicles.is(entity)
                 || entity instanceof Player || !(creature(entity) ? config.impostors : config.impostorEntities)
-                || entity.isPassenger() || entity.isVehicle() || living.isFallFlying()
+                || entity.isPassenger() || entity.isVehicle()
+                || entity instanceof LivingEntity glider && glider.isFallFlying()
                 || unpictured(entity) || entity.isInvisible() || pixelsPerRadian <= 0) {
             return false;
         }

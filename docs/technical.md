@@ -1005,7 +1005,7 @@ normal map), with `OverrideBake`; every other version keeps the classic sheets. 
 outlines (debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it
 sees the horizon's frames).
 
-The mobs the game draws itself are pictures past the same thresholds as the copies (*Simplification
+The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
 Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
 (`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it
 (`GhostRenderer.forced`); until it is baked the game draws it. *Always Simplify* (`debugAllPictured`,
