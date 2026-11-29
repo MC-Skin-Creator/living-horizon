@@ -1010,7 +1010,9 @@ come back, add it here in the same pull request: this file is what the next sess
   Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view
   dark purple for long: the mobs out of view took the 256 places of each read first, and past 20 000
   chunks every answer was forgotten at once. Only mobs in view ask now (`GhostRenderer` culls before
-  `overVoid`), and `DrawnGround.forgetFarthest` drops the farther half past 100 000.
+  `overVoid`), and `DrawnGround.forgetFarthest` drops the farther half past 100 000. A chunk found
+  with terrain is kept on disk (`GroundMemory`, per server, world, dimension and far-terrain mod)
+  and never asked again; *Forget All* deletes it.
 - **Debug panel, depth view or an offline player's name never drawn on Forge 1.20.1 to 1.20.4**
   (nothing over the world, no error): Forge draws the overlay with `ForgeGui`, whose `render`
   replaces `Gui.render` without calling it, so `GuiMixin` never runs there. `Events.hud` draws

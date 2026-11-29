@@ -59,10 +59,18 @@ public final class DrawnGround {
 
     /** What is known of one chunk; written by the reader threads, read by the game's. */
     private static final class Chunk {
+        /** Where it is, packed as the keys of {@link #CHUNKS}. */
+        final long key;
         volatile boolean ground;
         volatile boolean asking;
         volatile long next;
         volatile int misses;
+
+        Chunk(long key) {
+            this.key = key;
+            // Found with terrain before, in this game or an earlier one: never asked again.
+            ground = GroundMemory.has(key);
+        }
 
         Answer answer() {
             return ground ? Answer.TERRAIN : misses > 0 ? Answer.VOID : Answer.UNKNOWN;
@@ -159,7 +167,9 @@ public final class DrawnGround {
     /** What is known of a chunk, asking the far world about it when it is time. */
     private static Chunk chunk(int cx, int cz, int bx, int bz) {
         if (CHUNKS.size() > CHUNKS_KEPT) forgetFarthest(eyeX, eyeZ);
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), key -> new Chunk());
+        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
+        // Its file read since this chunk was first asked about.
+        if (!chunk.ground && GroundMemory.has(chunk.key)) chunk.ground = true;
         if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && System.nanoTime() >= chunk.next) {
             chunk.asking = true;
             int i = ASKED.size();
@@ -216,10 +226,11 @@ public final class DrawnGround {
      */
     static void noted(int x, int z) {
         int cx = x >> 4, cz = z >> 4;
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), key -> new Chunk());
+        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
         if (chunk.ground) return;
         if (chunk.misses > 0) revisit = true;
         chunk.ground = true;
+        GroundMemory.add(chunk.key);
     }
 
     /** Sends the far world this frame's questions, in one read. */
@@ -249,6 +260,7 @@ public final class DrawnGround {
         } else if (terrain) {
             if (chunk.misses > 0) revisit = true;
             chunk.ground = true;
+            GroundMemory.add(chunk.key);
         } else {
             int misses = Math.min(chunk.misses, 5);
             chunk.next = now + Math.min(RETRY_MAX_NANOS, RETRY_NANOS << misses);
