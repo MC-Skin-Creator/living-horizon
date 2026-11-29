@@ -45,7 +45,12 @@ public final class DrawnGround {
     private static final long READ_STUCK_NANOS = 30_000_000_000L;
     /** The least time between two calls asking every chunk found empty again. */
     private static final long REVISIT_NANOS = 1_000_000_000L;
-    private static final int CHUNKS_KEPT = 20_000;
+    /**
+     * Chunks whose answer is kept; past that, the farthest half from the camera is forgotten.
+     * Thousands of guessed mobs ask about as many chunks: forgetting them all at once hid every
+     * mob again, and asked it all over again.
+     */
+    private static final int CHUNKS_KEPT = 100_000;
     /** Chunks from the edge of the game's render distance asked of the far world ahead. */
     private static final int AHEAD = 3;
 
@@ -111,8 +116,13 @@ public final class DrawnGround {
         return DECISIONS.decide(key, answer(level, eye, x, z), now);
     }
 
+    /** The camera's chunk, as last asked from: the chunks kept are those nearest it. */
+    private static int eyeX, eyeZ;
+
     private static Answer answer(ClientLevel level, Vec3 eye, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z), cx = bx >> 4, cz = bz >> 4;
+        eyeX = Mth.floor(eye.x) >> 4;
+        eyeZ = Mth.floor(eye.z) >> 4;
         int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
         long reach = reach(eye, cx, cz);
         if (reach < (long) distance * distance && level.hasChunk(cx, cz)) {
@@ -148,7 +158,7 @@ public final class DrawnGround {
 
     /** What is known of a chunk, asking the far world about it when it is time. */
     private static Chunk chunk(int cx, int cz, int bx, int bz) {
-        if (CHUNKS.size() > CHUNKS_KEPT) CHUNKS.clear();
+        if (CHUNKS.size() > CHUNKS_KEPT) forgetFarthest(eyeX, eyeZ);
         Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), key -> new Chunk());
         if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && System.nanoTime() >= chunk.next) {
             chunk.asking = true;
@@ -162,6 +172,25 @@ public final class DrawnGround {
             ASKED.add(chunk);
         }
         return chunk;
+    }
+
+    /**
+     * Forgets the half of the chunks farthest from the camera's: they are asked again only if
+     * the camera goes back there.
+     */
+    private static void forgetFarthest(int cx, int cz) {
+        long[] keys = CHUNKS.keySet().stream().mapToLong(Long::longValue).toArray();
+        long[] far = new long[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            long dx = (int) (keys[i] >> 32) - cx, dz = (int) keys[i] - cz;
+            far[i] = dx * dx + dz * dz;
+        }
+        long[] sorted = far.clone();
+        Arrays.sort(sorted);
+        long keep = sorted[sorted.length / 2];
+        for (int i = 0; i < keys.length; i++) {
+            if (far[i] > keep) CHUNKS.remove(keys[i]);
+        }
     }
 
     /**

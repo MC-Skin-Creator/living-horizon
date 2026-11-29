@@ -698,8 +698,10 @@ public final class GhostRenderer {
                     && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
+            // Out of view first: the far world is asked about the ground under those in view
+            // only, so that thousands of guessed mobs elsewhere never keep them waiting.
             if (skipped(puppet, true)) continue;
+            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
             if (occluded(mob.id(), puppet, config)) continue;
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);

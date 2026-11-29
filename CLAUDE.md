@@ -1007,6 +1007,10 @@ come back, add it here in the same pull request: this file is what the next sess
   minutes: `DhSource.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
   of each column of a section, one query for 16 chunks). "its database not read" in the lod line
   means a version whose classes differ: check them with `javap`, as for its API.
+  Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view
+  dark purple for long: the mobs out of view took the 256 places of each read first, and past 20 000
+  chunks every answer was forgotten at once. Only mobs in view ask now (`GhostRenderer` culls before
+  `overVoid`), and `DrawnGround.forgetFarthest` drops the farther half past 100 000.
 - **Debug panel, depth view or an offline player's name never drawn on Forge 1.20.1 to 1.20.4**
   (nothing over the world, no error): Forge draws the overlay with `ForgeGui`, whose `render`
   replaces `Gui.render` without calling it, so `GuiMixin` never runs there. `Events.hud` draws
