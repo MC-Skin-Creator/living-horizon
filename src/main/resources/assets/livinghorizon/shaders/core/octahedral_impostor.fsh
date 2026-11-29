@@ -1,6 +1,6 @@
 #version 330
 
-// Living Horizon: one octahedral impostor (render/impostor/OctahedralImpostors), Minecraft 1.21.11.
+// Living Horizon: one octahedral impostor (render/impostor/OctahedralImpostors), Minecraft 1.21.6 to 26.2.
 // Blends the frames the vertex shader picked, each read where the line of sight meets it (PARALLAX:
 // moved to where its depth puts the surface), lights their normal maps as the game lights a model
 // (NORMALS), then adds the light where the figure stands and the fog, as the game's entity shader does.

@@ -1,6 +1,6 @@
 #version 330
 
-// Living Horizon: one octahedral impostor (render/impostor/OctahedralImpostors), Minecraft 1.21.11.
+// Living Horizon: one octahedral impostor (render/impostor/OctahedralImpostors), Minecraft 1.21.6 to 26.2.
 // The four vertices of a figure, or of each of its bands, carry the same values but their corner:
 // this shader places the corner, square to the camera, and picks the frames of the figure's
 // hemi-octahedron round the camera's direction. BLEND: the three round it, weighted; else the nearest.

@@ -359,7 +359,7 @@
   "livinghorizon.options.impostorAnimationDistance": "動態圖片距離",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "簡化的生物、玩家和實體繼續活動的距離。超出後，牠們在圖像中靜止不動。較低的值可節省顯示記憶體：只有在此範圍內的對象才會製作活動的圖像。",
   "livinghorizon.options.impostorOctahedral": "八面體模式",
-  "livinghorizon.options.impostorOctahedral.tooltip": "簡化生物和簡化實體會從四周與上方拍攝圖像，繞著它們走時平滑過渡，並像模型一樣受光照。實驗性：佔用更多顯示記憶體。使用光影包時顯示最接近的圖像，由光影包照亮。僅限 Minecraft 1.21.11 和 26.3。",
+  "livinghorizon.options.impostorOctahedral.tooltip": "簡化生物和簡化實體會從四周與上方拍攝圖像，繞著它們走時平滑過渡，並像模型一樣受光照。實驗性：佔用更多顯示記憶體。使用光影包時顯示最接近的圖像，由光影包照亮。Minecraft 1.21.6 之前顯示最接近的圖像，不做混合。",
   "livinghorizon.options.impostorOctaSettings": "八面體設定...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "八面體模式為每個形體拍攝多少張圖像，以及如何繪製它們。",
   "livinghorizon.options.impostorOctaGrid": "八面體網格",

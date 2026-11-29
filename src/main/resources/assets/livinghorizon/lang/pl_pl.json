@@ -359,7 +359,7 @@
   "livinghorizon.options.impostorAnimationDistance": "Odległość animowanych obrazów",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Odległość, do której uproszczone stworzenia, gracze i byty dalej się ruszają. Dalej stoją nieruchomo na swoim obrazie. Niższa oszczędza pamięć wideo: tylko ci w jej zasięgu dostają obrazy swojego ruchu.",
   "livinghorizon.options.impostorOctahedral": "Tryb oktaedryczny",
-  "livinghorizon.options.impostorOctahedral.tooltip": "Uproszczone stworzenia i byty są uwieczniane ze wszystkich stron i z góry, a obrazy płynnie się przenikają, gdy je obchodzisz, oświetlone jak ich model. Eksperymentalne: więcej pamięci wideo. Z pakietem shaderów widać najbliższy obraz, a oświetla go pakiet. Tylko Minecraft 1.21.11 i 26.3.",
+  "livinghorizon.options.impostorOctahedral.tooltip": "Uproszczone stworzenia i byty są uwieczniane ze wszystkich stron i z góry, a obrazy płynnie się przenikają, gdy je obchodzisz, oświetlone jak ich model. Eksperymentalne: więcej pamięci wideo. Z pakietem shaderów widać najbliższy obraz, a oświetla go pakiet. Przed Minecraft 1.21.6 widać najbliższy obraz, bez przenikania.",
   "livinghorizon.options.impostorOctaSettings": "Ustawienia oktaedru...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "Ile obrazów każdej postaci robi Tryb oktaedryczny i jak je rysuje.",
   "livinghorizon.options.impostorOctaGrid": "Siatka oktaedru",

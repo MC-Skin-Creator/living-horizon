@@ -359,7 +359,7 @@
   "livinghorizon.options.impostorAnimationDistance": "Distância das imagens animadas",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Distância até a qual as criaturas, jogadores e entidades simplificados continuam se movendo. Além dela, ficam parados na imagem. Menor economiza memória de vídeo: só os que estão dentro dela recebem imagens do movimento.",
   "livinghorizon.options.impostorOctahedral": "Modo octaédrico",
-  "livinghorizon.options.impostorOctahedral.tooltip": "Criaturas e entidades simplificadas são retratadas de todos os lados e de cima, e se misturam suavemente quando você anda ao redor delas, iluminadas como o modelo. Experimental: mais memória de vídeo. Com um pacote de shaders, a imagem mais próxima é mostrada e o pacote a ilumina. Só no Minecraft 1.21.11 e 26.3.",
+  "livinghorizon.options.impostorOctahedral.tooltip": "Criaturas e entidades simplificadas são retratadas de todos os lados e de cima, e se misturam suavemente quando você anda ao redor delas, iluminadas como o modelo. Experimental: mais memória de vídeo. Com um pacote de shaders, a imagem mais próxima é mostrada e o pacote a ilumina. Antes do Minecraft 1.21.6, a imagem mais próxima é mostrada, sem mistura.",
   "livinghorizon.options.impostorOctaSettings": "Ajustes octaédricos...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "Quantas imagens o Modo octaédrico tira de cada figura e como as desenha.",
   "livinghorizon.options.impostorOctaGrid": "Grade octaédrica",

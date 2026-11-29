@@ -429,7 +429,8 @@ public final class ImpostorAtlas {
      * Whether the entities are baked into octahedral sheets ({@code impostorOctahedral}): seen
      * from {@link ImpostorViews#FRAMES} directions round and above them, each with its normal map,
      * which {@link OctahedralImpostors} blends three at a time on the graphics card and lights as
-     * the game lights a model. Only without a shader pack, and where that shader exists.
+     * the game lights a model; on every version, the shader only where it exists
+     * ({@link #octahedralShader()}).
      */
     public static boolean octahedral() {
         return octahedral;
@@ -437,8 +438,9 @@ public final class ImpostorAtlas {
 
     /**
      * Whether the octahedral sheets are drawn by the mod's own shader, which blends their frames.
-     * Under a shader pack they are not: the pack draws every entity with its own shaders, which
-     * know nothing of ours, so the frame nearest the camera is picked on the CPU
+     * Under a shader pack, or on a version without that shader ({@link OctahedralImpostors#SUPPORTED}),
+     * they are not: a pack draws every entity with its own shaders, which know nothing of ours, so
+     * the frame nearest the camera is picked on the CPU
      * ({@link ImpostorViews#pick}) and drawn as a classic picture, which the pack lights from its
      * normal map as it lights the classic ones ({@link #relief()}).
      */
@@ -529,8 +531,10 @@ public final class ImpostorAtlas {
             reliefAsked = now;
             reliefWanted = FarConfig.get().impostorShading && BACKEND.reliefs() && IrisNormals.packReadsNormalMaps();
             FarConfig config = FarConfig.get();
-            octahedralWanted = config.impostorOctahedral && BACKEND.reliefs() && OctahedralImpostors.SUPPORTED;
-            octahedralShaderWanted = !IrisNormals.shaderPackOn();
+            octahedralWanted = config.impostorOctahedral;
+            // Where the mod's shader cannot run (a version without it, or a shader pack on), the
+            // nearest frame is drawn as a classic picture.
+            octahedralShaderWanted = OctahedralImpostors.SUPPORTED && !IrisNormals.shaderPackOn();
             octahedralNormalsWanted = config.impostorOctaNormals;
             gridWanted = config.impostorOctaGrid;
         }

@@ -1,5 +1,5 @@
 // Living Horizon: what the octahedral impostor shaders share (render/impostor/OctahedralImpostors).
-// 1.21.11 takes it with #moj_import, 26.3 with #include. Mirrored in Java by ImpostorViews
+// 1.21.6 to 26.2 take it with #moj_import, 26.3 with #include. Mirrored in Java by ImpostorViews
 // (frameDirection, pick, frameX, frameY), which ImpostorViewsTest checks: a change here goes there too.
 
 // Tiles across a page (ImpostorViews.VIEWS), and the strip of a frame never read (ImpostorRenderer.INSET).

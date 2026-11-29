@@ -999,11 +999,15 @@ ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn th
 render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
 (`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there.
 
-Only on 1.21.11 and 26.3 (`OctahedralImpostors.SUPPORTED`; 26.3's shaders take their includes and
-locations another way, `octahedral_impostor_renderpearl`, and its pipeline a bind group for the
-normal map), with `OverrideBake`; every other version keeps the classic sheets. Not done yet:
-outlines (debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it
-sees the horizon's frames).
+On every version. The shader runs from 1.21.6 (`OctahedralImpostors.SUPPORTED`): 1.21.6 to 26.2
+share `octahedral_impostor` (the includes it reads are the same there), whose normal map is a
+sampler up to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a
+composite state, opened by the access widener. 26.3's shaders take their includes and locations
+another way (`octahedral_impostor_renderpearl`). Before 1.21.6 the octahedral sheets are baked all
+the same (`DeviceBake` on 1.21.5, `GlBake` before, both a few views a frame, as `OverrideBake`)
+and drawn as under a shader pack: the nearest frame, picked on the CPU. Not done yet: outlines
+(debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it sees the
+horizon's frames).
 
 The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
 Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod

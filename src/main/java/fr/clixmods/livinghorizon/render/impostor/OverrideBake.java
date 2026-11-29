@@ -68,12 +68,8 @@ final class OverrideBake implements BakeBackend {
     private static final boolean DIRECT_DEPTH = false;
     //?}
 
-    /** Whether {@link #readDepth} can read a depth texture straight from OpenGL on this version. */
-    //? if >=1.21.11 {
+    /** Whether {@link #readDepth} can read a depth texture straight from OpenGL (every version with this backend). */
     private static final boolean DIRECT_DEPTH_READS = true;
-    //?} else {
-    /*private static final boolean DIRECT_DEPTH_READS = false;
-    *///?}
 
     /** Whether the depth runs from 1 near to 0 far, as it does from 26.2. */
     //? if >=26.2 {
@@ -337,7 +333,6 @@ final class OverrideBake implements BakeBackend {
      * another renderer. The pack state OpenGL reads it with is put back as it was found.
      */
     private static float @Nullable [] readDepth(GpuTexture depth, int render) {
-        //? if >=1.21.11 {
         if (!(depth instanceof com.mojang.blaze3d.opengl.GlTexture gl)) return null;
         float[] out = new float[render * render];
         int pack = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
@@ -360,9 +355,6 @@ final class OverrideBake implements BakeBackend {
             org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, pack);
         }
         return out;
-        //?} else {
-        /*return null;
-        *///?}
     }
 
     /** The views are read back: their pixels go on to {@code readBack}. */

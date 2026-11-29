@@ -9,14 +9,19 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.resources.Identifier;
 import java.util.Arrays;
-*///?} elif >=1.21.11 && <26.1 {
+*///?} elif >=1.21.6 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.resources.Identifier;
 import java.util.Arrays;
 //?}
+//? if >=26.2 && <26.3
+//import net.minecraft.client.renderer.BindGroupLayouts;
+//? if >=1.21.11 && <26.3
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+//? if >=1.21.6 && <1.21.11
+//import net.minecraft.client.renderer.RenderStateShard;
 import fr.clixmods.livinghorizon.FarConfig;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
@@ -33,9 +38,11 @@ import net.minecraft.client.renderer.rendertype.RenderType;
  * as for any entity. The CPU works none of it out: it writes the same four vertices whichever
  * way the figure is seen. What the two shaders share is in {@code octahedral_impostor.glsl}.
  *
- * <p>Only where the game has render pipelines of these shapes: 1.21.11, and 26.3, whose shaders
- * take their includes and locations another way ({@code octahedral_impostor_renderpearl}).
- * Never under a shader pack, which would not know the shader; elsewhere the classic pictures stay.
+ * <p>From 1.21.6, where the game has render pipelines and the uniform blocks the shaders read;
+ * 26.3's shaders take their includes and locations another way
+ * ({@code octahedral_impostor_renderpearl}). Never under a shader pack, which would not know the
+ * shader. Elsewhere the octahedral sheets are drawn a frame at a time, the nearest
+ * ({@link ImpostorAtlas#octahedralShader()}).
  */
 public final class OctahedralImpostors {
     /** The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax}, the normal maps. */
@@ -89,7 +96,7 @@ public final class OctahedralImpostors {
         if ((variant & NORMALS) != 0) setup.withTexture("Sampler1", ImpostorAtlas.normalsId(page));
         return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page, setup.createRenderSetup());
     }
-    *///?} elif >=1.21.11 && <26.1 {
+    *///?} elif >=1.21.6 {
     /** Whether this game version can draw octahedral impostors. */
     public static final boolean SUPPORTED = true;
 
@@ -106,7 +113,13 @@ public final class OctahedralImpostors {
                 .withCull(false);
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
-        if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS").withSampler("Sampler1");
+        if ((variant & NORMALS) != 0) {
+            builder.withShaderDefine("NORMALS");
+            //? if >=26.2 {
+            /*builder.withBindGroupLayout(BindGroupLayouts.SAMPLER1);
+            *///?} else
+            builder.withSampler("Sampler1");
+        }
         return PIPELINES[variant] = builder.build();
     }
 
@@ -119,11 +132,24 @@ public final class OctahedralImpostors {
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
         if (type != null) return type;
+        String name = "livinghorizon_octahedral_impostor_" + variant + "_" + page;
+        //? if >=1.21.11 {
         RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipeline(variant))
                 .withTexture("Sampler0", ImpostorAtlas.id(page))
                 .useLightmap();
         if ((variant & NORMALS) != 0) setup.withTexture("Sampler1", ImpostorAtlas.normalsId(page));
-        return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page, setup.createRenderSetup());
+        return ofVariant[page] = RenderType.create(name, setup.createRenderSetup());
+        //?} else {
+        /*// Sampler0 and Sampler1 in the order they are added; the lightmap is Sampler2.
+        RenderStateShard.MultiTextureStateShard.Builder textures = RenderStateShard.MultiTextureStateShard.builder()
+                .add(ImpostorAtlas.id(page), true);
+        if ((variant & NORMALS) != 0) textures.add(ImpostorAtlas.normalsId(page), true);
+        RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setTextureState(textures.build())
+                .setLightmapState(RenderStateShard.LIGHTMAP)
+                .createCompositeState(false);
+        return ofVariant[page] = RenderType.create(name, 1536, pipeline(variant), state);
+        *///?}
     }
     //?} else {
     /*/^* Whether this game version can draw octahedral impostors: not this one. ^/

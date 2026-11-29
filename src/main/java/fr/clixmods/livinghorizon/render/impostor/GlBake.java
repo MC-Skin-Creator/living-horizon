@@ -31,9 +31,9 @@ import net.minecraft.client.renderer.FogRenderer;
 //import net.minecraft.server.packs.resources.ResourceManager;
 
 /^*
- * Bakes before 1.21.5 ({@link BakeBackend}): plain OpenGL, at the start of the frame. The eight
- * views are drawn side by side, each in a square of its own, into a target of ours that the game
- * takes for its main one meanwhile ({@link ImpostorAtlas#drawing()}), and read back at once.
+ * Bakes before 1.21.5 ({@link BakeBackend}): plain OpenGL, at the start of the frame. The views
+ * are drawn one by one, a few a frame for an octahedral sheet, into a target of ours that the game
+ * takes for its main one meanwhile ({@link ImpostorAtlas#drawing()}), each read back at once.
  ^/
 final class GlBake implements BakeBackend {
     /^* A page as a plain OpenGL texture, its mip levels allocated and cleared up front. ^/
@@ -67,38 +67,62 @@ final class GlBake implements BakeBackend {
         ^///?}
     }
 
-    /^* The target views are drawn in: the eight views side by side. ^/
-    private @Nullable RenderTarget target;
+    /^* The targets views are drawn in, one per size of view (classic or octahedral). ^/
+    private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
     public AbstractTexture create(String label, int width, int height) {
         return new PageTexture(label, width, height);
     }
 
-    private RenderTarget target() {
-        if (target != null) return target;
-        int render = ImpostorAtlas.RENDER;
-        //? if >=1.21.2 {
-        RenderTarget created = new TextureTarget(render * ImpostorViews.VIEWS, render, true);
-        //?} else
-        //RenderTarget created = new TextureTarget(render * ImpostorViews.VIEWS, render, true, Minecraft.ON_OSX);
-        created.setClearColor(0f, 0f, 0f, 0f);
-        target = created;
-        return created;
+    private RenderTarget target(int render) {
+        return targets.computeIfAbsent(render, side -> {
+            //? if >=1.21.2 {
+            RenderTarget created = new TextureTarget(side, side, true);
+            //?} else
+            //RenderTarget created = new TextureTarget(side, side, true, Minecraft.ON_OSX);
+            created.setClearColor(0f, 0f, 0f, 0f);
+            return created;
+        });
+    }
+
+    /^* A figure whose views are being drawn, a few a frame. ^/
+    private static final class Batch {
+        ImpostorAtlas.Request request;
+        double size;
+        ReadBack readBack;
+        int[][] pictures;
+        int next;
+    }
+
+    @Override
+    public void drawViews(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
+        resume(minecraft, start(minecraft, request, size, readBack), Integer.MAX_VALUE);
+    }
+
+    @Override
+    public Object start(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
+        Batch batch = new Batch();
+        batch.request = request;
+        batch.size = size;
+        batch.readBack = readBack;
+        batch.pictures = new int[request.views()][];
+        return batch;
     }
 
     /^*
-     * Draws the eight views side by side into our target, which the game takes for its main
-     * one meanwhile, and reads them back at once.
+     * Draws the next views one by one into our target, which the game takes for its main one
+     * meanwhile, each read back at once; the last hands them all over.
      ^/
     @Override
-    public void drawViews(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
-        int render = request.render();
+    public boolean resume(Minecraft minecraft, Object started, int count) {
+        Batch batch = (Batch) started;
+        ImpostorAtlas.Request request = batch.request;
+        int render = request.render(), views = batch.pictures.length;
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         // Whatever is still pending goes where it belongs, before our target stands in.
         buffers.endBatch();
-        RenderTarget target = target();
-        int[][] pictures = new int[ImpostorViews.VIEWS][];
+        RenderTarget target = target(render);
         Matrix4f ortho = new Matrix4f().setOrtho(0f, render, render, 0f, -1000f, 1000f);
         //? if >=1.20.5 {
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
@@ -119,23 +143,26 @@ final class GlBake implements BakeBackend {
         ^///?}
         RenderSystem.backupProjectionMatrix();
         ImpostorAtlas.drawing(target);
+        int until = (int) Math.min(views, (long) batch.next + count);
         try {
             RenderSystem.setShaderLights(ImpostorAtlas.LIGHT_0, ImpostorAtlas.LIGHT_1);
             RenderSystem.depthMask(true);
             //? if >=1.21.2 {
-            target.clear();
             RenderSystem.setProjectionMatrix(ortho, ProjectionType.ORTHOGRAPHIC);
             //?} else {
-            /^target.clear(Minecraft.ON_OSX);
-            RenderSystem.setProjectionMatrix(ortho, VertexSorting.ORTHOGRAPHIC_Z);
+            /^RenderSystem.setProjectionMatrix(ortho, VertexSorting.ORTHOGRAPHIC_Z);
             ^///?}
-            target.bindWrite(true);
-            for (int view = 0; view < ImpostorViews.VIEWS; view++) {
-                RenderSystem.viewport(view * render, 0, render, render);
-                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, size, render, view), buffers);
+            for (int view = batch.next; view < until; view++) {
+                //? if >=1.21.2 {
+                target.clear();
+                //?} else
+                //target.clear(Minecraft.ON_OSX);
+                target.bindWrite(true);
+                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, batch.size, render, view), buffers);
                 buffers.endBatch();
+                batch.pictures[view] = download(target, render);
             }
-            download(target, pictures, render);
+            batch.next = until;
         } finally {
             ImpostorAtlas.drawing(null);
             RenderSystem.restoreProjectionMatrix();
@@ -152,13 +179,15 @@ final class GlBake implements BakeBackend {
             minecraft.getMainRenderTarget().bindWrite(true);
             Lighting.setupFor3DItems();
         }
-        readBack.done(pictures, null);
+        if (batch.next < views) return false;
+        batch.readBack.done(batch.readBack.wanted() ? batch.pictures : null, null);
+        return true;
     }
 
-    /^* Reads the views back from our target: bottom row first, as the GPU device does. ^/
-    private static void download(RenderTarget target, int[][] pictures, int render) {
-        int width = render * ImpostorViews.VIEWS;
-        IntBuffer all = MemoryUtil.memAllocInt(width * render);
+    /^* Reads one view back from our target: bottom row first, as the GPU device does. ^/
+    private static int[] download(RenderTarget target, int render) {
+        int[] pixels = new int[render * render];
+        IntBuffer all = MemoryUtil.memAllocInt(render * render);
         try {
             GlStateManager._bindTexture(target.getColorTextureId());
             GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
@@ -166,14 +195,11 @@ final class GlBake implements BakeBackend {
             GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
             GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
             GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, all);
-            for (int view = 0; view < ImpostorViews.VIEWS; view++) {
-                int[] pixels = new int[render * render];
-                for (int y = 0; y < render; y++) all.get(y * width + view * render, pixels, y * render, render);
-                pictures[view] = pixels;
-            }
+            all.get(pixels);
         } finally {
             MemoryUtil.memFree(all);
         }
+        return pixels;
     }
 
     @Override

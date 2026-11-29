@@ -359,7 +359,7 @@
   "livinghorizon.options.impostorAnimationDistance": "Animated Picture Distance",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Distance up to which simplified mobs, players and entities keep moving. Past it, they stand still in their picture. Lower saves video memory: only those within it get pictures of their movement.",
   "livinghorizon.options.impostorOctahedral": "Octahedral Mode",
-  "livinghorizon.options.impostorOctahedral.tooltip": "Simplified mobs and entities are pictured from all round and from above, and blended smoothly as you walk round them, lit like their model. Experimental: more video memory. With a shader pack, the nearest picture is shown and the pack lights it. Minecraft 1.21.11 and 26.3 only.",
+  "livinghorizon.options.impostorOctahedral.tooltip": "Simplified mobs and entities are pictured from all round and from above, and blended smoothly as you walk round them, lit like their model. Experimental: more video memory. With a shader pack, the nearest picture is shown and the pack lights it. Before Minecraft 1.21.6, the nearest picture is shown, without blending.",
   "livinghorizon.options.impostorOctaSettings": "Octahedral Settings...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "How many pictures Octahedral Mode takes of each figure, and how it draws them.",
   "livinghorizon.options.impostorOctaGrid": "Octahedral Grid",
