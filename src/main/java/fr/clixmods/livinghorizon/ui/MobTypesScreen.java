@@ -126,6 +126,22 @@ public final class MobTypesScreen extends SideOptionsScreen {
                 .tooltip(Tooltip.create(Component.translatable(KEY + "none.tooltip"))).width(150).build());
     }
 
+    //? if <1.20.3 {
+    /*/^*
+     * Before 1.20.3 the list is drawn as one more widget, after the header's, and 1.20.1's paints
+     * its band of dirt over them: their text showed alone. The header's widgets go after it.
+     ^/
+    @Override
+    protected void init() {
+        super.init();
+        for (AbstractWidget widget : new AbstractWidget[]{mobsTab, entitiesTab, search, groups, showAll, hideAll}) {
+            if (widget == null) continue;
+            removeWidget(widget);
+            addRenderableWidget(widget);
+        }
+    }
+    *///?}
+
     /** Show All or Hide All, followed by the category when one is chosen on the Mobs tab. */
     private static Component shortcut(String which) {
         if (entities || group == Group.ALL) return Component.translatable(KEY + which);
