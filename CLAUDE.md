@@ -1012,7 +1012,14 @@ come back, add it here in the same pull request: this file is what the next sess
   chunks every answer was forgotten at once. Only mobs in view ask now (`GhostRenderer` culls before
   `overVoid`), and `DrawnGround.forgetFarthest` drops the farther half past 100 000. A chunk found
   with terrain is kept on disk (`GroundMemory`, per server, world, dimension and far-terrain mod)
-  and never asked again; *Forget All* deletes it.
+  and never asked again; *Forget All* deletes it. A read no longer waits for the one before to end:
+  each answer frees its place for the next question (`DrawnGround.IN_FLIGHT`), since one slow column
+  kept 255 places and the readers idle. A mob with no answer yet stays hidden, guessed or not. Before
+  asking, the GPU looks right under its feet (`Occlusion.groundSeen`, with *Skip Hidden Mobs* and Voxy
+  or Distant Horizons, only while its terrain is not known): a box a little nearer and above the feet
+  showing, one a little farther and under them hidden, is terrain drawn there. One box under the feet
+  was fooled twice: past the far plane the sky's depth hid it, and seen edge on the ground in front
+  did. The `void` scenario checks both ways.
 - **Debug panel, depth view or an offline player's name never drawn on Forge 1.20.1 to 1.20.4**
   (nothing over the world, no error): Forge draws the overlay with `ForgeGui`, whose `render`
   replaces `Gui.render` without calling it, so `GuiMixin` never runs there. `Events.hud` draws
