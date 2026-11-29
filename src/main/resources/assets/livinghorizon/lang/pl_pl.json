@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - nieudostępniane przez serwer: widoczne tylko tam, gdzie spotkane. Zostaje tam, gdzie go zostawiono.",
   "livinghorizon.options.mobTypes.all": "Pokaż wszystkie",
   "livinghorizon.options.mobTypes.none": "Ukryj wszystkie",
+  "livinghorizon.options.mobTypes.all.group": "Pokaż wszystkie: %s",
+  "livinghorizon.options.mobTypes.none.group": "Ukryj wszystkie: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "Pokazuje wszystkie stworzenia z listy: tylko te z filtra i wyszukiwania, jeśli są ustawione.",
   "livinghorizon.options.mobTypes.none.tooltip": "Ukrywa wszystkie stworzenia z listy: tylko te z filtra i wyszukiwania, jeśli są ustawione. Z Filtr: Wodne wszystkie stworzenia wodne naraz.",
   "livinghorizon.options.mobTypes.defaults": "Domyślne",

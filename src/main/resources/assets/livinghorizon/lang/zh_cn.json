@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - 不由服务器共享：只在遇到过的地方显示。停在被留下的地方。",
   "livinghorizon.options.mobTypes.all": "全部显示",
   "livinghorizon.options.mobTypes.none": "全部隐藏",
+  "livinghorizon.options.mobTypes.all.group": "全部显示：%s",
+  "livinghorizon.options.mobTypes.none.group": "全部隐藏：%s",
   "livinghorizon.options.mobTypes.all.tooltip": "显示列表中的所有生物：若设置了筛选或搜索，则只针对其结果。",
   "livinghorizon.options.mobTypes.none.tooltip": "隐藏列表中的所有生物：若设置了筛选或搜索，则只针对其结果。筛选为“水生”时，一次隐藏全部水生生物。",
   "livinghorizon.options.mobTypes.defaults": "默认",

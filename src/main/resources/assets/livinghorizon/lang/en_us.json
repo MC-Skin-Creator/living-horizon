@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - not shared by the server: shown only where it was met. Stays where it was left.",
   "livinghorizon.options.mobTypes.all": "Show All",
   "livinghorizon.options.mobTypes.none": "Hide All",
+  "livinghorizon.options.mobTypes.all.group": "Show All: %s",
+  "livinghorizon.options.mobTypes.none.group": "Hide All: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "Shows every mob of the list: only those of the filter and the search, when one is set.",
   "livinghorizon.options.mobTypes.none.tooltip": "Hides every mob of the list: only those of the filter and the search, when one is set. With Filter: Water, every water mob at once.",
   "livinghorizon.options.mobTypes.defaults": "Defaults",

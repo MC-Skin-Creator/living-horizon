@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - nicht vom Server geteilt: wird nur dort angezeigt, wo es angetroffen wurde. Bleibt, wo es zurückgelassen wurde.",
   "livinghorizon.options.mobTypes.all": "Alle zeigen",
   "livinghorizon.options.mobTypes.none": "Alle verbergen",
+  "livinghorizon.options.mobTypes.all.group": "Alle zeigen: %s",
+  "livinghorizon.options.mobTypes.none.group": "Alle verbergen: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "Zeigt alle Kreaturen der Liste: nur die des Filters und der Suche, falls gesetzt.",
   "livinghorizon.options.mobTypes.none.tooltip": "Verbirgt alle Kreaturen der Liste: nur die des Filters und der Suche, falls gesetzt. Mit Filter: Wasser alle Wasserkreaturen auf einmal.",
   "livinghorizon.options.mobTypes.defaults": "Standard",

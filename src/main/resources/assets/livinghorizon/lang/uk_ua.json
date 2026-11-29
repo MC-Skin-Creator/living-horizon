@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - не надсилається сервером: показано лише там, де траплявся. Залишається там, де його залишили.",
   "livinghorizon.options.mobTypes.all": "Показати всі",
   "livinghorizon.options.mobTypes.none": "Сховати всі",
+  "livinghorizon.options.mobTypes.all.group": "Показати всі: %s",
+  "livinghorizon.options.mobTypes.none.group": "Сховати всі: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "Показує всіх мобів зі списку: лише з фільтра й пошуку, якщо їх задано.",
   "livinghorizon.options.mobTypes.none.tooltip": "Приховує всіх мобів зі списку: лише з фільтра й пошуку, якщо їх задано. З «Фільтр: Водні» — всіх водних мобів одразу.",
   "livinghorizon.options.mobTypes.defaults": "Усталені",

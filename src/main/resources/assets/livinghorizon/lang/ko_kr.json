@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - 서버가 공유하지 않음: 만난 곳에서만 표시됩니다. 두고 온 자리에 머뭅니다.",
   "livinghorizon.options.mobTypes.all": "모두 표시",
   "livinghorizon.options.mobTypes.none": "모두 숨기기",
+  "livinghorizon.options.mobTypes.all.group": "모두 표시: %s",
+  "livinghorizon.options.mobTypes.none.group": "모두 숨기기: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "목록의 모든 몹을 표시합니다. 필터나 검색을 설정했다면 그 결과만 해당합니다.",
   "livinghorizon.options.mobTypes.none.tooltip": "목록의 모든 몹을 숨깁니다. 필터나 검색을 설정했다면 그 결과만 해당합니다. 필터: 수생이면 수생 몹을 한 번에.",
   "livinghorizon.options.mobTypes.defaults": "기본값",

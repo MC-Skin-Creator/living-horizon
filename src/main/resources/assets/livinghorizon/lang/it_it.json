@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - non condiviso dal server: mostrato solo dove è stato incontrato. Resta dove è stato lasciato.",
   "livinghorizon.options.mobTypes.all": "Mostra tutti",
   "livinghorizon.options.mobTypes.none": "Nascondi tutti",
+  "livinghorizon.options.mobTypes.all.group": "Mostra tutti: %s",
+  "livinghorizon.options.mobTypes.none.group": "Nascondi tutti: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "Mostra tutte le creature dell'elenco: solo quelle del filtro e della ricerca, se impostati.",
   "livinghorizon.options.mobTypes.none.tooltip": "Nasconde tutte le creature dell'elenco: solo quelle del filtro e della ricerca, se impostati. Con Filtro: Acquatiche, tutte le creature acquatiche in un colpo.",
   "livinghorizon.options.mobTypes.defaults": "Predefiniti",

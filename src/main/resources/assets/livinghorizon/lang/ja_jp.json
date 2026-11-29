@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - サーバーが共有しない：出会った場所にのみ表示されます。置いていった場所にとどまります。",
   "livinghorizon.options.mobTypes.all": "すべて表示",
   "livinghorizon.options.mobTypes.none": "すべて非表示",
+  "livinghorizon.options.mobTypes.all.group": "すべて表示：%s",
+  "livinghorizon.options.mobTypes.none.group": "すべて非表示：%s",
   "livinghorizon.options.mobTypes.all.tooltip": "一覧のMobをすべて表示します。フィルターや検索を設定している場合は、その結果だけが対象です。",
   "livinghorizon.options.mobTypes.none.tooltip": "一覧のMobをすべて非表示にします。フィルターや検索を設定している場合は、その結果だけが対象です。フィルター：水生なら、水生Mobを一度に。",
   "livinghorizon.options.mobTypes.defaults": "デフォルト",

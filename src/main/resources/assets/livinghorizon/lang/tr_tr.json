@@ -229,6 +229,8 @@
   "livinghorizon.options.mobTypes.vehicle.local.tooltip": "%s - sunucu tarafından paylaşılmaz: yalnızca karşılaşıldığı yerde gösterilir. Bırakıldığı yerde kalır.",
   "livinghorizon.options.mobTypes.all": "Tümünü göster",
   "livinghorizon.options.mobTypes.none": "Tümünü gizle",
+  "livinghorizon.options.mobTypes.all.group": "Tümünü göster: %s",
+  "livinghorizon.options.mobTypes.none.group": "Tümünü gizle: %s",
   "livinghorizon.options.mobTypes.all.tooltip": "Listedeki tüm canlıları gösterir: ayarlıysa yalnızca filtrenin ve aramanın canlılarını.",
   "livinghorizon.options.mobTypes.none.tooltip": "Listedeki tüm canlıları gizler: ayarlıysa yalnızca filtrenin ve aramanın canlılarını. Filtre: Su ile tüm su canlılarını tek seferde.",
   "livinghorizon.options.mobTypes.defaults": "Varsayılan",
