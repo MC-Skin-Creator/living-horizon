@@ -698,8 +698,10 @@ public final class GhostRenderer {
                     && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
+            // Out of view first: the far world is asked about the ground under those in view
+            // only, so that thousands of guessed mobs elsewhere never keep them waiting.
             if (skipped(puppet, true)) continue;
+            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
             if (occluded(mob.id(), puppet, config)) continue;
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
@@ -756,10 +758,21 @@ public final class GhostRenderer {
      * ({@link FarConfig#onlyOverTerrain}): it would stand in the void.
      */
     private static boolean overVoid(Minecraft minecraft, Vec3 eye, Object key, Entity entity, FarConfig config) {
-        if (!config.onlyOverTerrain || minecraft.level == null
-                || DrawnGround.shown(minecraft.level, eye, key, entity.getX(), entity.getZ())) {
+        if (!config.onlyOverTerrain || minecraft.level == null) return false;
+        // Terrain drawn right under its feet, the GPU says: no need to ask the far world. Only within
+        // the far plane, which reaches it from the next frame: past it, the box is pressed onto the
+        // far plane, where the sky's own depth takes it for hidden.
+        double feetX = entity.getX() - eyeX, feetY = entity.getY() - eyeY, feetZ = entity.getZ() - eyeZ;
+        double distance = Math.sqrt(feetX * feetX + feetY * feetY + feetZ * feetZ);
+        farthest = Math.max(farthest, distance);
+        // Asked only while its terrain is not known yet: three boxes a mob cost the GPU.
+        if (distance < DepthFar.of(minecraft) * 0.95
+                && (Occlusion.lookWhereKnown || !DrawnGround.known(minecraft.level, eye, entity.getX(), entity.getZ()))
+                && Occlusion.groundSeen(key, feetX, feetY, feetZ)) {
+            DrawnGround.seen(key);
             return false;
         }
+        if (DrawnGround.shown(minecraft.level, eye, key, entity.getX(), entity.getZ())) return false;
         if (debug) DebugMarks.mark(entity, Mark.VOID);
         return true;
     }

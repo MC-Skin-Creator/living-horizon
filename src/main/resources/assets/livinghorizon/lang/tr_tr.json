@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "gitti",
   "livinghorizon.options.rememberNamedMobs": "Ad Etiketli Canlılar",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Ad etiketi olan bir canlı, türü ne olursa olsun her zaman hatırlanır ve gösterilir.",
+  "livinghorizon.options.vanishPuff": "Kaybolurken Duman",
+  "livinghorizon.options.vanishPuff.tooltip": "Artık orada olmayan (ölmüş ya da uzaklaşmış) uzak bir canlı, oyunda ölen bir canlı gibi bir duman bulutunda kaybolur; bir Enderman ışınlanır. Kapalı: yalnızca gösterilmez olur.",
   "livinghorizon.options.hideUndergroundMobs": "Yeraltındakileri Gizle",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Yeraltındaki, mağaralardaki, madenlerdeki ve mahzenlerdeki uzak canlılar ve varlıklar çizilmez: kimse onları uzaktan göremez ve oyun daha hızlı çalışır. En Fazla Canlı içindeki yerleri yüzeydekilere kalır. Nether'da ve End'de asla.",
   "livinghorizon.options.seedMobs": "Tahmini Canlılar",

@@ -310,6 +310,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
   from Modrinth and running `javap` on the classes these two reach; a new requirement on
   its API gets a fallback, never a dead end.
+  Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
+  far off often the coarser ones alone (generated there at a lower detail): `DhSource.holds` reads
+  the finest, then the coarser sections over it (`DhSource.coarser`, up to 4096 blocks). Read at the
+  finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
   26.1 (where `renderAllFeatures` draws the hand, after a depth clear: an empty depth view),
@@ -927,7 +931,8 @@ come back, add it here in the same pull request: this file is what the next sess
   server around players with the mod (`SeedMobs`) and by the client within *Mob Render Distance*,
   through a spyglass and by *Guess Nearby Mobs* (`Foresight`: in a world played here, or from the
   seed a server shares with `shareSeed`), in a dimension of the usual terrain only (a flat world
-  has none, the client game tests' consistent settings included). A chunk is left out once loaded
+  has none, the client game tests' consistent settings included). The End's endermen are guessed at random on
+  its land (`SeedDraws.filled`), generated chunks included, since none stay there (the `endmobs` scenario). A chunk is left out once loaded
   or saved past the step that puts its animals there; one generated with the mod off, explored,
   or pregenerated (Chunky, Distant Horizons' `INTERNAL_SERVER` mode) has its real ones instead,
   which only the scan or the server's memory shows. The client never draws one in a chunk it
@@ -948,7 +953,10 @@ come back, add it here in the same pull request: this file is what the next sess
   building alone (sorting 26 000 used it all, and those out of view were never built); a still
   copy with nothing left to walk or turn is looked at once in sixteen ticks; the choice sorts only when something is cut or the
   spyglass is up, and the guessed mobs are worked out again only when what they depend on
-  changed (`Foresight.wantedIfChanged`). The `seedcrowd` scenario measures it all; the
+  changed (`Foresight.wantedIfChanged`). A guessed or shared mob's tag (`MobMemory.packTag`) is read
+  at once too: queued on that executor while the player flew over new land, thousands of copies
+  showed as *waiting* (violet boxes), under the spyglass as well, which is now served first. The
+  `seedcrowd` scenario measures it all, `spyglassbuild` with that executor kept busy; the
   *Statistics...* screen counts what is kept.
 - **The debug panel's costs compared** (*Tick: choosing mobs* and *Frame: extraction* the
   largest): each time is per call. Choosing runs once a second, the guessed mobs nested in it;
@@ -1004,6 +1012,19 @@ come back, add it here in the same pull request: this file is what the next sess
   minutes: `DhSource.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
   of each column of a section, one query for 16 chunks). "its database not read" in the lod line
   means a version whose classes differ: check them with `javap`, as for its API.
+  Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view
+  dark purple for long: the mobs out of view took the 256 places of each read first, and past 20 000
+  chunks every answer was forgotten at once. Only mobs in view ask now (`GhostRenderer` culls before
+  `overVoid`), and `DrawnGround.forgetFarthest` drops the farther half past 100 000. A chunk found
+  with terrain is kept on disk (`GroundMemory`, per server, world, dimension and far-terrain mod)
+  and never asked again; *Forget All* deletes it. A read no longer waits for the one before to end:
+  each answer frees its place for the next question (`DrawnGround.IN_FLIGHT`), since one slow column
+  kept 255 places and the readers idle. A mob with no answer yet stays hidden, guessed or not. Before
+  asking, the GPU looks right under its feet (`Occlusion.groundSeen`, with *Skip Hidden Mobs* and Voxy
+  or Distant Horizons, only while its terrain is not known): a box a little nearer and above the feet
+  showing, one a little farther and under them hidden, is terrain drawn there. One box under the feet
+  was fooled twice: past the far plane the sky's depth hid it, and seen edge on the ground in front
+  did. The `void` scenario checks both ways.
 - **Debug panel, depth view or an offline player's name never drawn on Forge 1.20.1 to 1.20.4**
   (nothing over the world, no error): Forge draws the overlay with `ForgeGui`, whose `render`
   replaces `Gui.render` without calling it, so `GuiMixin` never runs there. `Events.hud` draws

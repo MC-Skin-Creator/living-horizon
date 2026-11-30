@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "zniknął",
   "livinghorizon.options.rememberNamedMobs": "Stworzenia z plakietką",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Stworzenie z plakietką jest zawsze zapamiętywane i pokazywane, bez względu na rodzaj.",
+  "livinghorizon.options.vanishPuff": "Dym przy znikaniu",
+  "livinghorizon.options.vanishPuff.tooltip": "Odległe stworzenie, którego już nie ma (zginęło lub odeszło), znika w obłoku dymu jak ginące stworzenie w grze; enderman się teleportuje. Wyłączone: po prostu przestaje być wyświetlane.",
   "livinghorizon.options.hideUndergroundMobs": "Ukryj pod ziemią",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Odległe stworzenia i byty pod ziemią, w jaskiniach, kopalniach i piwnicach, nie są rysowane: nikt nie zobaczyłby ich z daleka, a gra działa szybciej. Ich miejsca w Maks. stworzeń przypadają tym na powierzchni. Nigdy w Netherze ani w Endzie.",
   "livinghorizon.options.seedMobs": "Zgadnięte stworzenia",

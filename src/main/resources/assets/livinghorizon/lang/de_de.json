@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "verschwunden",
   "livinghorizon.options.rememberNamedMobs": "Benannte Kreaturen",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Eine Kreatur mit Namensschild wird immer gespeichert und angezeigt, egal welcher Art.",
+  "livinghorizon.options.vanishPuff": "Verschwinden im Rauch",
+  "livinghorizon.options.vanishPuff.tooltip": "Eine entfernte Kreatur, die nicht mehr da ist (gestorben oder fortgewandert), verschwindet in einer Rauchwolke wie eine sterbende Kreatur im Spiel; ein Enderman teleportiert sich weg. Aus: Sie wird einfach nicht mehr angezeigt.",
   "livinghorizon.options.hideUndergroundMobs": "Unter Tage ausblenden",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Ferne Kreaturen und Objekte unter der Erde, in Höhlen, Minen und Kellern, werden nicht gezeichnet: Niemand könnte sie aus der Ferne sehen, und das Spiel läuft schneller. Ihre Plätze bei Max. Kreaturen gehen an die an der Oberfläche. Nie im Nether oder im Ende.",
   "livinghorizon.options.seedMobs": "Erratene Kreaturen",

@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "sumiu",
   "livinghorizon.options.rememberNamedMobs": "Criaturas com etiqueta",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Uma criatura com etiqueta é sempre lembrada e exibida, seja qual for o tipo.",
+  "livinghorizon.options.vanishPuff": "Fumaça ao sumir",
+  "livinghorizon.options.vanishPuff.tooltip": "Uma criatura distante que não está mais lá (morreu ou foi embora) some numa nuvem de fumaça, como uma criatura que morre no jogo; um enderman se teletransporta. Desativado: ela simplesmente deixa de ser mostrada.",
   "livinghorizon.options.hideUndergroundMobs": "Ocultar subterrâneas",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Criaturas e entidades distantes debaixo da terra, em cavernas, minas e porões, não são desenhadas: ninguém poderia vê-las de longe, e o jogo fica mais rápido. Suas vagas em Máx. de criaturas vão para as da superfície. Nunca no Nether nem no End.",
   "livinghorizon.options.seedMobs": "Criaturas adivinhadas",

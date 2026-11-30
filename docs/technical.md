@@ -589,6 +589,15 @@ has its herds from afar, about where the game will put them.
 - **Where.** Only a dimension of the usual terrain (`NoiseBasedChunkGenerator`, mobs not
   switched off by its settings, no ceiling) with mobs spawning (`doMobSpawning`, from 1.21.11
   where the game reads it there too).
+- **The End.** The End (its own biome source, `TheEndBiomeSource`) gets no first animals: its endermen spawn
+  round the players and despawn once they leave, so a generated chunk keeps none either. Its
+  monsters are guessed instead (`SeedDraws.Source.filled`, `SeedDraws.filled`): three chunks in
+  ten get a group of one to four of a kind its biome lists (endermen), on columns of land, drawn
+  from the seed and the chunk, never the game's draws. Generated chunks are not left out there,
+  only loaded ones. The enderman has a kind number (`MobKinds`) for that alone: a server never
+  remembers nor shares a real one (`MobKinds.shared`). A server sharing its seed names the End's
+  generator too (`minecraft:end`, `SeedDraws.END_BIOMES`), which a client builds again with the
+  game's `TheEndBiomeSource`.
 
 Three ways in, all of them the same draws:
 
@@ -628,7 +637,7 @@ Who works out what this client asks for:
 - **Another server with the mod whose owner shares the seed** (`shareSeed`, off by default): the
   server sends it (a `SEED` message, every five seconds) with, for each dimension whose generator
   is the game's own, its noise settings and biome preset (`SeedDraws.vanillaKeys`: the overworld,
-  large biomes or amplified, with no biome of a mod or a data pack). This client builds that
+  large biomes or amplified, with no biome of a mod or a data pack, and the End). This client builds that
   generator again from the game's own registries (`SeedDraws.vanilla`, `VanillaRegistries`, a
   second or two the first time) and draws on a thread of its own. It knows only the chunks it has
   held itself; a chunk generated elsewhere may show its foreseen animals beside its real ones.
@@ -1957,6 +1966,7 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `maxDistantMobs` | Mobs: Max Mobs | `512` | 0 to 4000, more when typed, or no limit | How many are drawn at once, nearest first, the animals foreseen from the seed included (`0`: none; no limit is the slider's right end, which 1000 in an older settings file becomes). No limit here and in `mobMaxDistance` together can crash the game |
 | `mobMaxDistance` | Mobs: Mob Render Distance | `512` blocks | 1 to 4000, or no limit | Past this, distant mobs are not drawn (`0`: no limit, the right end of the slider) |
 | `rememberNamedMobs` | Mobs: Name-Tagged Mobs | `true` | | A mob with a name tag is shown whatever its type |
+| `vanishPuff` | Mobs, Advanced: Vanishing Puff | `false` | | A distant mob seen vanishing does so in the game's puff of smoke, an enderman in its teleport's specks (`MobMemory.poof`) |
 | `hideUndergroundMobs` | Mobs: Hide Underground Mobs | `false` | | Distant mobs and entities underground are not drawn, never in the Nether or the End. The *Toggle Underground Mobs* key flips it |
 | `seedMobs` | Mobs: Show Guessed Mobs | `true` | | The animals a server with the mod foresees in land nobody has explored, from the seed, are shown |
 | `animationMinPixels` | Mobs: Min. Animated Size | `10` pixels | 0 to 40 | A distant mob shorter than this on screen stops walking about and stands (`0`: always walks) |

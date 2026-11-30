@@ -147,7 +147,7 @@ public final class MobTypesScreen extends SideOptionsScreen {
             if (!listed(type, needle)) continue;
             String id = EntityType.getKey(type).toString();
             Component name = type.getDescription();
-            boolean shared = MobKinds.TYPES.contains(id);
+            boolean shared = MobKinds.shared(id);
             Component label = shared ? Component.translatable(KEY + "shared", name) : name;
             // A boat or another vehicle never moves far away: shown or not, nothing more.
             boolean alive = MobList.alive(type);

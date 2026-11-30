@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "消失",
   "livinghorizon.options.rememberNamedMobs": "名札付きのMob",
   "livinghorizon.options.rememberNamedMobs.tooltip": "名札を付けたMobは、種類にかかわらず常に記憶され、表示されます。",
+  "livinghorizon.options.vanishPuff": "消えるときの煙",
+  "livinghorizon.options.vanishPuff.tooltip": "もうそこにいない遠くのMob（死んだか、どこかへ行った）が、ゲームで死んだMobのように煙とともに消えます。エンダーマンはテレポートします。オフ：単に表示されなくなります。",
   "livinghorizon.options.hideUndergroundMobs": "地下のMobを隠す",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "洞窟、廃坑、地下室など地下にある遠くのMobやエンティティを描画しません。遠くからは誰にも見えず、ゲームが軽くなります。最大Mob数の枠は地上のものに回ります。ネザーとジ・エンドでは働きません。",
   "livinghorizon.options.seedMobs": "推測したMob",

@@ -67,7 +67,9 @@ public final class FarConfig {
      * registered its mobs, which {@link #adoptNewMobs} then adds.
      */
     private static List<String> defaultMobTypes() {
-        List<String> types = new ArrayList<>(MobKinds.TYPES);
+        List<String> types = new ArrayList<>();
+        // A kind numbered only to be guessed is the game's to register, as any other monster.
+        for (String type : MobKinds.TYPES) if (MobKinds.shared(type)) types.add(type);
         types.add(MANNEQUIN);
         return types;
     }
@@ -269,6 +271,12 @@ public final class FarConfig {
 
     /** A mob with a name tag is remembered and shown whatever its type, unless in {@link #hiddenMobs}. */
     public boolean rememberNamedMobs = true;
+
+    /**
+     * A distant mob seen vanishing (gone from where it was remembered) does so in the game's puff
+     * of smoke, an enderman in the specks of its teleport ({@code MobMemory.poof}). Off by default.
+     */
+    public boolean vanishPuff = false;
 
     /**
      * Distant mobs and entities underground - in caves, mines, cellars - are not drawn: nobody far

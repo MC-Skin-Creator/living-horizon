@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "사라짐",
   "livinghorizon.options.rememberNamedMobs": "이름표가 붙은 몹",
   "livinghorizon.options.rememberNamedMobs.tooltip": "이름표가 붙은 몹은 종류와 관계없이 항상 기억되고 표시됩니다.",
+  "livinghorizon.options.vanishPuff": "사라질 때 연기",
+  "livinghorizon.options.vanishPuff.tooltip": "더 이상 그 자리에 없는 먼 몹(죽었거나 떠남)이 게임에서 죽는 몹처럼 연기와 함께 사라집니다. 엔더맨은 순간이동합니다. 끔: 그냥 더 이상 표시되지 않습니다.",
   "livinghorizon.options.hideUndergroundMobs": "지하 몹 숨기기",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "동굴, 광산, 지하실 등 지하에 있는 멀리 있는 몹과 개체를 그리지 않습니다. 멀리서는 아무도 볼 수 없고, 게임이 더 빨라집니다. 최대 몹 수의 자리는 지상에 있는 것들에게 돌아갑니다. 네더와 엔드에서는 적용되지 않습니다.",
   "livinghorizon.options.seedMobs": "추측된 몹",
