@@ -40,6 +40,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSharingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MannequinsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MinecartsScenario;
@@ -116,6 +118,9 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new RestingCostScenario(),
             new OfflineTabListScenario(),
             new OptionsButtonScenario(),
+            new OctahedralScenario(),
+            new OctaOptionsScenario(),
+            OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),
             new PlayerSizeScenario(),

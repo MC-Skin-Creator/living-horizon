@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.client.Minecraft;
@@ -99,7 +100,8 @@ public final class ImpostorDisk {
     }
 
     /** What the render thread knows of the game to work the fingerprint out from. */
-    private record Inputs(Path base, File gameDirectory, String game, List<String> packs, boolean relief) {
+    private record Inputs(Path base, File gameDirectory, String game, List<String> packs, boolean relief,
+                          String octahedral) {
     }
 
     /** The disk's thread working out the current fingerprint; null until asked for after a reload. */
@@ -144,6 +146,11 @@ public final class ImpostorDisk {
         savedLearnt = ImpostorKey.learnt();
         ready = true;
         return true;
+    }
+
+    /** How many sheets earlier games saved for the current fingerprint; 0 until {@link #ready()}. */
+    public static int saved() {
+        return ready() ? SAVED.size() : 0;
     }
 
     /** Whether a sheet is on disk, never for a player. False until {@link #ready()}. */
@@ -247,10 +254,16 @@ public final class ImpostorDisk {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
         int[][] levels = new int[count][];
+        // Tiles down the sheet: one, or several for an octahedral one, as its first level says.
+        int tall = 1;
         for (int level = 0; level < count; level++) {
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
-            int expected = tile * ImpostorViews.VIEWS * tile;
             int length = in.readInt();
+            int base = tile * ImpostorViews.VIEWS * tile;
+            if (level == 0 && length > base && length % base == 0 && length / base <= ImpostorViews.tall(FarConfig.MAX_OCTA_GRID)) {
+                tall = length / base;
+            }
+            int expected = base * tall;
             if (length != expected) throw new IOException("level " + level + " of " + length + " pixels, not " + expected);
             levels[level] = new int[length];
             for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
@@ -266,7 +279,8 @@ public final class ImpostorDisk {
         Minecraft minecraft = Minecraft.getInstance();
         Inputs inputs = new Inputs(Platform.configDir().resolve("livinghorizon").resolve("impostors"),
                 minecraft.gameDirectory, minecraft.getLaunchedVersion(),
-                List.copyOf(minecraft.getResourcePackRepository().getSelectedIds()), ImpostorAtlas.relief());
+                List.copyOf(minecraft.getResourcePackRepository().getSelectedIds()), ImpostorAtlas.relief(),
+                "");
         return CompletableFuture.supplyAsync(() -> find(inputs), IO).exceptionally(error -> {
             LivingHorizonClient.LOGGER.warn("Could not look for the saved impostors", error);
             return new Found(Set.of(), Map.of());
@@ -342,6 +356,8 @@ public final class ImpostorDisk {
         // Baked evenly lit, with normal maps, for a shader pack: sheets of their own. Without,
         // the line is left out, so that the fingerprints of before stay the same.
         if (inputs.relief) text.append("relief\n");
+        // Octahedral sheets: frames from all round and above, with normal maps of their own.
+        if (!inputs.octahedral.isEmpty()) text.append("octahedral ").append(inputs.octahedral).append('\n');
         text.append("game ").append(inputs.game).append('\n');
         File packs = new File(inputs.gameDirectory, "resourcepacks");
         for (String pack : inputs.packs) {

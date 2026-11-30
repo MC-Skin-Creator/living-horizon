@@ -968,7 +968,89 @@ picture loses nothing, and the game no longer builds a render state and a model 
 frame. A boat or a vehicle is pictured from every height, as a phantom or a ghast is
 (`ImpostorViews.HEIGHTS`): an aircraft flies overhead, and a parked one is seen from a cliff.
 
+### Octahedral impostors
+
+*Octahedral Mode* (`impostorOctahedral`, off by default; *Octahedral Settings...*, `ui/OctahedralScreen`,
+and the same rows on Sodium's page) bakes every mob and entity (not the birds) into an octahedral
+sheet instead: `impostorOctaGrid` by `impostorOctaGrid` frames (8 by default, 4 to 16) over the
+half sphere above the figure, unfolded on a hemi-octahedron, the edge of the grid on the horizon
+and its middle straight above (`ImpostorViews.frameDirection`). Each frame is drawn round the
+figure's middle. Frames are 32 pixels, four to a 64-pixel tile, eight tiles a row, the rows
+stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`, `frameY`): a sheet of
+grid 8 is two rows of tiles tall, of grid 16 eight. `SheetAllocator` gives such a kind pages whose
+rows are that tall (`tall`), counted as many rows against the budget, and the files on disk hold
+them as they are. The disk's fingerprint says how they were baked (`ImpostorAtlas.bakeLine`).
+An octahedral sheet has a key of its own (`ImpostorKey.octahedral`: the classic key, the grid,
+for the shader or a pack, with normal maps or not), so classic and octahedral sheets live side by
+side, in the pages and on disk: switching the mode, the grid or the normal maps only changes which
+keys are asked for (`ImpostorAtlas.shown`) and bakes nothing already baked. A page gets its normal
+map with the first sheet that has one. Turning a shader pack that reads normal maps on or off still
+bakes every sheet again (`relief`).
+
+**Drawn by the mod's shader** (no shader pack): a render type of its own (`OctahedralImpostors`),
+one pipeline per variant of the options, made the first time it is drawn, so that an option off
+costs nothing. The CPU writes four vertices per figure that differ only in their corner: its
+middle, its yaw and the grid (in the colour), its size and where its sheet is. The vertex shader
+(`octahedral_impostor.vsh`, the maths in `include/octahedral_impostor.glsl`) turns the quad to the
+camera, folds the way to the camera onto the grid and picks the frames:
+- *Blend Views* (`impostorOctaBlend`, `BLEND`): the three of the half cell it falls in, with
+  their weights; off, the nearest of the cell's four corners by angle.
+- The fragment shader reads each frame where the line of sight meets its plane. *Parallax*
+  (`impostorOctaParallax`, `PARALLAX`) moves that point, in one step, to where the frame's depth
+  puts the surface. The depth is the blue of the normal map: 0 at the front of the frame's sphere,
+  1 at its back. The normal's part towards the camera is worked out from red and green.
+- *Normal Map* (`impostorOctaNormals`, `NORMALS`): frames baked lit evenly, their normals turned
+  into the world's and lit with the game's two lights; off, baked with the game's shading and no
+  normal map (half the memory, and no parallax, whose depth it holds).
+- *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
+  kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
+  CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes
+  a rectangle per strip (`UV1`) instead of one quad: two, four, then one strip as the figure gets
+  under 32, 16 and 8 pixels. Off by default: every vertex is written by the CPU here, and most
+  figures are a few pixels tall.
+
+Then the light where the figure stands and the fog, as `entity.fsh` does. A model is never turned
+to a picture's angle before the switch (`impostorTurn`): the picture shows the way it faces.
+
+**Under a shader pack** the pack draws every entity with its own shaders, which know nothing of
+ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn through the classic
+render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
+(`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there.
+
+On every version. The shader runs from 1.21.6 (`OctahedralImpostors.SUPPORTED`): 1.21.6 to 26.2
+share `octahedral_impostor` (the includes it reads are the same there), whose normal map is a
+sampler up to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a
+composite state, opened by the access widener. 26.3's shaders take their includes and locations
+another way (`octahedral_impostor_renderpearl`). Before 1.21.6 the octahedral sheets are baked all
+the same (`DeviceBake` on 1.21.5, `GlBake` before, both a few views a frame, as `OverrideBake`)
+and drawn as under a shader pack: the nearest frame, picked on the CPU. Not done yet: outlines
+(debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it sees the
+horizon's frames).
+
+The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
+Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
+(`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it
+(`GhostRenderer.forced`); until it is baked the game draws it. *Always Simplify* (`debugAllPictured`,
+*Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
+Octahedral Mode on, with a *Simplification Distance* of 24 (Potato), 32, 40 (the default), 52 and 64
+blocks (Ultra); settings version 16 moves settings that were on a preset to its new values
+(`QualityPreset.matchesFormer`).
+
+Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
+Size* raised): it was a model past twice its picture's pixels, which made those settings look
+broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
+
 ### Baking the pictures
+
+- **Cost, spread out.** A figure with many views (an octahedral sheet's 64) is drawn a few views at a
+  time, as long as the frame's bake budget lasts (`BakeBackend.start`, `resume`; `ImpostorAtlas.PENDING`),
+  never all in one frame: 64 views took 40 ms at once. Its frames are drawn at 64 pixels, half a
+  classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
+  thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
+  thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
+- **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen
+  (a wave of a few, or one lasting a second); the first wave of a game whose pictures were never made
+  (none on disk) says once in the chat that the game may stutter.
 
 - **By the game's own renderers.** `ImpostorAtlas` draws each figure the way the inventory
   draws a player (an orthographic picture through the entity's own renderer), eight views
@@ -1154,7 +1236,7 @@ video memory the walks take as well as which mobs walk.
 - **Cost.** Two sheets more per look of a mob that walks: 340 KB more video memory (680 KB with
   normal maps), three times its resting picture. The frame's cost is unchanged: one quad a figure.
   `walkingpictures` shows the stride in two screenshots and the three sheets of each look.
-- **Preview.** *Picture Preview...* shows a walk as one row, not three: *Animated* under its name
+- **Preview.** *Simplified Images...* shows a walk as one card, not three: *Animated* under its name
   while every picture of its walk is baked, its views stepping through them; *Still* otherwise
   (the setting off, past the distance, not baked yet). The line under the memory counts the
   animated looks and what their walks take.
@@ -1286,10 +1368,14 @@ that a mob met in an earlier game is read back rather than baked.
 
 ### Preview
 
-*Picture Preview...* in the settings, or `/livinghorizon impostors`: every figure baked,
-its eight views, and its front view at 32, 16 and 8 screen pixels, as it looks far away.
-*Rebuild* throws every picture away, on disk too, and bakes the figures on hand anew, even
-after a failed bake.
+*Simplified Images...* in the settings, or `/livinghorizon impostors` (`ui/ImpostorScreen`): every
+figure baked, a card each in a row that scrolls across, the figure turning round on itself (the
+eight views of a classic sheet, or the frames on the horizon of an octahedral one, in the order a
+camera going round meets them) and walking when its pictures walk; under it its name, *Classic* or
+*Octahedral*, and where, when and in which world its pictures were made. A click on a card shows
+its whole sheet as the atlas holds it; a click or Escape goes back. `ImpostorScreen.still` stops
+the figures for the game tests, which compare screenshots. *Rebuild* throws every picture away, on
+disk too, and bakes the figures on hand anew, even after a failed bake.
 
 ## Far terrain depth
 
@@ -1813,7 +1899,7 @@ update, measure the same scene. Birds still choose where they fly by chance.
 |---|---|
 | `/livinghorizon` | Whether positions are shared, how many mobs are remembered and drawn, the cost per tick and per frame, and every distant player followed, with where their position comes from and how far they are |
 | `/livinghorizon config` | Opens the settings |
-| `/livinghorizon impostors` | Opens the impostor preview (*Picture Preview...*) |
+| `/livinghorizon impostors` | Opens the impostor preview (*Simplified Images...*) |
 | `/livinghorizon scan [radius]` | Reads the mobs of the chunks around, in single player (see [Scanning nearby mobs](#scanning-nearby-mobs)) |
 | `/livinghorizon foresee [radius]` | Foresees the animals of the land nobody explored within that many chunks, up to 1024 (see [Animals of unexplored land](#animals-of-unexplored-land)) |
 | `/livinghorizon bird <kind>` | Calls a group of birds of that kind (see [Calling birds](#calling-birds)) |

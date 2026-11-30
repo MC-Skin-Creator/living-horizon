@@ -264,6 +264,43 @@ public record ImpostorKey(String type, long appearance, int posture) {
     public static void forget(ImpostorKey key) {
         HEIGHTS.remove(key);
         WALKS.remove(key);
+        OCTAHEDRAL.remove(key);
+    }
+
+    /** Mixed into the key of an octahedral picture, so that it never meets the classic one. */
+    private static final long OCTA_SALT = 0x0C7A4ED5L;
+
+    /**
+     * What an octahedral key ({@link #octahedral(ImpostorKey, int, boolean, boolean)}) is the
+     * picture of: the classic key it stands for, its grid, whether for the mod's shader or a
+     * shader pack, and whether with normal maps.
+     */
+    public record Octahedral(ImpostorKey classic, int grid, boolean shader, boolean normals) {
+    }
+
+    private static final Map<ImpostorKey, Octahedral> OCTAHEDRAL = new HashMap<>();
+
+    /**
+     * The key of the octahedral pictures of {@code key}, baked this way: a key of its own, so that
+     * a figure's classic and octahedral sheets live side by side, in the pages and on disk, and
+     * switching Octahedral Mode, its grid or its normal maps bakes nothing already baked.
+     */
+    public static ImpostorKey octahedral(ImpostorKey key, int grid, boolean shader, boolean normals) {
+        int variant = grid | (shader ? 1 << 8 : 0) | (normals ? 1 << 9 : 0);
+        ImpostorKey octa = new ImpostorKey(key.type, key.appearance * 31 + OCTA_SALT * (variant + 1), key.posture);
+        OCTAHEDRAL.putIfAbsent(octa, new Octahedral(key, grid, shader, normals));
+        return octa;
+    }
+
+    /** What an octahedral key stands for, null for a classic one. */
+    public static @Nullable Octahedral octahedral(ImpostorKey key) {
+        return OCTAHEDRAL.get(key);
+    }
+
+    /** The classic key an octahedral one stands for; the key itself for a classic one. */
+    public static ImpostorKey classic(ImpostorKey key) {
+        Octahedral octa = OCTAHEDRAL.get(key);
+        return octa == null ? key : octa.classic();
     }
 
     public static void forgetAll() {
@@ -271,6 +308,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         HEIGHTS.clear();
         TEXTURES.clear();
         WALKS.clear();
+        OCTAHEDRAL.clear();
     }
 
     /** What has been learnt to leave out, a copy: by kind of mob, then by synched value. */

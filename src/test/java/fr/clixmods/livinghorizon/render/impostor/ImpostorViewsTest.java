@@ -98,4 +98,64 @@ class ImpostorViewsTest {
             assertEquals(0, Math.IEEEremainder(ImpostorViews.yaw(v, 0, -10) - ImpostorViews.facing(v), 360), 1e-3);
         }
     }
+
+    private static final int[] GRIDS = {4, 5, 8, 11, 16};
+
+    @Test
+    void octahedralGridSpansTheHalfSphereAbove() {
+        for (int grid : GRIDS) {
+            // The edge of the grid lies on the horizon; an odd grid has a frame straight above.
+            for (int i = 0; i < grid; i++) {
+                assertEquals(0f, ImpostorViews.frameElevation(i, grid), 1e-3);
+                assertEquals(0f, ImpostorViews.frameElevation(ImpostorViews.frames(grid) - 1 - i, grid), 1e-3);
+            }
+            if (grid % 2 == 1) assertEquals(90f, ImpostorViews.frameElevation(grid / 2 * (grid + 1), grid), 1e-3);
+            for (int frame = 0; frame < ImpostorViews.frames(grid); frame++) {
+                double[] d = ImpostorViews.frameDirection(frame, grid);
+                assertEquals(1.0, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 1e-9);
+                assertTrue(d[1] >= -1e-9);
+            }
+        }
+    }
+
+    @Test
+    void aCameraOnAFrameSeesThatFrame() {
+        double[] weights = new double[3];
+        for (int grid : GRIDS) {
+            for (int frame = 0; frame < ImpostorViews.frames(grid); frame++) {
+                double[] d = ImpostorViews.frameDirection(frame, grid);
+                // The figure faces south (yaw 0): its own frame is the world's.
+                int[] picked = ImpostorViews.pick(grid, 0, d[0] * 50, d[1] * 50, d[2] * 50, weights);
+                assertEquals(frame, picked[0], "grid " + grid + " frame " + frame);
+                double sum = weights[0] + weights[1] + weights[2];
+                assertEquals(1.0, sum, 1e-9);
+            }
+        }
+    }
+
+    @Test
+    void turningTheFigureTurnsTheFrames() {
+        double[] weights = new double[3];
+        int grid = 8;
+        for (int frame = 0; frame < ImpostorViews.frames(grid); frame++) {
+            double[] d = ImpostorViews.frameDirection(frame, grid);
+            // The figure turned 90 degrees (facing west), the camera turned with it.
+            double yaw = Math.toRadians(90);
+            double x = d[0] * Math.cos(yaw) - d[2] * Math.sin(yaw), z = d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw);
+            assertEquals(frame, ImpostorViews.pick(grid, 90, x, d[1], z, weights)[0], "frame " + frame);
+        }
+    }
+
+    @Test
+    void framesFillTheirSheetFourToATile() {
+        for (int grid : GRIDS) {
+            int tall = ImpostorViews.tall(grid);
+            for (int frame = 0; frame < ImpostorViews.frames(grid); frame++) {
+                assertTrue(ImpostorViews.frameX(frame) + ImpostorViews.FRAME <= ImpostorViews.TILE * ImpostorViews.VIEWS);
+                assertTrue(ImpostorViews.frameY(frame) + ImpostorViews.FRAME <= ImpostorViews.TILE * tall);
+            }
+        }
+        assertEquals(2, ImpostorViews.tall(8));
+        assertEquals(8, ImpostorViews.tall(16));
+    }
 }

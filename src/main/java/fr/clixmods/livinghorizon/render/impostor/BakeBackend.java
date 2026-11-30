@@ -65,6 +65,29 @@ interface BakeBackend {
      */
     void drawViews(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack);
 
+    /**
+     * Starts drawing a figure's views, a few at a time ({@link #resume}), for a figure with many
+     * (an octahedral sheet's 64): drawn at once, they took a frame of 40 ms. A backend that draws
+     * them all at once draws them here, and hands back null.
+     */
+    default @Nullable Object start(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
+        drawViews(minecraft, request, size, readBack);
+        return null;
+    }
+
+    /**
+     * Draws up to {@code count} more views of what {@link #start} began; true once all are drawn,
+     * the last copy handing them to its read back. Throws when nothing was sent: what was started
+     * is then given back.
+     */
+    default boolean resume(Minecraft minecraft, Object started, int count) {
+        return true;
+    }
+
+    /** Gives back what {@link #start} took, its views no longer wanted. */
+    default void abandon(Object started) {
+    }
+
     /** Writes a strip of pixels into one level of a page, top row first. */
     void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels);
 
