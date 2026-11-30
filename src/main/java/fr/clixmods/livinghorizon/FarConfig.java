@@ -67,7 +67,9 @@ public final class FarConfig {
      * registered its mobs, which {@link #adoptNewMobs} then adds.
      */
     private static List<String> defaultMobTypes() {
-        List<String> types = new ArrayList<>(MobKinds.TYPES);
+        List<String> types = new ArrayList<>();
+        // A kind numbered only to be guessed is the game's to register, as any other monster.
+        for (String type : MobKinds.TYPES) if (MobKinds.shared(type)) types.add(type);
         types.add(MANNEQUIN);
         return types;
     }
