@@ -1484,6 +1484,33 @@ public final class ImpostorAtlas {
     }
 
     /**
+     * Whether a figure's views can be replayed from its first ({@link BakeReplay}): a mob or a
+     * player, turned by its body alone, so that every view is the first one turned.
+     */
+    static boolean replayable(Request request) {
+        return BakeReplay.SUPPORTED && REPLAY && request.figure == null && request.puppet instanceof LivingEntity
+                && (request.rider == null || request.puppet instanceof LivingEntity);
+    }
+
+    /** Off with {@code -Dlh.bakeReplay=false}: every view drawn by the game, to compare. */
+    static boolean REPLAY = !"false".equals(System.getProperty("lh.bakeReplay"));
+
+    /** For the game tests: whether views are replayed from the first. */
+    public static void replay(boolean on) {
+        REPLAY = on;
+    }
+
+    /**
+     * Where a view has the figure's own frame, in the picture's pixels: its pose, the figure lifted
+     * as it is drawn, and turned by its body ({@code 180 - facing}, as a living renderer turns it).
+     */
+    static org.joml.Matrix4f placement(Request request, double size, int render, int view) {
+        return new org.joml.Matrix4f(pose(request, size, render, view).last().pose())
+                .translate(0f, (float) lift(request), 0f)
+                .rotateY((float) Math.toRadians(180f - request.facing(view)));
+    }
+
+    /**
      * One view of a figure, handed to the game to draw: an entity through its own renderer,
      * a figure of the mod's drawn by itself, turned the same way an entity is by {@link #stage}.
      */

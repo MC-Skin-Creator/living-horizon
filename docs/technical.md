@@ -1048,6 +1048,15 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
   thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
+- **Replayed views** (1.21.11 to 26.1, `BakeReplay`). The game builds every vertex of a figure on
+  the CPU for each view: most of a sheet's cost. The first view of a mob or a player is drawn by the
+  game, and the meshes its render types draw are kept (`RenderTypeDrawMixin`); every other view is
+  those vertices moved from the first view's frame to its own (`ImpostorAtlas.placement`: the pose,
+  the lift, the body turned by `180 - facing`) and drawn into the same render types. A mesh with
+  elements other than position, colour, texture, overlay, light and normal makes the figure drawn
+  view by view, as do boats, vehicles and the mod's own figures (turned otherwise). Something a mod
+  draws past the render types would be missing from the replayed views. `-Dlh.bakeReplay=false`
+  draws every view; the `bakereplay` scenario bakes both ways and logs the cost.
 - **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen
   (a wave of a few, or one lasting a second); the first wave of a game whose pictures were never made
   (none on disk) says once in the chat that the game may stutter.

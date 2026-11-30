@@ -35,8 +35,8 @@ import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
 //? if >=1.21.9 {
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-//?} else
-//import net.minecraft.client.renderer.MultiBufferSource;
+//?}
+import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.Profile;
 import net.minecraft.client.Minecraft;
@@ -203,6 +203,10 @@ final class OverrideBake implements BakeBackend {
         GpuBuffer buffer;
         @Nullable GpuBuffer depths;
         float @Nullable [][] direct;
+        /** The first view's meshes, the others replayed from them (BakeReplay); null to draw each. */
+        java.util.@Nullable List<BakeReplay.Mesh> replay;
+        /** From the first view's frame back to the figure's own. */
+        org.joml.@Nullable Matrix4f fromFirst;
     }
 
     @Override
@@ -295,9 +299,26 @@ final class OverrideBake implements BakeBackend {
                 /*ImpostorAtlas.draw(minecraft, request, view, pose, target.storage);
                 features.renderAllFeatures(target.storage);
                 *///?} elif >=1.21.9 {
-                ImpostorAtlas.draw(minecraft, request, view, pose, features.getSubmitNodeStorage());
-                features.renderAllFeatures();
-                minecraft.renderBuffers().bufferSource().endBatch();
+                MultiBufferSource.BufferSource source = minecraft.renderBuffers().bufferSource();
+                if (batch.replay != null && batch.fromFirst != null) {
+                    // The first view turned: no renderer, no model, no animation run again.
+                    BakeReplay.replay(batch.replay, ImpostorAtlas.placement(request, size, render, view).mul(batch.fromFirst),
+                            source);
+                    source.endBatch();
+                } else {
+                    boolean keep = view == 0 && ImpostorAtlas.replayable(request);
+                    if (keep) BakeReplay.start();
+                    try {
+                        ImpostorAtlas.draw(minecraft, request, view, pose, features.getSubmitNodeStorage());
+                        features.renderAllFeatures();
+                        source.endBatch();
+                    } finally {
+                        if (keep) {
+                            batch.replay = BakeReplay.stop();
+                            batch.fromFirst = ImpostorAtlas.placement(request, size, render, 0).invert();
+                        }
+                    }
+                }
                 //?} else {
                 /*ImpostorAtlas.draw(minecraft, request, view, pose, buffers);
                 buffers.endBatch();
