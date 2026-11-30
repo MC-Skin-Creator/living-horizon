@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "gone",
   "livinghorizon.options.rememberNamedMobs": "Name-Tagged Mobs",
   "livinghorizon.options.rememberNamedMobs.tooltip": "A mob with a name tag is always remembered and shown, whatever its type.",
+  "livinghorizon.options.vanishPuff": "Vanishing Puff",
+  "livinghorizon.options.vanishPuff.tooltip": "A distant mob that turns out to be gone (it died or wandered off) disappears in a puff of smoke, as a mob dying in the game; an enderman teleports away. Off: it simply stops being shown.",
   "livinghorizon.options.hideUndergroundMobs": "Hide Underground Mobs",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Distant mobs and entities underground, in caves, mines and cellars, are not drawn: nobody could see them from far away, and the game runs faster. Their places in Max Mobs go to those on the surface. Never in the Nether or the End.",
   "livinghorizon.options.seedMobs": "Show Guessed Mobs",
