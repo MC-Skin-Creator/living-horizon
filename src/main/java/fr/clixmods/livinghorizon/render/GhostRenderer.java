@@ -1341,7 +1341,7 @@ public final class GhostRenderer {
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)) {
+                && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
             if (last != null) SHOWN.remove(shown);
             // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
             if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral()) {
@@ -1419,7 +1419,7 @@ public final class GhostRenderer {
      */
     private static void turn(Entity shown, ImpostorKey key, @Nullable Shown last, float yaw, double ax, double az,
                              double distance, double apparent, double size, FarConfig config) {
-        double share = ImpostorThreshold.approach(distance, apparent, config.impostorDistance, config.impostorPixels,
+        double share = ImpostorThreshold.approach(distance, apparent, simplifyDistance(config), simplifySize(config),
                 config.impostorTurnDistance);
         ImpostorAtlas.Sheet sheet = share <= 0 || !(shown instanceof LivingEntity) ? null : ImpostorAtlas.sheet(key);
         if (sheet == null) {
@@ -1525,8 +1525,8 @@ public final class GhostRenderer {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), config.impostorDistance,
-                    config.impostorPixels)) {
+            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), simplifyDistance(config),
+                    simplifySize(config))) {
                 return false;
             }
         }
@@ -1559,6 +1559,22 @@ public final class GhostRenderer {
             case NORTH -> 270f;
             default -> 180f;
         };
+    }
+
+    /** Whether the player looks through a spyglass: the simplified images then follow their size alone. */
+    public static boolean scoping() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.isScoping();
+    }
+
+    /** Simplification Distance as it applies now: none through a spyglass. */
+    public static int simplifyDistance(FarConfig config) {
+        return ImpostorThreshold.fromDistance(config.impostorDistance, scoping());
+    }
+
+    /** Simplification Size as it applies now: at least a few pixels through a spyglass. */
+    public static int simplifySize(FarConfig config) {
+        return ImpostorThreshold.belowPixels(config.impostorPixels, scoping());
     }
 
     /** Pixels on screen per radian of the view this frame, the field of view a spyglass narrows included. */
@@ -1625,8 +1641,8 @@ public final class GhostRenderer {
         double dx = at.getX() - camX, dy = at.getY() - camY, dz = at.getZ() - camZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), config.impostorDistance,
-                config.impostorPixels);
+        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), simplifyDistance(config),
+                simplifySize(config));
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {
             turn(rider, ImpostorKey.of(rider), SHOWN.get(rider), rider.yBodyRot, dx, dz, distance, apparent, size, config);

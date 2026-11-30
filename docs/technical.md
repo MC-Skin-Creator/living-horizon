@@ -1042,6 +1042,9 @@ blocks (Ultra); settings version 16 moves settings that were on a preset to its 
 Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
 Size* raised): it was a model past twice its picture's pixels, which made those settings look
 broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
+Through a spyglass the distance no longer counts, only the size on screen (`ImpostorThreshold.fromDistance`,
+`belowPixels`): *Simplification Size*, or 10 pixels when it is off. A mob brought close by the
+spyglass is its model, not a magnified picture.
 
 ### Baking the pictures
 

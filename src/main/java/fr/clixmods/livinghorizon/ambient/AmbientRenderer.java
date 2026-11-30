@@ -227,7 +227,8 @@ public final class AmbientRenderer {
                                     float yaw, float wingDegrees, FarConfig config, double pixelsPerRadian) {
         if (!config.impostorBirds || !ImpostorAtlas.usable()) return false;
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : extent(bird) / distance * pixelsPerRadian;
-        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, config.impostorDistance, config.impostorPixels)) {
+        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, GhostRenderer.simplifyDistance(config),
+                GhostRenderer.simplifySize(config))) {
             return false;
         }
         // Degrees the camera looks down on the bird from.
