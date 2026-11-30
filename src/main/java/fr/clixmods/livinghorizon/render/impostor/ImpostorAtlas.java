@@ -422,6 +422,8 @@ public final class ImpostorAtlas {
     private static boolean octahedralNormals;
     /** Frames along a side of the octahedral sheets ({@code impostorOctaGrid}). */
     private static int grid = 8;
+    /** Frames along a side of the octahedral sheets of a walk's steps, at most. */
+    static final int WALK_GRID = 4;
     /** The mod's own figures (birds): never octahedral, one tile tall. */
     private static final Set<ImpostorKey> FIGURES = new HashSet<>();
 
@@ -496,7 +498,10 @@ public final class ImpostorAtlas {
     public static ImpostorKey shown(ImpostorKey key) {
         if (!octahedral || FIGURES.contains(key) || ImpostorKey.octahedral(key) != null) return key;
         boolean shader = octahedralShader;
-        return ImpostorKey.octahedral(key, grid, shader, shader ? octahedralNormals : relief);
+        // The steps of a walk are seen for a moment, far away: a coarser grid, a quarter of the
+        // views of a 8×8 sheet, since baked from every side they made most of the waiting.
+        int frames = ImpostorKey.walk(key) != null ? Math.min(grid, WALK_GRID) : grid;
+        return ImpostorKey.octahedral(key, frames, shader, shader ? octahedralNormals : relief);
     }
 
     /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */
@@ -575,7 +580,8 @@ public final class ImpostorAtlas {
                 public AbstractTexture open(int number, int width, int height) {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
                     Minecraft.getInstance().getTextureManager().register(id(number), texture);
-                    if (relief) IrisNormals.register(texture.getClass(), ImpostorAtlas::normalsOf);
+                    pageClass = texture.getClass();
+                    if (relief) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
                     // The normal map comes with the first sheet that has one (place).
                     return texture;
                 }
@@ -1006,7 +1012,13 @@ public final class ImpostorAtlas {
         octahedralShader = octahedralShaderWanted;
         octahedralNormals = octahedralNormalsWanted;
         grid = gridWanted;
-        if (wanted != relief) dirty = true;
+        if (wanted != relief && !dirty) {
+            // A shader pack turned on or off: only the classic sheets were baked for the other one.
+            // An octahedral key says which it was baked for, and the other kind stays for coming back.
+            relief = wanted;
+            keepOctahedral();
+            return;
+        }
         if (!dirty) return;
         dirty = false;
         generation++;
@@ -1032,6 +1044,33 @@ public final class ImpostorAtlas {
         UNDRAWABLE.clear();
         ImpostorKey.forgetAll();
         // The packs or the mods may have changed: the sheets on disk are looked for again.
+        ImpostorDisk.reset();
+    }
+
+    /** The class of the pages' textures, once one was made: Iris finds their normal maps by it. */
+    private static @Nullable Class<?> pageClass;
+
+    /** Forgets the classic sheets and everything under way, keeping the octahedral sheets. */
+    private static void keepOctahedral() {
+        // The pages kept, made before the pack, are told to Iris now.
+        if (relief && pageClass != null) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
+        java.util.function.Predicate<ImpostorKey> classic = key -> ImpostorKey.octahedral(key) == null;
+        generation++;
+        ALLOCATOR.removeIf(classic);
+        ORIGINS.keySet().removeIf(classic);
+        ALIASES.entrySet().removeIf(alias -> classic.test(alias.getKey()) || classic.test(alias.getValue()));
+        LOOKS.values().removeIf(classic);
+        // The rows of what is being baked go back: its results are of the old generation, thrown
+        // away when they come (and the figure drawn over several frames given up).
+        for (int index : BAKING) ALLOCATOR.free(index);
+        BAKING.clear();
+        QUEUE.clear();
+        WALK_QUEUE.clear();
+        QUEUED.clear();
+        UNLISTED.clear();
+        UNLISTED_FIGURES.clear();
+        LOADED.clear();
+        // The sheets on disk are kept per pack setting: looked for again.
         ImpostorDisk.reset();
     }
 

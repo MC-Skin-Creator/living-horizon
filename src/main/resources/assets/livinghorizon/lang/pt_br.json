@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "No canto superior esquerdo. Na tela do F3, ative \"living_horizon\" nas opções de depuração (F3 + F6): custo por tique e por quadro, o que aconteceu com cada criatura distante no último quadro, leituras e profundidade do terreno distante, até onde este servidor envia criaturas, quais otimizações estão ativas.",
   "livinghorizon.options.debugAllPictured": "Sempre simplificar",
   "livinghorizon.options.debugAllPictured.tooltip": "Todas as criaturas são desenhadas como imagem simplificada, por mais perto ou grandes que estejam, inclusive as do jogo ao seu redor e com a luneta: para ver as imagens de perto.",
+  "livinghorizon.options.debugBakeProgress": "Barra de progresso",
+  "livinghorizon.options.debugBakeProgress.tooltip": "Mostra uma barra no topo da tela enquanto as imagens simplificadas são preparadas, com quantas faltam.",
   "livinghorizon.options.debugBoxes": "Caixas nas criaturas",
   "livinghorizon.options.debugBoxes.tooltip": "Uma caixa e um ponto ao redor de cada criatura e jogador distante, visíveis através do terreno, na cor do que aconteceu com eles: verde cópia desenhada, ciano criatura real desenhada pelo mod, azul jogador, amarelo pequeno demais, laranja atrás de blocos, vermelho fora da vista, roxo em construção, cinza além do máximo. Rosa: uma criatura adivinhada a partir da semente.",
   "livinghorizon.options.debugLabels": "Rótulos nas criaturas",

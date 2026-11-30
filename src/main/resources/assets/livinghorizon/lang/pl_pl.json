@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "W lewym górnym rogu. Na ekranie F3 włącz „living_horizon” w opcjach debugowania (F3 + F6): koszt na tik i klatkę, co się stało z każdym odległym stworzeniem w ostatniej klatce, odczyty i głębia dalekiego terenu, jak daleko ten serwer wysyła stworzenia, które optymalizacje są włączone.",
   "livinghorizon.options.debugAllPictured": "Zawsze upraszczaj",
   "livinghorizon.options.debugAllPictured.tooltip": "Każde stworzenie jest rysowane jako uproszczony obraz, niezależnie od odległości i rozmiaru, także te z gry wokół ciebie i przez lunetę: aby oglądać obrazy z bliska.",
+  "livinghorizon.options.debugBakeProgress": "Pasek postępu",
+  "livinghorizon.options.debugBakeProgress.tooltip": "Pokazuje pasek u góry ekranu podczas przygotowywania uproszczonych obrazów, z liczbą pozostałych.",
   "livinghorizon.options.debugBoxes": "Ramki stworzeń",
   "livinghorizon.options.debugBoxes.tooltip": "Ramka i punkt wokół każdego odległego stworzenia i gracza, widoczne przez teren, w kolorze tego, co się z nim stało: zielony narysowana kopia, błękitny prawdziwe stworzenie rysowane przez mod, niebieski gracz, żółty za małe, pomarańczowy za blokami, czerwony poza widokiem, fioletowy w budowie, szary ponad maksimum. Różowe: stworzenie zgadnięte z ziarna.",
   "livinghorizon.options.debugLabels": "Etykiety stworzeń",

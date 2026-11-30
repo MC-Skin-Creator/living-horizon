@@ -604,6 +604,15 @@ come back, add it here in the same pull request: this file is what the next sess
   again with more room round it (`ImpostorPixels.growth`), drawn smaller in a tile of the same 64
   pixels: tiles two or three times larger took four or nine times the memory for a figure a dozen
   pixels tall. `impostoredges` and `longmobs` show both.
+- **Octahedral pictures gliding, legs still** (mobs moving as pictures with *Octahedral Mode* on,
+  their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
+  (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
+  walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
+  (`ImpostorAtlas.WALK_GRID`).
+- **Every simplified image made again when a shader pack is turned on or off**: the pack decides
+  whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
+  sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
+  says what they were baked for.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the

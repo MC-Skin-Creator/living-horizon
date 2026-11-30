@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "Sol üstte. F3 ekranında, hata ayıklama seçeneklerinde (F3 + F6) \"living_horizon\" öğesini açın: birim zaman ve kare başına maliyet, son karede her uzak canlıya ne olduğu, uzak arazi okumaları ve derinliği, bu sunucunun canlıları ne kadar uzağa kadar gönderdiği, hangi optimizasyonların açık olduğu.",
   "livinghorizon.options.debugAllPictured": "Hep Basitleştir",
   "livinghorizon.options.debugAllPictured.tooltip": "Ne kadar yakın ya da büyük olursa olsun her canlı basit resmiyle çizilir; etrafınızdaki oyun canlıları ve dürbünle bakılanlar dahil: resimlere yakından bakmak için.",
+  "livinghorizon.options.debugBakeProgress": "İlerleme Çubuğu",
+  "livinghorizon.options.debugBakeProgress.tooltip": "Basit resimler hazırlanırken ekranın üstünde kaç tane kaldığını gösteren bir çubuk gösterir.",
   "livinghorizon.options.debugBoxes": "Canlılarda Kutular",
   "livinghorizon.options.debugBoxes.tooltip": "Her uzak canlı ve oyuncunun çevresinde, araziden görünen bir kutu ve bir nokta, ona ne olduğunun renginde: yeşil çizilen kopya, camgöbeği mod tarafından çizilen gerçek canlı, mavi oyuncu, sarı çok küçük, turuncu blokların arkasında, kırmızı görüş dışında, mor oluşturuluyor, gri sınırın ötesinde. Pembe: tohumdan tahmin edilen bir canlı.",
   "livinghorizon.options.debugLabels": "Canlılarda Etiketler",

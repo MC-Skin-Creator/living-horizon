@@ -654,6 +654,8 @@ public final class FarConfig {
      * own ones near the player included, through a spyglass too: to look at the pictures up close.
      */
     public boolean debugAllPictured = false;
+    /** A bar at the top of the screen while simplified images are being prepared (ui/BakeProgress). */
+    public boolean debugBakeProgress = false;
     /** 0: off; 1: the game's depth; 2: with the far terrain merged in; 3: after the entities; 4: the whole world drawn. */
     public int debugDepthView = 0;
 

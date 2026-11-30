@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "位于左上角。在F3界面中，于调试选项（F3 + F6）里开启“living_horizon”：每刻和每帧的开销、上一帧中每个远处生物的结果、远景地形的读取与深度、此服务器发送生物的距离、已开启的优化。",
   "livinghorizon.options.debugAllPictured": "始终简化",
   "livinghorizon.options.debugAllPictured.tooltip": "所有生物都以简化图像绘制，无论多近多大，包括你身边由游戏绘制的生物和望远镜里的生物：用于近距离查看图像。",
+  "livinghorizon.options.debugBakeProgress": "进度条",
+  "livinghorizon.options.debugBakeProgress.tooltip": "在准备简化图像时于屏幕顶部显示进度条及剩余数量。",
   "livinghorizon.options.debugBoxes": "生物方框",
   "livinghorizon.options.debugBoxes.tooltip": "在每个远处生物和玩家周围显示一个方框和一个点，可透过地形看到，颜色表示其结果：绿色为已绘制的副本，青色为由模组绘制的真实生物，蓝色为玩家，黄色为太小，橙色为在方块后面，红色为在视野外，紫色为正在构建，灰色为超出上限。 粉色：根据种子推测的生物。",
   "livinghorizon.options.debugLabels": "生物标签",

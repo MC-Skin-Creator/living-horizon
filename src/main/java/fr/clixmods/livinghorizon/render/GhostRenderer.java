@@ -1218,7 +1218,8 @@ public final class GhostRenderer {
             dy += ImpostorAtlas.middle(entity);
             key = seenFrom(key, entity, eye, partialTick, dx, dy, dz);
         }
-        int walk = !mayWalk || aloft ? 0 : stride(entity, key, partialTick, config);
+        // An octahedral sheet is centred like a flier's, but a mob on its feet still walks.
+        int walk = !mayWalk || fromHeights(entity) ? 0 : stride(entity, key, partialTick, config);
         return picture(minecraft, eye, entity, entity, key, null, 0, partialTick, config,
                 dx, dy, dz, yaw, Math.max(entity.getBbHeight(), entity.getBbWidth()), aloft, walk);
     }
