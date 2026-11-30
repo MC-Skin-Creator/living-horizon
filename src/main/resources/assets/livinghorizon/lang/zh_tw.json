@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "已消失",
   "livinghorizon.options.rememberNamedMobs": "已命名的生物",
   "livinghorizon.options.rememberNamedMobs.tooltip": "用命名牌命名過的生物無論種類，都會一直被記住並顯示。",
+  "livinghorizon.options.vanishPuff": "消失時的煙霧",
+  "livinghorizon.options.vanishPuff.tooltip": "已不在原處的遠處生物（死亡或離開）會像遊戲中死亡的生物一樣在一團煙霧中消失；終界使者會傳送離開。關閉時，牠只是不再顯示。",
   "livinghorizon.options.hideUndergroundMobs": "隱藏地下生物",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "不繪製位於地下（洞窟、礦坑和地窖中）的遠處生物和實體：遠處沒有人能看見它們，遊戲也會更快。它們在最大生物數量中的名額會讓給地面上的生物和實體。在地獄和終界中從不生效。",
   "livinghorizon.options.seedMobs": "推測的生物",

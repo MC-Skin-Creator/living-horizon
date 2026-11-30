@@ -45,7 +45,12 @@ public final class DrawnGround {
     private static final long READ_STUCK_NANOS = 30_000_000_000L;
     /** The least time between two calls asking every chunk found empty again. */
     private static final long REVISIT_NANOS = 1_000_000_000L;
-    private static final int CHUNKS_KEPT = 20_000;
+    /**
+     * Chunks whose answer is kept; past that, the farthest half from the camera is forgotten.
+     * Thousands of guessed mobs ask about as many chunks: forgetting them all at once hid every
+     * mob again, and asked it all over again.
+     */
+    private static final int CHUNKS_KEPT = 100_000;
     /** Chunks from the edge of the game's render distance asked of the far world ahead. */
     private static final int AHEAD = 3;
 
@@ -54,10 +59,18 @@ public final class DrawnGround {
 
     /** What is known of one chunk; written by the reader threads, read by the game's. */
     private static final class Chunk {
+        /** Where it is, packed as the keys of {@link #CHUNKS}. */
+        final long key;
         volatile boolean ground;
         volatile boolean asking;
         volatile long next;
         volatile int misses;
+
+        Chunk(long key) {
+            this.key = key;
+            // Found with terrain before, in this game or an earlier one: never asked again.
+            ground = GroundMemory.has(key);
+        }
 
         Answer answer() {
             return ground ? Answer.TERRAIN : misses > 0 ? Answer.VOID : Answer.UNKNOWN;
@@ -111,8 +124,35 @@ public final class DrawnGround {
         return DECISIONS.decide(key, answer(level, eye, x, z), now);
     }
 
+    /** The camera's chunk, as last asked from: the chunks kept are those nearest it. */
+    private static int eyeX, eyeZ;
+
+    /**
+     * The GPU sees terrain right under the mob {@code key} this frame ({@code Occlusion.groundSeen}):
+     * drawn, and kept so while its chunk has no answer. The chunk itself is not taken as terrain:
+     * an island between the camera and the mob's feet hides them as well.
+     */
+    public static void seen(Object key) {
+        DECISIONS.decide(key, Answer.TERRAIN, System.nanoTime());
+    }
+
+    /**
+     * Whether terrain is already known under {@code (x, z)}, asking nothing: the game's own chunk,
+     * or one the far world said has terrain, now or in an earlier game. The GPU need not look then.
+     */
+    public static boolean known(ClientLevel level, Vec3 eye, double x, double z) {
+        int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
+        int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
+        if (reach(eye, cx, cz) < (long) distance * distance && level.hasChunk(cx, cz)) return true;
+        long key = (long) cx << 32 | (cz & 0xFFFFFFFFL);
+        Chunk chunk = CHUNKS.get(key);
+        return chunk != null && chunk.ground || GroundMemory.has(key);
+    }
+
     private static Answer answer(ClientLevel level, Vec3 eye, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z), cx = bx >> 4, cz = bz >> 4;
+        eyeX = Mth.floor(eye.x) >> 4;
+        eyeZ = Mth.floor(eye.z) >> 4;
         int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
         long reach = reach(eye, cx, cz);
         if (reach < (long) distance * distance && level.hasChunk(cx, cz)) {
@@ -148,8 +188,10 @@ public final class DrawnGround {
 
     /** What is known of a chunk, asking the far world about it when it is time. */
     private static Chunk chunk(int cx, int cz, int bx, int bz) {
-        if (CHUNKS.size() > CHUNKS_KEPT) CHUNKS.clear();
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), key -> new Chunk());
+        if (CHUNKS.size() > CHUNKS_KEPT) forgetFarthest(eyeX, eyeZ);
+        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
+        // Its file read since this chunk was first asked about.
+        if (!chunk.ground && GroundMemory.has(chunk.key)) chunk.ground = true;
         if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && System.nanoTime() >= chunk.next) {
             chunk.asking = true;
             int i = ASKED.size();
@@ -162,6 +204,25 @@ public final class DrawnGround {
             ASKED.add(chunk);
         }
         return chunk;
+    }
+
+    /**
+     * Forgets the half of the chunks farthest from the camera's: they are asked again only if
+     * the camera goes back there.
+     */
+    private static void forgetFarthest(int cx, int cz) {
+        long[] keys = CHUNKS.keySet().stream().mapToLong(Long::longValue).toArray();
+        long[] far = new long[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            long dx = (int) (keys[i] >> 32) - cx, dz = (int) keys[i] - cz;
+            far[i] = dx * dx + dz * dz;
+        }
+        long[] sorted = far.clone();
+        Arrays.sort(sorted);
+        long keep = sorted[sorted.length / 2];
+        for (int i = 0; i < keys.length; i++) {
+            if (far[i] > keep) CHUNKS.remove(keys[i]);
+        }
     }
 
     /**
@@ -187,10 +248,11 @@ public final class DrawnGround {
      */
     static void noted(int x, int z) {
         int cx = x >> 4, cz = z >> 4;
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), key -> new Chunk());
+        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
         if (chunk.ground) return;
         if (chunk.misses > 0) revisit = true;
         chunk.ground = true;
+        GroundMemory.add(chunk.key);
     }
 
     /** Sends the far world this frame's questions, in one read. */
@@ -220,6 +282,7 @@ public final class DrawnGround {
         } else if (terrain) {
             if (chunk.misses > 0) revisit = true;
             chunk.ground = true;
+            GroundMemory.add(chunk.key);
         } else {
             int misses = Math.min(chunk.misses, 5);
             chunk.next = now + Math.min(RETRY_MAX_NANOS, RETRY_NANOS << misses);
