@@ -45,12 +45,18 @@ public final class BakeReplayScenario implements Scenario {
                     bake(context, octahedral, replay);
                 }
             }
+            // Without normal maps, no depth is read back for each view: what that read costs.
+            Scene.configure(context, config -> config.impostorOctaNormals = false);
+            bake(context, true, true);
+            Scene.configure(context, config -> config.impostorOctaNormals = true);
             context.runOnClient(minecraft -> ImpostorAtlas.replay(true));
         }
     }
 
     private void bake(ClientGameTestContext context, boolean octahedral, boolean replay) {
-        String name = (octahedral ? "octahedral" : "classic") + "-" + (replay ? "replayed" : "drawn");
+        boolean normals = context.computeOnClient(minecraft -> fr.clixmods.livinghorizon.FarConfig.get().impostorOctaNormals);
+        String name = (octahedral ? "octahedral" : "classic") + "-" + (replay ? "replayed" : "drawn")
+                + (octahedral && !normals ? "-flat" : "");
         context.runOnClient(minecraft -> {
             ImpostorAtlas.replay(replay);
             ImpostorAtlas.regenerate();

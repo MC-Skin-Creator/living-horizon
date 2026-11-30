@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 //?}
+//? if <26.2
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.joml.Matrix3f;
@@ -129,7 +130,7 @@ public final class BakeReplay {
             }
         }
     }
-    //?} else {
+    //?} elif <26.2 {
     /*static void replay(List<Mesh> meshes, Matrix4f move, MultiBufferSource.BufferSource buffers) {
         throw new UnsupportedOperationException("No replayed bakes on this version");
     }
