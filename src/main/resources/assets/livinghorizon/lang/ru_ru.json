@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "исчез",
   "livinghorizon.options.rememberNamedMobs": "Мобы с бирками",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Моб с биркой всегда запоминается и показывается, какого бы вида он ни был.",
+  "livinghorizon.options.vanishPuff": "Дымок исчезновения",
+  "livinghorizon.options.vanishPuff.tooltip": "Далёкий моб, которого больше нет (погиб или ушёл), исчезает в облачке дыма, как умирающий моб в игре; эндермен телепортируется. Выкл.: он просто перестаёт отображаться.",
   "livinghorizon.options.hideUndergroundMobs": "Скрыть подземных",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Далёкие мобы и сущности под землёй, в пещерах, шахтах и подвалах, не рисуются: издалека их никто не увидит, а игра работает быстрее. Их места в «Макс. мобов» достаются мобам на поверхности. Никогда в Незере и в Энде.",
   "livinghorizon.options.seedMobs": "Угаданные мобы",

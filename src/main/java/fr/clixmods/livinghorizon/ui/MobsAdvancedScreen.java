@@ -39,7 +39,8 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
                 MobScan.MAX_RADIUS, c.scanRadius, v -> c.scanRadius = v), 150));
         list.addSmall(foreseeButton(), distanceButton(Shape.CHUNKS, chunks("foreseeRadius", Foresight.MIN_RADIUS,
                 Foresight.MAX_RADIUS, c.foreseeRadius, v -> c.foreseeRadius = v), 150));
-        list.addSmall(forgets(this, "forgetMobs", () -> FarPlayerTracker.get().mobs().forgetAll()), null);
+        list.addSmall(forgets(this, "forgetMobs", () -> FarPlayerTracker.get().mobs().forgetAll()),
+                bool("vanishPuff", c.vanishPuff, v -> c.vanishPuff = v).createButton(minecraft.options, 0, 0, 150));
 
         header(Component.translatable(KEY + "mobs.creatures"));
         list.addSmall(

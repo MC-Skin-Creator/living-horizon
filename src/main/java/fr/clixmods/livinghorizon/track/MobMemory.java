@@ -745,6 +745,7 @@ public final class MobMemory {
      * makes it, and as the game's Particles setting allows. An enderman leaves the specks of its teleport.
      */
     private static void poof(Remembered mob) {
+        if (!FarConfig.get().vanishPuff) return;
         Entity puppet = mob.puppet;
         if (mob.gone || puppet == null || System.nanoTime() - mob.drawnAt > POOF_DRAWN) return;
         Minecraft minecraft = Minecraft.getInstance();

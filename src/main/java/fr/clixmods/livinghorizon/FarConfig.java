@@ -271,6 +271,12 @@ public final class FarConfig {
     public boolean rememberNamedMobs = true;
 
     /**
+     * A distant mob seen vanishing (gone from where it was remembered) does so in the game's puff
+     * of smoke, an enderman in the specks of its teleport ({@code MobMemory.poof}). Off by default.
+     */
+    public boolean vanishPuff = false;
+
+    /**
      * Distant mobs and entities underground - in caves, mines, cellars - are not drawn: nobody far
      * away could see them, and their places in {@link #maxDistantMobs} go to those on the surface.
      * Never in the Nether or the End ({@code track/Underground}). Its key flips it in game.

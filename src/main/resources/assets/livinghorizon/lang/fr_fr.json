@@ -146,6 +146,8 @@
   "livinghorizon.source.vanished": "disparu",
   "livinghorizon.options.rememberNamedMobs": "Créatures renommées",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Une créature renommée avec une étiquette est toujours retenue et affichée, quel que soit son type.",
+  "livinghorizon.options.vanishPuff": "Fumée de disparition",
+  "livinghorizon.options.vanishPuff.tooltip": "Une créature lointaine qui n'est plus là (morte ou partie) disparaît dans une bouffée de fumée, comme une créature qui meurt dans le jeu ; un Enderman se téléporte. Désactivé : elle cesse simplement d'être affichée.",
   "livinghorizon.options.hideUndergroundMobs": "Masquer sous terre",
   "livinghorizon.options.hideUndergroundMobs.tooltip": "Les créatures et entités lointaines sous terre, dans les grottes, les mines et les caves, ne sont pas dessinées : personne ne pourrait les voir de loin, et le jeu va plus vite. Leurs places dans Créatures max reviennent à celles en surface. Jamais dans le Nether ni dans l'End.",
   "livinghorizon.options.seedMobs": "Créatures devinées",
