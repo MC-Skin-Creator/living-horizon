@@ -618,7 +618,16 @@ Three ways in, all of them the same draws:
    remembered mobs at once, and again every five ticks while it moves.
 3. **By hand**: *Guess Nearby Mobs* (a button next to *Scan Nearby Mobs*, or
    `/livinghorizon foresee [radius]`), every chunk within `foreseeRadius` (64 chunks, up to
-   1024), in parts of 65536 chunks, saying in the chat how far it got.
+   1024) not asked for yet, the nearest first, in parts of 4096 chunks, saying in the chat how
+   far it got. The button opens `ui/ProgressMapScreen`, which stays open while it runs: *Start*
+   (greyed while one runs, or once every chunk within the radius was asked for:
+   `Foresight.guessedWithin`, counted from the bits of each 32-by-32 block), *Stop* (`Foresight.stop`:
+   ends after the part under way), the radius, and how far it has come. The chunks are drawn in the
+   world behind it as a distance is (`DistancePreview.showChunks`): the orange fence of the radius,
+   and a green one along the edge between the chunks done and those left, worked out four times a
+   second on at most 192 squares across. *Scan Nearby Mobs* opens the same screen; `MobScan` reads
+   the saved chunks a part of 1024 at a time, the nearest first, marks each as read
+   (`MobScan.Progress`) and drops what it found when stopped. The `scanprogress` scenario checks both.
 
 Who works out what this client asks for:
 
