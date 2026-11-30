@@ -453,7 +453,11 @@ final class DhSource implements LodSource {
         sections.incrementAndGet();
         if (generated.length == 0) {
             // No steps: no such section, unless a row without them (cannot tell, then).
-            return timestampAt != null && timestampAt.invoke(repo, section) != null ? null : 0L;
+            if (timestampAt != null && timestampAt.invoke(repo, section) != null) return null;
+            // Far off, Distant Horizons often keeps only coarser sections (generated there at a lower
+            // detail): 128 blocks and up, each column standing for several blocks. Read at the
+            // finest alone, all of its far terrain read as void (the End's islands past 1300 m).
+            return coarser(steps, repo, sx, sz);
         }
         if (generated.length != 64 * 64) return null;
         long mask = 0;
@@ -471,6 +475,54 @@ final class DhSource implements LodSource {
             }
         }
         if (mask != 0) sectionsHeld.incrementAndGet();
+        return mask;
+    }
+
+    /** The coarsest sections looked at for a chunk missing at the finest: 4096 blocks across. */
+    private static final int COARSEST = 12;
+
+    /**
+     * The chunks of a 64-block section that a coarser section holds terrain in, from the finest
+     * coarser one that exists: a bit each, as {@link #chunksHeld}; 0 where none does.
+     */
+    private long coarser(MethodHandle steps, Object repo, int sx, int sz) throws Throwable {
+        for (int detail = 7; detail <= COARSEST; detail++) {
+            int shift = detail - 6;
+            long section = (long) sectionAt.invoke((byte) detail, sx >> shift, sz >> shift);
+            Object list = newBytes.invoke();
+            steps.invoke(repo, section, list);
+            byte[] generated = (byte[]) bytesOf.invoke(list);
+            sections.incrementAndGet();
+            if (generated.length != 64 * 64) continue;
+            long mask = coarseMask(generated, sx, sz, shift);
+            if (mask != 0) sectionsHeld.incrementAndGet();
+            return mask;
+        }
+        return 0L;
+    }
+
+    /**
+     * The chunks of the 64-block section {@code (sx, sz)} held in a section {@code shift} detail
+     * levels coarser, from its columns' generation steps ({@code x * 64 + z}, 0 never generated):
+     * a column covers 2^shift blocks, and the 64-block section is 64 >> shift of them from a corner.
+     */
+    static long coarseMask(byte[] generated, int sx, int sz, int shift) {
+        int span = 64 >> shift, fromX = (sx & ((1 << shift) - 1)) * span, fromZ = (sz & ((1 << shift) - 1)) * span;
+        // A chunk's 16 blocks, as columns of that section: one at least.
+        int cols = Math.max(1, 16 >> shift);
+        long mask = 0;
+        for (int chunk = 0; chunk < 16; chunk++) {
+            int x0 = fromX + ((chunk >> 2) * 16 >> shift), z0 = fromZ + ((chunk & 3) * 16 >> shift);
+            search:
+            for (int i = 0; i < cols; i++) {
+                for (int j = 0; j < cols; j++) {
+                    if (generated[(x0 + i) * 64 + z0 + j] != 0) {
+                        mask |= 1L << chunk;
+                        break search;
+                    }
+                }
+            }
+        }
         return mask;
     }
 

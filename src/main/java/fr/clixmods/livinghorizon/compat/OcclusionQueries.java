@@ -232,6 +232,30 @@ public final class OcclusionQueries {
         return true;
     }
 
+    /**
+     * Asks about a box as {@link #hidden} does, without counting it among the hidden mobs: the
+     * last recent answer, true where a pixel of it shows, null with none yet.
+     */
+    public static @org.jspecify.annotations.Nullable Boolean probe(Object key, double x, double y, double z,
+                                                                  double half, double height) {
+        if (broken) return null;
+        if (askedSize == askedKeys.length) {
+            askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
+            askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
+        }
+        int at = 6 * askedSize;
+        askedKeys[askedSize++] = key;
+        askedBoxes[at] = (float) (x - half);
+        askedBoxes[at + 1] = (float) y;
+        askedBoxes[at + 2] = (float) (z - half);
+        askedBoxes[at + 3] = (float) (x + half);
+        askedBoxes[at + 4] = (float) (y + height);
+        askedBoxes[at + 5] = (float) (z + half);
+        Answer answer = ANSWERS.get(key);
+        if (answer == null || frame - answer.frame > MAX_AGE) return null;
+        return answer.visible;
+    }
+
     /** For the debug panel. */
     public static String state() {
         if (broken) return "off: " + reason;
@@ -478,6 +502,11 @@ public final class OcclusionQueries {
     private static final long[] STARTS = new long[2], SIZES = new long[2];
 
     /** Shader storage buffers and early fragment tests, both in OpenGL 4.3. */
+    /** Whether every box goes in one draw: one more box a mob costs next to nothing then. */
+    public static boolean oneDraw() {
+        return !broken && wordsUsable();
+    }
+
     private static boolean wordsUsable() {
         return !wordsBroken && wordsSupport == 1;
     }

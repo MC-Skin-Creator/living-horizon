@@ -77,6 +77,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.RestingTouchScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestingEdgeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedMobsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.SpyglassBuildScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerWithoutModScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShipsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShoreScenario;
@@ -130,6 +131,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new DhFogScenario(),
             new RememberedMobsScenario(),
             new SeedMobsScenario(),
+            new SpyglassBuildScenario(),
             new SeedCrowdScenario(),
             new OverVoidScenario(),
             new MannequinsScenario(),
