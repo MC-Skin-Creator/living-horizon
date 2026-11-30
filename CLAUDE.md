@@ -310,6 +310,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
   from Modrinth and running `javap` on the classes these two reach; a new requirement on
   its API gets a fallback, never a dead end.
+  Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
+  far off often the coarser ones alone (generated there at a lower detail): `DhSource.holds` reads
+  the finest, then the coarser sections over it (`DhSource.coarser`, up to 4096 blocks). Read at the
+  finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
   26.1 (where `renderAllFeatures` draws the hand, after a depth clear: an empty depth view),
