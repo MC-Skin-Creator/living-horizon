@@ -213,6 +213,8 @@ extra["lhMixins"] = buildList {
     add("LevelRendererMixin")
     // A figure's first view kept for its others (BakeReplay): where a render type draws its meshes.
     if (atLeast("1.21.11") && !atLeast("26.2")) add("RenderTypeDrawMixin")
+    // From 26.2 the feature renderers' vertex builders, where the render types draw no meshes.
+    if (atLeast("26.2")) add("RenderTypeFeatureRendererMixin")
     // The top of the game's loop, once a frame: the benchmark's frame times.
     add("MinecraftFrameMixin")
     // Before 1.21.2 a figure sits only when it rides: the render states carry the pose after.

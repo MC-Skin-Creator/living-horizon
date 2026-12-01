@@ -843,8 +843,37 @@ public final class ImpostorAtlas {
 
     /** The next bake: a resting picture first, then a walk's. */
     private static @Nullable Request next() {
-        Request request = QUEUE.poll();
-        return request != null ? request : WALK_QUEUE.poll();
+        Request request = nearest(QUEUE);
+        return request != null ? request : nearest(WALK_QUEUE);
+    }
+
+    /**
+     * Takes the request of {@code queue} to bake first: the figure nearest the camera, those behind
+     * it as if sixteen times farther. What the player looks at gets its picture first, the total
+     * time staying the same; a figure of the mod's own (a bird) comes before any.
+     */
+    private static @Nullable Request nearest(Deque<Request> queue) {
+        if (queue.size() < 2) return queue.poll();
+        net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Vec3 eye = camera.position();
+        org.joml.Vector3fc look = camera.forwardVector();
+        Request best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Request request : queue) {
+            double score = 0;
+            if (request.puppet != null) {
+                double dx = request.puppet.getX() - eye.x, dy = request.puppet.getY() - eye.y, dz = request.puppet.getZ() - eye.z;
+                score = dx * dx + dy * dy + dz * dz;
+                // Squared: 256 times the square is sixteen times the distance.
+                if (dx * look.x() + dy * look.y() + dz * look.z() < 0) score *= 256;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = request;
+            }
+        }
+        queue.remove(best);
+        return best;
     }
 
     /**

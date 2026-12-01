@@ -40,6 +40,7 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.jspecify.annotations.Nullable;
@@ -124,8 +125,11 @@ final class OverrideBake implements BakeBackend {
         }
     }
 
-    /** The targets views are drawn in, by their side in pixels: 128, or 64 for an octahedral frame. */
-    private final java.util.Map<Integer, Target> targets = new java.util.HashMap<>();
+    /**
+     * The targets views are drawn in, by their width and height in pixels: one view (128, or 64 for
+     * an octahedral frame), or every view of a figure side by side ({@link #replayAll}).
+     */
+    private final java.util.Map<Long, Target> targets = new java.util.HashMap<>();
     private @Nullable Lighting lighting;
 
     @Override
@@ -134,26 +138,31 @@ final class OverrideBake implements BakeBackend {
     }
 
     private Target target(int render) {
-        Target target = targets.get(render);
+        return target(render, render);
+    }
+
+    private Target target(int width, int height) {
+        long key = (long) width << 32 | height;
+        Target target = targets.get(key);
         if (target != null) return target;
         GpuDevice device = RenderSystem.getDevice();
         Target created = new Target();
         created.color = device.createTexture("living horizon impostor",
                 GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING
                         | GpuTexture.USAGE_RENDER_ATTACHMENT,
-                COLOR, render, render, 1, 1);
+                COLOR, width, height, 1, 1);
         created.colorView = device.createTextureView(created.color);
         // Copied out too: the pictures' normal maps are made from it (ImpostorAtlas.relief).
         created.depth = device.createTexture("living horizon impostor depth",
                 GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_RENDER_ATTACHMENT,
-                DEPTH, render, render, 1, 1);
+                DEPTH, width, height, 1, 1);
         created.depthView = device.createTextureView(created.depth);
         //? if >=26.1 {
         /*created.projection = new ProjectionMatrixBuffer("living horizon impostor");
         *///?} else {
         created.projection = new CachedOrthoProjectionMatrixBuffer("living horizon impostor", -1000f, 1000f, true);
         //?}
-        targets.put(render, created);
+        targets.put(key, created);
         return created;
     }
 
@@ -204,10 +213,6 @@ final class OverrideBake implements BakeBackend {
         GpuBuffer buffer;
         @Nullable GpuBuffer depths;
         float @Nullable [][] direct;
-        /** The first view's meshes, the others replayed from them (BakeReplay); null to draw each. */
-        java.util.@Nullable List<BakeReplay.Mesh> replay;
-        /** From the first view's frame back to the figure's own. */
-        org.joml.@Nullable Matrix4f fromFirst;
     }
 
     @Override
@@ -261,69 +266,28 @@ final class OverrideBake implements BakeBackend {
         boolean sent = false;
         try {
             Target target = target(render);
-            //? if >=1.21.9 {
-            FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
-            //?} else
-            /*MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();*/
             CommandEncoder encoder = device.createCommandEncoder();
-            // From 26.3 the drawing goes through a render pass on the target, opened below.
-            //? if <26.3 {
-            RenderSystem.outputColorTextureOverride = target.colorView;
-            RenderSystem.outputDepthTextureOverride = target.depthView;
-            //?}
             for (int view = batch.next; view < until; view++) {
-                //? if >=26.2 {
-                /*// Depth runs from 1 near to 0 far from 26.2.
-                encoder.clearColorAndDepthTextures(target.color, new Vector4f(0f), target.depth, 0.0);
-                target.ortho.setupOrtho(-1000f, 1000f, render, render, true);
-                RenderSystem.setProjectionMatrix(target.projection.getBuffer(target.ortho), ProjectionType.ORTHOGRAPHIC);
-                *///?} elif >=26.1 {
-                /*encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
-                RenderSystem.setProjectionMatrix(
-                        target.projection.getBuffer(new Matrix4f().setOrtho(0f, render, render, 0f, -1000f, 1000f)),
-                        ProjectionType.ORTHOGRAPHIC);
-                *///?} else {
-                encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
-                RenderSystem.setProjectionMatrix(target.projection.getBuffer(render, render), ProjectionType.ORTHOGRAPHIC);
-                //?}
                 PoseStack pose = ImpostorAtlas.pose(request, size, render, view);
                 lighting(ImpostorAtlas.evenLight(request)).setupFor(Lighting.Entry.LEVEL);
-                //? if >=26.3 {
-                /*ImpostorAtlas.draw(minecraft, request, view, pose, target.storage);
-                try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
-                     RenderPass pass = encoder.createRenderPass(() -> "living horizon impostor", target.colorView,
-                             Optional.empty(), target.depthView, OptionalDouble.empty())) {
-                    RenderSystem.bindDefaultUniforms(pass);
-                    FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+                int drawn = view;
+                // The first view of a mob drawn by the game, its vertices kept: every view is then those
+                // vertices turned, all drawn at once into one target (replayAll).
+                boolean keep = view == 0 && ImpostorAtlas.replayable(request);
+                java.util.List<BakeReplay.Mesh> meshes = null;
+                if (keep) BakeReplay.start();
+                try {
+                    draw(minecraft, encoder, target, render, render,
+                            out -> ImpostorAtlas.draw(minecraft, request, drawn, pose, out));
+                } finally {
+                    if (keep) meshes = BakeReplay.stop();
                 }
-                *///?} elif >=26.2 {
-                /*ImpostorAtlas.draw(minecraft, request, view, pose, target.storage);
-                features.renderAllFeatures(target.storage);
-                *///?} elif >=1.21.9 {
-                MultiBufferSource.BufferSource source = minecraft.renderBuffers().bufferSource();
-                if (batch.replay != null && batch.fromFirst != null) {
-                    // The first view turned: no renderer, no model, no animation run again.
-                    BakeReplay.replay(batch.replay, ImpostorAtlas.placement(request, size, render, view).mul(batch.fromFirst),
-                            source);
-                    source.endBatch();
-                } else {
-                    boolean keep = view == 0 && ImpostorAtlas.replayable(request);
-                    if (keep) BakeReplay.start();
-                    try {
-                        ImpostorAtlas.draw(minecraft, request, view, pose, features.getSubmitNodeStorage());
-                        features.renderAllFeatures();
-                        source.endBatch();
-                    } finally {
-                        if (keep) {
-                            batch.replay = BakeReplay.stop();
-                            batch.fromFirst = ImpostorAtlas.placement(request, size, render, 0).invert();
-                        }
-                    }
+                if (meshes != null) {
+                    replayAll(minecraft, encoder, batch, meshes);
+                    batch.next = views;
+                    sent = true;
+                    return true;
                 }
-                //?} else {
-                /*ImpostorAtlas.draw(minecraft, request, view, pose, buffers);
-                buffers.endBatch();
-                *///?}
                 if (direct != null) direct[view] = readDepth(target.depth, render);
                 boolean last = view == views - 1;
                 // Before the colour: done by the time the last colour copy says it is.
@@ -350,13 +314,168 @@ final class OverrideBake implements BakeBackend {
         return batch.next >= views;
     }
 
+    /** What a view hands the game to draw: the figure, or its kept vertices. */
+    @FunctionalInterface
+    private interface Drawing {
+        //? if >=1.21.9 {
+        void into(SubmitNodeStorage out);
+        //?} else
+        /*void into(MultiBufferSource.BufferSource out);*/
+    }
+
+    /**
+     * Clears {@code target} and draws into it what {@code drawing} hands over, with an orthographic
+     * projection in its pixels, {@code width} by {@code height}.
+     */
+    private void draw(Minecraft minecraft, CommandEncoder encoder, Target target, int width, int height, Drawing drawing) {
+        //? if >=1.21.9 {
+        FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+        //?} else
+        /*MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();*/
+        // From 26.3 the drawing goes through a render pass on the target, opened below.
+        //? if <26.3 {
+        RenderSystem.outputColorTextureOverride = target.colorView;
+        RenderSystem.outputDepthTextureOverride = target.depthView;
+        //?}
+        //? if >=26.2 {
+        /*// Depth runs from 1 near to 0 far from 26.2.
+        encoder.clearColorAndDepthTextures(target.color, new Vector4f(0f), target.depth, 0.0);
+        target.ortho.setupOrtho(-1000f, 1000f, width, height, true);
+        RenderSystem.setProjectionMatrix(target.projection.getBuffer(target.ortho), ProjectionType.ORTHOGRAPHIC);
+        *///?} elif >=26.1 {
+        /*encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
+        RenderSystem.setProjectionMatrix(
+                target.projection.getBuffer(new Matrix4f().setOrtho(0f, width, height, 0f, -1000f, 1000f)),
+                ProjectionType.ORTHOGRAPHIC);
+        *///?} else {
+        encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
+        RenderSystem.setProjectionMatrix(target.projection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
+        //?}
+        //? if >=26.3 {
+        /*drawing.into(target.storage);
+        try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
+             RenderPass pass = encoder.createRenderPass(() -> "living horizon impostor", target.colorView,
+                     Optional.empty(), target.depthView, OptionalDouble.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        }
+        *///?} elif >=26.2 {
+        /*drawing.into(target.storage);
+        features.renderAllFeatures(target.storage);
+        *///?} elif >=1.21.9 {
+        drawing.into(features.getSubmitNodeStorage());
+        features.renderAllFeatures();
+        minecraft.renderBuffers().bufferSource().endBatch();
+        //?} else {
+        /*drawing.into(buffers);
+        buffers.endBatch();
+        *///?}
+    }
+
+    /** Views side by side in the target every view of a replayed figure is drawn into. */
+    private static int columns(int views) {
+        return Math.min(views, 8);
+    }
+
+    /**
+     * Every view of a figure from the vertices its first view kept ({@link BakeReplay}), each turned
+     * and moved to a cell of its own in one target, drawn in one go and read back once, colour and
+     * depth: no renderer run again, and one wait for the GPU instead of one a view.
+     */
+    private void replayAll(Minecraft minecraft, CommandEncoder encoder, Batch batch, java.util.List<BakeReplay.Mesh> meshes) {
+        ImpostorAtlas.Request request = batch.request;
+        int render = batch.render, views = batch.views, columns = columns(views), rows = (views + columns - 1) / columns;
+        int width = columns * render, height = rows * render;
+        Target all = target(width, height);
+        org.joml.Matrix4f fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
+        draw(minecraft, encoder, all, width, height, out -> {
+            Sink sink = new Sink(out);
+            for (int view = 0; view < views; view++) {
+                org.joml.Matrix4f move = new org.joml.Matrix4f()
+                        .translation(view % columns * render, view / columns * render, 0f)
+                        .mul(ImpostorAtlas.placement(request, batch.size, render, view))
+                        .mul(fromFirst);
+                BakeReplay.replay(meshes, move, sink);
+            }
+        });
+        float[] depth = ImpostorAtlas.normalMaps(request) ? readDepth(all.depth, width, height) : null;
+        float[][] direct = depth == null ? null : new float[views][];
+        if (direct != null) {
+            for (int view = 0; view < views; view++) direct[view] = cell(depth, width, height, render, columns, view);
+        }
+        // The buffer started for one view after another is laid out the same once read back.
+        if (batch.depths != null) {
+            batch.depths.close();
+            batch.depths = null;
+        }
+        GpuBuffer whole = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES);
+        // The buffer started for one view after another is not needed: the cells are read from this one.
+        batch.buffer.close();
+        ReadBack readBack = batch.readBack;
+        encoder.copyTextureToBuffer(all.color, whole, 0,
+                () -> readBackCells(request, whole, direct, readBack, width, height, columns), 0);
+    }
+
+    /** {@link #readBack} for every view of a replayed figure, from the cells of one target. */
+    private static void readBackCells(ImpostorAtlas.Request request, GpuBuffer whole, float @Nullable [][] direct,
+                                      ReadBack readBack, int width, int height, int columns) {
+        int[][] pictures = null;
+        float[][] depths = null;
+        Throwable failure = null;
+        int render = request.render(), views = request.views();
+        long started = Profile.begin(Profile.Section.BAKE_READ_BACK);
+        try {
+            if (readBack.wanted()) {
+                //? if >=26.2 {
+                /*try (GpuBufferSlice.MappedView mapped = whole.map(true, false)) {
+                *///?} else {
+                try (GpuBuffer.MappedView mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(whole, true, false)) {
+                //?}
+                    java.nio.IntBuffer pixels = mapped.data().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+                    pictures = new int[views][];
+                    for (int view = 0; view < views; view++) {
+                        int[] picture = pictures[view] = new int[render * render];
+                        int left = view % columns * render, bottom = height - (view / columns + 1) * render;
+                        for (int row = 0; row < render; row++) pixels.get((bottom + row) * width + left, picture, row * render, render);
+                    }
+                }
+                if (direct != null) {
+                    depths = new float[views][];
+                    for (int view = 0; view < views; view++) {
+                        depths[view] = direct[view] == null ? ImpostorPixels.noDepth(render) : ImpostorPixels.heights(direct[view], REVERSED);
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError error) {
+            failure = error;
+        } finally {
+            whole.close();
+            Profile.end(Profile.Section.BAKE_READ_BACK, started);
+            ImpostorAtlas.COSTS[1] += System.nanoTime() - started;
+        }
+        readBack.done(pictures, depths, failure);
+    }
+
+    /** One view's cell of a target read back, bottom row first, as a view of its own reads. */
+    private static float[] cell(float[] whole, int width, int height, int render, int columns, int view) {
+        float[] out = new float[render * render];
+        int left = view % columns * render, bottom = height - (view / columns + 1) * render;
+        for (int row = 0; row < render; row++) System.arraycopy(whole, (bottom + row) * width + left, out, row * render, render);
+        return out;
+    }
+
     /**
      * The depth of a view just drawn, bottom row first, straight from OpenGL; null under
      * another renderer. The pack state OpenGL reads it with is put back as it was found.
      */
     private static float @Nullable [] readDepth(GpuTexture depth, int render) {
+        return readDepth(depth, render, render);
+    }
+
+    private static float @Nullable [] readDepth(GpuTexture depth, int width, int height) {
         if (!(depth instanceof com.mojang.blaze3d.opengl.GlTexture gl)) return null;
-        float[] out = new float[render * render];
+        float[] out = new float[width * height];
         int pack = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
         int alignment = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT);
         int rowLength = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH);
