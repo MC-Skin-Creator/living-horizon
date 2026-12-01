@@ -193,8 +193,19 @@ public final class ImpostorAtlas {
     /** Full block and sky light: the pictures carry their shading, the world adds its light. */
     private static final int FULL_BRIGHT = 15728880;
 
-    /** Nanoseconds a frame may spend baking. One sheet is always started. */
-    private static final long BUDGET = 3_000_000L;
+    /**
+     * Nanoseconds a frame may spend baking, at most and at least. One view is always drawn. Within
+     * them, a share of the frame ({@link #BUDGET_SHARE}): a fixed 3 ms took half of a 144 FPS frame.
+     */
+    private static final long BUDGET = 3_000_000L, MIN_BUDGET = 500_000L;
+    /** Percent of a frame's time baking may take. */
+    private static final int BUDGET_SHARE = 10;
+
+    /** What baking may spend this frame: {@link #BUDGET_SHARE} of the frame at the current frame rate. */
+    private static long budget() {
+        long frame = 1_000_000_000L / Math.max(20, Minecraft.getInstance().getFps());
+        return Math.max(MIN_BUDGET, Math.min(BUDGET, frame * BUDGET_SHARE / 100));
+    }
 
     /**
      * The game's light in the world, as the picture is drawn: the drawing turns the figure
@@ -734,6 +745,29 @@ public final class ImpostorAtlas {
     }
 
     /**
+     * Whether a figure's picture is on its way: asked for, neither baked nor refused nor failed, for
+     * {@link #AWAIT_MOST} at most. Meanwhile the figure is drawn not at all rather than as its model,
+     * whose cost is what the pictures save: hundreds of models drawn while their pictures were baked
+     * made the game lag. Past that time, its model again, so that a stuck bake never hides it for good.
+     */
+    public static boolean awaited(ImpostorKey key) {
+        settle();
+        key = shown(key);
+        if (failed || !QUEUED.contains(key)) {
+            AWAITED.remove(key);
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        long since = AWAITED.computeIfAbsent(key, k -> now);
+        return now - since < AWAIT_MOST;
+    }
+
+    /** Milliseconds a figure is hidden while its picture is on its way, at most. */
+    private static final long AWAIT_MOST = 8_000L;
+    /** When each figure awaited was first found waiting. */
+    private static final Map<ImpostorKey, Long> AWAITED = new HashMap<>();
+
+    /**
      * Asks for a figure's pictures to be baked, within the next few frames. Already baked,
      * it counts as a use: the figures on hand keep their sheets.
      */
@@ -1023,6 +1057,7 @@ public final class ImpostorAtlas {
         UNLISTED.clear();
         UNLISTED_FIGURES.clear();
         BAKING.clear();
+        AWAITED.clear();
         LOADED.clear();
         GROWN.clear();
         WALKERS.clear();
@@ -1085,7 +1120,7 @@ public final class ImpostorAtlas {
         }
         // A figure drawn over several frames is finished first.
         if (!resumePending(minecraft)) return;
-        long end = System.nanoTime() + BUDGET;
+        long end = System.nanoTime() + budget();
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
@@ -1098,7 +1133,7 @@ public final class ImpostorAtlas {
             if (baked(loaded.key)) continue;
             int index = ALLOCATOR.allocate(loaded.key);
             if (index < 0) {
-                REFUSED.put(loaded.key, System.currentTimeMillis());
+                refuse(loaded.key);
                 continue;
             }
             try {
@@ -1150,6 +1185,7 @@ public final class ImpostorAtlas {
 
     private static void fail(Throwable error) {
         failed = true;
+        AWAITED.clear();
         QUEUE.clear();
         WALK_QUEUE.clear();
         QUEUED.clear();
@@ -1166,9 +1202,28 @@ public final class ImpostorAtlas {
         int index = ALLOCATOR.allocate(request.key);
         if (index >= 0) return index;
         QUEUED.remove(request.key);
-        REFUSED.put(request.key, System.currentTimeMillis());
+        refuse(request.key);
         return -1;
     }
+
+    /**
+     * A figure without a row, not asked for again for {@link #REFUSED_FOR}: said in the log, at most
+     * every {@link #REFUSED_FOR}, since baking seems to stop meanwhile.
+     */
+    private static void refuse(ImpostorKey key) {
+        long now = System.currentTimeMillis();
+        REFUSED.put(key, now);
+        refusedSinceLog++;
+        if (now - refusedLogged < REFUSED_FOR) return;
+        refusedLogged = now;
+        LivingHorizonClient.LOGGER.info("Impostors: {} figures found no room in the pages ({} sheets, {} MB of pages);"
+                + " drawn as models for {} s", refusedSinceLog, sheets(), (ALLOCATOR.taken(false) * rowBytesNow()) >> 20,
+                REFUSED_FOR / 1000);
+        refusedSinceLog = 0;
+    }
+
+    private static long refusedLogged;
+    private static int refusedSinceLog;
 
     private static long rowBytes() {
         long bytes = 0;
@@ -1218,7 +1273,7 @@ public final class ImpostorAtlas {
             // Many views (an octahedral sheet's 64): a few now, the rest in the next frames.
             if (batch != null) {
                 try {
-                    if (!resumeWithin(minecraft, batch, drawing + BUDGET)) PENDING = new Pending(request, batch, index, baking);
+                    if (!resumeWithin(minecraft, batch, drawing + budget())) PENDING = new Pending(request, batch, index, baking);
                 } catch (RuntimeException | LinkageError error) {
                     BACKEND.abandon(batch);
                     throw error;
@@ -1237,7 +1292,7 @@ public final class ImpostorAtlas {
     }
 
     /** Views of a figure with many drawn at a time, as long as the frame's budget lasts. */
-    private static final int VIEWS_AT_ONCE = 2;
+    private static final int VIEWS_AT_ONCE = 1;
 
     /**
      * Draws views of a figure with many until they are all drawn (true) or the frame's budget is
@@ -1277,7 +1332,7 @@ public final class ImpostorAtlas {
         Runnable held = hold(request);
         long drawing = System.nanoTime();
         try {
-            if (resumeWithin(minecraft, pending.batch, drawing + BUDGET)) PENDING = null;
+            if (resumeWithin(minecraft, pending.batch, drawing + budget())) PENDING = null;
         } catch (LeftOut leftOut) {
             PENDING = null;
             BACKEND.abandon(pending.batch);
@@ -1706,6 +1761,7 @@ public final class ImpostorAtlas {
                 BACKEND.write(normals, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
             }
         }
+        AWAITED.remove(key);
         Sheet placed = ALLOCATOR.put(key, index, size, feet, grid);
         // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).
         if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid));

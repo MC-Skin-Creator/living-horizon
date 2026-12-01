@@ -1357,7 +1357,8 @@ public final class GhostRenderer {
             // The last picture stands in while this one is baked, or refused for want of room,
             // only if it shows the same: never a player on foot for one in a boat, nor the reverse.
             sheet = last == null || last.ridden != ridden ? null : ImpostorAtlas.sheet(last.key);
-            if (sheet == null) return false;
+            // Its picture on its way: nothing meanwhile, rather than the model it is there to save.
+            if (sheet == null) return ImpostorAtlas.awaited(key);
             key = last.key;
         }
         // As large as its model would be drawn: a figure turning into its picture keeps its size.
@@ -1536,7 +1537,8 @@ public final class GhostRenderer {
         }
         if (ImpostorAtlas.sheet(key) != null) return true;
         ImpostorAtlas.request(key, entity);
-        return false;
+        // Its picture on its way: left to the mod, which draws nothing until it is baked.
+        return ImpostorAtlas.awaited(key);
     }
 
     /** The mobs the game left to the mod ({@link #forcedPicture}), as pictures. */
