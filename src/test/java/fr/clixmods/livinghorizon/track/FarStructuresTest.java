@@ -128,6 +128,8 @@ class FarStructuresTest {
         assertTrue(FarStructures.missing(100, 20, 192));
         assertFalse(FarStructures.missing(150, 20, 192), "its edge is near where chunks stop: not judged");
         assertFalse(FarStructures.missing(400, 20, 192));
+        // Past Sable's own range, inside the chunks: Sable does not send it there, so it may be.
+        assertFalse(FarStructures.missing(330, 20, Math.min(512, 320)));
     }
 
     @Test

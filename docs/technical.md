@@ -904,8 +904,10 @@ without Sable.
 - **Gone or left behind**: Sable never tells the client why it stops sending a build (it says
   "removed" either way). Gone within 48 blocks of the player, past its own size, it was taken
   apart or destroyed, and is forgotten; gone farther, it went out of range and its copy stays.
-  A copy whose whole box is more than 32 blocks inside the distance the server sends chunks at
-  (`track/ServerView`), not sent for 10 seconds, was flown away, and is forgotten.
+  Sable sends a build as far as the nearer of the chunks the server sends (`track/ServerView`) and
+  its own range (`sub_level_tracking_range`, 320 blocks by default, read from this game's Sable
+  config, `SableLink.sendRange`). A copy whose whole box is more than 32 blocks inside that, not
+  sent for 10 seconds, was flown away, and is forgotten.
 - **Drawing them** (`render/StructureRenderer`, 1.21.1 only): only while Sable does not send
   the build, the game's own drawing taking over as soon as it does, and never where Sable would
   send it (the zone above), where the copy could stand where the build no longer is. Each copy of the blocks is

@@ -27,7 +27,11 @@ import java.util.UUID;
  */
 public final class SableLink {
     private static final Links.Status STATUS = new Links.Status();
+    /** How far Sable sends a build when its config says nothing: its default. */
+    private static final double DEFAULT_SEND_RANGE = 320;
     private static boolean ready, linked;
+    private static @Nullable Object trackingRange;
+    private static @Nullable Method trackingRangeGet;
 
     private static Method getContainer, getAllSubLevels, getUniqueId, getName, renderPose, getPlot, isRemoved;
     private static Method position, orientation, rotationPoint, scale;
@@ -124,6 +128,27 @@ public final class SableLink {
         } catch (Throwable e) {
             fail(e);
             return List.of();
+        }
+    }
+
+    /**
+     * How far Sable sends a build to a player, in blocks: its {@code sub_level_tracking_range}, as this
+     * game's own Sable config says (a server's may differ, which only it knows). 320, Sable's
+     * default, where it cannot be read.
+     */
+    public static double sendRange() {
+        if (!linked()) return DEFAULT_SEND_RANGE;
+        try {
+            if (trackingRange == null) {
+                trackingRange = Class.forName("dev.ryanhcode.sable.SableConfig").getField("SUB_LEVEL_TRACKING_RANGE").get(null);
+                trackingRangeGet = trackingRange.getClass().getMethod("get");
+            }
+            Object range = trackingRangeGet.invoke(trackingRange);
+            return range instanceof Number number && number.doubleValue() > 0 ? number.doubleValue() : DEFAULT_SEND_RANGE;
+        } catch (Throwable e) {
+            // Its config not loaded yet, or renamed: its default.
+            STATUS.fallback("Sable's tracking range not read, 320 blocks taken");
+            return DEFAULT_SEND_RANGE;
         }
     }
 

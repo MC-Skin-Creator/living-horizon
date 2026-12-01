@@ -250,6 +250,8 @@ public final class FarStructures {
         if (clock % 1200 == 0 && dirty) save();
         if (!config.distantStructures || !SableLink.linked()) return;
         String dimension = SharedPositions.dimensionId(level.dimension());
+        // Sable sends a build as far as its own range, inside the chunks the server sends.
+        double sendRange = Math.min(renderBlocks, SableLink.sendRange());
         Set<UUID> sent = new HashSet<>();
         boolean copiedOne = false;
         for (SableLink.Seen seen : SableLink.loaded(level)) {
@@ -292,7 +294,7 @@ public final class FarStructures {
                 }
                 continue;
             }
-            structure.near = missing(distance, structure.radius(), renderBlocks);
+            structure.near = missing(distance, structure.radius(), sendRange);
             if (structure.near) {
                 if (++structure.missing >= MISSING_TICKS) {
                     it.remove();
@@ -309,9 +311,12 @@ public final class FarStructures {
         return distance < radius + GONE_NEAR;
     }
 
-    /** Whether a copy this far from the player, its box this big, is where Sable would send it: then it is not there. */
-    static boolean missing(double distance, double radius, int renderBlocks) {
-        return distance + radius < renderBlocks - NEAR_MARGIN;
+    /**
+     * Whether a copy this far from the player, its box this big, is where Sable would send it, as
+     * far as {@code sendRange} blocks: then it is not there.
+     */
+    static boolean missing(double distance, double radius, double sendRange) {
+        return distance + radius < sendRange - NEAR_MARGIN;
     }
 
     /** Takes a copy of the blocks once it is made, if the box is still where it was copied from. */
