@@ -193,19 +193,8 @@ public final class ImpostorAtlas {
     /** Full block and sky light: the pictures carry their shading, the world adds its light. */
     private static final int FULL_BRIGHT = 15728880;
 
-    /**
-     * Nanoseconds a frame may spend baking, at most and at least. One view is always drawn. Within
-     * them, a share of the frame ({@link #BUDGET_SHARE}): a fixed 3 ms took half of a 144 FPS frame.
-     */
-    private static final long BUDGET = 3_000_000L, MIN_BUDGET = 500_000L;
-    /** Percent of a frame's time baking may take. */
-    private static final int BUDGET_SHARE = 10;
-
-    /** What baking may spend this frame: {@link #BUDGET_SHARE} of the frame at the current frame rate. */
-    private static long budget() {
-        long frame = 1_000_000_000L / Math.max(20, Minecraft.getInstance().getFps());
-        return Math.max(MIN_BUDGET, Math.min(BUDGET, frame * BUDGET_SHARE / 100));
-    }
+    /** Nanoseconds a frame may spend baking. One sheet is always started. */
+    private static final long BUDGET = 3_000_000L;
 
     /**
      * The game's light in the world, as the picture is drawn: the drawing turns the figure
@@ -1120,7 +1109,7 @@ public final class ImpostorAtlas {
         }
         // A figure drawn over several frames is finished first.
         if (!resumePending(minecraft)) return;
-        long end = System.nanoTime() + budget();
+        long end = System.nanoTime() + BUDGET;
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
@@ -1273,7 +1262,7 @@ public final class ImpostorAtlas {
             // Many views (an octahedral sheet's 64): a few now, the rest in the next frames.
             if (batch != null) {
                 try {
-                    if (!resumeWithin(minecraft, batch, drawing + budget())) PENDING = new Pending(request, batch, index, baking);
+                    if (!resumeWithin(minecraft, batch, drawing + BUDGET)) PENDING = new Pending(request, batch, index, baking);
                 } catch (RuntimeException | LinkageError error) {
                     BACKEND.abandon(batch);
                     throw error;
@@ -1292,7 +1281,7 @@ public final class ImpostorAtlas {
     }
 
     /** Views of a figure with many drawn at a time, as long as the frame's budget lasts. */
-    private static final int VIEWS_AT_ONCE = 1;
+    private static final int VIEWS_AT_ONCE = 2;
 
     /**
      * Draws views of a figure with many until they are all drawn (true) or the frame's budget is
@@ -1332,7 +1321,7 @@ public final class ImpostorAtlas {
         Runnable held = hold(request);
         long drawing = System.nanoTime();
         try {
-            if (resumeWithin(minecraft, pending.batch, drawing + budget())) PENDING = null;
+            if (resumeWithin(minecraft, pending.batch, drawing + BUDGET)) PENDING = null;
         } catch (LeftOut leftOut) {
             PENDING = null;
             BACKEND.abandon(pending.batch);

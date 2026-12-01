@@ -1048,8 +1048,6 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
   thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
-- **Budget.** Baking takes `ImpostorAtlas.BUDGET_SHARE` (10 %) of a frame at the current frame
-  rate, between 0.5 and 3 ms (`budget`), a view at a time: a fixed 3 ms took half of a 144 FPS frame.
 - **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
   is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
   for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
