@@ -375,6 +375,8 @@
   "livinghorizon.options.impostorShading.tooltip": "Mit einem Shaderpaket behalten vereinfachte Kreaturen die Form ihres Modells, sodass ein Paket, das Normal-Maps liest, sie wie das Modell beleuchtet: eine Seite in der Sonne, die andere im Schatten (in Photon „Normal Mapping“ einschalten). Ihre Bilder brauchen doppelt so viel Videospeicher. Aus: flache Bilder, etwas sparsamer. Ab Minecraft 1.21.6.",
   "livinghorizon.options.impostorAnimation": "Animierte Bilder",
   "livinghorizon.options.impostorAnimation.tooltip": "Braucht mehr Videospeicher. Vereinfachte Kreaturen, Spieler und Objekte bewegen sich weiter: laufen, reiten, im Boot rudern. Neben dem unbewegten Bild werden ein paar Bilder ihrer Bewegung gemacht, daher braucht jedes, das sich bewegt, dreimal so viel Videospeicher für seine Bilder. Aus: Sie stehen still in ihrem Bild, und dafür wird kein Speicher gebraucht.",
+  "livinghorizon.options.impostorPlayerPostures": "Spielerhaltungen",
+  "livinghorizon.options.impostorPlayerPostures.tooltip": "Entfernte Spieler werden vorab in jeder Haltung abgebildet: geduckt, schwimmend, sitzend und liegend, nicht nur stehend, damit ein ferner Spieler die richtige Form behält, wenn er sich bewegt. Braucht bis zu fünfmal so viel Grafikspeicher für ihre Bilder.",
   "livinghorizon.options.impostorAnimationDistance": "Weite animierter Bilder",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Entfernung, bis zu der sich vereinfachte Kreaturen, Spieler und Objekte weiter bewegen. Dahinter stehen sie still in ihrem Bild. Niedriger spart Videospeicher: Nur die innerhalb davon bekommen Bilder ihrer Bewegung.",
   "livinghorizon.options.impostorOctahedral": "Oktaeder-Modus",

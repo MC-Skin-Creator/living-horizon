@@ -375,6 +375,8 @@
   "livinghorizon.options.impostorShading.tooltip": "Z paczką shaderów uproszczone stworzenia zachowują kształt swojego modelu, więc paczka czytająca mapy normalnych oświetla je jak model: jedna strona w słońcu, druga w cieniu (w Photon włącz Normal Mapping). Ich obrazy zajmują dwa razy więcej pamięci wideo. Wyłączone: płaskie obrazy, nieco lżejsze. Od Minecrafta 1.21.6.",
   "livinghorizon.options.impostorAnimation": "Animowane obrazy",
   "livinghorizon.options.impostorAnimation.tooltip": "Zużywa więcej pamięci wideo. Uproszczone stworzenia, gracze i byty dalej się ruszają: chodzą, jeżdżą wierzchem, wiosłują w łodzi. Oprócz nieruchomego obrazu powstaje kilka obrazów ich ruchu, więc każdy, kto się rusza, zajmuje trzy razy więcej pamięci wideo na swoje obrazy. Wyłączone: stoją nieruchomo na swoim obrazie i nie zużywają na to pamięci.",
+  "livinghorizon.options.impostorPlayerPostures": "Postawy graczy",
+  "livinghorizon.options.impostorPlayerPostures.tooltip": "Odlegli gracze są uwieczniani z wyprzedzeniem w każdej postawie: kucający, pływający, siedzący i leżący, nie tylko stojący, aby daleki gracz zachował właściwy kształt, gdy się porusza. Zajmuje do pięciu razy więcej pamięci wideo na ich obrazy.",
   "livinghorizon.options.impostorAnimationDistance": "Odległość animowanych obrazów",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Odległość, do której uproszczone stworzenia, gracze i byty dalej się ruszają. Dalej stoją nieruchomo na swoim obrazie. Niższa oszczędza pamięć wideo: tylko ci w jej zasięgu dostają obrazy swojego ruchu.",
   "livinghorizon.options.impostorOctahedral": "Tryb oktaedryczny",

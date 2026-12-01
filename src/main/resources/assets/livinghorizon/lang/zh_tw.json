@@ -375,6 +375,8 @@
   "livinghorizon.options.impostorShading.tooltip": "使用光影包時，簡化生物會保留其模型的形狀，能讀取法線貼圖的光影包會像照亮模型一樣照亮它們：一面向陽，一面背陰（在 Photon 中開啟 Normal Mapping）。它們的圖像佔用兩倍的顯示記憶體。關閉：平面圖像，稍輕一些。適用於 Minecraft 1.21.6 以上。",
   "livinghorizon.options.impostorAnimation": "動態圖片",
   "livinghorizon.options.impostorAnimation.tooltip": "佔用更多顯示記憶體。簡化的生物、玩家和實體會繼續活動：行走、騎乘、划船。除了靜止的圖像外，還會製作幾張牠們活動的圖像，因此每個在活動的對象的圖像佔用三倍的顯示記憶體。關閉：牠們在圖像中靜止不動，也不會為此佔用記憶體。",
+  "livinghorizon.options.impostorPlayerPostures": "玩家姿勢",
+  "livinghorizon.options.impostorPlayerPostures.tooltip": "預先為遠處玩家拍攝各種姿勢的圖像：潛行、游泳、坐下和躺下，而不只是站立，讓遠處玩家在動作變化時保持正確的形狀。其圖像最多佔用五倍顯示記憶體。",
   "livinghorizon.options.impostorAnimationDistance": "動態圖片距離",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "簡化的生物、玩家和實體繼續活動的距離。超出後，牠們在圖像中靜止不動。較低的值可節省顯示記憶體：只有在此範圍內的對象才會製作活動的圖像。",
   "livinghorizon.options.impostorOctahedral": "八面體模式",

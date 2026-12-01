@@ -83,8 +83,8 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 bool("impostorEntities", c.impostorEntities, v -> c.impostorEntities = v));
         list.addSmall(bool("impostorPlayers", c.impostorPlayers, v -> c.impostorPlayers = v),
                 bool("impostorBirds", c.impostorBirds, v -> c.impostorBirds = v));
-        list.addSmall(bool("impostorAnimation", c.impostorAnimation, v -> c.impostorAnimation = v)
-                .createButton(minecraft.options, 0, 0, 150), null);
+        list.addSmall(bool("impostorAnimation", c.impostorAnimation, v -> c.impostorAnimation = v),
+                bool("impostorPlayerPostures", c.impostorPlayerPostures, v -> c.impostorPlayerPostures = v));
         list.addSmall(bool("impostorOctahedral", c.impostorOctahedral, v -> c.impostorOctahedral = v)
                         .createButton(minecraft.options, 0, 0, 150),
                 Button.builder(Component.translatable(KEY + "impostorOctaSettings"), b -> minecraft.setScreen(new OctahedralScreen(this)))

@@ -1048,6 +1048,15 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
   thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
+- **Asked ahead.** Once a second `GhostRenderer.prewarm` asks for the pictures of the copies, of
+  the far players, and of the players and mobs the game draws itself (`pictureable`: what
+  `forcedPicture` asks, distance and size aside), 1024 at most: a figure asked for only once in
+  view waited whenever the player looked away.
+- **Player postures** (`impostorPlayerPostures`, from 1.21.2). A player online is keyed in the
+  posture they are in (`ImpostorKey.posture`: asleep, swimming, crouching), baked in it
+  (`Posture.baked`: `isCrouching`, `isVisuallySwimming` and `swimAmount` on the humanoid state),
+  and every posture of each player is asked for ahead (`ImpostorKey.PLAYER_POSTURES`). Off, players
+  are pictured standing whatever they do. The `playerpostures` scenario checks all five sheets.
 - **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen
   (a wave of a few, or one lasting a second); the first wave of a game whose pictures were never made
   (none on disk) says once in the chat that the game may stutter.

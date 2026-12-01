@@ -375,6 +375,8 @@
   "livinghorizon.options.impostorShading.tooltip": "Con un paquete de shaders, las criaturas simplificadas conservan la forma de su modelo, así que un paquete que lea mapas de normales las ilumina como al modelo: un lado al sol y el otro a la sombra (en Photon, activa Normal Mapping). Sus imágenes ocupan el doble de memoria de vídeo. NO: imágenes planas, algo más ligeras. Desde Minecraft 1.21.6.",
   "livinghorizon.options.impostorAnimation": "Imágenes animadas",
   "livinghorizon.options.impostorAnimation.tooltip": "Usa más memoria de vídeo. Las criaturas, jugadores y entidades simplificados siguen moviéndose: caminan, cabalgan, reman en bote. Además de la imagen quieta, se hacen unas pocas imágenes de su movimiento, así que cada uno que se mueve ocupa el triple de memoria de vídeo para sus imágenes. NO: se quedan quietos en su imagen y no se gasta memoria en ello.",
+  "livinghorizon.options.impostorPlayerPostures": "Posturas de jugadores",
+  "livinghorizon.options.impostorPlayerPostures.tooltip": "Los jugadores lejanos se retratan de antemano en todas las posturas: agachados, nadando, sentados y tumbados, no solo de pie, para que un jugador lejano conserve la forma correcta al moverse. Usa hasta cinco veces más memoria de vídeo para sus imágenes.",
   "livinghorizon.options.impostorAnimationDistance": "Distancia de imágenes animadas",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Distancia hasta la que las criaturas, jugadores y entidades simplificados siguen moviéndose. Más allá, se quedan quietos en su imagen. Más baja ahorra memoria de vídeo: solo los que están dentro reciben imágenes de su movimiento.",
   "livinghorizon.options.impostorOctahedral": "Modo octaédrico",
