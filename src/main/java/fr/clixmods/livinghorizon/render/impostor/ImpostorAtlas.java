@@ -193,8 +193,16 @@ public final class ImpostorAtlas {
     /** Full block and sky light: the pictures carry their shading, the world adds its light. */
     private static final int FULL_BRIGHT = 15728880;
 
-    /** Nanoseconds a frame may spend baking. One sheet is always started. */
-    private static final long BUDGET = 3_000_000L;
+    /**
+     * Nanoseconds a frame may spend baking: no limit, every figure waiting is baked in the frame
+     * that finds it, so that the pictures are all there as soon as possible.
+     */
+    private static final long BUDGET = Long.MAX_VALUE;
+
+    /** When baking from {@code start} stops, never past the end of time. */
+    private static long until(long start) {
+        return start > Long.MAX_VALUE - BUDGET ? Long.MAX_VALUE : start + BUDGET;
+    }
 
     /**
      * The game's light in the world, as the picture is drawn: the drawing turns the figure
@@ -1109,7 +1117,7 @@ public final class ImpostorAtlas {
         }
         // A figure drawn over several frames is finished first.
         if (!resumePending(minecraft)) return;
-        long end = System.nanoTime() + BUDGET;
+        long end = until(System.nanoTime());
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
@@ -1262,7 +1270,7 @@ public final class ImpostorAtlas {
             // Many views (an octahedral sheet's 64): a few now, the rest in the next frames.
             if (batch != null) {
                 try {
-                    if (!resumeWithin(minecraft, batch, drawing + BUDGET)) PENDING = new Pending(request, batch, index, baking);
+                    if (!resumeWithin(minecraft, batch, until(drawing))) PENDING = new Pending(request, batch, index, baking);
                 } catch (RuntimeException | LinkageError error) {
                     BACKEND.abandon(batch);
                     throw error;
@@ -1321,7 +1329,7 @@ public final class ImpostorAtlas {
         Runnable held = hold(request);
         long drawing = System.nanoTime();
         try {
-            if (resumeWithin(minecraft, pending.batch, drawing + BUDGET)) PENDING = null;
+            if (resumeWithin(minecraft, pending.batch, until(drawing))) PENDING = null;
         } catch (LeftOut leftOut) {
             PENDING = null;
             BACKEND.abandon(pending.batch);

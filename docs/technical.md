@@ -1042,9 +1042,10 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
 
 ### Baking the pictures
 
-- **Cost, spread out.** A figure with many views (an octahedral sheet's 64) is drawn a few views at a
-  time, as long as the frame's bake budget lasts (`BakeBackend.start`, `resume`; `ImpostorAtlas.PENDING`),
-  never all in one frame: 64 views took 40 ms at once. Its frames are drawn at 64 pixels, half a
+- **No time limit.** Every figure waiting is baked in the frame that finds it (`ImpostorAtlas.BUDGET`
+  is unlimited, at the author's request: the pictures as soon as possible, a long frame meanwhile).
+  A backend still draws the views a few at a time (`BakeBackend.start`, `resume`;
+  `ImpostorAtlas.PENDING`), which a limit set again would spread over frames. Its frames are drawn at 64 pixels, half a
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
   thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
