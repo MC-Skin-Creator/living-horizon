@@ -1062,6 +1062,15 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   Something a mod draws past the render types would be missing. `-Dlh.bakeReplay=false` draws every
   view; the `bakereplay` scenario bakes both ways and logs the cost (26.3, llvmpipe: an octahedral
   sheet 35.7 ms drawn, 7.8 ms replayed; a classic one 15.0 and 3.1).
+- **On a thread of its own** (26.3, OpenGL, `BakeThread`, `debugBakeThread`). Once the first view is
+  kept, the views are drawn by a context of the mod's on a hidden SDL window, sharing the game's
+  textures, on the thread "Living Horizon picture drawing", with a shader doing what the entity
+  shader does for a picture (texture, vertex colour, the two lights, the cut-out). The game's frame
+  pays for the first view only (26.3, llvmpipe: an octahedral sheet 0.8 ms instead of 37.8). Only
+  figures whose every piece is a plain entity, armour or item render type with a texture go there
+  (`BakeThread.plain`); a glint or glowing eyes keep the game's own path. The colours and depth
+  come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
+  thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
 - **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen

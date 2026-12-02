@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "In alto a sinistra. Nella schermata F3, attiva «living_horizon» nelle opzioni diagnostiche (F3 + F6): costo per tick e per fotogramma, che fine ha fatto ogni mob lontano nell'ultimo fotogramma, letture e profondità del terreno lontano, fin dove questo server invia i mob, quali ottimizzazioni sono attive.",
   "livinghorizon.options.debugAllPictured": "Semplifica sempre",
   "livinghorizon.options.debugAllPictured.tooltip": "Ogni creatura viene disegnata come immagine semplificata, per quanto vicina o grande, comprese quelle del gioco intorno a te e col cannocchiale: per guardare le immagini da vicino.",
+  "livinghorizon.options.debugBakeThread": "Thread immagini",
+  "livinghorizon.options.debugBakeThread.tooltip": "Disegna le viste delle immagini semplificate su un thread a parte, fuori dal fotogramma del gioco (Minecraft 26.3, OpenGL). Disattivato, per confronto: ogni vista viene disegnata nel fotogramma del gioco.",
   "livinghorizon.options.debugBoxes": "Riquadri sui mob",
   "livinghorizon.options.debugBoxes.tooltip": "Un riquadro e un punto attorno a ogni mob e giocatore lontano, visibili attraverso il terreno, del colore di che fine ha fatto: verde copia disegnata, ciano mob reale disegnato dalla mod, blu giocatore, giallo troppo piccolo, arancione dietro i blocchi, rosso fuori dalla visuale, viola in costruzione, grigio oltre il massimo. Rosa: una creatura indovinata dal seme.",
   "livinghorizon.options.debugLabels": "Etichette sui mob",

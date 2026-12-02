@@ -388,15 +388,26 @@ final class OverrideBake implements BakeBackend {
         int width = columns * render, height = rows * render;
         Target all = target(width, height);
         org.joml.Matrix4f fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
+        org.joml.Matrix4f[] moves = new org.joml.Matrix4f[views];
+        for (int view = 0; view < views; view++) {
+            moves[view] = new org.joml.Matrix4f()
+                    .translation(view % columns * render, view / columns * render, 0f)
+                    .mul(ImpostorAtlas.placement(request, batch.size, render, view))
+                    .mul(fromFirst);
+        }
+        // On a thread of its own where it can: the game's frame paid for the first view only.
+        if (BakeThread.submit(meshes, moves, width, height, render, columns, ImpostorAtlas.normalMaps(request),
+                ImpostorAtlas.evenLight(request), batch.readBack)) {
+            batch.buffer.close();
+            if (batch.depths != null) {
+                batch.depths.close();
+                batch.depths = null;
+            }
+            return;
+        }
         draw(minecraft, encoder, all, width, height, out -> {
             Sink sink = new Sink(out);
-            for (int view = 0; view < views; view++) {
-                org.joml.Matrix4f move = new org.joml.Matrix4f()
-                        .translation(view % columns * render, view / columns * render, 0f)
-                        .mul(ImpostorAtlas.placement(request, batch.size, render, view))
-                        .mul(fromFirst);
-                BakeReplay.replay(meshes, move, sink);
-            }
+            for (org.joml.Matrix4f move : moves) BakeReplay.replay(meshes, move, sink);
         });
         float[] depth = ImpostorAtlas.normalMaps(request) ? readDepth(all.depth, width, height) : null;
         float[][] direct = depth == null ? null : new float[views][];

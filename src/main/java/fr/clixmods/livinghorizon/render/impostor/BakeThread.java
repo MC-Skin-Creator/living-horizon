@@ -1,0 +1,430 @@
+package fr.clixmods.livinghorizon.render.impostor;
+
+//? if >=26.3 {
+/*import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.LivingHorizonClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
+import org.joml.Matrix3f;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL33C;
+import org.lwjgl.sdl.SDLVideo;
+import org.lwjgl.system.MemoryUtil;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+*///?}
+import net.minecraft.client.renderer.rendertype.RenderType;
+import org.joml.Matrix4f;
+import java.util.List;
+
+/**
+ * Draws the replayed views of a figure on a thread of its own ({@link BakeReplay}), so that a
+ * sheet costs the game's frame only its first view, drawn by the game to keep its vertices.
+ *
+ * <p>An OpenGL context of its own, sharing the game's textures, on a hidden window: the game's
+ * renderer cannot be used off its thread, so the vertices are drawn by a shader of the mod's that
+ * does what the game's entity shader does for a picture (the texture, the vertex colour, the two
+ * lights, the cut-out). Only figures whose every piece is a plain entity, armour or item render
+ * type are drawn here; one with a glint, glowing eyes or anything else is drawn as before. The
+ * colours and depth come back to the game's thread ({@link #drain}), which places them.
+ *
+ * <p>From 26.3, with OpenGL (the game's window is SDL's from 26.3). Off with
+ * {@code debugBakeThread}; turned off for the session by any failure of its own, said in the log.
+ */
+public final class BakeThread {
+    private BakeThread() {
+    }
+
+    //? if >=26.3 {
+    /*/^* One piece to draw: its texture, whether it blends, and its vertices. ^/
+    private record Piece(BakeReplay.Mesh mesh, int texture, boolean blend) {
+    }
+
+    /^* Every view of a figure to draw, and where its pictures go. ^/
+    private record Job(List<Piece> pieces, Matrix4f[] moves, int width, int height, int render, int columns,
+                       boolean depth, Vector3f light0, Vector3f light1, BakeBackend.ReadBack readBack) {
+    }
+
+    private static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
+    private static final ConcurrentLinkedQueue<Runnable> DONE = new ConcurrentLinkedQueue<>();
+    private static volatile boolean broken;
+    private static boolean started;
+    private static long window, context;
+
+    /^* Places what the thread has drawn: on the game's thread, once a frame. ^/
+    public static void drain() {
+        Runnable done;
+        while ((done = DONE.poll()) != null) done.run();
+    }
+
+    /^* Figures waiting for the thread. ^/
+    public static int waiting() {
+        return JOBS.size();
+    }
+
+    /^*
+     * Hands every view of a figure to the thread: true when it took them, the views then coming
+     * back through {@code readBack}; false to draw them on the game's thread.
+     ^/
+    static boolean submit(List<BakeReplay.Mesh> meshes, Matrix4f[] moves, int width, int height, int render, int columns,
+                          boolean depth, boolean even, BakeBackend.ReadBack readBack) {
+        if (!FarConfig.get().debugBakeThread || broken || !start()) return false;
+        List<Piece> pieces = new ArrayList<>(meshes.size());
+        for (BakeReplay.Mesh mesh : meshes) {
+            if (mesh.count == 0) continue;
+            if (!plain(mesh.type) || !mesh.uv || mesh.count % 4 != 0) return false;
+            int texture = texture(mesh.type);
+            if (texture == 0) return false;
+            pieces.add(new Piece(mesh, texture, mesh.type.hasBlending()));
+        }
+        // Opaque pieces first, as the game draws its solid features before the translucent ones.
+        pieces.sort((a, b) -> Boolean.compare(a.blend, b.blend));
+        // What the game drew with the textures is there for the other context to read.
+        GL33C.glFlush();
+        Vector3f light0 = new Vector3f(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0);
+        Vector3f light1 = new Vector3f(even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
+        JOBS.add(new Job(pieces, moves, width, height, render, columns, depth, light0, light1, readBack));
+        return true;
+    }
+
+    /^* A plain entity render type: what the thread's shader draws as the game does. ^/
+    private static boolean plain(RenderType type) {
+        String location = type.pipeline().getLocation().getPath();
+        if (location.contains("glint") || location.contains("eyes") || location.contains("energy")
+                || location.contains("outline") || location.contains("shadow") || location.contains("beam")
+                || location.contains("emissive") || location.contains("lightning")) {
+            return false;
+        }
+        return location.startsWith("pipeline/entity") || location.startsWith("pipeline/armor")
+                || location.startsWith("pipeline/item");
+    }
+
+    private static final Map<RenderType, Integer> TEXTURES = new HashMap<>();
+    private static Field state, textures;
+    private static Method location;
+
+    /^* The OpenGL name of a render type's first texture, 0 for none known. ^/
+    private static int texture(RenderType type) {
+        Integer known = TEXTURES.get(type);
+        if (known != null) return known;
+        int id = 0;
+        try {
+            if (state == null) {
+                state = RenderType.class.getDeclaredField("state");
+                state.setAccessible(true);
+            }
+            Object setup = state.get(type);
+            if (textures == null) {
+                textures = setup.getClass().getDeclaredField("textures");
+                textures.setAccessible(true);
+            }
+            Object binding = ((Map<?, ?>) textures.get(setup)).get("Sampler0");
+            if (binding != null) {
+                if (location == null) {
+                    location = binding.getClass().getDeclaredMethod("location");
+                    location.setAccessible(true);
+                }
+                AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture((Identifier) location.invoke(binding));
+                if (texture.getTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) id = gl.glId();
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            id = 0;
+        }
+        // A texture made again (a skin loaded, a pack changed) gets a new name: asked again then.
+        if (id != 0) TEXTURES.put(type, id);
+        return id;
+    }
+
+    /^* The context and its thread, made once, on the game's thread, which holds the game's context. ^/
+    private static boolean start() {
+        if (started) return !broken;
+        started = true;
+        try {
+            long mainWindow = SDLVideo.SDL_GL_GetCurrentWindow(), mainContext = SDLVideo.SDL_GL_GetCurrentContext();
+            if (mainWindow == 0 || mainContext == 0) return off("the game draws without OpenGL", null);
+            // The attributes the game asks for its own context: OpenGL 3.3 core.
+            SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+            SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_CONTEXT_MINOR_VERSION, 3);
+            SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_CONTEXT_PROFILE_MASK, SDLVideo.SDL_GL_CONTEXT_PROFILE_CORE);
+            SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
+            window = SDLVideo.SDL_CreateWindow("Living Horizon pictures", 1, 1,
+                    SDLVideo.SDL_WINDOW_OPENGL | SDLVideo.SDL_WINDOW_HIDDEN);
+            context = window == 0 ? 0 : SDLVideo.SDL_GL_CreateContext(window);
+            SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 0);
+            // Making the new context changed the game's thread's: given back at once.
+            SDLVideo.SDL_GL_MakeCurrent(mainWindow, mainContext);
+            if (context == 0) return off("no shared context: " + org.lwjgl.sdl.SDLError.SDL_GetError(), null);
+            Thread thread = new Thread(BakeThread::run, "Living Horizon picture drawing");
+            thread.setDaemon(true);
+            thread.start();
+            return true;
+        } catch (Throwable e) {
+            return off("it could not start", e);
+        }
+    }
+
+    private static boolean off(String why, @org.jspecify.annotations.Nullable Throwable error) {
+        broken = true;
+        LivingHorizonClient.LOGGER.warn("Simplified images are drawn on the game's thread: {}", why, error);
+        return false;
+    }
+
+    // --- On the thread -----------------------------------------------------------------------
+
+    private static int program, vertexArray, vertexBuffer, sampler, framebuffer, colour, depthTexture;
+    private static int fbWidth, fbHeight, projection, light0, light1, blend;
+
+    private static void run() {
+        try {
+            if (!SDLVideo.SDL_GL_MakeCurrent(window, context)) {
+                off("the shared context could not be made current", null);
+                return;
+            }
+            GL.createCapabilities();
+            setUp();
+        } catch (Throwable e) {
+            off("the shared context could not be set up", e);
+            return;
+        }
+        while (true) {
+            Job job;
+            try {
+                job = JOBS.take();
+            } catch (InterruptedException e) {
+                return;
+            }
+            try {
+                draw(job);
+            } catch (Throwable e) {
+                off("drawing failed", e);
+                // The figure is asked for again, and drawn on the game's thread.
+                DONE.add(() -> job.readBack.done(null, null, null));
+                Job left;
+                while ((left = JOBS.poll()) != null) {
+                    Job dropped = left;
+                    DONE.add(() -> dropped.readBack.done(null, null, null));
+                }
+                return;
+            }
+        }
+    }
+
+    private static final String VERTEX = """
+            #version 330 core
+            layout(location = 0) in vec3 Position;
+            layout(location = 1) in vec2 UV0;
+            layout(location = 2) in vec4 Color;
+            layout(location = 3) in vec3 Normal;
+            uniform mat4 Projection;
+            uniform vec3 Light0;
+            uniform vec3 Light1;
+            out vec2 uv;
+            out vec4 colour;
+            void main() {
+                gl_Position = Projection * vec4(Position, 1.0);
+                uv = UV0;
+                // The game's minecraft_mix_light.
+                float light = min(1.0, (max(0.0, dot(Light0, Normal)) + max(0.0, dot(Light1, Normal))) * 0.6 + 0.4);
+                colour = vec4(Color.rgb * light, Color.a);
+            }
+            """;
+
+    private static final String FRAGMENT = """
+            #version 330 core
+            uniform sampler2D Sampler0;
+            in vec2 uv;
+            in vec4 colour;
+            out vec4 fragColor;
+            void main() {
+                vec4 c = texture(Sampler0, uv) * colour;
+                if (c.a < 0.1) discard;
+                fragColor = c;
+            }
+            """;
+
+    private static void setUp() {
+        int vertex = shader(GL33C.GL_VERTEX_SHADER, VERTEX), fragment = shader(GL33C.GL_FRAGMENT_SHADER, FRAGMENT);
+        program = GL33C.glCreateProgram();
+        GL33C.glAttachShader(program, vertex);
+        GL33C.glAttachShader(program, fragment);
+        GL33C.glLinkProgram(program);
+        if (GL33C.glGetProgrami(program, GL33C.GL_LINK_STATUS) == 0) {
+            throw new IllegalStateException("link: " + GL33C.glGetProgramInfoLog(program));
+        }
+        projection = GL33C.glGetUniformLocation(program, "Projection");
+        light0 = GL33C.glGetUniformLocation(program, "Light0");
+        light1 = GL33C.glGetUniformLocation(program, "Light1");
+        GL33C.glUseProgram(program);
+        GL33C.glUniform1i(GL33C.glGetUniformLocation(program, "Sampler0"), 0);
+        vertexArray = GL33C.glGenVertexArrays();
+        vertexBuffer = GL33C.glGenBuffers();
+        GL33C.glBindVertexArray(vertexArray);
+        GL33C.glBindBuffer(GL33C.GL_ARRAY_BUFFER, vertexBuffer);
+        int stride = FLOATS * Float.BYTES;
+        GL33C.glVertexAttribPointer(0, 3, GL33C.GL_FLOAT, false, stride, 0);
+        GL33C.glVertexAttribPointer(1, 2, GL33C.GL_FLOAT, false, stride, 3L * Float.BYTES);
+        GL33C.glVertexAttribPointer(2, 4, GL33C.GL_FLOAT, false, stride, 5L * Float.BYTES);
+        GL33C.glVertexAttribPointer(3, 3, GL33C.GL_FLOAT, false, stride, 9L * Float.BYTES);
+        for (int i = 0; i < 4; i++) GL33C.glEnableVertexAttribArray(i);
+        // The pixels of the textures as they are: the game's own sampler state is not shared.
+        sampler = GL33C.glGenSamplers();
+        GL33C.glSamplerParameteri(sampler, GL33C.GL_TEXTURE_MIN_FILTER, GL33C.GL_NEAREST);
+        GL33C.glSamplerParameteri(sampler, GL33C.GL_TEXTURE_MAG_FILTER, GL33C.GL_NEAREST);
+        GL33C.glSamplerParameteri(sampler, GL33C.GL_TEXTURE_WRAP_S, GL33C.GL_REPEAT);
+        GL33C.glSamplerParameteri(sampler, GL33C.GL_TEXTURE_WRAP_T, GL33C.GL_REPEAT);
+        framebuffer = GL33C.glGenFramebuffers();
+    }
+
+    private static int shader(int kind, String source) {
+        int shader = GL33C.glCreateShader(kind);
+        GL33C.glShaderSource(shader, source);
+        GL33C.glCompileShader(shader);
+        if (GL33C.glGetShaderi(shader, GL33C.GL_COMPILE_STATUS) == 0) {
+            throw new IllegalStateException("compile: " + GL33C.glGetShaderInfoLog(shader));
+        }
+        return shader;
+    }
+
+    /^* Floats a vertex takes: position, texture, colour, normal. ^/
+    private static final int FLOATS = 12;
+
+    /^* A colour and a depth texture as large as the job's cells, attached to the framebuffer. ^/
+    private static void target(int width, int height) {
+        if (width == fbWidth && height == fbHeight) return;
+        if (colour != 0) GL33C.glDeleteTextures(colour);
+        if (depthTexture != 0) GL33C.glDeleteTextures(depthTexture);
+        colour = GL33C.glGenTextures();
+        GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, colour);
+        GL33C.glTexImage2D(GL33C.GL_TEXTURE_2D, 0, GL33C.GL_RGBA8, width, height, 0, GL33C.GL_RGBA, GL33C.GL_UNSIGNED_BYTE, (java.nio.ByteBuffer) null);
+        depthTexture = GL33C.glGenTextures();
+        GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, depthTexture);
+        GL33C.glTexImage2D(GL33C.GL_TEXTURE_2D, 0, GL33C.GL_DEPTH_COMPONENT32F, width, height, 0, GL33C.GL_DEPTH_COMPONENT,
+                GL33C.GL_FLOAT, (java.nio.ByteBuffer) null);
+        GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, framebuffer);
+        GL33C.glFramebufferTexture2D(GL33C.GL_FRAMEBUFFER, GL33C.GL_COLOR_ATTACHMENT0, GL33C.GL_TEXTURE_2D, colour, 0);
+        GL33C.glFramebufferTexture2D(GL33C.GL_FRAMEBUFFER, GL33C.GL_DEPTH_ATTACHMENT, GL33C.GL_TEXTURE_2D, depthTexture, 0);
+        if (GL33C.glCheckFramebufferStatus(GL33C.GL_FRAMEBUFFER) != GL33C.GL_FRAMEBUFFER_COMPLETE) {
+            throw new IllegalStateException("framebuffer incomplete");
+        }
+        fbWidth = width;
+        fbHeight = height;
+    }
+
+    private static void draw(Job job) {
+        int width = job.width, height = job.height, render = job.render, views = job.moves.length;
+        target(width, height);
+        GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, framebuffer);
+        GL33C.glViewport(0, 0, width, height);
+        GL33C.glClearColor(0f, 0f, 0f, 0f);
+        GL33C.glClearDepth(1.0);
+        GL33C.glDepthMask(true);
+        GL33C.glClear(GL33C.GL_COLOR_BUFFER_BIT | GL33C.GL_DEPTH_BUFFER_BIT);
+        GL33C.glEnable(GL33C.GL_DEPTH_TEST);
+        GL33C.glDepthFunc(GL33C.GL_LEQUAL);
+        GL33C.glDisable(GL33C.GL_CULL_FACE);
+        GL33C.glUseProgram(program);
+        float[] matrix = new Matrix4f().setOrtho(0f, width, height, 0f, -1000f, 1000f).get(new float[16]);
+        GL33C.glUniformMatrix4fv(projection, false, matrix);
+        GL33C.glUniform3f(light0, job.light0.x, job.light0.y, job.light0.z);
+        GL33C.glUniform3f(light1, job.light1.x, job.light1.y, job.light1.z);
+        GL33C.glActiveTexture(GL33C.GL_TEXTURE0);
+        GL33C.glBindSampler(0, sampler);
+        GL33C.glBindVertexArray(vertexArray);
+        GL33C.glBindBuffer(GL33C.GL_ARRAY_BUFFER, vertexBuffer);
+        for (Piece piece : job.pieces) {
+            if (piece.blend) {
+                GL33C.glEnable(GL33C.GL_BLEND);
+                GL33C.glBlendFuncSeparate(GL33C.GL_SRC_ALPHA, GL33C.GL_ONE_MINUS_SRC_ALPHA, GL33C.GL_ONE, GL33C.GL_ONE_MINUS_SRC_ALPHA);
+            } else {
+                GL33C.glDisable(GL33C.GL_BLEND);
+            }
+            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, piece.texture);
+            FloatBuffer data = vertices(piece.mesh, job.moves);
+            try {
+                GL33C.glBufferData(GL33C.GL_ARRAY_BUFFER, data, GL33C.GL_STREAM_DRAW);
+                GL33C.glDrawArrays(GL33C.GL_TRIANGLES, 0, data.limit() / FLOATS);
+            } finally {
+                MemoryUtil.memFree(data);
+            }
+        }
+        GL33C.glDisable(GL33C.GL_BLEND);
+        IntBuffer pixels = MemoryUtil.memAllocInt(width * height);
+        FloatBuffer depth = job.depth ? MemoryUtil.memAllocFloat(width * height) : null;
+        try {
+            GL33C.glPixelStorei(GL33C.GL_PACK_ALIGNMENT, 4);
+            GL33C.glReadPixels(0, 0, width, height, GL33C.GL_RGBA, GL33C.GL_UNSIGNED_BYTE, pixels);
+            if (depth != null) GL33C.glReadPixels(0, 0, width, height, GL33C.GL_DEPTH_COMPONENT, GL33C.GL_FLOAT, depth);
+            int[][] pictures = new int[views][];
+            float[][] depths = depth == null ? null : new float[views][];
+            for (int view = 0; view < views; view++) {
+                int left = view % job.columns * render, bottom = height - (view / job.columns + 1) * render;
+                int[] picture = pictures[view] = new int[render * render];
+                for (int row = 0; row < render; row++) pixels.get((bottom + row) * width + left, picture, row * render, render);
+                if (depths != null) {
+                    float[] cell = new float[render * render];
+                    for (int row = 0; row < render; row++) depth.get((bottom + row) * width + left, cell, row * render, render);
+                    depths[view] = ImpostorPixels.heights(cell, false);
+                }
+            }
+            DONE.add(() -> job.readBack.done(pictures, depths, null));
+        } finally {
+            MemoryUtil.memFree(pixels);
+            if (depth != null) MemoryUtil.memFree(depth);
+        }
+    }
+
+    /^* A piece's quads as triangles, in every view, moved where each has it. ^/
+    private static FloatBuffer vertices(BakeReplay.Mesh mesh, Matrix4f[] moves) {
+        int quads = mesh.count / 4;
+        FloatBuffer out = MemoryUtil.memAllocFloat(quads * 6 * FLOATS * moves.length);
+        Vector3f point = new Vector3f(), normal = new Vector3f();
+        int[] order = {0, 1, 2, 0, 2, 3};
+        for (Matrix4f move : moves) {
+            Matrix3f turn = new Matrix3f(move).normal();
+            for (int quad = 0; quad < quads; quad++) {
+                for (int corner : order) {
+                    int i = quad * 4 + corner;
+                    point.set(mesh.positions[3 * i], mesh.positions[3 * i + 1], mesh.positions[3 * i + 2]);
+                    move.transformPosition(point);
+                    out.put(point.x).put(point.y).put(point.z);
+                    out.put(mesh.uvs[2 * i]).put(mesh.uvs[2 * i + 1]);
+                    int argb = mesh.color ? mesh.colors[i] : 0xFFFFFFFF;
+                    out.put((argb >> 16 & 0xFF) / 255f).put((argb >> 8 & 0xFF) / 255f).put((argb & 0xFF) / 255f)
+                            .put((argb >>> 24) / 255f);
+                    if (mesh.normal) {
+                        normal.set(mesh.normals[3 * i], mesh.normals[3 * i + 1], mesh.normals[3 * i + 2]);
+                        turn.transform(normal);
+                        if (normal.lengthSquared() > 1e-8f) normal.normalize();
+                    } else {
+                        normal.set(0f, 1f, 0f);
+                    }
+                    out.put(normal.x).put(normal.y).put(normal.z);
+                }
+            }
+        }
+        return out.flip();
+    }
+    *///?} else {
+    public static void drain() {
+    }
+
+    public static int waiting() {
+        return 0;
+    }
+
+    static boolean submit(List<BakeReplay.Mesh> meshes, Matrix4f[] moves, int width, int height, int render, int columns,
+                          boolean depth, boolean even, BakeBackend.ReadBack readBack) {
+        return false;
+    }
+    //?}
+}

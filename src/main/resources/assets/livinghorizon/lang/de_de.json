@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "Oben links. Im F3‐Bildschirm „living_horizon“ in den Debug‐Optionen (F3 + F6) einschalten: Kosten pro Tick und Bild, was im letzten Bild aus jeder fernen Kreatur wurde, Lesevorgänge und Tiefe des fernen Geländes, wie weit dieser Server Kreaturen sendet, welche Optimierungen an sind.",
   "livinghorizon.options.debugAllPictured": "Immer vereinfachen",
   "livinghorizon.options.debugAllPictured.tooltip": "Jede Kreatur wird als vereinfachtes Bild gezeichnet, egal wie nah oder groß, auch die des Spiels in Ihrer Nähe und durch ein Fernrohr: um die Bilder aus der Nähe zu betrachten.",
+  "livinghorizon.options.debugBakeThread": "Bilder-Thread",
+  "livinghorizon.options.debugBakeThread.tooltip": "Zeichnet die Ansichten vereinfachter Bilder in einem eigenen Thread, außerhalb des Spielbilds (Minecraft 26.3, OpenGL). Aus, zum Vergleich: jede Ansicht wird im Bild des Spiels gezeichnet.",
   "livinghorizon.options.debugBoxes": "Boxen um Kreaturen",
   "livinghorizon.options.debugBoxes.tooltip": "Eine Box und ein Punkt um jede ferne Kreatur und jeden Spieler, durch Gelände sichtbar, in der Farbe dessen, was aus ihr wurde: grün Kopie gezeichnet, türkis echte Kreatur von der Mod gezeichnet, blau Spieler, gelb zu klein, orange hinter Blöcken, rot außerhalb der Sicht, violett im Aufbau, grau jenseits des Maximums. Rosa: eine aus dem Startwert erratene Kreatur.",
   "livinghorizon.options.debugLabels": "Beschriftungen",

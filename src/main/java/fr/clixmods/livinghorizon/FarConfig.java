@@ -654,6 +654,11 @@ public final class FarConfig {
      * own ones near the player included, through a spyglass too: to look at the pictures up close.
      */
     public boolean debugAllPictured = false;
+    /**
+     * The views of a simplified image after its first drawn on a thread of their own (26.3, OpenGL),
+     * not on the game's: off, to compare, every view is drawn in the game's frame.
+     */
+    public boolean debugBakeThread = true;
     /** 0: off; 1: the game's depth; 2: with the far terrain merged in; 3: after the entities; 4: the whole world drawn. */
     public int debugDepthView = 0;
 

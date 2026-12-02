@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "왼쪽 위. F3 화면에서 디버그 설정(F3 + F6)의 \"living_horizon\"을 켜세요: 틱 및 프레임당 부하, 지난 프레임에서 멀리 있는 각 몹이 어떻게 되었는지, 원거리 지형 읽기와 깊이, 이 서버가 몹을 보내는 거리, 켜져 있는 최적화.",
   "livinghorizon.options.debugAllPictured": "항상 간소화",
   "livinghorizon.options.debugAllPictured.tooltip": "아무리 가깝거나 커도 모든 몹을 간소화된 이미지로 그립니다. 주변에서 게임이 그리는 몹과 망원경으로 보는 몹도 포함: 이미지를 가까이서 보기 위해서입니다.",
+  "livinghorizon.options.debugBakeThread": "이미지 스레드",
+  "livinghorizon.options.debugBakeThread.tooltip": "간소화된 이미지의 각 시점을 게임 프레임과 별도의 스레드에서 그립니다(Minecraft 26.3, OpenGL). 끄면 비교용으로 모든 시점을 게임 프레임 안에서 그립니다.",
   "livinghorizon.options.debugBoxes": "몹 박스",
   "livinghorizon.options.debugBoxes.tooltip": "멀리 있는 몹과 플레이어마다 지형 너머로 보이는 박스와 점을 어떻게 되었는지에 따른 색으로 표시합니다: 초록은 그려진 복사본, 청록은 모드가 그린 실제 몹, 파랑은 플레이어, 노랑은 너무 작음, 주황은 블록 뒤, 빨강은 시야 밖, 보라는 구성 중, 회색은 최대치 초과. 분홍색: 시드로부터 추측된 몹.",
   "livinghorizon.options.debugLabels": "몹 라벨",

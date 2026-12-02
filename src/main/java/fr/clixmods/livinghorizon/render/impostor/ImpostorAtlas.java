@@ -1078,6 +1078,8 @@ public final class ImpostorAtlas {
     }
 
     private static void bakeQueued() {
+        // What the picture thread has drawn is placed first.
+        BakeThread.drain();
         settle();
         finishPictured();
         if (!usable()) {

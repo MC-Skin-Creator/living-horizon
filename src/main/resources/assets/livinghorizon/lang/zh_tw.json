@@ -399,6 +399,8 @@
   "livinghorizon.options.debugHud.tooltip": "位於左上角。在 F3 畫面中，於除錯選項（F3 + F6）裡開啟「living_horizon」：每刻和每幀的開銷、上一幀中每個遠處生物的結果、遠景地形的讀取與深度、此伺服器傳送生物的距離、已開啟的最佳化。",
   "livinghorizon.options.debugAllPictured": "始終簡化",
   "livinghorizon.options.debugAllPictured.tooltip": "所有生物都以簡化圖像繪製，無論多近多大，包括你身邊由遊戲繪製的生物和望遠鏡裡的生物：用於近距離查看圖像。",
+  "livinghorizon.options.debugBakeThread": "圖像執行緒",
+  "livinghorizon.options.debugBakeThread.tooltip": "在獨立執行緒上繪製簡化圖像的各個視角，不佔用遊戲影格（Minecraft 26.3，OpenGL）。關閉以便比較：每個視角都在遊戲影格中繪製。",
   "livinghorizon.options.debugBoxes": "生物方框",
   "livinghorizon.options.debugBoxes.tooltip": "在每個遠處生物和玩家周圍顯示一個方框和一個點，可穿透地形看到，顏色表示其結果：綠色為已繪製的副本，青色為由模組繪製的真實生物，藍色為玩家，黃色為太小，橙色為在方塊後面，紅色為在視野外，紫色為正在建構，灰色為超出上限。 粉紅色：依據種子推測的生物。",
   "livinghorizon.options.debugLabels": "生物標籤",
