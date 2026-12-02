@@ -70,5 +70,9 @@ public final class ThreadAdaptersScenario implements Scenario {
         Scene.log("threadadapters thread=" + thread + " taken by the thread=" + taken + " sheets=" + context.computeOnClient(m -> ImpostorAtlas.sheets()));
         Scene.screenshot(context, this, thread ? "thread" : "game");
         if (thread && taken < 4) throw new AssertionError("threadadapters: only " + taken + " figures went to the picture thread");
+        // The thread's hidden window must never resize the game's (it made it 1x1, and Voxy crashed).
+        int[] size = context.computeOnClient(minecraft -> new int[]{minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight()});
+        Scene.log("threadadapters game window " + size[0] + "x" + size[1]);
+        if (size[0] <= 1 || size[1] <= 1) throw new AssertionError("threadadapters: the game's window became " + size[0] + "x" + size[1]);
     }
 }

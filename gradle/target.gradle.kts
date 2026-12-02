@@ -215,6 +215,8 @@ extra["lhMixins"] = buildList {
     if (atLeast("1.21.11") && !atLeast("26.2")) add("RenderTypeDrawMixin")
     // From 26.2 the feature renderers' vertex builders, where the render types draw no meshes.
     if (atLeast("26.2")) add("RenderTypeFeatureRendererMixin")
+    // From 26.3 the game takes every SDL window's events as its own: the picture thread's hidden one left out.
+    if (atLeast("26.3")) add("WindowEventMixin")
     // The top of the game's loop, once a frame: the benchmark's frame times.
     add("MinecraftFrameMixin")
     // Before 1.21.2 a figure sits only when it rides: the render states carry the pose after.

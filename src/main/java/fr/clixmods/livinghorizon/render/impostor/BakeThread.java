@@ -151,6 +151,14 @@ public final class BakeThread {
         return taken;
     }
 
+    /^*
+     * Whether an SDL window is the thread's own hidden one: the game takes every window's events as
+     * its own window's ({@code WindowEventMixin}), and this one's size (1×1) made the game 1×1.
+     ^/
+    public static boolean ownsWindow(long handle) {
+        return handle != 0 && handle == window;
+    }
+
     private static void leftOut(RenderType type, String why) {
         String name = type.pipeline().getLocation() + " (" + type + ")";
         if (LEFT_OUT.add(name)) {

@@ -609,6 +609,10 @@ come back, add it here in the same pull request: this file is what the next sess
   (`BakeThread.adapter`, by its pipeline's name). A type drawn wrong needs an adapter of its own, or
   `Adapter.SKIPPED`. The log says if the thread could not start, or which type kept a figure on the
   game's thread ("drawn on the game's thread").
+- **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
+  its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
+  window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
+  `WindowEventMixin` leaves out that window's events; any other window the mod makes needs the same.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
