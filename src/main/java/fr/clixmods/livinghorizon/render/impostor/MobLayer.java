@@ -92,7 +92,7 @@ public final class MobLayer {
             ready = null;
             return;
         }
-        if (!BUSY.compareAndSet(false, true)) return;
+        if (BUSY.get() || pending != null) return;
         Minecraft minecraft = Minecraft.getInstance();
         int pages = 0;
         for (int count : used) if (count > 0) pages++;
@@ -104,17 +104,37 @@ public final class MobLayer {
             textures[i] = BakeThread.texture(ImpostorAtlas.type(page));
             data[i++] = Arrays.copyOf(byPage[page], used[page]);
         }
-        Frame frame = new Frame(new Matrix4f(FarDepth.viewProjection()), minecraft.getMainRenderTarget().width,
-                minecraft.getMainRenderTarget().height, DepthFar.reversed(), textures, data);
-        // What the game uploaded to the pages is there for the other context to read.
+        pending = new Frame(new Matrix4f(FarDepth.viewProjection()), minecraft.getMainRenderTarget().width,
+                minecraft.getMainRenderTarget().height, textures, data);
+    }
+
+    /^* This frame's figures, waiting for the world's depth ({@link #post}). ^/
+    private static Frame pending;
+
+    /^* Whether this frame's figures wait for the world's depth: {@code MobLayerPaste} copies it then. ^/
+    public static boolean waiting() {
+        return pending != null;
+    }
+
+    /^*
+     * Hands this frame's figures to the thread with the world's depth, as distances from the camera
+     * in {@code scene}, copied before {@code copied} was signalled: each pixel behind it is left out.
+     ^/
+    public static void post(int scene, long copied) {
+        Frame frame = pending;
+        pending = null;
+        if (frame == null) return;
+        BUSY.set(true);
+        // What the game uploaded to the pages, and the copy, are there for the other context to read.
         GL33C.glFlush();
-        if (!BakeThread.post(() -> draw(frame))) {
+        if (!BakeThread.post(() -> draw(frame, scene, copied))) {
             BUSY.set(false);
+            GL33C.glDeleteSync(copied);
             fail(new IllegalStateException("the picture thread is off"));
         }
     }
 
-    private record Frame(Matrix4f viewProjection, int width, int height, boolean reversed, int[] textures, float[][] data) {
+    private record Frame(Matrix4f viewProjection, int width, int height, int[] textures, float[][] data) {
     }
 
     // --- On the thread -----------------------------------------------------------------------
@@ -145,6 +165,7 @@ public final class MobLayer {
     private static final String FRAGMENT = """
             #version 330 core
             uniform sampler2D Page;
+            uniform sampler2D Scene; // the world's distance from the camera, pixel by pixel
             in vec2 uv;
             in float bright;
             in vec4 clip;
@@ -153,6 +174,8 @@ public final class MobLayer {
             void main() {
                 vec4 c = texture(Page, uv);
                 if (c.a < 0.1) discard;
+                // Behind the world's terrain, the far terrain's merged in: left out.
+                if (clip.w > texelFetch(Scene, ivec2(gl_FragCoord.xy), 0).r * 1.002 + 0.05) discard;
                 colour = vec4(c.rgb * bright, 1.0);
                 // How far in front of the camera: the paste turns it into the world's depth.
                 depth = vec4(clip.w);
@@ -161,8 +184,10 @@ public final class MobLayer {
             }
             """;
 
-    private static void draw(Frame frame) {
+    private static void draw(Frame frame, int scene, long copied) {
         try {
+            // The GPU waits for the game's copy of the world's depth; this thread does not.
+            GL33C.glWaitSync(copied, 0, GL33C.GL_TIMEOUT_IGNORED);
             if (program == 0) setUp();
             if (frame.width != width || frame.height != height) resize(frame.width, frame.height);
             int index = next;
@@ -187,6 +212,9 @@ public final class MobLayer {
             GL33C.glUniformMatrix4fv(matrix, false, frame.viewProjection.get(new float[16]));
             GL33C.glBindVertexArray(vertexArray);
             GL33C.glBindBuffer(GL33C.GL_ARRAY_BUFFER, vertexBuffer);
+            GL33C.glActiveTexture(GL33C.GL_TEXTURE1);
+            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, scene);
+            GL33C.glBindSampler(1, 0);
             GL33C.glActiveTexture(GL33C.GL_TEXTURE0);
             GL33C.glBindSampler(0, sampler);
             for (int page = 0; page < frame.textures.length; page++) {
@@ -208,6 +236,7 @@ public final class MobLayer {
         } catch (Throwable e) {
             fail(e);
         } finally {
+            GL33C.glDeleteSync(copied);
             BUSY.set(false);
         }
     }
@@ -225,6 +254,7 @@ public final class MobLayer {
         matrix = GL33C.glGetUniformLocation(program, "ViewProjection");
         GL33C.glUseProgram(program);
         GL33C.glUniform1i(GL33C.glGetUniformLocation(program, "Page"), 0);
+        GL33C.glUniform1i(GL33C.glGetUniformLocation(program, "Scene"), 1);
         vertexArray = GL33C.glGenVertexArrays();
         vertexBuffer = GL33C.glGenBuffers();
         GL33C.glBindVertexArray(vertexArray);

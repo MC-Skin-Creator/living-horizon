@@ -1074,7 +1074,16 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   coordinates, not in quads, or whose texture is not found keeps the figure on the game's path, said
   once per type in the log. The `threadadapters` scenario bakes a spider, an enderman, a charged
   creeper and an enchanted zombie both ways. The game hands every SDL window's events to its own window, so
-  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows. The colours and depth
+  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows.
+- **Picture layer** (experimental, `debugMobLayer`, off; 26.3 with OpenGL). The simplified images of
+  distant figures are not handed to the game: `ImpostorRenderer` collects their quads for `MobLayer`.
+  At the end of the world's solid entities, where the far terrain's depth is merged, `MobLayerPaste`
+  pastes the layer the thread finished last (a frame behind, no depth test) and copies the world's
+  depth, as distances from the camera, for this frame's figures. On the picture thread `MobLayer`
+  draws them into a colour texture, each pixel behind that distance left out, and signals a fence the
+  paste waits for on the GPU. Not lit by shader packs, nothing written into the world's depth (water
+  in front of a figure is drawn behind it), the light a first approximation. The `moblayer` scenario
+  shows a wall hiding a row of figures both ways. The colours and depth
   come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
   thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
