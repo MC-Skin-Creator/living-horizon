@@ -46,8 +46,45 @@ public final class BakeThread {
     }
 
     //? if >=26.3 {
-    /*/^* One piece to draw: its texture, whether it blends, and its vertices. ^/
-    private record Piece(BakeReplay.Mesh mesh, int texture, boolean blend) {
+    /*/^* How pixels of a piece meet those already drawn. ^/
+    enum Blend { NONE, ALPHA, ADDITIVE }
+
+    /^*
+     * How the thread draws one kind of render type the way the game's own shader for it would, in
+     * a picture: its blending, whether the two lights shade it (glowing eyes and glints do not),
+     * the alpha under which a pixel is dropped, and whether it hides what is drawn after it.
+     * {@code skip}: drawn by the game with nothing to show in a picture (a shadow, an outline).
+     ^/
+    record Adapter(String name, Blend blend, boolean lit, float cutout, boolean depthWrite, boolean skip) {
+        static final Adapter SOLID = new Adapter("solid", Blend.NONE, true, 0.1f, true, false);
+        static final Adapter TRANSLUCENT = new Adapter("translucent", Blend.ALPHA, true, 0.1f, true, false);
+        /^* Glowing eyes (spiders, endermen, phantoms): added over the body, at full light. ^/
+        static final Adapter EYES = new Adapter("eyes", Blend.ADDITIVE, false, 0f, false, false);
+        /^* An enchantment glint, a charged creeper's swirl: a still frame of it, added over the figure. ^/
+        static final Adapter GLOW = new Adapter("glow", Blend.ADDITIVE, false, 0f, false, false);
+        /^* Emissive textures (Entity Texture Features' and the game's): blended, at full light. ^/
+        static final Adapter EMISSIVE = new Adapter("emissive", Blend.ALPHA, false, 0.1f, true, false);
+        static final Adapter SKIPPED = new Adapter("skipped", Blend.NONE, false, 0f, false, true);
+    }
+
+    /^*
+     * The adapter of a render type, from its pipeline's name: the game's families by what their
+     * names hold, and any other mod's as a plain entity type, blended if it blends.
+     ^/
+    static Adapter adapter(RenderType type) {
+        String location = type.pipeline().getLocation().getPath();
+        if (location.contains("shadow") || location.contains("outline") || location.contains("lightning")
+                || location.contains("leash") || location.contains("debug")) {
+            return Adapter.SKIPPED;
+        }
+        if (location.contains("eyes")) return Adapter.EYES;
+        if (location.contains("glint") || location.contains("energy") || location.contains("beam")) return Adapter.GLOW;
+        if (location.contains("emissive")) return Adapter.EMISSIVE;
+        return type.hasBlending() ? Adapter.TRANSLUCENT : Adapter.SOLID;
+    }
+
+    /^* One piece to draw: its texture, how, and its vertices. ^/
+    private record Piece(BakeReplay.Mesh mesh, int texture, Adapter adapter) {
     }
 
     /^* Every view of a figure to draw, and where its pictures go. ^/
@@ -82,17 +119,21 @@ public final class BakeThread {
         List<Piece> pieces = new ArrayList<>(meshes.size());
         for (BakeReplay.Mesh mesh : meshes) {
             if (mesh.count == 0) continue;
-            String why = !plain(mesh.type) ? "its render type" : !mesh.uv ? "no texture coordinates"
-                    : mesh.count % 4 != 0 ? "not quads" : texture(mesh.type) == 0 ? "its texture not found" : null;
+            Adapter adapter = adapter(mesh.type);
+            if (adapter.skip()) continue;
+            String why = !mesh.uv ? "no texture coordinates" : mesh.count % 4 != 0 ? "not quads"
+                    : texture(mesh.type) == 0 ? "its texture not found" : null;
             if (why != null) {
                 leftOut(mesh.type, why);
                 return false;
             }
-            pieces.add(new Piece(mesh, texture(mesh.type), mesh.type.hasBlending()));
+            used(mesh.type, adapter);
+            pieces.add(new Piece(mesh, texture(mesh.type), adapter));
         }
+        if (pieces.isEmpty()) return false;
         taken++;
-        // Opaque pieces first, as the game draws its solid features before the translucent ones.
-        pieces.sort((a, b) -> Boolean.compare(a.blend, b.blend));
+        // Opaque pieces first, then blended, then added: the order the game draws its phases in.
+        pieces.sort((a, b) -> Integer.compare(a.adapter.blend().ordinal(), b.adapter.blend().ordinal()));
         // What the game drew with the textures is there for the other context to read.
         GL33C.glFlush();
         Vector3f light0 = new Vector3f(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0);
@@ -117,16 +158,12 @@ public final class BakeThread {
         }
     }
 
-    /^* A plain entity render type: what the thread's shader draws as the game does. ^/
-    private static boolean plain(RenderType type) {
-        String location = type.pipeline().getLocation().getPath();
-        if (location.contains("glint") || location.contains("eyes") || location.contains("energy")
-                || location.contains("outline") || location.contains("shadow") || location.contains("beam")
-                || location.contains("emissive") || location.contains("lightning")) {
-            return false;
-        }
-        return location.startsWith("pipeline/entity") || location.startsWith("pipeline/armor")
-                || location.startsWith("pipeline/item");
+    /^* Render types drawn by the thread, said once each with their adapter, for other mods' figures. ^/
+    private static final java.util.Set<String> USED = new java.util.HashSet<>();
+
+    private static void used(RenderType type, Adapter adapter) {
+        String name = type.pipeline().getLocation().toString();
+        if (USED.add(name)) LivingHorizonClient.LOGGER.debug("Simplified images: {} drawn by the picture thread as {}", name, adapter.name());
     }
 
     private static final Map<RenderType, Integer> TEXTURES = new HashMap<>();
@@ -202,7 +239,7 @@ public final class BakeThread {
     // --- On the thread -----------------------------------------------------------------------
 
     private static int program, vertexArray, vertexBuffer, sampler, framebuffer, colour, depthTexture;
-    private static int fbWidth, fbHeight, projection, light0, light1, blend;
+    private static int fbWidth, fbHeight, projection, light0, light1, lit, cutout;
 
     private static void run() {
         try {
@@ -248,13 +285,15 @@ public final class BakeThread {
             uniform mat4 Projection;
             uniform vec3 Light0;
             uniform vec3 Light1;
+            uniform int Lit;
             out vec2 uv;
             out vec4 colour;
             void main() {
                 gl_Position = Projection * vec4(Position, 1.0);
                 uv = UV0;
-                // The game's minecraft_mix_light.
-                float light = min(1.0, (max(0.0, dot(Light0, Normal)) + max(0.0, dot(Light1, Normal))) * 0.6 + 0.4);
+                // The game's minecraft_mix_light; none for what glows.
+                float light = Lit == 0 ? 1.0
+                        : min(1.0, (max(0.0, dot(Light0, Normal)) + max(0.0, dot(Light1, Normal))) * 0.6 + 0.4);
                 colour = vec4(Color.rgb * light, Color.a);
             }
             """;
@@ -262,12 +301,13 @@ public final class BakeThread {
     private static final String FRAGMENT = """
             #version 330 core
             uniform sampler2D Sampler0;
+            uniform float Cutout;
             in vec2 uv;
             in vec4 colour;
             out vec4 fragColor;
             void main() {
                 vec4 c = texture(Sampler0, uv) * colour;
-                if (c.a < 0.1) discard;
+                if (c.a < Cutout) discard;
                 fragColor = c;
             }
             """;
@@ -284,6 +324,8 @@ public final class BakeThread {
         projection = GL33C.glGetUniformLocation(program, "Projection");
         light0 = GL33C.glGetUniformLocation(program, "Light0");
         light1 = GL33C.glGetUniformLocation(program, "Light1");
+        lit = GL33C.glGetUniformLocation(program, "Lit");
+        cutout = GL33C.glGetUniformLocation(program, "Cutout");
         GL33C.glUseProgram(program);
         GL33C.glUniform1i(GL33C.glGetUniformLocation(program, "Sampler0"), 0);
         vertexArray = GL33C.glGenVertexArrays();
@@ -362,12 +404,22 @@ public final class BakeThread {
         GL33C.glBindVertexArray(vertexArray);
         GL33C.glBindBuffer(GL33C.GL_ARRAY_BUFFER, vertexBuffer);
         for (Piece piece : job.pieces) {
-            if (piece.blend) {
-                GL33C.glEnable(GL33C.GL_BLEND);
-                GL33C.glBlendFuncSeparate(GL33C.GL_SRC_ALPHA, GL33C.GL_ONE_MINUS_SRC_ALPHA, GL33C.GL_ONE, GL33C.GL_ONE_MINUS_SRC_ALPHA);
-            } else {
-                GL33C.glDisable(GL33C.GL_BLEND);
+            Adapter adapter = piece.adapter;
+            switch (adapter.blend()) {
+                case NONE -> GL33C.glDisable(GL33C.GL_BLEND);
+                case ALPHA -> {
+                    GL33C.glEnable(GL33C.GL_BLEND);
+                    GL33C.glBlendFuncSeparate(GL33C.GL_SRC_ALPHA, GL33C.GL_ONE_MINUS_SRC_ALPHA, GL33C.GL_ONE, GL33C.GL_ONE_MINUS_SRC_ALPHA);
+                }
+                case ADDITIVE -> {
+                    // Added to the figure's colour, never to the empty pixels round it.
+                    GL33C.glEnable(GL33C.GL_BLEND);
+                    GL33C.glBlendFuncSeparate(GL33C.GL_ONE, GL33C.GL_ONE, GL33C.GL_ZERO, GL33C.GL_ONE);
+                }
             }
+            GL33C.glDepthMask(adapter.depthWrite());
+            GL33C.glUniform1i(lit, adapter.lit() ? 1 : 0);
+            GL33C.glUniform1f(cutout, adapter.cutout());
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, piece.texture);
             FloatBuffer data = vertices(piece.mesh, job.moves);
             try {
@@ -378,6 +430,7 @@ public final class BakeThread {
             }
         }
         GL33C.glDisable(GL33C.GL_BLEND);
+        GL33C.glDepthMask(true);
         IntBuffer pixels = MemoryUtil.memAllocInt(width * height);
         FloatBuffer depth = job.depth ? MemoryUtil.memAllocFloat(width * height) : null;
         try {

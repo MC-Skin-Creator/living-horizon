@@ -1066,9 +1066,14 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   kept, the views are drawn by a context of the mod's on a hidden SDL window, sharing the game's
   textures, on the thread "Living Horizon picture drawing", with a shader doing what the entity
   shader does for a picture (texture, vertex colour, the two lights, the cut-out). The game's frame
-  pays for the first view only (26.3, llvmpipe: an octahedral sheet 0.8 ms instead of 37.8). Only
-  figures whose every piece is a plain entity, armour or item render type with a texture go there
-  (`BakeThread.plain`); a glint or glowing eyes keep the game's own path. The colours and depth
+  pays for the first view only (26.3, llvmpipe: an octahedral sheet 0.8 ms instead of 37.8). Each
+  render type is drawn through an adapter (`BakeThread.adapter`, from its pipeline's name): solid or
+  translucent for entity, armour, item and other mods' types; glowing eyes added at full light; a
+  glint, a charged creeper's swirl or a beam added as a still frame (the game scrolls them); emissive
+  textures blended at full light; shadows, outlines, leashes skipped. A piece without texture
+  coordinates, not in quads, or whose texture is not found keeps the figure on the game's path, said
+  once per type in the log. The `threadadapters` scenario bakes a spider, an enderman, a charged
+  creeper and an enchanted zombie both ways. The colours and depth
   come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
   thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if

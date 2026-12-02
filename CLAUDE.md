@@ -605,9 +605,10 @@ come back, add it here in the same pull request: this file is what the next sess
   pixels: tiles two or three times larger took four or nine times the memory for a figure a dozen
   pixels tall. `impostoredges` and `longmobs` show both.
 - **Simplified images wrong on 26.3 but right with *Picture Thread* off** (*Debug Options*): the
-  views after the first are drawn by `BakeThread`'s own shader, which knows a plain entity render
-  type only. A render type it draws wrong is left out by name (`BakeThread.plain`), so the game's
-  path draws it. The log says if the thread could not start ("drawn on the game's thread").
+  views after the first are drawn by `BakeThread`'s own shader, through an adapter per render type
+  (`BakeThread.adapter`, by its pipeline's name). A type drawn wrong needs an adapter of its own, or
+  `Adapter.SKIPPED`. The log says if the thread could not start, or which type kept a figure on the
+  game's thread ("drawn on the game's thread").
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
