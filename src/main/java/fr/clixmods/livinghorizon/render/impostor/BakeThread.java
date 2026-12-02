@@ -82,11 +82,15 @@ public final class BakeThread {
         List<Piece> pieces = new ArrayList<>(meshes.size());
         for (BakeReplay.Mesh mesh : meshes) {
             if (mesh.count == 0) continue;
-            if (!plain(mesh.type) || !mesh.uv || mesh.count % 4 != 0) return false;
-            int texture = texture(mesh.type);
-            if (texture == 0) return false;
-            pieces.add(new Piece(mesh, texture, mesh.type.hasBlending()));
+            String why = !plain(mesh.type) ? "its render type" : !mesh.uv ? "no texture coordinates"
+                    : mesh.count % 4 != 0 ? "not quads" : texture(mesh.type) == 0 ? "its texture not found" : null;
+            if (why != null) {
+                leftOut(mesh.type, why);
+                return false;
+            }
+            pieces.add(new Piece(mesh, texture(mesh.type), mesh.type.hasBlending()));
         }
+        taken++;
         // Opaque pieces first, as the game draws its solid features before the translucent ones.
         pieces.sort((a, b) -> Boolean.compare(a.blend, b.blend));
         // What the game drew with the textures is there for the other context to read.
@@ -95,6 +99,22 @@ public final class BakeThread {
         Vector3f light1 = new Vector3f(even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
         JOBS.add(new Job(pieces, moves, width, height, render, columns, depth, light0, light1, readBack));
         return true;
+    }
+
+    /^* Figures the thread took, and render types that kept a figure on the game's thread, said once each. ^/
+    private static int taken;
+    private static final java.util.Set<String> LEFT_OUT = new java.util.HashSet<>();
+
+    /^* How many figures the thread has taken: for the game tests. ^/
+    public static int taken() {
+        return taken;
+    }
+
+    private static void leftOut(RenderType type, String why) {
+        String name = type.pipeline().getLocation() + " (" + type + ")";
+        if (LEFT_OUT.add(name)) {
+            LivingHorizonClient.LOGGER.info("Simplified images with {} are drawn on the game's thread: {}", name, why);
+        }
     }
 
     /^* A plain entity render type: what the thread's shader draws as the game does. ^/
@@ -416,6 +436,10 @@ public final class BakeThread {
     }
     *///?} else {
     public static void drain() {
+    }
+
+    public static int taken() {
+        return 0;
     }
 
     public static int waiting() {
