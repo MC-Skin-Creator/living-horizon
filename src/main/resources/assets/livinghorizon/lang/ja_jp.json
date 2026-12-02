@@ -401,6 +401,8 @@
   "livinghorizon.options.debugAllPictured.tooltip": "どれほど近くても大きくても、すべてのMobを簡略化画像で描きます。周りのゲームのMobや望遠鏡越しも含みます：画像を近くで確かめるためです。",
   "livinghorizon.options.debugBakeThread": "画像スレッド",
   "livinghorizon.options.debugBakeThread.tooltip": "簡略化画像の各視点を、ゲームのフレームとは別のスレッドで描画します（Minecraft 26.3、OpenGL）。オフにすると比較用に、すべての視点をゲームのフレーム内で描画します。",
+  "livinghorizon.options.debugMobLayer": "画像レイヤー",
+  "livinghorizon.options.debugMobLayer.tooltip": "実験的：遠くのMobの簡略化画像を別スレッドでレイヤーに描き、画面に一度に貼り付けます（Minecraft 26.3、OpenGL）。1フレーム遅れ、シェーダーパックの照明は受けません。",
   "livinghorizon.options.debugBoxes": "Mobの枠",
   "livinghorizon.options.debugBoxes.tooltip": "遠くのMobとプレイヤーそれぞれに、地形越しに見える枠と点を、どうなったかを示す色で表示します：緑は描画されたコピー、シアンはModが描画した本物のMob、青はプレイヤー、黄は小さすぎる、オレンジはブロックの裏、赤は視界の外、紫は構築中、灰色は上限超過。 ピンク：シード値から推測されたMob。",
   "livinghorizon.options.debugLabels": "Mobのラベル",

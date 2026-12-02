@@ -401,6 +401,8 @@
   "livinghorizon.options.debugAllPictured.tooltip": "Każde stworzenie jest rysowane jako uproszczony obraz, niezależnie od odległości i rozmiaru, także te z gry wokół ciebie i przez lunetę: aby oglądać obrazy z bliska.",
   "livinghorizon.options.debugBakeThread": "Wątek obrazów",
   "livinghorizon.options.debugBakeThread.tooltip": "Rysuje widoki uproszczonych obrazów w osobnym wątku, poza klatką gry (Minecraft 26.3, OpenGL). Wyłączone, do porównania: każdy widok jest rysowany w klatce gry.",
+  "livinghorizon.options.debugMobLayer": "Warstwa obrazów",
+  "livinghorizon.options.debugMobLayer.tooltip": "Eksperymentalne: rysuje uproszczone obrazy odległych stworzeń w osobnym wątku, na warstwie wklejanej do obrazu za jednym razem (Minecraft 26.3, OpenGL). Opóźnienie o jedną klatkę, bez oświetlenia z paczek shaderów.",
   "livinghorizon.options.debugBoxes": "Ramki stworzeń",
   "livinghorizon.options.debugBoxes.tooltip": "Ramka i punkt wokół każdego odległego stworzenia i gracza, widoczne przez teren, w kolorze tego, co się z nim stało: zielony narysowana kopia, błękitny prawdziwe stworzenie rysowane przez mod, niebieski gracz, żółty za małe, pomarańczowy za blokami, czerwony poza widokiem, fioletowy w budowie, szary ponad maksimum. Różowe: stworzenie zgadnięte z ziarna.",
   "livinghorizon.options.debugLabels": "Etykiety stworzeń",

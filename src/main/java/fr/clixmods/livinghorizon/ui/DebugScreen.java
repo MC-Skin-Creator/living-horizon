@@ -35,6 +35,7 @@ public final class DebugScreen extends SideOptionsScreen {
         list.addSmall(bool("debugHud", c.debugHud, v -> c.debugHud = v),
                 bool("debugAllPictured", c.debugAllPictured, v -> c.debugAllPictured = v));
         list.addSmall(bool("debugBakeThread", c.debugBakeThread, v -> c.debugBakeThread = v), null);
+        list.addSmall(bool("debugMobLayer", c.debugMobLayer, v -> c.debugMobLayer = v), null);
         list.addBig(choice("debugDepthView", List.of("0", "1", "2", "3", "4"), String.valueOf(c.debugDepthView),
                 v -> c.debugDepthView = Integer.parseInt(v)));
         list.addSmall(

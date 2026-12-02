@@ -50,6 +50,8 @@ abstract class FeatureRenderDispatcherMixin {
     //? if >=26.3 {
     /^@Inject(method = "executeSolid", at = @At("TAIL"))
     private void livinghorizon$voxyDepthOut(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
+        // Experimental: the picture layer, while the far terrain's depth is still merged.
+        fr.clixmods.livinghorizon.compat.MobLayerPaste.paste();
         FarDepth.after(this);
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.end();
         if (fog != null) pass.setUniform("Fog", fog);

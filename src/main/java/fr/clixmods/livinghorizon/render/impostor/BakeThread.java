@@ -92,7 +92,8 @@ public final class BakeThread {
                        boolean depth, Vector3f light0, Vector3f light1, BakeBackend.ReadBack readBack) {
     }
 
-    private static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
+    /^* Figures to draw ({@link Job}), and other work for the thread's context ({@link #post}). ^/
+    private static final LinkedBlockingQueue<Object> JOBS = new LinkedBlockingQueue<>();
     private static final ConcurrentLinkedQueue<Runnable> DONE = new ConcurrentLinkedQueue<>();
     private static volatile boolean broken;
     private static boolean started;
@@ -155,6 +156,16 @@ public final class BakeThread {
      * Whether an SDL window is the thread's own hidden one: the game takes every window's events as
      * its own window's ({@code WindowEventMixin}), and this one's size (1×1) made the game 1×1.
      ^/
+    /^*
+     * Runs {@code task} on the thread, its context current: false when the thread is off or could
+     * not start. Started from the game's thread, which holds the context the thread's shares.
+     ^/
+    static boolean post(Runnable task) {
+        if (broken || !start()) return false;
+        JOBS.add(task);
+        return true;
+    }
+
     public static boolean ownsWindow(long handle) {
         return handle != 0 && handle == window;
     }
@@ -179,7 +190,7 @@ public final class BakeThread {
     private static Method location;
 
     /^* The OpenGL name of a render type's first texture, 0 for none known. ^/
-    private static int texture(RenderType type) {
+    static int texture(RenderType type) {
         Integer known = TEXTURES.get(type);
         if (known != null) return known;
         int id = 0;
@@ -262,22 +273,30 @@ public final class BakeThread {
             return;
         }
         while (true) {
-            Job job;
+            Object next;
             try {
-                job = JOBS.take();
+                next = JOBS.take();
             } catch (InterruptedException e) {
                 return;
             }
+            if (next instanceof Runnable task) {
+                try {
+                    task.run();
+                } catch (Throwable e) {
+                    LivingHorizonClient.LOGGER.warn("Work on the picture thread failed", e);
+                }
+                continue;
+            }
+            Job job = (Job) next;
             try {
                 draw(job);
             } catch (Throwable e) {
                 off("drawing failed", e);
                 // The figure is asked for again, and drawn on the game's thread.
                 DONE.add(() -> job.readBack.done(null, null, null));
-                Job left;
+                Object left;
                 while ((left = JOBS.poll()) != null) {
-                    Job dropped = left;
-                    DONE.add(() -> dropped.readBack.done(null, null, null));
+                    if (left instanceof Job dropped) DONE.add(() -> dropped.readBack.done(null, null, null));
                 }
                 return;
             }
@@ -355,7 +374,7 @@ public final class BakeThread {
         framebuffer = GL33C.glGenFramebuffers();
     }
 
-    private static int shader(int kind, String source) {
+    static int shader(int kind, String source) {
         int shader = GL33C.glCreateShader(kind);
         GL33C.glShaderSource(shader, source);
         GL33C.glCompileShader(shader);

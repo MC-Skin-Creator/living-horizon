@@ -659,6 +659,11 @@ public final class FarConfig {
      * not on the game's: off, to compare, every view is drawn in the game's frame.
      */
     public boolean debugBakeThread = true;
+    /**
+     * Experimental: the simplified images of distant figures drawn on the picture thread into a layer
+     * of their own and pasted into the game's image in one go (26.3, OpenGL), instead of drawn by the game.
+     */
+    public boolean debugMobLayer = false;
     /** 0: off; 1: the game's depth; 2: with the far terrain merged in; 3: after the entities; 4: the whole world drawn. */
     public int debugDepthView = 0;
 

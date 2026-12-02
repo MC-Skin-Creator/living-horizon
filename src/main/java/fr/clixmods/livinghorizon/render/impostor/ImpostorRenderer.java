@@ -152,6 +152,23 @@ public final class ImpostorRenderer {
     }
 
     private static void submitImpostors(PoseStack pose, Sink collector) {
+        // Experimental: drawn on the picture thread into a layer of their own, pasted into the image.
+        if (MobLayer.active()) {
+            MobLayer.begin();
+            for (int i = 0; i < count; i++) {
+                Billboard board = FRAME.get(i);
+                double across = Math.sqrt(board.x * board.x + board.z * board.z);
+                if (across < 1e-3) continue;
+                board.rightX = (float) (-board.z / across);
+                board.rightZ = (float) (board.x / across);
+                up(board, board.up);
+                corners(board, CORNERS, UV);
+                MobLayer.quad(board.sheet.page(), board.x, board.y, board.z, CORNERS, UV, board.light);
+                PolygonStats.impostor();
+            }
+            MobLayer.end();
+            return;
+        }
         int first = batches;
         PoseStack.Pose outlinePose = null;
         for (int i = 0; i < count; i++) {
@@ -228,8 +245,26 @@ public final class ImpostorRenderer {
     /** The corners of the quad being written, x, y, z each: one quad at a time, on the render thread. */
     private static final float[] CORNERS = new float[12];
 
+    /** The texture corners of the quad being written: left, right, top and bottom, as {@link #corners} writes them. */
+    private static final float[] UV = new float[4];
+
     /** The quad of one billboard, at {@code at}, the camera's pose: the billboard is placed from it. */
     private static void quad(PoseStack.Pose at, VertexConsumer out, Billboard board) {
+        corners(board, CORNERS, UV);
+        float[] corners = CORNERS;
+        float u0 = UV[0], u1 = UV[1], vTop = UV[2], vBottom = UV[3];
+        float ox = (float) board.x, oy = (float) board.y, oz = (float) board.z;
+        vertex(at, out, board.light, ox + corners[0], oy + corners[1], oz + corners[2], u0, vBottom);
+        vertex(at, out, board.light, ox + corners[3], oy + corners[4], oz + corners[5], u1, vBottom);
+        vertex(at, out, board.light, ox + corners[6], oy + corners[7], oz + corners[8], u1, vTop);
+        vertex(at, out, board.light, ox + corners[9], oy + corners[10], oz + corners[11], u0, vTop);
+    }
+
+    /**
+     * The corners of a billboard's quad from its origin, x, y, z each, bottom left, bottom right,
+     * top right, top left, and its texture's left, right, top and bottom.
+     */
+    private static void corners(Billboard board, float[] corners, float[] uv) {
         float rightX = board.rightX, rightZ = board.rightZ;
         float[] up = board.up;
         float half = (float) board.size * (0.5f - INSET);
@@ -251,7 +286,6 @@ public final class ImpostorRenderer {
         float lx = -rightX * half, lz = -rightZ * half, rx = rightX * half, rz = rightZ * half;
         float bx = up[0] * bottom, by = up[1] * bottom, bz = up[2] * bottom;
         float tx = up[0] * top, ty = up[1] * top, tz = up[2] * top;
-        float[] corners = CORNERS;
         corners[0] = lx + bx;
         corners[1] = by;
         corners[2] = lz + bz;
@@ -269,11 +303,10 @@ public final class ImpostorRenderer {
         float middle = board.facing ? (top + bottom) / 2 : top / 2;
         ImpostorLean.lean(board.x, board.y, board.z, board.x + up[0] * middle, board.y + up[1] * middle,
                 board.z + up[2] * middle, corners);
-        float ox = (float) board.x, oy = (float) board.y, oz = (float) board.z;
-        vertex(at, out, board.light, ox + corners[0], oy + corners[1], oz + corners[2], u0, vBottom);
-        vertex(at, out, board.light, ox + corners[3], oy + corners[4], oz + corners[5], u1, vBottom);
-        vertex(at, out, board.light, ox + corners[6], oy + corners[7], oz + corners[8], u1, vTop);
-        vertex(at, out, board.light, ox + corners[9], oy + corners[10], oz + corners[11], u0, vTop);
+        uv[0] = u0;
+        uv[1] = u1;
+        uv[2] = vTop;
+        uv[3] = vBottom;
     }
 
     /** Whether a sheet is drawn by the octahedral shader: an octahedral one, without a shader pack. */

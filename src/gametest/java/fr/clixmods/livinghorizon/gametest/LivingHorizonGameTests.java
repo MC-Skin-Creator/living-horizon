@@ -43,6 +43,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.MobLayerScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MannequinsScenario;
@@ -123,6 +124,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctahedralScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
+            new MobLayerScenario(),
             new OctaOptionsScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),

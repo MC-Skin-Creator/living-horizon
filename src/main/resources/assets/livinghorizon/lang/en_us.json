@@ -401,6 +401,8 @@
   "livinghorizon.options.debugAllPictured.tooltip": "Every mob is drawn as its simplified image, however close or large, the game's own nearby ones and through a spyglass included: to look at the images up close.",
   "livinghorizon.options.debugBakeThread": "Picture Thread",
   "livinghorizon.options.debugBakeThread.tooltip": "Draws the views of simplified images on a thread of their own, off the game's frame (Minecraft 26.3, OpenGL). Off, to compare: every view is drawn in the game's frame.",
+  "livinghorizon.options.debugMobLayer": "Picture Layer",
+  "livinghorizon.options.debugMobLayer.tooltip": "Experimental: draws the simplified images of distant mobs on a thread of their own, into a layer pasted into the image in one go (Minecraft 26.3, OpenGL). One frame behind, and not lit by shader packs.",
   "livinghorizon.options.debugBoxes": "Boxes on Mobs",
   "livinghorizon.options.debugBoxes.tooltip": "A box and a dot around every distant mob and player, seen through terrain, in the colour of what became of it: green copy drawn, cyan real mob drawn by the mod, blue player, yellow too small, orange behind blocks, red outside the view, purple being built, grey past the maximum. Pink: a guessed mob, worked out from the seed.",
   "livinghorizon.options.debugLabels": "Labels on Mobs",
