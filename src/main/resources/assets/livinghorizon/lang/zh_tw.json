@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "知更鳥",
   "livinghorizon.impostors.bird.tit": "山雀",
   "livinghorizon.impostors.bird.duck": "鴨子",
+  "livinghorizon.impostors.structure": "飛艇",
   "livinghorizon.impostors.origins": "共享：%s - 新建：%s - 未儲存：%s",
   "livinghorizon.impostors.origin.disk": "共享（磁碟）",
   "livinghorizon.impostors.origin.saved": "新建，已儲存",

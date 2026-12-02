@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "コマドリ",
   "livinghorizon.impostors.bird.tit": "シジュウカラ",
   "livinghorizon.impostors.bird.duck": "カモ",
+  "livinghorizon.impostors.structure": "飛行船",
   "livinghorizon.impostors.origins": "共有：%s - 新規：%s - 未保存：%s",
   "livinghorizon.impostors.origin.disk": "共有（ディスク）",
   "livinghorizon.impostors.origin.saved": "新規・保存済み",

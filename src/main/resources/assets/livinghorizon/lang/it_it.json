@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Pettirosso",
   "livinghorizon.impostors.bird.tit": "Cincia",
   "livinghorizon.impostors.bird.duck": "Anatra",
+  "livinghorizon.impostors.structure": "Dirigibile",
   "livinghorizon.impostors.origins": "Condivise: %s - nuove: %s - non salvate: %s",
   "livinghorizon.impostors.origin.disk": "Condivisa (disco)",
   "livinghorizon.impostors.origin.saved": "Nuova, salvata",

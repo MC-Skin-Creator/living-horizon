@@ -4,6 +4,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.phys.Vec3;
 //? if >=1.21 && <1.21.2 {
 /*import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorFigure;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -26,6 +33,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
@@ -33,10 +41,14 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 *///?}
 
@@ -49,6 +61,9 @@ import java.util.concurrent.CompletableFuture;
  * <p>Sable is only made for 1.21.1: on every other version there is nothing to draw.
  */
 public final class StructureRenderer {
+    /** The type of a build's picture sheets: one per look of a build and height it is seen from. */
+    public static final String KEY = "livinghorizon:structure";
+
     private StructureRenderer() {
     }
 
@@ -133,11 +148,16 @@ public final class StructureRenderer {
                 // A build of nothing drawable is baked again only once copied again.
                 if (mesh.layers.isEmpty()) mesh.layers = List.of(new Layer(null, new int[0], 0));
             }
-            if (mesh.vertices == 0 || mesh.vertices > budget) continue;
+            if (mesh.vertices == 0) continue;
+            double pull = distance > reach ? reach / distance : 1.0;
+            if (picture(structure, blocks, mesh, dx, dy, dz, distance, radius, pull, config, minecraft)) {
+                GhostRenderer.noteDistance(distance + radius, dx, dy, dz, radius);
+                continue;
+            }
+            if (mesh.vertices > budget) continue;
             budget -= mesh.vertices;
             // Its whole box: the far terrain's depth covers it, wherever its blocks reach.
             GhostRenderer.noteDistance(distance + radius, dx, dy, dz, radius);
-            double pull = distance > reach ? reach / distance : 1.0;
             Vector3d position = structure.position();
             Vector3d scale = structure.scale();
             Vector3d corner = structure.corner();
@@ -157,6 +177,110 @@ public final class StructureRenderer {
     /^* Drops the meshes of builds not drawn for a while, or copied again since. ^/
     private static void evict() {
         MESHES.values().removeIf(mesh -> mesh.baking == null && frame - mesh.drawn > KEEP_FRAMES);
+        if (VIEWS.size() > 256) VIEWS.clear();
+    }
+
+    // --- Pictures ------------------------------------------------------------------------
+
+    /^* The picture each build showed last frame, by its id: it keeps it until clearly turned to the next. ^/
+    private static final Map<UUID, Integer> VIEWS = new HashMap<>();
+    /^* The looks whose pictures were asked for, every height at once. ^/
+    private static final Set<Long> ASKED = new HashSet<>();
+    /^* The light a picture is drawn in: full daylight, as its blocks are baked. ^/
+    private static final int LIGHT = 15 << 20;
+
+    /^*
+     * Draws a build as a picture of itself when it is past the impostor distance or smaller on
+     * screen than the impostor size, as *Simplified Entities* draws a boat, and no larger on
+     * screen than its picture holds pixels (half as many again at most), and its pictures are
+     * baked; they are asked for otherwise, every height at once, and the blocks are drawn
+     * meanwhile. Its own turn round the vertical is the picture's; the rest of its pose (a ship
+     * leaning on the ground) is baked into the picture, with its blocks.
+     ^/
+    private static boolean picture(FarStructures.Remembered structure, StructureBlocks blocks, Mesh mesh, double dx, double dy,
+                                   double dz, double distance, double radius, double pull, FarConfig config, Minecraft minecraft) {
+        if (!config.impostorEntities || !ImpostorAtlas.usable()) {
+            VIEWS.remove(structure.id());
+            return false;
+        }
+        double apparent = 2 * radius / distance * DepthFar.pixelsPerRadian(minecraft);
+        Integer previous = VIEWS.get(structure.id());
+        // A tile is 64 pixels whatever the build's size: no picture stretched past one and a half
+        // times that, which a large ship near the impostor distance would be, blurred.
+        double sharp = ImpostorViews.TILE * (previous != null ? 1.65 : 1.5);
+        if (apparent > sharp
+                || !ImpostorThreshold.pictured(distance, apparent, previous != null, config.impostorDistance, config.impostorPixels)) {
+            VIEWS.remove(structure.id());
+            return false;
+        }
+        // Its yaw, from the way its plot's south faces; the rest of its turn leans it.
+        Quaterniond orientation = structure.orientation();
+        Vector3d facing = orientation.transform(new Vector3d(0, 0, 1));
+        float yaw = (float) Math.toDegrees(Math.atan2(-facing.x, facing.z));
+        Quaternionf lean = new Quaternionf(new Quaterniond().rotationY(Math.toRadians(yaw)).mul(orientation));
+        Vector3d scale = structure.scale();
+        long look = look(blocks.hash(), lean, scale);
+        int height = ImpostorViews.height(Math.toDegrees(Math.atan2(-dy, Math.sqrt(dx * dx + dz * dz))));
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(new ImpostorKey(KEY, look | height));
+        if (sheet == null) {
+            if (ASKED.add(look)) {
+                double size = 2.1 * radius;
+                for (int each = 0; each < ImpostorViews.HEIGHTS.length; each++) {
+                    ImpostorAtlas.request(new ImpostorKey(KEY, look | each),
+                            new Figure(mesh, lean, scale, blocks.sizeX(), blocks.sizeY(), blocks.sizeZ(), size, each));
+                }
+            }
+            return false;
+        }
+        int view = ImpostorViews.view(yaw, -dx, -dz, previous == null ? -1 : previous);
+        VIEWS.put(structure.id(), view);
+        ImpostorRenderer.add(dx * pull, dy * pull, dz * pull, sheet.worldSize() * pull, sheet, view, LIGHT, 0, true);
+        return true;
+    }
+
+    /^* A look: the blocks, the lean and the scale, the low bits left for the height it is seen from. ^/
+    private static long look(long blocks, Quaternionf lean, Vector3d scale) {
+        long h = blocks;
+        // The lean to a hundredth: the same resting ship, the same pictures.
+        for (float value : new float[]{lean.x, lean.y, lean.z, lean.w, (float) scale.x, (float) scale.y, (float) scale.z}) {
+            h = (h ^ Math.round(value * 100)) * 0x100000001b3L;
+        }
+        return h & ~7L;
+    }
+
+    /^*
+     * A build's picture, seen from one of {@link ImpostorViews#HEIGHTS}: its blocks round the
+     * middle of its box, leant as it rests, turned to the yaw asked for.
+     ^/
+    private record Figure(Mesh mesh, Quaternionf lean, Vector3d scale, int sizeX, int sizeY, int sizeZ, double size,
+                          int height) implements ImpostorFigure {
+        @Override
+        public double worldSize() {
+            return size;
+        }
+
+        @Override
+        public float feet() {
+            return 0.5f;
+        }
+
+        @Override
+        public float elevation() {
+            return ImpostorViews.HEIGHTS[height];
+        }
+
+        @Override
+        public void draw(PoseStack pose, Sink sink, float yaw) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+            pose.mulPose(lean);
+            pose.scale((float) scale.x, (float) scale.y, (float) scale.z);
+            pose.translate(-sizeX / 2f, -sizeY / 2f, -sizeZ / 2f);
+            for (Layer layer : mesh.layers) {
+                if (layer.vertices() > 0) sink.draw(pose, layer.type(), layer);
+            }
+            pose.popPose();
+        }
     }
 
     /^*

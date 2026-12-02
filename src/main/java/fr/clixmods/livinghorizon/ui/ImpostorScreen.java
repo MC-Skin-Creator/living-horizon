@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.ui;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.ambient.BirdFigure;
+import fr.clixmods.livinghorizon.render.StructureRenderer;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
@@ -160,6 +161,8 @@ public final class ImpostorScreen extends Screen {
      */
     public static Tab tabOf(ImpostorKey key) {
         if (ImpostorAtlas.player(key)) return Tab.PLAYERS;
+        // A moving build of Sable's, as its setting is, under the entities.
+        if (key.type().equals(StructureRenderer.KEY)) return Tab.ENTITIES;
         return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(key.type()))
                 .filter(type -> !MobKinds.creature(type)).map(type -> Tab.ENTITIES).orElse(Tab.MOBS);
     }
@@ -572,6 +575,7 @@ public final class ImpostorScreen extends Screen {
         if (type.startsWith(BirdFigure.KEY)) {
             return Component.translatable(KEY + "bird." + type.substring(BirdFigure.KEY.length()));
         }
+        if (type.equals(StructureRenderer.KEY)) return Component.translatable(KEY + "structure");
         return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(type)).map(EntityType::getDescription)
                 .orElse(Component.literal(type));
     }

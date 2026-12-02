@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Rouge-gorge",
   "livinghorizon.impostors.bird.tit": "Mésange",
   "livinghorizon.impostors.bird.duck": "Canard",
+  "livinghorizon.impostors.structure": "Dirigeable",
   "livinghorizon.impostors.origins": "Partagées : %s - nouvelles : %s - non sauvegardées : %s",
   "livinghorizon.impostors.origin.disk": "Partagée (disque)",
   "livinghorizon.impostors.origin.saved": "Nouvelle, sauvegardée",

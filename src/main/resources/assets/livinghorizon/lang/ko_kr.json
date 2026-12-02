@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "울새",
   "livinghorizon.impostors.bird.tit": "박새",
   "livinghorizon.impostors.bird.duck": "오리",
+  "livinghorizon.impostors.structure": "비행선",
   "livinghorizon.impostors.origins": "공유: %s - 새로 만듦: %s - 저장 안 됨: %s",
   "livinghorizon.impostors.origin.disk": "공유 (디스크)",
   "livinghorizon.impostors.origin.saved": "새로 만듦, 저장됨",

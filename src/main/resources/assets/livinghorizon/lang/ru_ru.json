@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Малиновка",
   "livinghorizon.impostors.bird.tit": "Синица",
   "livinghorizon.impostors.bird.duck": "Утка",
+  "livinghorizon.impostors.structure": "Дирижабль",
   "livinghorizon.impostors.origins": "Общие: %s - новые: %s - не сохранены: %s",
   "livinghorizon.impostors.origin.disk": "Общая (с диска)",
   "livinghorizon.impostors.origin.saved": "Новая, сохранена",

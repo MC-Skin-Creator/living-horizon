@@ -918,6 +918,16 @@ without Sable.
   block of that block in, inside the far terrain's depth bracket. The nearest builds are drawn
   first, up to 600,000 vertices a frame; past the far plane a build is drawn closer and smaller
   in proportion, as birds are. *Entity Render Distance* limits them.
+- **Pictures** (*Simplified Entities*): past *Simplification Distance*, or smaller than
+  *Simplification Size*, a copy is drawn as a picture of itself, as a boat is, but never larger on
+  screen than one and a half times its tile (96 pixels, 105 to turn back): a tile is 64 pixels
+  whatever the build's size, and a 24-block ship at the 128 blocks of the default distance would
+  be stretched to twice that, blurred. Its blocks are baked as a figure of the mod's
+  (`StructureRenderer.Figure`, an `ImpostorFigure`): round the middle of its box, leant as it
+  rests, one sheet per height of `ImpostorViews.HEIGHTS`, all four asked for together, keyed
+  by its blocks, lean and scale (`StructureRenderer.KEY`, kept on disk like a mob's). Its own
+  turn round the vertical picks the view. A picture stands 1 to 2 pixels above the blocks it
+  replaces (a texel of a tile is 0.4 block on a 24-block ship).
 - **Not yet**: a server with the mod does not share them, so another player's airship stays
   where this client last saw it while its pilot flies on; Create's own contraptions (trains,
   elevators, windmills) are entities, whose blocks Create draws through Flywheel only for
@@ -1353,6 +1363,8 @@ that a mob met in an earlier game is read back rather than baked.
   - they are kept on disk like a mob's (`ImpostorAtlas.request` with a figure, `Loaded.figure`):
     baked again each game, the 96 sheets of the eight species made the first seconds of every
     world a burst of baking on the render thread. Named after the species in the impostor screen.
+- **Sable's moving builds** (`render/StructureRenderer`, see [Moving builds](#moving-builds)) are
+  figures of the mod's too, under the *Entities* tab of *Picture Preview*, named *Airship*.
 - **Phantoms, ghasts and other mods' birds** (happy ghasts included, `MobFlight.pictured`) are
   mostly seen from below: like a bird, one sheet per height they are seen from (well below,
   below, level, above: `ImpostorViews.HEIGHTS`, part of the key through `ImpostorKey.seenFrom`), baked

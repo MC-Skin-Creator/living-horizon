@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Petirrojo",
   "livinghorizon.impostors.bird.tit": "Herrerillo",
   "livinghorizon.impostors.bird.duck": "Pato",
+  "livinghorizon.impostors.structure": "Dirigible",
   "livinghorizon.impostors.origins": "Compartidas: %s - nuevas: %s - sin guardar: %s",
   "livinghorizon.impostors.origin.disk": "Compartida (disco)",
   "livinghorizon.impostors.origin.saved": "Nueva, guardada",

@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Robin",
   "livinghorizon.impostors.bird.tit": "Tit",
   "livinghorizon.impostors.bird.duck": "Duck",
+  "livinghorizon.impostors.structure": "Airship",
   "livinghorizon.impostors.origins": "Shared: %s - new: %s - not saved: %s",
   "livinghorizon.impostors.origin.disk": "Shared (disk)",
   "livinghorizon.impostors.origin.saved": "New, saved",

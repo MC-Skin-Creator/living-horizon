@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Rudzik",
   "livinghorizon.impostors.bird.tit": "Sikora",
   "livinghorizon.impostors.bird.duck": "Kaczka",
+  "livinghorizon.impostors.structure": "Sterowiec",
   "livinghorizon.impostors.origins": "Wspólne: %s - nowe: %s - niezapisane: %s",
   "livinghorizon.impostors.origin.disk": "Wspólny (z dysku)",
   "livinghorizon.impostors.origin.saved": "Nowy, zapisany",

@@ -530,6 +530,7 @@
   "livinghorizon.impostors.bird.robin": "Rotkehlchen",
   "livinghorizon.impostors.bird.tit": "Meise",
   "livinghorizon.impostors.bird.duck": "Ente",
+  "livinghorizon.impostors.structure": "Luftschiff",
   "livinghorizon.impostors.origins": "Geteilt: %s - neu: %s - nicht gespeichert: %s",
   "livinghorizon.impostors.origin.disk": "Geteilt (Festplatte)",
   "livinghorizon.impostors.origin.saved": "Neu, gespeichert",
