@@ -141,6 +141,10 @@ public final class MobMemory {
         volatile @Nullable Boolean underground;
 
         transient @Nullable Entity puppet;
+        /** Its culling box, kept with it for the frame's extraction ({@code CullBox.of}). */
+        public final transient fr.clixmods.livinghorizon.render.CullBox.Kept cull = new fr.clixmods.livinghorizon.render.CullBox.Kept();
+        /** Whether it is a mob as the list files it: 0 not known yet, 1 a mob, 2 another entity. */
+        private transient byte creature;
         /** The animation it plays, chosen from the blocks around where it is remembered; null until read. */
         transient volatile MobPaths.@Nullable Choice choice;
         transient volatile boolean planning;
@@ -196,6 +200,11 @@ public final class MobMemory {
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
+        /** {@code MobKinds.creature} of its copy, worked out once: asked of thousands of copies every frame. */
+        public boolean creature(Entity copy) {
+            if (creature == 0) creature = MobKinds.creature(copy.getType()) ? (byte) 1 : (byte) 2;
+            return creature == 1;
+        }
         public boolean waiting() { return !gone && puppet == null && !failed; }
         /** Resting untouched, its legs not caught up since ({@code MobMemory.catchUp}): still, whatever they say. */
         public boolean resting() { return settled || owed > 0; }

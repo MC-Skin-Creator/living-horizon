@@ -21,15 +21,27 @@ public final class CullBox {
      * unknown and it is never left out for its place or size. The hitbox when its renderer fails.
      */
     public static @Nullable AABB of(Entity entity, float partialTick) {
+        return of(entity, partialTick, null);
+    }
+
+    /**
+     * The same, kept in {@code holder} when one is given (a remembered mob's own), rather than in a
+     * table of entities: one memory read fewer for each of thousands of copies a frame.
+     */
+    public static @Nullable AABB of(Entity entity, float partialTick, @Nullable Kept holder) {
         if (!fr.clixmods.livinghorizon.FarConfig.get().optCullBoxCache) return asked(entity, partialTick);
-        Kept kept = KEPT.get(entity);
+        Kept kept = holder != null ? (holder.known ? holder : null) : KEPT.get(entity);
         double x = entity.getX(), y = entity.getY(), z = entity.getZ();
         // Asked again now and then, each at a moment of its own: a box changes as the mob grows or
         // changes its gear, rarely. Asked every frame, for thousands of copies, it was most of the
         // extraction (the head item read for each, on 26.3).
         if (kept == null || frame - kept.asked > AGAIN + (System.identityHashCode(entity) & SPREAD)) {
             AABB box = asked(entity, partialTick);
-            if (kept == null) KEPT.put(entity, kept = new Kept());
+            if (kept == null) {
+                if (holder != null) kept = holder;
+                else KEPT.put(entity, kept = new Kept());
+            }
+            kept.known = true;
             kept.asked = frame;
             kept.none = box == null;
             if (box != null) {
@@ -51,9 +63,14 @@ public final class CullBox {
     private static final int FORGET = 600;
 
     /** An entity's culling box as offsets from its position, and the frames it was asked and used in. */
-    private static final class Kept {
+    public static final class Kept {
         long asked, used;
-        boolean none;
+        boolean known, none;
+
+        /** Whether a box was ever asked for it, and is kept: none at all for an entity the game never culls. */
+        public boolean known() {
+            return known;
+        }
         double minX, minY, minZ, maxX, maxY, maxZ;
     }
 
