@@ -2050,7 +2050,7 @@ public final class MobMemory {
             int cx = (int) Math.floor(selfX) >> 4, cz = (int) Math.floor(selfZ) >> 4, reach = (renderBlocks + 64 >> 4) + 1;
             for (int x = cx - reach; x <= cx + reach; x++) {
                 for (int z = cz - reach; z <= cz + reach; z++) {
-                    if (level.getChunkSource().hasChunk(x, z)) held.add(net.minecraft.world.level.ChunkPos.asLong(x, z));
+                    if (level.getChunkSource().hasChunk(x, z)) held.add(chunkKey(x, z));
                 }
             }
         }
@@ -2066,6 +2066,11 @@ public final class MobMemory {
                           it.unimi.dsi.fastutil.longs.LongSet held, Set<String> wanted, Set<String> hidden, boolean named,
                           boolean seedMobs, boolean showMobs, boolean showEntities, int mostMobs, int mostEntities,
                           boolean underground, boolean scoping, double x, double y, double z, int renderBlocks) {
+    }
+
+    /** A chunk's two coordinates as one number, for the set of chunks held. */
+    private static long chunkKey(int x, int z) {
+        return (long) x << 32 | z & 0xFFFFFFFFL;
     }
 
     /** The mobs a choice picked, nearest first where there were more than allowed. */
@@ -2088,7 +2093,7 @@ public final class MobMemory {
             mob.distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // Only a chunk within the render distance can be held: no lookup for those past it.
             if (SeedDraws.foreseen(mob.id) && (!c.seedMobs || mob.distance < c.renderBlocks + 64
-                    && c.held.contains(net.minecraft.world.level.ChunkPos.asLong((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4)))) {
+                    && c.held.contains(chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4)))) {
                 continue;
             }
             (creature ? creatures : others).add(mob);
