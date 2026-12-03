@@ -1834,6 +1834,17 @@ Test players are never written to the file: they are gone at the next start. In 
 host shares, the other players see them too (see
 [The server's file](#the-servers-file)).
 
+### Performance log
+
+A game started with `-Dlh.perfLog=true` (`debug/PerfLog.ON`) writes, every five seconds of play, a
+block of lines starting `[LH-PERF]` into its log: the frame rate and the frame time's 50th, 95th and
+99th percentiles and worst, each `Profile` section's CPU milliseconds per frame (summed over the window
+by `Profile.Stat.drain`, costliest first, with its calls per second and worst call) and its GPU
+milliseconds where measured, what the last frame drew, the garbage collector's collections and time,
+and the debug panel's lines. Once, at the start: the mod's version, Java, the graphics card and every
+setting. It is read on the player's log when a frame rate problem comes from their own play rather
+than the fixed scene `/livinghorizon benchmark` measures. Without the switch nothing is summed or written.
+
 ### Benchmark
 
 `/livinghorizon benchmark [seconds]` (`debug/Benchmark`) measures what the mod costs where the
