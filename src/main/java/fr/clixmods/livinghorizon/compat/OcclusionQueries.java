@@ -636,7 +636,9 @@ public final class OcclusionQueries {
                 layout(std430, binding = 1) buffer Words { uint visible[]; };
                 flat in int box;
                 void main() {
-                    visible[box] = 1u;
+                    // Read first: a box over thousands of pixels wrote its word from each of them, and
+                    // writes to one word queue up on the GPU; once marked, its other pixels only read.
+                    if (visible[box] == 0u) visible[box] = 1u;
                 }
                 """;
         return GlPrograms.program("Occlusion words", vertex, fragment);
