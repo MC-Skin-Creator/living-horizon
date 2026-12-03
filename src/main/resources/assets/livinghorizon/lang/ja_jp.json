@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "遠方の地形（Voxy、Distant HorizonsまたはLodistance）の深度は、描画距離より先に何かを描画するフレームでのみ統合されます。オフ：毎フレーム。",
   "livinghorizon.options.optDepthRegion": "遠方深度の局所化",
   "livinghorizon.options.optDepthRegion.tooltip": "遠方の地形（Voxy、Distant HorizonsまたはLodistance）の深度は、画面全体ではなく、画面上の遠くのMobの周りでのみ統合されます。オフ：画面全体。",
+  "livinghorizon.options.optDirectDepthTest": "直接深度テスト",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "遠くのものが合成されていないとき、隠れたMobをゲーム自身の深度で直接テストし、コピーしません（Distant Horizons やシェーダーパックでは使いません）。オフ：コピーでテストします。",
   "livinghorizon.options.optParallelRead": "並列読み取り",
   "livinghorizon.options.optParallelRead.tooltip": "遠方のワールド（Voxy、Distant Horizons、Lodistance、Far ViewまたはEcstatic）を複数のスレッドで同時に読み取ります。オフ：1スレッド。",
   "livinghorizon.options.optColumnCache": "遠方の地面を記憶",

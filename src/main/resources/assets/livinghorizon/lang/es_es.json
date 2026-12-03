@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "La profundidad del terreno lejano (Voxy, Distant Horizons o Lodistance) solo se fusiona en los fotogramas que dibujan algo más allá de la distancia de renderizado. Desactivado: en cada fotograma.",
   "livinghorizon.options.optDepthRegion": "Prof. lejana local",
   "livinghorizon.options.optDepthRegion.tooltip": "La profundidad del terreno lejano (Voxy, Distant Horizons o Lodistance) solo se fusiona alrededor de los mobs lejanos en pantalla, no en toda la pantalla. Desactivado: en toda la pantalla.",
+  "livinghorizon.options.optDirectDepthTest": "Prueba de prof. directa",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "Las criaturas ocultas se prueban contra la profundidad del propio juego, sin copiarla, cuando no se fusiona nada lejano (no con Distant Horizons ni un paquete de shaders). Desactivado: se prueban en una copia.",
   "livinghorizon.options.optParallelRead": "Lecturas en paralelo",
   "livinghorizon.options.optParallelRead.tooltip": "El mundo lejano (Voxy, Distant Horizons, Lodistance, Far View o Ecstatic) se lee en varios hilos a la vez. Desactivado: un solo hilo.",
   "livinghorizon.options.optColumnCache": "Recordar suelo lejano",

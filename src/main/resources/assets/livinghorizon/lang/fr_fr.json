@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "La profondeur du terrain lointain (Voxy, Distant Horizons ou Lodistance) n'est fusionnée que dans les images qui dessinent quelque chose au-delà de la distance de rendu. Désactivé : à chaque image.",
   "livinghorizon.options.optDepthRegion": "Prof. locale",
   "livinghorizon.options.optDepthRegion.tooltip": "La profondeur du terrain lointain (Voxy, Distant Horizons ou Lodistance) n'est fusionnée qu'autour des mobs lointains à l'écran, pas sur tout l'écran. Désactivé : sur tout l'écran.",
+  "livinghorizon.options.optDirectDepthTest": "Test de prof. direct",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "Les créatures cachées sont testées sur la profondeur du jeu elle-même, sans la copier, quand rien de lointain n'y est fusionné (pas avec Distant Horizons ni un pack de shaders). Désactivé : testées sur une copie.",
   "livinghorizon.options.optParallelRead": "Multi-lecture",
   "livinghorizon.options.optParallelRead.tooltip": "Le monde lointain (Voxy, Distant Horizons, Lodistance, Far View ou Ecstatic) est lu sur plusieurs fils à la fois. Désactivé : un seul fil.",
   "livinghorizon.options.optColumnCache": "Cache du sol",

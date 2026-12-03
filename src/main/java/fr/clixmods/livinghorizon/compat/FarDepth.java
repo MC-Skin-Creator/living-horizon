@@ -348,6 +348,19 @@ public final class FarDepth {
                         && !DhDepth.shaderPackOn();
                 // A pack that keeps Voxy's depth apart reads it past the game's: our far figures go there too.
                 boolean voxy = wanted && config.anyFar() && config.optVoxyShadows && figures > 0 && keepsOwnDepth();
+                // Nothing merged, and only the hidden-mob test wants the depth: tested on the game's own
+                // texture, without a copy of the whole screen (most of the step's time). Not with Distant
+                // Horizons, which reads that texture later in the frame, nor under a shader pack.
+                if (!FRAME.merged && queries && config.debugDepthView == 0 && !dhFade && !voxy && config.optDirectDepthTest
+                        && !Platform.isModLoaded("distanthorizons") && !IrisLink.shaderPackOn()) {
+                    int direct = mainTexture(true);
+                    int w = direct == 0 ? 0 : GlCache.width(direct), h = direct == 0 ? 0 : GlCache.height(direct);
+                    if (w > 0 && h > 0) {
+                        notePicture(w, h);
+                        OcclusionQueries.run(direct, w, h);
+                    }
+                    return;
+                }
                 // The depth view shows the game's depth even when there was nothing to merge.
                 if (!FRAME.merged && (config.debugDepthView != 0 || dhFade || queries || voxy)) FRAME.captured = capture();
                 FRAME.intoVoxy = voxy && (FRAME.merged || FRAME.captured);

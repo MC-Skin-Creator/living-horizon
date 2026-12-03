@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "La profondità del terreno lontano (Voxy, Distant Horizons o Lodistance) viene unita solo nei fotogrammi che disegnano qualcosa oltre la distanza di visibilità. Disattivato: a ogni fotogramma.",
   "livinghorizon.options.optDepthRegion": "Profondità locale",
   "livinghorizon.options.optDepthRegion.tooltip": "La profondità del terreno lontano (Voxy, Distant Horizons o Lodistance) viene unita solo attorno ai mob lontani sullo schermo, non su tutto lo schermo. Disattivato: su tutto lo schermo.",
+  "livinghorizon.options.optDirectDepthTest": "Test prof. diretto",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "Le creature nascoste vengono verificate sulla profondità del gioco stessa, senza copiarla, quando non vi è fuso nulla di lontano (non con Distant Horizons né con un pacchetto di shader). Disattivato: verificate su una copia.",
   "livinghorizon.options.optParallelRead": "Letture parallele",
   "livinghorizon.options.optParallelRead.tooltip": "Il mondo lontano (Voxy, Distant Horizons, Lodistance, Far View o Ecstatic) viene letto su più thread insieme. Disattivato: un solo thread.",
   "livinghorizon.options.optColumnCache": "Ricorda suolo lontano",

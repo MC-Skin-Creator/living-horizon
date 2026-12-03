@@ -870,7 +870,9 @@ come back, add it here in the same pull request: this file is what the next sess
   calls per mob per frame; the log says why. The depth copies that only the debug view reads
   (`saved`, `drawn` when nothing was merged) are made only with *Depth View* on. **Never remove
   either**: the author measured 70 to 100 FPS from the two together; the per-box queries are the
-  fallback for OpenGL older than 4.3 and nothing else.
+  fallback for OpenGL older than 4.3 and nothing else. With nothing merged into the game's depth,
+  no Distant Horizons and no shader pack, the test reads the game's depth texture itself, without
+  the whole-screen copy that was most of *depthBefore* (`optDirectDepthTest`).
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with

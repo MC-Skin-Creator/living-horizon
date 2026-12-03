@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "Die Tiefe des fernen Geländes (Voxy, Distant Horizons oder Lodistance) wird nur in Bildern eingemischt, die etwas jenseits der Sichtweite zeichnen. Aus: in jedem Bild.",
   "livinghorizon.options.optDepthRegion": "Ferntiefe lokal",
   "livinghorizon.options.optDepthRegion.tooltip": "Die Tiefe des fernen Geländes (Voxy, Distant Horizons oder Lodistance) wird nur um die fernen Kreaturen auf dem Bildschirm eingemischt, nicht über den ganzen Bildschirm. Aus: über den ganzen Bildschirm.",
+  "livinghorizon.options.optDirectDepthTest": "Direkter Tiefentest",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "Verdeckte Kreaturen werden direkt gegen die Tiefe des Spiels getestet, ohne sie zu kopieren, wenn nichts Fernes eingefügt ist (nicht mit Distant Horizons oder einem Shaderpaket). Aus: an einer Kopie getestet.",
   "livinghorizon.options.optParallelRead": "Paralleles Lesen",
   "livinghorizon.options.optParallelRead.tooltip": "Die ferne Welt (Voxy, Distant Horizons, Lodistance, Far View oder Ecstatic) wird auf mehreren Threads gleichzeitig gelesen. Aus: ein Thread.",
   "livinghorizon.options.optColumnCache": "Fernen Boden merken",

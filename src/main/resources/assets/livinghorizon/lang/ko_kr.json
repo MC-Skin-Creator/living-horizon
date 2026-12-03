@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "원거리 지형(Voxy, Distant Horizons 또는 Lodistance)의 깊이를 렌더 거리 너머에 무언가를 그리는 프레임에서만 합칩니다. 꺼짐: 매 프레임.",
   "livinghorizon.options.optDepthRegion": "국소 원거리 깊이",
   "livinghorizon.options.optDepthRegion.tooltip": "원거리 지형(Voxy, Distant Horizons 또는 Lodistance)의 깊이를 화면 전체가 아니라 화면 속 먼 몹 주변에서만 합칩니다. 꺼짐: 화면 전체.",
+  "livinghorizon.options.optDirectDepthTest": "직접 깊이 테스트",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "멀리 있는 것이 합쳐지지 않았을 때, 숨겨진 몹을 복사하지 않고 게임 자체의 깊이로 바로 테스트합니다 (Distant Horizons나 셰이더 팩에서는 아님). 끄기: 복사본으로 테스트합니다.",
   "livinghorizon.options.optParallelRead": "병렬 읽기",
   "livinghorizon.options.optParallelRead.tooltip": "원거리 세계(Voxy, Distant Horizons, Lodistance, Far View 또는 Ecstatic)를 여러 스레드에서 동시에 읽습니다. 꺼짐: 스레드 하나.",
   "livinghorizon.options.optColumnCache": "원거리 지면 기억",

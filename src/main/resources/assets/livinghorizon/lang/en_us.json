@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "The far terrain's depth (Voxy, Distant Horizons or Lodistance) is merged only on frames that draw something past the render distance. Off: every frame.",
   "livinghorizon.options.optDepthRegion": "Local Far Depth",
   "livinghorizon.options.optDepthRegion.tooltip": "The far terrain's depth (Voxy, Distant Horizons or Lodistance) is merged only around the distant mobs on screen, not over the whole screen. Off: the whole screen.",
+  "livinghorizon.options.optDirectDepthTest": "Direct Depth Test",
+  "livinghorizon.options.optDirectDepthTest.tooltip": "Hidden mobs are tested against the game's own depth, without copying it, when nothing far is merged into it (not with Distant Horizons or a shader pack). Off: tested on a copy.",
   "livinghorizon.options.optParallelRead": "Parallel Reads",
   "livinghorizon.options.optParallelRead.tooltip": "The far world (Voxy, Distant Horizons, Lodistance, Far View or Ecstatic) is read on several threads at once. Off: one thread.",
   "livinghorizon.options.optColumnCache": "Remember Far Ground",

@@ -521,6 +521,11 @@ public final class FarConfig {
      * distant figures, not over the whole screen (see {@code FarDepth.region}).
      */
     public boolean optDepthRegion = true;
+    /**
+     * With nothing merged into the game's depth, and without Distant Horizons or a shader pack, the
+     * hidden-mob test reads the game's depth itself rather than a copy of the whole screen.
+     */
+    public boolean optDirectDepthTest = true;
     /** The far world (Voxy, Distant Horizons, Lodistance or Far View) is read on several threads at once rather than one. */
     @SerializedName(value = "optParallelRead", alternate = "optParallelVoxy")
     public boolean optParallelRead = true;
