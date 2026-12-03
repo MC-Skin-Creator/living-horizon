@@ -57,7 +57,7 @@ import java.util.Map;
  */
 public final class OcclusionQueries {
     /** An answer older than this many frames is not trusted: the mob is drawn. */
-    private static final int MAX_AGE = 6;
+    private static final int MAX_AGE = 8;
     /** Batches of queries waiting for the GPU: past this, a frame asks nothing. */
     private static final int IN_FLIGHT_MAX = 4;
     /** Blocks added around a box: the model outgrows its box a little, and answers come late. */
@@ -218,15 +218,19 @@ public final class OcclusionQueries {
             askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
             askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
         }
-        int at = 6 * askedSize;
-        askedKeys[askedSize++] = key;
-        askedBoxes[at] = (float) (x - half);
-        askedBoxes[at + 1] = (float) (y - MARGIN);
+        Answer answer = ANSWERS.get(key);
+        // Asked every other frame, by turns, once it has an answer: half the boxes for the GPU, and
+        // an answer stays good a few frames longer (MAX_AGE).
+        if (answer == null || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
+            int at = 6 * askedSize;
+            askedKeys[askedSize++] = key;
+            askedBoxes[at] = (float) (x - half);
+            askedBoxes[at + 1] = (float) (y - MARGIN);
         askedBoxes[at + 2] = (float) (z - half);
         askedBoxes[at + 3] = (float) (x + half);
-        askedBoxes[at + 4] = (float) (y + height + MARGIN);
-        askedBoxes[at + 5] = (float) (z + half);
-        Answer answer = ANSWERS.get(key);
+            askedBoxes[at + 4] = (float) (y + height + MARGIN);
+            askedBoxes[at + 5] = (float) (z + half);
+        }
         if (answer == null || answer.visible || frame - answer.frame > MAX_AGE) return false;
         culled++;
         return true;

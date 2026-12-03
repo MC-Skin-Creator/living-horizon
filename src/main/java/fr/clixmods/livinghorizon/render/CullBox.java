@@ -21,6 +21,54 @@ public final class CullBox {
      * unknown and it is never left out for its place or size. The hitbox when its renderer fails.
      */
     public static @Nullable AABB of(Entity entity, float partialTick) {
+        if (!fr.clixmods.livinghorizon.FarConfig.get().optCullBoxCache) return asked(entity, partialTick);
+        Kept kept = KEPT.get(entity);
+        double x = entity.getX(), y = entity.getY(), z = entity.getZ();
+        // Asked again now and then, each at a moment of its own: a box changes as the mob grows or
+        // changes its gear, rarely. Asked every frame, for thousands of copies, it was most of the
+        // extraction (the head item read for each, on 26.3).
+        if (kept == null || frame - kept.asked > AGAIN + (System.identityHashCode(entity) & SPREAD)) {
+            AABB box = asked(entity, partialTick);
+            if (kept == null) KEPT.put(entity, kept = new Kept());
+            kept.asked = frame;
+            kept.none = box == null;
+            if (box != null) {
+                kept.minX = box.minX - x;
+                kept.minY = box.minY - y;
+                kept.minZ = box.minZ - z;
+                kept.maxX = box.maxX - x;
+                kept.maxY = box.maxY - y;
+                kept.maxZ = box.maxZ - z;
+            }
+        }
+        kept.used = frame;
+        return kept.none ? null : new AABB(x + kept.minX, y + kept.minY, z + kept.minZ, x + kept.maxX, y + kept.maxY, z + kept.maxZ);
+    }
+
+    /** Frames a kept box is used before it is asked again, and the spread round that. */
+    private static final int AGAIN = 32, SPREAD = 31;
+    /** Frames a kept box of an entity no longer asked about is held. */
+    private static final int FORGET = 600;
+
+    /** An entity's culling box as offsets from its position, and the frames it was asked and used in. */
+    private static final class Kept {
+        long asked, used;
+        boolean none;
+        double minX, minY, minZ, maxX, maxY, maxZ;
+    }
+
+    /** The kept boxes, on the render thread only, as the figures are extracted. */
+    private static final java.util.Map<Entity, Kept> KEPT = new java.util.IdentityHashMap<>();
+    private static long frame;
+
+    /** A frame starts: the boxes of entities no longer asked about are let go now and then. */
+    public static void frame() {
+        frame++;
+        if (frame % FORGET == 0) KEPT.values().removeIf(kept -> frame - kept.used > FORGET);
+    }
+
+    /** What the game says of it now. */
+    private static @Nullable AABB asked(Entity entity, float partialTick) {
         AABB box;
         try {
             //? if >=26.3 {

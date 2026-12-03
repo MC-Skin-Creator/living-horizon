@@ -567,6 +567,7 @@ public final class GhostRenderer {
         EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
         Vec3 eye = camera.position();
         frameTick = partialTick;
+        CullBox.frame();
         view(camera, minecraft);
         prewarm(config);
         long started = System.nanoTime();
@@ -695,7 +696,8 @@ public final class GhostRenderer {
                 continue;
             }
             // Where the spyglass looks, as far as it looks.
-            if (!config.shows(creature(puppet)) || tooFar(puppet, eye, maxDistance(puppet, config))
+            boolean creature = creature(puppet);
+            if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
                     && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
