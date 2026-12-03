@@ -521,6 +521,8 @@ public final class FarConfig {
      * distant figures, not over the whole screen (see {@code FarDepth.region}).
      */
     public boolean optDepthRegion = true;
+    /** The distant mobs are chosen on a thread of their own, the result put in place a tick later. */
+    public boolean optChoiceThread = true;
     /** The far world (Voxy, Distant Horizons, Lodistance or Far View) is read on several threads at once rather than one. */
     @SerializedName(value = "optParallelRead", alternate = "optParallelVoxy")
     public boolean optParallelRead = true;

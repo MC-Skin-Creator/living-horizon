@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "Die Tiefe des fernen Geländes (Voxy, Distant Horizons oder Lodistance) wird nur in Bildern eingemischt, die etwas jenseits der Sichtweite zeichnen. Aus: in jedem Bild.",
   "livinghorizon.options.optDepthRegion": "Ferntiefe lokal",
   "livinghorizon.options.optDepthRegion.tooltip": "Die Tiefe des fernen Geländes (Voxy, Distant Horizons oder Lodistance) wird nur um die fernen Kreaturen auf dem Bildschirm eingemischt, nicht über den ganzen Bildschirm. Aus: über den ganzen Bildschirm.",
+  "livinghorizon.options.optChoiceThread": "Auswahl-Thread",
+  "livinghorizon.options.optChoiceThread.tooltip": "Die zu zeichnenden entfernten Kreaturen werden in einem eigenen Thread ausgewählt, nicht im Tick des Spiels. Aus: im Tick, einmal pro Sekunde.",
   "livinghorizon.options.optParallelRead": "Paralleles Lesen",
   "livinghorizon.options.optParallelRead.tooltip": "Die ferne Welt (Voxy, Distant Horizons, Lodistance, Far View oder Ecstatic) wird auf mehreren Threads gleichzeitig gelesen. Aus: ein Thread.",
   "livinghorizon.options.optColumnCache": "Fernen Boden merken",

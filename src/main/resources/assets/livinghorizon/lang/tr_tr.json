@@ -456,6 +456,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "Uzak arazinin derinliği (Voxy, Distant Horizons veya Lodistance) yalnızca görüş mesafesinin ötesinde bir şey çizen karelerde birleştirilir. KAPALI: her karede.",
   "livinghorizon.options.optDepthRegion": "Yerel Derinlik",
   "livinghorizon.options.optDepthRegion.tooltip": "Uzak arazinin derinliği (Voxy, Distant Horizons veya Lodistance) yalnızca ekrandaki uzak canlıların çevresinde birleştirilir, tüm ekranda değil. KAPALI: tüm ekranda.",
+  "livinghorizon.options.optChoiceThread": "Seçim iş parçacığı",
+  "livinghorizon.options.optChoiceThread.tooltip": "Çizilecek uzak canlılar oyunun tikinde değil, ayrı bir iş parçacığında seçilir. Kapalı: tikte, saniyede bir seçilir.",
   "livinghorizon.options.optParallelRead": "Paralel Okuma",
   "livinghorizon.options.optParallelRead.tooltip": "Uzak dünya (Voxy, Distant Horizons, Lodistance, Far View veya Ecstatic) aynı anda birkaç iş parçacığında okunur. KAPALI: tek iş parçacığı.",
   "livinghorizon.options.optColumnCache": "Uzak Zemini Hatırla",
