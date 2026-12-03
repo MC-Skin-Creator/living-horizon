@@ -2001,15 +2001,22 @@ public final class MobMemory {
 
     /** The nearest few, in this dimension: the ones drawn until the next choice. */
     private void choose(String dimension, FarConfig config) {
-        chooseSoon = false;
-        Choice choice = prepare(dimension, config);
         if (!config.optChoiceThread || CHOOSER == null || chooserBroken) {
+            chooseSoon = false;
+            Choice choice = prepare(dimension, config);
             apply(choice, pick(choice), dimension);
             return;
         }
         // On a thread of its own: thousands of mobs filtered and sorted there, the result put in place
-        // at a later tick. Done here, it held the game a few milliseconds once a second.
-        if (pending != null && !pending.isDone()) return;
+        // at a later tick. Done here, it held the game a few milliseconds once a second. One still
+        // running: asked again at the next tick, never dropped (a mob just stopped being sent waits
+        // for it to be drawn as a copy).
+        if (pending != null) {
+            chooseSoon = true;
+            return;
+        }
+        chooseSoon = false;
+        Choice choice = prepare(dimension, config);
         pending = CompletableFuture.supplyAsync(() -> pick(choice), CHOOSER);
     }
 
@@ -2041,8 +2048,12 @@ public final class MobMemory {
             mob.snapshotIn = number;
             all.add(mob);
         }
+        // The few mobs the server sends, not the thousands remembered, are gone through.
         Set<UUID> sent = new HashSet<>();
-        for (Remembered mob : all) if (live.containsKey(mob.id) && mob.handover == null) sent.add(mob.id);
+        for (UUID id : live.keySet()) {
+            Remembered mob = mobs.get(id);
+            if (mob == null || mob.handover == null) sent.add(id);
+        }
         // The chunks a guessed mob may stand in and the client holds: within the render distance only.
         it.unimi.dsi.fastutil.longs.LongOpenHashSet held = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         ClientLevel level = bound;
