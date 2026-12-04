@@ -378,7 +378,7 @@
   "livinghorizon.options.impostorAnimationDistance": "Hareketli Resim Mesafesi",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Basit canlıların, oyuncuların ve varlıkların hareket etmeye devam ettiği mesafe. Ötesinde resimlerinde hareketsiz dururlar. Daha düşük değer video belleği tasarrufu sağlar: yalnızca bu mesafedekiler hareketlerinin resimlerini alır.",
   "livinghorizon.options.impostorOctahedral": "Oktahedral Mod",
-  "livinghorizon.options.impostorOctahedral.tooltip": "Basit canlılar ve varlıklar her yönden ve yukarıdan resmedilir, etraflarında dolaştıkça yumuşakça harmanlanır ve modelleri gibi aydınlatılır. Deneysel: daha fazla video belleği. Gölgelendirici paketiyle en yakın resim gösterilir ve paket onu aydınlatır. Minecraft 1.21.6 öncesinde en yakın resim harmanlanmadan gösterilir.",
+  "livinghorizon.options.impostorOctahedral.tooltip": "Basit canlılar ve varlıklar her yönden ve yukarıdan resmedilir, etraflarında dolaştıkça yumuşakça harmanlanır ve modelleri gibi aydınlatılır. Deneysel: daha fazla video belleği. Gölgelendirici paketiyle en yakın resim gösterilir ve paket onu aydınlatır.",
   "livinghorizon.options.impostorOctaSettings": "Oktahedral Ayarlar...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "Oktahedral Mod'un her figürden kaç resim aldığı ve bunları nasıl çizdiği.",
   "livinghorizon.options.impostorOctaGrid": "Oktahedral Izgara",

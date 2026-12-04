@@ -438,7 +438,7 @@ public final class ImpostorAtlas {
 
     /**
      * Whether the octahedral sheets are drawn by the mod's own shader, which blends their frames.
-     * Under a shader pack, or on a version without that shader ({@link OctahedralImpostors#SUPPORTED}),
+     * Under a shader pack, or on a version without that shader ({@link OctahedralImpostors#supported()}),
      * they are not: a pack draws every entity with its own shaders, which know nothing of ours, so
      * the frame nearest the camera is picked on the CPU
      * ({@link ImpostorViews#pick}) and drawn as a classic picture, which the pack lights from its
@@ -534,8 +534,9 @@ public final class ImpostorAtlas {
             octahedralWanted = config.impostorOctahedral;
             // Where the mod's shader cannot run (a version without it, or a shader pack on), the
             // nearest frame is drawn as a classic picture.
-            octahedralShaderWanted = OctahedralImpostors.SUPPORTED && !IrisNormals.shaderPackOn();
-            octahedralNormalsWanted = config.impostorOctaNormals;
+            octahedralShaderWanted = OctahedralImpostors.supported() && !IrisNormals.shaderPackOn();
+            // Normal maps come from the depth of the views, which only some versions' bake reads back.
+            octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.reliefs();
             gridWanted = config.impostorOctaGrid;
         }
         return reliefWanted;

@@ -227,3 +227,24 @@ extra["lhMixins"] = buildList {
     add("TextureManagerMixin")
     add("VoxyRenderSystemMixin")
 }.sorted().joinToString(",\n    ") { "\"$it\"" }
+
+// The octahedral impostors' shaders: only the ones this game version reads go into its jar. From
+// 1.21.2 the game reads every shader of every mod as resources load and resolves its includes; one
+// it cannot (the 1.21.6 ones' dynamictransforms.glsl on 1.21.4) made it drop every resource pack.
+// Up to 1.21.5 (octahedral_impostor_legacy), before 1.21.2 the game finds no include of another
+// mod's, so the mod's own is written into them as they are packed.
+run {
+    val include = rootProject.file("src/main/resources/assets/livinghorizon/shaders/include/octahedral_impostor.glsl")
+    val line = "#moj_import <livinghorizon:octahedral_impostor.glsl>"
+    val core = "assets/livinghorizon/shaders/core/"
+    tasks.withType<ProcessResources>().configureEach {
+        inputs.file(include)
+        inputs.property("lhGame", game)
+        if (atLeast("1.21.6")) exclude("${core}octahedral_impostor_legacy.*", "${core}octahedral_impostor_program.json")
+        else exclude("${core}octahedral_impostor.vsh", "${core}octahedral_impostor.fsh")
+        if (!atLeast("26.3")) exclude("${core}octahedral_impostor_renderpearl.*")
+        filesMatching("${core}octahedral_impostor_legacy.*") {
+            filter { if (it.trim() == line) include.readText() else it }
+        }
+    }
+}
