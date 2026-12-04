@@ -11,6 +11,7 @@ import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL31C;
 import org.lwjgl.opengl.GL42C;
 import org.lwjgl.opengl.GL43C;
+import org.lwjgl.opengl.GL44C;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.opengl.GLCapabilities;
 
@@ -29,6 +30,8 @@ import java.nio.IntBuffer;
  *       target, changed, and the binding found there put back.</li>
  *   <li>{@code glCopyImageSubData} (4.3): a depth copy. Without it, a blit between two
  *       framebuffers of ours.</li>
+ *   <li>Buffers mapped for good ({@code glBufferStorage}, 4.4): read as plain memory once their
+ *       fence has passed. Without them, {@code glGetBufferSubData}, which may wait for the driver.</li>
  *   <li>{@code glTexStorage2D} (4.2) and the depth-stencil texture mode (4.3): without them,
  *       {@code glTexImage2D}, and the mode's default, which is the one wanted.</li>
  * </ul>
@@ -37,7 +40,7 @@ import java.nio.IntBuffer;
  * The render thread only.
  */
 public final class GlCalls {
-    private static boolean known, dsa, copyImage, storage, stencilMode;
+    private static boolean known, dsa, copyImage, storage, stencilMode, bufferStorage;
     /** The framebuffers a copy blits between, without {@code glCopyImageSubData}. */
     private static int copyRead, copyDraw;
 
@@ -52,6 +55,7 @@ public final class GlCalls {
         copyImage = caps.OpenGL43 || caps.GL_ARB_copy_image;
         storage = caps.OpenGL42 || caps.GL_ARB_texture_storage;
         stencilMode = caps.OpenGL43 || caps.GL_ARB_stencil_texturing;
+        bufferStorage = caps.OpenGL44 || caps.GL_ARB_buffer_storage;
         if (!dsa || !copyImage) {
             String without = !dsa && !copyImage ? "direct state access and image copies" : !dsa ? "direct state access" : "image copies";
             LivingHorizonClient.LOGGER.info("OpenGL {} has no {}: the far terrain's depth goes without them",
@@ -354,5 +358,31 @@ public final class GlCalls {
         GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, buffer);
         GL15C.glGetBufferSubData(GL31C.GL_COPY_READ_BUFFER, 0, into);
         GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, previous);
+    }
+
+    /** Whether a buffer can be mapped for good, for reading ({@link #mapForReading}). */
+    static boolean persistentRead() {
+        know();
+        return bufferStorage;
+    }
+
+    /**
+     * Gives a buffer {@code size} bytes of storage that stays mapped, coherent, for reading: what
+     * the GPU writes there is read from the returned memory once a fence placed after the write
+     * has passed, with no call to the driver. Only where {@link #persistentRead} says so.
+     */
+    static ByteBuffer mapForReading(int buffer, long size) {
+        know();
+        int flags = GL30C.GL_MAP_READ_BIT | GL44C.GL_MAP_PERSISTENT_BIT | GL44C.GL_MAP_COHERENT_BIT;
+        if (dsa) {
+            GL45C.glNamedBufferStorage(buffer, size, flags);
+            return GL45C.glMapNamedBufferRange(buffer, 0, size, flags);
+        }
+        int previous = GL11C.glGetInteger(GL31C.GL_COPY_READ_BUFFER);
+        GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, buffer);
+        GL44C.glBufferStorage(GL31C.GL_COPY_READ_BUFFER, size, flags);
+        ByteBuffer mapped = GL30C.glMapBufferRange(GL31C.GL_COPY_READ_BUFFER, 0, size, flags);
+        GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, previous);
+        return mapped;
     }
 }

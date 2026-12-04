@@ -356,7 +356,8 @@ public final class OcclusionQueries {
         try {
             takeWords();
             takeAnswers();
-            if (ANSWERS.size() > 4096) {
+            // Not every frame: past 4096 boxes, a pass over all of them each frame was a cost of its own.
+            if (ANSWERS.size() > 4096 && frame % 64 == 0) {
                 for (Iterator<Answer> it = ANSWERS.values().iterator(); it.hasNext(); ) {
                     if (frame - it.next().frame > MAX_AGE) it.remove();
                 }
@@ -482,6 +483,8 @@ public final class OcclusionQueries {
         int buffer;
         /** Bytes the buffer holds. */
         long capacity;
+        /** The buffer's storage, mapped for good where the context can: read with no call to the driver. */
+        IntBuffer mapped;
         long sync;
         /** The keys of its boxes, the first {@link #size}: kept and filled again. */
         Object[] keys = new Object[64];
@@ -545,10 +548,18 @@ public final class OcclusionQueries {
         GlCalls.bufferData(wordBuffer, words, GL15C.GL_STREAM_COPY);
 
         Words batch = WORDS_FREE.isEmpty() ? new Words() : WORDS_FREE.pop();
-        if (batch.buffer == 0) batch.buffer = GlCalls.createBuffer();
         if (batch.capacity < 4L * n) {
-            batch.capacity = 4L * Math.max(n, 64);
-            GlCalls.bufferData(batch.buffer, batch.capacity, GL15C.GL_STREAM_READ);
+            batch.capacity = 4L * Math.max(n, 2 * batch.capacity / 4);
+            batch.capacity = Math.max(batch.capacity, 4L * 64);
+            if (GlCalls.persistentRead()) {
+                // Storage mapped for good cannot grow: a new buffer, the old one deleted.
+                if (batch.buffer != 0) GL15C.glDeleteBuffers(batch.buffer);
+                batch.buffer = GlCalls.createBuffer();
+                batch.mapped = GlCalls.mapForReading(batch.buffer, batch.capacity).asIntBuffer();
+            } else {
+                if (batch.buffer == 0) batch.buffer = GlCalls.createBuffer();
+                GlCalls.bufferData(batch.buffer, batch.capacity, GL15C.GL_STREAM_READ);
+            }
         }
 
         int storage = GL11C.glGetInteger(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING);
@@ -596,11 +607,16 @@ public final class OcclusionQueries {
             GL32C.glDeleteSync(batch.sync);
             batch.sync = 0;
             int n = batch.size;
-            if (words.capacity() < n) words = BufferUtils.createIntBuffer(n);
-            words.clear();
-            words.limit(n);
-            GlCalls.readBuffer(batch.buffer, words);
-            for (int i = 0; i < n; i++) remember(batch.keys[i], words.get(i) != 0, batch.frame);
+            IntBuffer read = batch.mapped;
+            if (read == null) {
+                // Without a buffer mapped for good, asked of the driver, which may wait.
+                if (words.capacity() < n) words = BufferUtils.createIntBuffer(n);
+                words.clear();
+                words.limit(n);
+                GlCalls.readBuffer(batch.buffer, words);
+                read = words;
+            }
+            for (int i = 0; i < n; i++) remember(batch.keys[i], read.get(i) != 0, batch.frame);
             Arrays.fill(batch.keys, 0, n, null);
             batch.size = 0;
             WORDS_FREE.push(batch);
