@@ -1017,13 +1017,23 @@ ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn th
 render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
 (`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there.
 
-On every version. The shader runs from 1.21.6 (`OctahedralImpostors.SUPPORTED`): 1.21.6 to 26.2
-share `octahedral_impostor` (the includes it reads are the same there), whose normal map is a
-sampler up to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a
-composite state, opened by the access widener. 26.3's shaders take their includes and locations
-another way (`octahedral_impostor_renderpearl`). Before 1.21.6 the octahedral sheets are baked all
-the same (`DeviceBake` on 1.21.5, `GlBake` before, both a few views a frame, as `OverrideBake`)
-and drawn as under a shader pack: the nearest frame, picked on the CPU. Not done yet: outlines
+On every version, the shader too (`OctahedralImpostors.supported()`). 1.21.6 to 26.2 share
+`octahedral_impostor` (the includes it reads are the same there), whose normal map is a sampler up
+to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a composite state,
+opened by the access widener. 26.3's shaders take their includes and locations another way
+(`octahedral_impostor_renderpearl`). From 1.20.1 to 1.21.5 `octahedral_impostor_legacy` reads the
+game's plain uniforms: a pipeline on 1.21.5, a `ShaderProgram` the game makes when asked from
+1.21.2 (`octahedral_impostor_program.json`), and before that a `ShaderInstance` the game makes with
+its own as resources load, registered by `Events.shader` (`octahedral_impostor_legacy.json`). The
+variant is the define `VARIANT` where the game takes defines, a uniform set by the render type's
+texturing state before. Before 1.20.5 the entities' vertices come turned with the camera:
+`IViewRotMat` turns them back, and the normals into the lights' space. Before 1.21.2 the game
+resolves no other mod's include, so the build writes `octahedral_impostor.glsl` into the legacy
+shaders, and each jar holds only the shaders its version reads (`gradle/target.gradle.kts`): from
+1.21.2 the game resolves every mod's includes as resources load, and the 1.21.6 ones' made it drop
+every resource pack. `DeviceBake` (1.21.5) and `GlBake` (before) read each view's depth straight
+from OpenGL for the octahedral normal maps (`readsDepth`), lit evenly (before 1.20.5, whose light
+shader makes the directions of unit length, from the camera's side). Not done yet: outlines
 (debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it sees the
 horizon's frames).
 

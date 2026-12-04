@@ -61,6 +61,12 @@ final class DeviceBake implements BakeBackend {
         return new PageTexture(label, width, height);
     }
 
+    /^* The depth of each view is read back with it, for the octahedral sheets' normal maps. ^/
+    @Override
+    public boolean readsDepth() {
+        return true;
+    }
+
     private RenderTarget target(int render) {
         return targets.computeIfAbsent(render, side -> new TextureTarget("living horizon impostor", side, side, true));
     }
@@ -76,6 +82,8 @@ final class DeviceBake implements BakeBackend {
         java.util.List<BakeReplay.Mesh> meshes;
         /^* From where the first view has the figure back to the figure's own place. ^/
         org.joml.Matrix4f fromFirst;
+        /^* The depth of each view, read straight from OpenGL, for a sheet with a normal map; null otherwise. ^/
+        float[][] depths;
     }
 
     @Override
@@ -98,6 +106,7 @@ final class DeviceBake implements BakeBackend {
         int render = batch.render = request.render();
         batch.bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
         batch.views = request.views();
+        if (ImpostorAtlas.normalMaps(request)) batch.depths = new float[batch.views][];
         batch.buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
                 BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, batch.bytes * batch.views);
         return batch;
@@ -129,7 +138,10 @@ final class DeviceBake implements BakeBackend {
         try {
             CommandEncoder encoder = device.createCommandEncoder();
             RenderSystem.setShaderFog(FogParameters.NO_FOG);
-            RenderSystem.setShaderLights(ImpostorAtlas.LIGHT_0, ImpostorAtlas.LIGHT_1);
+            // A sheet with a normal map is lit evenly: its shader lights it from that map.
+            boolean even = ImpostorAtlas.evenLight(batch.request);
+            RenderSystem.setShaderLights(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0,
+                    even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
             RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, render, render, 0f, -1000f, 1000f),
                     ProjectionType.ORTHOGRAPHIC);
             int until = (int) Math.min(batch.views, (long) batch.next + count);
@@ -152,6 +164,11 @@ final class DeviceBake implements BakeBackend {
                         batch.fromFirst = ImpostorAtlas.placement(batch.request, batch.size, render, 0).invert();
                     }
                 }
+                if (batch.depths != null && target.getDepthTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) {
+                    float[] depth = new float[render * render];
+                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(gl.glId(), depth);
+                    batch.depths[view] = ImpostorPixels.heights(depth, false);
+                }
                 boolean last = view == batch.views - 1;
                 encoder.copyTextureToBuffer(target.getColorTexture(), batch.buffer, batch.bytes * view,
                         last ? () -> readBack(batch) : () -> {
@@ -171,12 +188,20 @@ final class DeviceBake implements BakeBackend {
     /^* The views are read back: their pixels go on to the batch's read back. ^/
     private static void readBack(Batch batch) {
         int[][] pictures = null;
+        float[][] depths = null;
         Throwable failure = null;
         long started = Profile.begin(Profile.Section.BAKE_READ_BACK);
         try {
             if (batch.readBack.wanted()) {
                 try (GpuBuffer.ReadView mapped = RenderSystem.getDevice().createCommandEncoder().readBuffer(batch.buffer)) {
                     pictures = ImpostorPixels.views(mapped.data(), batch.views, batch.render);
+                }
+                if (batch.depths != null) {
+                    depths = batch.depths;
+                    // A view whose depth could not be read is lit as a flat picture.
+                    for (int view = 0; view < depths.length; view++) {
+                        if (depths[view] == null) depths[view] = ImpostorPixels.noDepth(batch.render);
+                    }
                 }
             }
         } catch (RuntimeException | LinkageError error) {
@@ -185,7 +210,7 @@ final class DeviceBake implements BakeBackend {
             batch.buffer.close();
             Profile.end(Profile.Section.BAKE_READ_BACK, started);
         }
-        batch.readBack.done(pictures, failure);
+        batch.readBack.done(pictures, depths, failure);
     }
 
     @Override

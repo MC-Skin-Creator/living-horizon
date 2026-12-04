@@ -46,6 +46,10 @@ public final class OctahedralScenario implements Scenario {
             bake(context, true);
             Scene.screenshot(context, this, "level-octahedral");
             Scene.screenshotAtlas(context, this);
+            // Drawn by the mod's own shader on every version, without a shader pack.
+            boolean shader = context.computeOnClient(minecraft -> ImpostorAtlas.octahedralShader());
+            Scene.log("octahedral shader: " + shader);
+            if (!shader) throw new AssertionError("The octahedral pictures are not drawn by the mod's shader");
 
             // Back to classic, then octahedral again: both kinds are kept, nothing is baked anew.
             // A figure whose look changed meanwhile (a horse grazing) gets a sheet of its own: only the

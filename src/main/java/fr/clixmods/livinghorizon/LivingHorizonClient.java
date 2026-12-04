@@ -128,6 +128,8 @@ public final class LivingHorizonClient {
 
         Events.tick(LivingHorizonClient::tick);
         Events.hud(LivingHorizonClient::drawHud);
+        // Before 1.21.2 the game makes only the shaders it is told of, as resources load.
+        fr.clixmods.livinghorizon.render.impostor.OctahedralImpostors.register();
         OptionsButton.register();
         // Every mod has registered its mobs by now: kinds met for the first time are shown far away.
         Events.started(() -> FarConfig.adoptNewMobs(MobList.all()));

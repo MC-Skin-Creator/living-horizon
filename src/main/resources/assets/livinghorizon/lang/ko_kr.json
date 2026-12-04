@@ -378,7 +378,7 @@
   "livinghorizon.options.impostorAnimationDistance": "움직이는 그림 거리",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "간소화된 몹, 플레이어, 개체가 계속 움직이는 거리입니다. 그보다 멀면 그림 속에서 가만히 있습니다. 낮추면 비디오 메모리를 아낍니다: 이 거리 안에 있는 것만 움직임 그림을 받습니다.",
   "livinghorizon.options.impostorOctahedral": "팔면체 모드",
-  "livinghorizon.options.impostorOctahedral.tooltip": "간소화된 몹과 개체를 주위와 위에서 찍어, 주위를 돌면 부드럽게 이어지고 모델처럼 빛을 받습니다. 실험적: 비디오 메모리를 더 씁니다. 셰이더 팩을 쓰면 가장 가까운 이미지를 보여 주고 팩이 빛을 줍니다. Minecraft 1.21.6 이전에는 가장 가까운 이미지를 섞지 않고 보여 줍니다.",
+  "livinghorizon.options.impostorOctahedral.tooltip": "간소화된 몹과 개체를 주위와 위에서 찍어, 주위를 돌면 부드럽게 이어지고 모델처럼 빛을 받습니다. 실험적: 비디오 메모리를 더 씁니다. 셰이더 팩을 쓰면 가장 가까운 이미지를 보여 주고 팩이 빛을 줍니다.",
   "livinghorizon.options.impostorOctaSettings": "팔면체 설정...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "팔면체 모드가 각 형체를 몇 장 찍고 어떻게 그리는지.",
   "livinghorizon.options.impostorOctaGrid": "팔면체 격자",

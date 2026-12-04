@@ -48,6 +48,14 @@ interface BakeBackend {
     }
 
     /**
+     * Whether this backend reads back the depth of the views, from which the octahedral sheets'
+     * normal maps are made for the mod's own shader ({@code impostorOctaNormals}).
+     */
+    default boolean readsDepth() {
+        return reliefs();
+    }
+
+    /**
      * A texture showing what {@code texture} holds without owning it, to hand to Iris, which
      * closes the textures it is handed when it reloads: closing this one leaves ours whole.
      */

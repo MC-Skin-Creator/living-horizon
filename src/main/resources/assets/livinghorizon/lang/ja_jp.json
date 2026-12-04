@@ -378,7 +378,7 @@
   "livinghorizon.options.impostorAnimationDistance": "動く画像の距離",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "簡略化されたMob、プレイヤー、エンティティが動き続ける距離です。それより遠くでは画像の中で止まります。低くするとビデオメモリを節約できます：範囲内のものだけが動きの画像を持ちます。",
   "livinghorizon.options.impostorOctahedral": "八面体モード",
-  "livinghorizon.options.impostorOctahedral.tooltip": "簡略化Mobと簡略化エンティティを周囲と上から撮影し、周りを歩くと滑らかに切り替わり、モデルのように照らされます。実験的：ビデオメモリを多く使います。シェーダーパック使用時は最も近い画像を表示し、パックが照らします。Minecraft 1.21.6より前は、最も近い画像を混合せずに表示します。",
+  "livinghorizon.options.impostorOctahedral.tooltip": "簡略化Mobと簡略化エンティティを周囲と上から撮影し、周りを歩くと滑らかに切り替わり、モデルのように照らされます。実験的：ビデオメモリを多く使います。シェーダーパック使用時は最も近い画像を表示し、パックが照らします。",
   "livinghorizon.options.impostorOctaSettings": "八面体の設定...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "八面体モードが各フィギュアを何枚撮影し、どう描くか。",
   "livinghorizon.options.impostorOctaGrid": "八面体グリッド",

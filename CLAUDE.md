@@ -563,6 +563,15 @@ come back, add it here in the same pull request: this file is what the next sess
   `track/ModdedMobs` yet, or what `compat/` reaches in its mod by reflection was renamed (the
   log says "found, but not the version this mod knows"). Supporting one is an entry there:
   its flight, and what its copy needs to be drawn as its mod draws it.
+- **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
+  "Caught error loading resourcepacks, removing all selected resourcepacks", a
+  `NullPointerException` under `ShaderManager$1.applyImport`): from 1.21.2 the game reads every
+  shader of every mod as resources load and resolves its `#moj_import`s; one it cannot resolve
+  (`minecraft:dynamictransforms.glsl`, from 1.21.6 only) fails the whole load. A shader goes only
+  into the jars of the versions that read it (`gradle/target.gradle.kts`, the octahedral ones).
+  Before 1.21.2 the game resolves no other mod's include: `octahedral_impostor_legacy` gets the
+  mod's own written into it as it is packed, and the game makes only the shaders it is told of
+  (`Events.shader`, `OctahedralImpostors.register`).
 - **Impostors before 1.21.6** (empty or missing pictures, or a figure flashing over the screen
   at the start of a frame): the game has no output override there, so `ImpostorAtlas` bakes
   at the start of the frame (`GameRendererMixin`) into a target of its own, which

@@ -67,12 +67,21 @@ final class GlBake implements BakeBackend {
         ^///?}
     }
 
+    /^* Towards the camera of a view, where the faces a picture shows are turned. ^/
+    private static final org.joml.Vector3f FACING = new org.joml.Vector3f(0f, 0f, 1f);
+
     /^* The targets views are drawn in, one per size of view (classic or octahedral). ^/
     private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
     public AbstractTexture create(String label, int width, int height) {
         return new PageTexture(label, width, height);
+    }
+
+    /^* The depth of each view is read back with it, for the octahedral sheets' normal maps. ^/
+    @Override
+    public boolean readsDepth() {
+        return true;
     }
 
     private RenderTarget target(int render) {
@@ -96,6 +105,8 @@ final class GlBake implements BakeBackend {
         java.util.List<BakeReplay.Mesh> meshes;
         /^* From where the first view has the figure back to the figure's own place. ^/
         org.joml.Matrix4f fromFirst;
+        /^* The depth of each view, for a sheet with a normal map; null otherwise. ^/
+        float[][] depths;
         int next;
     }
 
@@ -111,6 +122,7 @@ final class GlBake implements BakeBackend {
         batch.size = size;
         batch.readBack = readBack;
         batch.pictures = new int[request.views()][];
+        if (ImpostorAtlas.normalMaps(request)) batch.depths = new float[request.views()][];
         return batch;
     }
 
@@ -149,7 +161,17 @@ final class GlBake implements BakeBackend {
         ImpostorAtlas.drawing(target);
         int until = (int) Math.min(views, (long) batch.next + count);
         try {
-            RenderSystem.setShaderLights(ImpostorAtlas.LIGHT_0, ImpostorAtlas.LIGHT_1);
+            // A sheet with a normal map is lit evenly: its shader lights it from that map.
+            boolean even = ImpostorAtlas.evenLight(request);
+            //? if >=1.20.5 {
+            RenderSystem.setShaderLights(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0,
+                    even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
+            //?} else {
+            /^// The game's light shader makes the directions of unit length before 1.20.5, so the
+            // even light's long ones do nothing: both lights from the camera's side, every face
+            // turned less than 60 degrees from it in full light, as near even as two lights get.
+            RenderSystem.setShaderLights(even ? FACING : ImpostorAtlas.LIGHT_0, even ? FACING : ImpostorAtlas.LIGHT_1);
+            ^///?}
             RenderSystem.depthMask(true);
             //? if >=1.21.2 {
             RenderSystem.setProjectionMatrix(ortho, ProjectionType.ORTHOGRAPHIC);
@@ -180,6 +202,11 @@ final class GlBake implements BakeBackend {
                     }
                 }
                 batch.pictures[view] = download(target, render);
+                if (batch.depths != null) {
+                    float[] depth = new float[render * render];
+                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(target.getDepthTextureId(), depth);
+                    batch.depths[view] = ImpostorPixels.heights(depth, false);
+                }
             }
             batch.next = until;
         } finally {
@@ -199,7 +226,8 @@ final class GlBake implements BakeBackend {
             Lighting.setupFor3DItems();
         }
         if (batch.next < views) return false;
-        batch.readBack.done(batch.readBack.wanted() ? batch.pictures : null, null);
+        boolean wanted = batch.readBack.wanted();
+        batch.readBack.done(wanted ? batch.pictures : null, wanted ? batch.depths : null, null);
         return true;
     }
 

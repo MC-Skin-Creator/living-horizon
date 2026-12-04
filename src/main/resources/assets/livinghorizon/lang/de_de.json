@@ -378,7 +378,7 @@
   "livinghorizon.options.impostorAnimationDistance": "Weite animierter Bilder",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Entfernung, bis zu der sich vereinfachte Kreaturen, Spieler und Objekte weiter bewegen. Dahinter stehen sie still in ihrem Bild. Niedriger spart Videospeicher: Nur die innerhalb davon bekommen Bilder ihrer Bewegung.",
   "livinghorizon.options.impostorOctahedral": "Oktaeder-Modus",
-  "livinghorizon.options.impostorOctahedral.tooltip": "Vereinfachte Kreaturen und Objekte werden von rundherum und von oben abgebildet und beim Umrunden weich überblendet, beleuchtet wie ihr Modell. Experimentell: mehr Grafikspeicher. Mit einem Shaderpaket wird das nächste Bild gezeigt und vom Paket beleuchtet. Vor Minecraft 1.21.6 wird das nächste Bild ohne Überblenden gezeigt.",
+  "livinghorizon.options.impostorOctahedral.tooltip": "Vereinfachte Kreaturen und Objekte werden von rundherum und von oben abgebildet und beim Umrunden weich überblendet, beleuchtet wie ihr Modell. Experimentell: mehr Grafikspeicher. Mit einem Shaderpaket wird das nächste Bild gezeigt und vom Paket beleuchtet.",
   "livinghorizon.options.impostorOctaSettings": "Oktaeder-Einstellungen...",
   "livinghorizon.options.impostorOctaSettings.tooltip": "Wie viele Bilder der Oktaeder-Modus von jeder Figur macht und wie er sie zeichnet.",
   "livinghorizon.options.impostorOctaGrid": "Oktaeder-Raster",
