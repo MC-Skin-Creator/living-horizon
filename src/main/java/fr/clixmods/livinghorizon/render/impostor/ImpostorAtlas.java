@@ -536,7 +536,7 @@ public final class ImpostorAtlas {
             // nearest frame is drawn as a classic picture.
             octahedralShaderWanted = OctahedralImpostors.supported() && !IrisNormals.shaderPackOn();
             // Normal maps come from the depth of the views, which only some versions' bake reads back.
-            octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.reliefs();
+            octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.readsDepth();
             gridWanted = config.impostorOctaGrid;
         }
         return reliefWanted;
