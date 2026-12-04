@@ -579,6 +579,10 @@ come back, add it here in the same pull request: this file is what the next sess
   it a model for a while; `crowd` checks it. The same figure twice in the impostor screen: two
   keys for one look (a value the picture does not show); `ImpostorAtlas.place` compares a 64-bit
   hash of the pixels (`Look`) and makes the second an alias of the first.
+  Octahedral pictures lit wrong under a shader pack after it was turned off and on again: the
+  sheets baked for the mod's shader and for a pack have the same colours, both lit evenly, and
+  only their normal maps differ. `Look` hashes the normal map and the octahedral mode too; on
+  the colours alone the pack's key became an alias of the other and drew its normal map.
   `ImpostorKey` leaves out what never shows (positions, times, owners, names, sound variants,
   an item's damage), names variants by their registry key so that a sheet is found again in
   the next world, and learns per kind of mob the values seen changing again and again
