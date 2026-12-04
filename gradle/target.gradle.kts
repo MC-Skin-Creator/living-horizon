@@ -213,6 +213,8 @@ extra["lhMixins"] = buildList {
     add("LevelRendererMixin")
     // A figure's first view kept for its others (BakeReplay): where a render type draws its meshes.
     if (atLeast("1.21.1") && !atLeast("1.21.5") || atLeast("1.21.11") && !atLeast("26.2")) add("RenderTypeDrawMixin")
+    // Before 1.21.1 a render type draws what was built for it, not a mesh.
+    if (!atLeast("1.21.1")) add("RenderTypeEndMixin")
     // From 1.21.5 to 1.21.10 the composite render type draws, the render type's own draw abstract.
     if (atLeast("1.21.5") && !atLeast("1.21.11")) add("CompositeRenderTypeDrawMixin")
     // From 26.2 the feature renderers' vertex builders, where the render types draw no meshes.

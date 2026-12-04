@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-//? if >=26.3 {
-/*import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -10,7 +9,6 @@ import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL33C;
-import org.lwjgl.sdl.SDLVideo;
 import org.lwjgl.system.MemoryUtil;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -22,7 +20,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-*///?}
+//? if >=26.3 {
+/*import org.lwjgl.sdl.SDLVideo;
+*///?} else {
+import org.lwjgl.glfw.GLFW;
+//?}
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.joml.Matrix4f;
 import java.util.List;
@@ -38,41 +40,41 @@ import java.util.List;
  * type are drawn here; one with a glint, glowing eyes or anything else is drawn as before. The
  * colours and depth come back to the game's thread ({@link #drain}), which places them.
  *
- * <p>From 26.3, with OpenGL (the game's window is SDL's from 26.3). Off with
+ * <p>On every version, with OpenGL: a hidden SDL window from 26.3, where the game's window is SDL's,
+ * a hidden GLFW window before. Off with
  * {@code debugBakeThread}; turned off for the session by any failure of its own, said in the log.
  */
 public final class BakeThread {
     private BakeThread() {
     }
 
-    //? if >=26.3 {
-    /*/^* How pixels of a piece meet those already drawn. ^/
+    /** How pixels of a piece meet those already drawn. */
     enum Blend { NONE, ALPHA, ADDITIVE }
 
-    /^*
+    /**
      * How the thread draws one kind of render type the way the game's own shader for it would, in
      * a picture: its blending, whether the two lights shade it (glowing eyes and glints do not),
      * the alpha under which a pixel is dropped, and whether it hides what is drawn after it.
      * {@code skip}: drawn by the game with nothing to show in a picture (a shadow, an outline).
-     ^/
+     */
     record Adapter(String name, Blend blend, boolean lit, float cutout, boolean depthWrite, boolean skip) {
         static final Adapter SOLID = new Adapter("solid", Blend.NONE, true, 0.1f, true, false);
         static final Adapter TRANSLUCENT = new Adapter("translucent", Blend.ALPHA, true, 0.1f, true, false);
-        /^* Glowing eyes (spiders, endermen, phantoms): added over the body, at full light. ^/
+        /** Glowing eyes (spiders, endermen, phantoms): added over the body, at full light. */
         static final Adapter EYES = new Adapter("eyes", Blend.ADDITIVE, false, 0f, false, false);
-        /^* An enchantment glint, a charged creeper's swirl: a still frame of it, added over the figure. ^/
+        /** An enchantment glint, a charged creeper's swirl: a still frame of it, added over the figure. */
         static final Adapter GLOW = new Adapter("glow", Blend.ADDITIVE, false, 0f, false, false);
-        /^* Emissive textures (Entity Texture Features' and the game's): blended, at full light. ^/
+        /** Emissive textures (Entity Texture Features' and the game's): blended, at full light. */
         static final Adapter EMISSIVE = new Adapter("emissive", Blend.ALPHA, false, 0.1f, true, false);
         static final Adapter SKIPPED = new Adapter("skipped", Blend.NONE, false, 0f, false, true);
     }
 
-    /^*
+    /**
      * The adapter of a render type, from its pipeline's name: the game's families by what their
      * names hold, and any other mod's as a plain entity type, blended if it blends.
-     ^/
+     */
     static Adapter adapter(RenderType type) {
-        String location = type.pipeline().getLocation().getPath();
+        String location = name(type);
         if (location.contains("shadow") || location.contains("outline") || location.contains("lightning")
                 || location.contains("leash") || location.contains("debug")) {
             return Adapter.SKIPPED;
@@ -80,14 +82,39 @@ public final class BakeThread {
         if (location.contains("eyes")) return Adapter.EYES;
         if (location.contains("glint") || location.contains("energy") || location.contains("beam")) return Adapter.GLOW;
         if (location.contains("emissive")) return Adapter.EMISSIVE;
-        return type.hasBlending() ? Adapter.TRANSLUCENT : Adapter.SOLID;
+        return blends(type) ? Adapter.TRANSLUCENT : Adapter.SOLID;
     }
 
-    /^* One piece to draw: its texture, how, and its vertices. ^/
+    /**
+     * What a render type is called, which says its family: its pipeline's path from 1.21.5, the
+     * render type's own name before (entity_cutout_no_cull, eyes...).
+     */
+    private static String name(RenderType type) {
+        //? if >=1.21.10 {
+        return type.pipeline().getLocation().getPath();
+        //?} elif >=1.21.5 {
+        /*return ((RenderType.CompositeRenderType) type).renderPipeline.getLocation().getPath();
+        *///?} else
+        /*return type.name;*/
+    }
+
+    /** Whether a render type blends what it draws over what is there. */
+    private static boolean blends(RenderType type) {
+        //? if >=26.1 {
+        /*return type.hasBlending();
+        *///?} elif >=1.21.10 {
+        return type.pipeline().getBlendFunction().isPresent();
+        //?} elif >=1.21.5 {
+        /*return ((RenderType.CompositeRenderType) type).renderPipeline.getBlendFunction().isPresent();
+        *///?} else
+        /*return type.name.contains("translucent");*/
+    }
+
+    /** One piece to draw: its texture, how, and its vertices. */
     private record Piece(BakeReplay.Mesh mesh, int texture, Adapter adapter) {
     }
 
-    /^* Every view of a figure to draw, and where its pictures go. ^/
+    /** Every view of a figure to draw, and where its pictures go. */
     private record Job(List<Piece> pieces, Matrix4f[] moves, int width, int height, int render, int columns,
                        boolean depth, Vector3f light0, Vector3f light1, BakeBackend.ReadBack readBack) {
     }
@@ -98,21 +125,21 @@ public final class BakeThread {
     private static boolean started;
     private static long window, context;
 
-    /^* Places what the thread has drawn: on the game's thread, once a frame. ^/
+    /** Places what the thread has drawn: on the game's thread, once a frame. */
     public static void drain() {
         Runnable done;
         while ((done = DONE.poll()) != null) done.run();
     }
 
-    /^* Figures waiting for the thread. ^/
+    /** Figures waiting for the thread. */
     public static int waiting() {
         return JOBS.size();
     }
 
-    /^*
+    /**
      * Hands every view of a figure to the thread: true when it took them, the views then coming
      * back through {@code readBack}; false to draw them on the game's thread.
-     ^/
+     */
     static boolean submit(List<BakeReplay.Mesh> meshes, Matrix4f[] moves, int width, int height, int render, int columns,
                           boolean depth, boolean even, BakeBackend.ReadBack readBack) {
         if (!FarConfig.get().debugBakeThread || broken || !start()) return false;
@@ -142,49 +169,53 @@ public final class BakeThread {
         return true;
     }
 
-    /^* Figures the thread took, and render types that kept a figure on the game's thread, said once each. ^/
+    /** Figures the thread took, and render types that kept a figure on the game's thread, said once each. */
     private static int taken;
     private static final java.util.Set<String> LEFT_OUT = new java.util.HashSet<>();
 
-    /^* How many figures the thread has taken: for the game tests. ^/
+    /** How many figures the thread has taken: for the game tests. */
     public static int taken() {
         return taken;
     }
 
-    /^*
+    /**
      * Whether an SDL window is the thread's own hidden one: the game takes every window's events as
      * its own window's ({@code WindowEventMixin}), and this one's size (1×1) made the game 1×1.
-     ^/
+     */
     public static boolean ownsWindow(long handle) {
         return handle != 0 && handle == window;
     }
 
     private static void leftOut(RenderType type, String why) {
-        String name = type.pipeline().getLocation() + " (" + type + ")";
+        String name = name(type) + " (" + type + ")";
         if (LEFT_OUT.add(name)) {
             LivingHorizonClient.LOGGER.info("Simplified images with {} are drawn on the game's thread: {}", name, why);
         }
     }
 
-    /^* Render types drawn by the thread, said once each with their adapter, for other mods' figures. ^/
+    /** Render types drawn by the thread, said once each with their adapter, for other mods' figures. */
     private static final java.util.Set<String> USED = new java.util.HashSet<>();
 
     private static void used(RenderType type, Adapter adapter) {
-        String name = type.pipeline().getLocation().toString();
+        String name = name(type);
         if (USED.add(name)) LivingHorizonClient.LOGGER.debug("Simplified images: {} drawn by the picture thread as {}", name, adapter.name());
     }
 
     private static final Map<RenderType, Integer> TEXTURES = new HashMap<>();
-    private static Field state, textures;
+    //? if >=26.1 {
+    /*private static Field state, textures;
     private static Method location;
+    *///?}
 
-    /^* The OpenGL name of a render type's first texture, 0 for none known. ^/
+    /** The OpenGL name of a render type's first texture, 0 for none known. */
     private static int texture(RenderType type) {
         Integer known = TEXTURES.get(type);
         if (known != null) return known;
         int id = 0;
         try {
-            if (state == null) {
+            // From 26.1 the game is not obfuscated: its fields found by their names.
+            //? if >=26.1 {
+            /*if (state == null) {
                 state = RenderType.class.getDeclaredField("state");
                 state.setAccessible(true);
             }
@@ -199,10 +230,19 @@ public final class BakeThread {
                     location = binding.getClass().getDeclaredMethod("location");
                     location.setAccessible(true);
                 }
-                AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture((Identifier) location.invoke(binding));
-                if (texture.getTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) id = gl.glId();
+                id = glName((Identifier) location.invoke(binding));
             }
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            *///?} elif >=1.21.11 {
+            // The render type's setup, opened by the access widener: obfuscated, reflection cannot find it.
+            net.minecraft.client.renderer.rendertype.RenderSetup.TextureAndSampler bound = type.state.getTextures().get("Sampler0");
+            if (bound != null && bound.textureView().texture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) id = gl.glId();
+            //?} else {
+            /*if (type instanceof RenderType.CompositeRenderType composite) {
+                java.util.Optional<Identifier> first = composite.state.textureState.cutoutTexture();
+                if (first.isPresent()) id = glName(first.get());
+            }
+            *///?}
+        } catch (Exception e) {
             id = 0;
         }
         // A texture made again (a skin loaded, a pack changed) gets a new name: asked again then.
@@ -210,12 +250,22 @@ public final class BakeThread {
         return id;
     }
 
-    /^* The context and its thread, made once, on the game's thread, which holds the game's context. ^/
+    /** The OpenGL name of a texture of the game's, by its location; 0 for one with none. */
+    private static int glName(Identifier location) {
+        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
+        //? if >=1.21.5 {
+        return texture.getTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl ? gl.glId() : 0;
+        //?} else
+        /*return texture.getId();*/
+    }
+
+    /** The context and its thread, made once, on the game's thread, which holds the game's context. */
     private static boolean start() {
         if (started) return !broken;
         started = true;
         try {
-            long mainWindow = SDLVideo.SDL_GL_GetCurrentWindow(), mainContext = SDLVideo.SDL_GL_GetCurrentContext();
+            //? if >=26.3 {
+            /*long mainWindow = SDLVideo.SDL_GL_GetCurrentWindow(), mainContext = SDLVideo.SDL_GL_GetCurrentContext();
             if (mainWindow == 0 || mainContext == 0) return off("the game draws without OpenGL", null);
             // The attributes the game asks for its own context: OpenGL 3.3 core.
             SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -229,6 +279,26 @@ public final class BakeThread {
             // Making the new context changed the game's thread's: given back at once.
             SDLVideo.SDL_GL_MakeCurrent(mainWindow, mainContext);
             if (context == 0) return off("no shared context: " + org.lwjgl.sdl.SDLError.SDL_GetError(), null);
+            *///?} else {
+            // Before 26.3 the game's window is GLFW's: a hidden one beside it, its context sharing the
+            // game's textures, OpenGL 3.3 core (forward compatible, as macOS wants).
+            long mainWindow = GLFW.glfwGetCurrentContext();
+            if (mainWindow == 0) return off("the game draws without OpenGL", null);
+            GLFW.glfwDefaultWindowHints();
+            GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+            GLFW.glfwWindowHint(GLFW.GLFW_CLIENT_API, GLFW.GLFW_OPENGL_API);
+            GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, 3);
+            GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 3);
+            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
+            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, GLFW.GLFW_TRUE);
+            window = GLFW.glfwCreateWindow(1, 1, "Living Horizon pictures", 0L, mainWindow);
+            // The hints are the library's own: put back as they were for any window made after.
+            GLFW.glfwDefaultWindowHints();
+            // GLFW leaves the game's context current; said again in case a driver did not.
+            GLFW.glfwMakeContextCurrent(mainWindow);
+            context = window;
+            if (window == 0) return off("no shared context could be made", null);
+            //?}
             Thread thread = new Thread(BakeThread::run, "Living Horizon picture drawing");
             thread.setDaemon(true);
             thread.start();
@@ -251,10 +321,13 @@ public final class BakeThread {
 
     private static void run() {
         try {
-            if (!SDLVideo.SDL_GL_MakeCurrent(window, context)) {
+            //? if >=26.3 {
+            /*if (!SDLVideo.SDL_GL_MakeCurrent(window, context)) {
                 off("the shared context could not be made current", null);
                 return;
             }
+            *///?} else
+            GLFW.glfwMakeContextCurrent(window);
             GL.createCapabilities();
             setUp();
         } catch (Throwable e) {
@@ -365,10 +438,10 @@ public final class BakeThread {
         return shader;
     }
 
-    /^* Floats a vertex takes: position, texture, colour, normal. ^/
+    /** Floats a vertex takes: position, texture, colour, normal. */
     private static final int FLOATS = 12;
 
-    /^* A colour and a depth texture as large as the job's cells, attached to the framebuffer. ^/
+    /** A colour and a depth texture as large as the job's cells, attached to the framebuffer. */
     private static void target(int width, int height) {
         if (width == fbWidth && height == fbHeight) return;
         if (colour != 0) GL33C.glDeleteTextures(colour);
@@ -464,7 +537,7 @@ public final class BakeThread {
         }
     }
 
-    /^* A piece's quads as triangles, in every view, moved where each has it. ^/
+    /** A piece's quads as triangles, in every view, moved where each has it. */
     private static FloatBuffer vertices(BakeReplay.Mesh mesh, Matrix4f[] moves) {
         int quads = mesh.count / 4;
         FloatBuffer out = MemoryUtil.memAllocFloat(quads * 6 * FLOATS * moves.length);
@@ -495,21 +568,4 @@ public final class BakeThread {
         }
         return out.flip();
     }
-    *///?} else {
-    public static void drain() {
-    }
-
-    public static int taken() {
-        return 0;
-    }
-
-    public static int waiting() {
-        return 0;
-    }
-
-    static boolean submit(List<BakeReplay.Mesh> meshes, Matrix4f[] moves, int width, int height, int render, int columns,
-                          boolean depth, boolean even, BakeBackend.ReadBack readBack) {
-        return false;
-    }
-    //?}
 }

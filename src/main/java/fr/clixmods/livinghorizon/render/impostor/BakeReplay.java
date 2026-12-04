@@ -34,8 +34,8 @@ import java.util.List;
  * 26.2 ({@link #recording}, from {@code RenderTypeFeatureRendererMixin}). Only the plain entity
  * elements are kept (position, colour, texture, overlay, light, normal); with anything else the
  * figure is drawn by the game view by view, as before. A mod that draws past the render types (its
- * own render pass) would be missing from the replayed views. From 1.21.1, where vertices are
- * written the way they are now; before, the game draws every view.
+ * own render pass) would be missing from the replayed views. Before 1.21.1 the render types draw
+ * what was built for them ({@code RenderTypeEndMixin}), and vertices are written the old way.
  */
 public final class BakeReplay {
     /** One piece the game drew into a render type, its vertices as they were. */
@@ -72,10 +72,7 @@ public final class BakeReplay {
     private static boolean unusable;
 
     /** Whether this game version can replay a figure. */
-    //? if >=1.21.1 {
     public static final boolean SUPPORTED = true;
-    //?} else
-    /*public static final boolean SUPPORTED = false;*/
 
     private BakeReplay() {
     }
@@ -156,6 +153,75 @@ public final class BakeReplay {
         into.add(kept);
     }
     //?}
+
+    //? if <1.21.1 {
+    /*/^* The elements a replayed vertex may carry, and the padding after the normal. ^/
+    private static final List<com.mojang.blaze3d.vertex.VertexFormatElement> KNOWN = List.of(
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_POSITION, com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_COLOR,
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_UV0, com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_UV1,
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_UV2, com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_NORMAL,
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_PADDING);
+
+    /^*
+     * A render type draws what was built for it, before 1.21.1 ({@code RenderTypeEndMixin}): kept
+     * while a figure is being drawn for replay, read from the buffer as the game laid it out.
+     ^/
+    public static void drawn(RenderType type, com.mojang.blaze3d.vertex.BufferBuilder.RenderedBuffer built) {
+        List<Mesh> into = capturing;
+        if (into == null || unusable) return;
+        com.mojang.blaze3d.vertex.BufferBuilder.DrawState state = built.drawState();
+        com.mojang.blaze3d.vertex.VertexFormat format = state.format();
+        List<com.mojang.blaze3d.vertex.VertexFormatElement> elements = format.getElements();
+        if (!KNOWN.containsAll(elements) || !elements.contains(com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_POSITION)) {
+            unusable = true;
+            return;
+        }
+        int position = -1, color = -1, uv0 = -1, uv1 = -1, uv2 = -1, normals = -1, offset = 0;
+        for (com.mojang.blaze3d.vertex.VertexFormatElement element : elements) {
+            if (element == com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_POSITION) position = offset;
+            else if (element == com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_COLOR) color = offset;
+            else if (element == com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_UV0) uv0 = offset;
+            else if (element == com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_UV1) uv1 = offset;
+            else if (element == com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_UV2) uv2 = offset;
+            else if (element == com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_NORMAL) normals = offset;
+            offset += element.getByteSize();
+        }
+        int size = format.getVertexSize();
+        java.nio.ByteBuffer data = built.vertexBuffer().duplicate().order(java.nio.ByteOrder.nativeOrder());
+        int start = data.position();
+        Mesh kept = new Mesh(type);
+        kept.color = color >= 0;
+        kept.uv = uv0 >= 0;
+        kept.overlay = uv1 >= 0;
+        kept.light = uv2 >= 0;
+        kept.normal = normals >= 0;
+        for (int vertex = 0; vertex < state.vertexCount(); vertex++) {
+            int base = start + vertex * size;
+            int i = kept.count;
+            kept.next();
+            kept.positions[3 * i] = data.getFloat(base + position);
+            kept.positions[3 * i + 1] = data.getFloat(base + position + 4);
+            kept.positions[3 * i + 2] = data.getFloat(base + position + 8);
+            if (color >= 0) {
+                // Stored red, green, blue, alpha.
+                kept.colors[i] = (data.get(base + color + 3) & 0xFF) << 24 | (data.get(base + color) & 0xFF) << 16
+                        | (data.get(base + color + 1) & 0xFF) << 8 | data.get(base + color + 2) & 0xFF;
+            }
+            if (uv0 >= 0) {
+                kept.uvs[2 * i] = data.getFloat(base + uv0);
+                kept.uvs[2 * i + 1] = data.getFloat(base + uv0 + 4);
+            }
+            if (uv1 >= 0) kept.overlays[i] = (data.getShort(base + uv1) & 0xFFFF) | (data.getShort(base + uv1 + 2) & 0xFFFF) << 16;
+            if (uv2 >= 0) kept.lights[i] = (data.getShort(base + uv2) & 0xFFFF) | (data.getShort(base + uv2 + 2) & 0xFFFF) << 16;
+            if (normals >= 0) {
+                kept.normals[3 * i] = data.get(base + normals) / 127f;
+                kept.normals[3 * i + 1] = data.get(base + normals + 1) / 127f;
+                kept.normals[3 * i + 2] = data.get(base + normals + 2) / 127f;
+            }
+        }
+        into.add(kept);
+    }
+    *///?}
 
     //? if >=1.21.1 {
     /**
@@ -308,8 +374,32 @@ public final class BakeReplay {
         }
     }
     //?} else {
-    /*static void replay(List<Mesh> meshes, Matrix4f move, Sink sink) {
-        throw new UnsupportedOperationException("No replayed bakes on this version");
+    /*/^* As above, through the vertex builder of these versions, element by element in the format's order. ^/
+    static void replay(List<Mesh> meshes, Matrix4f move, Sink sink) {
+        Matrix3f turn = new Matrix3f(move).normal();
+        PoseStack identity = new PoseStack();
+        for (Mesh mesh : meshes) {
+            if (mesh.count == 0) continue;
+            sink.draw(identity, mesh.type, (at, out) -> {
+                Vector3f point = new Vector3f(), normal = new Vector3f();
+                for (int i = 0; i < mesh.count; i++) {
+                    point.set(mesh.positions[3 * i], mesh.positions[3 * i + 1], mesh.positions[3 * i + 2]);
+                    move.transformPosition(point);
+                    out.vertex(point.x, point.y, point.z);
+                    if (mesh.color) out.color(mesh.colors[i]);
+                    if (mesh.uv) out.uv(mesh.uvs[2 * i], mesh.uvs[2 * i + 1]);
+                    if (mesh.overlay) out.overlayCoords(mesh.overlays[i] & 0xFFFF, mesh.overlays[i] >>> 16);
+                    if (mesh.light) out.uv2(mesh.lights[i] & 0xFFFF, mesh.lights[i] >>> 16);
+                    if (mesh.normal) {
+                        normal.set(mesh.normals[3 * i], mesh.normals[3 * i + 1], mesh.normals[3 * i + 2]);
+                        turn.transform(normal);
+                        if (normal.lengthSquared() > 1e-8f) normal.normalize();
+                        out.normal(normal.x, normal.y, normal.z);
+                    }
+                    out.endVertex();
+                }
+            });
+        }
     }
     *///?}
 }

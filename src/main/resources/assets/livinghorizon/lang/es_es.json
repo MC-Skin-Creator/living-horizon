@@ -400,7 +400,7 @@
   "livinghorizon.options.debugAllPictured": "Simplificar siempre",
   "livinghorizon.options.debugAllPictured.tooltip": "Todas las criaturas se dibujan como imagen simplificada, por cerca o grandes que estén, incluidas las del juego a tu alrededor y con el catalejo: para mirar las imágenes de cerca.",
   "livinghorizon.options.debugBakeThread": "Hilo de imágenes",
-  "livinghorizon.options.debugBakeThread.tooltip": "Dibuja las vistas de las imágenes simplificadas en un hilo propio, fuera del fotograma del juego (Minecraft 26.3, OpenGL). Desactivado, para comparar: cada vista se dibuja en el fotograma del juego.",
+  "livinghorizon.options.debugBakeThread.tooltip": "Dibuja las vistas de las imágenes simplificadas en un hilo propio, fuera del fotograma del juego (OpenGL). Desactivado, para comparar: cada vista se dibuja en el fotograma del juego.",
   "livinghorizon.options.debugBoxes": "Cajas en los mobs",
   "livinghorizon.options.debugBoxes.tooltip": "Una caja y un punto alrededor de cada mob y jugador lejano, visibles a través del terreno, del color de lo que fue de él: verde copia dibujada, cian mob real dibujado por el mod, azul jugador, amarillo demasiado pequeño, naranja detrás de bloques, rojo fuera de la vista, morado en construcción, gris más allá del máximo. Rosa: una criatura adivinada a partir de la semilla.",
   "livinghorizon.options.debugLabels": "Etiquetas en los mobs",

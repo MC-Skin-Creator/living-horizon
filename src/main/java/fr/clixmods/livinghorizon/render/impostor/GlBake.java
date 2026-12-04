@@ -105,6 +105,8 @@ final class GlBake implements BakeBackend {
         java.util.List<BakeReplay.Mesh> meshes;
         /^* From where the first view has the figure back to the figure's own place. ^/
         org.joml.Matrix4f fromFirst;
+        /^* Handed to the picture thread, which hands the pictures back itself. ^/
+        boolean handed;
         /^* The depth of each view, for a sheet with a normal map; null otherwise. ^/
         float[][] depths;
         int next;
@@ -201,6 +203,12 @@ final class GlBake implements BakeBackend {
                         batch.fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
                     }
                 }
+                // Every view drawn on the picture thread where it can: this frame paid for the first alone.
+                if (keep && batch.meshes != null && handOver(batch, request, render, views)) {
+                    batch.next = views;
+                    batch.handed = true;
+                    break;
+                }
                 batch.pictures[view] = download(target, render);
                 if (batch.depths != null) {
                     float[] depth = new float[render * render];
@@ -208,7 +216,7 @@ final class GlBake implements BakeBackend {
                     batch.depths[view] = ImpostorPixels.heights(depth, false);
                 }
             }
-            batch.next = until;
+            if (!batch.handed) batch.next = until;
         } finally {
             ImpostorAtlas.drawing(null);
             RenderSystem.restoreProjectionMatrix();
@@ -226,6 +234,8 @@ final class GlBake implements BakeBackend {
             Lighting.setupFor3DItems();
         }
         if (batch.next < views) return false;
+        // The thread hands its pictures back itself.
+        if (batch.handed) return true;
         boolean wanted = batch.readBack.wanted();
         batch.readBack.done(wanted ? batch.pictures : null, wanted ? batch.depths : null, null);
         return true;
@@ -247,6 +257,23 @@ final class GlBake implements BakeBackend {
             MemoryUtil.memFree(all);
         }
         return pixels;
+    }
+
+    /^*
+     * Every view of a figure, from its first view's vertices, to the picture thread: each turned and
+     * moved to a cell of its own in one target, eight to a row. Whether the thread took them.
+     ^/
+    private static boolean handOver(Batch batch, ImpostorAtlas.Request request, int render, int views) {
+        int columns = Math.min(views, 8), rows = (views + columns - 1) / columns;
+        org.joml.Matrix4f[] moves = new org.joml.Matrix4f[views];
+        for (int view = 0; view < views; view++) {
+            moves[view] = new org.joml.Matrix4f()
+                    .translation(view % columns * render, view / columns * render, 0f)
+                    .mul(ImpostorAtlas.placement(request, batch.size, render, view))
+                    .mul(batch.fromFirst);
+        }
+        return BakeThread.submit(batch.meshes, moves, columns * render, rows * render, render, columns,
+                ImpostorAtlas.normalMaps(request), ImpostorAtlas.evenLight(request), batch.readBack);
     }
 
     @Override

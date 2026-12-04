@@ -1060,11 +1060,15 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
 - **Replayed views** (from 1.21.11, `BakeReplay`). The game builds every vertex of a figure on
   the CPU for each view: most of a sheet's cost. The first view of a mob or a player is drawn by the
-  game and its vertices are kept: up to 26.1 from the meshes its render types draw
-  (`RenderTypeDrawMixin`), from 26.2 from the feature renderers' vertex builders
-  (`RenderTypeFeatureRendererMixin`). Every view is then those vertices moved from the first view's
-  frame to its own (`ImpostorAtlas.placement`: the pose, the lift, the body turned by `180 - facing`)
-  and to a cell of one target holding all of them, eight a row (`OverrideBake.replayAll`), handed to
+  game and its vertices are kept, on every version: before 1.21.1 from what the render types draw
+  (`RenderTypeEndMixin`, a built buffer read in its format's layout, replayed through the old vertex
+  builder), up to 26.1 from the meshes they draw (`RenderTypeDrawMixin`; `CompositeRenderTypeDrawMixin`
+  from 1.21.5 to 1.21.10, where the composite render type draws), from 26.2 from the feature
+  renderers' vertex builders (`RenderTypeFeatureRendererMixin`). Every view is then those vertices
+  moved from the first view's frame to its own (`ImpostorAtlas.placement`: the pose, the lift, the
+  body turned by `180 - facing`). Before 1.21.6 (`GlBake`, `DeviceBake`) the views are replayed one by
+  one into the bake's target, each read back as before; from 1.21.6 they go to a cell of one target
+  holding all of them, eight a row (`OverrideBake.replayAll`), handed to
   the same render types through a `Sink` and drawn in one go. Colour and depth are read back once for
   the whole sheet and cut into views (`readBackCells`): one wait for the GPU instead of one a view.
   A piece with elements other than position, colour, texture, overlay, light and normal makes the
@@ -1072,12 +1076,15 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   Something a mod draws past the render types would be missing. `-Dlh.bakeReplay=false` draws every
   view; the `bakereplay` scenario bakes both ways and logs the cost (26.3, llvmpipe: an octahedral
   sheet 35.7 ms drawn, 7.8 ms replayed; a classic one 15.0 and 3.1).
-- **On a thread of its own** (26.3, OpenGL, `BakeThread`, `debugBakeThread`). Once the first view is
-  kept, the views are drawn by a context of the mod's on a hidden SDL window, sharing the game's
+- **On a thread of its own** (every version, OpenGL, `BakeThread`, `debugBakeThread`). Once the first
+  view is kept, the views are drawn by a context of the mod's on a hidden window (SDL's from 26.3,
+  GLFW's before, OpenGL 3.3 core) sharing the game's
   textures, on the thread "Living Horizon picture drawing", with a shader doing what the entity
   shader does for a picture (texture, vertex colour, the two lights, the cut-out). The game's frame
   pays for the first view only (26.3, llvmpipe: an octahedral sheet 0.8 ms instead of 37.8). Each
-  render type is drawn through an adapter (`BakeThread.adapter`, from its pipeline's name): solid or
+  render type is drawn through an adapter (`BakeThread.adapter`, from its pipeline's name from 1.21.5,
+  the render type's own before; its first texture from its setup or composite state, opened by the
+  access widener before 26.1, where the game is obfuscated and reflection finds nothing): solid or
   translucent for entity, armour, item and other mods' types; glowing eyes added at full light; a
   glint, a charged creeper's swirl or a beam added as a still frame (the game scrolls them); emissive
   textures blended at full light; shadows, outlines, leashes skipped. A piece without texture

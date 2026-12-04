@@ -170,3 +170,25 @@ accessible class net/minecraft/client/renderer/RenderStateShard$LightmapStateSha
 # @since 1.21.5
 # @until 1.21.5
 accessible field net/minecraft/client/renderer/RenderPipelines ENTITY_SNIPPET Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;
+
+# The picture thread (BakeThread) finds the texture of a render type through its setup, which the
+# game keeps to itself; obfuscated before 26.1, so out of reflection's reach.
+# @since 1.21.11
+# @until 1.21.11
+accessible field net/minecraft/client/renderer/rendertype/RenderType state Lnet/minecraft/client/renderer/rendertype/RenderSetup;
+
+# The picture thread (BakeThread) before 1.21.11: a render type's first texture, in its composite state.
+# @until 1.21.10
+accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType state Lnet/minecraft/client/renderer/RenderType$CompositeState;
+accessible field net/minecraft/client/renderer/RenderType$CompositeState textureState Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;
+accessible class net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard
+accessible method net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard cutoutTexture ()Ljava/util/Optional;
+
+# The picture thread (BakeThread) before 1.21.5: a render type's family, from its name.
+# @until 1.21.4
+accessible field net/minecraft/client/renderer/RenderStateShard name Ljava/lang/String;
+
+# The picture thread (BakeThread) from 1.21.5 to 1.21.8: a render type's pipeline, which says its family.
+# @since 1.21.5
+# @until 1.21.8
+accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType renderPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;
