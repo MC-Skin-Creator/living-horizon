@@ -72,6 +72,10 @@ final class DeviceBake implements BakeBackend {
         ReadBack readBack;
         int render, bytes, views, next;
         GpuBuffer buffer;
+        /^* The first view's vertices, which the others replay ({@link BakeReplay}); null when drawn view by view. ^/
+        java.util.List<BakeReplay.Mesh> meshes;
+        /^* From where the first view has the figure back to the figure's own place. ^/
+        org.joml.Matrix4f fromFirst;
     }
 
     @Override
@@ -131,8 +135,23 @@ final class DeviceBake implements BakeBackend {
             int until = (int) Math.min(batch.views, (long) batch.next + count);
             for (int view = batch.next; view < until; view++) {
                 encoder.clearColorAndDepthTextures(target.getColorTexture(), 0, target.getDepthTexture(), 1.0);
-                ImpostorAtlas.draw(minecraft, batch.request, view, ImpostorAtlas.pose(batch.request, batch.size, render, view), buffers);
-                buffers.endBatch();
+                // The first view of a mob drawn by the game, its vertices kept: the others replay them, turned.
+                boolean keep = view == 0 && ImpostorAtlas.replayable(batch.request);
+                if (keep) BakeReplay.start();
+                try {
+                    if (batch.meshes != null) {
+                        BakeReplay.replay(batch.meshes, new org.joml.Matrix4f(ImpostorAtlas.placement(batch.request, batch.size, render, view))
+                                .mul(batch.fromFirst), new fr.clixmods.livinghorizon.render.Sink(buffers));
+                    } else {
+                        ImpostorAtlas.draw(minecraft, batch.request, view, ImpostorAtlas.pose(batch.request, batch.size, render, view), buffers);
+                    }
+                    buffers.endBatch();
+                } finally {
+                    if (keep) {
+                        batch.meshes = BakeReplay.stop();
+                        batch.fromFirst = ImpostorAtlas.placement(batch.request, batch.size, render, 0).invert();
+                    }
+                }
                 boolean last = view == batch.views - 1;
                 encoder.copyTextureToBuffer(target.getColorTexture(), batch.buffer, batch.bytes * view,
                         last ? () -> readBack(batch) : () -> {

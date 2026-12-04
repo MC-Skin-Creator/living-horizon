@@ -92,6 +92,10 @@ final class GlBake implements BakeBackend {
         double size;
         ReadBack readBack;
         int[][] pictures;
+        /^* The first view's vertices, which the others replay ({@link BakeReplay}); null when drawn view by view. ^/
+        java.util.List<BakeReplay.Mesh> meshes;
+        /^* From where the first view has the figure back to the figure's own place. ^/
+        org.joml.Matrix4f fromFirst;
         int next;
     }
 
@@ -158,8 +162,23 @@ final class GlBake implements BakeBackend {
                 //?} else
                 //target.clear(Minecraft.ON_OSX);
                 target.bindWrite(true);
-                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, batch.size, render, view), buffers);
-                buffers.endBatch();
+                // The first view of a mob drawn by the game, its vertices kept: the others replay them, turned.
+                boolean keep = view == 0 && ImpostorAtlas.replayable(request);
+                if (keep) BakeReplay.start();
+                try {
+                    if (batch.meshes != null) {
+                        BakeReplay.replay(batch.meshes, new org.joml.Matrix4f(ImpostorAtlas.placement(request, batch.size, render, view))
+                                .mul(batch.fromFirst), new fr.clixmods.livinghorizon.render.Sink(buffers));
+                    } else {
+                        ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, batch.size, render, view), buffers);
+                    }
+                    buffers.endBatch();
+                } finally {
+                    if (keep) {
+                        batch.meshes = BakeReplay.stop();
+                        batch.fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
+                    }
+                }
                 batch.pictures[view] = download(target, render);
             }
             batch.next = until;

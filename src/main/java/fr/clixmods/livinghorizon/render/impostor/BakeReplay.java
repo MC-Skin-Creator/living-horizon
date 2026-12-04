@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-//? if >=1.21.11 && <26.2 {
+//? if >=1.21.1 && <26.2 {
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
@@ -30,11 +30,12 @@ import java.util.List;
  * the same textures, shaders and light.
  *
  * <p>Kept from the meshes the render types draw up to 26.1 ({@link #drawn}, from
- * {@code RenderTypeDrawMixin}), and from the vertex builders the feature renderers write into from
+ * {@code RenderTypeDrawMixin}, or {@code CompositeRenderTypeDrawMixin} from 1.21.5 to 1.21.10), and from the vertex builders the feature renderers write into from
  * 26.2 ({@link #recording}, from {@code RenderTypeFeatureRendererMixin}). Only the plain entity
  * elements are kept (position, colour, texture, overlay, light, normal); with anything else the
  * figure is drawn by the game view by view, as before. A mod that draws past the render types (its
- * own render pass) would be missing from the replayed views. From 1.21.11.
+ * own render pass) would be missing from the replayed views. From 1.21.1, where vertices are
+ * written the way they are now; before, the game draws every view.
  */
 public final class BakeReplay {
     /** One piece the game drew into a render type, its vertices as they were. */
@@ -71,7 +72,7 @@ public final class BakeReplay {
     private static boolean unusable;
 
     /** Whether this game version can replay a figure. */
-    //? if >=1.21.11 {
+    //? if >=1.21.1 {
     public static final boolean SUPPORTED = true;
     //?} else
     /*public static final boolean SUPPORTED = false;*/
@@ -97,7 +98,7 @@ public final class BakeReplay {
         return capturing != null;
     }
 
-    //? if >=1.21.11 && <26.2 {
+    //? if >=1.21.1 && <26.2 {
     /** The elements a replayed vertex may carry. */
     private static final List<VertexFormatElement> KNOWN = List.of(VertexFormatElement.POSITION,
             VertexFormatElement.COLOR, VertexFormatElement.UV0, VertexFormatElement.UV1, VertexFormatElement.UV2,
@@ -156,7 +157,7 @@ public final class BakeReplay {
     }
     //?}
 
-    //? if >=1.21.11 {
+    //? if >=1.21.1 {
     /**
      * The vertex builder a feature renderer writes {@code type}'s vertices into, while a figure is
      * drawn for replay: the same one, its vertices kept as they go by. Itself otherwise.
@@ -266,12 +267,14 @@ public final class BakeReplay {
         }
         *///?}
 
+        //? if >=1.21.11 {
         @Override
         public VertexConsumer setLineWidth(float width) {
             unusable = true;
             out.setLineWidth(width);
             return this;
         }
+        //?}
     }
 
     /**
