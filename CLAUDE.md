@@ -563,6 +563,15 @@ come back, add it here in the same pull request: this file is what the next sess
   `track/ModdedMobs` yet, or what `compat/` reaches in its mod by reflection was renamed (the
   log says "found, but not the version this mod knows"). Supporting one is an entry there:
   its flight, and what its copy needs to be drawn as its mod draws it.
+- **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
+  "Caught error loading resourcepacks, removing all selected resourcepacks", a
+  `NullPointerException` under `ShaderManager$1.applyImport`): from 1.21.2 the game reads every
+  shader of every mod as resources load and resolves its `#moj_import`s; one it cannot resolve
+  (`minecraft:dynamictransforms.glsl`, from 1.21.6 only) fails the whole load. A shader goes only
+  into the jars of the versions that read it (`gradle/target.gradle.kts`, the octahedral ones).
+  Before 1.21.2 the game resolves no other mod's include: `octahedral_impostor_legacy` gets the
+  mod's own written into it as it is packed, and the game makes only the shaders it is told of
+  (`Events.shader`, `OctahedralImpostors.register`).
 - **Impostors before 1.21.6** (empty or missing pictures, or a figure flashing over the screen
   at the start of a frame): the game has no output override there, so `ImpostorAtlas` bakes
   at the start of the frame (`GameRendererMixin`) into a target of its own, which
@@ -579,6 +588,10 @@ come back, add it here in the same pull request: this file is what the next sess
   it a model for a while; `crowd` checks it. The same figure twice in the impostor screen: two
   keys for one look (a value the picture does not show); `ImpostorAtlas.place` compares a 64-bit
   hash of the pixels (`Look`) and makes the second an alias of the first.
+  Octahedral pictures lit wrong under a shader pack after it was turned off and on again: the
+  sheets baked for the mod's shader and for a pack have the same colours, both lit evenly, and
+  only their normal maps differ. `Look` hashes the normal map and the octahedral mode too; on
+  the colours alone the pack's key became an alias of the other and drew its normal map.
   `ImpostorKey` leaves out what never shows (positions, times, owners, names, sound variants,
   an item's damage), names variants by their registry key so that a sheet is found again in
   the next world, and learns per kind of mob the values seen changing again and again
@@ -604,6 +617,26 @@ come back, add it here in the same pull request: this file is what the next sess
   again with more room round it (`ImpostorPixels.growth`), drawn smaller in a tile of the same 64
   pixels: tiles two or three times larger took four or nine times the memory for a figure a dozen
   pixels tall. `impostoredges` and `longmobs` show both.
+- **Simplified images wrong but right with *Picture Thread* off** (*Debug Options*): the
+  views after the first are drawn by `BakeThread`'s own shader, through an adapter per render type
+  (`BakeThread.adapter`, by its pipeline's name). A type drawn wrong needs an adapter of its own, or
+  `Adapter.SKIPPED`. The log says if the thread could not start, or which type kept a figure on the
+  game's thread ("drawn on the game's thread"). With Vulkan (from 26.2) the thread is `VulkanBake`:
+  reproduce with `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` (lavapipe and Vulkan's validation layers),
+  whose messages in the log name what went wrong; only those after "Destroy" are the game closing.
+- **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
+  its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
+  window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
+  `WindowEventMixin` leaves out that window's events; any other window the mod makes needs the same.
+- **Octahedral pictures gliding, legs still** (mobs moving as pictures with *Octahedral Mode* on,
+  their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
+  (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
+  walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
+  (`ImpostorAtlas.WALK_GRID`).
+- **Every simplified image made again when a shader pack is turned on or off**: the pack decides
+  whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
+  sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
+  says what they were baked for.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
@@ -841,6 +874,11 @@ come back, add it here in the same pull request: this file is what the next sess
   The Fabric API's client networking stays in `ClientNetwork`, which a server never loads.
   Check a server by installing the loader's server from its installer, the jar in `mods/`,
   and reading the console for "sharing the positions of this server".
+- **A NeoForge node failing to prepare the game** ("cannot override ... attempting to assign weaker
+  access privileges" in `createMinecraftArtifacts`, the recompile step): the access widener made
+  public a protected method that the game's subclasses override, and NeoForge recompiles the game
+  with it. CI may pass from its cached game. Reach such a method with a Mixin `@Invoker`
+  (`TextureStateAccessor`), never the widener; `EntityRenderer`'s culling methods do it on 26.x.
 - **Disconnected on Forge with "mismatched mod channel list"** (a single player world closing as
   it opens, players with the mod kicked from a Forge server with it; Forge 1.20.2 and later):
   Forge's `ChannelBuilder.optional()` freezes the versions each side accepts to the protocol
@@ -873,7 +911,9 @@ come back, add it here in the same pull request: this file is what the next sess
   calls per mob per frame; the log says why. The depth copies that only the debug view reads
   (`saved`, `drawn` when nothing was merged) are made only with *Depth View* on. **Never remove
   either**: the author measured 70 to 100 FPS from the two together; the per-box queries are the
-  fallback for OpenGL older than 4.3 and nothing else.
+  fallback for a context without shader storage buffers and nothing else. Tested on the version
+  alone it was taken on NVIDIA with 26.x, whose context says 3.3 with all of 4.6's extensions:
+  `wordsSupported` takes the extensions too (check with `MESA_GL_VERSION_OVERRIDE=3.3`).
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with

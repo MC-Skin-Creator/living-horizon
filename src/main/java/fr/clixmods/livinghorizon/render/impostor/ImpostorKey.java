@@ -72,7 +72,9 @@ public record ImpostorKey(String type, long appearance, int posture) {
     public static final String PLAYER = "minecraft:player";
 
     /** Postures a figure's picture is baked in: standing, as most are, seated, or lying down. */
-    public static final int STANDING = 0, SEATED = 1, LYING = 2;
+    public static final int STANDING = 0, SEATED = 1, LYING = 2, CROUCHING = 3, SWIMMING = 4;
+    /** Every posture a player may be pictured in, with {@code impostorPlayerPostures}. */
+    public static final int[] PLAYER_POSTURES = {STANDING, CROUCHING, SWIMMING, SEATED, LYING};
 
     /** A figure standing: every mob, the mod's own figures, the sheets kept on disk. */
     public ImpostorKey(String type, long appearance) {
@@ -232,14 +234,33 @@ public record ImpostorKey(String type, long appearance, int posture) {
         return new ImpostorKey(PLAYER, hash * 31 + type(mount).hashCode());
     }
 
-    /** A player who logged off: sitting on the ground or in a bed; standing otherwise. */
+    /**
+     * A player who logged off: sitting on the ground or in a bed. A player online, with
+     * {@code impostorPlayerPostures} (from 1.21.2, where the states carry it): asleep, swimming or
+     * crouching as they are. Standing otherwise.
+     */
     public static int posture(Entity entity) {
-        if (!(entity instanceof RestingPuppet puppet)) return STANDING;
+        if (!(entity instanceof RestingPuppet puppet)) {
+            //? if >=1.21.2 {
+            if (entity instanceof net.minecraft.world.entity.player.Player player
+                    && fr.clixmods.livinghorizon.FarConfig.get().impostorPlayerPostures && !player.isFallFlying()) {
+                if (player.getPose() == net.minecraft.world.entity.Pose.SLEEPING) return LYING;
+                if (player.isVisuallySwimming()) return SWIMMING;
+                if (player.isCrouching()) return CROUCHING;
+            }
+            //?}
+            return STANDING;
+        }
         return switch (puppet.look()) {
             case SIT -> SEATED;
             case BED -> LYING;
             default -> STANDING;
         };
+    }
+
+    /** The same figure baked in another posture. */
+    public static ImpostorKey inPosture(ImpostorKey key, int posture) {
+        return key.posture == posture ? key : new ImpostorKey(key.type, key.appearance, posture);
     }
 
     private static ImpostorKey look(Entity entity) {

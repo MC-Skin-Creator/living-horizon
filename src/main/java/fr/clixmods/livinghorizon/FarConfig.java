@@ -404,6 +404,12 @@ public final class FarConfig {
 
     /** Distant players become impostors too; off, they keep their whole model at any distance. */
     public boolean impostorPlayers = true;
+    /**
+     * Players pictured in every posture, baked ahead (standing, crouching, swimming, sitting, lying):
+     * a player who crouches or swims far away keeps a picture in that posture. Off, they are
+     * pictured standing whatever they do, and their pictures take a fifth of the video memory.
+     */
+    public boolean impostorPlayerPostures = true;
 
     /**
      * Under a shader pack, the impostors' pictures are baked lit evenly, each with a normal map
@@ -658,6 +664,13 @@ public final class FarConfig {
      * own ones near the player included, through a spyglass too: to look at the pictures up close.
      */
     public boolean debugAllPictured = false;
+    /**
+     * The views of a simplified image after its first drawn on a thread of their own (OpenGL or Vulkan),
+     * not on the game's: off, to compare, every view is drawn in the game's frame.
+     */
+    public boolean debugBakeThread = true;
+    /** A bar at the top of the screen while simplified images are being prepared (ui/BakeProgress). */
+    public boolean debugBakeProgress = false;
     /** 0: off; 1: the game's depth; 2: with the far terrain merged in; 3: after the entities; 4: the whole world drawn. */
     public int debugDepthView = 0;
 

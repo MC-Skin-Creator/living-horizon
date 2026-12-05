@@ -79,4 +79,18 @@ class ImpostorThresholdTest {
         assertEquals(0, ImpostorThreshold.approach(5000, 1, 0, 0, 5));
         assertEquals(0, ImpostorThreshold.approach(0, 0, 128, 20, 5));
     }
+
+    @Test
+    void throughASpyglassOnlyTheSizeCounts() {
+        // Far past the distance, but large on screen through the spyglass: its model.
+        assertFalse(ImpostorThreshold.pictured(200, 40, false, ImpostorThreshold.fromDistance(40, true),
+                ImpostorThreshold.belowPixels(0, true)));
+        // Small even through it: a picture, at 10 pixels when no size is set.
+        assertTrue(ImpostorThreshold.pictured(200, 6, false, ImpostorThreshold.fromDistance(40, true),
+                ImpostorThreshold.belowPixels(0, true)));
+        // A size set is kept, and without a spyglass nothing changes.
+        assertEquals(24, ImpostorThreshold.belowPixels(24, true));
+        assertEquals(40, ImpostorThreshold.fromDistance(40, false));
+        assertEquals(0, ImpostorThreshold.belowPixels(0, false));
+    }
 }

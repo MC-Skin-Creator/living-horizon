@@ -33,6 +33,8 @@ public final class OctahedralScenario implements Scenario {
             config.impostorDistance = 32;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
+            // The progress bar, shown only on demand, for the "progress" screenshots.
+            config.debugBakeProgress = true;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.row(world, MOBS, 3, 50, 2.6);
@@ -46,6 +48,10 @@ public final class OctahedralScenario implements Scenario {
             bake(context, true);
             Scene.screenshot(context, this, "level-octahedral");
             Scene.screenshotAtlas(context, this);
+            // Drawn by the mod's own shader on every version, without a shader pack.
+            boolean shader = context.computeOnClient(minecraft -> ImpostorAtlas.octahedralShader());
+            Scene.log("octahedral shader: " + shader);
+            if (!shader) throw new AssertionError("The octahedral pictures are not drawn by the mod's shader");
 
             // Back to classic, then octahedral again: both kinds are kept, nothing is baked anew.
             // A figure whose look changed meanwhile (a horse grazing) gets a sheet of its own: only the

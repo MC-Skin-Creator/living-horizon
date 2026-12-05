@@ -9,18 +9,31 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.resources.Identifier;
 import java.util.Arrays;
-*///?} elif >=1.21.6 {
+*///?} elif >=1.21.5 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import java.util.Arrays;
-//?}
+//?} else {
+/*import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import fr.clixmods.livinghorizon.LivingHorizonClient;
+import net.minecraft.resources.Identifier;
+import java.util.Arrays;
+*///?}
+//? if >=1.21.2 && <1.21.5 {
+/*import net.minecraft.client.renderer.ShaderDefines;
+import net.minecraft.client.renderer.ShaderProgram;
+*///?} elif <1.21.2 {
+/*import fr.clixmods.livinghorizon.platform.Events;
+import net.minecraft.client.renderer.ShaderInstance;
+*///?}
 //? if >=26.2 && <26.3
 //import net.minecraft.client.renderer.BindGroupLayouts;
 //? if >=1.21.11 && <26.3
 import net.minecraft.client.renderer.rendertype.RenderSetup;
-//? if >=1.21.6 && <1.21.11
+//? if <1.21.11
 //import net.minecraft.client.renderer.RenderStateShard;
 import fr.clixmods.livinghorizon.FarConfig;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -38,11 +51,13 @@ import net.minecraft.client.renderer.rendertype.RenderType;
  * as for any entity. The CPU works none of it out: it writes the same four vertices whichever
  * way the figure is seen. What the two shaders share is in {@code octahedral_impostor.glsl}.
  *
- * <p>From 1.21.6, where the game has render pipelines and the uniform blocks the shaders read;
- * 26.3's shaders take their includes and locations another way
- * ({@code octahedral_impostor_renderpearl}). Never under a shader pack, which would not know the
- * shader. Elsewhere the octahedral sheets are drawn a frame at a time, the nearest
- * ({@link ImpostorAtlas#octahedralShader()}).
+ * <p>From 1.21.6 the game has render pipelines and the uniform blocks the shaders read; 26.3's
+ * shaders take their includes and locations another way ({@code octahedral_impostor_renderpearl}).
+ * Before 1.21.6 the shaders read the game's plain uniforms ({@code octahedral_impostor_legacy}): a
+ * pipeline in 1.21.5, a shader program the game makes when asked from 1.21.2, and before that a
+ * shader the game makes with its own as resources load ({@link #register}). Never under a shader
+ * pack, which would not know the shader: there the octahedral sheets are drawn a frame at a time,
+ * the nearest ({@link ImpostorAtlas#octahedralShader()}).
  */
 public final class OctahedralImpostors {
     /** The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax}, the normal maps. */
@@ -62,6 +77,15 @@ public final class OctahedralImpostors {
     //? if >=26.3 {
     /*/^* Whether this game version can draw octahedral impostors. ^/
     public static final boolean SUPPORTED = true;
+
+    /^* Whether the shader is there to draw them: always, the game makes it when asked. ^/
+    public static boolean supported() {
+        return SUPPORTED;
+    }
+
+    /^* Nothing to do before 1.21.2 only. ^/
+    public static void register() {
+    }
 
     /^* The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. ^/
     private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
@@ -96,9 +120,18 @@ public final class OctahedralImpostors {
         if ((variant & NORMALS) != 0) setup.withTexture("Sampler1", ImpostorAtlas.normalsId(page));
         return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page, setup.createRenderSetup());
     }
-    *///?} elif >=1.21.6 {
+    *///?} elif >=1.21.5 {
     /** Whether this game version can draw octahedral impostors. */
     public static final boolean SUPPORTED = true;
+
+    /** Whether the shader is there to draw them: always, the game makes it when asked. */
+    public static boolean supported() {
+        return SUPPORTED;
+    }
+
+    /** Nothing to do before 1.21.2 only. */
+    public static void register() {
+    }
 
     /** The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. */
     private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
@@ -108,9 +141,10 @@ public final class OctahedralImpostors {
         if (made != null) return made;
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
                 .withLocation(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "pipeline/octahedral_impostor_" + variant))
-                .withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"))
-                .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"))
                 .withCull(false);
+        //? if >=1.21.6 {
+        builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"))
+                .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"));
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
         if ((variant & NORMALS) != 0) {
@@ -120,6 +154,14 @@ public final class OctahedralImpostors {
             *///?} else
             builder.withSampler("Sampler1");
         }
+        //?} else {
+        /*// The game's plain uniforms in 1.21.5: the variant is one define, read as a number.
+        builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
+                .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
+                .withShaderDefine("VARIANT", variant)
+                .withShaderDefine("CAMERA_RELATIVE");
+        if ((variant & NORMALS) != 0) builder.withSampler("Sampler1");
+        *///?}
         return PIPELINES[variant] = builder.build();
     }
 
@@ -140,23 +182,119 @@ public final class OctahedralImpostors {
         if ((variant & NORMALS) != 0) setup.withTexture("Sampler1", ImpostorAtlas.normalsId(page));
         return ofVariant[page] = RenderType.create(name, setup.createRenderSetup());
         //?} else {
-        /*// Sampler0 and Sampler1 in the order they are added; the lightmap is Sampler2.
-        RenderStateShard.MultiTextureStateShard.Builder textures = RenderStateShard.MultiTextureStateShard.builder()
-                .add(ImpostorAtlas.id(page), true);
-        if ((variant & NORMALS) != 0) textures.add(ImpostorAtlas.normalsId(page), true);
-        RenderType.CompositeState state = RenderType.CompositeState.builder()
-                .setTextureState(textures.build())
+        /*RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setTextureState(textures(page, variant))
                 .setLightmapState(RenderStateShard.LIGHTMAP)
                 .createCompositeState(false);
         return ofVariant[page] = RenderType.create(name, 1536, pipeline(variant), state);
         *///?}
     }
-    //?} else {
-    /*/^* Whether this game version can draw octahedral impostors: not this one. ^/
-    public static final boolean SUPPORTED = false;
+    //?} elif >=1.21.2 {
+    /*/^* Whether this game version can draw octahedral impostors. ^/
+    public static final boolean SUPPORTED = true;
 
+    /^* Whether the shader is there to draw them: always, the game makes it when asked. ^/
+    public static boolean supported() {
+        return SUPPORTED;
+    }
+
+    /^* Nothing to do before 1.21.2 only. ^/
+    public static void register() {
+    }
+
+    /^* The shader program of each variant, by {@link #variant}: the game makes it the first time it is drawn. ^/
+    private static final ShaderProgram[] PROGRAMS = new ShaderProgram[8];
+
+    private static RenderStateShard.ShaderStateShard shader(int variant) {
+        ShaderProgram program = PROGRAMS[variant];
+        if (program == null) {
+            // The game's plain uniforms in these versions: the variant is one define, read as a number.
+            ShaderDefines defines = ShaderDefines.builder().define("VARIANT", String.valueOf(variant)).define("CAMERA_RELATIVE").build();
+            PROGRAMS[variant] = program = new ShaderProgram(
+                    Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_program"),
+                    DefaultVertexFormat.NEW_ENTITY, defines);
+        }
+        return new RenderStateShard.ShaderStateShard(program);
+    }
+
+    private static RenderType[][] types = new RenderType[8][16];
+
+    /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
     public static RenderType type(int page) {
-        throw new UnsupportedOperationException("No octahedral impostors on this version");
+        int variant = variant();
+        RenderType[] ofVariant = types[variant];
+        if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
+        RenderType type = ofVariant[page];
+        if (type != null) return type;
+        RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setShaderState(shader(variant))
+                .setTextureState(textures(page, variant))
+                .setLightmapState(RenderStateShard.LIGHTMAP)
+                .setCullState(RenderStateShard.NO_CULL)
+                .createCompositeState(false);
+        return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page,
+                DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, state);
+    }
+    *///?} else {
+    /*/^* Whether this game version can draw octahedral impostors. ^/
+    public static final boolean SUPPORTED = true;
+
+    /^* The shader, made by the game with its own as resources load; null until then, or if it failed. ^/
+    private static ShaderInstance shader;
+
+    /^* Asks the game to make the shader with its own as resources load: it makes none it was not told of. ^/
+    public static void register() {
+        Events.shader("octahedral_impostor_legacy", DefaultVertexFormat.NEW_ENTITY, made -> shader = made);
+    }
+
+    /^* Whether the shader is there to draw them: made as resources loaded. ^/
+    public static boolean supported() {
+        return shader != null;
+    }
+
+    private static RenderType[][] types = new RenderType[8][16];
+
+    /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
+    public static RenderType type(int page) {
+        int variant = variant();
+        RenderType[] ofVariant = types[variant];
+        if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
+        RenderType type = ofVariant[page];
+        if (type != null) return type;
+        // One shader for every variant, the game's shaders of these versions taking no defines: the
+        // variant is a uniform, set as the render type's state is set up, just before it draws.
+        RenderStateShard.TexturingStateShard setVariant = new RenderStateShard.TexturingStateShard(
+                "livinghorizon_octahedral_variant_" + variant, () -> {
+                    if (shader != null) shader.safeGetUniform("Variant").set(variant);
+                }, () -> { });
+        RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setShaderState(new RenderStateShard.ShaderStateShard(() -> shader))
+                .setTextureState(textures(page, variant))
+                .setLightmapState(RenderStateShard.LIGHTMAP)
+                .setCullState(RenderStateShard.NO_CULL)
+                .setTexturingState(setVariant)
+                .createCompositeState(false);
+        return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page,
+                DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, state);
+    }
+    *///?}
+
+    // The page as Sampler0 and its normal map as Sampler1, in the order they are added; the lightmap
+    // is Sampler2. Before 1.21.6 the shader declares Sampler1 whatever the variant: something is bound.
+    //? if >=1.21.6 && <1.21.11 {
+    /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
+        RenderStateShard.MultiTextureStateShard.Builder textures = RenderStateShard.MultiTextureStateShard.builder()
+                .add(ImpostorAtlas.id(page), true);
+        if ((variant & NORMALS) != 0) textures.add(ImpostorAtlas.normalsId(page), true);
+        return textures.build();
+    }
+    *///?} elif <1.21.6 {
+    /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
+        // Without normal maps the page itself stands in: a page has no normal map of its own then.
+        return new RenderStateShard.MultiTextureStateShard.Builder()
+                .add(ImpostorAtlas.id(page), false, true)
+                .add((variant & NORMALS) != 0 ? ImpostorAtlas.normalsId(page) : ImpostorAtlas.id(page), false, true)
+                .build();
     }
     *///?}
 

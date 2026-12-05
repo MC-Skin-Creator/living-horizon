@@ -49,7 +49,8 @@ public final class BakeProgress {
             if (emptySince == 0) emptySince = now;
             if (now - emptySince > HIDE_AFTER) active = false;
         }
-        if (!active) return;
+        // The bar itself only on demand (Debug Options): the chat line above says it once.
+        if (!active || !fr.clixmods.livinghorizon.FarConfig.get().debugBakeProgress) return;
         int done = Math.max(0, finished - startFinished);
         total = Math.max(total, done + waiting);
         if (total < SHOW_FROM && now - startedAt < SHOW_AFTER) return;

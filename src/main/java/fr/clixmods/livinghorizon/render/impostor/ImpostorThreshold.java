@@ -18,7 +18,21 @@ package fr.clixmods.livinghorizon.render.impostor;
 public final class ImpostorThreshold {
     /** How far inside a threshold a pictured figure must come to get its model back. */
     public static final double RETURN = 0.95;
+    /** Pixels under which a figure seen through a spyglass is a picture, when no size is set. */
+    public static final int SCOPED_PIXELS = 10;
 
+    /**
+     * The distance past which a figure is a picture: none through a spyglass, which brings it
+     * close on screen, where only its size decides ({@link #belowPixels}).
+     */
+    public static int fromDistance(int distance, boolean scoping) {
+        return scoping ? 0 : distance;
+    }
+
+    /** The size under which a figure is a picture: through a spyglass, {@link #SCOPED_PIXELS} when none is set. */
+    public static int belowPixels(int pixels, boolean scoping) {
+        return scoping && pixels <= 0 ? SCOPED_PIXELS : pixels;
+    }
 
     private ImpostorThreshold() {
     }

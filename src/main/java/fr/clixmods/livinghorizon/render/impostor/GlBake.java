@@ -67,12 +67,21 @@ final class GlBake implements BakeBackend {
         ^///?}
     }
 
+    /^* Towards the camera of a view, where the faces a picture shows are turned. ^/
+    private static final org.joml.Vector3f FACING = new org.joml.Vector3f(0f, 0f, 1f);
+
     /^* The targets views are drawn in, one per size of view (classic or octahedral). ^/
     private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
     public AbstractTexture create(String label, int width, int height) {
         return new PageTexture(label, width, height);
+    }
+
+    /^* The depth of each view is read back with it, for the octahedral sheets' normal maps. ^/
+    @Override
+    public boolean readsDepth() {
+        return true;
     }
 
     private RenderTarget target(int render) {
@@ -92,6 +101,14 @@ final class GlBake implements BakeBackend {
         double size;
         ReadBack readBack;
         int[][] pictures;
+        /^* The first view's vertices, which the others replay ({@link BakeReplay}); null when drawn view by view. ^/
+        java.util.List<BakeReplay.Mesh> meshes;
+        /^* From where the first view has the figure back to the figure's own place. ^/
+        org.joml.Matrix4f fromFirst;
+        /^* Handed to the picture thread, which hands the pictures back itself. ^/
+        boolean handed;
+        /^* The depth of each view, for a sheet with a normal map; null otherwise. ^/
+        float[][] depths;
         int next;
     }
 
@@ -107,6 +124,7 @@ final class GlBake implements BakeBackend {
         batch.size = size;
         batch.readBack = readBack;
         batch.pictures = new int[request.views()][];
+        if (ImpostorAtlas.normalMaps(request)) batch.depths = new float[request.views()][];
         return batch;
     }
 
@@ -145,7 +163,17 @@ final class GlBake implements BakeBackend {
         ImpostorAtlas.drawing(target);
         int until = (int) Math.min(views, (long) batch.next + count);
         try {
-            RenderSystem.setShaderLights(ImpostorAtlas.LIGHT_0, ImpostorAtlas.LIGHT_1);
+            // A sheet with a normal map is lit evenly: its shader lights it from that map.
+            boolean even = ImpostorAtlas.evenLight(request);
+            //? if >=1.20.5 {
+            RenderSystem.setShaderLights(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0,
+                    even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
+            //?} else {
+            /^// The game's light shader makes the directions of unit length before 1.20.5, so the
+            // even light's long ones do nothing: both lights from the camera's side, every face
+            // turned less than 60 degrees from it in full light, as near even as two lights get.
+            RenderSystem.setShaderLights(even ? FACING : ImpostorAtlas.LIGHT_0, even ? FACING : ImpostorAtlas.LIGHT_1);
+            ^///?}
             RenderSystem.depthMask(true);
             //? if >=1.21.2 {
             RenderSystem.setProjectionMatrix(ortho, ProjectionType.ORTHOGRAPHIC);
@@ -158,11 +186,37 @@ final class GlBake implements BakeBackend {
                 //?} else
                 //target.clear(Minecraft.ON_OSX);
                 target.bindWrite(true);
-                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, batch.size, render, view), buffers);
-                buffers.endBatch();
+                // The first view of a mob drawn by the game, its vertices kept: the others replay them, turned.
+                boolean keep = view == 0 && ImpostorAtlas.replayable(request);
+                if (keep) BakeReplay.start();
+                try {
+                    if (batch.meshes != null) {
+                        BakeReplay.replay(batch.meshes, new org.joml.Matrix4f(ImpostorAtlas.placement(request, batch.size, render, view))
+                                .mul(batch.fromFirst), new fr.clixmods.livinghorizon.render.Sink(buffers));
+                    } else {
+                        ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, batch.size, render, view), buffers);
+                    }
+                    buffers.endBatch();
+                } finally {
+                    if (keep) {
+                        batch.meshes = BakeReplay.stop();
+                        batch.fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
+                    }
+                }
+                // Every view drawn on the picture thread where it can: this frame paid for the first alone.
+                if (keep && batch.meshes != null && handOver(batch, request, render, views)) {
+                    batch.next = views;
+                    batch.handed = true;
+                    break;
+                }
                 batch.pictures[view] = download(target, render);
+                if (batch.depths != null) {
+                    float[] depth = new float[render * render];
+                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(target.getDepthTextureId(), depth);
+                    batch.depths[view] = ImpostorPixels.heights(depth, false);
+                }
             }
-            batch.next = until;
+            if (!batch.handed) batch.next = until;
         } finally {
             ImpostorAtlas.drawing(null);
             RenderSystem.restoreProjectionMatrix();
@@ -180,7 +234,10 @@ final class GlBake implements BakeBackend {
             Lighting.setupFor3DItems();
         }
         if (batch.next < views) return false;
-        batch.readBack.done(batch.readBack.wanted() ? batch.pictures : null, null);
+        // The thread hands its pictures back itself.
+        if (batch.handed) return true;
+        boolean wanted = batch.readBack.wanted();
+        batch.readBack.done(wanted ? batch.pictures : null, wanted ? batch.depths : null, null);
         return true;
     }
 
@@ -200,6 +257,23 @@ final class GlBake implements BakeBackend {
             MemoryUtil.memFree(all);
         }
         return pixels;
+    }
+
+    /^*
+     * Every view of a figure, from its first view's vertices, to the picture thread: each turned and
+     * moved to a cell of its own in one target, eight to a row. Whether the thread took them.
+     ^/
+    private static boolean handOver(Batch batch, ImpostorAtlas.Request request, int render, int views) {
+        int columns = Math.min(views, 8), rows = (views + columns - 1) / columns;
+        org.joml.Matrix4f[] moves = new org.joml.Matrix4f[views];
+        for (int view = 0; view < views; view++) {
+            moves[view] = new org.joml.Matrix4f()
+                    .translation(view % columns * render, view / columns * render, 0f)
+                    .mul(ImpostorAtlas.placement(request, batch.size, render, view))
+                    .mul(batch.fromFirst);
+        }
+        return BakeThread.submit(batch.meshes, moves, columns * render, rows * render, render, columns,
+                ImpostorAtlas.normalMaps(request), ImpostorAtlas.evenLight(request), batch.readBack);
     }
 
     @Override

@@ -39,7 +39,8 @@ import java.util.Map;
  * keeps a box past the far plane at the far plane, where only terrain in front can hide it.
  * A mob never asked about, or whose answer is too old, is drawn.
  *
- * <p>How the GPU answers depends on what it offers. From OpenGL 4.3, every box of the frame
+ * <p>How the GPU answers depends on what it offers. From OpenGL 4.3 (or a 3.3 context with its
+ * shader storage extensions, as NVIDIA gives Minecraft 26.x), every box of the frame
  * goes in one instanced draw: each fragment that passes the depth test writes a word for its
  * box into a buffer, which is copied and read back once a fence says the GPU is done - a
  * dozen calls a frame whatever the number of mobs ({@link #drawWords}). Without it, each box
@@ -50,7 +51,7 @@ import java.util.Map;
  * (the per-box queries cost five GL calls and a query per distant mob per frame, and as many
  * polls while the answers were pending). Never remove it, never make the per-box queries the
  * default again, and never let a refactor route every frame through {@link #drawQueries}:
- * that path is the fallback for OpenGL older than 4.3 and nothing else. Any change here is
+ * that path is the fallback for a context without shader storage buffers and nothing else. Any change here is
  * checked with the {@code perf} game test and the debug panel's occlusion line ("one draw").
  *
  * <p>Any GL failure turns this off for the session, and the far terrain's world is read instead.
@@ -265,7 +266,8 @@ public final class OcclusionQueries {
         if (broken) return "off: " + reason;
         int inFlight = IN_FLIGHT.size() + WORDS_IN_FLIGHT.size();
         return asked + " asked, " + culled + " hidden, " + inFlight + " frames in flight, "
-                + (wordsUsable() ? "one draw" : "one query each")
+                + (wordsUsable() ? "one draw" : wordsBroken ? "one query each (one draw failed: see the log)"
+                        : "one query each (no shader storage buffers)")
                 + (reason.isEmpty() ? "" : " (" + reason + ")");
     }
 
@@ -309,7 +311,7 @@ public final class OcclusionQueries {
                 return;
             }
             prepare(depthTexture);
-            if (wordsSupport == 0) wordsSupport = GL.getCapabilities().OpenGL43 ? 1 : -1;
+            if (wordsSupport == 0) wordsSupport = wordsSupported() ? 1 : -1;
             // Where the world is drawn: all of the texture, or its corner under a render scale.
             int pictureWidth = FarDepth.pictureWidth(), pictureHeight = FarDepth.pictureHeight();
             int viewWidth = pictureWidth > 0 ? Math.min(pictureWidth, width) : width;
@@ -494,7 +496,7 @@ public final class OcclusionQueries {
 
     /** The draw in one go failed, or OpenGL is older than 4.3: one query per box instead. */
     private static boolean wordsBroken;
-    /** Whether the context offers OpenGL 4.3, asked once on the GL thread: 0 not yet, 1 yes, -1 no. */
+    /** Whether the context can draw the boxes in one go ({@link #wordsSupported}), asked once on the GL thread: 0 not yet, 1 yes, -1 no. */
     private static int wordsSupport;
     private static int wordsProgram, wordsMatrixLocation;
     /** The boxes of this frame (two vec4 each) and the words the fragments write (one uint each). */
@@ -512,6 +514,27 @@ public final class OcclusionQueries {
     /** Whether every box goes in one draw: one more box a mob costs next to nothing then. */
     public static boolean oneDraw() {
         return !broken && wordsUsable();
+    }
+
+    /**
+     * Whether the context can draw every box in one go: OpenGL 4.3, or the extensions it took them
+     * from. Minecraft 26.x asks for a 3.3 context, which NVIDIA gives as 3.3 with every extension
+     * of its 4.6: tested on the version alone, an RTX 5050 drew one query per box.
+     */
+    private static boolean wordsSupported() {
+        org.lwjgl.opengl.GLCapabilities caps = GL.getCapabilities();
+        return caps.OpenGL43 || caps.GL_ARB_shader_storage_buffer_object && caps.GL_ARB_shader_image_load_store
+                && caps.GL_ARB_shading_language_420pack;
+    }
+
+    /** The first line of the words' shaders: GLSL 4.30, or 3.30 with the extensions it took from. */
+    private static String wordsVersion() {
+        return GL.getCapabilities().OpenGL43 ? "#version 430 core\n" : """
+                #version 330 core
+                #extension GL_ARB_shader_storage_buffer_object : require
+                #extension GL_ARB_shader_image_load_store : require
+                #extension GL_ARB_shading_language_420pack : require
+                """;
     }
 
     private static boolean wordsUsable() {
@@ -628,8 +651,7 @@ public final class OcclusionQueries {
      * test runs first, so none runs for a hidden pixel - writes its box's word.
      */
     private static int compileWords() {
-        String vertex = """
-                #version 430 core
+        String vertex = wordsVersion() + """
                 uniform mat4 viewProjection;
                 layout(std430, binding = 0) readonly buffer Boxes { vec4 corners[]; };
                 const int CORNERS[36] = int[36](
@@ -646,8 +668,7 @@ public final class OcclusionQueries {
                     gl_Position = viewProjection * vec4(mix(low, high, pick), 1.0);
                 }
                 """;
-        String fragment = """
-                #version 430 core
+        String fragment = wordsVersion() + """
                 layout(early_fragment_tests) in;
                 layout(std430, binding = 1) buffer Words { uint visible[]; };
                 flat in int box;

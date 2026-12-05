@@ -42,6 +42,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MannequinsScenario;
@@ -64,6 +66,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.OverVoidScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PerchersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PerfScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdCostScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PlayerPosturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PlayerSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RememberedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RegressionScenario;
@@ -120,11 +123,14 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OfflineTabListScenario(),
             new OptionsButtonScenario(),
             new OctahedralScenario(),
+            new BakeReplayScenario(),
+            new ThreadAdaptersScenario(),
             new OctaOptionsScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),
             new PlayerSizeScenario(),
+            new PlayerPosturesScenario(),
             new ImpostorSharingScenario(),
             new ImpostorCrowdScenario(),
             new WalkingPicturesScenario(),
