@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
+import fr.clixmods.livinghorizon.compat.Cobblemon;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 //? if >=1.21.2
@@ -49,10 +50,13 @@ public final class EntityNbt {
         //? if >=1.21.6 {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         entity.saveWithoutId(output);
-        return output.buildResult();
+        CompoundTag tag = output.buildResult();
         //?} else {
-        /*return entity.saveWithoutId(new CompoundTag());
+        /*CompoundTag tag = entity.saveWithoutId(new CompoundTag());
         *///?}
+        // What a Pokémon looks like, which its own save does not keep on the client.
+        Cobblemon.remember(entity, tag);
+        return tag;
     }
 
     //? if >=1.21.5 {
@@ -102,6 +106,7 @@ public final class EntityNbt {
         //?} else {
         /*entity.load(tag);
         *///?}
+        Cobblemon.restore(entity, tag);
         entity.refreshDimensions();
     }
 

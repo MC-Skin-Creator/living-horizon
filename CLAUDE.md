@@ -703,6 +703,12 @@ come back, add it here in the same pull request: this file is what the next sess
   through the renderer and tells it itself (`EtfLink.drawing`); an EMF pack that walks the legs
   reads its limb speed from there too (legs still, arms swinging, before 1.21.2). The `entityfeatures` scenario
   checks it: `run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations`.
+- **Distant Pokémon turning into random other Pokémon** (Cobblemon, issue #97): on the client a
+  `PokemonEntity` loaded from a save throws its saved Pokémon away and makes a blank one, of a
+  random species, which it is then drawn as. `compat/Cobblemon` writes the live one's synched
+  species and aspects into its copy's data (`EntityNbt.save`, the server's shared mobs too) and
+  sets them back after `EntityNbt.load`. Cobblemon does not run in a dev client (its Kotlin
+  reflection asks for intermediary names): check it in a production Fabric 1.21.1 client.
 - **GeckoLib mobs on 1.21.2 to 1.21.8** (a crash under `GhostRenderer.state`, every distant one
   drawn as the same mob, or the eight views of its picture all facing one way): GeckoLib's
   `createRenderState()` returns null (4 and 5), and GeckoLib 4's `render` draws the entity it
