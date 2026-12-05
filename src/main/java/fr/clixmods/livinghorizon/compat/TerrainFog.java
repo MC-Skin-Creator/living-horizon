@@ -34,6 +34,11 @@ interface TerrainFog {
         /** The entities get this mod's fog, said so. */
         void source(String whose);
 
+        /** {@link #source(String)}, put in words only when {@code /livinghorizon lod} asks. */
+        default void source(java.util.function.Supplier<String> whose) {
+            source(whose.get());
+        }
+
         /** The entities keep the game's fog, for this reason. Null, to return. */
         <T> @Nullable T game(String why);
     }
