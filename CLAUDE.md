@@ -613,11 +613,13 @@ come back, add it here in the same pull request: this file is what the next sess
   again with more room round it (`ImpostorPixels.growth`), drawn smaller in a tile of the same 64
   pixels: tiles two or three times larger took four or nine times the memory for a figure a dozen
   pixels tall. `impostoredges` and `longmobs` show both.
-- **Simplified images wrong on 26.3 but right with *Picture Thread* off** (*Debug Options*): the
+- **Simplified images wrong but right with *Picture Thread* off** (*Debug Options*): the
   views after the first are drawn by `BakeThread`'s own shader, through an adapter per render type
   (`BakeThread.adapter`, by its pipeline's name). A type drawn wrong needs an adapter of its own, or
   `Adapter.SKIPPED`. The log says if the thread could not start, or which type kept a figure on the
-  game's thread ("drawn on the game's thread").
+  game's thread ("drawn on the game's thread"). With Vulkan (from 26.2) the thread is `VulkanBake`:
+  reproduce with `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` (lavapipe and Vulkan's validation layers),
+  whose messages in the log name what went wrong; only those after "Destroy" are the game closing.
 - **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.

@@ -41,7 +41,7 @@ import java.util.List;
  * colours and depth come back to the game's thread ({@link #drain}), which places them.
  *
  * <p>On every version, with OpenGL: a hidden SDL window from 26.3, where the game's window is SDL's,
- * a hidden GLFW window before. Off with
+ * a hidden GLFW window before. With Vulkan (from 26.2), {@link VulkanBake} draws the same jobs. Off with
  * {@code debugBakeThread}; turned off for the session by any failure of its own, said in the log.
  */
 public final class BakeThread {
@@ -110,25 +110,42 @@ public final class BakeThread {
         /*return type.name.contains("translucent");*/
     }
 
-    /** One piece to draw: its texture, how, and its vertices. */
-    private record Piece(BakeReplay.Mesh mesh, int texture, Adapter adapter) {
+    /**
+     * One piece to draw: its texture (an OpenGL name, or a Vulkan image view), the texture view it
+     * came from with Vulkan, how, and its vertices.
+     */
+    record Piece(BakeReplay.Mesh mesh, long texture, @org.jspecify.annotations.Nullable Object view, Adapter adapter) {
     }
 
     /** Every view of a figure to draw, and where its pictures go. */
-    private record Job(List<Piece> pieces, Matrix4f[] moves, int width, int height, int render, int columns,
+    record Job(List<Piece> pieces, Matrix4f[] moves, int width, int height, int render, int columns,
                        boolean depth, Vector3f light0, Vector3f light1, BakeBackend.ReadBack readBack) {
     }
 
-    private static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
-    private static final ConcurrentLinkedQueue<Runnable> DONE = new ConcurrentLinkedQueue<>();
+    static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
+    static final ConcurrentLinkedQueue<Runnable> DONE = new ConcurrentLinkedQueue<>();
     private static volatile boolean broken;
     private static boolean started;
     private static long window, context;
 
     /** Places what the thread has drawn: on the game's thread, once a frame. */
     public static void drain() {
+        //? if >=26.2 {
+        /*VulkanBake.submitReady();
+        *///?}
         Runnable done;
         while ((done = DONE.poll()) != null) done.run();
+    }
+
+    /**
+     * Whether the thread draws figures, their depth included, where the game has no OpenGL (Vulkan,
+     * from 26.2): until it failed once, or is turned off.
+     */
+    static boolean drawsWithoutOpenGl() {
+        //? if >=26.2 {
+        /*return FarConfig.get().debugBakeThread && !broken;
+        *///?} else
+        return false;
     }
 
     /** Figures waiting for the thread. */
@@ -143,26 +160,28 @@ public final class BakeThread {
     static boolean submit(List<BakeReplay.Mesh> meshes, Matrix4f[] moves, int width, int height, int render, int columns,
                           boolean depth, boolean even, BakeBackend.ReadBack readBack) {
         if (!FarConfig.get().debugBakeThread || broken || !start()) return false;
+        boolean vulkan = !fr.clixmods.livinghorizon.render.DepthFar.openGl();
         List<Piece> pieces = new ArrayList<>(meshes.size());
         for (BakeReplay.Mesh mesh : meshes) {
             if (mesh.count == 0) continue;
             Adapter adapter = adapter(mesh.type);
             if (adapter.skip()) continue;
             String why = !mesh.uv ? "no texture coordinates" : mesh.count % 4 != 0 ? "not quads"
-                    : texture(mesh.type) == 0 ? "its texture not found" : null;
+                    : texture(mesh.type) == 0L ? "its texture not found" : null;
             if (why != null) {
                 leftOut(mesh.type, why);
                 return false;
             }
             used(mesh.type, adapter);
-            pieces.add(new Piece(mesh, texture(mesh.type), adapter));
+            long texture = texture(mesh.type);
+            pieces.add(new Piece(mesh, texture, VIEWS.get(texture), adapter));
         }
         if (pieces.isEmpty()) return false;
         taken++;
         // Opaque pieces first, then blended, then added: the order the game draws its phases in.
         pieces.sort((a, b) -> Integer.compare(a.adapter.blend().ordinal(), b.adapter.blend().ordinal()));
         // What the game drew with the textures is there for the other context to read.
-        GL33C.glFlush();
+        if (!vulkan) GL33C.glFlush();
         Vector3f light0 = new Vector3f(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0);
         Vector3f light1 = new Vector3f(even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
         JOBS.add(new Job(pieces, moves, width, height, render, columns, depth, light0, light1, readBack));
@@ -201,17 +220,19 @@ public final class BakeThread {
         if (USED.add(name)) LivingHorizonClient.LOGGER.debug("Simplified images: {} drawn by the picture thread as {}", name, adapter.name());
     }
 
-    private static final Map<RenderType, Integer> TEXTURES = new HashMap<>();
+    private static final Map<RenderType, Long> TEXTURES = new HashMap<>();
+    /** With Vulkan, the game's texture view of each image view handed to the thread. */
+    private static final Map<Long, Object> VIEWS = new HashMap<>();
     //? if >=26.1 {
     /*private static Field state, textures;
     private static Method location;
     *///?}
 
-    /** The OpenGL name of a render type's first texture, 0 for none known. */
-    private static int texture(RenderType type) {
-        Integer known = TEXTURES.get(type);
+    /** A render type's first texture: its OpenGL name, or with Vulkan its image view; 0 for none known. */
+    private static long texture(RenderType type) {
+        Long known = TEXTURES.get(type);
         if (known != null) return known;
-        int id = 0;
+        long id = 0;
         try {
             // From 26.1 the game is not obfuscated: its fields found by their names.
             //? if >=26.1 {
@@ -230,7 +251,7 @@ public final class BakeThread {
                     location = binding.getClass().getDeclaredMethod("location");
                     location.setAccessible(true);
                 }
-                id = glName((Identifier) location.invoke(binding));
+                id = handle((Identifier) location.invoke(binding));
             }
             *///?} elif >=1.21.11 {
             // The render type's setup, opened by the access widener: obfuscated, reflection cannot find it.
@@ -251,6 +272,19 @@ public final class BakeThread {
         return id;
     }
 
+    /** A texture of the game's by its location: its OpenGL name, or with Vulkan its image view. */
+    private static long handle(Identifier location) {
+        //? if >=26.2 {
+        /*if (!fr.clixmods.livinghorizon.render.DepthFar.openGl()) {
+            Object view = VulkanBake.view(location);
+            long handle = view == null ? 0L : VulkanBake.imageView(view);
+            if (handle != 0L) VIEWS.put(handle, view);
+            return handle;
+        }
+        *///?}
+        return glName(location);
+    }
+
     /** The OpenGL name of a texture of the game's, by its location; 0 for one with none. */
     private static int glName(Identifier location) {
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
@@ -264,6 +298,16 @@ public final class BakeThread {
     private static boolean start() {
         if (started) return !broken;
         started = true;
+        //? if >=26.2 {
+        /*if (!fr.clixmods.livinghorizon.render.DepthFar.openGl()) {
+            try {
+                VulkanBake.start();
+                return true;
+            } catch (Throwable e) {
+                return off("the Vulkan thread could not start", e);
+            }
+        }
+        *///?}
         try {
             //? if >=26.3 {
             /*long mainWindow = SDLVideo.SDL_GL_GetCurrentWindow(), mainContext = SDLVideo.SDL_GL_GetCurrentContext();
@@ -309,7 +353,7 @@ public final class BakeThread {
         }
     }
 
-    private static boolean off(String why, @org.jspecify.annotations.Nullable Throwable error) {
+    static boolean off(String why, @org.jspecify.annotations.Nullable Throwable error) {
         broken = true;
         LivingHorizonClient.LOGGER.warn("Simplified images are drawn on the game's thread: {}", why, error);
         return false;
@@ -440,7 +484,7 @@ public final class BakeThread {
     }
 
     /** Floats a vertex takes: position, texture, colour, normal. */
-    private static final int FLOATS = 12;
+    static final int FLOATS = 12;
 
     /** A colour and a depth texture as large as the job's cells, attached to the framebuffer. */
     private static void target(int width, int height) {
@@ -502,7 +546,7 @@ public final class BakeThread {
             GL33C.glDepthMask(adapter.depthWrite());
             GL33C.glUniform1i(lit, adapter.lit() ? 1 : 0);
             GL33C.glUniform1f(cutout, adapter.cutout());
-            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, piece.texture);
+            GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, (int) piece.texture);
             FloatBuffer data = vertices(piece.mesh, job.moves);
             try {
                 GL33C.glBufferData(GL33C.GL_ARRAY_BUFFER, data, GL33C.GL_STREAM_DRAW);
@@ -539,7 +583,7 @@ public final class BakeThread {
     }
 
     /** A piece's quads as triangles, in every view, moved where each has it. */
-    private static FloatBuffer vertices(BakeReplay.Mesh mesh, Matrix4f[] moves) {
+    static FloatBuffer vertices(BakeReplay.Mesh mesh, Matrix4f[] moves) {
         int quads = mesh.count / 4;
         FloatBuffer out = MemoryUtil.memAllocFloat(quads * 6 * FLOATS * moves.length);
         Vector3f point = new Vector3f(), normal = new Vector3f();

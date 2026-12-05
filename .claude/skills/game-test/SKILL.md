@@ -37,6 +37,11 @@ It takes 1 to 3 minutes per scenario. The script:
 - runs `xvfb-run ./gradlew runClientGameTest -Plh.scenario=<names>`;
 - prints the scenario's `LHTEST` log lines, any assertion or crash, and the screenshots.
 
+`LH_GRAPHICS=vulkan` starts the game with Vulkan (26.2 and later), on Mesa's software lavapipe
+(`apt-get install mesa-vulkan-drivers`); `LH_VK_VALIDATION=1` adds Vulkan's validation layers
+(`apt-get install vulkan-validationlayers`), whose messages go to the game's log. The leaks they
+report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages.
+
 Give it `LH_NODE=1.21.11` even for the active version: without it Gradle configures every
 node and downloads the libraries of all of them. When Maven Central keeps answering 429
 all the same, point Gradle at its Google mirror for the session with an init script in

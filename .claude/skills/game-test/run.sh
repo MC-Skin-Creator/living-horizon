@@ -12,6 +12,9 @@
 #
 # Runs the active version, 1.21.11. LH_NODE=26.1.x runs another Fabric target (its name in
 # stonecutter.properties.toml); the scenarios are the same on every one.
+# LH_GRAPHICS=vulkan starts the game with Vulkan (26.2 and later; here Mesa's software lavapipe,
+# apt-get install mesa-vulkan-drivers), LH_VK_VALIDATION=1 with Vulkan's validation layers too
+# (apt-get install vulkan-validationlayers): their messages go to the game's log.
 #
 # Exit code: the game's (0 when every scenario ran without an assertion failing).
 set -uo pipefail
@@ -123,7 +126,7 @@ status=1
 # Maven Central sometimes answers 429 (too many requests): a failed resolve is tried again.
 for attempt in 1 2 3; do
     xvfb-run -a -s "-screen 0 1280x720x24" \
-        ./gradlew "${LH_NODE:+:$LH_NODE:}runClientGameTest" --no-daemon ${LH_NODE:+--configure-on-demand} "-Plh.scenario=$SCENARIO" "${MOD_ARGS[@]}" >"$LOG" 2>&1
+        ./gradlew "${LH_NODE:+:$LH_NODE:}runClientGameTest" --no-daemon ${LH_NODE:+--configure-on-demand} "-Plh.scenario=$SCENARIO" ${LH_GRAPHICS:+-Plh.graphics=$LH_GRAPHICS} ${LH_VK_VALIDATION:+-Plh.vulkanValidation=true} "${MOD_ARGS[@]}" >"$LOG" 2>&1
     status=$?
     if [ $status -eq 0 ] || ! grep -q -E "Could not (resolve|GET|download)|429" "$LOG"; then break; fi
     echo "game-test: dependency download failed, trying again ($attempt)"

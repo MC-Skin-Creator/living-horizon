@@ -278,7 +278,7 @@ final class OverrideBake implements BakeBackend {
                 // Replayed views read their depth from OpenGL in one go: with Vulkan, drawn one by one
                 // where normal maps want it, each copied out by the game.
                 boolean keep = view == 0 && ImpostorAtlas.replayable(request)
-                        && (DepthFar.openGl() || !ImpostorAtlas.normalMaps(request));
+                        && (DepthFar.openGl() || !ImpostorAtlas.normalMaps(request) || BakeThread.drawsWithoutOpenGl());
                 java.util.List<BakeReplay.Mesh> meshes = null;
                 if (keep) BakeReplay.start();
                 try {
@@ -408,6 +408,17 @@ final class OverrideBake implements BakeBackend {
                 batch.depths.close();
                 batch.depths = null;
             }
+            return;
+        }
+        if (!DepthFar.openGl() && ImpostorAtlas.normalMaps(request)) {
+            // With Vulkan the depth of replayed views is the thread's to read: asked for again, then
+            // drawn view by view now that the thread is off.
+            batch.buffer.close();
+            if (batch.depths != null) {
+                batch.depths.close();
+                batch.depths = null;
+            }
+            batch.readBack.done(null, null, null);
             return;
         }
         draw(minecraft, encoder, all, width, height, out -> {

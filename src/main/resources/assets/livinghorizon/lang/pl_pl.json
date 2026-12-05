@@ -400,7 +400,7 @@
   "livinghorizon.options.debugAllPictured": "Zawsze upraszczaj",
   "livinghorizon.options.debugAllPictured.tooltip": "Każde stworzenie jest rysowane jako uproszczony obraz, niezależnie od odległości i rozmiaru, także te z gry wokół ciebie i przez lunetę: aby oglądać obrazy z bliska.",
   "livinghorizon.options.debugBakeThread": "Wątek obrazów",
-  "livinghorizon.options.debugBakeThread.tooltip": "Rysuje widoki uproszczonych obrazów w osobnym wątku, poza klatką gry (OpenGL). Wyłączone, do porównania: każdy widok jest rysowany w klatce gry.",
+  "livinghorizon.options.debugBakeThread.tooltip": "Rysuje widoki uproszczonych obrazów w osobnym wątku, poza klatką gry. Wyłączone, do porównania: każdy widok jest rysowany w klatce gry.",
   "livinghorizon.options.debugBoxes": "Ramki stworzeń",
   "livinghorizon.options.debugBoxes.tooltip": "Ramka i punkt wokół każdego odległego stworzenia i gracza, widoczne przez teren, w kolorze tego, co się z nim stało: zielony narysowana kopia, błękitny prawdziwe stworzenie rysowane przez mod, niebieski gracz, żółty za małe, pomarańczowy za blokami, czerwony poza widokiem, fioletowy w budowie, szary ponad maksimum. Różowe: stworzenie zgadnięte z ziarna.",
   "livinghorizon.options.debugLabels": "Etykiety stworzeń",

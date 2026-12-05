@@ -1076,7 +1076,7 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   Something a mod draws past the render types would be missing. `-Dlh.bakeReplay=false` draws every
   view; the `bakereplay` scenario bakes both ways and logs the cost (26.3, llvmpipe: an octahedral
   sheet 35.7 ms drawn, 7.8 ms replayed; a classic one 15.0 and 3.1).
-- **On a thread of its own** (every version, OpenGL, `BakeThread`, `debugBakeThread`). Once the first
+- **On a thread of its own** (every version, `BakeThread`, `debugBakeThread`; with Vulkan from 26.2). Once the first
   view is kept, the views are drawn by a context of the mod's on a hidden window (SDL's from 26.3,
   GLFW's before, OpenGL 3.3 core) sharing the game's
   textures, on the thread "Living Horizon picture drawing", with a shader doing what the entity
@@ -1094,6 +1094,19 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows. The colours and depth
   come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
   thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
+  **With Vulkan** (26.2 and later, `VulkanBake`) the same jobs are drawn with the game's own Vulkan
+  device, reached by reflection (`backend` of its `GpuDevice`, the game unobfuscated there): a render
+  pass, pipelines (one per blending and depth write), images, buffers and a command buffer of the
+  mod's, the same shader compiled to SPIR-V with the shaderc the game ships, the game's textures read
+  through their image views in the layout the game keeps them in (`GENERAL`). The thread records;
+  a queue takes one submitter at a time, so the game's thread submits what was recorded
+  (`VulkanBake.submitReady`, from `BakeThread.drain`), unless one of its textures was closed meanwhile
+  (the figure is then asked for again). The thread waits on its fence, reads colour and depth back,
+  laid out as the OpenGL thread's (its projection's depth from 0 to 1). Replayed octahedral views
+  need their depth, which only the thread reads with Vulkan: without the thread they are drawn view by
+  view. `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` runs the game tests with Vulkan and its validation
+  layers (here Mesa's lavapipe): `threadadapters` and `octahedral` pass with no validation message
+  but the leaks reported as the game closes.
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
 - **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen

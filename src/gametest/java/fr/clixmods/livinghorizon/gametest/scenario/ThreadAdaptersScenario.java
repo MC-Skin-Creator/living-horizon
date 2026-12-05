@@ -11,7 +11,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * The render types the picture thread draws through an adapter (26.3, {@code BakeThread.Adapter}):
+ * The render types the picture thread draws through an adapter ({@code BakeThread.Adapter}; with
+ * Vulkan too, {@code LH_GRAPHICS=vulkan}):
  * glowing eyes (a spider, an enderman), a charged creeper's swirl, an enchanted armour's glint.
  * Baked with the thread, then without it: the two screenshots should show the same figures.
  */
