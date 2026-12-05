@@ -874,6 +874,14 @@ come back, add it here in the same pull request: this file is what the next sess
   The Fabric API's client networking stays in `ClientNetwork`, which a server never loads.
   Check a server by installing the loader's server from its installer, the jar in `mods/`,
   and reading the console for "sharing the positions of this server".
+- **The mod doing nothing on Forge** (a warning "failed to load a valid ResourcePackInfo" before the
+  title screen, `Missing metadata in pack mod:livinghorizon` in the log; its strings shown as keys,
+  and from Forge 56, 1.21.6, no tick nor screen event ever reaching it, no *Living Horizon...*
+  button; issue #390): the jar has no `pack.mcmeta`. Every Forge table of
+  `stonecutter.properties.toml` names the game's resource pack format (`mod.pack_format`, read from
+  the game jar's `version.json`), and `build.forge.gradle.kts` writes `min_format`/`max_format`
+  from format 65. A new Forge node needs its format. Check it in a real Forge client with the
+  CI's jar: a dev run shows the same.
 - **A NeoForge node failing to prepare the game** ("cannot override ... attempting to assign weaker
   access privileges" in `createMinecraftArtifacts`, the recompile step): the access widener made
   public a protected method that the game's subclasses override, and NeoForge recompiles the game
