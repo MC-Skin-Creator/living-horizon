@@ -227,12 +227,23 @@ public final class GhostRenderer {
      * behind the camera or specks. Each test can be switched off to measure it.
      */
     static @Nullable Mark skip(Entity entity, boolean mayVanish) {
+        return skip(entity, mayVanish, null);
+    }
+
+    /** The same, its culling box kept in {@code kept} (a remembered mob's own) when given. */
+    static @Nullable Mark skip(Entity entity, boolean mayVanish, CullBox.@Nullable Kept kept) {
+        // Its culling box already kept: one test, the box the game culls it by, which holds its
+        // hitbox. Thousands of copies out of view were tested twice, the hitbox then that box.
+        if (kept != null && kept.known()) {
+            AABB box = CullBox.of(entity, frameTick, kept);
+            return count(box == null ? null : why(box, mayVanish));
+        }
         double size = Math.max(0.5, Math.max(entity.getBbHeight(), entity.getBbWidth()));
         Mark why = why(entity.getX() - eyeX, entity.getY() + size * 0.5 - eyeY, entity.getZ() - eyeZ, size, mayVanish);
         // Its model may reach far past its hitbox (a modded giant): the box the game culls it by
         // decides, asked only of what the hitbox would leave out.
         if (why != null) {
-            AABB box = CullBox.of(entity, frameTick);
+            AABB box = CullBox.of(entity, frameTick, kept);
             why = box == null ? null : why(box, mayVanish);
         }
         return count(why);
@@ -286,7 +297,11 @@ public final class GhostRenderer {
 
     /** Not drawn this frame; the debug view is told why. */
     private static boolean skipped(Entity entity, boolean mayVanish) {
-        Mark why = skip(entity, mayVanish);
+        return skipped(entity, mayVanish, null);
+    }
+
+    private static boolean skipped(Entity entity, boolean mayVanish, CullBox.@Nullable Kept kept) {
+        Mark why = skip(entity, mayVanish, kept);
         if (why == null) return false;
         if (debug) DebugMarks.mark(entity, why);
         return true;
@@ -567,6 +582,7 @@ public final class GhostRenderer {
         EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
         Vec3 eye = camera.position();
         frameTick = partialTick;
+        CullBox.frame();
         view(camera, minecraft);
         prewarm(config);
         long started = System.nanoTime();
@@ -696,15 +712,16 @@ public final class GhostRenderer {
                 continue;
             }
             // Where the spyglass looks, as far as it looks.
-            if (!config.shows(creature(puppet)) || tooFar(puppet, eye, maxDistance(puppet, config))
+            boolean creature = mob.creature(puppet);
+            if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
                     && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
             // Out of view first: the far world is asked about the ground under those in view
             // only, so that thousands of guessed mobs elsewhere never keep them waiting.
-            if (skipped(puppet, true)) continue;
+            if (skipped(puppet, true, mob.cull)) continue;
             if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
-            if (occluded(mob.id(), puppet, config)) continue;
+            if (occluded(mob.id(), puppet, config, mob.cull)) continue;
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
             mob.drawn();
@@ -735,10 +752,10 @@ public final class GhostRenderer {
      * mob still counts for the far plane: past it, the depth there is the sky's, and the mob
      * could never be seen again to be drawn again.
      */
-    private static boolean occluded(Object key, Entity entity, FarConfig config) {
+    private static boolean occluded(Object key, Entity entity, FarConfig config, CullBox.@Nullable Kept kept) {
         if (!config.hideOccludedMobs) return false;
         // The box the game culls it by, its whole model; never hidden when the game never culls it.
-        AABB box = CullBox.of(entity, frameTick);
+        AABB box = CullBox.of(entity, frameTick, kept);
         if (box == null) return false;
         double dx = entity.getX() - eyeX, dy = entity.getY() - eyeY, dz = entity.getZ() - eyeZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -837,7 +854,7 @@ public final class GhostRenderer {
             }
             if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
             if (skipped(entity, true)) continue;
-            if (occluded(entity.getUUID(), entity, config)) continue;
+            if (occluded(entity.getUUID(), entity, config, null)) continue;
             EntityCulling.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
             if (impostor(minecraft, eye, entity, partialTick, config)) continue;
@@ -889,7 +906,7 @@ public final class GhostRenderer {
             Entity mount = look == RestingPuppet.Look.RIDE ? puppet.mount() : null;
             // Behind terrain, as mobs are. Not on a mount: the rider's box leaves out a tall
             // mount under it (a happy ghast), which may show while the rider is hidden.
-            if (mount == null && occluded(spot.name(), puppet, config)) continue;
+            if (mount == null && occluded(spot.name(), puppet, config, null)) continue;
             if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
             // Far away a picture, as for players online, in whatever posture they are: drawn
             // from the puppet and its look, so nothing is extracted for it.

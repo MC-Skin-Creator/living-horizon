@@ -62,8 +62,15 @@ public enum MobFlight {
      */
     public static boolean pictured(Entity entity) {
         EntityType<?> type = entity.getType();
-        return of(EntityType.getKey(type).toString()) != null;
+        // By kind, worked out once: asked for every figure drawn every frame, its name was built
+        // as a string each time.
+        Boolean known = PICTURED.get(type);
+        if (known == null) PICTURED.put(type, known = of(EntityType.getKey(type).toString()) != null);
+        return known;
     }
+
+    /** {@link #pictured} by kind. Any thread: the bake asks it too. */
+    private static final java.util.Map<EntityType<?>, Boolean> PICTURED = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Where it is at tick {@code t} of its flight, from the spot it was last seen at, written
