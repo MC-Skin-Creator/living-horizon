@@ -17,6 +17,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.EntityFeaturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GeckoLibScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GraveyardBirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UselessReptileScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ModFlyersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
@@ -193,6 +194,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new EntityFeaturesScenario(),
             new GeckoLibScenario(),
             new UselessReptileScenario(),
+            new ModFlyersScenario(),
             new GraveyardBirdsScenario(),
             new GaitsScenario(),
             new StillMobsScenario(),
