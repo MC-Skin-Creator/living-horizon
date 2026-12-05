@@ -523,6 +523,10 @@ public final class FarConfig {
     public boolean optDepthRegion = true;
     /** The distant mobs are chosen on a thread of their own, the result put in place a tick later. */
     public boolean optChoiceThread = true;
+    /** A figure's culling box is asked of its renderer once in 32 to 64 frames, not every frame. */
+    public boolean optCullBoxCache = true;
+    /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */
+    public boolean optOcclusionHalf = true;
     /** The far world (Voxy, Distant Horizons, Lodistance or Far View) is read on several threads at once rather than one. */
     @SerializedName(value = "optParallelRead", alternate = "optParallelVoxy")
     public boolean optParallelRead = true;

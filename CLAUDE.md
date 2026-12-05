@@ -727,7 +727,10 @@ come back, add it here in the same pull request: this file is what the next sess
   a boat or vehicle is pictured round the middle of its box, low in the hull, and the masts reach
   40 blocks up. A figure pictured round its middle and cut off is moved to the middle of its tiles
   before it grows (`ImpostorPixels.centred`; the sheet keeps where, on disk too). The `ships`
-  scenario checks both (`run.sh ships --with shippy-ships --with ingeniumapi`).
+  scenario checks both (`run.sh ships --with shippy-ships --with ingeniumapi`). A mob on a lead
+  whose holder this client does not know (a trader llama, its trader gone) keeps the holder's id
+  alone, which the game's save refuses from 1.21.5 ("Invalid LeashData had no attachment"):
+  `EntityNbt.save` sets that leash aside while it saves.
 - **Another mod's figure drawn black far away, its rider lit** (Immersive Aircraft's planes as
   you travel towards them, from 26.1): its renderer keeps its own copy of the light, read as it
   extracts (`getPackedLightCoords`), and ignores the `lightCoords` the mod sets after. In a chunk
@@ -877,6 +880,10 @@ come back, add it here in the same pull request: this file is what the next sess
   the mod off, each preset and each part on its own, on their GPU and mods. Run in the world
   `/livinghorizon benchmark world` makes, it starts from a fixed spot and view, so two reports,
   before and after an update, compare. Here, the `perf` game test does the same headless.
+  For a whole play session, ask for the log of a game started with `-Dlh.perfLog=true`
+  (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
+  percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
+  the garbage collector and the debug panel; the settings and graphics card once at the start.
 - **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
   them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
   call, and was more than half of it. A puppet never moves through the game: its feet are set with
@@ -974,6 +981,10 @@ come back, add it here in the same pull request: this file is what the next sess
   past 4096 figures, it was a spike. `GhostRenderer.prewarm` looks at 1024 copies a second at
   most. With thousands of copies the loops are memory-bound: a map lookup per copy (a UUID's
   hash) costs more than the arithmetic, so mark copies with a round number, never a set.
+  On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
+  the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
+  offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
+  boxes go to the GPU every other frame, by turns (`optOcclusionHalf`, `MAX_AGE` 8).
 - **Nothing drawn in the world while a distance setting is hovered** (the distance preview,
   `render/DistancePreview`): an entity's render type is fogged like an entity, and the game's
   fog had faded a 128-block fence out completely at the default render distance. From 1.21.11

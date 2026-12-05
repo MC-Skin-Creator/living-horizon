@@ -57,7 +57,7 @@ import java.util.Map;
  */
 public final class OcclusionQueries {
     /** An answer older than this many frames is not trusted: the mob is drawn. */
-    private static final int MAX_AGE = 6;
+    private static final int MAX_AGE = 8;
     /** Batches of queries waiting for the GPU: past this, a frame asks nothing. */
     private static final int IN_FLIGHT_MAX = 4;
     /** Blocks added around a box: the model outgrows its box a little, and answers come late. */
@@ -218,15 +218,19 @@ public final class OcclusionQueries {
             askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
             askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
         }
-        int at = 6 * askedSize;
-        askedKeys[askedSize++] = key;
-        askedBoxes[at] = (float) (x - half);
-        askedBoxes[at + 1] = (float) (y - MARGIN);
+        Answer answer = ANSWERS.get(key);
+        // Asked every other frame, by turns, once it has an answer: half the boxes for the GPU, and
+        // an answer stays good a few frames longer (MAX_AGE).
+        if (answer == null || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
+            int at = 6 * askedSize;
+            askedKeys[askedSize++] = key;
+            askedBoxes[at] = (float) (x - half);
+            askedBoxes[at + 1] = (float) (y - MARGIN);
         askedBoxes[at + 2] = (float) (z - half);
         askedBoxes[at + 3] = (float) (x + half);
-        askedBoxes[at + 4] = (float) (y + height + MARGIN);
-        askedBoxes[at + 5] = (float) (z + half);
-        Answer answer = ANSWERS.get(key);
+            askedBoxes[at + 4] = (float) (y + height + MARGIN);
+            askedBoxes[at + 5] = (float) (z + half);
+        }
         if (answer == null || answer.visible || frame - answer.frame > MAX_AGE) return false;
         culled++;
         return true;
@@ -352,7 +356,8 @@ public final class OcclusionQueries {
         try {
             takeWords();
             takeAnswers();
-            if (ANSWERS.size() > 4096) {
+            // Not every frame: past 4096 boxes, a pass over all of them each frame was a cost of its own.
+            if (ANSWERS.size() > 4096 && frame % 64 == 0) {
                 for (Iterator<Answer> it = ANSWERS.values().iterator(); it.hasNext(); ) {
                     if (frame - it.next().frame > MAX_AGE) it.remove();
                 }
@@ -478,6 +483,8 @@ public final class OcclusionQueries {
         int buffer;
         /** Bytes the buffer holds. */
         long capacity;
+        /** The buffer's storage, mapped for good where the context can: read with no call to the driver. */
+        IntBuffer mapped;
         long sync;
         /** The keys of its boxes, the first {@link #size}: kept and filled again. */
         Object[] keys = new Object[64];
@@ -541,10 +548,18 @@ public final class OcclusionQueries {
         GlCalls.bufferData(wordBuffer, words, GL15C.GL_STREAM_COPY);
 
         Words batch = WORDS_FREE.isEmpty() ? new Words() : WORDS_FREE.pop();
-        if (batch.buffer == 0) batch.buffer = GlCalls.createBuffer();
         if (batch.capacity < 4L * n) {
-            batch.capacity = 4L * Math.max(n, 64);
-            GlCalls.bufferData(batch.buffer, batch.capacity, GL15C.GL_STREAM_READ);
+            batch.capacity = 4L * Math.max(n, 2 * batch.capacity / 4);
+            batch.capacity = Math.max(batch.capacity, 4L * 64);
+            if (GlCalls.persistentRead()) {
+                // Storage mapped for good cannot grow: a new buffer, the old one deleted.
+                if (batch.buffer != 0) GL15C.glDeleteBuffers(batch.buffer);
+                batch.buffer = GlCalls.createBuffer();
+                batch.mapped = GlCalls.mapForReading(batch.buffer, batch.capacity).asIntBuffer();
+            } else {
+                if (batch.buffer == 0) batch.buffer = GlCalls.createBuffer();
+                GlCalls.bufferData(batch.buffer, batch.capacity, GL15C.GL_STREAM_READ);
+            }
         }
 
         int storage = GL11C.glGetInteger(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING);
@@ -592,11 +607,16 @@ public final class OcclusionQueries {
             GL32C.glDeleteSync(batch.sync);
             batch.sync = 0;
             int n = batch.size;
-            if (words.capacity() < n) words = BufferUtils.createIntBuffer(n);
-            words.clear();
-            words.limit(n);
-            GlCalls.readBuffer(batch.buffer, words);
-            for (int i = 0; i < n; i++) remember(batch.keys[i], words.get(i) != 0, batch.frame);
+            IntBuffer read = batch.mapped;
+            if (read == null) {
+                // Without a buffer mapped for good, asked of the driver, which may wait.
+                if (words.capacity() < n) words = BufferUtils.createIntBuffer(n);
+                words.clear();
+                words.limit(n);
+                GlCalls.readBuffer(batch.buffer, words);
+                read = words;
+            }
+            for (int i = 0; i < n; i++) remember(batch.keys[i], read.get(i) != 0, batch.frame);
             Arrays.fill(batch.keys, 0, n, null);
             batch.size = 0;
             WORDS_FREE.push(batch);
@@ -632,7 +652,9 @@ public final class OcclusionQueries {
                 layout(std430, binding = 1) buffer Words { uint visible[]; };
                 flat in int box;
                 void main() {
-                    visible[box] = 1u;
+                    // Read first: a box over thousands of pixels wrote its word from each of them, and
+                    // writes to one word queue up on the GPU; once marked, its other pixels only read.
+                    if (visible[box] == 0u) visible[box] = 1u;
                 }
                 """;
         return GlPrograms.program("Occlusion words", vertex, fragment);
