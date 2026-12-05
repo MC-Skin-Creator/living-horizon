@@ -40,6 +40,7 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -273,7 +274,10 @@ final class OverrideBake implements BakeBackend {
                 int drawn = view;
                 // The first view of a mob drawn by the game, its vertices kept: every view is then those
                 // vertices turned, all drawn at once into one target (replayAll).
-                boolean keep = view == 0 && ImpostorAtlas.replayable(request);
+                // Replayed views read their depth from OpenGL in one go: with Vulkan, drawn one by one
+                // where normal maps want it, each copied out by the game.
+                boolean keep = view == 0 && ImpostorAtlas.replayable(request)
+                        && (DepthFar.openGl() || !ImpostorAtlas.normalMaps(request));
                 java.util.List<BakeReplay.Mesh> meshes = null;
                 if (keep) BakeReplay.start();
                 try {
