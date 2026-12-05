@@ -208,11 +208,12 @@ when everything on `develop` has shipped, merges `main` into it otherwise, and o
 
 `.github/workflows/build.yml` runs on each pull request, and by default runs the tests only:
 the changelog check and the unit tests of the active node (`:1.21.11:check`, Fabric, one
-runner, no jar). With the **`build` label** it builds and tests every Stonecutter target
-instead and attaches the jars as 14-day workflow artifacts: adding the label starts that
-run without a new push, removing it goes back to the tests, any other label runs nothing.
-Put the label on a pull request that touches version branches (`//? if`), a loader, the
-build scripts or a mixin, and on one whose jar someone will install. A pull request that
+runner, no jar). A pull request into `main` (the release one), or one carrying the
+**`build` label**, builds and tests every Stonecutter target instead and attaches the jars
+as 14-day workflow artifacts: adding the label starts that run without a new push, removing
+it goes back to the tests, any other label runs nothing. Put the label on a pull request
+into `develop` that touches version branches (`//? if`), a loader, the build scripts or a
+mixin, and on one whose jar someone will install. A pull request that
 only changes Markdown files and the LICENSE skips the tests and targets (the changelog is
 still checked). CI is what checks a change; a pull request is not done until it is green.
 
@@ -230,9 +231,9 @@ and 56 entries of 4 GB evicted each other from the repository's 10 GB. An entry 
 for seven days is dropped; running the workflow by hand from `develop` fills it again.
 
 The release does not build again what a pull request built. A pull request into `main`
-with the `build` label stamps the version its merge will release
-(`.github/scripts/release-version.sh`, shared by both workflows) and, once every target is
-built, leaves a `prebuilt-<tree>-<version>` marker; without the label it leaves none. The release takes that run's jars when the pushed commit has the same tree and
+stamps the version its merge will release (`.github/scripts/release-version.sh`, shared by
+both workflows) and, once every target is built, leaves a `prebuilt-<tree>-<version>`
+marker; a pull request into `develop` leaves none. The release takes that run's jars when the pushed commit has the same tree and
 version and one of its parents is the run's head; otherwise (base moved since the build,
 artifact expired, squash merge) it builds, target by target where a jar is missing.
 

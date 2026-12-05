@@ -95,12 +95,11 @@ jobs:
 
       - name: Look for the pull request's build
         # The build workflow leaves a marker once every target of a pull request into
-        # main is built (with its `build` label), named after the merged files and the version it
+        # main is built, named after the merged files and the version it
         # stamped. Its jars are taken when both match this commit's, and the run built
         # the pull request this commit merged: its head is one of the parents, so the
         # workflow that made them is the reviewed one now on this branch. Anything
-        # else (no `build` label, a newer base, an expired artifact, a squash merge)
-        # builds again.
+        # else (a newer base, an expired artifact, a squash merge) builds again.
         if: steps.version.outputs.release == 'true'
         id: prebuilt
         env:
@@ -224,8 +223,8 @@ jobs:
 
       - name: Build
         if: steps.reuse.outputs.taken != 'true'
-        # The tests already ran on the pull request (every target with the `build`
-        # label, the active one without); this only builds the jar. A
+        # The tests already ran on the pull request into main, for every target; this
+        # only builds the jar. A
         # download that fails or hangs is tried again (gradle.sh); any other failure is not.
         env:
           NODE: ${{ matrix.target.node }}

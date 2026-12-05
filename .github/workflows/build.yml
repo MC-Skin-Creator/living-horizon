@@ -5,40 +5,41 @@ name: build
 # Closing is listened to as well: merging a feature/ or fix/ branch cancels its run
 # still in progress, which the merge made pointless. Every job skips on that event.
 # Labels are listened to for the `build` label alone: adding it starts the full build
-# without a new push, removing it falls back to the tests. Any other label runs nothing.
+# without a new push, removing it falls back to the tests. Any other label, and any label
+# on a pull request into main (always built in full), runs nothing.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed, labeled, unlabeled]
 
 # By default a pull request runs the tests only: the unit tests on the active node
-# (the version the sources are written for, Fabric) and the changelog check. With the
-# `build` label it compiles and tests every Minecraft target instead and attaches the
-# jars as short-lived workflow artifacts, so a PR can be test-installed before it merges.
+# (the version the sources are written for, Fabric) and the changelog check. Into main
+# (the release pull request), or into any branch with the `build` label, it compiles and
+# tests every Minecraft target instead and attaches the jars as short-lived workflow
+# artifacts, so a PR can be test-installed before it merges.
 # These are not releases: no tag, no GitHub release, no version bump.
 #
 # A pull request that changes only Markdown files and the LICENSE builds nothing: the
 # tests and targets are skipped, and the changelog is still checked. These are the files
 # the release ignores too (its paths-ignore); a trigger filter would skip the changelog check.
 #
-# A pull request into main with the `build` label stamps the version its merge will
-# release, and once every target is built leaves a marker naming the merged files and that
-# version. The release workflow finds it and publishes these jars rather than building
-# again, provided the pushed commit holds exactly the files built here. Without the label
-# no marker is left and the release builds every target itself.
+# A pull request into main stamps the version its merge will release, and once every
+# target is built leaves a marker naming the merged files and that version. The release
+# workflow finds it and publishes these jars rather than building again, provided the
+# pushed commit holds exactly the files built here; otherwise it builds every target itself.
 permissions:
   contents: read
 
 # A newer push to the same branch or PR makes the run in progress obsolete, and so do
 # merging a feature/ or fix/ branch and adding or removing the `build` label. Any other
-# close (develop into main, a PR closed unmerged) and any other label take a group of
-# their own, so that they cancel nothing.
+# close (develop into main, a PR closed unmerged) and any other label (or any label into
+# main) take a group of their own, so that they cancel nothing.
 concurrency:
   group: >-
     ${{ ((github.event.action == 'closed'
     && !(github.event.pull_request.merged
     && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/'))))
     || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
-    && github.event.label.name != 'build'))
+    && (github.event.label.name != 'build' || github.base_ref == 'main')))
     && format('{0}-idle-{1}', github.workflow, github.run_id)
     || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: true
@@ -49,11 +50,11 @@ jobs:
   # nothing. The release turns the files into the version's section and posts it on
   # Modrinth, CurseForge and Discord.
   changelog:
-    # Nothing on a close, nor on a label other than `build`.
+    # Nothing on a close, nor on a label other than `build`, nor on any label into main.
     if: >-
       github.event.action != 'closed'
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || github.event.label.name == 'build')
+      || (github.event.label.name == 'build' && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -67,19 +68,19 @@ jobs:
   # The version the merge releases, worked out once on the merge GitHub prepared, with
   # the same script as the release. Empty off main (develop releases nothing), and when
   # the merge releases nothing: the jars then keep the version in the file. Also says
-  # whether the pull request carries the `build` label, as of this event.
+  # whether the full build runs: always into main, elsewhere with the `build` label.
   version:
-    # Nothing on a close, nor on a label other than `build`.
+    # Nothing on a close, nor on a label other than `build`, nor on any label into main.
     if: >-
       github.event.action != 'closed'
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || github.event.label.name == 'build')
+      || (github.event.label.name == 'build' && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       tree: ${{ steps.version.outputs.tree }}
       code: ${{ steps.changes.outputs.code }}
-      full: ${{ contains(github.event.pull_request.labels.*.name, 'build') }}
+      full: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'build') }}
 
     steps:
       - name: Checkout
@@ -131,8 +132,8 @@ jobs:
   # settings.gradle.kts, Fabric). Its sources are the files as written, with no
   # Stonecutter branch applied, and the cache workflow's shared entry built and tested
   # exactly this node, so it starts warm. check runs the tests and compiles the client
-  # game tests; no jar is made. The other versions and loaders are compiled with the
-  # `build` label only, and by the release otherwise.
+  # game tests; no jar is made. The other versions and loaders are compiled on the
+  # pull request into main, or with the `build` label.
   test:
     needs: version
     if: needs.version.outputs.code == 'true' && needs.version.outputs.full != 'true'
@@ -188,7 +189,7 @@ jobs:
           path: versions/${{ steps.node.outputs.node }}/build/reports/tests/test
           retention-days: 7
 
-  # With the `build` label only: every target, its tests and its jar.
+  # Into main, or with the `build` label: every target, its tests and its jar.
   build:
     needs: version
     if: needs.version.outputs.code == 'true' && needs.version.outputs.full == 'true'
@@ -340,8 +341,8 @@ jobs:
 
   # Only once every target built: the marker tells the release that this run holds the
   # jars of every target for these files (the merge's tree) at this version. Skipped with
-  # the build without the `build` label, or when only documentation changed: the release
-  # then builds itself, or skips such a push as well.
+  # the build, and empty off main: the release then builds itself. Skipped as well when
+  # only documentation changed: the release skips such a push too.
   prebuilt:
     needs: [version, build]
     if: needs.version.outputs.version != ''
