@@ -856,6 +856,11 @@ come back, add it here in the same pull request: this file is what the next sess
   The Fabric API's client networking stays in `ClientNetwork`, which a server never loads.
   Check a server by installing the loader's server from its installer, the jar in `mods/`,
   and reading the console for "sharing the positions of this server".
+- **A NeoForge node failing to prepare the game** ("cannot override ... attempting to assign weaker
+  access privileges" in `createMinecraftArtifacts`, the recompile step): the access widener made
+  public a protected method that the game's subclasses override, and NeoForge recompiles the game
+  with it. CI may pass from its cached game. Reach such a method with a Mixin `@Invoker`
+  (`TextureStateAccessor`), never the widener; `EntityRenderer`'s culling methods do it on 26.x.
 - **Disconnected on Forge with "mismatched mod channel list"** (a single player world closing as
   it opens, players with the mod kicked from a Forge server with it; Forge 1.20.2 and later):
   Forge's `ChannelBuilder.optional()` freezes the versions each side accepts to the protocol
