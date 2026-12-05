@@ -29,9 +29,9 @@ import java.nio.file.Path;
 public final class EggCalendar {
     /**
      * The first day each easter egg may come by chance, by number; the daily ones' (3, 4, 5)
-     * are drawn per world, 14 and 20 are no more, and 21 keeps to dates of its own.
+     * are drawn per world, 14 and 20 are no more, 21 keeps to dates of its own and 22 comes every night.
      */
-    private static final int[] FIRST = {0, 3, 5, 0, 0, 0, 6, 8, 4, 5, 4, 3, 2, 6, 3, 2, 7, 3, 2, 3, 5, 0};
+    private static final int[] FIRST = {0, 3, 5, 0, 0, 0, 6, 8, 4, 5, 4, 3, 2, 6, 3, 2, 7, 3, 2, 3, 5, 0, 0};
     /** The daily easter eggs, by number. */
     private static final int[] DAILY = {3, 4, 5};
 
