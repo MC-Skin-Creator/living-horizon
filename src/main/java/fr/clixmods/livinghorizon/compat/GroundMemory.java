@@ -44,6 +44,7 @@ public final class GroundMemory {
         return thread;
     });
 
+    /** By their {@link ChunkKey#hashed} keys. */
     private static volatile Set<Long> known = ConcurrentHashMap.newKeySet();
     private static @Nullable Path folder;
     /** The file of the world, dimension and mod now; null while not known (no far-terrain mod answering yet). */
@@ -87,7 +88,7 @@ public final class GroundMemory {
         FILES.execute(() -> {
             if (!Files.exists(wanted)) return;
             try (InputStream in = Files.newInputStream(wanted)) {
-                read(in, fresh);
+                read(in, chunk -> fresh.add(ChunkKey.hashed(chunk)));
             } catch (IOException | RuntimeException e) {
                 LivingHorizonClient.LOGGER.warn("Living Horizon: could not read the far terrain known in {}", wanted, e);
             }
@@ -96,13 +97,13 @@ public final class GroundMemory {
 
     /** Whether the far world was found to draw terrain in this chunk (packed as {@link DrawnGround} packs it). */
     static boolean has(long chunk) {
-        return known.contains(chunk);
+        return known.contains(ChunkKey.hashed(chunk));
     }
 
     /** The far world draws terrain in this chunk: kept, and saved with the next save. Any thread. */
     static void add(long chunk) {
         Set<Long> now = known;
-        if (now.size() < MOST && now.add(chunk)) dirty = true;
+        if (now.size() < MOST && now.add(ChunkKey.hashed(chunk))) dirty = true;
     }
 
     /** <i>Forget All</i>: every file of this server deleted, nothing known here. */
@@ -125,7 +126,7 @@ public final class GroundMemory {
         Path to = file;
         if (!dirty || to == null) return;
         dirty = false;
-        long[] chunks = known.stream().mapToLong(Long::longValue).toArray();
+        long[] chunks = known.stream().mapToLong(hashed -> ChunkKey.packed(hashed)).toArray();
         FILES.execute(() -> {
             try {
                 Files.createDirectories(to.getParent());
@@ -150,11 +151,11 @@ public final class GroundMemory {
     }
 
     /** Adds what a file written by {@link #write} holds; a file of another layout adds nothing. */
-    static void read(InputStream from, Set<Long> into) throws IOException {
+    static void read(InputStream from, java.util.function.LongConsumer into) throws IOException {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(from)))) {
             if (in.readInt() != MAGIC || in.readInt() != FILE_VERSION) return;
             int count = Math.min(in.readInt(), MOST);
-            for (int i = 0; i < count; i++) into.add(in.readLong());
+            for (int i = 0; i < count; i++) into.accept(in.readLong());
         }
     }
 }
