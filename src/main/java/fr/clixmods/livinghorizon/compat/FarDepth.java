@@ -337,11 +337,13 @@ public final class FarDepth {
                     if (available()) FRAME.merged = merge(false);
                     else if (!broken && DhDepth.available()) FRAME.merged = mergeDh(false);
                     else if (!broken && LodistanceLink.linked()) FRAME.merged = mergeLodistance(false);
+                    else if (!broken && CharFarViewLink.linked()) FRAME.merged = mergeCharFarView(false);
                     // Why Distant Horizons is of no use (too old, most often), not what an earlier frame said.
                     else if (Platform.isModLoaded("distanthorizons")) reason = DhDepth.reason();
                     else if (Platform.isModLoaded("lodistance")) reason = "Lodistance is not the version this mod knows";
+                    else if (CharFarViewLink.installed()) reason = "Char's Far View is not the version this mod knows (its API came with Far View 1.3)";
                     else if (FarViewLink.installed()) reason = "Far View draws into the game's depth itself: nothing to merge";
-                    else reason = "neither Voxy, Distant Horizons nor Lodistance is usable";
+                    else reason = "neither Voxy, Distant Horizons, Lodistance nor Char's Far View is usable";
                 }
                 // Distant Horizons' fade, without a shader pack, needs to know where the entities are.
                 boolean dhFade = wanted && config.anyFar() && config.optDhFade && DhDepth.available()
@@ -912,10 +914,11 @@ public final class FarDepth {
         GL33C.glSamplerParameteri(dhSampler, GL14C.GL_TEXTURE_COMPARE_MODE, GL11C.GL_NONE);
     }
 
-    /** Merges the far terrain of whichever mod draws it: Voxy, Distant Horizons or Lodistance. */
+    /** Merges the far terrain of whichever mod draws it: Voxy, Distant Horizons, Lodistance or Char's Far View. */
     private static boolean mergeFar(boolean late) throws ReflectiveOperationException {
         if (available()) return merge(late);
         if (DhDepth.available()) return mergeDh(late);
+        if (CharFarViewLink.linked()) return mergeCharFarView(late);
         return mergeLodistance(late);
     }
 
@@ -1010,6 +1013,92 @@ public final class FarDepth {
         state = 1;
         return true;
     }
+
+    // --- Char's Far View -------------------------------------------------------------------
+
+    private static final Matrix4f CHAR_MATRIX = new Matrix4f();
+
+    /**
+     * Char's Far View's terrain at the depth the game would give it, around the entities
+     * ({@link CharFarViewLink}). It draws right after the sky and clears the game's depth after
+     * itself, keeping a copy for us: written in like Distant Horizons', through its whole
+     * projection (its own planes, the game's view and bobbing), and taken back by {@link #restore}.
+     * Under a shader pack whose far-land programs it uses, the copy is the pack's far depth; under
+     * one without, it paints its land over the finished picture and has none.
+     */
+    private static boolean mergeCharFarView(boolean late) throws ReflectiveOperationException {
+        if (!CharFarViewLink.drawing()) return skip("Char's Far View is not drawing");
+        // Asked every frame something far is drawn: it stops copying its depth two seconds after the last question.
+        int farTexture = CharFarViewLink.depthTexture();
+        if (farTexture == 0) {
+            return skip(IrisLink.shaderPackOn()
+                    ? "Char's Far View has no depth under this shader pack: it paints its land over the picture"
+                    : "Char's Far View has no depth this frame");
+        }
+        Matrix4f projection = CharFarViewLink.depthProjection(CHAR_MATRIX);
+        if (projection == null) return skip("Char's Far View gave no projection this frame");
+        int farWidth = GlCache.width(farTexture), farHeight = GlCache.height(farTexture);
+        if (farWidth <= 0 || farHeight <= 0) return skip("Char's Far View's depth has no size");
+        target = ownTarget();
+        if (target == 0) return skip("no framebuffer to draw into");
+        depthTexture = ownTargetDepth;
+        int w = GlCache.width(depthTexture), h = GlCache.height(depthTexture), f = GlCache.format(depthTexture);
+        if (w <= 0 || h <= 0) return skip("the depth texture has no size");
+        if (!projection.isFinite() || Math.abs(projection.determinant()) < 1.0e-12f) {
+            return skip("Char's Far View's projection does not invert");
+        }
+        prepare(w, h, f);
+        notePicture(w, h);
+        if (late) prepareLate();
+        else region();
+        prepareDhProgram();
+
+        copy(depthTexture, late ? lateSaved : saved);
+        // Its depth: OpenGL's usual direction, empty at 1, laid out as the game's device is.
+        writeOwnDepth(farTexture, farWidth, farHeight, projection.invert());
+        copy(depthTexture, late ? lateWritten : written);
+        state = 1;
+        return true;
+    }
+
+    /**
+     * Writes a far terrain's own depth texture into the game's, where it is nearer than what is
+     * there: {@link #DH_MERGE} through the {@code inverse} of the projection it was drawn with.
+     * The texture holds OpenGL's usual depth, empty at 1, in the game's device's layout.
+     */
+    private static void writeOwnDepth(int texture, int textureWidth, int textureHeight, Matrix4fc inverse) {
+        float[] terms = DepthFar.terms(Minecraft.getInstance());
+        boolean reversed = DepthFar.reversed(), zeroToOne = DepthFar.zeroToOne();
+        // No colour attached: blending and the colour masks are left alone.
+        GlState gl = GlState.save(1, GlState.SCISSOR_BOX);
+        try {
+            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, target);
+            scissor();
+            GL11C.glDisable(GL11C.GL_CULL_FACE);
+            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
+            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
+            GL11C.glDepthMask(true);
+            GL11C.glViewport(0, 0, width, height);
+            GL30C.glBindVertexArray(vertexArray);
+            GL33C.glBindSampler(0, dhSampler);
+            // Nearer only: written over what the game drew where it is in front.
+            GL11C.glDepthFunc(reversed ? GL11C.GL_GREATER : GL11C.GL_LESS);
+            GL20C.glUseProgram(dhProgram);
+            GL20C.glUniform2f(dhUniforms[0], width, height);
+            GL20C.glUniform2f(dhUniforms[1], textureWidth, textureHeight);
+            GL20C.glUniform4f(dhUniforms[2], 0f, 0f, zeroToOne ? 0f : 1f, 1f);
+            GL20C.glUniform2f(dhUniforms[3], terms[0], terms[1]);
+            GL20C.glUniform2f(dhUniforms[4], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
+            GL20C.glUniform1f(dhUniforms[5], 1f);
+            GL20C.glUniformMatrix4fv(dhUniforms[6], false, inverse.get(OWN_INVERSE));
+            GlCalls.bindTextureUnit(0, texture);
+            GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+        } finally {
+            gl.restore();
+        }
+    }
+
+    private static final float[] OWN_INVERSE = new float[16];
 
     /**
      * Lodistance's depth, read from a copy of the game's, to the depth the game gives the same
