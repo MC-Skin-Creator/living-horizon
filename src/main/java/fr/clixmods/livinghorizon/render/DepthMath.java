@@ -173,6 +173,28 @@ public final class DepthMath {
     }
 
     /**
+     * Joins rectangle {@code other} into {@code into} (both {@code x, y, w, h}; an empty one, of
+     * no width or height, adds nothing) and tells whether the result covers no more than
+     * {@code most} of a {@code width} by {@code height} picture: past that, working on all of it
+     * costs no more.
+     */
+    public static boolean joinWithin(int[] into, int[] other, int width, int height, float most) {
+        if (other[2] > 0 && other[3] > 0) {
+            if (into[2] > 0 && into[3] > 0) {
+                int x1 = Math.max(into[0] + into[2], other[0] + other[2]);
+                int y1 = Math.max(into[1] + into[3], other[1] + other[3]);
+                into[0] = Math.min(into[0], other[0]);
+                into[1] = Math.min(into[1], other[1]);
+                into[2] = x1 - into[0];
+                into[3] = y1 - into[1];
+            } else {
+                System.arraycopy(other, 0, into, 0, 4);
+            }
+        }
+        return (float) into[2] * into[3] <= most * width * height;
+    }
+
+    /**
      * The one rectangle of a {@code width} by {@code height} picture that holds every sphere seen
      * through {@code viewProjection}, {@code margin} pixels wider all round, into {@code out} as
      * {@code x, y, w, h}: empty, {@code w} and {@code h} 0, when none is on screen. {@code spheres}

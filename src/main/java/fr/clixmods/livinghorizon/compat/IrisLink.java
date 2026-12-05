@@ -202,10 +202,20 @@ final class IrisLink {
             if (!((Map<?, ?>) booleanOptions.invoke(set)).containsKey("TAAU")
                     || !((Map<?, ?>) stringOptions.invoke(set)).containsKey("TAAU_RENDER_SCALE")
                     || !(boolean) booleanOption.invoke(values, "TAAU")) return scale;
-            float read = Float.parseFloat((String) stringOption.invoke(values, "TAAU_RENDER_SCALE"));
-            if (read >= 0.25f && read <= 1f) scale = read;
+            scale = renderScale((String) stringOption.invoke(values, "TAAU_RENDER_SCALE"));
             return scale;
         } catch (ReflectiveOperationException | RuntimeException e) {
+            return 1f;
+        }
+    }
+
+    /** Photon's {@code TAAU_RENDER_SCALE} as written in its options: 1 unless a number from a quarter to 1. */
+    static float renderScale(@Nullable String raw) {
+        if (raw == null) return 1f;
+        try {
+            float read = Float.parseFloat(raw);
+            return read >= 0.25f && read <= 1f ? read : 1f;
+        } catch (NumberFormatException e) {
             return 1f;
         }
     }

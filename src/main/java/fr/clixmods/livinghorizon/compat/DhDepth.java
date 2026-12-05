@@ -202,8 +202,17 @@ final class DhDepth {
         if (nearPlane == null || farPlane == null) return null;
         float partialTick = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float near = ((Number) nearPlane.invoke(proxy, partialTick)).floatValue();
-        if (nearOverride == null || ((Number) nearOverride.invoke(null)).floatValue() == -1.0f) near = Math.min(near, 7.5f);
-        float far = ((Number) farPlane.invoke(null)).floatValue();
+        boolean overridden = nearOverride != null && ((Number) nearOverride.invoke(null)).floatValue() != -1.0f;
+        return clipPlanes(near, ((Number) farPlane.invoke(null)).floatValue(), overridden);
+    }
+
+    /**
+     * The planes Distant Horizons draws with, {@code {near, far}}, from those its API gives: the
+     * near one held to 7.5 blocks at most, as it does itself, unless its near plane is overridden.
+     * Null when they make no projection yet.
+     */
+    static float @Nullable [] clipPlanes(float near, float far, boolean overridden) {
+        if (!overridden) near = Math.min(near, 7.5f);
         return near > 0.0f && far > near ? new float[]{near, far} : null;
     }
 

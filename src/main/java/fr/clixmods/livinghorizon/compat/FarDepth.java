@@ -1182,19 +1182,7 @@ public final class FarDepth {
         int[] near = NEAR_BOUNDS;
         if (!DepthMath.bounds(VIEW_PROJECTION, FIGURES, figures, BOUNDS, w, h, REGION_MARGIN)
                 || !DepthMath.bounds(VIEW_PROJECTION, around, arounds, near, w, h, REGION_MARGIN)) return;
-        if (near[2] > 0 && near[3] > 0) {
-            if (BOUNDS[2] > 0 && BOUNDS[3] > 0) {
-                int x1 = Math.max(BOUNDS[0] + BOUNDS[2], near[0] + near[2]);
-                int y1 = Math.max(BOUNDS[1] + BOUNDS[3], near[1] + near[3]);
-                BOUNDS[0] = Math.min(BOUNDS[0], near[0]);
-                BOUNDS[1] = Math.min(BOUNDS[1], near[1]);
-                BOUNDS[2] = x1 - BOUNDS[0];
-                BOUNDS[3] = y1 - BOUNDS[1];
-            } else {
-                System.arraycopy(near, 0, BOUNDS, 0, 4);
-            }
-        }
-        if ((float) BOUNDS[2] * BOUNDS[3] > REGION_MOST * w * h) return;
+        if (!DepthMath.joinWithin(BOUNDS, near, w, h, REGION_MOST)) return;
         System.arraycopy(BOUNDS, 0, REGION, 0, 4);
     }
 
