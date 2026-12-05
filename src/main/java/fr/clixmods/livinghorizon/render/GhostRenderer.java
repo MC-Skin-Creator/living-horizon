@@ -659,7 +659,8 @@ public final class GhostRenderer {
         if (watcher != null) add(frame, minecraft, eye, extract(dispatcher, watcher, partialTick), null, true, Mark.FAKE, config, null);
         for (fr.clixmods.livinghorizon.ambient.Egg egg : ambience.more()) {
             for (Entity figure : egg.figures()) {
-                add(frame, minecraft, eye, extract(dispatcher, figure, partialTick), null, true, Mark.FAKE, config, null);
+                add(frame, minecraft, eye, extract(dispatcher, figure, partialTick), null, true, Mark.FAKE, config, null,
+                        egg.size(figure));
             }
         }
     }
