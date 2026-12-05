@@ -217,6 +217,8 @@ extra["lhMixins"] = buildList {
     if (!atLeast("1.21.1")) add("RenderTypeEndMixin")
     // From 1.21.5 to 1.21.10 the composite render type draws, the render type's own draw abstract.
     if (atLeast("1.21.5") && !atLeast("1.21.11")) add("CompositeRenderTypeDrawMixin")
+    // Before 1.21.11, a render type's first texture for the picture thread.
+    if (!atLeast("1.21.11")) add("TextureStateAccessor")
     // From 26.2 the feature renderers' vertex builders, where the render types draw no meshes.
     if (atLeast("26.2")) add("RenderTypeFeatureRendererMixin")
     // From 26.3 the game takes every SDL window's events as its own: the picture thread's hidden one left out.

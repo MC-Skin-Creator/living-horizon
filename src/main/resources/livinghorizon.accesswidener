@@ -182,7 +182,6 @@ accessible field net/minecraft/client/renderer/rendertype/RenderType state Lnet/
 accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType state Lnet/minecraft/client/renderer/RenderType$CompositeState;
 accessible field net/minecraft/client/renderer/RenderType$CompositeState textureState Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;
 accessible class net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard
-accessible method net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard cutoutTexture ()Ljava/util/Optional;
 
 # The picture thread (BakeThread) before 1.21.5: a render type's family, from its name.
 # @until 1.21.4

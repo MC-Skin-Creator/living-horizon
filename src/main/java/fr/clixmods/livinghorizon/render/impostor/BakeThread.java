@@ -238,8 +238,9 @@ public final class BakeThread {
             if (bound != null && bound.textureView().texture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) id = gl.glId();
             //?} else {
             /*if (type instanceof RenderType.CompositeRenderType composite) {
-                java.util.Optional<Identifier> first = composite.state.textureState.cutoutTexture();
-                if (first.isPresent()) id = glName(first.get());
+                java.util.Optional<?> first = ((fr.clixmods.livinghorizon.mixin.TextureStateAccessor) composite.state.textureState)
+                        .livinghorizon$cutoutTexture();
+                if (first.isPresent()) id = glName((Identifier) first.get());
             }
             *///?}
         } catch (Exception e) {
