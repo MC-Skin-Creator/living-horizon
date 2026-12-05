@@ -793,6 +793,13 @@ come back, add it here in the same pull request: this file is what the next sess
   whose holder this client does not know (a trader llama, its trader gone) keeps the holder's id
   alone, which the game's save refuses from 1.21.5 ("Invalid LeashData had no attachment"):
   `EntityNbt.save` sets that leash aside while it saves.
+- **Another mod's long mob a head alone far away, or its body in pieces** (Alex's Mobs' anaconda,
+  bone serpent or void worm without its body, a cave centipede's parts strolling apart; issue #101):
+  each link of the chain is an entity of its own, and the anaconda's are bare living entities, not
+  mobs, which the memory did not keep. `track/Segments` tells a chain by its shape (a `getChild()`
+  that returns an entity): its parts are remembered, take what their head hands them and nobody
+  saves (`Segments.inherit`: a yellow anaconda's body), and the whole chain stands still. A chain whose
+  links name the next one otherwise needs `Segments.linked` to know it.
 - **Another mod's figure drawn black far away, its rider lit** (Immersive Aircraft's planes as
   you travel towards them, from 26.1): its renderer keeps its own copy of the light, read as it
   extracts (`getPackedLightCoords`), and ignores the `lightCoords` the mod sets after. In a chunk
