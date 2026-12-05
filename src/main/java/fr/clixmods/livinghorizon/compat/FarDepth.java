@@ -316,6 +316,8 @@ public final class FarDepth {
                 boolean dh = wanted && config.anyFar() && DhDepth.available() && !DhDepth.shaderPackOn();
                 FRAME.gpuMerge = dh && config.depthOcclusion;
                 FRAME.gpuFade = dh && config.optDhFade;
+                var main = Minecraft.getInstance().getMainRenderTarget();
+                gpuRegion(main.width, main.height);
                 if (!FRAME.gpuMerge) {
                     reason = wanted ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
                     mergedLastFrame = false;
@@ -1177,11 +1179,18 @@ public final class FarDepth {
         REGION[2] = width;
         REGION[3] = height;
         if (whole || voxyUnscissored) return;
-        int w = Math.min(pictureWidth, width), h = Math.min(pictureHeight, height);
-        if (w <= 0 || h <= 0) return;
+        if (bounds(Math.min(pictureWidth, width), Math.min(pictureHeight, height))) System.arraycopy(BOUNDS, 0, REGION, 0, 4);
+    }
+
+    /**
+     * The rectangle round this frame's figures, spheres and boxes in a picture {@code w} by
+     * {@code h} pixels, into {@link #BOUNDS}; false when the whole picture is to be worked on.
+     */
+    private static boolean bounds(int w, int h) {
+        if (w <= 0 || h <= 0) return false;
         int[] near = NEAR_BOUNDS;
         if (!DepthMath.bounds(VIEW_PROJECTION, FIGURES, figures, BOUNDS, w, h, REGION_MARGIN)
-                || !DepthMath.bounds(VIEW_PROJECTION, around, arounds, near, w, h, REGION_MARGIN)) return;
+                || !DepthMath.bounds(VIEW_PROJECTION, around, arounds, near, w, h, REGION_MARGIN)) return false;
         if (near[2] > 0 && near[3] > 0) {
             if (BOUNDS[2] > 0 && BOUNDS[3] > 0) {
                 int x1 = Math.max(BOUNDS[0] + BOUNDS[2], near[0] + near[2]);
@@ -1194,8 +1203,28 @@ public final class FarDepth {
                 System.arraycopy(near, 0, BOUNDS, 0, 4);
             }
         }
-        if ((float) BOUNDS[2] * BOUNDS[3] > REGION_MOST * w * h) return;
-        System.arraycopy(BOUNDS, 0, REGION, 0, 4);
+        return (float) BOUNDS[2] * BOUNDS[3] <= REGION_MOST * w * h;
+    }
+
+    /**
+     * The part of the picture the game's GPU device path works on this frame ({@code FarDepthGpu}):
+     * {@code x, y, width, height} from its bottom left corner, or null for all of it. As
+     * {@link #region()} for the OpenGL path: only where the figures are is Distant Horizons'
+     * depth merged and the fade masked; elsewhere the depth is the game's and Distant Horizons
+     * fades its picture as it would without this mod. Whole with Vulkan, whose scissor counts
+     * from the top.
+     */
+    public static int @Nullable [] gpuRegion() {
+        return gpuPartial ? GPU_REGION : null;
+    }
+
+    private static final int[] GPU_REGION = new int[4];
+    private static boolean gpuPartial;
+
+    /** Works out {@link #gpuRegion()} for a picture {@code w} by {@code h}, once the figures are known. */
+    private static void gpuRegion(int w, int h) {
+        gpuPartial = !whole && DepthFar.openGl() && bounds(w, h);
+        if (gpuPartial) System.arraycopy(BOUNDS, 0, GPU_REGION, 0, 4);
     }
 
     /**
