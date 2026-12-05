@@ -20,14 +20,6 @@ repositories {
     }
 }
 
-// The game's libraries are taken from Mojang's repository as jars alone, as on Quilt: from 26.x
-// Fabric Loom read their POMs there, which name parents only Maven Central serves, and fifty-odd
-// runners asking Central for them at once drew its "429 Too Many Requests" (guava-parent,
-// commons-parent, netty-parent). The game's metadata already lists every library.
-repositories.withType<MavenArtifactRepository>().matching { it.url.host == "libraries.minecraft.net" }.configureEach {
-    metadataSources { artifact() }
-}
-
 // What the targets share, worked out once: the Java level, the access widener or
 // transformer, and the list of mixins. See gradle/target.gradle.kts.
 extra["lhGame"] = sc.current.version

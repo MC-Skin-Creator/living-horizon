@@ -972,9 +972,7 @@ come back, add it here in the same pull request: this file is what the next sess
   no other repository may serve LWJGL. `build.quilt.gradle.kts` points that one at
   `libraries.minecraft.net`, which serves both kinds. Quilt Loom also read the POMs of the game's
   libraries there, whose parents only Central serves (a 429 on `jackson-parent`, `guava-parent`):
-  that repository gives jars alone on Quilt. Fabric Loom read them too from 26.x (the develop
-  release failing on `guava-parent`, `commons-parent`, `netty-parent` for 26.2 and 26.3):
-  `build.gradle.kts` gives jars alone there as well.
+  that repository gives jars alone on Quilt, as Fabric Loom does.
 - **A Forge node failing in CI with "Failed to find JDK for version 8"** (`sha256 Invalid` on an
   `OpenJDK8U` tarball just before): the Mavenizer runs one step on Java 8, found through
   `JAVA_HOME_8_X64`, or downloads Temurin 8 itself. GitHub served 8u514's tarball as a 1.8 kB
