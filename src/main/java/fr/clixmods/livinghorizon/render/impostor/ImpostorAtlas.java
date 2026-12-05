@@ -633,7 +633,20 @@ public final class ImpostorAtlas {
     /** The figure each picture was first baked for, by its kind and a hash of its pixels. */
     private static final Map<Look, ImpostorKey> LOOKS = new HashMap<>();
 
+    /**
+     * A picture's kind and a hash of its pixels, its normal map's with them: an octahedral sheet
+     * baked for the mod's shader and one baked for a shader pack have the same colours, both lit
+     * evenly, and only their normal maps differ. Shared on the colours alone, the pack drew the
+     * pictures with the normal map meant for the mod's shader, lit wrong until baked again.
+     */
     private record Look(String type, long pixels) {
+        static Look of(ImpostorKey key, int[][] levels) {
+            long pixels = ImpostorPixels.hash(levels[0]);
+            if (levels.length > MIPS) pixels = pixels * 31 + ImpostorPixels.hash(levels[MIPS]);
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            if (octa != null) pixels = pixels * 31 + (octa.shader() ? 1 : 0) + (octa.normals() ? 2 : 0);
+            return new Look(key.type(), pixels);
+        }
     }
 
     /**
@@ -1830,7 +1843,7 @@ public final class ImpostorAtlas {
     private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels, int grid) {
         AbstractTexture page = ALLOCATOR.texture(index);
         if (page == null) return false;
-        Look look = new Look(key.type(), ImpostorPixels.hash(levels[0]));
+        Look look = Look.of(key, levels);
         ImpostorKey same = LOOKS.get(look);
         if (same != null && !same.equals(key) && ALLOCATOR.contains(same)) {
             ALIASES.put(key, same);
