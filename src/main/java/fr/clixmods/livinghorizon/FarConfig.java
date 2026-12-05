@@ -404,6 +404,12 @@ public final class FarConfig {
 
     /** Distant players become impostors too; off, they keep their whole model at any distance. */
     public boolean impostorPlayers = true;
+    /**
+     * Players pictured in every posture, baked ahead (standing, crouching, swimming, sitting, lying):
+     * a player who crouches or swims far away keeps a picture in that posture. Off, they are
+     * pictured standing whatever they do, and their pictures take a fifth of the video memory.
+     */
+    public boolean impostorPlayerPostures = true;
 
     /**
      * Under a shader pack, the impostors' pictures are baked lit evenly, each with a normal map

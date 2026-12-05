@@ -375,6 +375,8 @@
   "livinghorizon.options.impostorShading.tooltip": "With a shader pack, simplified mobs keep the shape of their model, so a pack that reads normal maps lights them like the model: one side in the sun, the other in shade (in Photon, turn on Normal Mapping). Their pictures take twice the video memory. OFF: flat pictures, a little lighter. From Minecraft 1.21.6.",
   "livinghorizon.options.impostorAnimation": "Animated Pictures",
   "livinghorizon.options.impostorAnimation.tooltip": "Uses more video memory. Simplified mobs, players and entities keep moving: walking, riding, rowing a boat. A few pictures of their movement are made besides the still one, so each one that moves takes three times the video memory for its pictures. OFF: they stand still in their picture, and no memory is spent on it.",
+  "livinghorizon.options.impostorPlayerPostures": "Player Postures",
+  "livinghorizon.options.impostorPlayerPostures.tooltip": "Distant players are pictured in every posture ahead of time: crouching, swimming, sitting and lying, not only standing, so a far player keeps the right shape when they move. Takes up to five times the video memory of their pictures.",
   "livinghorizon.options.impostorAnimationDistance": "Animated Picture Distance",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Distance up to which simplified mobs, players and entities keep moving. Past it, they stand still in their picture. Lower saves video memory: only those within it get pictures of their movement.",
   "livinghorizon.options.impostorOctahedral": "Octahedral Mode",

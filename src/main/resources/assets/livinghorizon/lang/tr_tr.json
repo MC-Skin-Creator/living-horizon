@@ -375,6 +375,8 @@
   "livinghorizon.options.impostorShading.tooltip": "Bir gölgelendirici paketiyle basit canlılar modellerinin biçimini korur; normal haritalarını okuyan bir paket onları model gibi aydınlatır: bir yüzü güneşte, öbürü gölgede (Photon'da Normal Mapping'i açın). Resimleri iki kat video belleği kaplar. KAPALI: düz resimler, biraz daha hafif. Minecraft 1.21.6'dan itibaren.",
   "livinghorizon.options.impostorAnimation": "Hareketli Resimler",
   "livinghorizon.options.impostorAnimation.tooltip": "Daha fazla video belleği kullanır. Basit canlılar, oyuncular ve varlıklar hareket etmeye devam eder: yürür, biner, teknede kürek çeker. Hareketsiz resmin yanında hareketlerinin birkaç resmi yapılır, bu yüzden hareket eden her biri resimleri için üç kat video belleği kaplar. KAPALI: resimlerinde hareketsiz dururlar ve buna bellek harcanmaz.",
+  "livinghorizon.options.impostorPlayerPostures": "Oyuncu Duruşları",
+  "livinghorizon.options.impostorPlayerPostures.tooltip": "Uzaktaki oyuncular önceden her duruşta resmedilir: yalnızca ayakta değil, çömelmiş, yüzerken, otururken ve yatarken; böylece uzaktaki bir oyuncu hareket edince doğru şeklini korur. Resimleri için beş kata kadar daha fazla video belleği kullanır.",
   "livinghorizon.options.impostorAnimationDistance": "Hareketli Resim Mesafesi",
   "livinghorizon.options.impostorAnimationDistance.tooltip": "Basit canlıların, oyuncuların ve varlıkların hareket etmeye devam ettiği mesafe. Ötesinde resimlerinde hareketsiz dururlar. Daha düşük değer video belleği tasarrufu sağlar: yalnızca bu mesafedekiler hareketlerinin resimlerini alır.",
   "livinghorizon.options.impostorOctahedral": "Oktahedral Mod",

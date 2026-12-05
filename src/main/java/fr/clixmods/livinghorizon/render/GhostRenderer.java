@@ -1090,6 +1090,32 @@ public final class GhostRenderer {
      * every kind of mob, in the resource packs as they are. Past {@link #PREWARM_MOST} copies,
      * the next ones the next second: a figure drawn as a picture asks for its own anyway.
      */
+    /**
+     * Asks for a player's pictures: the posture they are in, and with {@code impostorPlayerPostures}
+     * every other one, so that a player who crouches, swims, sits or lies down far away has it ready.
+     */
+    private static void prewarmPlayer(Player player, FarConfig config) {
+        ImpostorKey key = ImpostorKey.of(player);
+        ImpostorAtlas.request(key, player);
+        if (!config.impostorPlayerPostures) return;
+        for (int posture : ImpostorKey.PLAYER_POSTURES) {
+            if (posture != key.posture()) ImpostorAtlas.request(ImpostorKey.inPosture(key, posture), player);
+        }
+    }
+
+    /**
+     * Whether an entity the game draws itself may become a picture: what {@link #forcedPicture}
+     * asks, but its distance and size, which change as it walks and as the player looks round.
+     */
+    private static boolean pictureable(Minecraft minecraft, Entity entity, FarConfig config) {
+        boolean living = entity instanceof LivingEntity;
+        return config.enabled && (living || fr.clixmods.livinghorizon.track.Vehicles.is(entity))
+                && (creature(entity) ? config.impostors : config.impostorEntities)
+                && !entity.isPassenger() && !entity.isVehicle() && !entity.isInvisible()
+                && !(entity instanceof LivingEntity glider && glider.isFallFlying())
+                && !unpictured(entity) && drawable(minecraft.getEntityRenderDispatcher(), entity);
+    }
+
     private static void prewarm(FarConfig config) {
         if (!ImpostorAtlas.usable()) return;
         long now = System.currentTimeMillis();
@@ -1098,7 +1124,33 @@ public final class GhostRenderer {
         for (FarPlayer player : config.impostorPlayers ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
             RemotePlayer puppet = player.puppet();
             // Baked once they land: gliding, the picture would show them lying in the air.
-            if (puppet != null && !puppet.isFallFlying()) ImpostorAtlas.request(ImpostorKey.of(puppet), puppet);
+            if (puppet != null && !puppet.isFallFlying()) prewarmPlayer(puppet, config);
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != null) {
+            // The players and mobs the game draws itself: asked for here too, not only once in view,
+            // so that looking away does not leave them waiting.
+            int asked = 0;
+            for (Entity entity : minecraft.level.entitiesForRendering()) {
+                if (asked >= PREWARM_MOST) break;
+                if (entity == minecraft.player) continue;
+                if (entity instanceof Player player) {
+                    if (config.impostorPlayers && !player.isFallFlying() && !player.isPassenger() && !player.isInvisible()) {
+                        prewarmPlayer(player, config);
+                        asked++;
+                    }
+                } else if (pictureable(minecraft, entity, config)) {
+                    ImpostorKey key = ImpostorKey.of(entity);
+                    if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
+                        for (int height = 0; height < ImpostorViews.HEIGHTS.length; height++) {
+                            ImpostorAtlas.request(ImpostorKey.seenFrom(key, height), entity);
+                        }
+                    } else {
+                        ImpostorAtlas.request(key, entity);
+                    }
+                    asked++;
+                }
+            }
         }
         if (!config.distantMobs && !config.distantEntities) return;
         List<MobMemory.Remembered> shown = FarPlayerTracker.get().mobs().shown(Minecraft.getInstance().level);
