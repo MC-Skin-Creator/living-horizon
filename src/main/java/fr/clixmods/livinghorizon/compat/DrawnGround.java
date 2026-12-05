@@ -59,7 +59,7 @@ public final class DrawnGround {
 
     /** What is known of one chunk; written by the reader threads, read by the game's. */
     private static final class Chunk {
-        /** Where it is, packed as the keys of {@link #CHUNKS}. */
+        /** Where it is, packed ({@link ChunkKey#pack}). */
         final long key;
         volatile boolean ground;
         volatile boolean asking;
@@ -77,6 +77,7 @@ public final class DrawnGround {
         }
     }
 
+    /** By their {@link ChunkKey#hashed} keys. */
     private static final ConcurrentHashMap<Long, Chunk> CHUNKS = new ConcurrentHashMap<>();
     /** Asked this frame: the chunk and the column of the mob that asked. */
     private static final List<Chunk> ASKED = new ArrayList<>();
@@ -144,8 +145,8 @@ public final class DrawnGround {
         int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
         int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
         if (reach(eye, cx, cz) < (long) distance * distance && level.hasChunk(cx, cz)) return true;
-        long key = (long) cx << 32 | (cz & 0xFFFFFFFFL);
-        Chunk chunk = CHUNKS.get(key);
+        long key = ChunkKey.pack(cx, cz);
+        Chunk chunk = CHUNKS.get(ChunkKey.hashed(key));
         return chunk != null && chunk.ground || GroundMemory.has(key);
     }
 
@@ -189,7 +190,7 @@ public final class DrawnGround {
     /** What is known of a chunk, asking the far world about it when it is time. */
     private static Chunk chunk(int cx, int cz, int bx, int bz) {
         if (CHUNKS.size() > CHUNKS_KEPT) forgetFarthest(eyeX, eyeZ);
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
+        Chunk chunk = CHUNKS.computeIfAbsent(ChunkKey.hashed(ChunkKey.pack(cx, cz)), hashed -> new Chunk(ChunkKey.packed(hashed)));
         // Its file read since this chunk was first asked about.
         if (!chunk.ground && GroundMemory.has(chunk.key)) chunk.ground = true;
         if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && System.nanoTime() >= chunk.next) {
@@ -214,7 +215,8 @@ public final class DrawnGround {
         long[] keys = CHUNKS.keySet().stream().mapToLong(Long::longValue).toArray();
         long[] far = new long[keys.length];
         for (int i = 0; i < keys.length; i++) {
-            long dx = (int) (keys[i] >> 32) - cx, dz = (int) keys[i] - cz;
+            long packed = ChunkKey.packed(keys[i]);
+            long dx = ChunkKey.x(packed) - cx, dz = ChunkKey.z(packed) - cz;
             far[i] = dx * dx + dz * dz;
         }
         long[] sorted = far.clone();
@@ -248,7 +250,7 @@ public final class DrawnGround {
      */
     static void noted(int x, int z) {
         int cx = x >> 4, cz = z >> 4;
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
+        Chunk chunk = CHUNKS.computeIfAbsent(ChunkKey.hashed(ChunkKey.pack(cx, cz)), hashed -> new Chunk(ChunkKey.packed(hashed)));
         if (chunk.ground) return;
         if (chunk.misses > 0) revisit = true;
         chunk.ground = true;
