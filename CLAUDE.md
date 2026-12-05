@@ -241,6 +241,21 @@ Minecraft version on Fabric, so the label is for what they cannot see:
 
 When in doubt, label it: a broken loader found at release costs more than one full build.
 
+**Test locally before pushing, then say so with the `verified-locally` label.** Runner minutes
+are not free: an agent or anyone who can run Gradle runs the checks on their own machine first and
+pushes only once they pass, never pushing to let the CI find out. `.github/scripts/check-all.sh`
+runs what the default CI runs (`check` on every version's Fabric node; the first run downloads
+every version), and `node --test .github/scripts/test/*.test.js` the scripts' tests. With both
+green on the commit pushed, put the **`verified-locally` label** on the pull request right after
+opening it (`gh api repos/{owner}/{repo}/issues/{n}/labels -f 'labels[]=verified-locally'`), and
+say in the description which nodes passed: the unit test runners are then skipped (a run already
+started is cancelled), the changelog and script checks still run. A later push is checked again
+before it goes up; one that was not takes the label off (`gh api -X DELETE
+repos/{owner}/{repo}/issues/{n}/labels/verified-locally`), which runs the tests. It never replaces
+the `build` label, which wins when both are there: the other loaders and the jars are not built by
+`check-all.sh`. A change that only a game test or the real game shows is checked there too
+(*Testing in the game*), and a pull request into `main` is always built in full.
+
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
 has done nothing for 5 minutes (no log line, no byte written, no CPU for Java) or after 25
 minutes, and one stopped that way or ended by a failed download is tried again, three times

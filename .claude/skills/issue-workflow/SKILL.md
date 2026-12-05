@@ -119,7 +119,10 @@ Anything visible in game gets before and after screenshots, taken with the `game
 
 ## 8. Pull request
 
-Re-read the changelog entry against the diff, push with `git push -u origin <branch>`, and
+Re-read the changelog entry against the diff. **Test everything locally before pushing**: the
+unit tests on every version (`.github/scripts/check-all.sh`), the scripts' tests when a script
+changed (`node --test .github/scripts/test/*.test.js`) and the scenarios of step 4. Push only once
+they pass, never to let the CI find out. Then push with `git push -u origin <branch>`, and
 open a **draft** pull request into `develop`:
 
 ```
@@ -142,6 +145,12 @@ It ends with its last line of content: no footer, no session link. If a tool add
 edit it out (`gh api -X PATCH .../pulls/<n> -f body=…`).
 In a cloud session `gh` may append the footer again on every write, which no edit from
 there removes: tell the user which pull request and comments carry it, so they delete it by hand.
+
+Right after opening it, add the **`verified-locally` label** when `check-all.sh` passed on the
+commit pushed (`gh api repos/MC-Skin-Creator/living-horizon/issues/<n>/labels -f
+'labels[]=verified-locally'`), and list in `## Tests` the nodes it ran on: the CI then skips the
+unit test runners. The `build` label is decided apart (`CLAUDE.md`, *CI and releases*). A later
+push is tested locally the same way first; if it was not, take the label off.
 
 Then wait for CI to be green: a pull request is not done until it is. Fix what fails with
 new commits. Never merge it: merging is the user's decision.
