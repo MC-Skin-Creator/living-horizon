@@ -962,53 +962,9 @@ public final class FarDepth {
 
         int before = late ? lateSaved : saved;
         copy(depthTexture, before);
-        Minecraft minecraft = Minecraft.getInstance();
-        float[] terms = DepthFar.terms(minecraft);
-        boolean reversed = DepthFar.reversed(), zeroToOne = DepthFar.zeroToOne();
-        // No colour attached: blending and the colour masks are left alone.
-        GlState gl = GlState.save(1, GlState.SCISSOR_BOX);
-        try {
-            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, target);
-            scissor();
-            GL11C.glDisable(GL11C.GL_CULL_FACE);
-            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
-            GL11C.glDepthMask(true);
-            GL11C.glViewport(0, 0, w, h);
-            GL30C.glBindVertexArray(vertexArray);
-            GL33C.glBindSampler(0, dhSampler);
-            if (inGame) {
-                // Its pixels only, which may move either way: nearer, or past the game's far plane.
-                GL11C.glDepthFunc(GL11C.GL_ALWAYS);
-                GL20C.glUseProgram(lodProgram);
-                GL20C.glUniform2f(lodUniforms[0], w, h);
-                float[] lod = LodistanceLink.terms();
-                GL20C.glUniform2f(lodUniforms[1], lod[0], lod[1]);
-                GL20C.glUniform2f(lodUniforms[2], terms[0], terms[1]);
-                GL20C.glUniform2f(lodUniforms[3], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-                GL20C.glUniformMatrix4fv(lodUniforms[4], false, LOD_MATRIX.set(VIEW_PROJECTION).invert().get(LOD_INVERSE));
-                // Farther than any of the game's own chunks reach: Lodistance leaves out those
-                // within the render distance less a chunk, and the game draws none past it.
-                GL20C.glUniform1f(lodUniforms[5], minecraft.options.getEffectiveRenderDistance() * 16f + 32f);
-                GlCalls.bindTextureUnit(0, before);
-            } else {
-                // Nearer only: written over what the game drew where it is in front.
-                GL11C.glDepthFunc(reversed ? GL11C.GL_GREATER : GL11C.GL_LESS);
-                GL20C.glUseProgram(dhProgram);
-                GL20C.glUniform2f(dhUniforms[0], w, h);
-                GL20C.glUniform2f(dhUniforms[1], lodSize[0], lodSize[1]);
-                // Its own depth: OpenGL's usual direction, empty at 1, laid out as the game's device is.
-                GL20C.glUniform4f(dhUniforms[2], 0f, 0f, zeroToOne ? 0f : 1f, 1f);
-                GL20C.glUniform2f(dhUniforms[3], terms[0], terms[1]);
-                GL20C.glUniform2f(dhUniforms[4], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-                GL20C.glUniform1f(dhUniforms[5], 1f);
-                GL20C.glUniformMatrix4fv(dhUniforms[6], false, LodistanceLink.ownProjection(LOD_MATRIX).invert().get(LOD_INVERSE));
-                GlCalls.bindTextureUnit(0, lodTexture);
-            }
-            GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
-        } finally {
-            gl.restore();
-        }
+        if (inGame) moveLodistanceDepth(before);
+        // Its own texture, written in like Char's Far View's.
+        else writeOwnDepth(lodTexture, lodSize[0], lodSize[1], LodistanceLink.ownProjection(LOD_MATRIX).invert());
         copy(depthTexture, late ? lateWritten : written);
         state = 1;
         return true;
@@ -1063,7 +1019,8 @@ public final class FarDepth {
 
     /**
      * Writes a far terrain's own depth texture into the game's, where it is nearer than what is
-     * there: {@link #DH_MERGE} through the {@code inverse} of the projection it was drawn with.
+     * there (Char's Far View's, Lodistance's without Sodium): {@link #DH_MERGE} through the
+     * {@code inverse} of the projection it was drawn with.
      * The texture holds OpenGL's usual depth, empty at 1, in the game's device's layout.
      */
     private static void writeOwnDepth(int texture, int textureWidth, int textureHeight, Matrix4fc inverse) {
@@ -1099,6 +1056,45 @@ public final class FarDepth {
     }
 
     private static final float[] OWN_INVERSE = new float[16];
+
+    /**
+     * Lodistance's terrain in the game's depth, twice as far as it stands, moved to its real depth
+     * ({@link #LOD_MERGE}), read from {@code before}, the copy of the game's depth just taken.
+     */
+    private static void moveLodistanceDepth(int before) {
+        Minecraft minecraft = Minecraft.getInstance();
+        float[] terms = DepthFar.terms(minecraft);
+        boolean reversed = DepthFar.reversed(), zeroToOne = DepthFar.zeroToOne();
+        // No colour attached: blending and the colour masks are left alone.
+        GlState gl = GlState.save(1, GlState.SCISSOR_BOX);
+        try {
+            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, target);
+            scissor();
+            GL11C.glDisable(GL11C.GL_CULL_FACE);
+            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
+            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
+            GL11C.glDepthMask(true);
+            GL11C.glViewport(0, 0, width, height);
+            GL30C.glBindVertexArray(vertexArray);
+            GL33C.glBindSampler(0, dhSampler);
+            // Its pixels only, which may move either way: nearer, or past the game's far plane.
+            GL11C.glDepthFunc(GL11C.GL_ALWAYS);
+            GL20C.glUseProgram(lodProgram);
+            GL20C.glUniform2f(lodUniforms[0], width, height);
+            float[] lod = LodistanceLink.terms();
+            GL20C.glUniform2f(lodUniforms[1], lod[0], lod[1]);
+            GL20C.glUniform2f(lodUniforms[2], terms[0], terms[1]);
+            GL20C.glUniform2f(lodUniforms[3], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
+            GL20C.glUniformMatrix4fv(lodUniforms[4], false, LOD_MATRIX.set(VIEW_PROJECTION).invert().get(LOD_INVERSE));
+            // Farther than any of the game's own chunks reach: Lodistance leaves out those
+            // within the render distance less a chunk, and the game draws none past it.
+            GL20C.glUniform1f(lodUniforms[5], minecraft.options.getEffectiveRenderDistance() * 16f + 32f);
+            GlCalls.bindTextureUnit(0, before);
+            GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+        } finally {
+            gl.restore();
+        }
+    }
 
     /**
      * Lodistance's depth, read from a copy of the game's, to the depth the game gives the same
