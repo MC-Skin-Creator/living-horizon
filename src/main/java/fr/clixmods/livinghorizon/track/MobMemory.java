@@ -991,15 +991,16 @@ public final class MobMemory {
 
     /**
      * Mobs, boats - a parked boat vanishes from far away just like an animal - other vehicles,
-     * other mods' aircraft and cars among them ({@link Vehicles}), and mannequins, the skinned
-     * figures that Distant Friends stands far away as fake players.
+     * other mods' aircraft and cars among them ({@link Vehicles}), mannequins, the skinned
+     * figures that Distant Friends stands far away as fake players, and the body parts of
+     * another mod's chained mobs ({@link Segments}), which are not always mobs.
      */
     static boolean rememberable(Entity entity) {
         // Mannequins came in 1.21.9.
         //? if >=1.21.9 {
-        return entity instanceof Mob || boat(entity) || entity instanceof Mannequin || Vehicles.is(entity);
+        return entity instanceof Mob || boat(entity) || entity instanceof Mannequin || Vehicles.is(entity) || Segments.chained(entity);
         //?} else
-        /*return entity instanceof Mob || boat(entity) || Vehicles.is(entity);*/
+        /*return entity instanceof Mob || boat(entity) || Vehicles.is(entity) || Segments.chained(entity);*/
     }
 
     /** A boat or a raft, chest or not, other mods' boats built on the game's included. */
@@ -1272,8 +1273,10 @@ public final class MobMemory {
                     if (mob.simulated) mob.motion.jump(living, mob);
                     continue;
                 }
-                // A pet told to sit stays on its spot, as the real one does.
-                boolean roam = !still.contains(mob.type) && !sitting(living) && mob.vehicle == null;
+                // A pet told to sit stays on its spot, as the real one does; so does a chain of
+                // entities (an anaconda), whose links would each stroll their own way.
+                boolean roam = !still.contains(mob.type) && !sitting(living) && mob.vehicle == null
+                        && !Segments.chained(living);
                 // A phantom or a ghast flies its own way, on no ground: nothing to read for it.
                 boolean grounded = roam && MobFlight.of(mob.type) == null;
                 long grounding = System.nanoTime();
@@ -2214,6 +2217,15 @@ public final class MobMemory {
         }
     }
 
+    /** The copy of a remembered mob by its id, built now if its saved data is read; null without one. */
+    private @Nullable Entity builtCopy(UUID id, ClientLevel level) {
+        Remembered mob = mobs.get(id);
+        if (mob == null || mob.failed) return null;
+        // Its saved data read now if it was not yet: the part is being built and waits for it.
+        if (mob.puppet == null && (mob.parsed == null || mob.parsed.isDone()) && tag(mob) != null) build(mob, level);
+        return mob.puppet;
+    }
+
     private void build(Remembered mob, ClientLevel level) {
         try {
             EntityType<?> type = type(mob);
@@ -2240,6 +2252,8 @@ public final class MobMemory {
             }
             // Another mod's bird: wings out, drawn as that mod draws one flying.
             CreatureCompats.prepareCopy(mob.type, entity);
+            // A body part of a chain: what its head hands it, and nobody saves (the anaconda's colour).
+            Segments.inherit(entity, id -> builtCopy(id, level));
             MobMotion motion = mob.motion;
             if (motion != null && motion.placed()) {
                 entity.setPos(motion.x(), motion.y(), motion.z());
