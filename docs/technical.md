@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`McaLook`, `Mca`); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`) |
+| `compat/` | Voxy, Distant Horizons, Lodistance, Far View and Char's Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `CharFarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `CharFarViewLink`, `IrisLink`); Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`McaLook`, `Mca`); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`) |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -704,7 +704,7 @@ off, then run or jump to it once it was sent again.
 
 Once its copy is drawn, the blocks within 8 blocks of a mob (a square of 17 by 17 columns,
 `track/MobPaths`) are read, a few mobs per tick, from loaded chunks or from the far world
-(Voxy, Distant Horizons, Lodistance, Far View or Ecstatic): the loaded sections are copied on the game's thread
+(Voxy, Distant Horizons, Lodistance, Far View, Ecstatic or Char's Far View): the loaded sections are copied on the game's thread
 (`track/BlockCopy`) and the ground and animation worked out on `track/GroundWork`'s threads,
 so the answer comes a tick or so later. They are read again when the mob moves, and later and later while
 columns are missing; a ground read whole is saved with the mob and used at once next time.
@@ -716,7 +716,8 @@ below), and other flyers and swimmers get a flat disc at their own height.
   ground; water, leaves, fences and walls are not ground. Voxy gives every block of the
   column, Distant Horizons only its top one, Lodistance up to three runs of blocks, Far View its
   top one and, under trees, the ground and where the leaves start, Ecstatic only the height of
-  its ground.
+  its ground, Char's Far View the height of each column, with the ground under its trees taken
+  from the clear columns around.
 - **Choosing an animation**: every animation is laid on that ground, turned eight ways and
   mirrored. It fits when it never leaves the ground and never climbs or drops more than a
   block at a time: never off a cliff, never over a fence. Those at least 0.6 times as wide as
@@ -1479,12 +1480,14 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 | Lodistance without Sodium | `FarDepth`, from Lodistance's own depth texture, the same way as Distant Horizons' |
 | Far View | Far View itself, with the game's projection: nothing to do (not with its *Seamless* option, see [Far View](#far-view)) |
 | Ecstatic | Nobody: it draws after the entities, tested against their depth ([Ecstatic](#ecstatic)) |
+| Char's Far View | `FarDepth`, from the copy of its depth it keeps for us, through its whole projection, the same way as Distant Horizons' ([Char's Far View](#chars-far-view)) |
 
-### Links to Voxy, Distant Horizons, Lodistance, Far View, Ecstatic and Iris
+### Links to Voxy, Distant Horizons, Lodistance, Far View, Ecstatic, Char's Far View and Iris
 
-None of the six has an API for what the mod needs, or not all of it: they are reached by
-reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth` and `DhSource` share),
-`LodistanceLink`, `FarViewLink`, `EcstaticLink` and `IrisLink`. A rename on their side is
+Only Char's Far View has an API made for what the mod needs, and even it is not linked against:
+all seven are reached by reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth`
+and `DhSource` share), `LodistanceLink`, `FarViewLink`, `EcstaticLink`, `CharFarViewLink` and
+`IrisLink`. A rename on their side is
 followed there and nowhere else. What an older or newer version lacks and the mod can do
 without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
 that part off for the session. `/livinghorizon lod` has one line per link: linked, not
@@ -1618,6 +1621,43 @@ terrain fog, which the entities share. Under a shader pack it draws in Iris's te
   `FVFarMobs.suppressModel` first (`FarViewLink.drawsMob`) and leaves those to Far View. With
   its boxes off, the game draws them and we draw the rest past the render distance. In single
   player it also has the built-in server send mobs out to the render distance.
+
+### Char's Far View
+
+Char's Far View (Forge 1.20.1, alone or inside Char's Toolbox; MIT, source published; a different
+mod from Far View above) keeps a height grid in tiles of 64 by 64 columns, 2 to 128 blocks a
+column, filled from real chunks, the save files, a server, or estimated from the world's seed: a
+top height, a colour and flags (water, trees, glowing, estimated) per column, no block, no biome.
+Its author made an API for this mod, `com.example.charlod.api.FarViewApi` (from Far View 1.3,
+Toolbox 1.4, `VERSION` 1), which `CharFarViewLink` reaches by reflection; an older version has
+none, and the link says so in `/livinghorizon lod`.
+
+- **How it draws, without a shader pack**: right after the sky (Forge's `AFTER_SKY`), into the
+  game's picture and depth, with the game's view (bobbing included) but planes of its own: near 4,
+  far its distance times 1.5 plus 2048. Then it clears the depth, so the real chunks draw over
+  it: nothing of it is in the game's depth when the entities are drawn, and our figures showed
+  through its hills. Just before the clear it copies its depth for us (`depthTexture`, window
+  depth 0..1, 1 where it drew nothing, kept only while someone asks every frame, two seconds
+  after the last question) with the projection it was drawn with (`depthProjection`).
+  `FarDepth.mergeCharFarView` writes it into the game's depth around the entities, through the
+  inverse of that projection and the game's terms (`DH_MERGE`, `writeOwnDepth`, shared with
+  Lodistance without Sodium), where it is nearer, and `restore` gives the game's depth back.
+- **Under a shader pack**: with Oculus and a pack that has far-land programs (`dh_terrain`,
+  `dh_water`), Distant Horizons not installed, the pack draws its land, and the texture handed
+  over is the pack's far depth (near 8): merged the same way. Under a pack without them, it lays
+  its land over the finished picture where the depth is the sky's, and has no depth for us:
+  *Skip Hidden Mobs* then asks lines of sight through its grid (`CharFarViewLink.withoutDepth`),
+  and a mob half behind a hill is drawn whole.
+- **Its world** (`compat/CharFarViewSource`): its API answers from memory, from any thread, so
+  the readers ask it directly. The height is the top face, one over the highest block. Where it
+  says trees, the height is the top of the leaves: the ground is the lowest top among the
+  nearest columns without trees around (at most 24 blocks off, at most 12 under the leaves), so
+  that a herd walks under the trees. Lines of sight are its own `firstHit`. Its world follows the
+  client's level: the player's dimension, in single player too.
+- **Its fog**: without a shader pack it sets its haze as the game's terrain fog (`RenderFog`),
+  which the entities share before 1.21.6: nothing to do (`/livinghorizon lod` shows the ramp).
+- **Not done**: its estimated columns (`GUESS`) are read like the others; no biome, so the birds
+  find its forests and lakes by its flags only; OptiFine's shaders, where it stands aside.
 
 ### Ecstatic
 
@@ -1864,7 +1904,7 @@ debug options. `/livinghorizon debug` turns the panel and the boxes on or off to
 | Outlines | `outline*`, in *Outlines...* | An outline around each kind of figure, and a cross where a mob is not drawn (below) |
 | Statistics | *Statistics...* (`ui/StatsScreen`) | What is kept, counted when opened and on *Refresh*: remembered mobs (met, shared by the server, guessed), chosen, built and waiting; the guessed mobs kept apart, the chunks looked at and the memory they take; the size on disk of each folder of `config/livinghorizon`, this server's and all |
 | Depth view | `debugDepthView` | Bottom right: the game's depth alone, with the far terrain merged in, after the entities, or once the whole world is drawn (a far terrain drawn after the entities, Ecstatic's, shows only there; copied only while chosen). Near is white, far black, sky blue |
-| Far terrain | `/livinghorizon lod` (or `voxy`) | Which far terrain mod is read (Voxy, Distant Horizons, Far View or Ecstatic), whether reading it failed, and the state of its depth |
+| Far terrain | `/livinghorizon lod` (or `voxy`) | Which far terrain mod is read (Voxy, Distant Horizons, Lodistance, Far View, Ecstatic or Char's Far View), whether reading it failed, and the state of its depth |
 | Optimisations | `opt*`, `depthOcclusion`, `hideOccludedMobs` | Every optimisation has its own switch, to compare the cost (see [Optimizations](#optimizations)) |
 
 ### Box colours

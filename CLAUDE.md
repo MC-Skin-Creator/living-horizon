@@ -436,6 +436,16 @@ come back, add it here in the same pull request: this file is what the next sess
   one: read only on the game's thread, copied for the readers. Check a new version by decompiling
   its jars (CurseForge's files, listed by `api.cfwidget.com/minecraft/mc-mods/far-view`) outside
   the repository, and reach it by reflection only: the jar says "All Rights Reserved".
+- **Char's Far View** (Forge 1.20.1, alone or inside Char's Toolbox; `com.example.charlod`, not Far
+  View's `com.farview`; issue #350): it draws right after the sky with planes of its own, then
+  clears the game's depth, so nothing of it is there when the entities are drawn. Distant mobs
+  through its hills: `FarDepth.mergeCharFarView` did not merge (`/livinghorizon lod` says why). It
+  reads the API its author made (`FarViewApi`, from Far View 1.3 / Toolbox 1.4): its depth copy is
+  0 on a frame it was not asked for in the last two seconds, and always under an Oculus pack
+  without far-land programs, where it paints its land over the picture and hidden mobs come from
+  lines of sight (`CharFarViewLink.withoutDepth`). Its `height` is the top face, one over the
+  highest block. Its source is on GitHub (MIT); check a new version with `javap` on the
+  `charlod` jar inside the Toolbox's `META-INF/jarjar`.
 - **Distant Horizons' rendering engine** (from 3.3: Blaze3D or OpenGL). With Iris installed,
   pack on or off, it switches itself to OpenGL and fills only `getDhDepthTextureGlId`; the
   Blaze3D wrapper the game's GPU device path reads stays empty ("has no depth texture").
