@@ -222,7 +222,9 @@ public final class FarDepth {
      * the figures out of its fade. It draws through the game's own GPU device instead.
      */
     public static boolean gpuMerge() {
-        return FRAME.gpuMerge;
+        // Only inside the world's bracket: the flag stays set for the rest of the frame, and an
+        // impostor bake draws its figures through the same step, into a target of its own.
+        return FRAME.gpuMerge && FRAME.armed;
     }
 
     public static boolean gpuFade() {
