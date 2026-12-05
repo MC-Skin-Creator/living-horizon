@@ -1774,6 +1774,15 @@ public final class MobMemory {
             double across = Math.hypot(entity.getX() - selfX, entity.getZ() - selfZ);
             now.merge(entity.getType().getCategory(), across, Math::max);
         }
+        learnReach(reach, dropped, now);
+    }
+
+    /**
+     * {@link #learnReach()} on its maps: each kind whose mobs stopped being sent twice or more
+     * well inside its reach comes down to the nearest of them or the farthest still sent, then
+     * rises to the farthest sent {@code now}. {@code dropped} is emptied.
+     */
+    static void learnReach(Map<MobCategory, Double> reach, Map<MobCategory, double[]> dropped, Map<MobCategory, Double> now) {
         for (Map.Entry<MobCategory, double[]> drop : dropped.entrySet()) {
             Double known = reach.get(drop.getKey());
             if (drop.getValue()[0] < 2 || known == null) continue;
@@ -1806,11 +1815,16 @@ public final class MobMemory {
     private void unlearnReach(Entity entity) {
         if (entity.isPassenger() || entity.isVehicle()) return;
         if (entity instanceof LivingEntity living && living.isDeadOrDying()) return;
-        MobCategory category = entity.getType().getCategory();
-        Double known = reach.get(category);
         LocalPlayer self = Minecraft.getInstance().player;
-        if (known == null || self == null) return;
+        if (self == null) return;
         double across = Math.hypot(entity.getX() - self.getX(), entity.getZ() - self.getZ());
+        unlearnReach(reach, dropped, entity.getType().getCategory(), across);
+    }
+
+    /** {@link #unlearnReach(Entity)} on its maps: a mob of {@code category} stopped being sent {@code across} blocks away. */
+    static void unlearnReach(Map<MobCategory, Double> reach, Map<MobCategory, double[]> dropped, MobCategory category, double across) {
+        Double known = reach.get(category);
+        if (known == null) return;
         if (across < 32 || across > known - REACH_SLACK) return;
         double[] seen = dropped.computeIfAbsent(category, c -> new double[]{0, Double.MAX_VALUE});
         seen[0]++;
@@ -1852,7 +1866,12 @@ public final class MobMemory {
     }
 
     private double nearRange(@Nullable EntityType<?> type) {
-        double range = Math.min(sent(type), renderBlocks);
+        return nearRange(sent(type), renderBlocks);
+    }
+
+    /** {@link #nearRange(Remembered)} for a kind the server sends {@code sent} blocks, with a render distance of {@code renderBlocks}. */
+    static double nearRange(double sent, double renderBlocks) {
+        double range = Math.min(sent, renderBlocks);
         return range - Math.min(16, range / 4);
     }
 
