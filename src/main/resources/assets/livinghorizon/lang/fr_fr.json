@@ -401,6 +401,8 @@
   "livinghorizon.options.debugAllPictured.tooltip": "Toutes les créatures sont dessinées en image simplifiée, si proches ou grandes soient-elles, y compris celles du jeu autour de vous et à la longue-vue : pour regarder les images de près.",
   "livinghorizon.options.debugBakeThread": "Fil des images",
   "livinghorizon.options.debugBakeThread.tooltip": "Dessine les vues des images simplifiées sur un fil à part, hors de l'image du jeu. Désactivé, pour comparer : chaque vue est dessinée dans l'image du jeu.",
+  "livinghorizon.options.debugBakeProgress": "Barre de progression",
+  "livinghorizon.options.debugBakeProgress.tooltip": "Affiche une barre en haut de l'écran pendant la préparation des images simplifiées, avec le nombre restant.",
   "livinghorizon.options.debugBoxes": "Cadres sur les mobs",
   "livinghorizon.options.debugBoxes.tooltip": "Une boîte et un point autour de chaque mob et joueur lointain, visibles à travers le relief, de la couleur de ce qu'il est devenu : vert copie dessinée, cyan vrai mob dessiné par le mod, bleu joueur, jaune trop petit, orange derrière des blocs, rouge hors de la vue, violet en construction, gris au-delà du maximum. Rose : une créature devinée à partir de la graine.",
   "livinghorizon.options.debugLabels": "Infos sur les mobs",

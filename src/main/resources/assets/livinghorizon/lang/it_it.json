@@ -401,6 +401,8 @@
   "livinghorizon.options.debugAllPictured.tooltip": "Ogni creatura viene disegnata come immagine semplificata, per quanto vicina o grande, comprese quelle del gioco intorno a te e col cannocchiale: per guardare le immagini da vicino.",
   "livinghorizon.options.debugBakeThread": "Thread immagini",
   "livinghorizon.options.debugBakeThread.tooltip": "Disegna le viste delle immagini semplificate su un thread a parte, fuori dal fotogramma del gioco. Disattivato, per confronto: ogni vista viene disegnata nel fotogramma del gioco.",
+  "livinghorizon.options.debugBakeProgress": "Barra di avanzamento",
+  "livinghorizon.options.debugBakeProgress.tooltip": "Mostra una barra in cima allo schermo mentre le immagini semplificate vengono preparate, con quante ne restano.",
   "livinghorizon.options.debugBoxes": "Riquadri sui mob",
   "livinghorizon.options.debugBoxes.tooltip": "Un riquadro e un punto attorno a ogni mob e giocatore lontano, visibili attraverso il terreno, del colore di che fine ha fatto: verde copia disegnata, ciano mob reale disegnato dalla mod, blu giocatore, giallo troppo piccolo, arancione dietro i blocchi, rosso fuori dalla visuale, viola in costruzione, grigio oltre il massimo. Rosa: una creatura indovinata dal seme.",
   "livinghorizon.options.debugLabels": "Etichette sui mob",

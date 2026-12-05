@@ -1015,7 +1015,10 @@ to a picture's angle before the switch (`impostorTurn`): the picture shows the w
 **Under a shader pack** the pack draws every entity with its own shaders, which know nothing of
 ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn through the classic
 render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
-(`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there.
+(`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there. Its
+octahedral sheets have keys of their own (baked for the pack or for our shader), so a pack turned
+on or off throws away only the classic sheets, whose normal maps depend on it (`keepOctahedral`):
+turned back, the octahedral ones are still there.
 
 On every version, the shader too (`OctahedralImpostors.supported()`). 1.21.6 to 26.2 share
 `octahedral_impostor` (the includes it reads are the same there), whose normal map is a sampler up
@@ -1049,6 +1052,9 @@ blocks (Ultra); settings version 16 moves settings that were on a preset to its 
 Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
 Size* raised): it was a model past twice its picture's pixels, which made those settings look
 broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
+Through a spyglass the distance no longer counts, only the size on screen (`ImpostorThreshold.fromDistance`,
+`belowPixels`): *Simplification Size*, or 10 pixels when it is off. A mob brought close by the
+spyglass is its model, not a magnified picture.
 
 ### Baking the pictures
 
@@ -1109,8 +1115,11 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
   but the leaks reported as the game closes.
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
+  The steps of a walk are octahedral sheets of at most 4×4 frames (`ImpostorAtlas.WALK_GRID`): at the
+  full grid they made most of the waiting, for pictures seen a moment far away.
 - **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen
-  (a wave of a few, or one lasting a second); the first wave of a game whose pictures were never made
+  with *Progress Bar* on (`debugBakeProgress`, *Debug Options*; off by default), for a wave of a few or
+  one lasting a second; the first wave of a game whose pictures were never made
   (none on disk) says once in the chat that the game may stutter.
 
 - **By the game's own renderers.** `ImpostorAtlas` draws each figure the way the inventory

@@ -263,6 +263,18 @@ final class SheetAllocator<K, T> {
         }
     }
 
+    /** Forgets the sheets {@code test} picks, their rows given back; their pages stay. */
+    void removeIf(java.util.function.Predicate<K> test) {
+        Iterator<Map.Entry<K, ImpostorAtlas.Sheet>> all = sheets.entrySet().iterator();
+        while (all.hasNext()) {
+            Map.Entry<K, ImpostorAtlas.Sheet> entry = all.next();
+            if (!test.test(entry.getKey())) continue;
+            all.remove();
+            drop(entry.getKey());
+            free(entry.getValue().index());
+        }
+    }
+
     /** Gives every page back and forgets every sheet. */
     void clear() {
         for (int number = 0; number < pages.size(); number++) {

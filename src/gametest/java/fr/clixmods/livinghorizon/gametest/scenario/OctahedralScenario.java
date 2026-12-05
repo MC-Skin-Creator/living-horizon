@@ -33,6 +33,8 @@ public final class OctahedralScenario implements Scenario {
             config.impostorDistance = 32;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
+            // The progress bar, shown only on demand, for the "progress" screenshots.
+            config.debugBakeProgress = true;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.row(world, MOBS, 3, 50, 2.6);
