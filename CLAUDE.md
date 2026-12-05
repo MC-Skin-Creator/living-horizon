@@ -215,10 +215,31 @@ when everything on `develop` has shipped, merges `main` into it otherwise, and o
 
 ## CI and releases
 
-`.github/workflows/build.yml` builds and tests every Stonecutter target on each pull
-request, and attaches the jar as a 14-day workflow artifact. A pull request that only
-changes Markdown files and the LICENSE skips the targets (the changelog is still checked).
-CI is what checks a change; a pull request is not done until it is green.
+`.github/workflows/build.yml` runs on each pull request, and by default runs the tests only:
+the changelog check and the unit tests of every Minecraft version (`:<version>:check` on its
+Fabric node, one runner each, no jar), so every version's branches compile and pass. A pull request into `main` (the release one), or one carrying the
+**`build` label**, builds and tests every Stonecutter target instead and attaches the jars
+as 14-day workflow artifacts: adding the label starts that run without a new push, removing
+it goes back to the tests, any other label runs nothing. A pull request that
+only changes Markdown files and the LICENSE skips the tests and targets (the changelog is
+still checked). CI is what checks a change; a pull request is not done until it is green.
+
+**Whoever opens a pull request into `develop` decides whether it needs the `build` label**, an
+AI agent included, and adds it when opening it (`gh api repos/{owner}/{repo}/issues/{n}/labels
+-f 'labels[]=build'`), saying why in the description. The default tests already compile every
+Minecraft version on Fabric, so the label is for what they cannot see:
+
+- **label:** a loader branch (`//? if forge`, `neoforge`, `quilt`, `fabric`), anything in
+  `platform/` or an entry point, a mixin (a new one, its target, its `@At`, the mixin list), the
+  access widener or transformer, the build scripts, `gradle/`, `settings.gradle.kts`,
+  `stonecutter.properties.toml` (a dependency, a node), the metadata files (`fabric.mod.json`,
+  `quilt.mod.json`, `mods.toml`, `neoforge.mods.toml`), shaders and resources packed per version,
+  what a dedicated server loads (`LivingHorizonCommon`, `Network`, `PositionPublisher`), a
+  change to how the build itself is triggered; and whenever someone will install the jar;
+- **no label:** shared logic with no loader branch (a setting's default or range, a field, a
+  formula, a fix inside one class), lang files, the changelog, tests, docs, the README, skills.
+
+When in doubt, label it: a broken loader found at release costs more than one full build.
 
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
 has done nothing for 5 minutes (no log line, no byte written, no CPU for Java) or after 25
@@ -233,17 +254,16 @@ keys and paths. A pull request never writes it: only that pull request could rea
 and 56 entries of 4 GB evicted each other from the repository's 10 GB. An entry nobody read
 for seven days is dropped; running the workflow by hand from `develop` fills it again.
 
-The release does not build again what a pull request built. A pull request into `develop`
-or `main` stamps the version its merge will release (`.github/scripts/release-version.sh`,
-shared by both workflows) and, once every target is built, leaves a `prebuilt-<tree>-<version>`
-marker. The release takes that run's jars when the pushed commit has the same tree and
+The release does not build again what a pull request built. A pull request into `main`
+stamps the version its merge will release (`.github/scripts/release-version.sh`, shared by
+both workflows) and, once every target is built, leaves a `prebuilt-<tree>-<version>`
+marker; a pull request into `develop` leaves none. The release takes that run's jars when the pushed commit has the same tree and
 version and one of its parents is the run's head; otherwise (base moved since the build,
 artifact expired, squash merge) it builds, target by target where a jar is missing.
 
-`.github/workflows/release.yml` runs on every push to `main` and `develop` (except doc-only
-ones). A push to `develop` publishes a GitHub pre-release `vX.Y.Z-dev.N` (`N` the commit
-count of `develop`, the same on the pull request's merge and the merge commit) only: no tag
-baseline, no commit back, no Modrinth, CurseForge, Nexus Mods or Discord. A push to `main` does this:
+`.github/workflows/release.yml` runs on every push to `main` (except doc-only ones) and by
+hand from `main`. A merge into `develop` builds and publishes nothing (only `cache.yml` runs,
+when the files that key the Gradle cache change): no pre-release. A push to `main` does this:
 
 - `.github/scripts/next-version.sh` derives the version from the conventional-commit
   subjects since the last tag: `feat` is a minor, `fix`/`perf` a patch, a breaking change
