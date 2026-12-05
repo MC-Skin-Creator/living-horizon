@@ -513,6 +513,15 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   stands where it was left, as a boat does: no animation, and only this client remembers it.
   So a kind that is not alive, a boat included, is only *Shown* or *Hidden* there, never
   *Roaming* or *Still*.
+- **Chained mobs** of other mods, a head pulling a line of body parts that are entities of their
+  own (Alex's Mobs' anaconda, bone serpent, cave centipede and void worm), are told by their
+  shape (`track/Segments`): the head and every part have a `getChild()` that returns an entity.
+  Their parts are remembered even when they are not mobs (the anaconda's are bare living
+  entities: a copy was a head alone), and none of them walks its loop: each link would stroll
+  its own way and the body come apart. The whole chain stands where it was left. What a head
+  hands its parts every tick and nobody saves (the anaconda's colour, a baby's size) is handed
+  to the copies when they are built (`Segments.inherit`: up the chain by `getParentId()` to the
+  head, then the part's `copyDataFrom(head)`).
 - **Minecarts rolling on.** The server sends a minecart 128 blocks away at most (8 chunks, two
   less than an animal), but moves it in every chunk within its simulation distance of a
   player. One still moving when the server stops sending it rolls on along its rails
