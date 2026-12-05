@@ -306,9 +306,10 @@ public final class Ambience {
     private final BirdShape birdShape = new BirdShape(calendar);
     private final Campfire campfire = new Campfire(calendar);
     private final Fireworks fireworks = new Fireworks(calendar);
+    private final HighSaucer highSaucer = new HighSaucer(calendar);
     /** The easter eggs from 9 on, in their order: 14 and 20 are no more. */
     private final List<Egg> more = List.of(sect, statue, watcher, glider, skyLanterns, herd, lostPet,
-            seaCreature, birdShape, campfire, fireworks);
+            seaCreature, birdShape, campfire, fireworks, highSaucer);
 
     /** When the easter eggs may come, per world. */
     public EggCalendar calendar() {
@@ -408,6 +409,11 @@ public final class Ambience {
     /** Easter egg 21. */
     public Fireworks fireworks() {
         return fireworks;
+    }
+
+    /** Easter egg 22. */
+    public HighSaucer highSaucer() {
+        return highSaucer;
     }
 
     /** The easter eggs from 9 on. */
