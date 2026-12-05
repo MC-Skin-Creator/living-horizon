@@ -211,11 +211,26 @@ the changelog check and the unit tests of every Minecraft version (`:<version>:c
 Fabric node, one runner each, no jar), so every version's branches compile and pass. A pull request into `main` (the release one), or one carrying the
 **`build` label**, builds and tests every Stonecutter target instead and attaches the jars
 as 14-day workflow artifacts: adding the label starts that run without a new push, removing
-it goes back to the tests, any other label runs nothing. Put the label on a pull request
-into `develop` that touches version branches (`//? if`), a loader, the build scripts or a
-mixin, and on one whose jar someone will install. A pull request that
+it goes back to the tests, any other label runs nothing. A pull request that
 only changes Markdown files and the LICENSE skips the tests and targets (the changelog is
 still checked). CI is what checks a change; a pull request is not done until it is green.
+
+**Whoever opens a pull request into `develop` decides whether it needs the `build` label**, an
+AI agent included, and adds it when opening it (`gh api repos/{owner}/{repo}/issues/{n}/labels
+-f 'labels[]=build'`), saying why in the description. The default tests already compile every
+Minecraft version on Fabric, so the label is for what they cannot see:
+
+- **label:** a loader branch (`//? if forge`, `neoforge`, `quilt`, `fabric`), anything in
+  `platform/` or an entry point, a mixin (a new one, its target, its `@At`, the mixin list), the
+  access widener or transformer, the build scripts, `gradle/`, `settings.gradle.kts`,
+  `stonecutter.properties.toml` (a dependency, a node), the metadata files (`fabric.mod.json`,
+  `quilt.mod.json`, `mods.toml`, `neoforge.mods.toml`), shaders and resources packed per version,
+  what a dedicated server loads (`LivingHorizonCommon`, `Network`, `PositionPublisher`), a
+  change to how the build itself is triggered; and whenever someone will install the jar;
+- **no label:** shared logic with no loader branch (a setting's default or range, a field, a
+  formula, a fix inside one class), lang files, the changelog, tests, docs, the README, skills.
+
+When in doubt, label it: a broken loader found at release costs more than one full build.
 
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
 has done nothing for 5 minutes (no log line, no byte written, no CPU for Java) or after 25
