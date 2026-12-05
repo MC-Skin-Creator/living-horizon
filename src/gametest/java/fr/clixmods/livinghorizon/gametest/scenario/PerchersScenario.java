@@ -106,6 +106,20 @@ public final class PerchersScenario implements Scenario {
             Scene.screenshot(context, this, "tits");
             look(context, 0, ground + 6, -6, 180f, 25f);
             Scene.screenshot(context, this, "ducks");
+            // A robin resting on a slab, close up from beside it: its feet on the slab's top.
+            double[] robin = onSlab(context);
+            Scene.log("perchers robin on a slab: " + (robin == null ? "none" : robin[0] + " " + robin[1] + " " + robin[2]));
+            if (robin != null) {
+                // Along the row of slabs, at the robin's height, the farmland a step higher each
+                // side; zoomed in from past the distance that scares it off.
+                context.runOnClient(minecraft -> minecraft.options.fov().set(30));
+                Scene.command(world, "tp @a " + (robin[0] - 9) + " " + (robin[1] + 0.2) + " " + robin[2] + " -90 1");
+                context.waitTicks(3);
+                Scene.screenshot(context, this, "robin-slab");
+                Scene.command(world, "tp @a " + (robin[0] - 4) + " " + (robin[1] + 7) + " " + robin[2] + " -90 60");
+                context.waitTicks(3);
+                Scene.screenshot(context, this, "robin-slab-above");
+            }
             context.runOnClient(minecraft -> minecraft.options.fov().set(70));
             Scene.command(world, "gamemode survival @a");
 
@@ -190,6 +204,26 @@ public final class PerchersScenario implements Scenario {
             }
             return null;
         });
+    }
+
+    /** A robin resting on a slab, still for a moment, or null. */
+    private static double[] onSlab(ClientGameTestContext context) {
+        for (int tries = 0; tries < 200; tries++) {
+            double[] found = context.computeOnClient(minecraft -> {
+                for (Ambience.Flyer flyer : FarPlayerTracker.get().ambience().flyers()) {
+                    if (flyer.species != Ambience.Species.ROBIN || !flyer.perched) continue;
+                    BlockPos under = BlockPos.containing(flyer.x, flyer.y - 0.25, flyer.z);
+                    if (minecraft.level.getBlockState(under).getBlock() instanceof SlabBlock
+                            && Math.abs(flyer.y - (under.getY() + 0.5)) < 0.05) {
+                        return new double[]{flyer.x, flyer.y, flyer.z};
+                    }
+                }
+                return null;
+            });
+            if (found != null) return found;
+            context.waitTick();
+        }
+        return null;
     }
 
     /** Every tick for a while: where each perched bird stands, and how far it moved. */
