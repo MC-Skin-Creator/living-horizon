@@ -368,4 +368,42 @@ class DepthMathTest {
         assertTrue(out[0] + out[2] <= width && out[1] + out[3] <= height);
         assertEquals(height, out[3]);
     }
+
+    // --- The part of the picture worked on (CLAUDE.md: "cut along a straight line") -------------
+
+    @Test
+    void joinWithinCoversBothRectangles() {
+        int[] into = {100, 50, 40, 30};
+        assertTrue(DepthMath.joinWithin(into, new int[]{300, 200, 20, 10}, 1920, 1080, 0.75f));
+        assertArrayEquals(new int[]{100, 50, 220, 160}, into);
+    }
+
+    @Test
+    void joinWithinTakesTheOtherWhenEmpty() {
+        int[] into = {0, 0, 0, 0};
+        assertTrue(DepthMath.joinWithin(into, new int[]{10, 20, 30, 40}, 1920, 1080, 0.75f));
+        assertArrayEquals(new int[]{10, 20, 30, 40}, into);
+    }
+
+    @Test
+    void joinWithinIgnoresAnEmptyOther() {
+        int[] into = {10, 20, 30, 40};
+        assertTrue(DepthMath.joinWithin(into, new int[]{500, 500, 0, 7}, 1920, 1080, 0.75f));
+        assertArrayEquals(new int[]{10, 20, 30, 40}, into);
+    }
+
+    @Test
+    void nothingOnScreenIsAnEmptyPart() {
+        int[] into = {0, 0, 0, 0};
+        assertTrue(DepthMath.joinWithin(into, new int[]{0, 0, 0, 0}, 1920, 1080, 0.75f));
+        assertEquals(0, into[2] * into[3]);
+    }
+
+    @Test
+    void mostOfThePictureIsWorkedOnWhole() {
+        int[] into = {0, 0, 1800, 500};
+        assertFalse(DepthMath.joinWithin(into, new int[]{0, 500, 1800, 500}, 1920, 1080, 0.75f));
+        int[] exactly = {0, 0, 1920, 540};
+        assertTrue(DepthMath.joinWithin(exactly, new int[]{0, 0, 0, 0}, 1920, 720, 0.75f), "three quarters is still a part");
+    }
 }
