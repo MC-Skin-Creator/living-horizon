@@ -36,6 +36,10 @@ accessible field net/minecraft/client/entity/ClientAvatarState zCloakO D
 # render states, any figure is told it swims while it is drawn.
 accessible field net/minecraft/world/entity/Entity wasTouchingWater Z
 
+# A puppet's feet on the ground (Puppets.stand), set without setOnGround, which asks the world
+# for the block under them every call: more than half of the tick of the players who logged off.
+accessible field net/minecraft/world/entity/Entity onGround Z
+
 # A figure's own stride, set while it is baked (ImpostorAtlas.stride): before 1.21.2 there are no
 # render states, and on every version some renderers (Entity Model Features) read the entity's;
 # up to 1.21.8 also one that draws the entity rather than its state (ReusedStates, GeckoLib 4).
