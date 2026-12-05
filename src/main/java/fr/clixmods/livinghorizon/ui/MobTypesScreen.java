@@ -18,6 +18,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -38,20 +39,30 @@ import java.util.Map;
  */
 public final class MobTypesScreen extends SideOptionsScreen {
     private static final String KEY = "livinghorizon.options.mobTypes.";
-    /** Where the title and the tabs under it stand; the list starts below. */
-    private static final int TITLE_Y = 12, TABS_Y = 26, HEADER = 52;
+    /**
+     * Where the title, the tabs, the search and filter row and the row of shortcuts under it
+     * stand; the list starts below, so that the shortcuts read as the filter's.
+     */
+    private static final int TITLE_Y = 12, TABS_Y = 26, FILTER_Y = 52, SHORTCUTS_Y = 76, HEADER = 102;
 
     /** The tab shown: the entities that are not mobs, or the mobs. Kept while the game runs. */
     private static boolean entities;
+    /** The kinds of mobs the Mobs tab lists, by the game's mob category. Kept while the game runs. */
+    private static Group group = Group.ALL;
     private @Nullable StringWidget titleWidget;
     private @Nullable Button mobsTab, entitiesTab;
+    /** The search field, and the category button beside it on the Mobs tab only. */
+    private @Nullable EditBox search;
+    private @Nullable CycleButton<Group> groups;
+    /** Show All and Hide All, under the filter: for the mobs it and the search list. */
+    private @Nullable Button showAll, hideAll;
 
     /** Every mob type, sorted by its name in the current language. */
     private final List<EntityType<?>> types;
     private final String filter;
     /** Opening a copy of itself, on another tab or search: the settings are saved once it closes. */
     private boolean reopening;
-    /** The switches on screen, by mob id: updated in place by All, None and Defaults. */
+    /** The switches on screen, by mob id: updated in place by Show All, Hide All and Defaults. */
     private final Map<String, CycleButton<Mode>> buttons = new LinkedHashMap<>();
     /** Those of them that are not alive: boats and other vehicles, with two choices only. */
     private final java.util.Set<String> placed = new java.util.HashSet<>();
@@ -84,6 +95,57 @@ public final class MobTypesScreen extends SideOptionsScreen {
                 .width(100).build());
         mobsTab.active = entities;
         entitiesTab.active = !entities;
+
+        search = addRenderableWidget(new EditBox(font, 0, 0, entities ? 310 : 150, 20, Component.translatable(KEY + "search")));
+        search.setHint(Component.translatable(KEY + "search"));
+        search.setValue(filter);
+        search.setResponder(text -> {
+            if (!text.equals(filter)) reopen(text);
+        });
+        setInitialFocus(search);
+        // "Filter: All" by default; the mobs of one category only, water mobs above all.
+        groups = null;
+        if (!entities) {
+            // Before 1.21.11 the initial value is found among the values given so far: values first.
+            //? if >=1.21.11 {
+            groups = CycleButton.builder(Group::label, group).withValues(Group.values())
+            //?} else {
+            /*groups = CycleButton.builder(Group::label).withValues(Group.values()).withInitialValue(group)
+            *///?}
+                    .withTooltip(OptionInstance.cachedConstantTooltip(Component.translatable(KEY + "group.tooltip")))
+                    .create(0, 0, 150, 20, Component.translatable(KEY + "group"), (b, chosen) -> {
+                        group = chosen;
+                        reopen(filter);
+                    });
+            addRenderableWidget(groups);
+        }
+        // Named after the category chosen: "Hide All: Water" hides every water mob, and only those.
+        showAll = addRenderableWidget(Button.builder(shortcut("all"), b -> setAll(true))
+                .tooltip(Tooltip.create(Component.translatable(KEY + "all.tooltip"))).width(150).build());
+        hideAll = addRenderableWidget(Button.builder(shortcut("none"), b -> setAll(false))
+                .tooltip(Tooltip.create(Component.translatable(KEY + "none.tooltip"))).width(150).build());
+    }
+
+    //? if <1.20.3 {
+    /*/^*
+     * Before 1.20.3 the list is drawn as one more widget, after the header's, and 1.20.1's paints
+     * its band of dirt over them: their text showed alone. The header's widgets go after it.
+     ^/
+    @Override
+    protected void init() {
+        super.init();
+        for (AbstractWidget widget : new AbstractWidget[]{mobsTab, entitiesTab, search, groups, showAll, hideAll}) {
+            if (widget == null) continue;
+            removeWidget(widget);
+            addRenderableWidget(widget);
+        }
+    }
+    *///?}
+
+    /** Show All or Hide All, followed by the category when one is chosen on the Mobs tab. */
+    private static Component shortcut(String which) {
+        if (entities || group == Group.ALL) return Component.translatable(KEY + which);
+        return Component.translatable(KEY + which + ".group", group.label());
     }
 
     private void show(boolean entities) {
@@ -109,6 +171,10 @@ public final class MobTypesScreen extends SideOptionsScreen {
         int middle = columnWidth() / 2;
         if (mobsTab != null) mobsTab.setPosition(middle - 102, TABS_Y);
         if (entitiesTab != null) entitiesTab.setPosition(middle + 2, TABS_Y);
+        if (search != null) search.setPosition(middle - 155, FILTER_Y);
+        if (groups != null) groups.setPosition(middle + 5, FILTER_Y);
+        if (showAll != null) showAll.setPosition(middle - 155, SHORTCUTS_Y);
+        if (hideAll != null) hideAll.setPosition(middle + 5, SHORTCUTS_Y);
     }
 
     /** The tabs stand where the other screens show the mod's version. */
@@ -120,6 +186,7 @@ public final class MobTypesScreen extends SideOptionsScreen {
     /** Whether a kind is listed under the tab shown, and matches the search. */
     private boolean listed(EntityType<?> type, String needle) {
         if (MobList.creature(type) == entities) return false;
+        if (!entities && !group.holds(type)) return false;
         String id = EntityType.getKey(type).toString();
         return needle.isEmpty() || type.getDescription().getString().toLowerCase(Locale.ROOT).contains(needle)
                 || id.contains(needle);
@@ -128,15 +195,6 @@ public final class MobTypesScreen extends SideOptionsScreen {
     @Override
     protected void addOptions() {
         if (list == null) return;
-        EditBox search = new EditBox(font, 0, 0, 310, 20, Component.translatable(KEY + "search"));
-        search.setHint(Component.translatable(KEY + "search"));
-        search.setValue(filter);
-        search.setResponder(text -> {
-            if (!text.equals(filter)) reopen(text);
-        });
-        list.addSmall(search, null);
-        setInitialFocus(search);
-
         FarConfig config = FarConfig.get();
         String needle = filter.toLowerCase(Locale.ROOT).trim();
         List<AbstractWidget> switches = new ArrayList<>();
@@ -155,10 +213,11 @@ public final class MobTypesScreen extends SideOptionsScreen {
             String tooltip = (alive ? "" : "vehicle.") + (shared ? "shared.tooltip" : "local.tooltip");
             //? if >=1.21.11 {
             CycleButton<Mode> button = CycleButton.builder(Mode::label, Mode.of(id, alive))
-            //?} else {
-            /*CycleButton<Mode> button = CycleButton.builder(Mode::label).withInitialValue(Mode.of(id, alive))
-            *///?}
                     .withValues(alive ? Mode.MOVING : Mode.PLACED)
+            //?} else {
+            /*CycleButton<Mode> button = CycleButton.builder(Mode::label)
+                    .withValues(alive ? Mode.MOVING : Mode.PLACED).withInitialValue(Mode.of(id, alive))
+            *///?}
                     .withTooltip(OptionInstance.cachedConstantTooltip(locked(id)
                             ? Component.translatable(KEY + "locked.tooltip", id, FarConfig.wholeMod(id))
                             : Component.translatable(KEY + tooltip, id)))
@@ -227,6 +286,27 @@ public final class MobTypesScreen extends SideOptionsScreen {
         graphics.disableScissor();
     }
 
+    /** The mobs of one or several of the game's mob categories. */
+    private enum Group {
+        ALL, HOSTILE, FRIENDLY, WATER, OTHER;
+
+        Component label() {
+            return Component.translatable(KEY + "group." + name().toLowerCase(Locale.ROOT));
+        }
+
+        boolean holds(EntityType<?> type) {
+            MobCategory category = type.getCategory();
+            return switch (this) {
+                case ALL -> true;
+                case HOSTILE -> category == MobCategory.MONSTER;
+                case FRIENDLY -> category == MobCategory.CREATURE || category == MobCategory.AMBIENT;
+                case WATER -> category == MobCategory.WATER_CREATURE || category == MobCategory.WATER_AMBIENT
+                        || category == MobCategory.UNDERGROUND_WATER_CREATURE || category == MobCategory.AXOLOTLS;
+                case OTHER -> category == MobCategory.MISC;
+            };
+        }
+    }
+
     /** How one kind of mob is shown far away. */
     private enum Mode {
         HIDDEN, ANIMATED, STILL, SHOWN;
@@ -261,20 +341,18 @@ public final class MobTypesScreen extends SideOptionsScreen {
         //? if >=1.20.2 {
         LinearLayout row = layout.addToFooter(LinearLayout.horizontal().spacing(8));
         //?} else {
-        /*// Before 1.20.2 the row spreads its buttons over its own width: four of 74 and three gaps of 8.
-        LinearLayout row = layout.addToFooter(new LinearLayout(4 * 74 + 3 * 8, 20, LinearLayout.Orientation.HORIZONTAL));
+        /*// Before 1.20.2 the row spreads its buttons over its own width: two of 150 and a gap of 8.
+        LinearLayout row = layout.addToFooter(new LinearLayout(2 * 150 + 8, 20, LinearLayout.Orientation.HORIZONTAL));
         *///?}
-        row.addChild(Button.builder(Component.translatable(KEY + "all"), b -> setAll(true)).width(74).build());
-        row.addChild(Button.builder(Component.translatable(KEY + "none"), b -> setAll(false)).width(74).build());
         row.addChild(Button.builder(Component.translatable(KEY + "defaults"), b -> {
             FarConfig.get().resetMobs(MobList.all());
             refreshButtons();
             changed();
-        }).width(74).build());
-        row.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(74).build());
+        }).width(150).build());
+        row.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(150).build());
     }
 
-    /** Every mob the tab and the search show: hidden, or shown (still ones stay still). */
+    /** Every mob the tab, the category and the search show: hidden, or shown (still ones stay still). */
     private void setAll(boolean on) {
         String needle = filter.toLowerCase(Locale.ROOT).trim();
         for (EntityType<?> type : types) {
@@ -297,6 +375,26 @@ public final class MobTypesScreen extends SideOptionsScreen {
     public String switchText(String id) {
         CycleButton<Mode> button = buttons.get(id);
         return button == null ? "" : button.getMessage().getString();
+    }
+
+    /** The category button, or null on the Entities tab: what the game tests click. */
+    public @Nullable AbstractWidget groupButton() {
+        return groups;
+    }
+
+    /** Where the scrolling list starts: what the game tests read. */
+    public int listTop() {
+        return list == null ? 0 : list.getY();
+    }
+
+    /** Show All or Hide All: what the game tests click and read. */
+    public @Nullable AbstractWidget shortcutButton(boolean show) {
+        return show ? showAll : hideAll;
+    }
+
+    /** A kind's switch, or null when it is not listed: what the game tests click. */
+    public @Nullable AbstractWidget switchButton(String id) {
+        return buttons.get(id);
     }
 
     /** The middle of a kind's switch on screen, or null when it is not drawn: what the game tests click. */
