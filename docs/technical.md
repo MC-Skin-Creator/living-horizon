@@ -1058,9 +1058,10 @@ spyglass is its model, not a magnified picture.
 
 ### Baking the pictures
 
-- **Cost, spread out.** A figure with many views (an octahedral sheet's 64) is drawn a few views at a
-  time, as long as the frame's bake budget lasts (`BakeBackend.start`, `resume`; `ImpostorAtlas.PENDING`),
-  never all in one frame: 64 views took 40 ms at once. Its frames are drawn at 64 pixels, half a
+- **No time limit.** Every figure waiting is baked in the frame that finds it (`ImpostorAtlas.BUDGET`
+  is unlimited, at the author's request: the pictures as soon as possible, a long frame meanwhile).
+  A backend still draws the views a few at a time (`BakeBackend.start`, `resume`;
+  `ImpostorAtlas.PENDING`), which a limit set again would spread over frames. Its frames are drawn at 64 pixels, half a
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
   thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
@@ -1117,6 +1118,10 @@ spyglass is its model, not a magnified picture.
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
   The steps of a walk are octahedral sheets of at most 4×4 frames (`ImpostorAtlas.WALK_GRID`): at the
   full grid they made most of the waiting, for pictures seen a moment far away.
+- **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
+  is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
+  for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
+  is a model for 30 s, said in the log ("found no room in the pages").
 - **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen
   with *Progress Bar* on (`debugBakeProgress`, *Debug Options*; off by default), for a wave of a few or
   one lasting a second; the first wave of a game whose pictures were never made
