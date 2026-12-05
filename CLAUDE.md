@@ -971,8 +971,13 @@ come back, add it here in the same pull request: this file is what the next sess
   .../repo.maven.apache.org/...`, often on Mod Menu or Sodium's API, a few nodes of a run):
   fifty-odd runners ask Central at once. A mod's artifacts are asked of its own repository
   alone (`exclusiveContent` in the build scripts: TerraformersMC, CaffeineMC), and
-  `gradle.sh` waits a minute and a half or more before trying again after a 429. A 429 on
-  something else means a dependency only Central serves: re-run the failed jobs later.
+  `gradle.sh` waits a minute and a half or more before trying again after a 429. And every CI run
+  reads Central from Google's mirror (`.github/scripts/central-mirror.gradle`, given by `gradle.sh`
+  as an init script), which has no such limit: the shared cache holds only what the active version
+  downloads, so every other node asked Central for its libraries and for the parents their POMs
+  on Mojang's repository name (the develop release failing on `guava-parent`, `netty-parent` for
+  26.2 and 26.3, re-run or not). Taking the game's libraries as jars alone instead (as Quilt does)
+  sent more to Central, not less: their own jars came from there.
 - **A Quilt node failing with "Could not find org.lwjgl:…-mojang-…"** (only Maven Central
   searched): Mojang republished a version's metadata with a library build only its own
   repository serves (26.2's on 2026-11-25: `lwjgl-freetype:3.4.1-mojang-2.15.0.3`), and Quilt

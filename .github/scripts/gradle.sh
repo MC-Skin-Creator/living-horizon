@@ -31,6 +31,9 @@ stall_limit=${GRADLE_STALL_LIMIT:-300}
 log="${RUNNER_TEMP:-/tmp}/gradle.log"
 attempts=3
 gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+# Maven Central read from Google's mirror, which answers fifty-odd runners at once without the
+# "429 Too Many Requests" Central gives them (central-mirror.gradle).
+mirror="$(cd "$(dirname "$0")" && pwd)/central-mirror.gradle"
 tick_rate=$(getconf CLK_TCK)
 
 # CPU time used so far by every Java process (Gradle, its daemon, the tools it runs), in
@@ -54,6 +57,7 @@ run_attempt() {
     stalled=false
     : > "$log"
     timeout --kill-after=1m "$limit" ./gradlew "$@" --stacktrace --configure-on-demand \
+        --init-script "$mirror" \
         -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
         > "$log" 2>&1 &
     local pid=$!
