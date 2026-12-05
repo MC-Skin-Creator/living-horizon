@@ -117,6 +117,43 @@ class DepthMathTest {
         assertTrue(DepthMath.depth(ecstatic[0], ecstatic[1], false, inFront) <= matched, "the hill in front wins");
     }
 
+    /**
+     * Char's Far View draws with the game's view, bobbing included, but planes of its own (near 4,
+     * far its distance times 1.5 plus 2048), into window depth 0..1, and hands that projection over
+     * whole. Its depth, back through its inverse and forward through the game's terms (as
+     * {@code ForeignDepth.MERGE} does), lands where the game draws the same point: a mob in front of its hill
+     * stays in front, one behind is hidden, and a hill past the game's far plane is left out.
+     */
+    @Test
+    void charsFarViewDepthIntoTheGames() {
+        Matrix4f bob = bobbing();
+        float distance = 4000f;
+        Matrix4f game = perspective(NEAR, 2600f, false, false).mul(bob);
+        Matrix4f far = perspective(4f, distance * 1.5f + 2048f, false, false).mul(bob);
+        Matrix4f inverse = new Matrix4f();
+        assertTrue(DepthMath.invert(far.get(new float[16]), false, inverse));
+        float[] gameTerms = DepthMath.fromProjection(game);
+        assertNotNull(gameTerms);
+        for (float z : new float[]{-60f, -400f, -1200f, -2500f}) {
+            assertEquals(stored(game, 3f, -2f, z, false), intoGame(far, inverse, gameTerms, z), 1e-4f, "z " + z);
+        }
+        // Straight ahead: a mob at 1000 blocks, its hill at 1100 behind it, another at 900 in front.
+        float mob = stored(game, 3f, -2f, -1000, false);
+        assertTrue(intoGame(far, inverse, gameTerms, -1100f) > mob, "the hill behind leaves the mob seen");
+        assertTrue(intoGame(far, inverse, gameTerms, -900f) < mob, "the hill in front hides it");
+        // Past the game's far plane: farther than anything the game draws, never written.
+        assertTrue(intoGame(far, inverse, gameTerms, -3000f) > 1f);
+    }
+
+    /** A point a little off the middle at view {@code z}, stored by Char's Far View, into the game's depth. */
+    private static float intoGame(Matrix4f far, Matrix4f inverse, float[] gameTerms, float z) {
+        Vector4f clip = far.transform(new Vector4f(3f, -2f, z, 1f));
+        float x = (clip.x / clip.w) * 0.5f + 0.5f, y = (clip.y / clip.w) * 0.5f + 0.5f;
+        float viewZ = DepthMath.dhViewZ(stored(far, 3f, -2f, z, false), 0f, 0f, true, inverse, x, y);
+        assertTrue(viewZ < 0f, "in front of the camera at " + z);
+        return DepthMath.depth(gameTerms[0], gameTerms[1], false, -viewZ);
+    }
+
     @Test
     void termsAreTheProjectionsOwn() {
         for (boolean reversed : BOTH) {
