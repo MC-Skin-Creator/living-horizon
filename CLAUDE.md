@@ -155,10 +155,11 @@ say which class is which). Players find them; nothing they read gives one away:
   the log where each one comes; without it the log says nothing of them. Its lang keys are
   `livinghorizon.eeN.*`, and `livinghorizon.ee.nothing` when it cannot come;
 - by chance, only as `ambient/EggCalendar` allows: each from a day of its own (days lived in
-  that world, counted at dawn), two to four days apart, one at a time. The daily ones (ee3,
-  ee4, ee5, `ambient/Daily`) are not left to chance: once a day from the second or third, at a
-  moment of it drawn at dawn, alongside the others, and back one to three days after being
-  seen. The commands skip all of it;
+  that world, counted at dawn), then two to four days after it last came, on draws of its own.
+  None waits for another, nor is held back while another is under way: a delay shared by all
+  let the most frequent (ee1, ee11) take nearly every turn. The daily ones (ee3, ee4, ee5,
+  `ambient/Daily`) are not left to chance: once a day from the second or third, at a moment of
+  it drawn at dawn, and back one to three days after being seen. The commands skip all of it;
 - an easter egg gets no changelog entry, even when it changes. One wink that names none
   ("I thought I saw something in the sky") is the most a release may carry.
 

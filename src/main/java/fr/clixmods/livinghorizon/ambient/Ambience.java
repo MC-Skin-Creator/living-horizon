@@ -444,21 +444,19 @@ public final class Ambience {
             found.clear();
             level = current;
         }
-        // The easter eggs: by chance only on the days the calendar allows, one at a time. The
-        // daily ones (3, 4, 5) keep days of their own, alongside the others: nobody waits for them.
+        // The easter eggs: by chance only on the days the calendar allows each, every one on its
+        // own days and its own draws: none waits for another. The daily ones (3, 4, 5) keep theirs.
         calendar.tick(current);
         boolean eggs = config.easterEggs && current.dimension() == Level.OVERWORLD;
-        boolean free = !ufo.busy() && !pass.busy() && !bigfoot.busy() && !ghostBoat.busy() && !ghostVillager.busy();
-        for (Egg egg : more) free &= !egg.busy();
-        ufo.tick(current, self, eggs, free && calendar.allows(1));
-        pass.tick(current, self, eggs, free && calendar.allows(2));
+        ufo.tick(current, self, eggs, calendar.allows(1));
+        pass.tick(current, self, eggs, calendar.allows(2));
         ghosts.tick(current, self, eggs);
         herobrine.tick(current, self, eggs);
         waver.tick(current, self, eggs);
-        bigfoot.tick(current, self, eggs, free && calendar.allows(6));
-        ghostBoat.tick(current, self, eggs, free && calendar.allows(7));
-        ghostVillager.tick(current, self, eggs, free && calendar.allows(8));
-        for (Egg egg : more) egg.tick(current, self, eggs, free && (!egg.paced() || calendar.allows(egg.number())));
+        bigfoot.tick(current, self, eggs, calendar.allows(6));
+        ghostBoat.tick(current, self, eggs, calendar.allows(7));
+        ghostVillager.tick(current, self, eggs, calendar.allows(8));
+        for (Egg egg : more) egg.tick(current, self, eggs, !egg.paced() || calendar.allows(egg.number()));
         flyers.clear();
         if (!config.skyBirds || current.dimension() != Level.OVERWORLD) {
             groups.clear();

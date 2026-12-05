@@ -107,7 +107,7 @@ public final class Ufo {
         this.calendar = calendar;
     }
 
-    /** On its way or under way: no other easter egg starts meanwhile. */
+    /** On its way or under way. */
     public boolean busy() {
         return active || searching;
     }
@@ -164,7 +164,7 @@ public final class Ufo {
         return call;
     }
 
-    /** {@code quiet}: no other easter egg under way, so this one may start by chance. */
+    /** {@code quiet}: the calendar lets this one start by chance today. */
     public void tick(ClientLevel level, LocalPlayer self, boolean enabled, boolean quiet) {
         if (!enabled) {
             active = searching = false;
