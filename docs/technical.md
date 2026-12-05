@@ -544,6 +544,14 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   magpies of [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) (`compat/Graveyard`),
   which wheel the same way, their copy put in the flight state the server would send (flapping:
   the state is not saved, and a copy kept the idle one).
+- **Flyers of Alex's Mobs, Alex's Caves and Ice and Fire** fly far away when they were left in
+  the air, whatever their kind (`compat/AlexsFlyers`): their models spread the wings by a
+  `flyProgress` that the mob's tick moves a step at a time towards full while it flies (5 in
+  Alex's mods, 20 in Ice and Fire), which a copy never runs, so a crow or a dragon hung in the
+  sky with folded wings. A copy loaded off the ground (not a fish) is told it flies, its
+  progress set full (and the one it lerps from: `prevFlyProgress`, a dragon's
+  `prevAnimationProgresses`), and `ModdedMobs.flight(copy)` makes it wheel like a bird, or soar
+  like the ender dragon for Ice and Fire's dragons. One seen on the ground walks as before.
 - **Mobs this client made itself** (Ambient Birds' birds, which no server knows) can go where
   this client holds no chunk, which the server's never do. The game stops moving an entity
   there, and it would hang still for as long as the level lasts. Every half second the live

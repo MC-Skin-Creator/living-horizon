@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
+import fr.clixmods.livinghorizon.compat.AlexsFlyers;
 import fr.clixmods.livinghorizon.compat.AmbientBirds;
 import fr.clixmods.livinghorizon.compat.Graveyard;
 import net.minecraft.world.entity.Entity;
@@ -50,9 +51,21 @@ public final class ModdedMobs {
         return known == null ? null : known.flight();
     }
 
+    /**
+     * How the copy of a mob of another mod flies far away when it was left in the air, whatever
+     * its kind (Alex's Mobs' birds, Ice and Fire's dragons: {@link AlexsFlyers}); null for one that
+     * walks. Asked once its copy is {@link #prepare made ready}.
+     */
+    static @Nullable MobFlight flight(Entity copy) {
+        Boolean large = AlexsFlyers.flies(copy);
+        return large == null ? null : large ? MobFlight.SOAR : MobFlight.WHEEL;
+    }
+
     /** Makes a copy of a mob of another mod ready to be drawn far away: nothing for one not known here. */
     static void prepare(String type, Entity copy) {
         Known known = KNOWN.get(type);
         if (known != null && known.prepare() != null) known.prepare().accept(copy);
+        // Left in the air: wings spread, as its mod spreads them once it has flown a while.
+        if (known == null) AlexsFlyers.prepare(copy);
     }
 }
