@@ -629,6 +629,7 @@ public final class GhostRenderer {
         Stats.extract(System.nanoTime() - started, drawn, skipped);
         Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
         Profile.frame();
+        fr.clixmods.livinghorizon.debug.PerfLog.frame();
         if (debug) DebugMarks.end();
     }
 

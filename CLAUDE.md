@@ -880,6 +880,10 @@ come back, add it here in the same pull request: this file is what the next sess
   the mod off, each preset and each part on its own, on their GPU and mods. Run in the world
   `/livinghorizon benchmark world` makes, it starts from a fixed spot and view, so two reports,
   before and after an update, compare. Here, the `perf` game test does the same headless.
+  For a whole play session, ask for the log of a game started with `-Dlh.perfLog=true`
+  (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
+  percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
+  the garbage collector and the debug panel; the settings and graphics card once at the start.
 - **Depth arithmetic** (a distance to a depth and back, in any layout, a matrix stored either
   way, its inverse, the rectangles written into Voxy's depth) lives in `render/DepthMath`, which
   asks the game nothing. A fix to the depth code adds a case to `DepthMathTest`.
