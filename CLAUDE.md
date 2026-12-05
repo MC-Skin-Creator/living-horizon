@@ -9,9 +9,9 @@ commit messages, pull request descriptions. Do not write French into the
 repository. User-facing strings are the exception and are translated through
 `assets/livinghorizon/lang/` — never hardcode a display string in the code.
 
-The conversation with the user is in **French**: every reply in the chat, whatever the
-language of the request. What goes into the repository or onto GitHub (code, comments,
-commits, pull requests, issues and their comments) stays in English.
+In the conversation, answer the user in the language they write in. What goes into the
+repository or onto GitHub (code, comments, commits, pull requests, issues and their
+comments) stays in English, whatever that language.
 
 The mod ships in English, French, German, Spanish, Italian, Brazilian Portuguese, Polish,
 Turkish, Russian, Ukrainian, Simplified and Traditional Chinese, Japanese and Korean. A new or
