@@ -43,7 +43,10 @@ public final class Egg22 {
             if (still.y < top + 20) throw new AssertionError("ee22 at " + (int) still.y + ", not above the world's top " + top);
             if (across < 60 || across > 400) throw new AssertionError("ee22 " + (int) across + " blocks across");
             if (saucer().busy()) throw new AssertionError("ee22 holds the other easter eggs back");
+            if (!saucer().inSight()) throw new AssertionError("ee22 not in sight in an open sky");
             lookAt(player, still.x, still.y, still.z);
+            // A little beside it, so that the crosshair does not hide it.
+            player.setYRot(player.getYRot() + 4f);
             minecraft.options.fov().set(70);
         });
         context.waitTicks(5);

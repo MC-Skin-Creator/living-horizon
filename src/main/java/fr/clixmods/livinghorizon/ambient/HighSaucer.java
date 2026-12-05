@@ -4,16 +4,20 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.render.DepthFar;
-import fr.clixmods.livinghorizon.render.GhostRenderer;
+import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Easter egg 22: every night, a while after dusk, the saucer of easter egg 1 comes to a stop
@@ -40,8 +44,18 @@ public final class HighSaucer implements Egg {
     /** Away at dawn: blocks per tick it gains, up to its speed; blocks it climbs for each it goes out. */
     private static final double AWAY_GAIN = 0.03, AWAY_SPEED = 6, AWAY_RISE = 0.6;
     private static final int AWAY_LONGEST = 3000;
+    /**
+     * Blocks from the camera it is drawn at, smaller in proportion, the same on screen: out there the
+     * game's fog would paint it the colour of the night sky. Whatever stands between is looked for
+     * once a second instead ({@link Sight}), as the depth would not hide it.
+     */
+    private static final double DRAWN_AT = 24;
+    /** Ticks between two looks for what stands between it and the player. */
+    private static final int LOOK_EVERY = 20;
+    //? if >=1.21.11
+    private static final RenderType PLAIN = RenderTypes.debugQuads();
     /** Pixels across its light stays at least, its core and its halo; blocks across them up close. */
-    private static final float CORE_PIXELS = 2.5f, HALO_PIXELS = 7f, CORE = 1.4f, HALO = 5f;
+    private static final float CORE_PIXELS = 3.5f, HALO_PIXELS = 9f, CORE = 1.4f, HALO = 5f;
 
     private final RandomSource random = RandomSource.create();
     private @Nullable ClientLevel level;
@@ -57,6 +71,9 @@ public final class HighSaucer implements Egg {
     private double stopX, stopY, stopZ, fromX, fromY, fromZ, awayX, awayZ, out, speed;
     private double x, y, z, xo, yo, zo;
     private float spin, spinO, tilt, tiltO, heading;
+    /** Nothing stands between it and the player, as last looked; counts the looks, so that a late answer is dropped. */
+    private volatile boolean clear = true;
+    private final AtomicInteger looks = new AtomicInteger();
 
     HighSaucer(EggCalendar calendar) {
         this.calendar = calendar;
@@ -151,6 +168,7 @@ public final class HighSaucer implements Egg {
             return;
         }
         age++;
+        if (age % LOOK_EVERY == 1) look(current, self);
         xo = x;
         yo = y;
         zo = z;
@@ -196,23 +214,37 @@ public final class HighSaucer implements Egg {
         }
     }
 
+    /** Whether anything, in the loaded blocks or the far world, stands between it and the player's eye. */
+    private void look(ClientLevel current, LocalPlayer self) {
+        int mine = looks.incrementAndGet();
+        Sight.of(current, self, self.getEyePosition(), new double[]{x}, new double[]{y}, new double[]{z})
+                .thenAccept(seen -> {
+                    if (looks.get() == mine) clear = seen[0];
+                });
+    }
+
+    /** For the game tests: whether it is drawn, nothing standing between. */
+    public boolean inSight() {
+        return active && clear;
+    }
+
     private void clear() {
+        looks.incrementAndGet();
+        clear = true;
         active = leaving = false;
         level = null;
     }
 
     @Override
     public void submit(PoseStack pose, Vec3 camera, Sink collector, float partial) {
-        if (!active) return;
+        if (!active || !clear) return;
         Minecraft minecraft = Minecraft.getInstance();
         double px = Mth.lerp(partial, xo, x) - camera.x;
         double py = Mth.lerp(partial, yo, y) - camera.y;
         double pz = Mth.lerp(partial, zo, z) - camera.z;
         double distance = Math.sqrt(px * px + py * py + pz * pz);
-        GhostRenderer.noteDistance(distance + 20);
-        // Past the far plane: closer and smaller in proportion, the same on screen.
-        double reach = DepthFar.of(minecraft) * 0.95, perPixel = 1.0 / DepthFar.pixelsPerRadian(minecraft);
-        float pull = distance > reach ? (float) (reach / distance) : 1f;
+        double perPixel = 1.0 / DepthFar.pixelsPerRadian(minecraft);
+        float pull = distance > DRAWN_AT ? (float) (DRAWN_AT / distance) : 1f;
         float spinNow = Mth.lerp(partial, spinO, spin), tiltNow = Mth.lerp(partial, tiltO, tilt);
         pose.pushPose();
         pose.translate((float) (px * pull), (float) (py * pull), (float) (pz * pull));
@@ -223,15 +255,52 @@ public final class HighSaucer implements Egg {
         float halo = (float) Math.max(HALO, distance * HALO_PIXELS * perPixel);
         float pulse = 0.75f + 0.25f * (float) Math.sin((age + partial) * 0.08);
         pose.translate(0f, -2.4f, 0f);
-        collector.draw(pose, Ufo.GLOW, (at, out) -> light(at, out, core, halo, pulse));
+        boolean plain = plain();
+        collector.draw(pose, plain ? lightType() : Ufo.GLOW, (at, out) -> light(at, out, core, halo, pulse, plain));
         pose.popPose();
         if (called) CalledBeam.submit(pose, camera, collector, px + camera.x, py + camera.y, pz + camera.z);
     }
 
+    /**
+     * Whether its light is drawn as the game's debug quads, never fogged, which the night's fog
+     * would dim to a speck of the sky's colour: from 1.21.11, without a shader pack (Iris gives
+     * them no program of the pack, as {@code DistancePreview} found). The glowing type otherwise.
+     */
+    private static boolean plain() {
+        //? if >=1.21.11 {
+        return !FarDepth.shaderPack();
+        //?} else {
+        /*return false;
+        *///?}
+    }
+
+    private static RenderType lightType() {
+        //? if >=1.21.11 {
+        return PLAIN;
+        //?} else {
+        /*return Ufo.GLOW;
+        *///?}
+    }
+
     /** A pale green light: a bright core in a faint halo, both glowing. */
-    private static void light(PoseStack.Pose at, VertexConsumer out, float core, float halo, float pulse) {
-        float c = core / 2, h = halo / 2;
-        Ufo.box(at, out, -c, -c, -c, c, c, c, 215, 255, 225, Math.round(235 * pulse), Ufo.BRIGHT);
-        Ufo.box(at, out, -h, -h, -h, h, h, h, 150, 255, 180, Math.round(45 * pulse), Ufo.BRIGHT);
+    private static void light(PoseStack.Pose at, VertexConsumer out, float core, float halo, float pulse, boolean plain) {
+        cube(at, out, core / 2, 215, 255, 225, Math.round(235 * pulse), plain);
+        cube(at, out, halo / 2, 150, 255, 180, Math.round(55 * pulse), plain);
+    }
+
+    /** A cube {@code r} from its middle to each face, glowing; a position and a colour only when {@code plain}. */
+    private static void cube(PoseStack.Pose at, VertexConsumer out, float r, int red, int green, int blue, int alpha, boolean plain) {
+        if (!plain) {
+            Ufo.box(at, out, -r, -r, -r, r, r, r, red, green, blue, alpha, Ufo.BRIGHT);
+            return;
+        }
+        // The six faces, each corner once; no face is culled.
+        float[][] faces = {
+                {-r, r, -r, -r, r, r, r, r, r, r, r, -r}, {-r, -r, -r, r, -r, -r, r, -r, r, -r, -r, r},
+                {-r, -r, -r, -r, r, -r, r, r, -r, r, -r, -r}, {-r, -r, r, r, -r, r, r, r, r, -r, r, r},
+                {-r, -r, -r, -r, -r, r, -r, r, r, -r, r, -r}, {r, -r, -r, r, r, -r, r, r, r, r, -r, r}};
+        for (float[] f : faces) {
+            for (int k = 0; k < 12; k += 3) out.addVertex(at, f[k], f[k + 1], f[k + 2]).setColor(red, green, blue, alpha);
+        }
     }
 }
