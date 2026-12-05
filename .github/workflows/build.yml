@@ -11,8 +11,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed, labeled, unlabeled]
 
-# By default a pull request runs the tests only: the unit tests on the active node
-# (the version the sources are written for, Fabric) and the changelog check. Into main
+# By default a pull request runs the tests only: the unit tests of every Minecraft
+# version (one Fabric node each, no jar) and the changelog check. Into main
 # (the release pull request), or into any branch with the `build` label, it compiles and
 # tests every Minecraft target instead and attaches the jars as short-lived workflow
 # artifacts, so a PR can be test-installed before it merges.
@@ -81,6 +81,7 @@ jobs:
       tree: ${{ steps.version.outputs.tree }}
       code: ${{ steps.changes.outputs.code }}
       full: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'build') }}
+      versions: ${{ steps.versions.outputs.nodes }}
 
     steps:
       - name: Checkout
@@ -105,6 +106,16 @@ jobs:
             echo "tree=$(git rev-parse 'HEAD^{tree}')"
           } >> "$GITHUB_OUTPUT"
 
+      - name: List the game versions
+        # One Fabric node per Minecraft version of stonecutter.properties.toml, for the tests.
+        id: versions
+        run: |
+          set -euo pipefail
+          nodes=$(python3 .github/scripts/release-targets.py | python3 -c '
+          import json, sys
+          print(json.dumps([t["node"] for t in json.load(sys.stdin) if t["loader"] == "fabric"]))')
+          echo "nodes=${nodes}" >> "$GITHUB_OUTPUT"
+
       - name: Look for anything but documentation
         # What the merge GitHub prepared changes on the base: HEAD^1 is the base, HEAD^2
         # the pull request. Anything this cannot read builds, as an odd path does
@@ -128,16 +139,19 @@ jobs:
           fi
           echo "code=${code}" >> "$GITHUB_OUTPUT"
 
-  # The default: the unit tests on one node, the active one (vcsVersion in
-  # settings.gradle.kts, Fabric). Its sources are the files as written, with no
-  # Stonecutter branch applied, and the cache workflow's shared entry built and tested
-  # exactly this node, so it starts warm. check runs the tests and compiles the client
-  # game tests; no jar is made. The other versions and loaders are compiled on the
-  # pull request into main, or with the `build` label.
+  # The default: the unit tests on every Minecraft version, one Fabric node each (read
+  # from stonecutter.properties.toml), so every version's Stonecutter branches compile and
+  # pass. check runs the tests and compiles the client game tests where they exist; no
+  # jar is made. The other loaders are compiled on the pull request into main, or with
+  # the `build` label: their sources are the same, only the platform code differs.
   test:
     needs: version
     if: needs.version.outputs.code == 'true' && needs.version.outputs.full != 'true'
-    name: test
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON(needs.version.outputs.versions) }}
+    name: test ${{ matrix.node }}
     runs-on: ubuntu-latest
     # As for the build jobs: gradle.sh gives each of its three attempts 25 minutes.
     timeout-minutes: 90
@@ -146,19 +160,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find the active node
-        id: node
-        run: |
-          set -euo pipefail
-          node=$(sed -n 's/^ *vcsVersion = "\(.*\)".*/\1/p' settings.gradle.kts)
-          echo "Active node: ${node}"
-          echo "node=${node}" >> "$GITHUB_OUTPUT"
-
       - name: Restore the Gradle cache
         # Read only, as for the build jobs.
         uses: ./.github/actions/gradle-cache
         with:
-          node: ${{ steps.node.outputs.node }}
+          node: ${{ matrix.node }}
 
       - name: Set up JDKs
         uses: actions/setup-java@v4
@@ -178,15 +184,15 @@ jobs:
       - name: Test
         # A download that fails or hangs is tried again (gradle.sh); a test failure is not.
         env:
-          NODE: ${{ steps.node.outputs.node }}
+          NODE: ${{ matrix.node }}
         run: .github/scripts/gradle.sh ":${NODE}:check"
 
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-report-${{ steps.node.outputs.node }}
-          path: versions/${{ steps.node.outputs.node }}/build/reports/tests/test
+          name: test-report-${{ matrix.node }}
+          path: versions/${{ matrix.node }}/build/reports/tests/test
           retention-days: 7
 
   # Into main, or with the `build` label: every target, its tests and its jar.

@@ -207,8 +207,8 @@ when everything on `develop` has shipped, merges `main` into it otherwise, and o
 ## CI and releases
 
 `.github/workflows/build.yml` runs on each pull request, and by default runs the tests only:
-the changelog check and the unit tests of the active node (`:1.21.11:check`, Fabric, one
-runner, no jar). A pull request into `main` (the release one), or one carrying the
+the changelog check and the unit tests of every Minecraft version (`:<version>:check` on its
+Fabric node, one runner each, no jar), so every version's branches compile and pass. A pull request into `main` (the release one), or one carrying the
 **`build` label**, builds and tests every Stonecutter target instead and attaches the jars
 as 14-day workflow artifacts: adding the label starts that run without a new push, removing
 it goes back to the tests, any other label runs nothing. Put the label on a pull request
