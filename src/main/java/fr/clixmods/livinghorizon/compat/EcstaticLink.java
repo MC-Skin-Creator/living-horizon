@@ -161,10 +161,17 @@ public final class EcstaticLink {
 
     /** Where Ecstatic's fog on its terrain starts and ends, {@code {start, end}}; null when it cannot say. */
     static float @Nullable [] fogRamp(int renderDistance) {
-        float view = renderDistance * 16f;
-        double edge = drawnDistance(renderDistance);
+        return fogRamp(renderDistance * 16f, drawnDistance(renderDistance), falloff());
+    }
+
+    /**
+     * {@link #fogRamp(int)} for a render distance of {@code view} blocks, Ecstatic's terrain drawn
+     * to {@code edge} blocks and its fog falloff setting: from the render distance on, reaching
+     * {@link #FOG_AT_EDGE} at the edge with a falloff of 1.
+     */
+    static float @Nullable [] fogRamp(float view, double edge, float falloff) {
         if (edge <= view) return null;
-        return new float[]{view, (float) (view + (edge - view) / FOG_AT_EDGE * falloff())};
+        return new float[]{view, (float) (view + (edge - view) / FOG_AT_EDGE * falloff)};
     }
 
     /** Ecstatic's fog falloff setting, or its default. */

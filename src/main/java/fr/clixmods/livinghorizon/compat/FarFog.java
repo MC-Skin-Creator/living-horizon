@@ -205,13 +205,21 @@ public final class FarFog {
                     ? hasFog.getBoolean(fogMode.invoke(settings))
                     : environmentalFog != null && environmentalFog.getBoolean(settings);
             if (!fog) return Float.NaN;
-            float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
-            return early ? view * 1.5f : Math.max(view, 320f) * (float) Math.sqrt(3);
+            return voxyLimit(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f, early);
         } catch (ReflectiveOperationException | RuntimeException e) {
             broken = true;
             LivingHorizonClient.LOGGER.warn("Voxy's fog settings could not be read: distant mobs keep the game's fog", e);
             return Float.NaN;
         }
+    }
+
+    /**
+     * Blocks past which Voxy's fog stops growing, for a render distance of {@code view} blocks:
+     * one and a half times it before Voxy 0.2.6 ({@code early}), then the diagonal of a cube of
+     * at least 320 blocks.
+     */
+    static float voxyLimit(float view, boolean early) {
+        return early ? view * 1.5f : Math.max(view, 320f) * (float) Math.sqrt(3);
     }
 
     private static void link() {
