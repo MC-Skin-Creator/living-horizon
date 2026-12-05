@@ -237,8 +237,9 @@ final class OverrideBake implements BakeBackend {
         // The depth, one float a pixel, for the normal maps.
         batch.depthBytes = render * render * Float.BYTES;
         // Octahedral frames read their depth straight from OpenGL too: the game's copy of a depth
-        // texture reads from a framebuffer without colour, which some drivers (Mesa) refuse.
-        boolean directDepth = DIRECT_DEPTH || request.octahedral() && DIRECT_DEPTH_READS;
+        // texture reads from a framebuffer without colour, which some drivers (Mesa) refuse. With
+        // Vulkan (from 26.2) there is no OpenGL to read from, and the game's copy works.
+        boolean directDepth = DepthFar.openGl() && (DIRECT_DEPTH || request.octahedral() && DIRECT_DEPTH_READS);
         batch.depths = !ImpostorAtlas.normalMaps(request) || directDepth ? null : device.createBuffer(() -> "living horizon impostor depth read back",
                 GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.depthBytes * views);
         // Read straight from OpenGL, view by view (DIRECT_DEPTH).
