@@ -65,6 +65,24 @@ jobs:
       - name: Check the changelog
         run: node .github/scripts/changelog-check.js "origin/${{ github.base_ref }}"
 
+  # The release and changelog scripts, run on throwaway repositories: a bug there
+  # ships a wrong version or a wrong changelog. Seconds, and no Gradle.
+  scripts:
+    # As the changelog check: nothing on a close, nor on another label than those that
+    # start a run (a run they start cancels the one before, this job included).
+    if: >-
+      github.event.action != 'closed'
+      && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
+      || ((github.event.label.name == 'build' || github.event.label.name == 'verified-locally')
+      && github.base_ref != 'main'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Test the scripts
+        run: node --test .github/scripts/test/*.test.js
+
   # The version the merge releases, worked out once on the merge GitHub prepared, with
   # the same script as the release. Empty off main (develop releases nothing), and when
   # the merge releases nothing: the jars then keep the version in the file. Also says

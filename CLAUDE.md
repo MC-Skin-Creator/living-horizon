@@ -223,6 +223,8 @@ as 14-day workflow artifacts: adding the label starts that run without a new pus
 it goes back to the tests, any other label runs nothing. A pull request that
 only changes Markdown files and the LICENSE skips the tests and targets (the changelog is
 still checked). CI is what checks a change; a pull request is not done until it is green.
+The release and changelog scripts have tests of their own, run on throwaway repositories
+(`node --test .github/scripts/test/*.test.js`, the `scripts` job): a change to a script adds a case.
 
 **Whoever opens a pull request into `develop` decides whether it needs the `build` label**, an
 AI agent included, and adds it when opening it (`gh api repos/{owner}/{repo}/issues/{n}/labels
