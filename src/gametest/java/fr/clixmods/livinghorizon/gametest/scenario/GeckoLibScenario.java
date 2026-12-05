@@ -392,7 +392,7 @@ public final class GeckoLibScenario implements Scenario {
     }
 
     /** Pixels of a sheet in the atlas screenshot that are not its background. */
-    private static int filled(Path atlas, int[] rect) {
+    static int filled(Path atlas, int[] rect) {
         try {
             BufferedImage image = ImageIO.read(atlas.toFile());
             double scale = image.getWidth() / (double) Scene.minecraft().getWindow().getGuiScaledWidth();
@@ -412,7 +412,7 @@ public final class GeckoLibScenario implements Scenario {
     }
 
     /** Pixels that differ between two screenshots of the same size. */
-    private static int changed(Path a, Path b) {
+    static int changed(Path a, Path b) {
         try {
             BufferedImage one = ImageIO.read(a.toFile()), two = ImageIO.read(b.toFile());
             int count = 0;
