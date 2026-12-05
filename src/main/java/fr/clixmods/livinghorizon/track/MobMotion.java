@@ -113,6 +113,18 @@ final class MobMotion {
      * back. The ticks it rested untouched are made up all at once, before anything reads it
      * ({@code MobMemory.catchUp}): it stands where it stood, so only its clocks move.
      */
+    /**
+     * How fast its legs swing for a stride: three times for a baby. Read once per copy: asked every
+     * tick of thousands of copies, the synched age behind {@code isBaby} was a tenth of their tick.
+     */
+    private float legScale(LivingEntity puppet) {
+        if (puppet.getId() != restedId) {
+            restedId = puppet.getId();
+            restedScale = puppet.isBaby() ? 3f : 1f;
+        }
+        return restedScale;
+    }
+
     void rest(LivingEntity puppet, int ticks) {
         if (ticks <= 0) return;
         held += ticks;
@@ -120,12 +132,9 @@ final class MobMotion {
         puppet.setDeltaMovement(Vec3.ZERO);
         puppet.yBodyRotO = puppet.yBodyRot;
         puppet.yHeadRotO = puppet.yHeadRot;
-        if (puppet.getId() != restedId) {
-            restedId = puppet.getId();
-            restedScale = puppet.isBaby() ? 3f : 1f;
-        }
+        float scale = legScale(puppet);
         // The legs slow down by 0.6 a tick: past a few dozen ticks they stand still for good.
-        for (int i = Math.min(ticks, 64); i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, restedScale);
+        for (int i = Math.min(ticks, 64); i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
         puppet.tickCount += ticks;
         UselessReptile.animate(puppet, false);
     }
@@ -493,7 +502,7 @@ final class MobMotion {
         puppet.yHeadRot = head + backwards;
         // Legs as it moves, even still: moved by the server or walking back to its spot, a mob
         // with its legs at rest slides. Standing, they are at rest anyway.
-        Puppets.walk(puppet, (float) Math.min(moved * 4.0, 1.0), 0.4f, puppet.isBaby() ? 3f : 1f);
+        Puppets.walk(puppet, (float) Math.min(moved * 4.0, 1.0), 0.4f, legScale(puppet));
         // Every tick, still or not: the game plays idle movements at tickCount plus the frame's
         // part of a tick, and with tickCount stopped they ran a tick's worth and snapped back,
         // twenty times a second.

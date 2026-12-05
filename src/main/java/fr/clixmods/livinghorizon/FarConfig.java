@@ -54,7 +54,7 @@ public final class FarConfig {
     @SerializedName(value = "depthOcclusion", alternate = "voxyOcclusion")
     public boolean depthOcclusion = true;
 
-    private static final int CURRENT = 15;
+    private static final int CURRENT = 16;
 
     /** The game's own namespace, the one an id without a colon belongs to. */
     private static final String GAME = "minecraft";
@@ -67,7 +67,9 @@ public final class FarConfig {
      * registered its mobs, which {@link #adoptNewMobs} then adds.
      */
     private static List<String> defaultMobTypes() {
-        List<String> types = new ArrayList<>(MobKinds.TYPES);
+        List<String> types = new ArrayList<>();
+        // A kind numbered only to be guessed is the game's to register, as any other monster.
+        for (String type : MobKinds.TYPES) if (MobKinds.shared(type)) types.add(type);
         types.add(MANNEQUIN);
         return types;
     }
@@ -271,6 +273,12 @@ public final class FarConfig {
     public boolean rememberNamedMobs = true;
 
     /**
+     * A distant mob seen vanishing (gone from where it was remembered) does so in the game's puff
+     * of smoke, an enderman in the specks of its teleport ({@code MobMemory.poof}). Off by default.
+     */
+    public boolean vanishPuff = false;
+
+    /**
      * Distant mobs and entities underground - in caves, mines, cellars - are not drawn: nobody far
      * away could see them, and their places in {@link #maxDistantMobs} go to those on the surface.
      * Never in the Nether or the End ({@code track/Underground}). Its key flips it in game.
@@ -375,8 +383,11 @@ public final class FarConfig {
         return impostors || impostorEntities || impostorPlayers;
     }
 
-    /** Blocks: past this distance an impostor stands in for the model. 0 goes by the size alone. */
-    public int impostorDistance = 128;
+    /**
+     * Blocks: past this distance an impostor stands in for the model, of a mob the game draws
+     * itself too. 0 goes by the size alone. 40: the octahedral pictures are close to the models.
+     */
+    public int impostorDistance = 40;
 
     /**
      * Pixels: a figure shorter than this on screen is an impostor too, even closer than
@@ -393,6 +404,12 @@ public final class FarConfig {
 
     /** Distant players become impostors too; off, they keep their whole model at any distance. */
     public boolean impostorPlayers = true;
+    /**
+     * Players pictured in every posture, baked ahead (standing, crouching, swimming, sitting, lying):
+     * a player who crouches or swims far away keeps a picture in that posture. Off, they are
+     * pictured standing whatever they do, and their pictures take a fifth of the video memory.
+     */
+    public boolean impostorPlayerPostures = true;
 
     /**
      * Under a shader pack, the impostors' pictures are baked lit evenly, each with a normal map
@@ -418,6 +435,47 @@ public final class FarConfig {
 
     /** Range of {@link #impostorAnimationDistance}. */
     public static final int MIN_ANIMATION_DISTANCE = 16, MAX_ANIMATION_DISTANCE = 2000;
+
+    /**
+     * Octahedral impostors: each mob or entity is baked from 25 directions round and above it,
+     * with a normal map for each, and the graphics card blends the three nearest to the camera
+     * and lights them as the game lights a model (see {@code OctahedralImpostors}). Off: the
+     * classic eight pictures round it. Only on 1.21.11 and 26.3; under a shader pack the CPU
+     * picks the nearest frame. On by default, and turned on by every preset.
+     */
+    public boolean impostorOctahedral = true;
+
+    /**
+     * Frames along a side of an octahedral sheet ({@link #impostorOctahedral}): 8 takes 64 frames
+     * of 32 pixels, two rows of a page; 16 takes 256, eight rows, four times the memory. Every
+     * sheet is baked again when it changes.
+     */
+    public int impostorOctaGrid = 8;
+
+    /** Range of {@link #impostorOctaGrid}. */
+    public static final int MIN_OCTA_GRID = 4, MAX_OCTA_GRID = 16;
+
+    /** Octahedral: the three frames round the camera blended; off, the nearest one alone. */
+    public boolean impostorOctaBlend = true;
+
+    /**
+     * Octahedral: each frame read where its depth puts the surface, not where its plane does:
+     * sharper while blending. Needs {@link #impostorOctaNormals}, whose map holds the depth.
+     */
+    public boolean impostorOctaParallax = true;
+
+    /**
+     * Octahedral: frames baked lit evenly with a normal map each, lit in the world as a model is;
+     * off, baked with the game's shading and no normal map, half the memory.
+     */
+    public boolean impostorOctaNormals = true;
+
+    /**
+     * Octahedral: each figure drawn as eight strips fitted to its outline instead of one square,
+     * fewer empty pixels shaded for eight times the vertices the CPU writes. Off by default:
+     * here the CPU writes every vertex, and most figures are a few pixels tall.
+     */
+    public boolean impostorOctaBands = false;
 
     /**
      * Megabytes of video memory the mobs' impostor pictures may take, apart from the players':
@@ -469,6 +527,12 @@ public final class FarConfig {
      * distant figures, not over the whole screen (see {@code FarDepth.region}).
      */
     public boolean optDepthRegion = true;
+    /** The distant mobs are chosen on a thread of their own, the result put in place a tick later. */
+    public boolean optChoiceThread = true;
+    /** A figure's culling box is asked of its renderer once in 32 to 64 frames, not every frame. */
+    public boolean optCullBoxCache = true;
+    /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */
+    public boolean optOcclusionHalf = true;
     /** The far world (Voxy, Distant Horizons, Lodistance or Far View) is read on several threads at once rather than one. */
     @SerializedName(value = "optParallelRead", alternate = "optParallelVoxy")
     public boolean optParallelRead = true;
@@ -597,6 +661,18 @@ public final class FarConfig {
     public int joinHurrySpeed = 200;
     /** A panel of what the mod does and costs, in the corner of the screen. */
     public boolean debugHud = false;
+    /**
+     * Every mob and entity drawn as its simplified image whatever its distance and size, the game's
+     * own ones near the player included, through a spyglass too: to look at the pictures up close.
+     */
+    public boolean debugAllPictured = false;
+    /**
+     * The views of a simplified image after its first drawn on a thread of their own (OpenGL or Vulkan),
+     * not on the game's: off, to compare, every view is drawn in the game's frame.
+     */
+    public boolean debugBakeThread = true;
+    /** A bar at the top of the screen while simplified images are being prepared (ui/BakeProgress). */
+    public boolean debugBakeProgress = false;
     /** 0: off; 1: the game's depth; 2: with the far terrain merged in; 3: after the entities; 4: the whole world drawn. */
     public int debugDepthView = 0;
 
@@ -763,13 +839,27 @@ public final class FarConfig {
             // Animated pictures came with a distance of their own, which the presets set: settings on
             // a preset stay on it.
             for (QualityPreset preset : QualityPreset.values()) {
-                if (preset.matchesScale(config)) config.impostorAnimationDistance = preset.animationDistance();
+                if (preset.matchesFormer(config)) config.impostorAnimationDistance = preset.animationDistance();
+            }
+        }
+        if (config.version < 16) {
+            // The presets turned Octahedral Mode on, with a shorter Simplification Distance: settings on
+            // a preset move to it. A custom setup keeps its distance and the mode off, as it was.
+            // Already on one of the new presets: the defaults, written before the file had them.
+            if (QualityPreset.of(config) == null) {
+                QualityPreset on = null;
+                for (QualityPreset preset : QualityPreset.values()) {
+                    if (preset.matchesFormer(config) && config.impostorAnimationDistance == preset.animationDistance()) on = preset;
+                }
+                if (on != null) on.apply(config);
+                else config.impostorOctahedral = false;
             }
         }
         // Written by hand out of range: the nearest end.
         config.impostorMobMemory = Math.clamp(config.impostorMobMemory, MIN_MOB_MEMORY, MAX_MOB_MEMORY);
         config.impostorPlayerMemory = Math.clamp(config.impostorPlayerMemory, MIN_PLAYER_MEMORY, MAX_PLAYER_MEMORY);
         config.impostorPixels = Math.clamp(config.impostorPixels, 0, MAX_IMPOSTOR_PIXELS);
+        config.impostorOctaGrid = Math.clamp(config.impostorOctaGrid, MIN_OCTA_GRID, MAX_OCTA_GRID);
         config.impostorDistance = Math.clamp(config.impostorDistance, 0, MAX_IMPOSTOR_DISTANCE);
         config.impostorAnimationDistance = Math.clamp(config.impostorAnimationDistance, MIN_ANIMATION_DISTANCE,
                 MAX_ANIMATION_DISTANCE);

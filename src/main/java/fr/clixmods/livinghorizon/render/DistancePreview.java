@@ -30,6 +30,9 @@ import org.jspecify.annotations.Nullable;
  *       chunks a scan reads, chunk by chunk, as {@code MobScan} chooses them.</li>
  *   <li>{@link Shape#ABOVE}, blocks above the player or the sea, whichever is higher: a
  *       ceiling at that height, as wide as the birds fly, with the chunk lines on it.</li>
+ *   <li>{@link Shape#MAP}, how far <i>Guess Nearby Mobs</i> or <i>Scan Nearby Mobs</i> has come
+ *       ({@link #showChunks}): the fence of {@link Shape#CHUNKS} along its radius, and a green one
+ *       along the edge of the chunks done, which moves out to it as it goes.</li>
  * </ul>
  *
  * <p>Submitted with the entities, like the birds, so that the terrain in front of it, the far
@@ -44,8 +47,30 @@ public final class DistancePreview {
         /** Chunks round the player's chunk: the edge of those within that many. */
         CHUNKS,
         /** Blocks above the player or the sea, whichever is higher: a ceiling. */
-        ABOVE
+        ABOVE,
+        /** The chunks a guess or a scan has done, over the player: see {@link #showChunks}. */
+        MAP
     }
+
+    /** Which chunks of a {@link Shape#MAP} are done: guessed, or read by a scan. Asked on the game's thread. */
+    public interface ChunkStates {
+        boolean done(int cx, int cz);
+    }
+
+    /** Squares across the map at most: past that, one stands for a square of several chunks. */
+    private static final int MAP_SAMPLES = 192;
+    /** The green of the chunks done. */
+    private static final int[] DONE_COLOUR = {70, 220, 80};
+    /** How often the edge of the chunks done is worked out again, in ns. */
+    private static final long MAP_REDRAW = 250_000_000L;
+
+    private static @Nullable ChunkStates mapStates;
+    private static int mapX, mapZ;
+    /** The edge of the chunks done, in world coordinates, x0, z0, x1, z1 a piece; and where and how wide it was worked out. */
+    private static double[] edges = new double[0];
+    private static int edgeCount;
+    private static long edgesAt;
+    private static int edgesX, edgesZ, edgesRadius;
 
     /**
      * Plain colour, see-through, writing no depth and never fogged: the game's fog would hide a
@@ -115,6 +140,21 @@ public final class DistancePreview {
         asked = true;
     }
 
+    /**
+     * Draws over the player the chunks within {@code radius} of a chunk, those {@code states}
+     * says are done in green: asked again every frame, as {@link #show}. A setting's own preview
+     * asked for in the same frame wins.
+     */
+    public static void showChunks(int centerX, int centerZ, int radius, ChunkStates states) {
+        if (asked && shape != Shape.MAP) return;
+        shape = Shape.MAP;
+        value = radius;
+        mapX = centerX;
+        mapZ = centerZ;
+        mapStates = states;
+        asked = true;
+    }
+
     /** Whether a preview is on screen, fading out included. */
     public static boolean showing() {
         return shape != null && (asked || fadeOut(System.nanoTime()) > 0f);
@@ -178,6 +218,30 @@ public final class DistancePreview {
                 double top = fenceHeight(chunks * 16.0);
                 sink.draw(pose, type(plain), (at, out) -> chunks(new Pen(at, out, plain), chunks, cx, cz, camera,
                         bottom, top, pull, fade));
+            }
+            case MAP -> {
+                ChunkStates states = mapStates;
+                if (states == null) return;
+                int radius = Math.max(1, value);
+                double far = (radius + 1.5) * 16 * Math.sqrt(2);
+                GhostRenderer.noteDistance(far);
+                double pull = far > reach ? reach / far : 1.0;
+                double bottom = level.getMinY() - camera.y;
+                double top = fenceHeight(radius * 16.0);
+                if (now - edgesAt > MAP_REDRAW || edgesX != mapX || edgesZ != mapZ || edgesRadius != radius) {
+                    edges(states, mapX, mapZ, radius);
+                    edgesAt = now;
+                }
+                int cx = mapX, cz = mapZ;
+                sink.draw(pose, type(plain), (at, out) -> {
+                    Pen pen = new Pen(at, out, plain);
+                    chunks(pen, radius, cx, cz, camera, bottom, top, pull, fade);
+                    for (int i = 0; i < edgeCount; i++) {
+                        int e = i * 4;
+                        fence(pen, edges[e], edges[e + 1], edges[e + 2], edges[e + 3], camera, bottom, top, pull, fade,
+                                DONE_COLOUR);
+                    }
+                });
             }
             case ABOVE -> {
                 double height = Math.max(player.getY(), level.getSeaLevel()) + Math.max(0, value) - camera.y;
@@ -273,6 +337,12 @@ public final class DistancePreview {
      */
     private static void fence(Pen pen, double x0, double z0, double x1, double z1,
                               Vec3 camera, double bottom, double top, double pull, float fade) {
+        fence(pen, x0, z0, x1, z1, camera, bottom, top, pull, fade, ORANGE);
+    }
+
+    /** {@link #fence} in this colour. */
+    private static void fence(Pen pen, double x0, double z0, double x1, double z1,
+                              Vec3 camera, double bottom, double top, double pull, float fade, int[] colour) {
         double ax = x0 - camera.x, az = z0 - camera.z, bx = x1 - camera.x, bz = z1 - camera.z;
         float pax = (float) (ax * pull), paz = (float) (az * pull), pbx = (float) (bx * pull), pbz = (float) (bz * pull);
         float low = (float) (bottom * pull), high = (float) (top * pull);
@@ -281,18 +351,18 @@ public final class DistancePreview {
         float aRail = high + (float) (Math.sqrt(ax * ax + az * az) * RAIL_ANGLE * pull);
         float bRail = high + (float) (Math.sqrt(bx * bx + bz * bz) * RAIL_ANGLE * pull);
         float body = BODY * fade, under = BODY_TOP * fade, rail = RAIL * fade;
-        quad(pen, pax, paz, pbx, pbz, low, low, horizon, horizon, body, body);
-        quad(pen, pax, paz, pbx, pbz, horizon, horizon, high, high, body, under);
-        quad(pen, pax, paz, pbx, pbz, high, high, aRail, bRail, rail, rail);
+        quad(pen, pax, paz, pbx, pbz, low, low, horizon, horizon, body, body, colour);
+        quad(pen, pax, paz, pbx, pbz, horizon, horizon, high, high, body, under, colour);
+        quad(pen, pax, paz, pbx, pbz, high, high, aRail, bRail, rail, rail, colour);
     }
 
     /** An upright quad between two points of the ground, each with its own bottom and top. */
     private static void quad(Pen pen, float ax, float az, float bx, float bz,
-                             float aLow, float bLow, float aHigh, float bHigh, float lowAlpha, float highAlpha) {
-        vertex(pen, ax, aLow, az, lowAlpha);
-        vertex(pen, bx, bLow, bz, lowAlpha);
-        vertex(pen, bx, bHigh, bz, highAlpha);
-        vertex(pen, ax, aHigh, az, highAlpha);
+                             float aLow, float bLow, float aHigh, float bHigh, float lowAlpha, float highAlpha, int[] colour) {
+        vertex(pen, ax, aLow, az, lowAlpha, colour);
+        vertex(pen, bx, bLow, bz, lowAlpha, colour);
+        vertex(pen, bx, bHigh, bz, highAlpha, colour);
+        vertex(pen, ax, aHigh, az, highAlpha, colour);
     }
 
     // --- Above: a ceiling --------------------------------------------------------------------
@@ -369,6 +439,73 @@ public final class DistancePreview {
         return 0f;
     }
 
+    // --- Map: the chunks a guess or a scan has done ---------------------------------------------
+
+    /**
+     * The edge between the chunks done and those left, within the radius: a piece along every side
+     * a square done shares with one left, those in a line joined. Squares of several chunks past
+     * {@link #MAP_SAMPLES} across.
+     */
+    private static void edges(ChunkStates states, int cx, int cz, int radius) {
+        edgesX = cx;
+        edgesZ = cz;
+        edgesRadius = radius;
+        edgeCount = 0;
+        int step = Math.max(1, (2 * radius + 1 + MAP_SAMPLES - 1) / MAP_SAMPLES);
+        int n = (2 * radius + step) / step;
+        // -1 outside the radius, 0 left, 1 done; one square of padding all round.
+        byte[] grid = new byte[(n + 2) * (n + 2)];
+        java.util.Arrays.fill(grid, (byte) -1);
+        long r2 = (long) radius * radius;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                int sx = Math.min(radius, -radius + i * step + step / 2), sz = Math.min(radius, -radius + j * step + step / 2);
+                if ((long) sx * sx + (long) sz * sz > r2) continue;
+                grid[(i + 1) * (n + 2) + j + 1] = (byte) (states.done(cx + sx, cz + sz) ? 1 : 0);
+            }
+        }
+        double size = 16.0 * step, x0 = (cx - radius) * 16.0, z0 = (cz - radius) * 16.0;
+        // Lines across z: between the squares j - 1 and j of each column i.
+        for (int j = 0; j <= n; j++) {
+            int runStart = -1;
+            for (int i = 0; i <= n; i++) {
+                boolean edge = i < n && differs(grid, n, i + 1, j, i + 1, j + 1);
+                if (edge && runStart < 0) runStart = i;
+                if (!edge && runStart >= 0) {
+                    addEdge(x0 + runStart * size, z0 + j * size, x0 + i * size, z0 + j * size);
+                    runStart = -1;
+                }
+            }
+        }
+        // Lines across x: between the squares i - 1 and i of each row j.
+        for (int i = 0; i <= n; i++) {
+            int runStart = -1;
+            for (int j = 0; j <= n; j++) {
+                boolean edge = j < n && differs(grid, n, i, j + 1, i + 1, j + 1);
+                if (edge && runStart < 0) runStart = j;
+                if (!edge && runStart >= 0) {
+                    addEdge(x0 + i * size, z0 + runStart * size, x0 + i * size, z0 + j * size);
+                    runStart = -1;
+                }
+            }
+        }
+    }
+
+    /** Whether two squares of the padded grid are one done and one left, both within the radius. */
+    private static boolean differs(byte[] grid, int n, int i0, int j0, int i1, int j1) {
+        byte a = grid[i0 * (n + 2) + j0], b = grid[i1 * (n + 2) + j1];
+        return a >= 0 && b >= 0 && a != b;
+    }
+
+    private static void addEdge(double x0, double z0, double x1, double z1) {
+        if ((edgeCount + 1) * 4 > edges.length) edges = java.util.Arrays.copyOf(edges, Math.max(64, edges.length * 2));
+        int at = edgeCount++ * 4;
+        edges[at] = x0;
+        edges[at + 1] = z0;
+        edges[at + 2] = x1;
+        edges[at + 3] = z1;
+    }
+
     // --- Vertices ------------------------------------------------------------------------------
 
     /** Whether this frame draws with {@code PLAIN}: from 1.21.11, without a shader pack. */
@@ -391,19 +528,26 @@ public final class DistancePreview {
     private record Pen(PoseStack.Pose at, VertexConsumer out, boolean plain) {
     }
 
+    private static final int[] ORANGE = {RED, GREEN, BLUE};
+
     /** A vertex of the preview's colour at this opacity, 0 to 1. */
     private static void vertex(Pen pen, float x, float y, float z, float alpha) {
+        vertex(pen, x, y, z, alpha, ORANGE);
+    }
+
+    /** A vertex of this colour (red, green, blue) at this opacity, 0 to 1. */
+    private static void vertex(Pen pen, float x, float y, float z, float alpha, int[] colour) {
         PoseStack.Pose at = pen.at();
         VertexConsumer out = pen.out();
         int a = Math.round(Mth.clamp(alpha, 0f, 1f) * 255);
         //? if >=1.21.11 {
         if (pen.plain()) {
-            out.addVertex(at, x, y, z).setColor(RED, GREEN, BLUE, a);
+            out.addVertex(at, x, y, z).setColor(colour[0], colour[1], colour[2], a);
             return;
         }
         //?}
         out.addVertex(at, x, y, z)
-                .setColor(RED, GREEN, BLUE, a)
+                .setColor(colour[0], colour[1], colour[2], a)
                 .setUv(0.5f, 0.5f)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(LIGHT)

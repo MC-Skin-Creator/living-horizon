@@ -69,6 +69,103 @@ public final class ImpostorViews {
         return Math.max(height * 1.5, width * 1.9);
     }
 
+    /** Pixels along a side of an octahedral frame: four of them fill one tile, two by two. */
+    public static final int FRAME = TILE / 2;
+
+    /** Frames of an octahedral sheet of {@code grid} frames a side. */
+    public static int frames(int grid) {
+        return grid * grid;
+    }
+
+    /** Rows of tiles an octahedral sheet of {@code grid} frames a side takes: eight tiles a row, four frames a tile. */
+    public static int tall(int grid) {
+        return Math.max(1, (frames(grid) + 4 * VIEWS - 1) / (4 * VIEWS));
+    }
+
+    /** Where frame {@code frame} starts in its sheet at level 0, in pixels from its left. */
+    public static int frameX(int frame) {
+        return (frame / 4 % VIEWS) * TILE + frame % 2 * FRAME;
+    }
+
+    /** Where frame {@code frame} starts in its sheet at level 0, in pixels from its top. */
+    public static int frameY(int frame) {
+        return frame / 4 / VIEWS * TILE + frame / 2 % 2 * FRAME;
+    }
+
+    /**
+     * The way to the camera of octahedral frame {@code frame}, in the figure's own frame: x to
+     * its right as the game's yaw counts it, y up, z ahead. The grid point (i, j) is unfolded from
+     * the hemi-octahedron: its middle straight above, its edge the horizon. The shader
+     * ({@code octahedral_impostor.glsl}) and {@link #pick} fold the camera's way back onto it.
+     */
+    public static double[] frameDirection(int frame, int grid) {
+        double gx = (frame % grid) * 2.0 / (grid - 1) - 1, gy = (frame / grid) * 2.0 / (grid - 1) - 1;
+        double x = (gx + gy) / 2, z = (gx - gy) / 2, y = 1 - Math.abs(x) - Math.abs(z);
+        double length = Math.sqrt(x * x + y * y + z * z);
+        return new double[]{x / length, y / length, z / length};
+    }
+
+    /** Degrees round the figure's front the camera of octahedral frame {@code frame} stands, as {@link #view} counts them. */
+    public static float frameAround(int frame, int grid) {
+        double[] d = frameDirection(frame, grid);
+        return (float) Math.toDegrees(Math.atan2(-d[0], d[2]));
+    }
+
+    /** Degrees the camera of octahedral frame {@code frame} looks down on the figure from. */
+    public static float frameElevation(int frame, int grid) {
+        return (float) Math.toDegrees(Math.asin(frameDirection(frame, grid)[1]));
+    }
+
+    /**
+     * The frames round a camera, as the shader picks them: the three of the half cell it falls
+     * in with their weights, the nearest of the cell's four corners first ({@code out[0]}, the
+     * one shown when the frames are not blended, and under a shader pack), then the three.
+     *
+     * @param figureYaw the way the figure faces, in the game's yaw degrees
+     * @param dx        from the figure to the camera, east-west, with {@code dy} and {@code dz}
+     * @param weights   the three weights, written
+     * @return {@code {nearest, a, b, c}}
+     */
+    public static int[] pick(int grid, double figureYaw, double dx, double dy, double dz, double[] weights) {
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length < 1e-9) length = 1;
+        double tx = dx / length, ty = dy / length, tz = dz / length;
+        double across = Math.sqrt(tx * tx + tz * tz);
+        double around = Math.atan2(-tx, tz) - Math.toRadians(figureYaw);
+        double lx = -Math.sin(around) * across, ly = Math.max(ty, 0), lz = Math.cos(around) * across;
+        double l1 = Math.abs(lx) + Math.abs(ly) + Math.abs(lz);
+        double gx = (lx + lz) / l1, gy = (lx - lz) / l1;
+        double px = (gx * 0.5 + 0.5) * (grid - 1), py = (gy * 0.5 + 0.5) * (grid - 1);
+        int cx = Math.clamp((int) Math.floor(px), 0, grid - 2), cy = Math.clamp((int) Math.floor(py), 0, grid - 2);
+        double fx = Math.clamp(px - cx, 0, 1), fy = Math.clamp(py - cy, 0, 1);
+        int a;
+        if (fx + fy <= 1) {
+            a = cx + grid * cy;
+            weights[0] = 1 - fx - fy;
+            weights[1] = fx;
+            weights[2] = fy;
+        } else {
+            a = cx + 1 + grid * (cy + 1);
+            weights[0] = fx + fy - 1;
+            weights[1] = 1 - fy;
+            weights[2] = 1 - fx;
+        }
+        int b = cx + 1 + grid * cy, c = cx + grid * (cy + 1);
+        // The nearest of the four corners by angle: on the unfolded grid a lighter one can be nearer.
+        int nearest = cx + grid * cy;
+        double best = -2;
+        for (int corner = 0; corner < 4; corner++) {
+            int frame = cx + corner % 2 + grid * (cy + corner / 2);
+            double[] d = frameDirection(frame, grid);
+            double dot = d[0] * lx + d[1] * ly + d[2] * lz;
+            if (dot > best) {
+                best = dot;
+                nearest = frame;
+            }
+        }
+        return new int[]{nearest, a, b, c};
+    }
+
     /** Which of {@link #HEIGHTS} is nearest to a camera looking down on a figure from {@code elevation} degrees. */
     public static int height(double elevation) {
         int best = 0;

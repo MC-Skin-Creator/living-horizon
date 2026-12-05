@@ -83,10 +83,16 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 bool("impostorEntities", c.impostorEntities, v -> c.impostorEntities = v));
         list.addSmall(bool("impostorPlayers", c.impostorPlayers, v -> c.impostorPlayers = v),
                 bool("impostorBirds", c.impostorBirds, v -> c.impostorBirds = v));
-        list.addSmall(bool("impostorAnimation", c.impostorAnimation, v -> c.impostorAnimation = v)
-                .createButton(minecraft.options, 0, 0, 150), null);
+        list.addSmall(bool("impostorAnimation", c.impostorAnimation, v -> c.impostorAnimation = v),
+                bool("impostorPlayerPostures", c.impostorPlayerPostures, v -> c.impostorPlayerPostures = v));
+        list.addSmall(bool("impostorOctahedral", c.impostorOctahedral, v -> c.impostorOctahedral = v)
+                        .createButton(minecraft.options, 0, 0, 150),
+                Button.builder(Component.translatable(KEY + "impostorOctaSettings"), b -> minecraft.setScreen(new OctahedralScreen(this)))
+                        .tooltip(Tooltip.create(Component.translatable(KEY + "impostorOctaSettings.tooltip"))).build());
         list.addBig(distance(Shape.AROUND, blocks("impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE,
                 c.impostorDistance, v -> c.impostorDistance = v)));
+        list.addBig(unit("impostorPixels", "pixels", 0, FarConfig.MAX_IMPOSTOR_PIXELS, c.impostorPixels,
+                v -> c.impostorPixels = v));
         list.addBig(distance(Shape.AROUND, blocks("impostorAnimationDistance", FarConfig.MIN_ANIMATION_DISTANCE,
                 FarConfig.MAX_ANIMATION_DISTANCE, c.impostorAnimationDistance, v -> c.impostorAnimationDistance = v)));
         list.addBig(unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY,

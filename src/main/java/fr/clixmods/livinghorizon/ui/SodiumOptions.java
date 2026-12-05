@@ -95,8 +95,19 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(bool(b, "impostorAnimation", d.impostorAnimation,
                                 v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(bool(b, "impostorPlayerPostures", d.impostorPlayerPostures,
+                                v -> FarConfig.get().impostorPlayerPostures = v, () -> FarConfig.get().impostorPlayerPostures)
+                                .setEnabledProvider(on("impostorPlayers"), id("impostorPlayers")))
+                        .addOption(bool(b, "impostorOctahedral", d.impostorOctahedral, v -> FarConfig.get().impostorOctahedral = v,
+                                () -> FarConfig.get().impostorOctahedral)
+                                .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(opens(b, "impostorOctaSettings", OctahedralScreen::new))
                         .addOption(blocks(b, "impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE, d.impostorDistance,
                                 v -> FarConfig.get().impostorDistance = v, () -> FarConfig.get().impostorDistance)
+                                .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(integer(b, "impostorPixels", 0, FarConfig.MAX_IMPOSTOR_PIXELS, d.impostorPixels,
+                                v -> FarConfig.get().impostorPixels = v, () -> FarConfig.get().impostorPixels,
+                                unit("impostorPixels", "pixels", 0))
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
                         .addOption(blocks(b, "impostorAnimationDistance", FarConfig.MIN_ANIMATION_DISTANCE,
                                 FarConfig.MAX_ANIMATION_DISTANCE, d.impostorAnimationDistance,

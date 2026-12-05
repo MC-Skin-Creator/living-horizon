@@ -96,11 +96,19 @@ public final class ImpostorPixels {
      * Written by another format otherwise.
      */
     public static boolean fits(int[][] levels, int count) {
-        if (levels.length != count) return false;
+        return fits(levels, count, 1);
+    }
+
+    /** The same, for a sheet one tile tall or {@code tall} tiles (an octahedral one), every level alike. */
+    public static boolean fits(int[][] levels, int count, int tall) {
+        if (levels.length != count || levels[0] == null) return false;
+        int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE;
+        int rows = levels[0].length == base ? 1 : levels[0].length == base * tall ? tall : 0;
+        if (rows == 0) return false;
         for (int level = 0; level < count; level++) {
             // Past the colours, the normal maps' levels, of the same sizes.
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
-            if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile) return false;
+            if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
         }
         return true;
     }
@@ -128,7 +136,8 @@ public final class ImpostorPixels {
 
     /**
      * The depth of each view as read back, bottom row first, turned into how far each pixel
-     * stands out towards the camera, in pixels of the picture; {@code NaN} where nothing was drawn.
+     * stands out towards the camera from the plane through the figure's middle, in pixels of the
+     * picture; {@code NaN} where nothing was drawn.
      * The views are drawn with an orthographic projection 2000 pixels deep.
      *
      * @param reversed whether the depth runs from 1 near to 0 far (from 26.2)
@@ -149,7 +158,8 @@ public final class ImpostorPixels {
         for (int i = 0; i < depth.length; i++) {
             float d = depth[i];
             boolean empty = reversed ? d <= 0f : d >= 1f;
-            depth[i] = empty ? Float.NaN : (reversed ? d : -d) * DEPTH_RANGE;
+            // From the plane through the figure's middle, half way between the near and the far plane.
+            depth[i] = empty ? Float.NaN : (reversed ? d - 0.5f : 0.5f - d) * DEPTH_RANGE;
         }
         return depth;
     }
@@ -221,6 +231,122 @@ public final class ImpostorPixels {
                 }
                 out[i] = alpha << 24 | 0xFF << 16 | channel(-up) << 8 | channel(across);
             }
+        }
+        return out;
+    }
+
+    /**
+     * The normal map of one octahedral frame: each pixel's normal as the frame's camera saw it,
+     * right and up in red and green ({@link #channel}); its part towards the camera is never
+     * negative, and the shader works it out from the two. Blue is the depth, for the parallax:
+     * 0 at the front of the sphere the frame is cut round, 1 at its back, half way on the frame's
+     * plane through the figure's middle. Not leant as {@link #normals} leans them for a shader
+     * pack: the mod's own shader turns them into the world's, frame by frame, and lights them.
+     */
+    public static int[] frameNormals(int[] picture, float[] height, int side) {
+        int[] out = new int[picture.length];
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                int i = y * side + x;
+                int alpha = picture[i] >>> 24;
+                float h = height[i];
+                if (alpha == 0 || Float.isNaN(h)) {
+                    out[i] = alpha << 24 | 128 << 16 | 128 << 8 | 128;
+                    continue;
+                }
+                double dx = slope(height, h, x > 0 ? i - 1 : -1, x < side - 1 ? i + 1 : -1);
+                double dy = slope(height, h, y > 0 ? i - side : -1, y < side - 1 ? i + side : -1);
+                double nx = -dx, ny = -dy, nz = 1;
+                double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                // Pixels out towards the camera, of a frame `side` pixels across: the sphere's radius is half of it.
+                int depth = (int) Math.round(Math.clamp(0.5 - h / side, 0.0, 1.0) * 255);
+                out[i] = alpha << 24 | depth << 16 | channel(ny / length) << 8 | channel(nx / length);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The frames of an octahedral sheet laid out as views of a classic one, {@code tall} times as
+     * many ({@link #stack} then puts each eight under the last), so that the same mip levels,
+     * page rows and files hold them: each view holds four frames, two by two, at half its side.
+     * Frame {@code f} is in view {@code f / 4}, its column {@code f % 2} and its row {@code f / 2 % 2}
+     * from the top ({@link ImpostorViews#frameX}, {@link ImpostorViews#frameY}). Bottom row first, as read back.
+     *
+     * @param frames {@code render * render} pixels each, bottom row first
+     */
+    public static int[][] octahedral(int[][] frames, int render, int tall) {
+        int half = render / 2;
+        int[][] views = new int[ImpostorViews.VIEWS * tall][];
+        for (int view = 0; view < views.length; view++) views[view] = new int[render * render];
+        for (int frame = 0; frame < frames.length && frame < 4 * views.length; frame++) {
+            int[] small = halve(frames[frame], render);
+            int[] view = views[frame / 4];
+            int column = frame % 2, rowFromTop = frame / 2 % 2;
+            // Bottom row first: the upper frames are in the second half of the rows.
+            int baseY = rowFromTop == 0 ? half : 0, baseX = column * half;
+            for (int y = 0; y < half; y++) System.arraycopy(small, y * half, view, (baseY + y) * render + baseX, half);
+        }
+        return views;
+    }
+
+    /**
+     * The levels of a sheet whose views are side by side ({@link #sheet}), cut into rows of
+     * {@link ImpostorViews#VIEWS} views stacked {@code tall} high, top row first: the levels of
+     * a sheet several tiles tall. Left as they are for one tile.
+     */
+    public static int[][] stack(int[][] levels, int tile, int tall) {
+        if (tall <= 1) return levels;
+        int[][] out = new int[levels.length][];
+        for (int level = 0; level < levels.length; level++) {
+            int side = tile >> level, wide = side * ImpostorViews.VIEWS;
+            int[] strip = levels[level], stacked = new int[strip.length];
+            for (int row = 0; row < tall; row++) {
+                for (int y = 0; y < side; y++) {
+                    System.arraycopy(strip, y * wide * tall + row * wide, stacked, (row * side + y) * wide, wide);
+                }
+            }
+            out[level] = stacked;
+        }
+        return out;
+    }
+
+    /** Strips down an octahedral frame, and columns across it, of its bands. */
+    public static final int BANDS = 8, BAND_COLUMNS = 16;
+
+    /**
+     * The bands of each frame of an octahedral sheet, from its colours at level 0 (eight tiles a
+     * row, top row first): {@link #BANDS} strips down a frame, top first, each a byte of the
+     * frame's long, its leftmost column with anything in it in the low four bits and its
+     * rightmost in the high four, of {@link #BAND_COLUMNS}, a texel wider each side for the
+     * filter and rounded outwards. An empty strip has its left past its right.
+     */
+    public static long[] bands(int[] level0, int grid) {
+        int frames = ImpostorViews.frames(grid), wide = ImpostorViews.TILE * ImpostorViews.VIEWS, side = ImpostorViews.FRAME;
+        int rows = side / BANDS, columns = side / BAND_COLUMNS;
+        long[] out = new long[frames];
+        for (int frame = 0; frame < frames; frame++) {
+            int x0 = ImpostorViews.frameX(frame), y0 = ImpostorViews.frameY(frame);
+            long packed = 0;
+            for (int band = 0; band < BANDS; band++) {
+                int left = side, right = -1;
+                for (int y = band * rows; y < (band + 1) * rows; y++) {
+                    int at = (y0 + y) * wide + x0;
+                    if (at + side > level0.length) continue;
+                    for (int x = 0; x < side; x++) {
+                        if (level0[at + x] >>> 24 == 0) continue;
+                        left = Math.min(left, x);
+                        right = Math.max(right, x);
+                    }
+                }
+                int l = BAND_COLUMNS - 1, r = 0;
+                if (right >= 0) {
+                    l = Math.max(0, (left - 1) / columns);
+                    r = Math.min(BAND_COLUMNS - 1, (right + 1) / columns);
+                }
+                packed |= (long) (l | r << 4) << (8 * band);
+            }
+            out[frame] = packed;
         }
         return out;
     }

@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 
 import java.util.List;
@@ -119,6 +120,42 @@ public final class Events {
         return key;
         *///?}
     }
+
+    // A core shader of the mod's, assets/livinghorizon/shaders/core/<name>.json, made by the game with
+    // its own as resources load and handed to the consumer each time. Before 1.21.2 the game makes no
+    // shader it was not told of; from 1.21.2 it makes them when asked, and this is not there.
+    //? if (fabric || quilt) && <1.21.2 {
+    /*public static void shader(String name, com.mojang.blaze3d.vertex.VertexFormat format,
+                              Consumer<net.minecraft.client.renderer.ShaderInstance> loaded) {
+        Identifier id = Identifier.fromNamespaceAndPath(fr.clixmods.livinghorizon.LivingHorizonClient.MOD_ID, name);
+        net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback.EVENT.register(context ->
+                context.register(id, format, loaded::accept));
+    }
+    *///?} elif neoforge && <1.21.2 {
+    /*public static void shader(String name, com.mojang.blaze3d.vertex.VertexFormat format,
+                              Consumer<net.minecraft.client.renderer.ShaderInstance> loaded) {
+        Identifier id = Identifier.fromNamespaceAndPath(fr.clixmods.livinghorizon.LivingHorizonClient.MOD_ID, name);
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterShadersEvent.class, event -> {
+            try {
+                event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), id, format), loaded);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+    *///?} elif forge && <1.21.2 {
+    /*public static void shader(String name, com.mojang.blaze3d.vertex.VertexFormat format,
+                              Consumer<net.minecraft.client.renderer.ShaderInstance> loaded) {
+        Identifier id = Identifier.fromNamespaceAndPath(fr.clixmods.livinghorizon.LivingHorizonClient.MOD_ID, name);
+        modBus.addListener((net.minecraftforge.client.event.RegisterShadersEvent event) -> {
+            try {
+                event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), id, format), loaded);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+    *///?}
 
     /** Every client tick, after the game has done its own. */
     /**

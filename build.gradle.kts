@@ -104,6 +104,9 @@ loom {
         findProperty("lh.resourcepacks")?.let { property("livinghorizon.resourcepacks", it.toString()) }
         // The regression scenario runs /livinghorizon benchmark at its end: -Plh.perf=true.
         findProperty("lh.perf")?.let { property("livinghorizon.perf", it.toString()) }
+        // The graphics backend, from 26.2: -Plh.graphics=vulkan; -Plh.vulkanValidation=true adds Vulkan's checks.
+        findProperty("lh.graphics")?.let { programArgs("--graphicsBackend", it.toString()) }
+        if (findProperty("lh.vulkanValidation") == "true") programArgs("--vulkanValidation")
     }
 }
 

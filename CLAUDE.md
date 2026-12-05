@@ -310,6 +310,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
   from Modrinth and running `javap` on the classes these two reach; a new requirement on
   its API gets a fallback, never a dead end.
+  Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
+  far off often the coarser ones alone (generated there at a lower detail): `DhSource.holds` reads
+  the finest, then the coarser sections over it (`DhSource.coarser`, up to 4096 blocks). Read at the
+  finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
   26.1 (where `renderAllFeatures` draws the hand, after a depth clear: an empty depth view),
@@ -559,6 +563,15 @@ come back, add it here in the same pull request: this file is what the next sess
   `track/ModdedMobs` yet, or what `compat/` reaches in its mod by reflection was renamed (the
   log says "found, but not the version this mod knows"). Supporting one is an entry there:
   its flight, and what its copy needs to be drawn as its mod draws it.
+- **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
+  "Caught error loading resourcepacks, removing all selected resourcepacks", a
+  `NullPointerException` under `ShaderManager$1.applyImport`): from 1.21.2 the game reads every
+  shader of every mod as resources load and resolves its `#moj_import`s; one it cannot resolve
+  (`minecraft:dynamictransforms.glsl`, from 1.21.6 only) fails the whole load. A shader goes only
+  into the jars of the versions that read it (`gradle/target.gradle.kts`, the octahedral ones).
+  Before 1.21.2 the game resolves no other mod's include: `octahedral_impostor_legacy` gets the
+  mod's own written into it as it is packed, and the game makes only the shaders it is told of
+  (`Events.shader`, `OctahedralImpostors.register`).
 - **Impostors before 1.21.6** (empty or missing pictures, or a figure flashing over the screen
   at the start of a frame): the game has no output override there, so `ImpostorAtlas` bakes
   at the start of the frame (`GameRendererMixin`) into a target of its own, which
@@ -575,6 +588,10 @@ come back, add it here in the same pull request: this file is what the next sess
   it a model for a while; `crowd` checks it. The same figure twice in the impostor screen: two
   keys for one look (a value the picture does not show); `ImpostorAtlas.place` compares a 64-bit
   hash of the pixels (`Look`) and makes the second an alias of the first.
+  Octahedral pictures lit wrong under a shader pack after it was turned off and on again: the
+  sheets baked for the mod's shader and for a pack have the same colours, both lit evenly, and
+  only their normal maps differ. `Look` hashes the normal map and the octahedral mode too; on
+  the colours alone the pack's key became an alias of the other and drew its normal map.
   `ImpostorKey` leaves out what never shows (positions, times, owners, names, sound variants,
   an item's damage), names variants by their registry key so that a sheet is found again in
   the next world, and learns per kind of mob the values seen changing again and again
@@ -600,6 +617,26 @@ come back, add it here in the same pull request: this file is what the next sess
   again with more room round it (`ImpostorPixels.growth`), drawn smaller in a tile of the same 64
   pixels: tiles two or three times larger took four or nine times the memory for a figure a dozen
   pixels tall. `impostoredges` and `longmobs` show both.
+- **Simplified images wrong but right with *Picture Thread* off** (*Debug Options*): the
+  views after the first are drawn by `BakeThread`'s own shader, through an adapter per render type
+  (`BakeThread.adapter`, by its pipeline's name). A type drawn wrong needs an adapter of its own, or
+  `Adapter.SKIPPED`. The log says if the thread could not start, or which type kept a figure on the
+  game's thread ("drawn on the game's thread"). With Vulkan (from 26.2) the thread is `VulkanBake`:
+  reproduce with `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` (lavapipe and Vulkan's validation layers),
+  whose messages in the log name what went wrong; only those after "Destroy" are the game closing.
+- **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
+  its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
+  window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
+  `WindowEventMixin` leaves out that window's events; any other window the mod makes needs the same.
+- **Octahedral pictures gliding, legs still** (mobs moving as pictures with *Octahedral Mode* on,
+  their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
+  (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
+  walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
+  (`ImpostorAtlas.WALK_GRID`).
+- **Every simplified image made again when a shader pack is turned on or off**: the pack decides
+  whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
+  sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
+  says what they were baked for.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
@@ -723,7 +760,10 @@ come back, add it here in the same pull request: this file is what the next sess
   a boat or vehicle is pictured round the middle of its box, low in the hull, and the masts reach
   40 blocks up. A figure pictured round its middle and cut off is moved to the middle of its tiles
   before it grows (`ImpostorPixels.centred`; the sheet keeps where, on disk too). The `ships`
-  scenario checks both (`run.sh ships --with shippy-ships --with ingeniumapi`).
+  scenario checks both (`run.sh ships --with shippy-ships --with ingeniumapi`). A mob on a lead
+  whose holder this client does not know (a trader llama, its trader gone) keeps the holder's id
+  alone, which the game's save refuses from 1.21.5 ("Invalid LeashData had no attachment"):
+  `EntityNbt.save` sets that leash aside while it saves.
 - **Another mod's figure drawn black far away, its rider lit** (Immersive Aircraft's planes as
   you travel towards them, from 26.1): its renderer keeps its own copy of the light, read as it
   extracts (`getPackedLightCoords`), and ignores the `lightCoords` the mod sets after. In a chunk
@@ -842,6 +882,11 @@ come back, add it here in the same pull request: this file is what the next sess
   the game jar's `version.json`), and `build.forge.gradle.kts` writes `min_format`/`max_format`
   from format 65. A new Forge node needs its format. Check it in a real Forge client with the
   CI's jar: a dev run shows the same.
+- **A NeoForge node failing to prepare the game** ("cannot override ... attempting to assign weaker
+  access privileges" in `createMinecraftArtifacts`, the recompile step): the access widener made
+  public a protected method that the game's subclasses override, and NeoForge recompiles the game
+  with it. CI may pass from its cached game. Reach such a method with a Mixin `@Invoker`
+  (`TextureStateAccessor`), never the widener; `EntityRenderer`'s culling methods do it on 26.x.
 - **Disconnected on Forge with "mismatched mod channel list"** (a single player world closing as
   it opens, players with the mod kicked from a Forge server with it; Forge 1.20.2 and later):
   Forge's `ChannelBuilder.optional()` freezes the versions each side accepts to the protocol
@@ -874,13 +919,24 @@ come back, add it here in the same pull request: this file is what the next sess
   calls per mob per frame; the log says why. The depth copies that only the debug view reads
   (`saved`, `drawn` when nothing was merged) are made only with *Depth View* on. **Never remove
   either**: the author measured 70 to 100 FPS from the two together; the per-box queries are the
-  fallback for OpenGL older than 4.3 and nothing else.
+  fallback for a context without shader storage buffers and nothing else. Tested on the version
+  alone it was taken on NVIDIA with 26.x, whose context says 3.3 with all of 4.6's extensions:
+  `wordsSupported` takes the extensions too (check with `MESA_GL_VERSION_OVERRIDE=3.3`).
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with
   the mod off, each preset and each part on its own, on their GPU and mods. Run in the world
   `/livinghorizon benchmark world` makes, it starts from a fixed spot and view, so two reports,
   before and after an update, compare. Here, the `perf` game test does the same headless.
+  For a whole play session, ask for the log of a game started with `-Dlh.perfLog=true`
+  (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
+  percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
+  the garbage collector and the debug panel; the settings and graphics card once at the start.
+- **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
+  them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
+  call, and was more than half of it. A puppet never moves through the game: its feet are set with
+  `Puppets.stand`, never `setOnGround`. The nearest spots are chosen again only as the camera moves
+  a block, a spot changes or a second passes. The `restingcost` scenario measures it.
 - **Depth arithmetic** (a distance to a depth and back, in any layout, a matrix stored either
   way, its inverse, the rectangles written into Voxy's depth) lives in `render/DepthMath`, which
   asks the game nothing. A fix to the depth code adds a case to `DepthMathTest`.
@@ -935,7 +991,8 @@ come back, add it here in the same pull request: this file is what the next sess
   server around players with the mod (`SeedMobs`) and by the client within *Mob Render Distance*,
   through a spyglass and by *Guess Nearby Mobs* (`Foresight`: in a world played here, or from the
   seed a server shares with `shareSeed`), in a dimension of the usual terrain only (a flat world
-  has none, the client game tests' consistent settings included). A chunk is left out once loaded
+  has none, the client game tests' consistent settings included). The End's endermen are guessed at random on
+  its land (`SeedDraws.filled`), generated chunks included, since none stay there (the `endmobs` scenario). A chunk is left out once loaded
   or saved past the step that puts its animals there; one generated with the mod off, explored,
   or pregenerated (Chunky, Distant Horizons' `INTERNAL_SERVER` mode) has its real ones instead,
   which only the scan or the server's memory shows. The client never draws one in a chunk it
@@ -956,7 +1013,10 @@ come back, add it here in the same pull request: this file is what the next sess
   building alone (sorting 26 000 used it all, and those out of view were never built); a still
   copy with nothing left to walk or turn is looked at once in sixteen ticks; the choice sorts only when something is cut or the
   spyglass is up, and the guessed mobs are worked out again only when what they depend on
-  changed (`Foresight.wantedIfChanged`). The `seedcrowd` scenario measures it all; the
+  changed (`Foresight.wantedIfChanged`). A guessed or shared mob's tag (`MobMemory.packTag`) is read
+  at once too: queued on that executor while the player flew over new land, thousands of copies
+  showed as *waiting* (violet boxes), under the spyglass as well, which is now served first. The
+  `seedcrowd` scenario measures it all, `spyglassbuild` with that executor kept busy; the
   *Statistics...* screen counts what is kept.
 - **The debug panel's costs compared** (*Tick: choosing mobs* and *Frame: extraction* the
   largest): each time is per call. Choosing runs once a second, the guessed mobs nested in it;
@@ -969,6 +1029,10 @@ come back, add it here in the same pull request: this file is what the next sess
   past 4096 figures, it was a spike. `GhostRenderer.prewarm` looks at 1024 copies a second at
   most. With thousands of copies the loops are memory-bound: a map lookup per copy (a UUID's
   hash) costs more than the arithmetic, so mark copies with a round number, never a set.
+  On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
+  the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
+  offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
+  boxes go to the GPU every other frame, by turns (`optOcclusionHalf`, `MAX_AGE` 8).
 - **Nothing drawn in the world while a distance setting is hovered** (the distance preview,
   `render/DistancePreview`): an entity's render type is fogged like an entity, and the game's
   fog had faded a 128-block fence out completely at the default render distance. From 1.21.11
@@ -1012,6 +1076,19 @@ come back, add it here in the same pull request: this file is what the next sess
   minutes: `DhSource.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
   of each column of a section, one query for 16 chunks). "its database not read" in the lod line
   means a version whose classes differ: check them with `javap`, as for its API.
+  Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view
+  dark purple for long: the mobs out of view took the 256 places of each read first, and past 20 000
+  chunks every answer was forgotten at once. Only mobs in view ask now (`GhostRenderer` culls before
+  `overVoid`), and `DrawnGround.forgetFarthest` drops the farther half past 100 000. A chunk found
+  with terrain is kept on disk (`GroundMemory`, per server, world, dimension and far-terrain mod)
+  and never asked again; *Forget All* deletes it. A read no longer waits for the one before to end:
+  each answer frees its place for the next question (`DrawnGround.IN_FLIGHT`), since one slow column
+  kept 255 places and the readers idle. A mob with no answer yet stays hidden, guessed or not. Before
+  asking, the GPU looks right under its feet (`Occlusion.groundSeen`, with *Skip Hidden Mobs* and Voxy
+  or Distant Horizons, only while its terrain is not known): a box a little nearer and above the feet
+  showing, one a little farther and under them hidden, is terrain drawn there. One box under the feet
+  was fooled twice: past the far plane the sky's depth hid it, and seen edge on the ground in front
+  did. The `void` scenario checks both ways.
 - **Debug panel, depth view or an offline player's name never drawn on Forge 1.20.1 to 1.20.4**
   (nothing over the world, no error): Forge draws the overlay with `ForgeGui`, whose `render`
   replaces `Gui.render` without calling it, so `GuiMixin` never runs there. `Events.hud` draws

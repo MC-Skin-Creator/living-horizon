@@ -47,6 +47,17 @@ public final class Posture {
     public static void baked(EntityRenderState state, int posture) {
         if (posture == ImpostorKey.SEATED) seat(state);
         else if (posture == ImpostorKey.LYING) lie(state, false);
+        //? if >=1.21.2 {
+        else if (posture == ImpostorKey.CROUCHING && state instanceof HumanoidRenderState humanoid) {
+            humanoid.isCrouching = true;
+            humanoid.pose = Pose.CROUCHING;
+        } else if (posture == ImpostorKey.SWIMMING && state instanceof HumanoidRenderState humanoid) {
+            // Laid along the water, face down, as a player swimming is drawn.
+            humanoid.isVisuallySwimming = true;
+            humanoid.swimAmount = 1f;
+            humanoid.pose = Pose.SWIMMING;
+        }
+        //?}
     }
 
     /** Blocks a figure is raised by in a picture baked in {@code posture}. */

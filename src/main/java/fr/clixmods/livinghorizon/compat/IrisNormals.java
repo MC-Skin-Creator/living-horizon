@@ -36,6 +36,11 @@ public final class IrisNormals {
     }
 
     /** How many normal maps Iris was handed. */
+    /** Whether Iris draws the world with a shader pack now. */
+    public static boolean shaderPackOn() {
+        return IrisLink.shaderPackOn();
+    }
+
     public static int given() {
         return given;
     }
