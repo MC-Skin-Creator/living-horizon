@@ -4,9 +4,11 @@ name: build
 # commit, and a push trigger as well would run every commit twice once a PR is open.
 # Closing is listened to as well: merging a feature/ or fix/ branch cancels its run
 # still in progress, which the merge made pointless. Every job skips on that event.
-# Labels are listened to for the `build` label alone: adding it starts the full build
-# without a new push, removing it falls back to the tests. Any other label, and any label
-# on a pull request into main (always built in full), runs nothing.
+# Labels are listened to for the `build` and `verified-locally` labels alone: adding
+# `build` starts the full build without a new push, removing it falls back to the tests;
+# adding `verified-locally` cancels the tests (they were run before pushing, see below),
+# removing it runs them. Any other label, and any label on a pull request into main
+# (always built in full), runs nothing.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed, labeled, unlabeled]
@@ -17,6 +19,10 @@ on:
 # tests every Minecraft target instead and attaches the jars as short-lived workflow
 # artifacts, so a PR can be test-installed before it merges.
 # These are not releases: no tag, no GitHub release, no version bump.
+#
+# A pull request into develop with the `verified-locally` label skips the unit tests:
+# whoever opened it ran `.github/scripts/check-all.sh` on every version before pushing,
+# and the runners would only repeat it. The changelog check still runs, and `build` wins.
 #
 # A pull request that changes only Markdown files and the LICENSE builds nothing: the
 # tests and targets are skipped, and the changelog is still checked. These are the files
@@ -30,7 +36,8 @@ permissions:
   contents: read
 
 # A newer push to the same branch or PR makes the run in progress obsolete, and so do
-# merging a feature/ or fix/ branch and adding or removing the `build` label. Any other
+# merging a feature/ or fix/ branch and adding or removing the `build` or
+# `verified-locally` label. Any other
 # close (develop into main, a PR closed unmerged) and any other label (or any label into
 # main) take a group of their own, so that they cancel nothing.
 concurrency:
@@ -39,7 +46,8 @@ concurrency:
     && !(github.event.pull_request.merged
     && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/'))))
     || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
-    && (github.event.label.name != 'build' || github.base_ref == 'main')))
+    && ((github.event.label.name != 'build' && github.event.label.name != 'verified-locally')
+    || github.base_ref == 'main')))
     && format('{0}-idle-{1}', github.workflow, github.run_id)
     || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: true
@@ -50,11 +58,13 @@ jobs:
   # nothing. The release turns the files into the version's section and posts it on
   # Modrinth, CurseForge and Discord.
   changelog:
-    # Nothing on a close, nor on a label other than `build`, nor on any label into main.
+    # Nothing on a close, nor on a label other than `build` or `verified-locally`, nor on
+    # any label into main.
     if: >-
       github.event.action != 'closed'
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || (github.event.label.name == 'build' && github.base_ref != 'main'))
+      || ((github.event.label.name == 'build' || github.event.label.name == 'verified-locally')
+      && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -70,17 +80,21 @@ jobs:
   # the merge releases nothing: the jars then keep the version in the file. Also says
   # whether the full build runs: always into main, elsewhere with the `build` label.
   version:
-    # Nothing on a close, nor on a label other than `build`, nor on any label into main.
+    # Nothing on a close, nor on a label other than `build` or `verified-locally`, nor on
+    # any label into main.
     if: >-
       github.event.action != 'closed'
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || (github.event.label.name == 'build' && github.base_ref != 'main'))
+      || ((github.event.label.name == 'build' || github.event.label.name == 'verified-locally')
+      && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       tree: ${{ steps.version.outputs.tree }}
       code: ${{ steps.changes.outputs.code }}
       full: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'build') }}
+      # The tests were run locally on every version before the push: none here.
+      verified: ${{ github.base_ref != 'main' && contains(github.event.pull_request.labels.*.name, 'verified-locally') }}
       versions: ${{ steps.versions.outputs.nodes }}
 
     steps:
@@ -139,6 +153,13 @@ jobs:
           fi
           echo "code=${code}" >> "$GITHUB_OUTPUT"
 
+      - name: Note the tests run locally
+        if: >-
+          github.base_ref != 'main' && contains(github.event.pull_request.labels.*.name, 'verified-locally')
+          && !contains(github.event.pull_request.labels.*.name, 'build')
+        run: |
+          echo 'Label `verified-locally`: the unit tests were run on every version before the push, not here.' >> "$GITHUB_STEP_SUMMARY"
+
   # The default: the unit tests on every Minecraft version, one Fabric node each (read
   # from stonecutter.properties.toml), so every version's Stonecutter branches compile and
   # pass. check runs the tests and compiles the client game tests where they exist; no
@@ -146,7 +167,9 @@ jobs:
   # the `build` label: their sources are the same, only the platform code differs.
   test:
     needs: version
-    if: needs.version.outputs.code == 'true' && needs.version.outputs.full != 'true'
+    if: >-
+      needs.version.outputs.code == 'true' && needs.version.outputs.full != 'true'
+      && needs.version.outputs.verified != 'true'
     strategy:
       fail-fast: false
       matrix:
