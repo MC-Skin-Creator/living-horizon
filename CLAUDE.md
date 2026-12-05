@@ -377,6 +377,13 @@ come back, add it here in the same pull request: this file is what the next sess
   Distant mobs sharp on its fogged hills: it pushes the game's fog (the entities' too) a hundred
   far distances out and fogs its terrain with the game's ramp in its own shaders;
   `EcstaticLink.fog` gives the entities that ramp, from its ring and *fog falloff* settings.
+- **Airships not kept far away** (Create: Aeronautics, 1.21.1 only): Sable's sub-levels are not
+  entities. `SableLink` reaches them by reflection on Sable's own classes (`SubLevelContainer`,
+  `ClientSubLevelAccess.renderPose`, `LevelPlot.getBoundingBox`, `toLocal`, `getChunk`); a renamed
+  one turns it off ("Sable found, but not the version this mod knows", and the Sable line of
+  `/livinghorizon lod`). Check a new Sable with `javap` on its jar from Modrinth. Sable says
+  "removed" for a build out of range too, so `FarStructures` judges by distance: one gone within
+  48 blocks of the player is forgotten as taken apart.
 - **Steps out of order** (`/livinghorizon lod` or the log says so; the `depthview` game test
   fails): a hook before that step no longer runs, renamed by the game or another mod. The order
   is in `FarDepth.Frame` and `docs/technical.md` ("One frame").

@@ -173,6 +173,7 @@ page, one file per game version and loader:
 | [Ambient Birds](https://modrinth.com/mod/ambient-birds) | Its birds keep flying far away. |
 | [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) | Its crows, ravens and magpies keep flying far away. |
 | [Useless Reptile](https://modrinth.com/mod/useless-reptile) | Its dragons stay animated far away. |
+| [Create: Aeronautics](https://modrinth.com/mod/create-aeronautics) | Minecraft 1.21.1. Its airships stay visible far away, where you last saw them. They do not follow a player who flies one away. |
 
 Mobs from other mods should work. Mods not tested yet are listed under the
 [`mod compatibility`](https://github.com/MC-Skin-Creator/living-horizon/labels/mod%20compatibility)

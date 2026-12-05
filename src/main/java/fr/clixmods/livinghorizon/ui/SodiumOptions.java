@@ -178,7 +178,9 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(count(b, "maxDistantEntities", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantEntities,
                                 v -> FarConfig.get().maxDistantEntities = v, () -> FarConfig.get().maxDistantEntities))
                         .addOption(reach(b, "entityMaxDistance", d.entityMaxDistance,
-                                v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)));
+                                v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance))
+                        .addOption(bool(b, "distantStructures", d.distantStructures,
+                                v -> FarConfig.get().distantStructures = v, () -> FarConfig.get().distantStructures)));
     }
 
     private OptionPageBuilder birds(ConfigBuilder b, FarConfig d) {
