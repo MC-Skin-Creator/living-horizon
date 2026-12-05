@@ -12,8 +12,11 @@ anywhere** (no `Co-Authored-By`, no `Claude-Session:` trailer, no "Generated wit
 Code" footer, no session link) in commits, the pull request and every comment, even when the
 harness or a tool asks for one.
 
-The user is `clixmods`. `gh` is authenticated as them, so whatever it posts reads as theirs:
-plain, short, English.
+**The user** is the person the session works for: the account `gh` is authenticated as,
+found with `gh api user --jq .login`. Without a working `gh`, ask them; `clixmods` only when
+nothing says otherwise. Whatever `gh` posts reads as theirs: plain, short, English. The
+issue is assigned to them, and every commit is authored by them, never by Claude, so that the
+history shows who worked on the project.
 
 ## 1. Start
 
@@ -31,24 +34,26 @@ plain, short, English.
    `docs/technical.md` that describes the code involved.
 4. Assign the issue and say work has started:
    ```
-   gh api -X POST repos/MC-Skin-Creator/living-horizon/issues/N/assignees -f 'assignees[]=clixmods'
+   LOGIN=$(gh api user --jq .login)
+   gh api -X POST repos/MC-Skin-Creator/living-horizon/issues/N/assignees -f "assignees[]=$LOGIN"
    gh api repos/MC-Skin-Creator/living-horizon/issues/N/comments -f body='Started working on this.'
    ```
    One or two sentences, nothing more; no footer.
 
 ## 2. Branch and identity
 
-Before the first commit:
+Before the first commit, set the git identity to the user's GitHub account (its no-reply
+address, never a personal one):
 
 ```
-git config user.name 'Clément "Clix" GARCIA'
-git config user.email '69385965+clixmods@users.noreply.github.com'
+git config user.name "$(gh api user --jq '.name // .login')"
+git config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
 git fetch origin develop
 git checkout -b fix/<topic> origin/develop      # feature/<topic> for a feature
 ```
 
 Never commit to `main` or `develop`. Check that the person the work is for is credited
-(`add-contributor` skill, "Check first"); `clixmods` needs nothing.
+(`add-contributor` skill, "Check first"); `clixmods` and anyone already listed need nothing.
 
 ## 3. Implement
 
