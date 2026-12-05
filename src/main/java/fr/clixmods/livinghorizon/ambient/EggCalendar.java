@@ -91,9 +91,14 @@ public final class EggCalendar {
     }
 
     public void open(String server) {
+        open(Platform.configDir().resolve("livinghorizon").resolve("calendar")
+                .resolve(RestingPlayers.safe(server) + ".json"));
+    }
+
+    /** Reads the calendar kept in {@code file}, and draws the daily ones' first days if not yet. */
+    void open(Path file) {
         close();
-        file = Platform.configDir().resolve("livinghorizon").resolve("calendar")
-                .resolve(RestingPlayers.safe(server) + ".json");
+        this.file = file;
         if (Files.exists(file)) {
             try (Reader reader = Files.newBufferedReader(file)) {
                 State read = GSON.fromJson(reader, State.class);
@@ -126,12 +131,15 @@ public final class EggCalendar {
             return;
         }
         boolean now = level.isBrightOutside();
-        if (known && now && !bright) {
-            state.days++;
-            save();
-        }
+        if (known && now && !bright) dawn();
         bright = now;
         known = true;
+    }
+
+    /** A dawn was seen: one more day lived in this world. */
+    void dawn() {
+        state.days++;
+        save();
     }
 
     /** Whether easter egg {@code number} may come by chance today. */
