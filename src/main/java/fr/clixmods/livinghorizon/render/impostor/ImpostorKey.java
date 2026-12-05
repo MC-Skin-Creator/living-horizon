@@ -328,6 +328,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         KNOWN.clear();
         HEIGHTS.clear();
         TEXTURES.clear();
+        FIRST_TEXTURES.clear();
         WALKS.clear();
         OCTAHEDRAL.clear();
     }
@@ -464,7 +465,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         if (entity instanceof LivingEntity living) {
             for (EquipmentSlot slot : EquipmentSlot.values()) hash = hash * 31 + item(living.getItemBySlot(slot));
         }
-        long worn = worn(entity, type, hash);
+        long worn = EtfLink.present() ? worn(entity, type, hash) : own(entity, type, hash);
         if (worn != 0) hash = hash * 31 + worn;
         // Which of a pack's models it wears, through Entity Model Features: a ram with horns or not.
         int model = EmfLink.variant(entity);
@@ -492,6 +493,47 @@ public record ImpostorKey(String type, long appearance, int posture) {
         if (texture == null) return 0;
         Identifier worn = EtfLink.worn(entity, texture);
         return worn.equals(texture) ? 0 : worn.toString().hashCode();
+    }
+
+    /**
+     * The id under {@link #RESTLESS} that marks a kind whose mobs of one look are drawn in
+     * textures of their own, picked from what no synched value shows: Quark dresses a cow, a pig
+     * or a chicken by its id. No synched value has a negative id; kept on disk with the rest.
+     */
+    static final int TEXTURE_PER_MOB = -1;
+
+    /** The texture first seen for each look, without Entity Texture Features: to learn {@link #TEXTURE_PER_MOB}. */
+    private static final Map<ImpostorKey, String> FIRST_TEXTURES = new HashMap<>();
+
+    /**
+     * Without Entity Texture Features: a hash of the texture a mob is drawn in, once two mobs of
+     * its kind and look have been seen drawn in different ones; 0 otherwise. Left out, every far
+     * cow of Quark's was pictured in the texture of the first one baked.
+     */
+    private static long own(Entity entity, String type, long look) {
+        if (!(entity instanceof LivingEntity)) return 0;
+        Identifier texture = texture(entity);
+        if (texture == null) return 0;
+        if (FIRST_TEXTURES.size() > 4096) FIRST_TEXTURES.clear();
+        if (learnTexture(RESTLESS, FIRST_TEXTURES, type, look, texture.toString())) learnt++;
+        return textureHash(RESTLESS, type, texture.toString());
+    }
+
+    /**
+     * Notes the texture a mob of this kind and look is drawn in; true when it is the first sign
+     * that its kind is drawn in textures of its own, which is then marked in {@code restless}.
+     */
+    static boolean learnTexture(Map<String, Map<Integer, Long>> restless, Map<ImpostorKey, String> first,
+                                String type, long look, String texture) {
+        String seen = first.putIfAbsent(new ImpostorKey(type, look), texture);
+        if (seen == null || seen.equals(texture)) return false;
+        Map<Integer, Long> masks = restless.computeIfAbsent(type, ignoredType -> new HashMap<>());
+        return masks.put(TEXTURE_PER_MOB, 1L) == null;
+    }
+
+    /** The texture's part of the key: its name's hash for a kind drawn in textures of their own, else 0. */
+    static long textureHash(Map<String, Map<Integer, Long>> restless, String type, String texture) {
+        return restless.getOrDefault(type, Map.of()).containsKey(TEXTURE_PER_MOB) ? texture.hashCode() : 0;
     }
 
     /** The texture a mob's renderer draws it with; null for one that is not drawn that way. */
