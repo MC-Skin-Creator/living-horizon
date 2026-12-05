@@ -135,6 +135,8 @@ English:
 
 It ends with its last line of content: no footer, no session link. If a tool added one,
 edit it out (`gh api -X PATCH .../pulls/<n> -f body=…`).
+In a cloud session `gh` may append the footer again on every write, which no edit from
+there removes: tell the user which pull request and comments carry it, so they delete it by hand.
 
 Then wait for CI to be green: a pull request is not done until it is. Fix what fails with
 new commits. Never merge it: merging is the user's decision.
