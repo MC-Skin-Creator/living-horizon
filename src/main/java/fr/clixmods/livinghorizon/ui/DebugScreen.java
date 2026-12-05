@@ -60,6 +60,7 @@ public final class DebugScreen extends SideOptionsScreen {
                 bool("depthOcclusion", c.depthOcclusion, v -> c.depthOcclusion = v),
                 bool("optLazyDepth", c.optLazyDepth, v -> c.optLazyDepth = v),
                 bool("optDepthRegion", c.optDepthRegion, v -> c.optDepthRegion = v),
+                bool("optChoiceThread", c.optChoiceThread, v -> c.optChoiceThread = v),
                 bool("optCullBoxCache", c.optCullBoxCache, v -> c.optCullBoxCache = v),
                 bool("optOcclusionHalf", c.optOcclusionHalf, v -> c.optOcclusionHalf = v),
                 bool("optParallelRead", c.optParallelRead, v -> c.optParallelRead = v),

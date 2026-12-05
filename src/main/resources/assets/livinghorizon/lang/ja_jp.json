@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "遠方の地形（Voxy、Distant HorizonsまたはLodistance）の深度は、描画距離より先に何かを描画するフレームでのみ統合されます。オフ：毎フレーム。",
   "livinghorizon.options.optDepthRegion": "遠方深度の局所化",
   "livinghorizon.options.optDepthRegion.tooltip": "遠方の地形（Voxy、Distant HorizonsまたはLodistance）の深度は、画面全体ではなく、画面上の遠くのMobの周りでのみ統合されます。オフ：画面全体。",
+  "livinghorizon.options.optChoiceThread": "選択スレッド",
+  "livinghorizon.options.optChoiceThread.tooltip": "描画する遠くのMobをゲームのティックではなく別スレッドで選びます。オフ：ティック内で1秒に1回選びます。",
   "livinghorizon.options.optCullBoxCache": "視野ボックス保持",
   "livinghorizon.options.optCullBoxCache.tooltip": "遠くのMobの視野ボックスを毎フレームではなく、約1秒に1回ゲームに問い合わせます。オフ：毎フレーム。",
   "livinghorizon.options.optOcclusionHalf": "隔フレーム遮蔽テスト",

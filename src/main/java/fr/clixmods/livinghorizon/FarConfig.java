@@ -527,6 +527,8 @@ public final class FarConfig {
      * distant figures, not over the whole screen (see {@code FarDepth.region}).
      */
     public boolean optDepthRegion = true;
+    /** The distant mobs are chosen on a thread of their own, the result put in place a tick later. */
+    public boolean optChoiceThread = true;
     /** A figure's culling box is asked of its renderer once in 32 to 64 frames, not every frame. */
     public boolean optCullBoxCache = true;
     /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */

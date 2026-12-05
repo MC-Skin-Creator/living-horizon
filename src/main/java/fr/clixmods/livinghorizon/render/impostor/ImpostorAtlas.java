@@ -1531,8 +1531,8 @@ public final class ImpostorAtlas {
      */
     private static Runnable steady(Entity puppet) {
         boolean grounded = puppet.onGround();
-        puppet.setOnGround(true);
-        Runnable back = () -> puppet.setOnGround(grounded);
+        Puppets.stand(puppet, true);
+        Runnable back = () -> Puppets.stand(puppet, grounded);
         if (!(puppet instanceof LivingEntity living)) return back;
         float position = living.walkAnimation.position, speed = living.walkAnimation.speed,
                 speedOld = living.walkAnimation.speedOld;

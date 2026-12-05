@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "Глубина дальнего ландшафта (Voxy, Distant Horizons или Lodistance) объединяется только в кадрах, где что-то рисуется дальше прорисовки. Выключено: в каждом кадре.",
   "livinghorizon.options.optDepthRegion": "Локальная глубина",
   "livinghorizon.options.optDepthRegion.tooltip": "Глубина дальнего ландшафта (Voxy, Distant Horizons или Lodistance) объединяется только вокруг дальних мобов на экране, а не на всём экране. Выключено: на всём экране.",
+  "livinghorizon.options.optChoiceThread": "Поток выбора",
+  "livinghorizon.options.optChoiceThread.tooltip": "Далёкие мобы для отрисовки выбираются в отдельном потоке, а не в такте игры. Выкл.: в такте, раз в секунду.",
   "livinghorizon.options.optCullBoxCache": "Хранить рамки вида",
   "livinghorizon.options.optCullBoxCache.tooltip": "Рамка вида каждого далёкого моба запрашивается у игры примерно раз в секунду, а не каждый кадр. Выкл.: каждый кадр.",
   "livinghorizon.options.optOcclusionHalf": "Тесты через кадр",

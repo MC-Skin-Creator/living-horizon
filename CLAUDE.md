@@ -924,6 +924,11 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+- **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
+  them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
+  call, and was more than half of it. A puppet never moves through the game: its feet are set with
+  `Puppets.stand`, never `setOnGround`. The nearest spots are chosen again only as the camera moves
+  a block, a spot changes or a second passes. The `restingcost` scenario measures it.
 - **Depth arithmetic** (a distance to a depth and back, in any layout, a matrix stored either
   way, its inverse, the rectangles written into Voxy's depth) lives in `render/DepthMath`, which
   asks the game nothing. A fix to the depth code adds a case to `DepthMathTest`.

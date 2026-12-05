@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "원거리 지형(Voxy, Distant Horizons 또는 Lodistance)의 깊이를 렌더 거리 너머에 무언가를 그리는 프레임에서만 합칩니다. 꺼짐: 매 프레임.",
   "livinghorizon.options.optDepthRegion": "국소 원거리 깊이",
   "livinghorizon.options.optDepthRegion.tooltip": "원거리 지형(Voxy, Distant Horizons 또는 Lodistance)의 깊이를 화면 전체가 아니라 화면 속 먼 몹 주변에서만 합칩니다. 꺼짐: 화면 전체.",
+  "livinghorizon.options.optChoiceThread": "선택 스레드",
+  "livinghorizon.options.optChoiceThread.tooltip": "그릴 먼 몹을 게임 틱이 아니라 별도 스레드에서 고릅니다. 끄기: 틱에서 1초에 한 번 고릅니다.",
   "livinghorizon.options.optCullBoxCache": "시야 상자 유지",
   "livinghorizon.options.optCullBoxCache.tooltip": "멀리 있는 각 몹의 시야 상자를 매 프레임이 아니라 약 1초에 한 번 게임에 요청합니다. 끄기: 매 프레임.",
   "livinghorizon.options.optOcclusionHalf": "격프레임 가림 테스트",

@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "The far terrain's depth (Voxy, Distant Horizons or Lodistance) is merged only on frames that draw something past the render distance. Off: every frame.",
   "livinghorizon.options.optDepthRegion": "Local Far Depth",
   "livinghorizon.options.optDepthRegion.tooltip": "The far terrain's depth (Voxy, Distant Horizons or Lodistance) is merged only around the distant mobs on screen, not over the whole screen. Off: the whole screen.",
+  "livinghorizon.options.optChoiceThread": "Choice Thread",
+  "livinghorizon.options.optChoiceThread.tooltip": "The distant mobs to draw are chosen on a thread of their own, not in the game's tick. Off: chosen in the tick, once a second.",
   "livinghorizon.options.optCullBoxCache": "Kept Cull Boxes",
   "livinghorizon.options.optCullBoxCache.tooltip": "Each distant mob's view box is asked of the game once every second or so, not every frame. Off: asked every frame.",
   "livinghorizon.options.optOcclusionHalf": "Half Hidden Tests",

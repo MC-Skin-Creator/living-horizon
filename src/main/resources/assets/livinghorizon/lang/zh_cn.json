@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "仅在绘制了渲染距离之外内容的帧上合并远景地形（Voxy、Distant Horizons或Lodistance）的深度。关：每帧都合并。",
   "livinghorizon.options.optDepthRegion": "局部远景深度",
   "livinghorizon.options.optDepthRegion.tooltip": "仅在屏幕上远处生物的周围合并远景地形（Voxy、Distant Horizons或Lodistance）的深度，而非整个屏幕。关：整个屏幕。",
+  "livinghorizon.options.optChoiceThread": "选择线程",
+  "livinghorizon.options.optChoiceThread.tooltip": "要绘制的远处生物在单独的线程中选择，而不是在游戏刻中。关闭：在游戏刻中每秒选择一次。",
   "livinghorizon.options.optCullBoxCache": "保留视野框",
   "livinghorizon.options.optCullBoxCache.tooltip": "每个远处生物的视野框大约每秒向游戏请求一次，而不是每帧。关闭：每帧请求。",
   "livinghorizon.options.optOcclusionHalf": "隔帧遮挡测试",

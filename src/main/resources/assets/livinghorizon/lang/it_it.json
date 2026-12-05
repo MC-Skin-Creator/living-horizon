@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "La profondità del terreno lontano (Voxy, Distant Horizons o Lodistance) viene unita solo nei fotogrammi che disegnano qualcosa oltre la distanza di visibilità. Disattivato: a ogni fotogramma.",
   "livinghorizon.options.optDepthRegion": "Profondità locale",
   "livinghorizon.options.optDepthRegion.tooltip": "La profondità del terreno lontano (Voxy, Distant Horizons o Lodistance) viene unita solo attorno ai mob lontani sullo schermo, non su tutto lo schermo. Disattivato: su tutto lo schermo.",
+  "livinghorizon.options.optChoiceThread": "Thread della scelta",
+  "livinghorizon.options.optChoiceThread.tooltip": "Le creature lontane da disegnare vengono scelte su un thread a parte, non nel tick del gioco. Disattivato: scelte nel tick, una volta al secondo.",
   "livinghorizon.options.optCullBoxCache": "Riquadri vista tenuti",
   "livinghorizon.options.optCullBoxCache.tooltip": "Il riquadro di vista di ogni creatura lontana viene chiesto al gioco circa una volta al secondo, non a ogni fotogramma. Disattivato: a ogni fotogramma.",
   "livinghorizon.options.optOcclusionHalf": "Test nascosti alterni",

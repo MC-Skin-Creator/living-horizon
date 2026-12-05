@@ -462,6 +462,8 @@
   "livinghorizon.options.optLazyDepth.tooltip": "La profondeur du terrain lointain (Voxy, Distant Horizons ou Lodistance) n'est fusionnée que dans les images qui dessinent quelque chose au-delà de la distance de rendu. Désactivé : à chaque image.",
   "livinghorizon.options.optDepthRegion": "Prof. locale",
   "livinghorizon.options.optDepthRegion.tooltip": "La profondeur du terrain lointain (Voxy, Distant Horizons ou Lodistance) n'est fusionnée qu'autour des mobs lointains à l'écran, pas sur tout l'écran. Désactivé : sur tout l'écran.",
+  "livinghorizon.options.optChoiceThread": "Fil du choix",
+  "livinghorizon.options.optChoiceThread.tooltip": "Les créatures lointaines à dessiner sont choisies sur un fil à part, pas pendant le tick du jeu. Désactivé : choisies pendant le tick, une fois par seconde.",
   "livinghorizon.options.optCullBoxCache": "Boîtes de vue gardées",
   "livinghorizon.options.optCullBoxCache.tooltip": "La boîte de vue de chaque créature lointaine est demandée au jeu environ une fois par seconde, pas à chaque image. Désactivé : à chaque image.",
   "livinghorizon.options.optOcclusionHalf": "Tests cachés alternés",
