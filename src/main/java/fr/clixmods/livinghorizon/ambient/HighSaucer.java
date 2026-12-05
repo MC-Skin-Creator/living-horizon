@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Easter egg 22: every night, a while after dusk, the saucer of easter egg 1 comes to a stop
+ * Easter egg 22: every other night, a while after dusk, the saucer of easter egg 1 comes to a stop
  * somewhere very high in the sky, far off, and stays there, still, a small light glowing under
  * it, until dawn, when it is off. Anywhere around: only a player who looks up the right way,
  * or sweeps the sky with a spyglass, sees it. Only on this screen.
@@ -62,6 +62,8 @@ public final class HighSaucer implements Egg {
     private boolean active, leaving, called;
     /** The night it came last, counted as the calendar counts days: once a night. */
     private int played = Integer.MIN_VALUE;
+    /** For the game tests: it comes tonight, whichever night this is. */
+    private boolean anyNight;
     /** Ticks of night left before it comes; -1 until drawn for this night. */
     private int wait = -1;
     /** Ticks since it came; ticks since it left. */
@@ -84,7 +86,7 @@ public final class HighSaucer implements Egg {
         return 22;
     }
 
-    /** It comes every night, whatever the others do. */
+    /** It comes every other night, whatever the others do. */
     @Override
     public boolean paced() {
         return false;
@@ -107,9 +109,10 @@ public final class HighSaucer implements Egg {
         return active && leaving;
     }
 
-    /** For the game tests: it comes in a second tonight, if it has not come yet. */
+    /** For the game tests: it comes in a second tonight, if it has not come yet, whichever night this is. */
     public void soon() {
         wait = 20;
+        anyNight = true;
     }
 
     /**
@@ -156,7 +159,8 @@ public final class HighSaucer implements Egg {
         boolean night = !current.isBrightOutside();
         if (!active) {
             // Once a night, a while after dusk: whatever the other easter eggs do, so not {@code quiet}.
-            if (!night || played == calendar.days()) {
+            // One night in two: those of an even count of days, the same whenever the game is opened again.
+            if (!night || played == calendar.days() || !anyNight && calendar.days() % 2 != 0) {
                 wait = -1;
                 return;
             }
@@ -164,6 +168,7 @@ public final class HighSaucer implements Egg {
             if (--wait > 0) return;
             wait = -1;
             played = calendar.days();
+            anyNight = false;
             summon(current, self, false);
             return;
         }
