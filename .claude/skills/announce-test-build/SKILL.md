@@ -5,8 +5,10 @@ description: Write the Discord message that asks testers to try the latest build
 
 # Announce a build of develop to test
 
-Every push to `develop` publishes a GitHub pre-release `vX.Y.Z-dev.N`. This skill turns
-the newest one into a Discord message (in English) that asks the community to test it. Nothing is
+A push to `develop` used to publish a GitHub pre-release `vX.Y.Z-dev.N`; it no longer does
+(the CI stopped building `develop`), so the newest pre-release may be older than `develop`:
+say so to the user, and point testers to a pull request's jars (its `build` label) when there
+is no recent one. This skill turns the newest one into a Discord message (in English) that asks the community to test it. Nothing is
 posted: the message is handed back to the user to paste.
 
 ## Steps
