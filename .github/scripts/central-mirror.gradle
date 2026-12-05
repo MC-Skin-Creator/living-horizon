@@ -1,0 +1,40 @@
+// Maven Central, read from Google's mirror of it: for the CI only, given to every Gradle run
+// by gradle.sh (--init-script).
+//
+// Fifty-odd runners asking Central at once draw its "429 Too Many Requests", and Gradle takes
+// a 429 as a failure, never as a reason to try the next repository. The shared cache holds what
+// the active version downloads; every other node still asks Central for its own libraries, and
+// for the parents their POMs name on Mojang's repository (guava-parent, commons-parent,
+// netty-parent when Mojang moved 26.2 and 26.3 to newer libraries). Google's mirror serves the
+// same files without that limit. Every repository whose address is Central's is pointed at it:
+// the plugins' (settings), the projects', and those the build plugins add (Loom's, Quilt's).
+
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def central = ['repo.maven.apache.org', 'repo1.maven.org']
+
+def toMirror = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url != null && central.contains(repository.url.host)) repository.url = mirror
+    }
+}
+
+beforeSettings { settings ->
+    toMirror(settings.pluginManagement.repositories)
+    toMirror(settings.buildscript.repositories)
+    toMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects {
+    toMirror(buildscript.repositories)
+    toMirror(repositories)
+}
+
+// Again once every project is set up: a build plugin may give a repository its address after
+// adding it (Quilt Loom's repository of the game's libraries' parents on Central).
+gradle.projectsEvaluated {
+    allprojects { project ->
+        project.repositories.withType(MavenArtifactRepository).each { repository ->
+            if (repository.url != null && central.contains(repository.url.host)) repository.url = mirror
+        }
+    }
+}
