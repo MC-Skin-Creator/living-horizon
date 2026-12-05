@@ -908,7 +908,9 @@ come back, add it here in the same pull request: this file is what the next sess
   calls per mob per frame; the log says why. The depth copies that only the debug view reads
   (`saved`, `drawn` when nothing was merged) are made only with *Depth View* on. **Never remove
   either**: the author measured 70 to 100 FPS from the two together; the per-box queries are the
-  fallback for OpenGL older than 4.3 and nothing else.
+  fallback for a context without shader storage buffers and nothing else. Tested on the version
+  alone it was taken on NVIDIA with 26.x, whose context says 3.3 with all of 4.6's extensions:
+  `wordsSupported` takes the extensions too (check with `MESA_GL_VERSION_OVERRIDE=3.3`).
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with
