@@ -1,0 +1,171 @@
+package fr.clixmods.livinghorizon.gametest.scenario;
+
+import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.gametest.Scenario;
+import fr.clixmods.livinghorizon.gametest.Scene;
+import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.render.Occlusion;
+import fr.clixmods.livinghorizon.track.FarPlayerTracker;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+/**
+ * Distant Horizons' depth on the game's GPU device (26.3, `--with distanthorizons`): merged and
+ * kept out of its fade only in the rectangle round the distant figures ({@code optDepthRegion}),
+ * where the whole screen was worked on before. Remembered mobs past the render distance, over
+ * Distant Horizons' terrain:
+ *
+ * <ul>
+ *   <li>the rectangle is a small part of the screen;</li>
+ *   <li>outside the rectangle, Distant Horizons' picture is the same as without this mod's depth
+ *       work (no more than two shots of the same frame differ); over the whole screen its fade
+ *       painted its terrain over near blocks along the horizon;</li>
+ *   <li>the depth hides as many mobs either way.</li>
+ * </ul>
+ *
+ * <p>Without Distant Horizons, or on a version without the GPU path, it says so and stops.
+ */
+public final class DhRegionScenario implements Scenario {
+    private static final String[] MOBS = {"cow", "sheep", "pig", "horse", "villager", "wolf"};
+    /** Where the player watches from, 260 blocks north of the row: past the render distance of 12 chunks. */
+    private static final int WATCH = -260;
+
+    @Override
+    public String name() {
+        return "dhregion";
+    }
+
+    @Override
+    public void run(ClientGameTestContext context) {
+        if (!Platform.isModLoaded("distanthorizons")) {
+            Scene.log("dhregion skipped: Distant Horizons is not installed (run.sh dhregion --with distanthorizons)");
+            return;
+        }
+        context.runOnClient(minecraft -> {
+            minecraft.options.entityDistanceScaling().set(0.5);
+            minecraft.options.renderDistance().set(12);
+            minecraft.options.cloudStatus().set(CloudStatus.OFF);
+        });
+        Scene.configure(context, config -> config.onlyOverTerrain = false);
+        try (TestSingleplayerContext world = Scene.flatWorld(context)) {
+            Scene.row(world, MOBS, 2, 40, 5.0);
+            context.waitTicks(100);
+            Scene.command(world, "tp @a 0 ~ " + WATCH + " 0 0");
+            context.waitTicks(40);
+            // Ten blocks ahead, a wall hiding the east half of the row, as in DepthRegionScenario.
+            Scene.command(world, "fill 0 -60 " + (WATCH + 10) + " 60 -50 " + (WATCH + 10) + " stone");
+            context.runOnClient(minecraft -> minecraft.options.fov().set(30));
+            context.waitTicks(400);
+            if (!context.computeOnClient(minecraft -> FarDepth.gpuPath())) {
+                Scene.log("dhregion skipped: Distant Horizons' depth goes through OpenGL here, not the game's GPU device");
+                return;
+            }
+            int shown = context.computeOnClient(minecraft -> FarPlayerTracker.get().mobs().shown().size());
+            Scene.log("dhregion " + shown + " copies, far depth: " + context.computeOnClient(minecraft -> FarDepth.state()));
+
+            context.waitTicks(20);
+            int[] region = context.computeOnClient(minecraft -> {
+                int[] r = FarDepth.gpuRegion();
+                return r == null ? null : new int[]{r[0], r[1], r[2], r[3],
+                        minecraft.getMainRenderTarget().width, minecraft.getMainRenderTarget().height};
+            });
+            int hiddenOn = context.computeOnClient(minecraft -> Occlusion.hiddenCount());
+            Path on = Scene.screenshot(context, this, "rectangle");
+            Path again = Scene.screenshot(context, this, "rectangle-again");
+            Scene.log("dhregion rectangle " + Arrays.toString(region) + ", hidden " + hiddenOn + " of " + shown);
+            if (region == null) throw new AssertionError("dhregion: the whole screen was worked on");
+            if ((long) region[2] * region[3] * 4 > (long) region[4] * region[5]) {
+                throw new AssertionError("dhregion: the rectangle " + Arrays.toString(region) + " is not a small part of the screen");
+            }
+
+            Scene.configure(context, config -> config.optDepthRegion = false);
+            context.waitTicks(20);
+            if (context.computeOnClient(minecraft -> FarDepth.gpuRegion()) != null) {
+                throw new AssertionError("dhregion: a rectangle with the setting off");
+            }
+            int hiddenOff = context.computeOnClient(minecraft -> Occlusion.hiddenCount());
+            Path off = Scene.screenshot(context, this, "whole");
+
+            // Distant Horizons' picture as without this mod: neither its depth merged nor its fade masked.
+            Scene.configure(context, config -> {
+                config.optDepthRegion = true;
+                config.depthOcclusion = false;
+                config.optDhFade = false;
+            });
+            context.waitTicks(20);
+            Path without = Scene.screenshot(context, this, "without");
+
+            int rectangle = changedOutside(on, again, without, region), whole = changedOutside(on, again, off, without, region);
+            Scene.log("dhregion pixels changed outside the rectangle against Distant Horizons alone: " + rectangle
+                    + " with the rectangle, " + whole + " over the whole screen; hidden " + hiddenOn + " in the rectangle, "
+                    + hiddenOff + " over the whole screen");
+            if (rectangle > 0) {
+                throw new AssertionError("dhregion: Distant Horizons' picture changed outside the rectangle: " + rectangle + " pixels");
+            }
+            if (hiddenOn != hiddenOff) {
+                throw new AssertionError("dhregion: " + hiddenOn + " mobs hidden in the rectangle, " + hiddenOff + " over the whole screen");
+            }
+        } finally {
+            Scene.configure(context, config -> {
+                config.depthOcclusion = true;
+                config.optDhFade = true;
+            });
+            context.runOnClient(minecraft -> {
+                minecraft.options.entityDistanceScaling().set(1.0);
+                minecraft.options.fov().set(70);
+                minecraft.options.cloudStatus().set(CloudStatus.FANCY);
+            });
+        }
+    }
+
+    /** {@link #changedOutside(Path, Path, Path, Path, int[])} of {@code shot} itself. */
+    private static int changedOutside(Path shot, Path again, Path reference, int[] region) {
+        return changedOutside(shot, again, shot, reference, region);
+    }
+
+    /**
+     * Pixels outside the rectangle ({@code x, y, width, height} from the bottom left of a picture
+     * {@code region[4]} by {@code region[5]}, a few pixels wider) where {@code compared} differs
+     * from {@code reference} by more than four steps, from a little above the horizon down, where
+     * Distant Horizons' terrain is (the clouds move between two shots). Only where {@code shot}
+     * and {@code again}, the same frame taken twice, agree: the horizon shimmers from one frame to
+     * the next.
+     */
+    private static int changedOutside(Path shot, Path again, Path compared, Path reference, int[] region) {
+        try {
+            BufferedImage a = ImageIO.read(shot.toFile()), b = ImageIO.read(again.toFile());
+            BufferedImage c = ImageIO.read(compared.toFile()), r = ImageIO.read(reference.toFile());
+            double sx = (double) a.getWidth() / region[4], sy = (double) a.getHeight() / region[5];
+            int left = (int) Math.floor(region[0] * sx) - 2, right = (int) Math.ceil((region[0] + region[2]) * sx) + 2;
+            int top = (int) Math.floor((region[5] - region[1] - region[3]) * sy) - 2;
+            int bottom = (int) Math.ceil((region[5] - region[1]) * sy) + 2;
+            int changed = 0;
+            for (int y = a.getHeight() / 2 - 16; y < a.getHeight(); y++) {
+                for (int x = 0; x < a.getWidth(); x++) {
+                    if (x >= left && x < right && y >= top && y < bottom) continue;
+                    if (difference(a.getRGB(x, y), b.getRGB(x, y)) > 1) continue;
+                    if (difference(c.getRGB(x, y), r.getRGB(x, y)) > 4) changed++;
+                }
+            }
+            return changed;
+        } catch (IOException e) {
+            throw new AssertionError("dhregion: could not read the screenshots", e);
+        }
+    }
+
+    private static int difference(int p, int q) {
+        int difference = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            difference = Math.max(difference, Math.abs((p >> shift & 0xFF) - (q >> shift & 0xFF)));
+        }
+        return difference;
+    }
+}
