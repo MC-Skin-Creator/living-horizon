@@ -159,12 +159,7 @@ public final class PerfLog {
 
     /** The frame time below which {@code part} of the window's frames fall, in milliseconds. */
     private static double percentile(double part) {
-        int wanted = (int) Math.ceil(frames * part), seen = 0;
-        for (int i = 0; i < HISTOGRAM.length; i++) {
-            seen += HISTOGRAM[i];
-            if (seen >= wanted && wanted > 0) return i / 10.0;
-        }
-        return 0;
+        return FrameStats.percentile(HISTOGRAM, frames, part);
     }
 
     /** The garbage collectors' time in milliseconds and their collections so far. */

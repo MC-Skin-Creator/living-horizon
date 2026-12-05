@@ -66,36 +66,23 @@ public final class Benchmark {
                           int shown, int live, int models, int impostors, int polygons, int flyers, String queries,
                           String farDepth, boolean moved, boolean screen) {
         double seconds() {
-            long total = 0;
-            for (long frame : frames) total += frame;
-            return total / 1e9;
+            return FrameStats.seconds(frames);
         }
 
         double fps() {
-            return frames.length == 0 ? 0 : frames.length / seconds();
+            return FrameStats.fps(frames);
         }
 
         double averageMillis() {
-            return frames.length == 0 ? 0 : seconds() * 1000 / frames.length;
+            return FrameStats.averageMillis(frames);
         }
 
-        /** The frame time at this fraction of the sorted frames, in milliseconds. */
         double percentileMillis(double fraction) {
-            if (frames.length == 0) return 0;
-            long[] sorted = frames.clone();
-            Arrays.sort(sorted);
-            return sorted[Math.min(sorted.length - 1, (int) Math.floor(fraction * sorted.length))] / 1e6;
+            return FrameStats.percentileMillis(frames, fraction);
         }
 
-        /** The frame rate over the slowest one percent of the frames: how the stutters feel. */
         double lowFps() {
-            if (frames.length == 0) return 0;
-            long[] sorted = frames.clone();
-            Arrays.sort(sorted);
-            int count = Math.max(1, sorted.length / 100);
-            long total = 0;
-            for (int i = sorted.length - count; i < sorted.length; i++) total += sorted[i];
-            return count / (total / 1e9);
+            return FrameStats.lowFps(frames);
         }
     }
 
