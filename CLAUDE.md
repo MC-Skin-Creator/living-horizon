@@ -771,6 +771,12 @@ come back, add it here in the same pull request: this file is what the next sess
   that changes more than the bracket saved throws: widen the bracket's `save`. A step that
   starts drawing into a framebuffer with colour must save `GlState.COLOUR` and set blending
   and the colour mask itself.
+- **Another mod's flyer hanging in the sky far away, wings folded** (Alex's Mobs' crows and eagles,
+  Alex's Caves' vespers, Ice and Fire's dragons standing in mid-air; issues #101 to #103): their
+  models spread the wings by a `flyProgress` the mob's tick moves step by step, which a copy never
+  runs. `compat/AlexsFlyers` puts a copy loaded off the ground in flight, its progress full (per
+  mod, by package), and `ModdedMobs.flight(copy)` gives it a flight of its own, chosen per copy, not
+  per kind: one seen on the ground walks. The `modflyers` scenario checks it.
 - **Another mod's vehicle vanishing far away** (an aircraft, a car, a tank gone past the render
   distance): an entity that is not alive is a vehicle only when its class declares
   `getControllingPassenger` again (steered: shown from the start, like a boat) or `positionRider`

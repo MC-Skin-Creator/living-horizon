@@ -1274,7 +1274,7 @@ public final class MobMemory {
                 // A pet told to sit stays on its spot, as the real one does.
                 boolean roam = !still.contains(mob.type) && !sitting(living) && mob.vehicle == null;
                 // A phantom or a ghast flies its own way, on no ground: nothing to read for it.
-                boolean grounded = roam && MobFlight.of(mob.type) == null;
+                boolean grounded = roam && flight(mob) == null;
                 long grounding = System.nanoTime();
                 // Moved by the server's word: the blocks are read again around where it is now.
                 MobPaths.Choice choice = mob.choice;
@@ -1390,9 +1390,15 @@ public final class MobMemory {
         return mob.id.getMostSignificantBits() ^ mob.id.getLeastSignificantBits();
     }
 
+    /** How it flies: by its kind, or by its copy when another mod's mob was left in the air. Null for a walker. */
+    private static @Nullable MobFlight flight(Remembered mob) {
+        MobFlight flight = MobFlight.of(mob.type);
+        return flight != null || mob.puppet == null ? flight : ModdedMobs.flight(mob.puppet);
+    }
+
     private static MobMotion motion(Remembered mob) {
         if (mob.motion == null) {
-            mob.motion = new MobMotion(seed(mob), MobFlight.of(mob.type));
+            mob.motion = new MobMotion(seed(mob), flight(mob));
             // A new animation, never played: not settled until it has been.
             mob.settled = false;
             mob.owed = 0;
