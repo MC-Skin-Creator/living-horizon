@@ -27,7 +27,7 @@ abstract class EntityRenderDispatcherMixin {
                                                  CallbackInfoReturnable<Boolean> cir) {
     //?}
         if (FarPlayerTracker.get().mobs().hides(entity) || GhostRenderer.pictureInstead(entity, camX, camY, camZ)
-                || GhostRenderer.forcedPicture(entity)) {
+                || GhostRenderer.leftToMod(entity)) {
             cir.setReturnValue(false);
         }
     }
