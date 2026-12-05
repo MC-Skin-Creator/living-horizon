@@ -7,6 +7,8 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
@@ -39,6 +41,19 @@ final class DhDepth {
     private static @Nullable Method nearPlane, farPlane, nearOverride;
     /** From API 7.1, Distant Horizons may draw through Blaze3D, without a shader pack: its depth is reached through a wrapper. */
     private static @Nullable Method blazeDepthTexture, wrappedObject;
+
+    /**
+     * What {@link #read()} and {@link #readView()} call on every frame, as handles linked once:
+     * through {@code Method.invoke} and {@code Field.getFloat} each call checked access and boxed,
+     * about a fiftieth of the game's thread with Distant Horizons. Null where the method is missing.
+     */
+    private static MethodHandle depthTextureCall, nameCall, projectionGet, m22Get, m23Get, m32Get;
+    private static @Nullable MethodHandle valuesCall, depthRangeCall, depthDirectionCall, farDepthGet, renderParamsGet,
+            blazeCall, wrappedCall;
+    /** The last projection inverted, and its inverse: the same while the camera's projection does not change. */
+    private static final float[] INVERTED = new float[16];
+    private static final Matrix4f INVERSE = new Matrix4f();
+    private static boolean inverted, invertedRowByRow;
 
     private DhDepth() {
     }
@@ -83,7 +98,7 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
-            Object result = depthTexture.invoke(proxy);
+            Object result = (Object) depthTextureCall.invokeExact(proxy);
             int texture = DhLink.success(result) && DhLink.payload(result) instanceof Integer id ? id : blazeTexture(proxy);
             if (texture <= 0) return none("Distant Horizons has no depth texture");
             return frame(proxy, texture, null);
@@ -101,12 +116,12 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
-            if (blazeDepthTexture == null || wrappedObject == null) return none("Distant Horizons is too old to draw with Vulkan");
-            Object result = blazeDepthTexture.invoke(proxy);
+            if (blazeCall == null || wrappedCall == null) return none("Distant Horizons is too old to draw with Vulkan");
+            Object result = (Object) blazeCall.invokeExact(proxy);
             if (!DhLink.success(result)) return none("Distant Horizons has no depth texture");
             Object wrapper = DhLink.payload(result);
             // The texture, its view and its sampler.
-            if (wrapper == null || !(wrappedObject.invoke(wrapper) instanceof Object[] objects) || objects.length < 2
+            if (wrapper == null || !((Object) wrappedCall.invokeExact(wrapper) instanceof Object[] objects) || objects.length < 2
                     || objects[1] == null) {
                 return none("Distant Horizons has no depth texture");
             }
@@ -124,16 +139,16 @@ final class DhDepth {
     }
 
     /** The projection Distant Horizons' depth is made with, around its texture or view. */
-    private static @Nullable DhFrame frame(Object proxy, int texture, @Nullable Object view) throws ReflectiveOperationException {
+    private static @Nullable DhFrame frame(Object proxy, int texture, @Nullable Object view) throws Throwable {
         float a, b;
         Matrix4f inverse = null;
-        if (renderParams != null) {
-            Object params = renderParams.get(null);
-            Object matrix = params == null ? null : projection.get(params);
+        if (renderParamsGet != null) {
+            Object params = (Object) renderParamsGet.invokeExact();
+            Object matrix = params == null ? null : (Object) projectionGet.invokeExact(params);
             if (matrix == null) return none("Distant Horizons has not drawn yet");
-            float c = m23.getFloat(matrix);
+            float c = (float) m23Get.invokeExact(matrix);
             // The matrix is stored one way or the other: see DepthMath.rowByRow.
-            float[] read = DepthMath.fromMatrix(m22.getFloat(matrix), c, m32.getFloat(matrix));
+            float[] read = DepthMath.fromMatrix((float) m22Get.invokeExact(matrix), c, (float) m32Get.invokeExact(matrix));
             a = read[0];
             b = read[1];
             inverse = invert(matrix, DepthMath.rowByRow(c));
@@ -144,8 +159,8 @@ final class DhDepth {
             a = read[0];
             b = read[1];
         }
-        boolean signed = depthRange == null
-                || "NEG_ONE_TO_POS_ONE".equals(String.valueOf(name.invoke(depthRange.invoke(proxy))));
+        boolean signed = depthRangeCall == null
+                || "NEG_ONE_TO_POS_ONE".equals((Object) nameCall.invokeExact((Object) depthRangeCall.invokeExact(proxy)));
         float[] iris = IrisLink.dhPlanes();
         if (iris != null) {
             inverse = null;
@@ -155,8 +170,8 @@ final class DhDepth {
             /*// From 26.2 Iris draws Distant Horizons' terrain with Iris's planes but in Distant
             // Horizons' own depth layout - reversed and 0..1 as the game's, empty at 0 - which it
             // reports: Iris's planes, in the layout Distant Horizons gives (signed set above).
-            boolean reversed = depthDirection != null && farDepth != null
-                    && farDepth.getFloat(depthDirection.invoke(proxy)) < 0.5f;
+            boolean reversed = depthDirectionCall != null && farDepthGet != null
+                    && (float) farDepthGet.invokeExact((Object) depthDirectionCall.invokeExact(proxy)) < 0.5f;
             float[] read = DepthMath.terms(iris[0], iris[1], reversed, !signed);
             *///?} else {
             signed = true;
@@ -166,7 +181,8 @@ final class DhDepth {
             b = read[1];
         }
         if (Math.abs(b) < 1.0e-6f) return none("Distant Horizons has no projection yet");
-        float nothing = depthDirection == null || farDepth == null ? 1.0f : farDepth.getFloat(depthDirection.invoke(proxy));
+        float nothing = depthDirectionCall == null || farDepthGet == null ? 1.0f
+                : (float) farDepthGet.invokeExact((Object) depthDirectionCall.invokeExact(proxy));
         return new DhFrame(texture, view, a, b, signed, nothing, inverse);
     }
 
@@ -180,13 +196,18 @@ final class DhDepth {
      * it could not be read whole.
      */
     private static @Nullable Matrix4f invert(Object matrix, boolean rowByRow) {
-        if (valuesAsArray == null) return null;
+        if (valuesCall == null) return null;
         try {
-            Matrix4f inverse = new Matrix4f();
-            return valuesAsArray.invoke(matrix) instanceof float[] values && DepthMath.invert(values, rowByRow, inverse)
-                    ? inverse : null;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            valuesAsArray = null;
+            if (!((Object) valuesCall.invokeExact(matrix) instanceof float[] values) || values.length != 16) return null;
+            // Standing still, the projection is the same frame after frame: its inverse is kept.
+            if (inverted && invertedRowByRow == rowByRow && java.util.Arrays.equals(values, INVERTED)) return new Matrix4f(INVERSE);
+            inverted = DepthMath.invert(values, rowByRow, INVERSE);
+            if (!inverted) return null;
+            System.arraycopy(values, 0, INVERTED, 0, 16);
+            invertedRowByRow = rowByRow;
+            return new Matrix4f(INVERSE);
+        } catch (Throwable e) {
+            valuesCall = null;
             DhLink.fallback("its projection could not be read whole: its depth may move with view bobbing");
             LivingHorizonClient.LOGGER.warn("Distant Horizons' projection could not be read whole: its depth may move with view bobbing", e);
             return null;
@@ -212,21 +233,28 @@ final class DhDepth {
      * it does without a shader pack from 26.1; 0 when there is none, or not on OpenGL.
      */
     private static int blazeTexture(Object proxy) throws Throwable {
-        if (blazeDepthTexture == null || wrappedObject == null) return 0;
-        Object result = blazeDepthTexture.invoke(proxy);
+        if (blazeCall == null || wrappedCall == null) return 0;
+        Object result = (Object) blazeCall.invokeExact(proxy);
         if (!DhLink.success(result)) return 0;
         Object wrapper = DhLink.payload(result);
         // The texture, its view and its sampler; the texture is the game's own GpuTexture.
-        if (wrapper == null || !(wrappedObject.invoke(wrapper) instanceof Object[] objects) || objects.length == 0
+        if (wrapper == null || !((Object) wrappedCall.invokeExact(wrapper) instanceof Object[] objects) || objects.length == 0
                 || objects[0] == null) {
             return 0;
         }
-        try {
-            return (int) objects[0].getClass().getMethod("glId").invoke(objects[0]);
-        } catch (NoSuchMethodException e) {
-            return 0; // not an OpenGL texture: Vulkan
+        Class<?> type = objects[0].getClass();
+        if (type != glIdOwner) {
+            // Looked up once per class of texture, not on every frame.
+            glIdOwner = type;
+            Method method = Links.optionalMethod(type, "glId");
+            glId = method == null ? null : call(method);
         }
+        return glId == null ? 0 : (int) (Object) glId.invokeExact(objects[0]); // none: not an OpenGL texture, Vulkan
     }
+
+    /** The class of the texture Distant Horizons draws into through Blaze3D, and its {@code glId}; null with Vulkan. */
+    private static @Nullable Class<?> glIdOwner;
+    private static @Nullable MethodHandle glId;
 
     /**
      * Whether Distant Horizons draws its terrain with OpenGL itself rather than through the
@@ -238,7 +266,7 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return false;
-            Object result = depthTexture.invoke(proxy);
+            Object result = (Object) depthTextureCall.invokeExact(proxy);
             return DhLink.success(result) && DhLink.payload(result) instanceof Integer id && id > 0;
         } catch (Throwable e) {
             return false;
@@ -300,5 +328,32 @@ final class DhDepth {
             blazeDepthTexture = null; // before API 7.1: OpenGL only
             DhLink.fallback("OpenGL depth only (before API 7.1)");
         }
+        handles();
+    }
+
+    /** The handles of what {@link #link()} found, called on every frame. */
+    private static void handles() throws IllegalAccessException {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        MethodType reading = MethodType.methodType(float.class, Object.class);
+        depthTextureCall = call(depthTexture);
+        nameCall = call(name);
+        projectionGet = lookup.unreflectGetter(projection).asType(MethodType.methodType(Object.class, Object.class));
+        m22Get = lookup.unreflectGetter(m22).asType(reading);
+        m23Get = lookup.unreflectGetter(m23).asType(reading);
+        m32Get = lookup.unreflectGetter(m32).asType(reading);
+        valuesCall = valuesAsArray == null ? null : call(valuesAsArray);
+        depthRangeCall = depthRange == null ? null : call(depthRange);
+        depthDirectionCall = depthDirection == null ? null : call(depthDirection);
+        farDepthGet = farDepth == null ? null : lookup.unreflectGetter(farDepth).asType(reading);
+        // Not API, made accessible: unreflected from here.
+        renderParamsGet = renderParams == null ? null
+                : MethodHandles.lookup().unreflectGetter(renderParams).asType(MethodType.methodType(Object.class));
+        blazeCall = blazeDepthTexture == null ? null : call(blazeDepthTexture);
+        wrappedCall = blazeDepthTexture == null || wrappedObject == null ? null : call(wrappedObject);
+    }
+
+    /** A method of no arguments as a handle taking its receiver and giving an {@code Object}. */
+    private static MethodHandle call(Method method) throws IllegalAccessException {
+        return MethodHandles.publicLookup().unreflect(method).asType(MethodType.methodType(Object.class, Object.class));
     }
 }
