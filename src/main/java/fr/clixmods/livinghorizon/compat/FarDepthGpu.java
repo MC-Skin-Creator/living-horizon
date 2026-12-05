@@ -422,7 +422,11 @@ public final class FarDepthGpu {
             pass.setUniform("DhDepth", preparedDepth, nearest());
             pass.setUniform("LhChunks", gameChunksView, nearest());
             pass.setUniform("LhFarDepth", preparedUniforms);
+            // Only round the figures: elsewhere the world's pass keeps the game's own depth.
+            int[] region = FarDepth.gpuRegion();
+            if (region != null) pass.enableScissor(region[0], region[1], region[2], region[3]);
             pass.draw(3, 1, 0, 0);
+            if (region != null) pass.disableScissor();
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
             FarDepth.gpuResult(true, "", main.width, main.height);
         } catch (Throwable e) {
@@ -455,6 +459,8 @@ public final class FarDepthGpu {
                 pass.setUniform("DhDepth", preparedDepth, nearest());
                 pass.setUniform("LhChunks", gameChunksView, nearest());
                 pass.setUniform("LhFarDepth", splitUniforms);
+                // Held to the figures, as the copy before it and the restore after.
+                scissor(pass);
                 pass.draw(3, 1, 0, 0);
             }
         });
@@ -515,7 +521,7 @@ public final class FarDepthGpu {
                 CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
                 blitDepth(encoder, blit, depthView, current, "Living Horizon: depth after the entities");
                 if (!viewKept && FarConfig.get().debugDepthView != 0) {
-                    blitDepth(encoder, blit, depthView, viewTexture(depth), "Living Horizon: depth for the depth view");
+                    blitDepth(encoder, blit, depthView, viewTexture(depth), "Living Horizon: depth for the depth view", false);
                     viewKept = true;
                 }
                 try (RenderPass back = depthPass(encoder, "Living Horizon: depth given back", depthView)) {
@@ -525,6 +531,8 @@ public final class FarDepthGpu {
                     back.setUniform("Current", current, nearest());
                     back.setUniform("DhDepth", preparedDepth, nearest());
                     back.setUniform("LhFarDepth", splitUniforms);
+                    // Outside the figures' rectangle nothing was merged, nor copied.
+                    scissor(back);
                     back.draw(3, 1, 0, 0);
                 }
             });
@@ -597,6 +605,7 @@ public final class FarDepthGpu {
                 pass.setUniform("DhDepth", preparedDepth != null ? preparedDepth : copy, nearest());
                 pass.setUniform("LhChunks", gameChunksView, nearest());
                 pass.setUniform("LhFadeMask", uniforms);
+                scissor(pass);
                 pass.draw(3, 1, 0, 0);
             }
             fading = true;
@@ -740,7 +749,7 @@ public final class FarDepthGpu {
             CompiledRenderPipeline blit = compiled(BLIT, true);
             if (depth == null || depthView == null || blit == null) return;
             blitDepth(RenderSystem.getDevice().createCommandEncoder(), blit, depthView, viewTexture(depth),
-                    "Living Horizon: depth for the depth view");
+                    "Living Horizon: depth for the depth view", false);
         } catch (Throwable e) {
             fail(e);
         }
@@ -793,15 +802,33 @@ public final class FarDepthGpu {
         }
     }
 
-    /^* One depth texture drawn into another, as the game does it. ^/
+    /^* One depth texture drawn into another, as the game does it, held to the figures' rectangle. ^/
     private static void blitDepth(CommandEncoder encoder, CompiledRenderPipeline blit, GpuTextureView from,
                                   GpuTextureView to, String label) {
+        blitDepth(encoder, blit, from, to, label, true);
+    }
+
+    /^* As above; {@code held} false for the depth view's copy, which shows the whole picture. ^/
+    private static void blitDepth(CommandEncoder encoder, CompiledRenderPipeline blit, GpuTextureView from,
+                                  GpuTextureView to, String label, boolean held) {
         try (RenderPass pass = depthPass(encoder, label, to)) {
             RenderSystem.bindDefaultUniforms(pass);
             pass.setPipeline(blit);
             pass.setUniform("InSampler", from, nearest());
+            if (held) scissor(pass);
             pass.draw(3, 1, 0, 0);
         }
+    }
+
+    /^*
+     * Holds a pass of the fade to the part of the picture this frame works on
+     * ({@link FarDepth#gpuRegion()}): outside it nothing was merged, so the mask has nothing to
+     * empty there and the depth needs no copy. Full-screen passes, four for each of Distant
+     * Horizons' two fades, were most of what the mod cost with it.
+     ^/
+    private static void scissor(RenderPass pass) {
+        int[] region = FarDepth.gpuRegion();
+        if (region != null) pass.enableScissor(region[0], region[1], region[2], region[3]);
     }
 
     /^* A depth texture like the game's, to keep its depth in while the fade runs. ^/
