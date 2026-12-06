@@ -792,7 +792,14 @@ public final class GhostRenderer {
             mob.drawn();
             // Held by easter egg 15, its head turned apart from its body: a model, which shows it.
             // A copy resting untouched has legs that were not caught up: shown at rest, which it is.
-            if (!Herd.holds(puppet) && impostor(minecraft, eye, puppet, partialTick, config, !mob.resting())) continue;
+            if (!Herd.holds(puppet)) {
+                if (reuse(minecraft, mob, puppet, config)) continue;
+                pictured = null;
+                if (impostor(minecraft, eye, puppet, partialTick, config, !mob.resting())) {
+                    mob.drawing = pictured;
+                    continue;
+                }
+            }
             // A model plays its idle movements and its legs from its clocks: made up first, if it rested untouched.
             memory.catchUp(mob);
             EntityRenderState body = extract(dispatcher, puppet, partialTick);
@@ -1301,6 +1308,82 @@ public final class GhostRenderer {
         @Nullable ImpostorKey asked;
         ImpostorAtlas.@Nullable Sheet sheet;
         long sheetEpoch, sheetFrame;
+        /**
+         * A still mob's picture as drawn, drawn again as it is for a few frames ({@link #reuse}):
+         * the copy it stands for, where it stood and faced, the camera then, the sheet, light and
+         * outline drawn, where the picture stood, and the frame and atlas epoch it was worked out in.
+         */
+        boolean reusable;
+        @Nullable Entity entity;
+        double atX, atY, atZ, fromX, fromY, fromZ, px, py, pz, size;
+        float bodyRot, yaw;
+        boolean facing;
+        ImpostorAtlas.@Nullable Sheet drawnSheet;
+        int light, outline;
+        long since, epoch;
+    }
+
+    /** The figure {@link #picture} drew last: handed to the copy it stands for. */
+    private static @Nullable Shown pictured;
+    /** Frames a still mob's picture is drawn again as it was before it is worked out anew. */
+    private static final int REUSE_FRAMES = 8;
+    /** How far the camera may move, against the distance to the picture, before its view is chosen again. */
+    private static final double REUSE_MOVE = 0.01;
+
+    /**
+     * A still mob's picture drawn again as it was last frame, without asking which picture,
+     * which view, which light: only placed for the camera, and its thresholds tested. For a few
+     * frames at most, and only while the mob, the atlas and, roughly, the camera have not moved: a
+     * picture baked from heights is chosen by the camera's height too, which moves it as much.
+     * Working out a thousand pictures every frame was most of the extraction with a crowd.
+     */
+    private static boolean reuse(Minecraft minecraft, MobMemory.Remembered mob, Entity puppet, FarConfig config) {
+        if (!(mob.drawing instanceof Shown s) || !s.reusable || s.entity != puppet || s.frame != frame - 1
+                || frame - s.since >= REUSE_FRAMES || s.drawnSheet == null || !ImpostorAtlas.usable()
+                || !(mob.creature(puppet) ? config.impostors : config.impostorEntities)) {
+            return false;
+        }
+        refreshEpoch();
+        if (s.epoch != atlasEpoch) return false;
+        if (puppet.getX() != s.atX || puppet.getY() != s.atY || puppet.getZ() != s.atZ
+                || puppet.xOld != s.atX || puppet.yOld != s.atY || puppet.zOld != s.atZ) {
+            return false;
+        }
+        LivingEntity living = (LivingEntity) puppet;
+        if (living.yBodyRot != s.bodyRot || living.yBodyRotO != s.bodyRot) return false;
+        double ax = s.px - eyeX, ay = s.py - eyeY, az = s.pz - eyeZ;
+        double distance = Math.sqrt(ax * ax + ay * ay + az * az);
+        double mx = eyeX - s.fromX, my = eyeY - s.fromY, mz = eyeZ - s.fromZ;
+        if (mx * mx + my * my + mz * mz > distance * distance * REUSE_MOVE * REUSE_MOVE) return false;
+        double apparent = distance < 1e-3 ? Double.MAX_VALUE : s.size / distance * pixelsPerRadian;
+        if (!config.debugAllPictured
+                && !ImpostorThreshold.pictured(distance, apparent, true, simplifyDistance(config), simplifySize(config))) {
+            return false;
+        }
+        double boost = Apparent.boost(Apparent.extent(s.size), distance, pixelsPerRadian, config.minApparentPixels);
+        if (distance > drawnRange) FarDepth.needed();
+        farthest = Math.max(farthest, distance);
+        drawn++;
+        ImpostorAtlas.Sheet sheet = s.drawnSheet;
+        double pull = Apparent.pull(distance, DepthFar.of(minecraft));
+        if (s.facing) pull *= Math.max(0.1, 1 - sheet.worldSize() * boost * 0.5 / distance);
+        s.frame = frame;
+        if (s.outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
+        ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, s.view, s.light,
+                s.outline, s.facing, s.yaw);
+        double extent = sheet.worldSize() * boost;
+        double centre = s.facing ? ay : ay + extent * 0.5;
+        if (distance > drawnRange) FarDepth.figure(ax, centre, az, extent * 0.75);
+        else FarDepth.around(ax, centre, az, extent * 0.75);
+        return true;
+    }
+
+    /** Reads {@link ImpostorAtlas#epoch()} once a frame. */
+    private static void refreshEpoch() {
+        if (atlasFrame != frame) {
+            atlasEpoch = ImpostorAtlas.epoch();
+            atlasFrame = frame;
+        }
     }
 
     /** {@link ImpostorAtlas#epoch()}, read at the first picture of each frame. */
@@ -1314,10 +1397,7 @@ public final class GhostRenderer {
      * pictures a frame were a noticeable part of the extraction.
      */
     private static ImpostorAtlas.@Nullable Sheet sheetOf(@Nullable Shown last, ImpostorKey key) {
-        if (atlasFrame != frame) {
-            atlasEpoch = ImpostorAtlas.epoch();
-            atlasFrame = frame;
-        }
+        refreshEpoch();
         if (last != null && last.sheet != null && last.sheetEpoch == atlasEpoch && frame - last.sheetFrame < SHEET_ASKED_EVERY
                 && key.equals(last.asked)) {
             return last.sheet;
@@ -1551,6 +1631,7 @@ public final class GhostRenderer {
         }
         // As large as its model would be drawn: a figure turning into its picture keeps its size.
         double boost = Apparent.boost(Apparent.extent(size), distance, pixelsPerRadian, config.minApparentPixels);
+        ImpostorAtlas.Sheet resting = sheet;
         // However large on screen (a giant close by, a Min. Size raised): past the thresholds the
         // player set it stays a picture, its pixels sharp, never its model.
         // Past Animated Picture Distance it stands, walking or not, and its walk is never asked for.
@@ -1592,6 +1673,31 @@ public final class GhostRenderer {
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
                 outline, facing, yaw);
+        // A mob standing still, on its own, shown at rest: drawn again as it is for the next frames.
+        last.reusable = !ridden && seat == null && sheet == resting && shown instanceof LivingEntity living
+                && at.xOld == at.getX() && at.yOld == at.getY() && at.zOld == at.getZ() && living.yBodyRotO == living.yBodyRot;
+        if (last.reusable) {
+            last.entity = shown;
+            last.atX = at.getX();
+            last.atY = at.getY();
+            last.atZ = at.getZ();
+            last.bodyRot = ((LivingEntity) shown).yBodyRot;
+            last.fromX = eye.x;
+            last.fromY = eye.y;
+            last.fromZ = eye.z;
+            last.px = x;
+            last.py = y;
+            last.pz = z;
+            last.size = size;
+            last.yaw = yaw;
+            last.facing = facing;
+            last.drawnSheet = sheet;
+            last.light = light;
+            last.outline = outline;
+            last.since = frame;
+            last.epoch = atlasEpoch;
+        }
+        pictured = last;
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;

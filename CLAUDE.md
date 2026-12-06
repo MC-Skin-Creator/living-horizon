@@ -544,6 +544,11 @@ come back, add it here in the same pull request: this file is what the next sess
   (`GhostRenderer.stillOutside`, `drift`). A move of the camera that `drift` does not count
   leaves it out too long. The `turnaround` scenario checks it; *Skip Outside the View* off turns
   it off.
+- **A distant picture a few frames behind** (a still mob's picture changing late after it was
+  sheared, lit or given a new sheet): a still copy's picture is drawn again as it was for up to 8
+  frames (`GhostRenderer.reuse`), while the mob has not moved or turned, the atlas has not changed
+  (`ImpostorAtlas.epoch`) and the camera has moved less than a hundredth of the distance. Anything
+  else a picture depends on must invalidate it there, or wait those frames.
 - **Distant mobs jumping or sprinting as the player comes back** (the copy runs or teleports to
   the real mob once it is sent again): the server stops sending a mob at its tracking range
   (160 blocks for animals, scaled by *Entity Distance*) but keeps moving it out to the
