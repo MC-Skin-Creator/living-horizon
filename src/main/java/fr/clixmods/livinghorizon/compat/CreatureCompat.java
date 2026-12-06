@@ -37,6 +37,13 @@ public interface CreatureCompat {
     default void prepareCopy(String type, Entity copy) {
     }
 
+    /**
+     * One tick of a copy's animation, which its mod would play from the tick a copy never runs:
+     * {@code moving} as it walks. Every tick its animation moves it, and once as it comes to rest.
+     */
+    default void animate(Entity copy, boolean moving) {
+    }
+
     // --- Drawing ----------------------------------------------------------------------------
 
     /** Whether the game alone may draw this entity, never the mod far away: its mod places it itself. */

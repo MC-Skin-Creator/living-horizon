@@ -28,7 +28,8 @@ public final class CreatureCompats {
             new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new),
             new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new),
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
-            new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new)
+            new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new),
+            new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new)
     );
 
     private CreatureCompats() {
@@ -55,6 +56,11 @@ public final class CreatureCompats {
     /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
     public static void prepareCopy(String type, Entity copy) {
         for (CreatureCompat compat : registry().of(Hook.PREPARE_COPY, copy.getClass())) compat.prepareCopy(type, copy);
+    }
+
+    /** One tick of a copy's animation, for a mod that picks it in the tick a copy never runs: Useless Reptile's dragons. */
+    public static void animate(Entity copy, boolean moving) {
+        for (CreatureCompat compat : registry().of(Hook.ANIMATE, copy.getClass())) compat.animate(copy, moving);
     }
 
     /** Whether another mod draws this entity itself, never the mod far away: Valkyrien Skies' ships carry it. */

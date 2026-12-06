@@ -23,6 +23,7 @@ final class CreatureRegistry {
     enum Hook {
         FLIGHT(false, "flight", String.class),
         PREPARE_COPY(true, "prepareCopy", String.class, Entity.class),
+        ANIMATE(true, "animate", Entity.class, boolean.class),
         LEFT_TO_GAME(true, "leftToGame", Entity.class),
         PICTURED_FROM_HEIGHTS(true, "picturedFromHeights", Entity.class),
         DRAWN(true, "drawn", Entity.class),

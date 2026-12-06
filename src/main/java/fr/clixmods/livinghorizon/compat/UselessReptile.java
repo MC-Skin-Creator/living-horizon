@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -21,11 +20,12 @@ import java.util.Collection;
  * </ul>
  * Reached by reflection, so that the mod loads without it; any failure turns this off.
  */
-public final class UselessReptile {
-    private static @Nullable Class<?> dragon;
-    private static @Nullable Method controller, setMoving, play, playing;
-    private static @Nullable Object main, blink;
-    private static boolean looked, broken;
+final class UselessReptile implements CreatureCompat {
+    private @Nullable Class<?> dragon;
+    private @Nullable Method controller, setMoving, play, playing;
+    private @Nullable Object main, blink;
+    private volatile boolean looked;
+    private boolean broken;
     /** Each kind of dragon's own {@code tickAnimations}, looked up once. */
     private static final ClassValue<Method> TICK = new ClassValue<>() {
         @Override
@@ -38,11 +38,16 @@ public final class UselessReptile {
         }
     };
 
-    private UselessReptile() {
+    @Override
+    public boolean covers(Class<?> type) {
+        if (!looked) find();
+        Class<?> found = dragon;
+        return found != null && found.isAssignableFrom(type);
     }
 
     /** One tick of a copy's animation; {@code moving} as it walks. Does nothing to any other mob. */
-    public static void animate(Entity copy, boolean moving) {
+    @Override
+    public void animate(Entity copy, boolean moving) {
         if (!looked) find();
         Class<?> type = dragon;
         if (broken || type == null || !type.isInstance(copy)) return;
@@ -62,9 +67,8 @@ public final class UselessReptile {
         }
     }
 
-    private static void find() {
-        looked = true;
-        if (!Platform.isModLoaded("uselessreptile")) return;
+    private synchronized void find() {
+        if (looked) return;
         try {
             // Biscuit Roll's dragons only; before 1.21.11 they are GeckoLib's, which needs nothing.
             Class<?> animated = Class.forName("nordmods.biscuit_roll.common.animation.BRAnimatedObject");
@@ -88,6 +92,8 @@ public final class UselessReptile {
             // An older Useless Reptile, drawn with GeckoLib.
         } catch (RuntimeException | LinkageError error) {
             LivingHorizonClient.LOGGER.warn("Useless Reptile found, but not the version this mod knows", error);
+        } finally {
+            looked = true;
         }
     }
 
