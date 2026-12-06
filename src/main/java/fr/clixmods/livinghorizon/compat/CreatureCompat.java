@@ -39,6 +39,11 @@ public interface CreatureCompat {
 
     // --- Drawing ----------------------------------------------------------------------------
 
+    /** Whether the game alone may draw this entity, never the mod far away: its mod places it itself. */
+    default boolean leftToGame(Entity entity) {
+        return false;
+    }
+
     /** Whether its impostor is pictured from several heights, as a flyer seen from below often is. */
     default boolean picturedFromHeights(Entity entity) {
         return false;
