@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.track.MobFlight;
+import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -129,5 +130,13 @@ public interface CreatureCompat {
 
     /** The client leaves its server: what was handed to the mod for it is forgotten. */
     default void leftServer() {
+    }
+
+    /** At the head of the tick of a player who logged off, which the level never ticks: as the level would. */
+    default void beforePuppetTick(RestingPuppet puppet) {
+    }
+
+    /** At every end of that tick. */
+    default void afterPuppetTick(RestingPuppet puppet) {
     }
 }
