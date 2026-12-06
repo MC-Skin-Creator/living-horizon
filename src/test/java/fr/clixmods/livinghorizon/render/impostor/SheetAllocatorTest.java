@@ -189,4 +189,21 @@ class SheetAllocatorTest {
         assertEquals(0, allocator.pages());
         assertEquals(0, allocator.size());
     }
+
+    @Test
+    void changesCountWhatTheSheetsAnswer() {
+        long before = allocator.changes();
+        Key cow = new Key(COW, 0);
+        place(cow);
+        long placed = allocator.changes();
+        assertTrue(placed > before);
+        // Drawn again: nothing changes for what a figure is given.
+        assertNotNull(allocator.get(cow));
+        assertEquals(placed, allocator.changes());
+        allocator.removeIf(cow::equals);
+        assertTrue(allocator.changes() > placed);
+        long removed = allocator.changes();
+        allocator.clear();
+        assertTrue(allocator.changes() > removed);
+    }
 }

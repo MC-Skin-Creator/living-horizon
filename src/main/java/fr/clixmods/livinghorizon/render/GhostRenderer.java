@@ -1216,6 +1216,39 @@ public final class GhostRenderer {
         int view;
         long frame;
         boolean ridden;
+        /** The key last asked for, the sheet it was given, the atlas's epoch then and the frame: see {@link #sheetOf}. */
+        @Nullable ImpostorKey asked;
+        ImpostorAtlas.@Nullable Sheet sheet;
+        long sheetEpoch, sheetFrame;
+    }
+
+    /** {@link ImpostorAtlas#epoch()}, read at the first picture of each frame. */
+    private static long atlasEpoch, atlasFrame = -1;
+    /** Frames a figure keeps the sheet it was given before asking again, which counts as a use. */
+    private static final int SHEET_ASKED_EVERY = 16;
+
+    /**
+     * The sheet of {@code key}, as {@link ImpostorAtlas#sheet}: the one this figure was given a few
+     * frames ago while nothing in the atlas changed since. Four lookups for each of a thousand
+     * pictures a frame were a noticeable part of the extraction.
+     */
+    private static ImpostorAtlas.@Nullable Sheet sheetOf(@Nullable Shown last, ImpostorKey key) {
+        if (atlasFrame != frame) {
+            atlasEpoch = ImpostorAtlas.epoch();
+            atlasFrame = frame;
+        }
+        if (last != null && last.sheet != null && last.sheetEpoch == atlasEpoch && frame - last.sheetFrame < SHEET_ASKED_EVERY
+                && key.equals(last.asked)) {
+            return last.sheet;
+        }
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        if (last != null) {
+            last.asked = key;
+            last.sheet = sheet;
+            last.sheetEpoch = atlasEpoch;
+            last.sheetFrame = frame;
+        }
+        return sheet;
     }
 
     private static final Map<Entity, Shown> SHOWN = new IdentityHashMap<>();
@@ -1424,7 +1457,7 @@ public final class GhostRenderer {
         }
         // A rider is pictured with its mount, at the mount's place.
         boolean ridden = at != shown;
-        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        ImpostorAtlas.Sheet sheet = sheetOf(last, key);
         if (sheet == null) {
             if (seat == null) ImpostorAtlas.request(key, at);
             else ImpostorAtlas.request(key, at, new ImpostorAtlas.Rider(shown, seat, turned));

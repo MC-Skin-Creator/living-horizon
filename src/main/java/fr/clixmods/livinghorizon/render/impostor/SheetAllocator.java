@@ -201,6 +201,7 @@ final class SheetAllocator<K, T> {
         if (page == null) return null;
         ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.rows, worldSize, feet, grid, page.tall);
         // Baked again into a row of its own: the row it had is given back.
+        changes++;
         ImpostorAtlas.Sheet old = sheets.put(key, sheet);
         if (old != null && old.index() != index) free(old.index());
         touch(key);
@@ -284,7 +285,15 @@ final class SheetAllocator<K, T> {
         pages.clear();
         sheets.clear();
         used.clear();
+        changes++;
     }
+
+    /** Bumped whenever a sheet is added or let go: what {@link #get} answers may have changed. */
+    long changes() {
+        return changes;
+    }
+
+    private long changes;
 
     private @Nullable Page page(int number) {
         return number >= 0 && number < pages.size() ? pages.get(number) : null;
@@ -296,6 +305,7 @@ final class SheetAllocator<K, T> {
     }
 
     private void drop(K key) {
+        changes++;
         used.remove(key);
         dropped.accept(key);
     }

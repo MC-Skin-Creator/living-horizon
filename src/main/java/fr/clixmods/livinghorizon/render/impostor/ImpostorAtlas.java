@@ -775,6 +775,24 @@ public final class ImpostorAtlas {
         return (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) && !failed;
     }
 
+    /**
+     * Changes whenever {@link #sheet} may answer otherwise than before for some key: a sheet baked or
+     * let go, an alias, a setting that changes which sheet a figure shows. Asked once a frame, it
+     * also takes in a setting changed since; a figure may keep the sheet it was given meanwhile.
+     */
+    public static long epoch() {
+        settle();
+        int stamp = (octahedral ? 1 : 0) | (octahedralShader ? 2 : 0) | (octahedralNormals ? 4 : 0) | (relief ? 8 : 0) | grid << 4;
+        if (stamp != epochStamp) {
+            epochStamp = stamp;
+            aliasChanges++;
+        }
+        return ALLOCATOR.changes() + aliasChanges;
+    }
+
+    private static long aliasChanges;
+    private static int epochStamp = -1;
+
     /** The pictures of a figure, if baked. Counts as a use, so the sheets in use are kept. */
     public static @Nullable Sheet sheet(ImpostorKey key) {
         settle();
@@ -1031,7 +1049,7 @@ public final class ImpostorAtlas {
         ORIGINS.remove(key);
         WALKERS.remove(key);
         BAKED_FROM.remove(key);
-        ALIASES.values().removeIf(key::equals);
+        if (ALIASES.values().removeIf(key::equals)) aliasChanges++;
         LOOKS.values().removeIf(key::equals);
     }
 
@@ -1123,6 +1141,7 @@ public final class ImpostorAtlas {
         BANDS.clear();
         ORIGINS.clear();
         ALIASES.clear();
+        aliasChanges++;
         LOOKS.clear();
         QUEUE.clear();
         WALK_QUEUE.clear();
@@ -1155,7 +1174,7 @@ public final class ImpostorAtlas {
         generation++;
         ALLOCATOR.removeIf(classic);
         ORIGINS.keySet().removeIf(classic);
-        ALIASES.entrySet().removeIf(alias -> classic.test(alias.getKey()) || classic.test(alias.getValue()));
+        if (ALIASES.entrySet().removeIf(alias -> classic.test(alias.getKey()) || classic.test(alias.getValue()))) aliasChanges++;
         LOOKS.values().removeIf(classic);
         // The rows of what is being baked go back: its results are of the old generation, thrown
         // away when they come (and the figure drawn over several frames given up).
@@ -1869,12 +1888,13 @@ public final class ImpostorAtlas {
         ImpostorKey same = LOOKS.get(look);
         if (same != null && !same.equals(key) && ALLOCATOR.contains(same)) {
             ALIASES.put(key, same);
+            aliasChanges++;
             ALLOCATOR.touch(same);
             ALLOCATOR.free(index);
             return true;
         }
         // Baked again (a walk's resting picture, from the mob the walk is baked from): its own pixels now.
-        ALIASES.remove(key);
+        if (ALIASES.remove(key) != null) aliasChanges++;
         LOOKS.values().removeIf(key::equals);
         LOOKS.put(look, key);
         int row = index % SheetAllocator.ROWS;
