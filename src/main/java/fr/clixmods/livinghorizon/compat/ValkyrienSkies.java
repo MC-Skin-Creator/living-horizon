@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -19,15 +18,13 @@ import java.lang.invoke.MethodType;
  * away either, so those entities are left to the game. Reached by reflection; any failure turns
  * this off.
  */
-public final class ValkyrienSkies {
-    private static @Nullable MethodHandle inShipyard;
-    private static boolean looked;
-
-    private ValkyrienSkies() {
-    }
+final class ValkyrienSkies implements CreatureCompat {
+    private volatile @Nullable MethodHandle inShipyard;
+    private volatile boolean looked;
 
     /** Whether Valkyrien Skies carries this entity on a ship, itself or what it rides. */
-    public static boolean onShip(Entity entity) {
+    @Override
+    public boolean leftToGame(Entity entity) {
         if (!looked) find();
         if (inShipyard == null) return false;
         if (inShipyard(entity)) return true;
@@ -35,7 +32,7 @@ public final class ValkyrienSkies {
         return vehicle != null && inShipyard(vehicle);
     }
 
-    private static boolean inShipyard(Entity entity) {
+    private boolean inShipyard(Entity entity) {
         MethodHandle handle = inShipyard;
         Level level = entity.level();
         if (handle == null || level == null) return false;
@@ -48,15 +45,16 @@ public final class ValkyrienSkies {
         }
     }
 
-    private static void find() {
-        looked = true;
-        if (!Platform.isModLoaded("valkyrienskies")) return;
+    private synchronized void find() {
+        if (looked) return;
         try {
             Class<?> utils = Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt");
             inShipyard = MethodHandles.publicLookup().findStatic(utils, "isBlockInShipyard",
                     MethodType.methodType(boolean.class, Level.class, double.class, double.class, double.class));
         } catch (ReflectiveOperationException | LinkageError error) {
             LivingHorizonClient.LOGGER.warn("Valkyrien Skies found, but not the version this mod knows", error);
+        } finally {
+            looked = true;
         }
     }
 }

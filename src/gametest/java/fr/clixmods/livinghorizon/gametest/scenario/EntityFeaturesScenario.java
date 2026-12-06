@@ -119,7 +119,7 @@ public final class EntityFeaturesScenario implements Scenario {
         Set<Integer> worn = context.computeOnClient(minecraft -> {
             Set<Integer> found = new HashSet<>();
             for (Entity entity : minecraft.level.entitiesForRendering()) {
-                if (entity.getType() == EntityType.COW) found.add(fr.clixmods.livinghorizon.compat.EmfLink.variant(entity));
+                if (entity.getType() == EntityType.COW) found.add(fr.clixmods.livinghorizon.compat.CreatureCompats.modelVariant(entity));
             }
             return found;
         });

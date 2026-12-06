@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -17,16 +16,21 @@ import java.lang.invoke.MethodType;
  * The mod says so for the entities it draws, as the game's draw does. Reached by reflection,
  * so that the mod loads without it; any failure turns this off.
  */
-public final class EntityCulling {
-    private static @Nullable Class<?> cullable;
-    private static @Nullable MethodHandle setOutOfCamera;
-    private static boolean looked;
+final class EntityCulling implements CreatureCompat {
+    private @Nullable Class<?> cullable;
+    private volatile @Nullable MethodHandle setOutOfCamera;
+    private volatile boolean looked;
 
-    private EntityCulling() {
+    @Override
+    public boolean covers(Class<?> type) {
+        if (!looked) find();
+        Class<?> found = cullable;
+        return found != null && found.isAssignableFrom(type);
     }
 
     /** The entity is drawn this frame: Entity Culling ticks it in full at the next tick. */
-    public static void drawn(Entity entity) {
+    @Override
+    public void drawn(Entity entity) {
         if (!looked) find();
         MethodHandle handle = setOutOfCamera;
         Class<?> type = cullable;
@@ -39,15 +43,16 @@ public final class EntityCulling {
         }
     }
 
-    private static void find() {
-        looked = true;
-        if (!Platform.isModLoaded("entityculling")) return;
+    private synchronized void find() {
+        if (looked) return;
         try {
             cullable = Class.forName("dev.tr7zw.entityculling.access.Cullable");
             setOutOfCamera = MethodHandles.publicLookup().findVirtual(cullable, "setOutOfCamera",
                     MethodType.methodType(void.class, boolean.class));
         } catch (ReflectiveOperationException | LinkageError error) {
             LivingHorizonClient.LOGGER.warn("Entity Culling found, but not the version this mod knows", error);
+        } finally {
+            looked = true;
         }
     }
 }

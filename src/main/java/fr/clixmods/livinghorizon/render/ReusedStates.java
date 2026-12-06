@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.render;
 
 //? if >=1.21.2 && <1.21.9 {
-/*import fr.clixmods.livinghorizon.compat.GeckoLib;
+/*import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -84,7 +84,7 @@ public final class ReusedStates {
         Figure figure = FIGURES.get(state);
         if (figure == null) return null;
         // GeckoLib 5 reads the light from the state, where only the game's draw puts it.
-        GeckoLib.light(state, light);
+        CreatureCompats.stateLight(state, light);
         Runnable back = figure.pose(state);
         try {
             EntityRenderState shared = ((EntityRenderer<Entity, EntityRenderState>) renderer)

@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PlayerRideableJumping;
@@ -27,36 +26,40 @@ import java.util.Optional;
  * <p>Reached by reflection, so that the mod loads without it; checked against Epic Fight 21.17
  * (NeoForge 1.21.1). Any failure, or an older version without these hooks, turns this off.
  */
-public final class EpicFight {
-    private static boolean looked;
-    private static boolean working;
+final class EpicFight implements CreatureCompat {
+    private boolean looked;
+    private boolean working;
 
-    private static Method getPatch;
-    private static Class<?> clientPlayerPatch;
-    private static Method uninitialized;
-    private static Method eventListener;
-    private static Method registerEvent;
-    private static Object motionHook;
-    private static Object permanent;
-    private static Class<?> subscription;
-    private static Field dx;
-    private static Field dz;
-    private static Method onJoinLevel;
-    private static Method preTick;
-    private static Method postTick;
-    private static Object sit;
-    private static Object sleep;
-    private static Object mount;
+    private Method getPatch;
+    private Class<?> clientPlayerPatch;
+    private Method uninitialized;
+    private Method eventListener;
+    private Method registerEvent;
+    private Object motionHook;
+    private Object permanent;
+    private Class<?> subscription;
+    private Field dx;
+    private Field dz;
+    private Method onJoinLevel;
+    private Method preTick;
+    private Method postTick;
+    private Object sit;
+    private Object sleep;
+    private Object mount;
     /** The motion event's methods, looked up once, on the first event: its class is not named in the API. */
-    private static @Nullable Class<?> eventType;
-    private static @Nullable Method inaction;
-    private static @Nullable Method setMotion;
+    private @Nullable Class<?> eventType;
+    private @Nullable Method inaction;
+    private @Nullable Method setMotion;
 
-    private EpicFight() {
+    /** Only the puppets of players who logged off tick by a tick of their own. */
+    @Override
+    public boolean covers(Class<?> type) {
+        return RestingPuppet.class.isAssignableFrom(type);
     }
 
     /** At the head of the puppet's tick, before it moves or keeps its old position. */
-    public static void beforeTick(RestingPuppet puppet) {
+    @Override
+    public void beforePuppetTick(RestingPuppet puppet) {
         if (!looked) find();
         if (!working) return;
         try {
@@ -79,7 +82,8 @@ public final class EpicFight {
     }
 
     /** At every end of the puppet's tick. */
-    public static void afterTick(RestingPuppet puppet) {
+    @Override
+    public void afterPuppetTick(RestingPuppet puppet) {
         if (!working) return;
         try {
             postTick.invoke(null, puppet);
@@ -89,7 +93,7 @@ public final class EpicFight {
     }
 
     /** Sets the puppet's motion from how it is drawn, unless Epic Fight plays an action. */
-    private static void listen(RestingPuppet puppet, Object patch) throws ReflectiveOperationException {
+    private void listen(RestingPuppet puppet, Object patch) throws ReflectiveOperationException {
         Object listener = Proxy.newProxyInstance(subscription.getClassLoader(), new Class<?>[]{subscription},
                 (self, method, args) -> switch (method.getName()) {
                     case "fire" -> {
@@ -111,7 +115,7 @@ public final class EpicFight {
     }
 
     /** Sets the event's motion, unless Epic Fight plays an action of its own. */
-    private static void setMotion(Object event, Object motion) throws ReflectiveOperationException {
+    private void setMotion(Object event, Object motion) throws ReflectiveOperationException {
         Class<?> type = event.getClass();
         if (type != eventType) {
             Method set = null;
@@ -126,12 +130,12 @@ public final class EpicFight {
         if (set != null && acting != null && !(boolean) acting.invoke(event)) set.invoke(event, motion);
     }
 
-    private static @Nullable Object patch(RestingPuppet puppet) throws ReflectiveOperationException {
+    private @Nullable Object patch(RestingPuppet puppet) throws ReflectiveOperationException {
         return ((Optional<?>) getPatch.invoke(null, puppet, clientPlayerPatch)).orElse(null);
     }
 
     /** The motion its look stands for, or null when Epic Fight's own reading holds. */
-    private static @Nullable Object motion(RestingPuppet puppet) {
+    private @Nullable Object motion(RestingPuppet puppet) {
         return switch (puppet.look()) {
             case SIT -> sit;
             case BED -> sleep;
@@ -140,9 +144,8 @@ public final class EpicFight {
         };
     }
 
-    private static void find() {
+    private void find() {
         looked = true;
-        if (!Platform.isModLoaded("epicfight")) return;
         try {
             Class<?> capabilities = Class.forName("yesman.epicfight.world.capabilities.EpicFightCapabilities");
             getPatch = capabilities.getMethod("getUnparameterizedEntityPatch", Entity.class, Class.class);
@@ -174,7 +177,7 @@ public final class EpicFight {
         }
     }
 
-    private static void fail(Throwable error) {
+    private void fail(Throwable error) {
         if (!working) return;
         working = false;
         LivingHorizonClient.LOGGER.warn("Epic Fight found, but not the version this mod knows:"

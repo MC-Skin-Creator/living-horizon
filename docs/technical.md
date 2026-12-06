@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`McaLook`, `Mca`); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`) |
+| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod behind `CreatureCompat`, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -266,7 +266,7 @@ on this client: nothing is sent to the server, they block nobody, and nothing ca
   `compat/McaLook.trim`), now goes with the spot: the server reads it from MCA's player data as
   they log off and shares it with their look (message version 5, last in the record; read once
   for those offline when the server starts), and a client without the server's word keeps
-  what MCA showed it as they left (`Mca.seen`). As a puppet is made, `Mca.dress` puts a villager
+  what MCA showed it as they left (`Mca.seenLook`). As a puppet is made, `Mca.dressOffline` puts a villager
   of that look into MCA's map under the puppet's id, unless MCA has one of its own; the
   impostor key counts it (`Mca.lookHash`). All by reflection, `net.mca` on 1.20.1 and
   `net.conczin.mca` after.
@@ -534,10 +534,10 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   client saved it, and was never remembered. `EntityNbt.save` first makes the client's hold
   again, empty, at its size; the client never knows what is in it anyway. A kind whose save
   or copy still fails is not drawn far away, and the log says why, once per kind.
-- **Other mods' mobs known by name** (`track/ModdedMobs`) get more: how they fly far away
-  (`MobFlight`), and what their copy needs to be drawn the way their mod draws them. Support
-  for another mod's mob is one entry there; what reaches into that mod lives in `compat/`, by
-  reflection, so that nothing needs it installed. Known now: the nine birds of
+- **Other mods' mobs known by name**, through their mod's adapter
+  ([Other mods' creatures](#other-mods-creatures)), get more: how they fly far away
+  (`CreatureCompat.flight`, read by `MobFlight`), and what their copy needs to be drawn the way
+  their mod draws them (`prepareCopy`). Known now: the nine birds of
   [Ambient Birds](https://modrinth.com/mod/ambient-birds) (`compat/AmbientBirds`), which wheel
   in the sky, their copy told it flies past as Ambient Birds tells its flocks (wings out, and
   past its fade-in, or it would be drawn perched and invisible); and the crows, ravens and
@@ -736,7 +736,7 @@ below), and other flyers and swimmers get a flat disc at their own height.
 - **Flying** (`track/MobFlight`): a phantom circles 5 blocks above where it was last seen, 7 to
   13 blocks out, either way round, now wider, now tighter, rising and dipping; a ghast drifts
   in slow loops within 10 blocks of its spot, 3 up or down; a bird of another mod
-  (`ModdedMobs`) flies figures of eight 6 blocks above its spot, 6 to 11 blocks out, at a bird's
+  (its adapter's `flight`) flies figures of eight 6 blocks above its spot, 6 to 11 blocks out, at a bird's
   pace (0.22 blocks a tick, Ambient Birds' own), 2 up or down; the ender dragon soars in rounds
   30 to 45 blocks out, either way round, at 0.45 blocks a tick, climbing and diving 5 blocks on
   either side. Like an animation, where it is
@@ -860,7 +860,7 @@ entitytexturefeatures,entity-model-features --pack fresh-animations`). What they
   (`EtfLink.drawing`), as that draw does.
 - **Impostors**: the texture ETF picks is in the impostor key (see
   [Same look, same picture](#same-look-same-picture)), and so is the model EMF picks when a pack
-  gives a kind several (`EmfLink.variant`: its model root's picker, ETF's
+  gives a kind several (`EmfLink.modelVariant`: its model root's picker, ETF's
   `ETFVariantSuffixProvider.getSuffixForEntity`; Fresh Animations picks a cow's, a pig's, a
   villager's from the block under it). A model EMF changes on a resource reload is baked again:
   the fingerprint on disk holds the packs.
@@ -875,6 +875,47 @@ entitytexturefeatures,entity-model-features --pack fresh-animations`). What they
   models stand upright without their animations, bodies vertical.
 - EMF slows the animations of far entities on its own (*Animation LOD distance*, in its
   settings): far copies animate at its pace, as far entities of the game do.
+
+### Other mods' creatures
+
+Everything the mod does for another mod's creatures goes through one adapter per mod in
+`compat/`, which implements `CreatureCompat`; the rest of the mod asks `CreatureCompats`, never a
+mod by name. Supporting a mod is one adapter class and one line in `CreatureCompats.KNOWN`.
+
+- **Made only when installed.** Each line of `KNOWN` names the mod, how it is found (its mod id,
+  or its classes for Entity Texture Features and Entity Model Features) and the adapter's
+  constructor, run only then: an absent mod costs nothing. The registry (`CreatureRegistry`) is
+  made the first time a hook is asked. Inside, an adapter reaches its mod by reflection, looked
+  up once, and turns itself off when that fails ("found, but not the version this mod knows").
+  Stonecutter's branches for a mod stay in its adapter.
+- **Hooks.** Every hook is a default method that does nothing; the registry notes which hooks
+  each adapter overrides and asks it for those only. Copies: `flight` (by type id), `prepareCopy`,
+  `animate`. Drawing: `leftToGame`, `picturedFromHeights`, `drawn`, `stateLight`, `drawDeferred`,
+  `drawing`. Impostor keys: `wornTexture`, `lookHash`, `modelVariant`, `reloaded`. Players who
+  logged off: `seenLook`, `dressOffline`, `leftServer`, `beforePuppetTick`, `afterPuppetTick`.
+- **Per class, once.** A hook that takes an entity is asked only of the adapters that
+  `cover` its class, worked out the first time that class is met and kept in a `ClassValue`:
+  one array per hook, empty for the game's own mobs unless a mod covers every entity (Entity
+  Culling, ETF). A hook no installed adapter has returns at once, without looking at the class.
+  These are asked for every figure, every frame, of thousands of copies: never a loop over
+  every adapter, nor a map lookup, per call.
+- **Client only.** A dedicated server never loads an adapter; `McaLook`, which reads MCA's
+  player data on the server, is not one.
+
+| Mod | Adapter | Hooks |
+|---|---|---|
+| Ambient Birds | `AmbientBirds` | `flight`, `prepareCopy` |
+| The Graveyard | `Graveyard` | `flight`, `prepareCopy` |
+| Ice and Fire | `IceAndFire` | `picturedFromHeights` |
+| Entity Culling | `EntityCulling` | `drawn` |
+| Valkyrien Skies | `ValkyrienSkies` | `leftToGame` |
+| GeckoLib | `GeckoLib` | `stateLight` |
+| Lycanites Mobs | `LycaniteMobs` | `drawDeferred` |
+| Useless Reptile | `UselessReptile` | `animate` |
+| Entity Texture Features | `EtfLink` | `wornTexture`, `drawing` (before 1.21.9) |
+| Entity Model Features | `EmfLink` | `modelVariant`, `reloaded` |
+| Minecraft Comes Alive | `Mca` | `lookHash`, `seenLook`, `dressOffline`, `leftServer` |
+| Epic Fight | `EpicFight` | `beforePuppetTick`, `afterPuppetTick` |
 
 ## Birds
 

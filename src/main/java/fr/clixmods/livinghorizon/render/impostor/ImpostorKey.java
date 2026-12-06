@@ -1,9 +1,7 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-import fr.clixmods.livinghorizon.compat.EtfLink;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
-import fr.clixmods.livinghorizon.compat.EmfLink;
-import fr.clixmods.livinghorizon.compat.Mca;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.ChatFormatting;
@@ -453,7 +451,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         *///?} else
         /*if (entity instanceof AbstractClientPlayer player) hash = hash * 31 + player.getSkinTextureLocation().hashCode();*/
         // A player Minecraft Comes Alive draws as a villager: its look, which MCA keeps apart.
-        int mca = Mca.lookHash(entity);
+        int mca = CreatureCompats.lookHash(entity);
         if (mca != 0) hash = hash * 31 + mca;
         hash = hash(hash, values, restless);
         // Its size, to about 6%: some mods' mobs take it from a value that keeps changing and
@@ -467,7 +465,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         long worn = worn(entity, type, hash);
         if (worn != 0) hash = hash * 31 + worn;
         // Which of a pack's models it wears, through Entity Model Features: a ram with horns or not.
-        int model = EmfLink.variant(entity);
+        int model = CreatureCompats.modelVariant(entity);
         return new ImpostorKey(type, model == 0 ? hash : hash * 31 + 0x6D0DE1L * model);
     }
 
@@ -485,12 +483,12 @@ public record ImpostorKey(String type, long appearance, int posture) {
      * the same in every game, so that the sheet is found again on disk.
      */
     private static long worn(Entity entity, String type, long look) {
-        if (!(entity instanceof LivingEntity) || !EtfLink.present()) return 0;
+        if (!(entity instanceof LivingEntity) || !CreatureCompats.dressesTextures(entity)) return 0;
         if (TEXTURES.size() > 4096) TEXTURES.clear();
         Identifier texture = TEXTURES.computeIfAbsent(new ImpostorKey(type, look), ignored -> Optional.ofNullable(texture(entity)))
                 .orElse(null);
         if (texture == null) return 0;
-        Identifier worn = EtfLink.worn(entity, texture);
+        Identifier worn = CreatureCompats.wornTexture(entity, texture);
         return worn.equals(texture) ? 0 : worn.toString().hashCode();
     }
 
