@@ -961,6 +961,20 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+- **Distant Horizons costing more frames than Voxy** (issue #380's kind of report, with it):
+  measure the mod's code, not the frame time, in the `perf` scenario with `--with
+  distanthorizons` on 26.3 (its own work makes the frame time swing by 20 ms there), and profile
+  it with JFR. Three costs were found and must not come back. On 26.3's GPU device path the merge
+  and both fades (a copy, the mask, the copy back, each) covered the whole screen every frame:
+  they are held to the figures' rectangle (`FarDepth.gpuRegion`, whole with Vulkan), and the
+  merge runs only inside the world's bracket (`gpuMerge` with `armed`), never in an impostor
+  bake's pass. Anything read from Distant Horizons every frame goes through handles linked once
+  (`DhDepth.handles`), never `Method.invoke`, `Field.getFloat` or a `getMethod` per frame. And a
+  map keyed by a chunk packed as `cx << 32 | cz` hashes it with `ChunkKey.hashed`: as a `Long` it
+  hashes to `cx ^ cz`, the bins of a `ConcurrentHashMap` become trees, and each lookup reflects
+  on the key's class (`Class.getGenericInterfaces` under `comparableClassFor` in a profile).
+  Text for `/livinghorizon lod` or the debug panel is put in words when asked (`FarFog.status`),
+  never formatted every frame. The `dhregion` scenario checks the rectangle with Distant Horizons.
 - **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
   them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
   call, and was more than half of it. A puppet never moves through the game: its feet are set with

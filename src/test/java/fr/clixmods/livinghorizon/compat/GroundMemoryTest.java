@@ -19,7 +19,7 @@ class GroundMemoryTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         GroundMemory.write(out, chunks);
         Set<Long> read = new HashSet<>();
-        GroundMemory.read(new ByteArrayInputStream(out.toByteArray()), read);
+        GroundMemory.read(new ByteArrayInputStream(out.toByteArray()), read::add);
         assertEquals(Set.of(chunks[0], chunks[1], chunks[2]), read);
     }
 
@@ -33,7 +33,7 @@ class GroundMemoryTest {
             data.writeLong(42);
         }
         Set<Long> read = new HashSet<>();
-        GroundMemory.read(new ByteArrayInputStream(out.toByteArray()), read);
+        GroundMemory.read(new ByteArrayInputStream(out.toByteArray()), read::add);
         assertTrue(read.isEmpty());
     }
 }
