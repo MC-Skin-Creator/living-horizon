@@ -10,7 +10,6 @@ import fr.clixmods.livinghorizon.ambient.Herd;
 import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.DrawnGround;
 import fr.clixmods.livinghorizon.compat.EcstaticLink;
-import fr.clixmods.livinghorizon.compat.EntityCulling;
 //? if <1.21.9
 /*import fr.clixmods.livinghorizon.compat.EtfLink;*/
 import fr.clixmods.livinghorizon.compat.FarDepth;
@@ -598,7 +597,7 @@ public final class GhostRenderer {
                 // draws, when its render distance is shorter than the server's.
                 if (EXTRACTED.contains(live) || live.isInvisible()) continue;
                 Entity mount = live.getRootVehicle();
-                EntityCulling.drawn(live);
+                CreatureCompats.drawn(live);
                 if (debug) DebugMarks.mark(live, Mark.PLAYER);
                 if (config.impostorPlayers.on() && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
                         : !EXTRACTED.contains(mount) && impostorRiding(minecraft, eye, live, mount, partialTick, config))) {
@@ -863,7 +862,7 @@ public final class GhostRenderer {
             if (skipped(entity, true)) continue;
             if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
             if (occluded(entity.getUUID(), entity, config, null)) continue;
-            EntityCulling.drawn(entity);
+            CreatureCompats.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
             if (impostor(minecraft, eye, entity, partialTick, config)) continue;
             EntityRenderState body = extract(dispatcher, entity, partialTick);

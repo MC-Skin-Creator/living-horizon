@@ -43,4 +43,8 @@ public interface CreatureCompat {
     default boolean picturedFromHeights(Entity entity) {
         return false;
     }
+
+    /** The entity is drawn this frame, by the mod in the game's place: told as the game's own draw tells it. */
+    default void drawn(Entity entity) {
+    }
 }
