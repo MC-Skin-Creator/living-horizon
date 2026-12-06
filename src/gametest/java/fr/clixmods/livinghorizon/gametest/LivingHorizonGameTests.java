@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.TurnAroundScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkWorldScenario;
@@ -217,6 +218,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new PopInScenario(),
             new PerfScenario(),
             new ViewCrowdScenario(),
+            new TurnAroundScenario(),
             new BenchmarkScenario(),
             new BenchmarkWorldScenario(),
             new RegressionScenario(),

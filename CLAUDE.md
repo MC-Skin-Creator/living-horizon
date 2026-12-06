@@ -538,6 +538,12 @@ come back, add it here in the same pull request: this file is what the next sess
   wolves; zombies and cows fine): the game culls a mob at a distance that grows with its size, a
   chicken past 16 blocks at 50 %. `GhostRenderer.unseen` takes over from the game's own test
   (`Entity.shouldRender`), never from a fixed distance: a fixed 24 blocks left a gap.
+- **Distant mobs appearing a moment late as the camera turns** (the edge of the screen filling in
+  after a quick turn): a copy found well outside the view, past 64 blocks, is not tested again
+  for up to 16 frames while the camera has turned, widened or moved less than its margin
+  (`GhostRenderer.stillOutside`, `drift`). A move of the camera that `drift` does not count
+  leaves it out too long. The `turnaround` scenario checks it; *Skip Outside the View* off turns
+  it off.
 - **Distant mobs jumping or sprinting as the player comes back** (the copy runs or teleports to
   the real mob once it is sent again): the server stops sending a mob at its tracking range
   (160 blocks for animals, scaled by *Entity Distance*) but keeps moving it out to the
