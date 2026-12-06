@@ -771,8 +771,9 @@ public final class GhostRenderer {
                 continue;
             }
             // Outside the view a few frames ago, and the view has not turned enough since to show it.
-            if (!debug && config.optViewCulling && stillOutside(mob.cull)) {
+            if (config.optViewCulling && (!debug || !DebugMarks.drawing()) && stillOutside(mob.cull)) {
                 skipped++;
+                if (debug) DebugMarks.tally(Mark.OUTSIDE);
                 continue;
             }
             // Where the spyglass looks, as far as it looks.

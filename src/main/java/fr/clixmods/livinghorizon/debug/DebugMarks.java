@@ -171,6 +171,12 @@ public final class DebugMarks {
     }
 
     public static void mark(Entity entity, Mark mark) {
+        // Counted only, for the panel: the figure itself is not read. With the panel on, reading
+        // each of a thousand copies a frame for nothing was a twentieth of the game's thread.
+        if (!drawing()) {
+            COUNTS[mark.ordinal()]++;
+            return;
+        }
         mark(entity.getX(), entity.getY(), entity.getZ(), entity.getBbWidth(), entity.getBbHeight(), entity.getType(), mark);
     }
 
