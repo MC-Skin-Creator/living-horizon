@@ -4,7 +4,6 @@ import fr.clixmods.livinghorizon.compat.CreatureRegistry.Entry;
 import fr.clixmods.livinghorizon.compat.CreatureRegistry.Hook;
 import fr.clixmods.livinghorizon.track.MobFlight;
 import net.minecraft.world.entity.Entity;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -54,7 +53,7 @@ class CreatureRegistryTest {
         }
 
         @Override
-        public @Nullable MobFlight flight(String type) {
+        public MobFlight flight(String type) {
             return type.equals("test:bird") ? MobFlight.WHEEL : null;
         }
     }
