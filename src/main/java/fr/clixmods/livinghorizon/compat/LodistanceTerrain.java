@@ -157,4 +157,39 @@ final class LodistanceTerrain implements FarTerrainMod {
     public LodSource source() {
         return source;
     }
+
+    // --- Its fog --------------------------------------------------------------------------------
+
+    private static final Fog FOG = new Fog() {
+        @Override
+        public boolean replaces() {
+            return true;
+        }
+
+        /**
+         * Lodistance's fog on the entities. It pushes the game's render distance fog out to where
+         * its own terrain's fog runs, but leaves the game's other ramp, the atmospheric fog (1024
+         * blocks in a clear overworld), which its terrain does not have: a mob a thousand blocks
+         * away was a flat patch of fog colour on clear hills. The entities get its ramp alone.
+         * Within the game's own render distance they are then a little clearer than the game's
+         * terrain behind them, at most by what that fog reaches at the render distance: the far
+         * ones matter more. Where the atmospheric fog ends before the render distance (the
+         * Nether, thick weather, water), and with Lodistance not drawing or not extending the
+         * fog, the game's is left: not Lodistance's to say then.
+         */
+        @Override
+        public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
+                                          float renderDistanceStart, float renderDistanceEnd) {
+            if (!LodistanceLink.linked() || LodistanceLink.drawing() != null || !LodistanceLink.extendsFog()) return PASS;
+            float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
+            if (environmentalEnd <= view || !(renderDistanceEnd > renderDistanceStart)) return PASS;
+            FarFog.source("Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks");
+            return new DhFog.Ramps(FarFog.NO_FOG, FarFog.NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
+        }
+    };
+
+    @Override
+    public Fog fog() {
+        return FOG;
+    }
 }

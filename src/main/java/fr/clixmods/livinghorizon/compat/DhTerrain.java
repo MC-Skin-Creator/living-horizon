@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.client.Minecraft;
@@ -108,5 +109,45 @@ final class DhTerrain implements FarTerrainMod {
     @Override
     public LodSource source() {
         return source;
+    }
+
+    // --- Its fog --------------------------------------------------------------------------------
+
+    private static final Fog FOG = new Fog() {
+        @Override
+        public boolean replaces() {
+            return true;
+        }
+
+        /** Distant Horizons takes the game's fog away altogether, both ramps; Voxy only the render distance's. */
+        @Override
+        public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
+                                          float renderDistanceStart, float renderDistanceEnd) {
+            if (environmentalStart < FarFog.NO_RENDER_DISTANCE_FOG || renderDistanceStart < FarFog.NO_RENDER_DISTANCE_FOG) {
+                return PASS;
+            }
+            if (!FarConfig.get().optDhFog) return FarFog.game("DH Fog Fix off, no fog at all");
+            DhFog.Ramps ramps = DhFog.now();
+            FarFog.source(ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
+                    : "Distant Horizons' (" + DhFog.describe() + ")");
+            return ramps;
+        }
+
+        @Override
+        public DhFog.@Nullable Smooth smooth(float start) {
+            // A fog that ends close (water, lava, blindness), or Distant Horizons not drawing.
+            if (start < FarFog.NO_RENDER_DISTANCE_FOG) return PASS_SMOOTH;
+            if (!FarConfig.get().optDhFog) return FarFog.game("DH Fog Fix off, no fog at all");
+            DhFog.Smooth fog = DhFog.nowSmooth();
+            FarFog.source(fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
+                    : "Distant Horizons' (" + DhFog.describe() + ")");
+            return fog;
+        }
+    };
+
+    /** Its far fog, through the game's two ramps ({@link DhFog}): asked whatever is installed, once the game's fog is gone. */
+    @Override
+    public Fog fog() {
+        return FOG;
     }
 }
