@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+## 0.20.0 — 2026-12-06
+
+### Client
+
+#### New
+- **Endermen on the far islands of the End** — With *Show Guessed Mobs* on, the End's distant islands now have endermen, instead of standing empty. The End's endermen come and go with the players, so Living Horizon places a few on each island at random: a guess, not where they really are.
+- **Hide every water mob at once** — A new *Filter* button in *Distant Mobs & Entities* lists the mobs of one category only: hostile, friendly, water or other. *Hide All* then hides them all in one click, fish and squids from other mods included.
+- **Octahedral Mode for simplified images** — A new *Octahedral Mode* switch, on by default, pictures distant mobs and entities from all round and from above, then blends these images smoothly as you move round them, lit like their model. Simplified images no longer jump from one angle to the next, and look right from a hill or a tower. *Octahedral Settings...* sets how many pictures are taken and turns blending, parallax, normal maps and outline strips on or off. With a shader pack, the nearest picture is shown and lit by the pack. This mode is experimental and takes more video memory.
+- **Distant players pictured in every posture** — A new *Player Postures* switch, on by default, prepares the simplified images of distant players crouching, swimming, sitting and lying as well as standing, so a far player who crouches or swims keeps the right shape instead of turning into a standing picture. Turn it off to save video memory. (Minecraft 1.21.2 and later.)
+
+#### Improved
+- **Smoother preparation of simplified images** — The very first time the simplified images of distant mobs are prepared, a message in the chat warns that the game may stutter for a few seconds. Their preparation is also spread over more frames, for shorter stutters.
+- **Fewer hitches with large crowds of distant mobs** — Choosing which distant mobs to draw now happens away from the game, instead of holding it for a few milliseconds every second.
+- **Lighter on the frame rate with thousands of distant mobs** — Each distant mob costs less to prepare every frame, and the check that hides mobs behind hills asks less of the graphics card, so large crowds on the horizon weigh less on your frame rate.
+- **Faster preparation of simplified images** — The simplified images of mobs and players are now prepared faster, most of all the classic ones, so distant mobs look right sooner after you join a world, change the pack or meet new mobs, with shorter stutters. Those in view and nearest are prepared first. (Minecraft 1.21.11 and later.)
+- **Simplified images ready sooner, with less lag** — While a mob's simplified image is being prepared, the mob is no longer drawn as a full model meanwhile, which made the game lag when many were waiting. It shows up as soon as its image is ready. Simplified images are also prepared all at once, as fast as possible, so they show up much sooner; the game may pause for a moment meanwhile.
+- **Offline players cost less** — Offline players living their life around you take about half as much of the game's time as before, for a steadier frame rate where many of them rest.
+- **Preparing simplified images no longer slows the game** — Most of the work of preparing simplified images now runs alongside the game instead of inside its frames, so many mobs can get their images at once without the frame rate dropping.
+- **Presets with Octahedral Mode** — Every preset now turns *Octahedral Mode* on and simplifies mobs from 24 blocks (Potato) up to 64 blocks (Ultra). Past *Simplification Distance*, the mobs and entities (boats, vehicles) the game draws itself near you now become simplified images too, instead of staying full models. Settings on a preset move to its new values; a custom setup keeps its own.
+- **Follow and stop a guess or a scan** — *Guess Nearby Mobs* and *Scan Nearby Mobs* now open a screen of their own instead of closing the menu: a green fence in the world shows the chunks already done, moving out to the orange fence of the radius as it goes, and *Stop* ends it at any time. *Start* is greyed when every chunk within the radius is guessed already, and a new guess skips the chunks guessed before.
+- **Clearer preview of simplified images** — *Picture Preview* is now *Simplified Images*: each mob and entity turns round on its own card, says whether its images are octahedral or classic, and a click shows every picture made for it, to spot one that looks wrong.
+- **Full models through the spyglass** — Seen through a spyglass, distant mobs and entities keep their full model as long as they look large on screen, instead of turning into simplified images because of their distance. Only those that stay very small are still simplified.
+- **Puff of smoke made optional** — Distant mobs that turn out to be gone now simply stop being shown, without a puff of smoke. Turn *Vanishing Puff* on in the mobs' *Advanced* settings to get the smoke back.
+
+#### Fixed
+- **Birds stand on slabs properly** — Birds that land on slabs and stairs now stand on their surface, instead of hovering half a block above it as if they were full blocks.
+- **Distant mobs shown on Distant Horizons' far terrain** — With *Only Over Terrain*, mobs far away on Distant Horizons' terrain are no longer hidden as if they stood over the void where it keeps that land at a lower detail.
+- **Living Horizon works again on Forge** — The game no longer stops on a warning about Living Horizon as it starts, the mod's menus show their text instead of raw keys, and from Minecraft 1.21.6 the mod draws distant mobs and players again instead of doing nothing. (Forge, Minecraft 1.20.4 and later.)
+- **Guessed mobs appear at once** — Guessed mobs now show as soon as you look at them, through the spyglass too, instead of staying unseen for a long while as you explore new land with Voxy or Distant Horizons. Where Voxy or Distant Horizons has shown terrain once, mobs now appear straight away, in later sessions too.
+- **Smoother frame rate with many distant mobs on recent graphics cards** — *Skip Hidden Mobs* no longer falls back to a much slower way of finding mobs hidden by the terrain when the game runs on an older OpenGL version than the card offers, as NVIDIA cards do with Minecraft 26.3. With hundreds of distant mobs, this could cost a lot of frames.
+- **Simplified images prepared for every nearby mob** — The mobs the game draws itself around you now get their simplified images prepared even while you look elsewhere, instead of only those on screen, so turning round no longer shows them waiting.
+- **Large mobs follow your simplification settings** — Giants, horses and other large mobs now become simplified images past *Simplification Distance* like the others, instead of switching back to full models when close by or with a raised *Minimum Size*.
+- **Mobs on a lead stay visible from afar** — Trader llamas and other mobs on a lead are now correctly shown in the distance, instead of vanishing past the render distance when the client no longer knows who holds their lead. (Minecraft 1.21.5 and later.)
+- **Mob switches go round in the right order** — In *Distant Mobs & Entities*, clicking a mob set to *Still* now hides it, instead of setting it back to *Roaming*. (Minecraft 1.21.10 and older.)
+- **Tabs of the mob list drawn whole** — The *Mobs* and *Entities* tabs of *Distant Mobs & Entities* now show as buttons, instead of their text alone. (Minecraft 1.20.1.)
+- **Living Horizon button always in its place** — The *Living Horizon...* button of the game's *Options* screen now sits under *Telemetry Data...*, or above the menus when the screen is too short, and no longer overlaps *Done* when you come back from one of the screen's menus. (Forge and NeoForge.)
+
 ## 0.19.0 — 2026-11-28
 
 ### Server

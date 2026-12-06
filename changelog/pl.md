@@ -2,6 +2,43 @@
 
 ## Następna wersja
 
+## 0.20.0 — 2026-12-06
+
+### Klient
+
+#### Nowości
+- **Endermany na odległych wyspach Kresu** — Z włączonymi *Zgadniętymi stworzeniami* odległe wyspy Kresu mają teraz endermany, zamiast stać puste. Endermany Kresu pojawiają się i znikają razem z graczami, więc Living Horizon umieszcza kilka losowo na każdej wyspie: to przypuszczenie, a nie ich prawdziwe położenie.
+- **Ukryj wszystkie stworzenia wodne naraz** — Nowy przycisk *Filtr* w *Odległe stworzenia i byty* wyświetla tylko stworzenia jednej kategorii: wrogie, przyjazne, wodne lub inne. *Ukryj wszystkie* ukrywa je wtedy wszystkie jednym kliknięciem, także ryby i kałamarnice z innych modów.
+- **Tryb oktaedryczny dla uproszczonych obrazów** — Nowy przełącznik *Tryb oktaedryczny*, domyślnie włączony, uwiecznia odległe stworzenia i byty ze wszystkich stron i z góry, a te obrazy płynnie się przenikają, gdy je obchodzisz, oświetlone jak ich model. Uproszczone obrazy nie przeskakują już z jednego kąta na drugi i wyglądają dobrze ze wzgórza czy wieży. *Ustawienia oktaedru...* określają liczbę obrazów i włączają lub wyłączają mieszanie, paralaksę, mapy normalnych i paski konturu. Z pakietem shaderów widać najbliższy obraz oświetlony przez pakiet. Ten tryb jest eksperymentalny i zajmuje więcej pamięci wideo.
+- **Odlegli gracze w każdej postawie** — Nowy przełącznik *Postawy graczy*, domyślnie włączony, przygotowuje uproszczone obrazy odległych graczy kucających, pływających, siedzących i leżących, a nie tylko stojących, więc daleki gracz, który kuca lub pływa, zachowuje właściwy kształt zamiast stać się stojącym obrazem. Wyłącz go, aby oszczędzać pamięć wideo. (Minecraft 1.21.2 i nowsze.)
+
+#### Ulepszenia
+- **Płynniejsze przygotowanie uproszczonych obrazów** — Gdy uproszczone obrazy odległych stworzeń są przygotowywane po raz pierwszy, wiadomość na czacie ostrzega, że gra może przez kilka sekund przycinać. Przygotowanie jest też rozłożone na więcej klatek, więc przycięcia są krótsze.
+- **Mniej przycięć przy dużych tłumach odległych stworzeń** — Wybór odległych stworzeń do narysowania odbywa się teraz obok gry, zamiast wstrzymywać ją na kilka milisekund co sekundę.
+- **Lżej dla liczby klatek przy tysiącach odległych stworzeń** — Każde odległe stworzenie kosztuje mniej przygotowania w każdej klatce, a sprawdzanie, które ukrywa stworzenia za wzgórzami, mniej obciąża kartę graficzną, więc duże tłumy na horyzoncie mniej obniżają liczbę klatek.
+- **Szybsze przygotowanie uproszczonych obrazów** — Uproszczone obrazy stworzeń i graczy są teraz przygotowywane szybciej, zwłaszcza klasyczne, więc odległe stworzenia wyglądają dobrze wcześniej po wejściu do świata, zmianie pakietu czy spotkaniu nowych stworzeń, a przycięcia są krótsze. Najpierw przygotowywane są te widoczne i najbliższe. (Minecraft 1.21.11 i nowsze.)
+- **Mniej przycięć podczas przygotowywania uproszczonych obrazów** — Podczas przygotowywania uproszczonego obrazu stworzenia nie jest ono w międzyczasie rysowane jako pełny model, przez co gra przycinała, gdy wiele czekało. Pojawia się, gdy tylko jego obraz jest gotowy. Uproszczone obrazy są też przygotowywane naraz, możliwie najszybciej, i pojawiają się znacznie wcześniej; gra może w tym czasie na chwilę się zatrzymać.
+- **Gracze offline mniej obciążają grę** — Gracze offline żyjący swoim życiem wokół ciebie zajmują grze mniej więcej o połowę mniej czasu niż wcześniej, co daje stabilniejszą liczbę klatek tam, gdzie wielu z nich odpoczywa.
+- **Przygotowanie uproszczonych obrazów nie spowalnia już gry** — Większość przygotowania uproszczonych obrazów odbywa się teraz obok gry, a nie w jej klatkach, więc wiele stworzeń może dostać obraz naraz bez spadku liczby klatek.
+- **Ustawienia domyślne z trybem oktaedrycznym** — Każde ustawienie domyślne włącza teraz *Tryb oktaedryczny* i upraszcza stworzenia od 24 bloków (Ziemniak) do 64 bloków (Ultra). Za *Odległością uproszczenia* stworzenia i byty (łodzie, pojazdy), które gra rysuje sama w twojej pobliżu, też stają się uproszczonymi obrazami, zamiast zostawać pełnymi modelami. Ustawienia na jednym z poziomów przechodzą na jego nowe wartości; własne ustawienia zostają bez zmian.
+- **Śledź i zatrzymuj zgadywanie lub skanowanie** — *Zgadnij stworzenia* i *Skanuj pobliskie stworzenia* otwierają teraz własny ekran zamiast zamykać menu: zielony płot w świecie pokazuje już gotowe chunki i przesuwa się aż do pomarańczowego płotu promienia, a *Zatrzymaj* przerywa w dowolnej chwili. *Rozpocznij* jest wyszarzony, gdy wszystkie chunki w promieniu są już zgadnięte, a kolejne zgadywanie pomija wcześniej zgadnięte chunki.
+- **Czytelniejszy podgląd uproszczonych obrazów** — *Podgląd obrazów* nazywa się teraz *Uproszczone obrazy*: każde stworzenie i byt obraca się na własnej karcie, pokazuje, czy jego obrazy są oktaedryczne, czy klasyczne, a kliknięcie pokazuje wszystkie zrobione dla niego obrazy, aby wypatrzyć błędny.
+- **Pełne modele przez lunetę** — Oglądane przez lunetę odległe stworzenia i byty zachowują pełny model, dopóki wyglądają na ekranie na duże, zamiast zmieniać się w uproszczone obrazy z powodu odległości. Uproszczone są już tylko te, które pozostają bardzo małe.
+- **Dym przy znikaniu jest teraz opcjonalny** — Odległe stworzenia, których już nie ma, teraz po prostu przestają być wyświetlane, bez obłoku dymu. Włącz *Dym przy znikaniu* w *Zaawansowanych* ustawieniach stworzeń, aby go przywrócić.
+
+#### Poprawki
+- **Ptaki prawidłowo stają na płytach** — Ptaki lądujące na płytach i schodach stoją teraz na ich powierzchni, zamiast unosić się pół bloku nad nimi, jakby były pełnymi blokami.
+- **Odległe stworzenia widoczne na dalekim terenie Distant Horizons** — Z opcją *Tylko nad terenem* odległe stworzenia na terenie Distant Horizons nie są już ukrywane, jakby stały nad pustką, tam gdzie przechowuje on te tereny z mniejszą szczegółowością.
+- **Living Horizon znów działa na Forge** — Gra nie zatrzymuje się już przy starcie na ostrzeżeniu o Living Horizon, menu moda pokazują swoje teksty zamiast surowych kluczy, a od Minecraft 1.21.6 mod znów wyświetla odległe stworzenia i graczy, zamiast nic nie robić. (Forge, Minecraft 1.20.4 i nowsze.)
+- **Zgadnięte stworzenia pojawiają się od razu** — Zgadnięte stworzenia pokazują się teraz, gdy tylko na nie spojrzysz, także przez lunetę, zamiast długo pozostawać niewidoczne podczas odkrywania nowych terenów z Voxy lub Distant Horizons. Tam, gdzie Voxy lub Distant Horizons raz pokazał teren, stworzenia pojawiają się teraz od razu, także w kolejnych sesjach.
+- **Płynniejsza liczba klatek z wieloma odległymi stworzeniami na nowszych kartach graficznych** — *Pomijaj zasłonięte* nie przechodzi już na znacznie wolniejszy sposób wykrywania stworzeń zasłoniętych przez teren, gdy gra działa na starszej wersji OpenGL niż oferuje karta, jak karty NVIDIA z Minecraft 26.3. Przy setkach odległych stworzeń mogło to kosztować wiele klatek.
+- **Uproszczone obrazy przygotowywane dla każdego pobliskiego stworzenia** — Stworzenia, które gra sama rysuje wokół ciebie, mają teraz przygotowywane uproszczone obrazy nawet wtedy, gdy patrzysz gdzie indziej, a nie tylko te na ekranie, więc po odwróceniu się już na nie nie czekają.
+- **Duże stworzenia trzymają się twoich ustawień uproszczenia** — Olbrzymy, konie i inne duże stworzenia stają się teraz uproszczonymi obrazami za *Odległością uproszczenia* jak pozostałe, zamiast wracać do pełnych modeli z bliska lub przy zwiększonym *Minimalnym rozmiarze*.
+- **Stworzenia na linie pozostają widoczne z daleka** — Lamy handlarza i inne stworzenia na linie są teraz poprawnie widoczne w oddali, zamiast znikać poza zasięgiem renderowania, gdy twoja gra nie wie już, kto trzyma ich linę. (Minecraft 1.21.5 i nowsze.)
+- **Przełączniki stworzeń zmieniają się we właściwej kolejności** — W *Odległe stworzenia i byty* kliknięcie stworzenia ustawionego na *Nieruchome* teraz je ukrywa, zamiast przywracać *Wędrujące*. (Minecraft 1.21.10 i starsze.)
+- **Karty listy stworzeń wyświetlane w całości** — Karty *Stworzenia* i *Byty* w *Odległe stworzenia i byty* wyglądają teraz jak przyciski, a nie sam tekst. (Minecraft 1.20.1.)
+- **Przycisk Living Horizon zawsze na swoim miejscu** — Przycisk *Living Horizon…* na ekranie *Opcje* gry znajduje się teraz pod *Dane telemetryczne…* albo nad menu, gdy ekran jest za mały, i nie nachodzi już na *Gotowe* po powrocie z jednego z menu tego ekranu. (Forge i NeoForge.)
+
 ## 0.19.0 — 2026-11-28
 
 ### Serwer
