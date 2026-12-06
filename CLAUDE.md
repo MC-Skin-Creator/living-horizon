@@ -588,10 +588,16 @@ come back, add it here in the same pull request: this file is what the next sess
   the render distance): a mod that makes mobs on the client alone (no server knows them) lets
   them go where this client holds no chunk, and the game stops moving an entity there.
   `MobMemory.strand` hands such a mob to its copy until its chunk is back. Another mod's mob
-  drawn perched, invisible or walking far away when it should fly: it is not in
-  `track/ModdedMobs` yet, or what `compat/` reaches in its mod by reflection was renamed (the
-  log says "found, but not the version this mod knows"). Supporting one is an entry there:
-  its flight, and what its copy needs to be drawn as its mod draws it.
+  drawn perched, invisible or walking far away when it should fly: its mod has no adapter yet
+  (`CreatureCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
+  was renamed (the log says "found, but not the version this mod knows").
+- **Supporting another mod's creatures** (anything the mod does for one creature mod, below):
+  one adapter class in `compat/` implementing `CreatureCompat`, and one line in
+  `CreatureCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter is
+  never made. A hook that takes an entity is resolved once per entity class (`covers`, kept in a
+  `ClassValue` by `CreatureRegistry`): never a loop over every adapter nor a map lookup per figure.
+  A hook none has yet is a default method, a `CreatureRegistry.Hook` and a `CreatureCompats`
+  method. `CreatureRegistryTest` checks the registry with fake adapters.
 - **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
   "Caught error loading resourcepacks, removing all selected resourcepacks", a
   `NullPointerException` under `ShaderManager$1.applyImport`): from 1.21.2 the game reads every
@@ -687,7 +693,7 @@ come back, add it here in the same pull request: this file is what the next sess
   fish lying on their side far away; before 1.21.9, far mobs in the game's textures, or all in
   the texture and pose of one other mob):
   ETF picks a texture from the mob's UUID, which no synched value shows, so `ImpostorKey` asks
-  `EtfLink.worn`; a pack's model variants (a ram with horns or not) likewise, `EmfLink.variant`:
+  `EtfLink.wornTexture`; a pack's model variants (a ram with horns or not) likewise, `EmfLink.modelVariant`:
   left out, a far sheep changed models as it walked, its walk baked from another sheep. Even
   with every variant in the key, two mobs of one look differ in what no key reads (Fresh
   Animations' `random(id)`, a pack's random parts): a look's resting picture and every step of
@@ -709,7 +715,7 @@ come back, add it here in the same pull request: this file is what the next sess
   was last handed, never the state. `ReusedStates` gives each figure a state of its own and hands
   the renderer its entity again in `drawState`, with what the mod changed in the state given to
   the entity. GeckoLib 5 ("Attempted to retrieve data from GeoRenderState that does not exist")
-  wants the light in its state, added only by its hook on the game's draw: `compat/GeckoLib.light`.
+  wants the light in its state, added only by its hook on the game's draw: `compat/GeckoLib.stateLight`.
   A renderer that throws while extracting or drawing is left out, logged once.
   GeckoLib copies sliding in their idle pose (up to 1.21.4): GeckoLib 4 plays a walk only from
   the entity's motion, which `MobMotion.apply` sets. The `geckolib` scenario checks it.
@@ -720,17 +726,17 @@ come back, add it here in the same pull request: this file is what the next sess
   chooses for it from `MobMotion` (`apply` and `rest`), and Biscuit Roll knows an animation's file
   only once the copy was drawn. The `uselessreptile` scenario checks it
   (`run.sh uselessreptile --with useless-reptile,yacl`). Another mod that picks its animations in
-  the tick needs the same.
+  the tick needs an adapter with the same hook (`CreatureCompat.animate`).
 - **Lycanites Mobs blank or through the far terrain** (Forge 1.20.1: its pictures empty in the
   impostor screen, its far models seen through Voxy's or Distant Horizons' hills): Lycanites queues
   the opaque parts of its OBJ models (`VBOBatcher.queueDeferred`) and draws them at Forge's
-  `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/LycaniteMobs.drawQueued`
+  `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/LycaniteMobs.drawDeferred`
   draws the queue after each baked view and before the bracket closes. Another mod that defers its
-  draws that way needs the same.
+  draws that way needs an adapter with the same hook (`CreatureCompat.drawDeferred`).
 - **Entities on a Valkyrien Skies ship drawn in the wrong place far away** (a seat, a vehicle or its
   rider floating, or nowhere): Valkyrien Skies keeps them in its shipyard, far from the world, and its
   renderer moves them onto the ship from the camera, whatever place it is handed.
-  `compat/ValkyrienSkies.onShip` leaves them to the game (`GhostRenderer.drawable`).
+  `compat/ValkyrienSkies.leftToGame` leaves them to the game (`GhostRenderer.drawable`).
 - **Birds seen through the far terrain's hills** (a flock showing through a Voxy or Distant
   Horizons mountain): birds in open sky leave the far depth alone (`ambient/OpenSky`), from an
   answer of the far world asked once a second for a line 8 blocks under each, kept 3 s and while
@@ -869,7 +875,7 @@ come back, add it here in the same pull request: this file is what the next sess
   close while they played, Steve or their skin once they left): MCA gives a client a player's look
   only while that player is online, and draws a player by their id from `MCAClient.playerData`.
   The look goes with the spot (`PositionsMessage.Look.mca`, `RestingPlayers.Spot.mca`) and
-  `Mca.dress` hands it to MCA as the puppet is made. Nothing happens: the log says "Minecraft
+  `Mca.dressOffline` hands it to MCA as the puppet is made. Nothing happens: the log says "Minecraft
   Comes Alive found, but not the version this mod knows" (a class or method of MCA renamed:
   `McaLook.find`, `Mca.find`), or the server has no Living Horizon and this client never saw them.
   Drawn as two eyes alone, no body: MCA had a look with no gender, clothes or hair (an MCA
