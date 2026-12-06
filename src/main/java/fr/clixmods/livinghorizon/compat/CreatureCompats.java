@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.compat.CreatureRegistry.Entry;
 import fr.clixmods.livinghorizon.compat.CreatureRegistry.Hook;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.MobFlight;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -29,8 +30,12 @@ public final class CreatureCompats {
             new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new),
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
             new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new),
-            new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new)
+            new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new),
+            new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new)
     );
+
+    private static final Runnable NOTHING = () -> {
+    };
 
     private CreatureCompats() {
     }
@@ -92,5 +97,48 @@ public final class CreatureCompats {
     /** Draws now what other mods queued for later: Lycanites Mobs' models, into a picture or inside the far depth. */
     public static void drawDeferred() {
         for (CreatureCompat compat : registry().all(Hook.DRAW_DEFERRED)) compat.drawDeferred();
+    }
+
+    /**
+     * A figure is about to be drawn through its renderer, outside the game's own draw of an entity:
+     * Entity Texture Features is told which, before 1.21.9. Run what it gives back once drawn.
+     */
+    public static Runnable drawing(Object state) {
+        CreatureCompat[] told = registry().all(Hook.DRAWING);
+        if (told.length == 0) return NOTHING;
+        if (told.length == 1) {
+            Runnable undo = told[0].drawing(state);
+            return undo == null ? NOTHING : undo;
+        }
+        Runnable[] undo = new Runnable[told.length];
+        for (int i = 0; i < told.length; i++) undo[i] = told[i].drawing(state);
+        return () -> {
+            for (int i = undo.length - 1; i >= 0; i--) {
+                if (undo[i] != null) undo[i].run();
+            }
+        };
+    }
+
+    /** Whether a mod may dress entities of this one's class in another texture than its renderer names: ETF. */
+    public static boolean dressesTextures(Entity entity) {
+        return registry().of(Hook.WORN_TEXTURE, entity.getClass()).length > 0;
+    }
+
+    /** The texture other mods dress this entity in, in place of the one its renderer names: {@code texture} without. */
+    public static Identifier wornTexture(Entity entity, Identifier texture) {
+        for (CreatureCompat compat : registry().of(Hook.WORN_TEXTURE, entity.getClass())) {
+            texture = compat.wornTexture(entity, texture);
+        }
+        return texture;
+    }
+
+    /** Whether a mod's class is there, found without running anything of it. */
+    static boolean hasClass(String name) {
+        try {
+            Class.forName(name, false, CreatureCompats.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError absent) {
+            return false;
+        }
     }
 }

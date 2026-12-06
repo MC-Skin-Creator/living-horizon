@@ -19,24 +19,20 @@ import java.lang.invoke.MethodType;
  * Reached by reflection, so that the mod loads without it; any failure turns it off, said once
  * in the log.
  */
-public final class EtfLink {
+final class EtfLink implements CreatureCompat {
     private static final String ROOT = "traben.entity_texture_features.";
     /** ETF's own copy of a texture, its emissive pixels taken out, is in a namespace of this prefix. */
     private static final String PATCHED = "etf_patched_";
 
-    private static @Nullable MethodHandle variantOf;
+    private @Nullable MethodHandle variantOf;
     //? if <1.21.9 {
-    /*private static @Nullable MethodHandle stateOf, mount, unMount;
+    /*private @Nullable MethodHandle stateOf, mount, unMount;
     *///?}
-    private static boolean looked;
+    private boolean looked;
 
-    private EtfLink() {
-    }
-
-    /** Whether ETF is there, in a version this mod knows. */
-    public static boolean present() {
-        if (!looked) find();
-        return variantOf != null;
+    /** Whether ETF's classes are there; the adapter is made only then, as ETF is found by its classes. */
+    static boolean installed() {
+        return CreatureCompats.hasClass(ROOT + "ETFApi");
     }
 
     /**
@@ -44,7 +40,8 @@ public final class EtfLink {
      * names: {@code texture} itself without ETF, or when no pack has another for it. Never a
      * blink, nor ETF's copy patched for an emissive layer: the texture worn, whatever the frame.
      */
-    public static Identifier worn(Entity entity, Identifier texture) {
+    @Override
+    public Identifier wornTexture(Entity entity, Identifier texture) {
         if (!looked) find();
         MethodHandle handle = variantOf;
         if (handle == null) return texture;
@@ -75,8 +72,10 @@ public final class EtfLink {
      * told of. The mod draws its figures, far away and in the impostor pictures, through their
      * renderer, without that draw. Gives back what undoes it.
      ^/
-    public static Runnable drawing(EntityRenderState state) {
+    @Override
+    public Runnable drawing(Object figure) {
         if (!looked) find();
+        EntityRenderState state = (EntityRenderState) figure;
         MethodHandle of = stateOf, on = mount, off = unMount;
         if (of == null || on == null || off == null) return NOTHING;
         try {
@@ -105,7 +104,7 @@ public final class EtfLink {
     };
     *///?}
 
-    private static void find() {
+    private void find() {
         looked = true;
         try {
             Class<?> api = Class.forName(ROOT + "ETFApi");
