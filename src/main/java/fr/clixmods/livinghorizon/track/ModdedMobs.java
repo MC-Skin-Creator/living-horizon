@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
-import fr.clixmods.livinghorizon.compat.AmbientBirds;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.Graveyard;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
@@ -29,11 +29,6 @@ public final class ModdedMobs {
     private static final Map<String, Known> KNOWN = new HashMap<>();
 
     static {
-        // Ambient Birds (Fabric, 1.21.2 to 1.21.10): birds this client alone sees, which perch
-        // round the player and fly off in flocks. Far away they wheel in the sky, wings out.
-        for (String bird : List.of("tit", "crow", "jay", "bullfinch", "sparrow", "lark", "seagull", "owl", "woodpecker")) {
-            KNOWN.put("ambientbirds:" + bird, new Known(MobFlight.WHEEL, AmbientBirds::flying));
-        }
         // The Graveyard (every version): crows, ravens and magpies, which fly about graveyards and
         // perch on gravestones. Far away they wheel over where they were met, wings flapping.
         for (String bird : List.of("crow", "raven", "magpie")) {
@@ -47,12 +42,13 @@ public final class ModdedMobs {
     /** How a mob of another mod flies far away: null for one that walks, or one not known here. */
     static @Nullable MobFlight flight(String type) {
         Known known = KNOWN.get(type);
-        return known == null ? null : known.flight();
+        return known == null ? CreatureCompats.flight(type) : known.flight();
     }
 
     /** Makes a copy of a mob of another mod ready to be drawn far away: nothing for one not known here. */
     static void prepare(String type, Entity copy) {
         Known known = KNOWN.get(type);
         if (known != null && known.prepare() != null) known.prepare().accept(copy);
+        CreatureCompats.prepareCopy(type, copy);
     }
 }

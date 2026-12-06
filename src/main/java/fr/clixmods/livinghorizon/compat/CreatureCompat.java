@@ -1,0 +1,39 @@
+package fr.clixmods.livinghorizon.compat;
+
+import fr.clixmods.livinghorizon.track.MobFlight;
+import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What the mod does for the creatures of another mod: one adapter per mod, made only when that
+ * mod is installed ({@link CreatureCompats#KNOWN}), and reached by reflection inside, so that the
+ * mod loads without it. Every hook does nothing unless the adapter overrides it, and the registry
+ * calls an adapter only for the hooks it overrides.
+ *
+ * <p>A hook that takes an entity is called only for the classes the adapter {@link #covers}, worked
+ * out once per class: a vanilla mob pays one cached lookup at most, nothing when no installed mod
+ * has that hook. The other hooks are called on every installed adapter that has them.
+ *
+ * <p>Client only: nothing a dedicated server loads reaches an adapter.
+ */
+public interface CreatureCompat {
+    /**
+     * Whether the hooks that take an entity may apply to entities of this class. Asked once per
+     * class, from any thread. False for a class whose entities the hooks would leave alone anyway
+     * only spares the calls: it never changes what they do.
+     */
+    default boolean covers(Class<?> type) {
+        return true;
+    }
+
+    // --- Remembered mobs: their copies, which never tick -------------------------------------
+
+    /** How a remembered mob of this type id flies far away, null for one of another mod or that walks. Any thread. */
+    default @Nullable MobFlight flight(String type) {
+        return null;
+    }
+
+    /** Makes the copy of a remembered mob of this type id ready to be drawn as its mod draws it. */
+    default void prepareCopy(String type, Entity copy) {
+    }
+}
