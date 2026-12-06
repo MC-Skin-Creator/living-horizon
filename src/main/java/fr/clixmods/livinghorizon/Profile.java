@@ -158,13 +158,15 @@ public final class Profile {
         private static final double SMOOTHING = 0.95;
         private final long[] worst = new long[(int) WINDOW_SECONDS];
         private final long[] worstSecond = new long[(int) WINDOW_SECONDS];
-        private long last, bytes = -1, calls, perFrame, thisFrame, at;
+        private long last, bytes = -1, calls, perFrame, thisFrame, at, windowNanos, windowCalls;
         private double average;
         private boolean seen;
 
         /** {@code now} is {@code System.nanoTime()}, passed in so that a test can move it. */
         public synchronized void record(long nanos, long bytesNow, long now) {
             last = nanos;
+            windowNanos += nanos;
+            windowCalls++;
             if (bytesNow >= 0) bytes = bytesNow;
             average = seen ? average * SMOOTHING + nanos * (1 - SMOOTHING) : nanos;
             seen = true;
@@ -208,6 +210,14 @@ public final class Profile {
             return max;
         }
 
+        /** The time and the calls since the last drain, then starts again: for {@code debug.PerfLog}. */
+        public synchronized long[] drain() {
+            long[] out = {windowNanos, windowCalls};
+            windowNanos = 0;
+            windowCalls = 0;
+            return out;
+        }
+
         public synchronized long calls() {
             return calls;
         }
@@ -233,7 +243,7 @@ public final class Profile {
             java.util.Arrays.fill(worstSecond, 0);
             last = 0;
             bytes = -1;
-            calls = perFrame = thisFrame = at = 0;
+            calls = perFrame = thisFrame = at = windowNanos = windowCalls = 0;
             average = 0;
             seen = false;
         }

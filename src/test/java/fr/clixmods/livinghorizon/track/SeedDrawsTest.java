@@ -60,6 +60,37 @@ class SeedDrawsTest {
     }
 
     @Test
+    void guessesEndermenOnTheIslandsOfTheEnd() {
+        // The game puts no mob in the End as it generates it: its endermen are guessed, on land only.
+        DimensionType end = SeedDraws.vanillaLookup().lookupOrThrow(Registries.DIMENSION_TYPE)
+                .getOrThrow(BuiltinDimensionTypes.END).value();
+        LevelHeightAccessor height = LevelHeightAccessor.create(0, 256);
+        SeedDraws.Source source = SeedDraws.vanilla("minecraft:the_end", 4242L, "minecraft:end", SeedDraws.END_BIOMES,
+                height, end, null);
+        assertNotNull(source);
+        assertTrue(source.filled());
+        // The main island, around the middle, and the void between it and the outer islands.
+        long[] island = new long[144];
+        for (int i = 0; i < island.length; i++) island[i] = SeedDraws.chunk(i % 12 - 6, i / 12 - 6);
+        Long2ObjectMap<List<PositionsMessage.Mob>> first = SeedMobs.draw(source, island, null);
+        assertFalse(first.isEmpty(), "no enderman on the main island");
+        assertEquals(first, SeedMobs.draw(source, island, null));
+        int enderman = MobKinds.kind("minecraft:enderman");
+        for (List<PositionsMessage.Mob> mobs : first.values()) {
+            for (PositionsMessage.Mob mob : mobs) {
+                assertTrue(SeedDraws.foreseen(mob.id()));
+                assertEquals(enderman, mob.kind());
+                assertEquals("minecraft:the_end", mob.dimension());
+                assertTrue(mob.y() > 0, "an enderman over the void");
+            }
+        }
+        long[] gap = new long[64];
+        for (int i = 0; i < gap.length; i++) gap[i] = SeedDraws.chunk(40 + i % 8, i / 8);
+        assertTrue(SeedMobs.draw(source, gap, null).isEmpty(), "endermen in the void around the main island");
+        assertFalse(MobKinds.shared("minecraft:enderman"), "a server would remember real endermen, which despawn");
+    }
+
+    @Test
     void packsAChunkAsTheGameDoes() {
         int[][] chunks = {{0, 0}, {1, -1}, {-30000, 29999}, {123456, -654321}};
         for (int[] chunk : chunks) {

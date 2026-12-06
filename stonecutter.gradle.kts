@@ -202,6 +202,8 @@ stonecutter parameters {
                 "\\bcom\\.mojang\\.renderpearl\\.api\\.textures\\.(\\w+)", "com.mojang.blaze3d.textures.$1")
         replace("\\bcom\\.mojang\\.blaze3d\\.GpuFormat\\b", "com.mojang.renderpearl.api.GpuFormat",
                 "\\bcom\\.mojang\\.renderpearl\\.api\\.GpuFormat\\b", "com.mojang.blaze3d.GpuFormat")
+        replace("\\bcom\\.mojang\\.blaze3d\\.vulkan\\.(\\w+)", "com.mojang.renderpearl.backend.vulkan.$1",
+                "\\bcom\\.mojang\\.renderpearl\\.backend\\.vulkan\\.(\\w+)", "com.mojang.blaze3d.vulkan.$1")
         replace("\\bcom\\.mojang\\.blaze3d\\.opengl\\.GlTexture\\b", "com.mojang.renderpearl.backend.opengl.GlTexture",
                 "\\bcom\\.mojang\\.renderpearl\\.backend\\.opengl\\.GlTexture\\b", "com.mojang.blaze3d.opengl.GlTexture")
         // And a quaternion turns a pose with rotate, the keyboard is no longer GLFW's.

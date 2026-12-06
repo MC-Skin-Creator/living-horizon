@@ -32,7 +32,10 @@ public final class DebugScreen extends SideOptionsScreen {
         FarConfig c = FarConfig.get();
 
         header(Component.translatable(KEY + "debug.view"));
-        list.addSmall(bool("debugHud", c.debugHud, v -> c.debugHud = v));
+        list.addSmall(bool("debugHud", c.debugHud, v -> c.debugHud = v),
+                bool("debugAllPictured", c.debugAllPictured, v -> c.debugAllPictured = v));
+        list.addSmall(bool("debugBakeProgress", c.debugBakeProgress, v -> c.debugBakeProgress = v),
+                bool("debugBakeThread", c.debugBakeThread, v -> c.debugBakeThread = v));
         list.addBig(choice("debugDepthView", List.of("0", "1", "2", "3", "4"), String.valueOf(c.debugDepthView),
                 v -> c.debugDepthView = Integer.parseInt(v)));
         list.addSmall(
@@ -57,6 +60,9 @@ public final class DebugScreen extends SideOptionsScreen {
                 bool("depthOcclusion", c.depthOcclusion, v -> c.depthOcclusion = v),
                 bool("optLazyDepth", c.optLazyDepth, v -> c.optLazyDepth = v),
                 bool("optDepthRegion", c.optDepthRegion, v -> c.optDepthRegion = v),
+                bool("optChoiceThread", c.optChoiceThread, v -> c.optChoiceThread = v),
+                bool("optCullBoxCache", c.optCullBoxCache, v -> c.optCullBoxCache = v),
+                bool("optOcclusionHalf", c.optOcclusionHalf, v -> c.optOcclusionHalf = v),
                 bool("optParallelRead", c.optParallelRead, v -> c.optParallelRead = v),
                 bool("optColumnCache", c.optColumnCache, v -> c.optColumnCache = v),
                 bool("hideOccludedMobs", c.hideOccludedMobs, v -> c.hideOccludedMobs = v),

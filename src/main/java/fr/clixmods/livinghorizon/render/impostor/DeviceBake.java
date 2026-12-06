@@ -28,7 +28,8 @@ import org.joml.Matrix4fStack;
  * Bakes on 1.21.5 ({@link BakeBackend}): the game's GPU device, at the start of the frame. This
  * version has no output override to point the drawing elsewhere, so a target of ours stands in
  * for the main one while a figure is drawn ({@link ImpostorAtlas#drawing()}). The views are
- * copied into a buffer one by one and read back a frame or two later.
+ * copied into a buffer one by one, a few a frame for an octahedral sheet, and read back a frame
+ * or two after the last.
  ^/
 final class DeviceBake implements BakeBackend {
     /^* The format of the pages. ^/
@@ -52,84 +53,191 @@ final class DeviceBake implements BakeBackend {
         }
     }
 
-    /^* The target views are drawn in. ^/
-    private @Nullable RenderTarget target;
+    /^* The targets views are drawn in, one per size of view (classic or octahedral). ^/
+    private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
     public AbstractTexture create(String label, int width, int height) {
         return new PageTexture(label, width, height);
     }
 
-    private RenderTarget target() {
-        if (target == null) target = new TextureTarget("living horizon impostor", ImpostorAtlas.RENDER, ImpostorAtlas.RENDER, true);
-        return target;
+    /^* The depth of each view is read back with it, for the octahedral sheets' normal maps. ^/
+    @Override
+    public boolean readsDepth() {
+        return true;
+    }
+
+    private RenderTarget target(int render) {
+        return targets.computeIfAbsent(render, side -> new TextureTarget("living horizon impostor", side, side, true));
+    }
+
+    /^* A figure whose views are being drawn, a few a frame. ^/
+    private static final class Batch {
+        ImpostorAtlas.Request request;
+        double size;
+        ReadBack readBack;
+        int render, bytes, views, next;
+        GpuBuffer buffer;
+        /^* The first view's vertices, which the others replay ({@link BakeReplay}); null when drawn view by view. ^/
+        java.util.List<BakeReplay.Mesh> meshes;
+        /^* From where the first view has the figure back to the figure's own place. ^/
+        org.joml.Matrix4f fromFirst;
+        /^* Handed to the picture thread, which hands the pictures back itself. ^/
+        boolean handed;
+        /^* The depth of each view, read straight from OpenGL, for a sheet with a normal map; null otherwise. ^/
+        float[][] depths;
+    }
+
+    @Override
+    public void drawViews(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
+        Object batch = start(minecraft, request, size, readBack);
+        try {
+            resume(minecraft, batch, Integer.MAX_VALUE);
+        } catch (RuntimeException | LinkageError error) {
+            abandon(batch);
+            throw error;
+        }
+    }
+
+    @Override
+    public Object start(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
+        Batch batch = new Batch();
+        batch.request = request;
+        batch.size = size;
+        batch.readBack = readBack;
+        int render = batch.render = request.render();
+        batch.bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
+        batch.views = request.views();
+        if (ImpostorAtlas.normalMaps(request)) batch.depths = new float[batch.views][];
+        batch.buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
+                BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, batch.bytes * batch.views);
+        return batch;
+    }
+
+    @Override
+    public void abandon(Object started) {
+        ((Batch) started).buffer.close();
     }
 
     /^*
-     * Draws the views one by one into our target, which the game takes for its main one
+     * Draws the next views one by one into our target, which the game takes for its main one
      * meanwhile: this version has no output override to point the drawing elsewhere.
      ^/
     @Override
-    public void drawViews(Minecraft minecraft, ImpostorAtlas.Request request, double size, ReadBack readBack) {
-        int render = request.render();
+    public boolean resume(Minecraft minecraft, Object started, int count) {
+        Batch batch = (Batch) started;
+        int render = batch.render;
         GpuDevice device = RenderSystem.getDevice();
-        int bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
-        GpuBuffer buffer = device.createBuffer(() -> "living horizon impostor read back", BufferType.PIXEL_PACK,
-                BufferUsage.STATIC_READ, bytes * ImpostorViews.VIEWS);
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         // Whatever is still pending goes where it belongs, before our target stands in.
         buffers.endBatch();
-        RenderTarget target = target();
+        RenderTarget target = target(render);
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         FogParameters fog = RenderSystem.getShaderFog();
         RenderSystem.backupProjectionMatrix();
         modelView.pushMatrix().identity();
         ImpostorAtlas.drawing(target);
-        boolean sent = false;
         try {
             CommandEncoder encoder = device.createCommandEncoder();
             RenderSystem.setShaderFog(FogParameters.NO_FOG);
-            RenderSystem.setShaderLights(ImpostorAtlas.LIGHT_0, ImpostorAtlas.LIGHT_1);
+            // A sheet with a normal map is lit evenly: its shader lights it from that map.
+            boolean even = ImpostorAtlas.evenLight(batch.request);
+            RenderSystem.setShaderLights(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0,
+                    even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
             RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, render, render, 0f, -1000f, 1000f),
                     ProjectionType.ORTHOGRAPHIC);
-            for (int view = 0; view < ImpostorViews.VIEWS; view++) {
+            int until = (int) Math.min(batch.views, (long) batch.next + count);
+            for (int view = batch.next; view < until; view++) {
                 encoder.clearColorAndDepthTextures(target.getColorTexture(), 0, target.getDepthTexture(), 1.0);
-                ImpostorAtlas.draw(minecraft, request, view, ImpostorAtlas.pose(request, size, render), buffers);
-                buffers.endBatch();
-                boolean last = view == ImpostorViews.VIEWS - 1;
-                encoder.copyTextureToBuffer(target.getColorTexture(), buffer, bytes * view,
-                        last ? () -> readBack(request, buffer, readBack) : () -> {
+                // The first view of a mob drawn by the game, its vertices kept: the others replay them, turned.
+                boolean keep = view == 0 && ImpostorAtlas.replayable(batch.request);
+                if (keep) BakeReplay.start();
+                try {
+                    if (batch.meshes != null) {
+                        BakeReplay.replay(batch.meshes, new org.joml.Matrix4f(ImpostorAtlas.placement(batch.request, batch.size, render, view))
+                                .mul(batch.fromFirst), new fr.clixmods.livinghorizon.render.Sink(buffers));
+                    } else {
+                        ImpostorAtlas.draw(minecraft, batch.request, view, ImpostorAtlas.pose(batch.request, batch.size, render, view), buffers);
+                    }
+                    buffers.endBatch();
+                } finally {
+                    if (keep) {
+                        batch.meshes = BakeReplay.stop();
+                        batch.fromFirst = ImpostorAtlas.placement(batch.request, batch.size, render, 0).invert();
+                    }
+                }
+                // Every view drawn on the picture thread where it can: this frame paid for the first alone.
+                if (keep && batch.meshes != null && handOver(batch, batch.request, render, batch.views)) {
+                    batch.next = batch.views;
+                    batch.handed = true;
+                    // Nothing is read back from this buffer: the thread reads its own.
+                    batch.buffer.close();
+                    break;
+                }
+                if (batch.depths != null && target.getDepthTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) {
+                    float[] depth = new float[render * render];
+                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(gl.glId(), depth);
+                    batch.depths[view] = ImpostorPixels.heights(depth, false);
+                }
+                boolean last = view == batch.views - 1;
+                encoder.copyTextureToBuffer(target.getColorTexture(), batch.buffer, batch.bytes * view,
+                        last ? () -> readBack(batch) : () -> {
                         }, 0);
             }
-            sent = true;
+            if (!batch.handed) batch.next = until;
         } finally {
             ImpostorAtlas.drawing(null);
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
             RenderSystem.setShaderFog(fog);
             Lighting.setupFor3DItems();
-            if (!sent) buffer.close();
         }
+        return batch.next >= batch.views;
     }
 
-    /^* The views are read back: their pixels go on to {@code readBack}. ^/
-    private static void readBack(ImpostorAtlas.Request request, GpuBuffer buffer, ReadBack readBack) {
+    /^* The views are read back: their pixels go on to the batch's read back. ^/
+    private static void readBack(Batch batch) {
         int[][] pictures = null;
+        float[][] depths = null;
         Throwable failure = null;
         long started = Profile.begin(Profile.Section.BAKE_READ_BACK);
         try {
-            if (readBack.wanted()) {
-                try (GpuBuffer.ReadView mapped = RenderSystem.getDevice().createCommandEncoder().readBuffer(buffer)) {
-                    pictures = ImpostorPixels.views(mapped.data(), ImpostorViews.VIEWS, request.render());
+            if (batch.readBack.wanted()) {
+                try (GpuBuffer.ReadView mapped = RenderSystem.getDevice().createCommandEncoder().readBuffer(batch.buffer)) {
+                    pictures = ImpostorPixels.views(mapped.data(), batch.views, batch.render);
+                }
+                if (batch.depths != null) {
+                    depths = batch.depths;
+                    // A view whose depth could not be read is lit as a flat picture.
+                    for (int view = 0; view < depths.length; view++) {
+                        if (depths[view] == null) depths[view] = ImpostorPixels.noDepth(batch.render);
+                    }
                 }
             }
         } catch (RuntimeException | LinkageError error) {
             failure = error;
         } finally {
-            buffer.close();
+            batch.buffer.close();
             Profile.end(Profile.Section.BAKE_READ_BACK, started);
         }
-        readBack.done(pictures, failure);
+        batch.readBack.done(pictures, depths, failure);
+    }
+
+    /^*
+     * Every view of a figure, from its first view's vertices, to the picture thread: each turned and
+     * moved to a cell of its own in one target, eight to a row. Whether the thread took them.
+     ^/
+    private static boolean handOver(Batch batch, ImpostorAtlas.Request request, int render, int views) {
+        int columns = Math.min(views, 8), rows = (views + columns - 1) / columns;
+        org.joml.Matrix4f[] moves = new org.joml.Matrix4f[views];
+        for (int view = 0; view < views; view++) {
+            moves[view] = new org.joml.Matrix4f()
+                    .translation(view % columns * render, view / columns * render, 0f)
+                    .mul(ImpostorAtlas.placement(request, batch.size, render, view))
+                    .mul(batch.fromFirst);
+        }
+        return BakeThread.submit(batch.meshes, moves, columns * render, rows * render, render, columns,
+                ImpostorAtlas.normalMaps(request), ImpostorAtlas.evenLight(request), batch.readBack);
     }
 
     @Override

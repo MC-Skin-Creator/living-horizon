@@ -270,6 +270,15 @@ public final class RestingPlayers {
     private List<Spot> shown = List.of();
     /** A spot changed or went since {@link #shown} was chosen: brought up to date when next asked. */
     private boolean shownStale;
+    /** A spot added, moved or gone since the spots shown were chosen: {@link #shown} clears the other. */
+    private boolean rechoose;
+    /** Where, in which level and for how many the spots shown were last chosen, and how many ticks ago. */
+    private @Nullable ClientLevel chosenLevel;
+    private double chosenX, chosenZ;
+    private int chosenMost, chosenAge;
+    /** Ticks after which, or blocks the camera moves before, the spots shown are chosen again. */
+    private static final int CHOOSE_AGAIN = 20;
+    private static final double CHOOSE_MOVED = 1;
     private boolean wasAttacking;
 
     /** Blocks from the eye to the point aimed at on a sleeper: about the reach of a hand. */
@@ -289,7 +298,7 @@ public final class RestingPlayers {
 
     /**
      * Those drawn: in the camera's dimension, the {@link FarConfig#maxOfflinePlayers} nearest
-     * it, chosen again every tick ({@link #choose}). One woken or cleared since is left out at
+     * it, chosen again as the camera moves or spots change ({@link #choose}). One woken or cleared since is left out at
      * once, one moved is there as it is now; drawing a frame otherwise works out nothing.
      */
     public List<Spot> shown() {
@@ -321,6 +330,21 @@ public final class RestingPlayers {
     /** Chooses who is drawn ({@link #shown}); the puppets of the others are let go. */
     private void choose(ClientLevel level, FarConfig config) {
         Entity camera = Minecraft.getInstance().getCameraEntity();
+        // The same as last tick unless something it depends on changed: sorting every spot
+        // remembered, every tick, cost more than the puppets' own lives.
+        if (camera != null && !rechoose && chosenLevel == level && chosenMost == config.maxOfflinePlayers
+                && ++chosenAge < CHOOSE_AGAIN
+                && Math.abs(camera.getX() - chosenX) < CHOOSE_MOVED && Math.abs(camera.getZ() - chosenZ) < CHOOSE_MOVED) {
+            return;
+        }
+        chosenLevel = camera == null ? null : level;
+        chosenMost = config.maxOfflinePlayers;
+        chosenAge = 0;
+        rechoose = false;
+        if (camera != null) {
+            chosenX = camera.getX();
+            chosenZ = camera.getZ();
+        }
         shown = camera == null ? List.of() : nearest(spots.values(), SharedPositions.dimensionId(level.dimension()),
                 camera.getX(), camera.getZ(), config.maxOfflinePlayers);
         shownStale = false;
@@ -353,6 +377,7 @@ public final class RestingPlayers {
         fromHost.clear();
         puppets.clear();
         shown = List.of();
+        chosenLevel = null;
         lookedAt = null;
         file = null;
     }
@@ -361,6 +386,7 @@ public final class RestingPlayers {
     void forgetPuppets() {
         puppets.clear();
         shown = List.of();
+        chosenLevel = null;
         lookedAt = null;
     }
 
@@ -433,7 +459,7 @@ public final class RestingPlayers {
             fromHost.remove(name);
             fakes.remove(name);
             Spot gone = spots.remove(name);
-            shownStale = true;
+            shownStale = rechoose = true;
             if (gone != null) puppets.remove(gone);
             if (lookedAt != null && key(lookedAt.name()).equals(name)) lookedAt = null;
         }
@@ -460,7 +486,7 @@ public final class RestingPlayers {
         fromHost.remove(key(name));
         fakes.remove(key(name));
         Spot gone = spots.remove(key(name));
-        shownStale = true;
+        shownStale = rechoose = true;
         if (gone != null) {
             puppets.remove(gone);
             if (lookedAt != null && key(lookedAt.name()).equals(key(name))) lookedAt = null;
@@ -480,7 +506,7 @@ public final class RestingPlayers {
 
     private void put(Spot spot) {
         Spot old = spots.put(key(spot.name()), spot);
-        shownStale = true;
+        shownStale = rechoose = true;
         RestingPuppet puppet = old != null ? puppets.remove(old) : null;
         if (puppet != null && old.restsLike(spot)) {
             // Only how they look changed: the same puppet goes on where it is, dressed again.
@@ -615,7 +641,7 @@ public final class RestingPlayers {
         for (String name : List.copyOf(fakes)) {
             if (fromHost.contains(name) || !which.test(name)) continue;
             Spot gone = spots.remove(name);
-            shownStale = true;
+            shownStale = rechoose = true;
             if (gone != null) {
                 count++;
                 puppets.remove(gone);
@@ -630,6 +656,7 @@ public final class RestingPlayers {
     public void forgetAll() {
         spots.clear();
         shown = List.of();
+        chosenLevel = null;
         fakes.clear();
         fromHost.clear();
         puppets.clear();
@@ -778,7 +805,7 @@ public final class RestingPlayers {
         RestingPuppet puppet = puppets.remove(spot);
         if (puppet != null) puppets.put(kept, puppet);
         if (lookedAt == spot) lookedAt = kept;
-        shownStale = true;
+        shownStale = rechoose = true;
         if (!fakes.contains(key)) dirty = true;
     }
 

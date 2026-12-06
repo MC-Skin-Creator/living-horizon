@@ -1,14 +1,12 @@
 name: release
 
-# Merging is what cuts a release: main produces a stable one, develop a pre-release.
-# Tags are created here rather than being the trigger. Doc-only changes are excluded:
-# develop builds unconditionally otherwise, and a jar carries no doc content worth a
-# pre-release.
+# Merging into main is what cuts a release. Tags are created here rather than being the
+# trigger. Doc-only changes are excluded: a jar carries no doc content worth a release.
+# develop runs nothing here: a merge into it publishes no pre-release.
 on:
   push:
     branches:
       - main
-      - develop
     paths-ignore:
       - '**.md'
       - 'LICENSE'
@@ -37,11 +35,12 @@ concurrency:
 # failing is re-run alone, without publishing the others or announcing twice.
 jobs:
   version:
+    # Run by hand from another branch, it releases nothing: every job below is skipped.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
-      channel: ${{ steps.version.outputs.channel }}
       targets: ${{ steps.targets.outputs.targets }}
       prebuilt: ${{ steps.prebuilt.outputs.run }}
 
@@ -60,19 +59,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ "${{ github.ref_name }}" = 'develop' ]; then
-            # The same script as the pull request build, so a merge gets the number
-            # its pull request stamped on its jars.
-            version=$(.github/scripts/release-version.sh develop)
-            channel=dev
-          elif [ -n "$MANUAL_VERSION" ]; then
+          if [ -n "$MANUAL_VERSION" ]; then
             # The manual path exists for the versions no commit message should
             # decide on its own: the first release, and 1.0.0.
             version="$MANUAL_VERSION"
-            channel=stable
           else
+            # The same script as the pull request build, so a merge gets the number
+            # its pull request stamped on its jars.
             version=$(.github/scripts/release-version.sh main)
-            channel=stable
           fi
 
           if [ -z "$version" ]; then
@@ -87,11 +81,10 @@ jobs:
             exit 0
           fi
 
-          echo "Releasing v${version} (${channel})"
+          echo "Releasing v${version}"
           {
             echo 'release=true'
             echo "version=${version}"
-            echo "channel=${channel}"
           } >> "$GITHUB_OUTPUT"
 
       - name: List the targets
@@ -102,7 +95,7 @@ jobs:
 
       - name: Look for the pull request's build
         # The build workflow leaves a marker once every target of a pull request into
-        # develop or main is built, named after the merged files and the version it
+        # main is built, named after the merged files and the version it
         # stamped. Its jars are taken when both match this commit's, and the run built
         # the pull request this commit merged: its head is one of the parents, so the
         # workflow that made them is the reviewed one now on this branch. Anything
@@ -203,8 +196,8 @@ jobs:
             21
 
       - name: Restore the Gradle cache
-        # Read only, as on a pull request: develop reads what the cache workflow saved
-        # there, main finds nothing of it and builds without.
+        # Read only, as on a pull request: the cache workflow saves it on develop, which
+        # main cannot read, so main mostly builds without.
         if: steps.reuse.outputs.taken != 'true'
         uses: ./.github/actions/gradle-cache
         with:
@@ -230,7 +223,8 @@ jobs:
 
       - name: Build
         if: steps.reuse.outputs.taken != 'true'
-        # The tests already ran on the pull request; this only builds the jar. A
+        # The tests already ran on the pull request into main, for every target; this
+        # only builds the jar. A
         # download that fails or hangs is tried again (gradle.sh); any other failure is not.
         env:
           NODE: ${{ matrix.target.node }}
@@ -269,10 +263,9 @@ jobs:
           node-version: '24'
 
       - name: Record the version on main
-        # Only stable releases write the number back, so the file on main always
-        # states the version that was actually released. A push made with
-        # GITHUB_TOKEN does not start another workflow run, so this cannot loop.
-        if: needs.version.outputs.channel == 'stable'
+        # The number is written back, so the file on main always states the version
+        # that was actually released. A push made with GITHUB_TOKEN does not start
+        # another workflow run, so this cannot loop.
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -288,38 +281,21 @@ jobs:
           git add -A changelog
           git commit -m "chore: release v${VERSION}"
           git tag "v${VERSION}"
-          git push origin HEAD:"${{ github.ref_name }}"
+          git push origin HEAD:main
           git push origin "v${VERSION}"
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
-          CHANNEL: ${{ needs.version.outputs.channel }}
         run: |
           set -euo pipefail
 
           # A release from main is a full release, GitHub's "Latest" one, never a
           # pre-release. Below 1.0.0 the mod is in beta: the title says so.
           args=(--generate-notes --title "v${VERSION}" --latest)
-          if [ "$CHANNEL" = 'stable' ] && [[ $VERSION == 0.* ]]; then
+          if [[ $VERSION == 0.* ]]; then
             args=(--generate-notes --title "v${VERSION} (beta)" --latest)
-          fi
-
-          if [ "$CHANNEL" = 'dev' ]; then
-            # Marked as a pre-release so it never displays as the latest version.
-            args=(--generate-notes --title "v${VERSION}" --prerelease --latest=false --target "${{ github.sha }}")
-
-            # Generate the notes from the last stable release, so a dev build lists
-            # what it adds over the last thing that shipped rather than over the
-            # previous dev build. Skipped while no stable release exists: passing an
-            # empty --notes-start-tag fails the command.
-            # || true because grep exits 1 when there is no tag at all, and under
-            # pipefail that would kill the step before gh is ever reached.
-            last_stable=$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-dev\.' | head -n 1 || true)
-            if [ -n "$last_stable" ]; then
-              args+=(--notes-start-tag "$last_stable")
-            fi
           fi
 
           # Wherever the artifacts unpacked them: the jar of every target.
@@ -327,7 +303,6 @@ jobs:
           echo "${#files[@]} files"
           gh release create "v${VERSION}" "${args[@]}" "${files[@]}"
 
-  # Stable releases only: the -dev builds are untested previews and stay on GitHub.
   # One job per platform, so a failure on one is re-run alone. Each takes the jars from
   # the GitHub release and is skipped, not failed, while the platform's token or id is
   # missing: MODRINTH_TOKEN, CURSEFORGE_TOKEN, NEXUSMODS_TOKEN (secrets) and
@@ -335,7 +310,6 @@ jobs:
   # Nexus page's URL).
   modrinth:
     needs: [version, release]
-    if: needs.version.outputs.channel == 'stable'
     uses: ./.github/workflows/publish.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -344,7 +318,6 @@ jobs:
 
   curseforge:
     needs: [version, release]
-    if: needs.version.outputs.channel == 'stable'
     uses: ./.github/workflows/publish.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -353,7 +326,6 @@ jobs:
 
   nexus:
     needs: [version, release]
-    if: needs.version.outputs.channel == 'stable'
     uses: ./.github/workflows/publish.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -366,11 +338,9 @@ jobs:
   # changelog from the release tag - where the release job dated it - and posts that
   # version in each language that has a webhook secret (DISCORD_WEBHOOK_EN / _FR, or
   # DISCORD_WEBHOOK alone for English), pinging the role whose ID is in the
-  # DISCORD_ROLE_EN / _FR or DISCORD_ROLE variable (@Updates when unset). Stable releases only: the -dev builds are
-  # never announced.
+  # DISCORD_ROLE_EN / _FR or DISCORD_ROLE variable (@Updates when unset).
   announce:
     needs: [version, release]
-    if: needs.version.outputs.channel == 'stable'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the release

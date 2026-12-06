@@ -589,6 +589,15 @@ has its herds from afar, about where the game will put them.
 - **Where.** Only a dimension of the usual terrain (`NoiseBasedChunkGenerator`, mobs not
   switched off by its settings, no ceiling) with mobs spawning (`doMobSpawning`, from 1.21.11
   where the game reads it there too).
+- **The End.** The End (its own biome source, `TheEndBiomeSource`) gets no first animals: its endermen spawn
+  round the players and despawn once they leave, so a generated chunk keeps none either. Its
+  monsters are guessed instead (`SeedDraws.Source.filled`, `SeedDraws.filled`): three chunks in
+  ten get a group of one to four of a kind its biome lists (endermen), on columns of land, drawn
+  from the seed and the chunk, never the game's draws. Generated chunks are not left out there,
+  only loaded ones. The enderman has a kind number (`MobKinds`) for that alone: a server never
+  remembers nor shares a real one (`MobKinds.shared`). A server sharing its seed names the End's
+  generator too (`minecraft:end`, `SeedDraws.END_BIOMES`), which a client builds again with the
+  game's `TheEndBiomeSource`.
 
 Three ways in, all of them the same draws:
 
@@ -609,7 +618,16 @@ Three ways in, all of them the same draws:
    remembered mobs at once, and again every five ticks while it moves.
 3. **By hand**: *Guess Nearby Mobs* (a button next to *Scan Nearby Mobs*, or
    `/livinghorizon foresee [radius]`), every chunk within `foreseeRadius` (64 chunks, up to
-   1024), in parts of 65536 chunks, saying in the chat how far it got.
+   1024) not asked for yet, the nearest first, in parts of 4096 chunks, saying in the chat how
+   far it got. The button opens `ui/ProgressMapScreen`, which stays open while it runs: *Start*
+   (greyed while one runs, or once every chunk within the radius was asked for:
+   `Foresight.guessedWithin`, counted from the bits of each 32-by-32 block), *Stop* (`Foresight.stop`:
+   ends after the part under way), the radius, and how far it has come. The chunks are drawn in the
+   world behind it as a distance is (`DistancePreview.showChunks`): the orange fence of the radius,
+   and a green one along the edge between the chunks done and those left, worked out four times a
+   second on at most 192 squares across. *Scan Nearby Mobs* opens the same screen; `MobScan` reads
+   the saved chunks a part of 1024 at a time, the nearest first, marks each as read
+   (`MobScan.Progress`) and drops what it found when stopped. The `scanprogress` scenario checks both.
 
 Who works out what this client asks for:
 
@@ -619,7 +637,7 @@ Who works out what this client asks for:
 - **Another server with the mod whose owner shares the seed** (`shareSeed`, off by default): the
   server sends it (a `SEED` message, every five seconds) with, for each dimension whose generator
   is the game's own, its noise settings and biome preset (`SeedDraws.vanillaKeys`: the overworld,
-  large biomes or amplified, with no biome of a mod or a data pack). This client builds that
+  large biomes or amplified, with no biome of a mod or a data pack, and the End). This client builds that
   generator again from the game's own registries (`SeedDraws.vanilla`, `VanillaRegistries`, a
   second or two the first time) and draws on a thread of its own. It knows only the chunks it has
   held itself; a chunk generated elsewhere may show its foreseen animals beside its real ones.
@@ -950,7 +968,173 @@ picture loses nothing, and the game no longer builds a render state and a model 
 frame. A boat or a vehicle is pictured from every height, as a phantom or a ghast is
 (`ImpostorViews.HEIGHTS`): an aircraft flies overhead, and a parked one is seen from a cliff.
 
+### Octahedral impostors
+
+*Octahedral Mode* (`impostorOctahedral`, off by default; *Octahedral Settings...*, `ui/OctahedralScreen`,
+and the same rows on Sodium's page) bakes every mob and entity (not the birds) into an octahedral
+sheet instead: `impostorOctaGrid` by `impostorOctaGrid` frames (8 by default, 4 to 16) over the
+half sphere above the figure, unfolded on a hemi-octahedron, the edge of the grid on the horizon
+and its middle straight above (`ImpostorViews.frameDirection`). Each frame is drawn round the
+figure's middle. Frames are 32 pixels, four to a 64-pixel tile, eight tiles a row, the rows
+stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`, `frameY`): a sheet of
+grid 8 is two rows of tiles tall, of grid 16 eight. `SheetAllocator` gives such a kind pages whose
+rows are that tall (`tall`), counted as many rows against the budget, and the files on disk hold
+them as they are. The disk's fingerprint says how they were baked (`ImpostorAtlas.bakeLine`).
+An octahedral sheet has a key of its own (`ImpostorKey.octahedral`: the classic key, the grid,
+for the shader or a pack, with normal maps or not), so classic and octahedral sheets live side by
+side, in the pages and on disk: switching the mode, the grid or the normal maps only changes which
+keys are asked for (`ImpostorAtlas.shown`) and bakes nothing already baked. A page gets its normal
+map with the first sheet that has one. Turning a shader pack that reads normal maps on or off still
+bakes every sheet again (`relief`).
+
+**Drawn by the mod's shader** (no shader pack): a render type of its own (`OctahedralImpostors`),
+one pipeline per variant of the options, made the first time it is drawn, so that an option off
+costs nothing. The CPU writes four vertices per figure that differ only in their corner: its
+middle, its yaw and the grid (in the colour), its size and where its sheet is. The vertex shader
+(`octahedral_impostor.vsh`, the maths in `include/octahedral_impostor.glsl`) turns the quad to the
+camera, folds the way to the camera onto the grid and picks the frames:
+- *Blend Views* (`impostorOctaBlend`, `BLEND`): the three of the half cell it falls in, with
+  their weights; off, the nearest of the cell's four corners by angle.
+- The fragment shader reads each frame where the line of sight meets its plane. *Parallax*
+  (`impostorOctaParallax`, `PARALLAX`) moves that point, in one step, to where the frame's depth
+  puts the surface. The depth is the blue of the normal map: 0 at the front of the frame's sphere,
+  1 at its back. The normal's part towards the camera is worked out from red and green.
+- *Normal Map* (`impostorOctaNormals`, `NORMALS`): frames baked lit evenly, their normals turned
+  into the world's and lit with the game's two lights; off, baked with the game's shading and no
+  normal map (half the memory, and no parallax, whose depth it holds).
+- *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
+  kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
+  CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes
+  a rectangle per strip (`UV1`) instead of one quad: two, four, then one strip as the figure gets
+  under 32, 16 and 8 pixels. Off by default: every vertex is written by the CPU here, and most
+  figures are a few pixels tall.
+
+Then the light where the figure stands and the fog, as `entity.fsh` does. A model is never turned
+to a picture's angle before the switch (`impostorTurn`): the picture shows the way it faces.
+
+**Under a shader pack** the pack draws every entity with its own shaders, which know nothing of
+ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn through the classic
+render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
+(`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there. Its
+octahedral sheets have keys of their own (baked for the pack or for our shader), so a pack turned
+on or off throws away only the classic sheets, whose normal maps depend on it (`keepOctahedral`):
+turned back, the octahedral ones are still there.
+
+On every version, the shader too (`OctahedralImpostors.supported()`). 1.21.6 to 26.2 share
+`octahedral_impostor` (the includes it reads are the same there), whose normal map is a sampler up
+to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a composite state,
+opened by the access widener. 26.3's shaders take their includes and locations another way
+(`octahedral_impostor_renderpearl`). From 1.20.1 to 1.21.5 `octahedral_impostor_legacy` reads the
+game's plain uniforms: a pipeline on 1.21.5, a `ShaderProgram` the game makes when asked from
+1.21.2 (`octahedral_impostor_program.json`), and before that a `ShaderInstance` the game makes with
+its own as resources load, registered by `Events.shader` (`octahedral_impostor_legacy.json`). The
+variant is the define `VARIANT` where the game takes defines, a uniform set by the render type's
+texturing state before. Before 1.20.5 the entities' vertices come turned with the camera:
+`IViewRotMat` turns them back, and the normals into the lights' space. Before 1.21.2 the game
+resolves no other mod's include, so the build writes `octahedral_impostor.glsl` into the legacy
+shaders, and each jar holds only the shaders its version reads (`gradle/target.gradle.kts`): from
+1.21.2 the game resolves every mod's includes as resources load, and the 1.21.6 ones' made it drop
+every resource pack. `DeviceBake` (1.21.5) and `GlBake` (before) read each view's depth straight
+from OpenGL for the octahedral normal maps (`readsDepth`), lit evenly (before 1.20.5, whose light
+shader makes the directions of unit length, from the camera's side). Not done yet: outlines
+(debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it sees the
+horizon's frames).
+
+The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
+Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
+(`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it
+(`GhostRenderer.forced`); until it is baked the game draws it. *Always Simplify* (`debugAllPictured`,
+*Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
+Octahedral Mode on, with a *Simplification Distance* of 24 (Potato), 32, 40 (the default), 52 and 64
+blocks (Ultra); settings version 16 moves settings that were on a preset to its new values
+(`QualityPreset.matchesFormer`).
+
+Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
+Size* raised): it was a model past twice its picture's pixels, which made those settings look
+broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
+Through a spyglass the distance no longer counts, only the size on screen (`ImpostorThreshold.fromDistance`,
+`belowPixels`): *Simplification Size*, or 10 pixels when it is off. A mob brought close by the
+spyglass is its model, not a magnified picture.
+
 ### Baking the pictures
+
+- **No time limit.** Every figure waiting is baked in the frame that finds it (`ImpostorAtlas.BUDGET`
+  is unlimited, at the author's request: the pictures as soon as possible, a long frame meanwhile).
+  A backend still draws the views a few at a time (`BakeBackend.start`, `resume`;
+  `ImpostorAtlas.PENDING`), which a limit set again would spread over frames. Its frames are drawn at 64 pixels, half a
+  classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
+  thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
+  thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
+- **Replayed views** (from 1.21.11, `BakeReplay`). The game builds every vertex of a figure on
+  the CPU for each view: most of a sheet's cost. The first view of a mob or a player is drawn by the
+  game and its vertices are kept, on every version: before 1.21.1 from what the render types draw
+  (`RenderTypeEndMixin`, a built buffer read in its format's layout, replayed through the old vertex
+  builder), up to 26.1 from the meshes they draw (`RenderTypeDrawMixin`; `CompositeRenderTypeDrawMixin`
+  from 1.21.5 to 1.21.10, where the composite render type draws), from 26.2 from the feature
+  renderers' vertex builders (`RenderTypeFeatureRendererMixin`). Every view is then those vertices
+  moved from the first view's frame to its own (`ImpostorAtlas.placement`: the pose, the lift, the
+  body turned by `180 - facing`). Before 1.21.6 (`GlBake`, `DeviceBake`) the views are replayed one by
+  one into the bake's target, each read back as before; from 1.21.6 they go to a cell of one target
+  holding all of them, eight a row (`OverrideBake.replayAll`), handed to
+  the same render types through a `Sink` and drawn in one go. Colour and depth are read back once for
+  the whole sheet and cut into views (`readBackCells`): one wait for the GPU instead of one a view.
+  A piece with elements other than position, colour, texture, overlay, light and normal makes the
+  figure drawn view by view, as do boats, vehicles and the mod's own figures (turned otherwise).
+  Something a mod draws past the render types would be missing. `-Dlh.bakeReplay=false` draws every
+  view; the `bakereplay` scenario bakes both ways and logs the cost (26.3, llvmpipe: an octahedral
+  sheet 35.7 ms drawn, 7.8 ms replayed; a classic one 15.0 and 3.1).
+- **On a thread of its own** (every version, `BakeThread`, `debugBakeThread`; with Vulkan from 26.2). Once the first
+  view is kept, the views are drawn by a context of the mod's on a hidden window (SDL's from 26.3,
+  GLFW's before, OpenGL 3.3 core) sharing the game's
+  textures, on the thread "Living Horizon picture drawing", with a shader doing what the entity
+  shader does for a picture (texture, vertex colour, the two lights, the cut-out). The game's frame
+  pays for the first view only (26.3, llvmpipe: an octahedral sheet 0.8 ms instead of 37.8). Each
+  render type is drawn through an adapter (`BakeThread.adapter`, from its pipeline's name from 1.21.5,
+  the render type's own before; its first texture from its setup or composite state, opened by the
+  access widener before 26.1, where the game is obfuscated and reflection finds nothing): solid or
+  translucent for entity, armour, item and other mods' types; glowing eyes added at full light; a
+  glint, a charged creeper's swirl or a beam added as a still frame (the game scrolls them); emissive
+  textures blended at full light; shadows, outlines, leashes skipped. A piece without texture
+  coordinates, not in quads, or whose texture is not found keeps the figure on the game's path, said
+  once per type in the log. The `threadadapters` scenario bakes a spider, an enderman, a charged
+  creeper and an enchanted zombie both ways. The game hands every SDL window's events to its own window, so
+  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows. The colours and depth
+  come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
+  thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
+  **With Vulkan** (26.2 and later, `VulkanBake`) the same jobs are drawn with the game's own Vulkan
+  device, reached by reflection (`backend` of its `GpuDevice`, the game unobfuscated there): a render
+  pass, pipelines (one per blending and depth write), images, buffers and a command buffer of the
+  mod's, the same shader compiled to SPIR-V with the shaderc the game ships, the game's textures read
+  through their image views in the layout the game keeps them in (`GENERAL`). The thread records;
+  a queue takes one submitter at a time, so the game's thread submits what was recorded
+  (`VulkanBake.submitReady`, from `BakeThread.drain`), unless one of its textures was closed meanwhile
+  (the figure is then asked for again). The thread waits on its fence, reads colour and depth back,
+  laid out as the OpenGL thread's (its projection's depth from 0 to 1). Replayed octahedral views
+  need their depth, which only the thread reads with Vulkan: without the thread they are drawn view by
+  view. `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` runs the game tests with Vulkan and its validation
+  layers (here Mesa's lavapipe): `threadadapters` and `octahedral` pass with no validation message
+  but the leaks reported as the game closes.
+- **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
+  sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
+  The steps of a walk are octahedral sheets of at most 4×4 frames (`ImpostorAtlas.WALK_GRID`): at the
+  full grid they made most of the waiting, for pictures seen a moment far away.
+- **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
+  is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
+  for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
+  is a model for 30 s, said in the log ("found no room in the pages").
+- **Asked ahead.** Once a second `GhostRenderer.prewarm` asks for the pictures of the copies, of
+  the far players, and of the players and mobs the game draws itself (`pictureable`: what
+  `forcedPicture` asks, distance and size aside), 1024 at most: a figure asked for only once in
+  view waited whenever the player looked away.
+- **Player postures** (`impostorPlayerPostures`, from 1.21.2). A player online is keyed in the
+  posture they are in (`ImpostorKey.posture`: asleep, swimming, crouching), baked in it
+  (`Posture.baked`: `isCrouching`, `isVisuallySwimming` and `swimAmount` on the humanoid state),
+  and every posture of each player is asked for ahead (`ImpostorKey.PLAYER_POSTURES`). Off, players
+  are pictured standing whatever they do. The `playerpostures` scenario checks all five sheets.
+- **Progress.** While pictures wait to be made, `ui/BakeProgress` draws a bar at the top of the screen
+  with *Progress Bar* on (`debugBakeProgress`, *Debug Options*; off by default), for a wave of a few or
+  one lasting a second; the first wave of a game whose pictures were never made
+  (none on disk) says once in the chat that the game may stutter.
 
 - **By the game's own renderers.** `ImpostorAtlas` draws each figure the way the inventory
   draws a player (an orthographic picture through the entity's own renderer), eight views
@@ -1136,7 +1320,7 @@ video memory the walks take as well as which mobs walk.
 - **Cost.** Two sheets more per look of a mob that walks: 340 KB more video memory (680 KB with
   normal maps), three times its resting picture. The frame's cost is unchanged: one quad a figure.
   `walkingpictures` shows the stride in two screenshots and the three sheets of each look.
-- **Preview.** *Picture Preview...* shows a walk as one row, not three: *Animated* under its name
+- **Preview.** *Simplified Images...* shows a walk as one card, not three: *Animated* under its name
   while every picture of its walk is baked, its views stepping through them; *Still* otherwise
   (the setting off, past the distance, not baked yet). The line under the memory counts the
   animated looks and what their walks take.
@@ -1268,10 +1452,14 @@ that a mob met in an earlier game is read back rather than baked.
 
 ### Preview
 
-*Picture Preview...* in the settings, or `/livinghorizon impostors`: every figure baked,
-its eight views, and its front view at 32, 16 and 8 screen pixels, as it looks far away.
-*Rebuild* throws every picture away, on disk too, and bakes the figures on hand anew, even
-after a failed bake.
+*Simplified Images...* in the settings, or `/livinghorizon impostors` (`ui/ImpostorScreen`): every
+figure baked, a card each in a row that scrolls across, the figure turning round on itself (the
+eight views of a classic sheet, or the frames on the horizon of an octahedral one, in the order a
+camera going round meets them) and walking when its pictures walk; under it its name, *Classic* or
+*Octahedral*, and where, when and in which world its pictures were made. A click on a card shows
+its whole sheet as the atlas holds it; a click or Escape goes back. `ImpostorScreen.still` stops
+the figures for the game tests, which compare screenshots. *Rebuild* throws every picture away, on
+disk too, and bakes the figures on hand anew, even after a failed bake.
 
 ## Far terrain depth
 
@@ -1730,6 +1918,17 @@ Test players are never written to the file: they are gone at the next start. In 
 host shares, the other players see them too (see
 [The server's file](#the-servers-file)).
 
+### Performance log
+
+A game started with `-Dlh.perfLog=true` (`debug/PerfLog.ON`) writes, every five seconds of play, a
+block of lines starting `[LH-PERF]` into its log: the frame rate and the frame time's 50th, 95th and
+99th percentiles and worst, each `Profile` section's CPU milliseconds per frame (summed over the window
+by `Profile.Stat.drain`, costliest first, with its calls per second and worst call) and its GPU
+milliseconds where measured, what the last frame drew, the garbage collector's collections and time,
+and the debug panel's lines. Once, at the start: the mod's version, Java, the graphics card and every
+setting. It is read on the player's log when a frame rate problem comes from their own play rather
+than the fixed scene `/livinghorizon benchmark` measures. Without the switch nothing is summed or written.
+
 ### Benchmark
 
 `/livinghorizon benchmark [seconds]` (`debug/Benchmark`) measures what the mod costs where the
@@ -1795,7 +1994,7 @@ update, measure the same scene. Birds still choose where they fly by chance.
 |---|---|
 | `/livinghorizon` | Whether positions are shared, how many mobs are remembered and drawn, the cost per tick and per frame, and every distant player followed, with where their position comes from and how far they are |
 | `/livinghorizon config` | Opens the settings |
-| `/livinghorizon impostors` | Opens the impostor preview (*Picture Preview...*) |
+| `/livinghorizon impostors` | Opens the impostor preview (*Simplified Images...*) |
 | `/livinghorizon scan [radius]` | Reads the mobs of the chunks around, in single player (see [Scanning nearby mobs](#scanning-nearby-mobs)) |
 | `/livinghorizon foresee [radius]` | Foresees the animals of the land nobody explored within that many chunks, up to 1024 (see [Animals of unexplored land](#animals-of-unexplored-land)) |
 | `/livinghorizon bird <kind>` | Calls a group of birds of that kind (see [Calling birds](#calling-birds)) |
@@ -1948,6 +2147,7 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `maxDistantMobs` | Mobs: Max Mobs | `512` | 0 to 4000, more when typed, or no limit | How many are drawn at once, nearest first, the animals foreseen from the seed included (`0`: none; no limit is the slider's right end, which 1000 in an older settings file becomes). No limit here and in `mobMaxDistance` together can crash the game |
 | `mobMaxDistance` | Mobs: Mob Render Distance | `512` blocks | 1 to 4000, or no limit | Past this, distant mobs are not drawn (`0`: no limit, the right end of the slider) |
 | `rememberNamedMobs` | Mobs: Name-Tagged Mobs | `true` | | A mob with a name tag is shown whatever its type |
+| `vanishPuff` | Mobs, Advanced: Vanishing Puff | `false` | | A distant mob seen vanishing does so in the game's puff of smoke, an enderman in its teleport's specks (`MobMemory.poof`) |
 | `hideUndergroundMobs` | Mobs: Hide Underground Mobs | `false` | | Distant mobs and entities underground are not drawn, never in the Nether or the End. The *Toggle Underground Mobs* key flips it |
 | `seedMobs` | Mobs: Show Guessed Mobs | `true` | | The animals a server with the mod foresees in land nobody has explored, from the seed, are shown |
 | `animationMinPixels` | Mobs: Min. Animated Size | `10` pixels | 0 to 40 | A distant mob shorter than this on screen stops walking about and stands (`0`: always walks) |

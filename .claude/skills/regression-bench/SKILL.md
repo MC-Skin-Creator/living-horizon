@@ -39,7 +39,8 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/regression-bench/setup.p
 It installs what is missing (Git, Python 3.12, Temurin 21 and 25), makes `LH_BENCH_HOME`
 (`~/living-horizon-bench`) with a Python environment, a clone for the scripts (`tool/`, kept
 on `develop`) and `bench.cmd`. `-Schedule` runs `bench.cmd watch` every hour while the user
-is logged on: it plays the newest develop pre-release once. The game needs an unlocked
+is logged on: it plays the newest develop pre-release once. Pushes to `develop` no longer
+publish one, so `watch` finds nothing new: run `--ref develop` by hand instead. The game needs an unlocked
 desktop: a locked or sleeping screen draws nothing (`-KeepAwake`).
 
 ## Use it

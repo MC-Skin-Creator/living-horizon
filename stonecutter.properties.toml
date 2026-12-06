@@ -423,7 +423,7 @@ mod.mc_releases = ["1.20.1"]
 
 deps.forge = "47.4.10"
 deps.forge_compat = "[47.4.10,)"
-# Forge reads a mod's resources only through a pack.mcmeta before 1.20.4.
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
 mod.pack_format = "15"
 
 ["1.20.2-forge"]
@@ -432,7 +432,7 @@ mod.mc_releases = ["1.20.2"]
 
 deps.forge = "48.1.0"
 deps.forge_compat = "[48.1.0,)"
-# Forge reads a mod's resources only through a pack.mcmeta before 1.20.4.
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
 mod.pack_format = "18"
 
 ["1.20.4-forge"]
@@ -441,6 +441,8 @@ mod.mc_releases = ["1.20.4"]
 
 deps.forge = "49.2.0"
 deps.forge_compat = "[49.2.0,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "22"
 
 ["1.20.6-forge"]
 mod.mc_compat = "[1.20.6]"
@@ -448,6 +450,8 @@ mod.mc_releases = ["1.20.6"]
 
 deps.forge = "50.2.0"
 deps.forge_compat = "[50.2.0,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "32"
 
 ["1.21.1-forge"]
 mod.mc_compat = "[1.21.1]"
@@ -455,6 +459,8 @@ mod.mc_releases = ["1.21.1"]
 
 deps.forge = "52.1.0"
 deps.forge_compat = "[52.1.0,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "34"
 
 ["1.21.3-forge"]
 mod.mc_compat = "[1.21.3]"
@@ -462,6 +468,8 @@ mod.mc_releases = ["1.21.3"]
 
 deps.forge = "53.1.0"
 deps.forge_compat = "[53.1.0,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "42"
 
 ["1.21.4-forge"]
 mod.mc_compat = "[1.21.4]"
@@ -469,6 +477,8 @@ mod.mc_releases = ["1.21.4"]
 
 deps.forge = "54.1.14"
 deps.forge_compat = "[54.1.14,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "46"
 
 ["1.21.5-forge"]
 mod.mc_compat = "[1.21.5]"
@@ -476,6 +486,8 @@ mod.mc_releases = ["1.21.5"]
 
 deps.forge = "55.1.0"
 deps.forge_compat = "[55.1.0,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "55"
 
 ["1.21.8-forge"]
 mod.mc_compat = "[1.21.8]"
@@ -483,6 +495,8 @@ mod.mc_releases = ["1.21.8"]
 
 deps.forge = "58.1.0"
 deps.forge_compat = "[58.1.0,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "64"
 
 ["1.21.10-forge"]
 mod.mc_compat = "[1.21.10]"
@@ -490,6 +504,8 @@ mod.mc_releases = ["1.21.10"]
 
 deps.forge = "60.1.15"
 deps.forge_compat = "[60.1.15,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "69"
 
 ["1.21.11-forge"]
 mod.mc_compat = "[1.21.11]"
@@ -497,6 +513,8 @@ mod.mc_releases = ["1.21.11"]
 
 deps.forge = "61.2.1"
 deps.forge_compat = "[61.2.1,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "75"
 
 ["26.1.x-forge"]
 # Forge numbers each 26.1 hotfix as its own line (62, 63, 64), so this build, on
@@ -506,6 +524,8 @@ mod.mc_releases = ["26.1.2"]
 
 deps.forge = "64.1.3"
 deps.forge_compat = "[64.1.3,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "84"
 
 ["26.2.x-forge"]
 mod.mc_compat = "[26.2,26.3)"
@@ -513,6 +533,8 @@ mod.mc_releases = ["26.2"]
 
 deps.forge = "65.1.3"
 deps.forge_compat = "[65.1.3,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "88"
 
 ["26.3.x-forge"]
 # Forge has no recommended 26.3 build yet; this is its latest.
@@ -521,3 +543,5 @@ mod.mc_releases = ["26.3"]
 
 deps.forge = "66.0.9"
 deps.forge_compat = "[66.0.9,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "97"

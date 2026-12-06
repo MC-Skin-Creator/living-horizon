@@ -27,7 +27,7 @@ class FarConfigTest {
         FarConfig fresh = new FarConfig();
         fresh.version = migrated.version;
         assertEquals(GSON.toJson(fresh), GSON.toJson(migrated));
-        assertEquals(15, migrated.version);
+        assertEquals(16, migrated.version);
     }
 
     @Test
@@ -92,7 +92,7 @@ class FarConfigTest {
         FarConfig config = migrated("{\"version\": 6, " + old);
         assertEquals(512, config.maxDistantMobs);
         assertEquals(512, config.mobMaxDistance);
-        assertEquals(128, config.impostorDistance);
+        assertEquals(new FarConfig().impostorDistance, config.impostorDistance);
         assertTrue(config.impostors);
         FarConfig chosen = migrated("{\"version\": 6, \"maxDistantMobs\": 300, \"mobMaxDistance\": 100}");
         assertEquals(300, chosen.maxDistantMobs);
@@ -129,6 +129,24 @@ class FarConfigTest {
         assertEquals(new FarConfig().impostorAnimationDistance, custom.impostorAnimationDistance);
         assertEquals(FarConfig.MIN_ANIMATION_DISTANCE,
                 migrated("{\"version\": 15, \"impostorAnimationDistance\": 1}").impostorAnimationDistance);
+    }
+
+    @Test
+    void version16MovesPresetsToOctahedralMode() {
+        // On Normal and on High before the presets turned Octahedral Mode on: on them still, with it.
+        FarConfig normal = migrated("{\"version\": 15, \"impostorDistance\": 128}");
+        assertEquals(QualityPreset.NORMAL, QualityPreset.of(normal));
+        assertTrue(normal.impostorOctahedral);
+        assertEquals(new FarConfig().impostorDistance, normal.impostorDistance);
+        FarConfig high = migrated("{\"version\": 15, \"impostorDistance\": 256, \"maxDistantMobs\": 1500,"
+                + " \"mobMaxDistance\": 1024, \"birdDensity\": 200, \"birdMaxDistance\": 1500,"
+                + " \"impostorAnimationDistance\": 512}");
+        assertEquals(QualityPreset.HIGH, QualityPreset.of(high));
+        assertTrue(high.impostorOctahedral);
+        // A custom setup keeps its distance, and the mode off as it was.
+        FarConfig custom = migrated("{\"version\": 15, \"impostorDistance\": 100}");
+        assertEquals(100, custom.impostorDistance);
+        assertFalse(custom.impostorOctahedral);
     }
 
     @Test

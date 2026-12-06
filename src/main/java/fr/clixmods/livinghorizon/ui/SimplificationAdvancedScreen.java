@@ -31,8 +31,6 @@ public final class SimplificationAdvancedScreen extends SideOptionsScreen {
         // A whole row: its name is long in most languages.
         list.addBig(unit("impostorTurnDistance", "blocks", FarConfig.MIN_TURN_DISTANCE, FarConfig.MAX_TURN_DISTANCE,
                 c.impostorTurnDistance, v -> c.impostorTurnDistance = v));
-        list.addBig(unit("impostorPixels", "pixels", 0, FarConfig.MAX_IMPOSTOR_PIXELS, c.impostorPixels,
-                v -> c.impostorPixels = v));
         list.addSmall(opens(this, "impostorPreview", ImpostorScreen::new), null);
     }
 

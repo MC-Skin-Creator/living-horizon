@@ -211,6 +211,18 @@ extra["lhMixins"] = buildList {
         add("MinecraftMixin")
     }
     add("LevelRendererMixin")
+    // A figure's first view kept for its others (BakeReplay): where a render type draws its meshes.
+    if (atLeast("1.21.1") && !atLeast("1.21.5") || atLeast("1.21.11") && !atLeast("26.2")) add("RenderTypeDrawMixin")
+    // Before 1.21.1 a render type draws what was built for it, not a mesh.
+    if (!atLeast("1.21.1")) add("RenderTypeEndMixin")
+    // From 1.21.5 to 1.21.10 the composite render type draws, the render type's own draw abstract.
+    if (atLeast("1.21.5") && !atLeast("1.21.11")) add("CompositeRenderTypeDrawMixin")
+    // Before 1.21.11, a render type's first texture for the picture thread.
+    if (!atLeast("1.21.11")) add("TextureStateAccessor")
+    // From 26.2 the feature renderers' vertex builders, where the render types draw no meshes.
+    if (atLeast("26.2")) add("RenderTypeFeatureRendererMixin")
+    // From 26.3 the game takes every SDL window's events as its own: the picture thread's hidden one left out.
+    if (atLeast("26.3")) add("WindowEventMixin")
     // The top of the game's loop, once a frame: the benchmark's frame times.
     add("MinecraftFrameMixin")
     // Before 1.21.2 a figure sits only when it rides: the render states carry the pose after.
@@ -222,6 +234,29 @@ extra["lhMixins"] = buildList {
     if (atLeast("1.20.5")) add("OptionsListEntryMixin")
     // "Create" on the world creation screen, for the benchmark's world.
     add("CreateWorldScreenAccessor")
+    // The end of a screen's set-up, shown again or resized too: the Options screen's button.
+    add("ScreenInitMixin")
     add("TextureManagerMixin")
     add("VoxyRenderSystemMixin")
 }.sorted().joinToString(",\n    ") { "\"$it\"" }
+
+// The octahedral impostors' shaders: only the ones this game version reads go into its jar. From
+// 1.21.2 the game reads every shader of every mod as resources load and resolves its includes; one
+// it cannot (the 1.21.6 ones' dynamictransforms.glsl on 1.21.4) made it drop every resource pack.
+// Up to 1.21.5 (octahedral_impostor_legacy), before 1.21.2 the game finds no include of another
+// mod's, so the mod's own is written into them as they are packed.
+run {
+    val include = rootProject.file("src/main/resources/assets/livinghorizon/shaders/include/octahedral_impostor.glsl")
+    val line = "#moj_import <livinghorizon:octahedral_impostor.glsl>"
+    val core = "assets/livinghorizon/shaders/core/"
+    tasks.withType<ProcessResources>().configureEach {
+        inputs.file(include)
+        inputs.property("lhGame", game)
+        if (atLeast("1.21.6")) exclude("${core}octahedral_impostor_legacy.*", "${core}octahedral_impostor_program.json")
+        else exclude("${core}octahedral_impostor.vsh", "${core}octahedral_impostor.fsh")
+        if (!atLeast("26.3")) exclude("${core}octahedral_impostor_renderpearl.*")
+        filesMatching("${core}octahedral_impostor_legacy.*") {
+            filter { if (it.trim() == line) include.readText() else it }
+        }
+    }
+}

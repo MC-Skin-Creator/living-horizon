@@ -33,6 +33,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | World or dimension left without a freeze | ✅ | ✅ (#248) | 🟡 reads take no lock | 🟡 reads take no lock and never call it | 🟡 no wait on it; a closed file is never read (it frees its memory) |
 | The player's dimension in single player | ✅ | ✅ | 🟡 its world follows the client's level | 🟡 its grid follows the client's level | — overworld only, single player only (all it draws) |
 | Parallel reads | ✅ | ✅ | 🟡 | 🟡 a copy of its grid, read without locks | 🟡 its files' own locks |
+| Terrain far off kept at a lower detail | — | ✅ its coarser database sections read (`DhSource.coarser`) | — | — | — |
 
 ## 3. Depth
 

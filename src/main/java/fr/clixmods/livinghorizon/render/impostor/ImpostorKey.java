@@ -72,7 +72,9 @@ public record ImpostorKey(String type, long appearance, int posture) {
     public static final String PLAYER = "minecraft:player";
 
     /** Postures a figure's picture is baked in: standing, as most are, seated, or lying down. */
-    public static final int STANDING = 0, SEATED = 1, LYING = 2;
+    public static final int STANDING = 0, SEATED = 1, LYING = 2, CROUCHING = 3, SWIMMING = 4;
+    /** Every posture a player may be pictured in, with {@code impostorPlayerPostures}. */
+    public static final int[] PLAYER_POSTURES = {STANDING, CROUCHING, SWIMMING, SEATED, LYING};
 
     /** A figure standing: every mob, the mod's own figures, the sheets kept on disk. */
     public ImpostorKey(String type, long appearance) {
@@ -232,14 +234,33 @@ public record ImpostorKey(String type, long appearance, int posture) {
         return new ImpostorKey(PLAYER, hash * 31 + type(mount).hashCode());
     }
 
-    /** A player who logged off: sitting on the ground or in a bed; standing otherwise. */
+    /**
+     * A player who logged off: sitting on the ground or in a bed. A player online, with
+     * {@code impostorPlayerPostures} (from 1.21.2, where the states carry it): asleep, swimming or
+     * crouching as they are. Standing otherwise.
+     */
     public static int posture(Entity entity) {
-        if (!(entity instanceof RestingPuppet puppet)) return STANDING;
+        if (!(entity instanceof RestingPuppet puppet)) {
+            //? if >=1.21.2 {
+            if (entity instanceof net.minecraft.world.entity.player.Player player
+                    && fr.clixmods.livinghorizon.FarConfig.get().impostorPlayerPostures && !player.isFallFlying()) {
+                if (player.getPose() == net.minecraft.world.entity.Pose.SLEEPING) return LYING;
+                if (player.isVisuallySwimming()) return SWIMMING;
+                if (player.isCrouching()) return CROUCHING;
+            }
+            //?}
+            return STANDING;
+        }
         return switch (puppet.look()) {
             case SIT -> SEATED;
             case BED -> LYING;
             default -> STANDING;
         };
+    }
+
+    /** The same figure baked in another posture. */
+    public static ImpostorKey inPosture(ImpostorKey key, int posture) {
+        return key.posture == posture ? key : new ImpostorKey(key.type, key.appearance, posture);
     }
 
     private static ImpostorKey look(Entity entity) {
@@ -264,6 +285,43 @@ public record ImpostorKey(String type, long appearance, int posture) {
     public static void forget(ImpostorKey key) {
         HEIGHTS.remove(key);
         WALKS.remove(key);
+        OCTAHEDRAL.remove(key);
+    }
+
+    /** Mixed into the key of an octahedral picture, so that it never meets the classic one. */
+    private static final long OCTA_SALT = 0x0C7A4ED5L;
+
+    /**
+     * What an octahedral key ({@link #octahedral(ImpostorKey, int, boolean, boolean)}) is the
+     * picture of: the classic key it stands for, its grid, whether for the mod's shader or a
+     * shader pack, and whether with normal maps.
+     */
+    public record Octahedral(ImpostorKey classic, int grid, boolean shader, boolean normals) {
+    }
+
+    private static final Map<ImpostorKey, Octahedral> OCTAHEDRAL = new HashMap<>();
+
+    /**
+     * The key of the octahedral pictures of {@code key}, baked this way: a key of its own, so that
+     * a figure's classic and octahedral sheets live side by side, in the pages and on disk, and
+     * switching Octahedral Mode, its grid or its normal maps bakes nothing already baked.
+     */
+    public static ImpostorKey octahedral(ImpostorKey key, int grid, boolean shader, boolean normals) {
+        int variant = grid | (shader ? 1 << 8 : 0) | (normals ? 1 << 9 : 0);
+        ImpostorKey octa = new ImpostorKey(key.type, key.appearance * 31 + OCTA_SALT * (variant + 1), key.posture);
+        OCTAHEDRAL.putIfAbsent(octa, new Octahedral(key, grid, shader, normals));
+        return octa;
+    }
+
+    /** What an octahedral key stands for, null for a classic one. */
+    public static @Nullable Octahedral octahedral(ImpostorKey key) {
+        return OCTAHEDRAL.get(key);
+    }
+
+    /** The classic key an octahedral one stands for; the key itself for a classic one. */
+    public static ImpostorKey classic(ImpostorKey key) {
+        Octahedral octa = OCTAHEDRAL.get(key);
+        return octa == null ? key : octa.classic();
     }
 
     public static void forgetAll() {
@@ -271,6 +329,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         HEIGHTS.clear();
         TEXTURES.clear();
         WALKS.clear();
+        OCTAHEDRAL.clear();
     }
 
     /** What has been learnt to leave out, a copy: by kind of mob, then by synched value. */

@@ -39,7 +39,8 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
                 MobScan.MAX_RADIUS, c.scanRadius, v -> c.scanRadius = v), 150));
         list.addSmall(foreseeButton(), distanceButton(Shape.CHUNKS, chunks("foreseeRadius", Foresight.MIN_RADIUS,
                 Foresight.MAX_RADIUS, c.foreseeRadius, v -> c.foreseeRadius = v), 150));
-        list.addSmall(forgets(this, "forgetMobs", () -> FarPlayerTracker.get().mobs().forgetAll()), null);
+        list.addSmall(forgets(this, "forgetMobs", () -> FarPlayerTracker.get().mobs().forgetAll()),
+                bool("vanishPuff", c.vanishPuff, v -> c.vanishPuff = v).createButton(minecraft.options, 0, 0, 150));
 
         header(Component.translatable(KEY + "mobs.creatures"));
         list.addSmall(
@@ -57,15 +58,14 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
     }
 
     /**
-     * Reads the mobs of the chunks around from the world itself: only in single player,
-     * where the world is in this game. Back to the game, where the chat says what it found.
+     * Reads the mobs of the chunks around from the world itself: only in single player, where the
+     * world is in this game. Opens its map, which starts it, shows it going and stops it.
      */
     private Button scanButton() {
         boolean available = MobScan.available(minecraft);
         Button button = Button.builder(Component.translatable(KEY + "scanMobs"), b -> {
                     FarConfig.save();
-                    minecraft.setScreen(null);
-                    MobScan.start(minecraft, FarConfig.get().scanRadius);
+                    minecraft.setScreen(new ProgressMapScreen(this, ProgressMapScreen.Kind.SCAN));
                 })
                 .tooltip(Tooltip.create(Component.translatable(
                         KEY + (available ? "scanMobs.tooltip" : "scanMobs.unavailable"))))
@@ -74,13 +74,15 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
         return button;
     }
 
-    /** <i>Guess Nearby Mobs</i>: in a world played here, or on a server that shares its seed. */
+    /**
+     * <i>Guess Nearby Mobs</i>: in a world played here, or on a server that shares its seed. Opens
+     * its map: the chunks guessed already round the player, the button that starts it, and its progress.
+     */
     private Button foreseeButton() {
         boolean available = FarPlayerTracker.get().mobs().foresight().available(minecraft);
         Button button = Button.builder(Component.translatable(KEY + "foreseeMobs"), b -> {
                     FarConfig.save();
-                    minecraft.setScreen(null);
-                    FarPlayerTracker.get().mobs().foresight().start(minecraft, FarConfig.get().foreseeRadius);
+                    minecraft.setScreen(new ProgressMapScreen(this, ProgressMapScreen.Kind.GUESS));
                 })
                 .tooltip(Tooltip.create(Component.translatable(
                         KEY + (available ? "foreseeMobs.tooltip" : "foreseeMobs.unavailable"))))
