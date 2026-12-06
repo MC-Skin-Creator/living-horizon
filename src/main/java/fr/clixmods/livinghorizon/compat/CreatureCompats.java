@@ -22,7 +22,8 @@ import java.util.List;
 public final class CreatureCompats {
     /** Every adapter, in the order they are asked; each made only when its mod is installed. */
     static final List<Entry> KNOWN = List.of(
-            new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new)
+            new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new),
+            new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new)
     );
 
     private CreatureCompats() {
