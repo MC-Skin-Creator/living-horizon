@@ -89,6 +89,9 @@ public final class CullBox {
             return known;
         }
         double minX, minY, minZ, maxX, maxY, maxZ;
+        /** Found outside the view: stays so until the view's drift passes this, for a few frames from then. */
+        double outsideUntil = Double.NEGATIVE_INFINITY;
+        long outsideFrame;
     }
 
     /** The kept boxes, on the render thread only, as the figures are extracted. */

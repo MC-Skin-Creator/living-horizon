@@ -211,6 +211,7 @@ public final class GhostRenderer {
         double viewAngle = Math.atan(Math.tan(fov / 2) * Math.sqrt(1 + aspect * aspect)) + 0.15;
         viewCos = Math.cos(viewAngle);
         viewSin = Math.sin(viewAngle);
+        drift(viewAngle);
         pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
         drawnRange = minecraft.options.getEffectiveRenderDistance() * 16 - 16;
         debug = DebugMarks.active();
@@ -219,6 +220,57 @@ public final class GhostRenderer {
 
     /** The debug view is on this frame: every puppet says what became of it. */
     private static boolean debug;
+
+    /**
+     * How far, as an angle, the view may have turned, widened or moved since the game started:
+     * a copy found outside the view by more than an angle stays outside until this has grown
+     * by as much ({@link #stillOutside}). Each frame adds the turn of the camera, the change of
+     * the view's width, and its move seen from {@link #SLACK_FROM} blocks.
+     */
+    private static double drift;
+    private static double viewAngle, driftLookX = Double.NaN, driftLookY, driftLookZ, driftEyeX, driftEyeY, driftEyeZ;
+    /** Copies nearer than this are tested every frame: a step of the camera turns them too much. */
+    private static final double SLACK_FROM = 64;
+    /** The angle a copy may move by on its own between two tests, and the frames between two tests at most. */
+    private static final double SLACK_OWN = 0.05;
+    private static final int SLACK_FRAMES = 16;
+
+    private static void drift(double angle) {
+        if (Double.isNaN(driftLookX)) {
+            drift += Math.PI;
+        } else {
+            double dot = Math.max(-1, Math.min(1, lookX * driftLookX + lookY * driftLookY + lookZ * driftLookZ));
+            double mx = eyeX - driftEyeX, my = eyeY - driftEyeY, mz = eyeZ - driftEyeZ;
+            drift += Math.acos(dot) + Math.abs(angle - viewAngle) + Math.sqrt(mx * mx + my * my + mz * mz) / SLACK_FROM;
+        }
+        viewAngle = angle;
+        driftLookX = lookX;
+        driftLookY = lookY;
+        driftLookZ = lookZ;
+        driftEyeX = eyeX;
+        driftEyeY = eyeY;
+        driftEyeZ = eyeZ;
+    }
+
+    /**
+     * Whether a copy found outside the view a few frames ago is outside it still, read from its
+     * kept box alone: neither the copy nor its place is read. Most remembered mobs are behind the
+     * camera, and the view test of each, every frame, read three objects for each of them.
+     */
+    private static boolean stillOutside(CullBox.Kept kept) {
+        return kept.outsideUntil > drift && frame - kept.outsideFrame < SLACK_FRAMES;
+    }
+
+    /** A copy just found outside the view, its middle {@code dx, dy, dz} from the camera: how long it stays so. */
+    private static void outside(CullBox.Kept kept, double dx, double dy, double dz, double size) {
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (distance < SLACK_FROM) return;
+        double cosine = Math.max(-1, Math.min(1, (dx * lookX + dy * lookY + dz * lookZ) / distance));
+        double margin = Math.acos(cosine) - viewAngle - Math.asin(Math.min(1, size / distance)) - SLACK_OWN;
+        if (margin <= 0) return;
+        kept.outsideUntil = drift + margin;
+        kept.outsideFrame = frame;
+    }
 
     /**
      * Why a puppet is not worth extracting at all, or null when it is: outside the view,
@@ -237,8 +289,12 @@ public final class GhostRenderer {
         if (kept != null && kept.known() && FarConfig.get().optCullBoxCache) {
             if (!CullBox.keep(entity, frameTick, kept)) return count(null);
             double size = Math.max(0.5, Math.max(kept.maxY - kept.minY, Math.max(kept.maxX - kept.minX, kept.maxZ - kept.minZ)));
-            return count(why(entity.getX() + (kept.minX + kept.maxX) * 0.5 - eyeX, entity.getY() + (kept.minY + kept.maxY) * 0.5 - eyeY,
-                    entity.getZ() + (kept.minZ + kept.maxZ) * 0.5 - eyeZ, size, mayVanish));
+            double dx = entity.getX() + (kept.minX + kept.maxX) * 0.5 - eyeX;
+            double dy = entity.getY() + (kept.minY + kept.maxY) * 0.5 - eyeY;
+            double dz = entity.getZ() + (kept.minZ + kept.maxZ) * 0.5 - eyeZ;
+            Mark why = why(dx, dy, dz, size, mayVanish);
+            if (why == Mark.OUTSIDE) outside(kept, dx, dy, dz, size);
+            return count(why);
         }
         double size = Math.max(0.5, Math.max(entity.getBbHeight(), entity.getBbWidth()));
         Mark why = why(entity.getX() - eyeX, entity.getY() + size * 0.5 - eyeY, entity.getZ() - eyeZ, size, mayVanish);
@@ -712,6 +768,11 @@ public final class GhostRenderer {
             Entity puppet = mob.puppet();
             if (puppet == null) {
                 if (debug && mob.waiting()) markRemembered(mob, Mark.WAITING);
+                continue;
+            }
+            // Outside the view a few frames ago, and the view has not turned enough since to show it.
+            if (!debug && config.optViewCulling && stillOutside(mob.cull)) {
+                skipped++;
                 continue;
             }
             // Where the spyglass looks, as far as it looks.
