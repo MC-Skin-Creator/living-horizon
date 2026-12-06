@@ -91,14 +91,14 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 () -> FarConfig.get().impostorEntities))
                         .addOption(mode(b, "impostorPlayers", d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
                                 () -> FarConfig.get().impostorPlayers))
-                        .addOption(b.createEnumOption(id("impostorBirds"), BirdPictures.class)
+                        .addOption(impact(b.createEnumOption(id("impostorBirds"), BirdPictures.class)
                                 .setName(Component.translatable(KEY + "impostorBirds"))
                                 .setTooltip(FarConfigScreen.modeTooltip("impostorBirds", Simplification.FLAT))
                                 .setElementNameProvider(p -> FarConfigScreen.modeName(p.mode))
                                 .setDefaultValue(BirdPictures.of(d.impostorBirds))
                                 .setStorageHandler(storage)
                                 .setBinding(p -> FarConfig.get().impostorBirds = p.mode,
-                                        () -> BirdPictures.of(FarConfig.get().impostorBirds)))
+                                        () -> BirdPictures.of(FarConfig.get().impostorBirds)), "impostorBirds"))
                         .addOption(bool(b, "impostorAnimation", d.impostorAnimation,
                                 v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
@@ -274,38 +274,38 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     private OptionBuilder bool(ConfigBuilder b, String name, boolean fallback, Consumer<Boolean> set,
                                java.util.function.Supplier<Boolean> get) {
-        return b.createBooleanOption(id(name))
+        return impact(b.createBooleanOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setDefaultValue(fallback)
                 .setStorageHandler(storage)
-                .setBinding(set, get);
+                .setBinding(set, get), name);
     }
 
     /** How a kind is simplified, every mode offered: named and explained as on the mod's own screen. */
     private OptionBuilder mode(ConfigBuilder b, String name, Simplification fallback, Consumer<Simplification> set,
                                java.util.function.Supplier<Simplification> get) {
-        return b.createEnumOption(id(name), Simplification.class)
+        return impact(b.createEnumOption(id(name), Simplification.class)
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(FarConfigScreen.modeTooltip(name, Simplification.ALL))
                 .setElementNameProvider(FarConfigScreen::modeName)
                 .setDefaultValue(fallback)
                 .setStorageHandler(storage)
-                .setBinding(set, get);
+                .setBinding(set, get), name);
     }
 
     private OptionBuilder integer(ConfigBuilder b, String name, int min, int max, int fallback, IntConsumer set,
                                   IntSupplier get, ControlValueFormatter format) {
         // A value out of range in the file would read as the default: shown at the nearest end instead.
         IntSupplier shown = () -> Math.clamp(get.getAsInt(), min, max);
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(min, max, 1)
                 .setValueFormatter(format)
                 .setDefaultValue(Math.clamp(fallback, min, max))
                 .setStorageHandler(storage)
-                .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt);
+                .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt), name);
     }
 
     /**
@@ -320,7 +320,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
             int value = get.getAsInt();
             return value >= unlimited ? top : Math.clamp(value, 0, last);
         };
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(0, top, 1)
@@ -330,7 +330,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .setDefaultValue(fallback >= unlimited ? top : Math.clamp(fallback, 0, last))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(last, unlimited, v -> set.accept(v >= top ? unlimited : v), get), shown)::accept,
-                        shown::getAsInt);
+                        shown::getAsInt), name);
     }
 
     /**
@@ -367,7 +367,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
             int value = get.getAsInt();
             return value <= 0 ? top : Math.clamp(value, 1, FarConfig.MAX_DISTANCE);
         };
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(1, top, 1)
@@ -376,7 +376,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .setDefaultValue(fallback <= 0 ? top : Math.clamp(fallback, 1, FarConfig.MAX_DISTANCE))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(FarConfig.MAX_DISTANCE, Integer.MAX_VALUE,
-                        v -> set.accept(v >= top ? 0 : v), get), shown)::accept, shown::getAsInt);
+                        v -> set.accept(v >= top ? 0 : v), get), shown)::accept, shown::getAsInt), name);
     }
 
     /** A number in a unit, as {@link FarConfigScreen} writes it ("30s", "6px", "100%"); the zero of a range from 0 as its text. */
@@ -493,6 +493,22 @@ public final class SodiumOptions implements ConfigEntryPoint {
         Identifier[] ids = new Identifier[names.length];
         for (int i = 0; i < names.length; i++) ids[i] = id(names[i]);
         return ids;
+    }
+
+    /**
+     * The row's impact on the frame rate ({@link Impact}), which Sodium says under its tooltip. Left
+     * out on a Sodium 0.8 release without it: the row is shown all the same.
+     */
+    private static <B extends net.caffeinemc.mods.sodium.api.config.structure.StatefulOptionBuilder<?>> B impact(B builder,
+                                                                                                            String name) {
+        Impact impact = Impact.of(name);
+        if (impact == null) return builder;
+        try {
+            builder.setImpact(net.caffeinemc.mods.sodium.api.config.option.OptionImpact.valueOf(impact.name()));
+        } catch (LinkageError | IllegalArgumentException e) {
+            LivingHorizonClient.LOGGER.debug("Sodium shows no impact for {}", name, e);
+        }
+        return builder;
     }
 
     private static Component tooltip(String name) {

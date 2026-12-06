@@ -327,7 +327,8 @@ public final class FarConfigScreen extends SideOptionsScreen {
             tooltip = tooltip.copy().append("\n\n")
                     .append(Component.translatable(KEY + "typeValue").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
-        return new OptionInstance<>(KEY + name, OptionInstance.cachedConstantTooltip(tooltip), label, range, value, set::accept);
+        return new OptionInstance<>(KEY + name, OptionInstance.cachedConstantTooltip(Impact.after(tooltip, name)), label, range,
+                value, set::accept);
     }
 
     static OptionInstance<String> choice(String name, List<String> values, String value, Consumer<String> set) {
@@ -344,7 +345,7 @@ public final class FarConfigScreen extends SideOptionsScreen {
     static OptionInstance<Simplification> mode(String name, Simplification[] modes, Simplification value,
                                                Consumer<Simplification> set) {
         List<Simplification> values = List.of(modes);
-        return new OptionInstance<>(KEY + name, OptionInstance.cachedConstantTooltip(modeTooltip(name, modes)),
+        return new OptionInstance<>(KEY + name, OptionInstance.cachedConstantTooltip(Impact.after(modeTooltip(name, modes), name)),
                 (caption, v) -> modeName(v),
                 new OptionInstance.Enum<>(values, Codec.STRING.xmap(Simplification::valueOf, Simplification::name)),
                 values.contains(value) ? value : values.get(values.size() - 1), set::accept);
@@ -358,11 +359,13 @@ public final class FarConfigScreen extends SideOptionsScreen {
     /** A kind's tooltip, then what its modes are, when it has more than classic pictures. */
     static Component modeTooltip(String name, Simplification[] modes) {
         Component tooltip = Component.translatable(KEY + name + ".tooltip");
-        if (modes.length <= Simplification.FLAT.length) return tooltip;
-        return tooltip.copy().append("\n\n").append(Component.translatable(KEY + "simplificationMode.tooltip"));
+        if (modes.length > Simplification.FLAT.length) {
+            tooltip = tooltip.copy().append("\n\n").append(Component.translatable(KEY + "simplificationMode.tooltip"));
+        }
+        return tooltip;
     }
 
     private static <T> OptionInstance.TooltipSupplier<T> tooltip(String name) {
-        return OptionInstance.cachedConstantTooltip(Component.translatable(KEY + name + ".tooltip"));
+        return OptionInstance.cachedConstantTooltip(Impact.after(Component.translatable(KEY + name + ".tooltip"), name));
     }
 }
