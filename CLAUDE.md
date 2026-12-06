@@ -657,7 +657,7 @@ come back, add it here in the same pull request: this file is what the next sess
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
   `WindowEventMixin` leaves out that window's events; any other window the mod makes needs the same.
-- **Octahedral pictures gliding, legs still** (mobs moving as pictures with *Octahedral Mode* on,
+- **Octahedral pictures gliding, legs still** (mobs moving as pictures in the *Octahedral* mode,
   their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
   walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
