@@ -49,7 +49,7 @@ import java.nio.charset.StandardCharsets;
  * <p>Without a pack, Voxy already writes its depth for good and this does nothing.
  *
  * <p>Voxy's and Distant Horizons' own textures are read, never written, but for our own
- * figures' pixels: see {@link #intoVoxy()}. Voxy has no API for this: its classes are reached
+ * figures' pixels: see {@link VoxyTerrain#writeFigures()}. Voxy has no API for this: its classes are reached
  * by reflection, every GL state touched is put back, and any failure turns this off for the
  * session.
  */
@@ -139,8 +139,6 @@ public final class FarDepth {
     private FarDepth() {
     }
 
-    /** Where Voxy drew its terrain this frame, and over how much of it. */
-    private static int voxyTarget, voxyWidth, voxyHeight;
     /** Our own framebuffer around the game's depth, when Voxy's could not be noted. */
     private static int ownTarget, ownTargetDepth;
     /**
@@ -156,23 +154,8 @@ public final class FarDepth {
      * so this is the moment to note it.
      */
     public static void noteTarget() {
-        VoxyLink.targetHooked();
-        if (!DepthFar.openGl()) return;
-        // Only read by the merge, which runs under a pack that keeps Voxy's depth apart: asking
-        // OpenGL costs a wait for the driver, so not on the frames that cannot use the answer.
-        FarConfig config = FarConfig.get();
-        try {
-            if (!config.anyFar() || !config.depthOcclusion || !keepsOwnDepth()) return;
-        } catch (ReflectiveOperationException e) {
-            return;
-        }
-        voxyTarget = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
-        GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, VOXY_VIEWPORT);
-        voxyWidth = VOXY_VIEWPORT[2];
-        voxyHeight = VOXY_VIEWPORT[3];
+        VoxyTerrain.noteTarget();
     }
-
-    private static final int[] VOXY_VIEWPORT = new int[4];
 
     /** Something is drawn past the render distance this frame, where Voxy's terrain could hide it. */
     private static boolean needed;
@@ -738,10 +721,12 @@ public final class FarDepth {
     }
 
     /** A framebuffer of our own around the main render target's depth texture. */
-    private static int ownTarget() {
+    static int ownTarget() {
         int depth = mainTexture(true);
         if (depth == 0) return 0;
-        if (ownTargetDepth != depth) voxyWidth = voxyHeight = 0;
+        if (ownTargetDepth != depth) {
+            for (FarTerrainMod mod : FarTerrainMods.all()) mod.depthChanged();
+        }
         ownTarget = attachDepth(ownTarget, depth);
         ownTargetDepth = depth;
         return ownTarget;
@@ -763,22 +748,6 @@ public final class FarDepth {
 
     private static final int[] PICTURE = new int[2];
 
-    /** {@link FarTerrainMod#picture} for Voxy: the viewport a pack's render scale gives it. */
-    static void voxyPicture(int w, int h, int[] size) throws ReflectiveOperationException {
-        size[0] = w;
-        size[1] = h;
-        Object system = VoxyLink.renderSystem();
-        if (system == null) return;
-        Object pipeline = VoxyLink.pipeline(system);
-        if (!VoxyLink.underShaders(pipeline) || !VoxyLink.useViewportDims(pipeline)) return;
-        Object viewport = VoxyLink.viewport(system);
-        if (viewport == null) return;
-        int vw = VoxyLink.viewportWidth(viewport), vh = VoxyLink.viewportHeight(viewport);
-        if (vw <= 0 || vh <= 0) return;
-        size[0] = Math.min(vw, w);
-        size[1] = Math.min(vh, h);
-    }
-
     /** The width the world is drawn to in the depth this frame, for {@link OcclusionQueries}. */
     static int pictureWidth() {
         return pictureWidth;
@@ -789,79 +758,9 @@ public final class FarDepth {
         return pictureHeight;
     }
 
-    private static boolean skip(String why) {
+    static boolean skip(String why) {
         reason = why;
         return false;
-    }
-
-    /**
-     * Writes Voxy's depth into the game's: {@code saved} before, {@code written} after, or the
-     * late copies for the translucent step ({@code late}), in the framebuffer the solid step used.
-     */
-    static boolean mergeVoxy(boolean late) throws ReflectiveOperationException {
-        Object system = VoxyLink.renderSystem();
-        if (system == null) return skip("Voxy is not rendering");
-        Object pipeline = VoxyLink.pipeline(system);
-        if (!VoxyLink.keepsOwnDepth(pipeline)) {
-            state = 2;
-            return false;
-        }
-        Object viewport = VoxyLink.viewport(system);
-        if (viewport == null) return skip("Voxy has no viewport");
-        int voxyTexture = VoxyLink.translucentDepth(pipeline);
-        if (voxyTexture == 0) return skip("Voxy has no depth texture");
-
-        // The game's depth texture: the one Voxy drew into, or else the main one.
-        if (!late) {
-            target = voxyTarget != 0 ? voxyTarget : ownTarget();
-            voxyTarget = 0;
-        }
-        if (target == 0) return skip("no framebuffer to draw into");
-        if (target == ownTarget) {
-            // Ours: the main depth texture was attached to it just now.
-            depthTexture = ownTargetDepth;
-        } else {
-            if (GlCache.attachmentType(target, GL30C.GL_DEPTH_ATTACHMENT) != GL11C.GL_TEXTURE) {
-                return skip("the depth is not a texture");
-            }
-            depthTexture = GlCache.attachmentName(target, GL30C.GL_DEPTH_ATTACHMENT);
-        }
-        int w = GlCache.width(depthTexture), h = GlCache.height(depthTexture), f = GlCache.format(depthTexture);
-        if (w <= 0 || h <= 0) return skip("the depth texture has no size");
-        prepare(w, h, f);
-        notePicture(voxyWidth > 0 ? voxyWidth : w, voxyHeight > 0 ? voxyHeight : h);
-        if (late) prepareLate();
-        else region();
-
-        copy(depthTexture, late ? lateSaved : saved);
-        // Voxy's blit is not ours, and draws into a framebuffer with colour: all it might touch is put back.
-        GlState gl = GlState.save(3, GlState.COLOUR | GlState.SCISSOR_BOX | GlState.READ_FRAMEBUFFER);
-        try {
-            scissor();
-            GL11C.glColorMask(false, false, false, false);
-            GL11C.glDepthMask(true);
-            //? if >=26.3 {
-            /*// Voxy's blit keeps the comparison it finds. From 26.3 the world's pass is already open
-            // here, and what the game left set rejects Voxy's terrain: the game's own, nearer wins.
-            GL11C.glDepthFunc(DepthFar.reversed() ? GL11C.GL_GEQUAL : GL11C.GL_LEQUAL);
-            *///?}
-            // Voxy's blit reads its picture in screen fractions: stretched over the part of the
-            // texture the world is drawn to, it lands where the pack draws the entities.
-            GL11C.glViewport(0, 0, pictureWidth, pictureHeight);
-            Matrix4f transform = new Matrix4f(VoxyLink.gameProjection(viewport)).mul(VoxyLink.modelView(viewport));
-            VoxyLink.blitDepth(pipeline, voxyTexture, target, viewport, transform);
-            // Voxy's blit leaves the scissor alone (0.2.16 to 0.2.20). One that turns it off wrote
-            // its depth outside the part put back this frame: from the next one on, all of it is.
-            if (!GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST) && partial() && !voxyUnscissored) {
-                voxyUnscissored = true;
-                LivingHorizonClient.LOGGER.warn("Voxy's depth blit turned the scissor off: the far terrain's depth is merged over the whole screen from now on");
-            }
-        } finally {
-            gl.restore();
-        }
-        copy(depthTexture, late ? lateWritten : written);
-        state = 1;
-        return true;
     }
 
     /**
@@ -1092,6 +991,112 @@ public final class FarDepth {
             }
             """;
 
+    // --- For the adapters' merges ------------------------------------------------------------
+
+    private static int targetWidth, targetHeight, targetFormat;
+
+    /**
+     * The framebuffer the merge draws into, and its depth texture: ours around the game's
+     * ({@link #ownTarget()}), or another mod's, whose depth attachment must be a texture. False,
+     * the reason noted, where there is none or it has no size.
+     */
+    static boolean useTarget(int framebuffer) {
+        target = framebuffer;
+        if (target == 0) return skip("no framebuffer to draw into");
+        if (target == ownTarget) {
+            // Ours: the main depth texture was attached to it just now.
+            depthTexture = ownTargetDepth;
+        } else {
+            if (GlCache.attachmentType(target, GL30C.GL_DEPTH_ATTACHMENT) != GL11C.GL_TEXTURE) {
+                return skip("the depth is not a texture");
+            }
+            depthTexture = GlCache.attachmentName(target, GL30C.GL_DEPTH_ATTACHMENT);
+        }
+        targetWidth = GlCache.width(depthTexture);
+        targetHeight = GlCache.height(depthTexture);
+        targetFormat = GlCache.format(depthTexture);
+        if (targetWidth <= 0 || targetHeight <= 0) return skip("the depth texture has no size");
+        return true;
+    }
+
+    /** The framebuffer of this frame's merge, kept for its translucent step. */
+    static int target() {
+        return target;
+    }
+
+    static int targetWidth() {
+        return targetWidth;
+    }
+
+    static int targetHeight() {
+        return targetHeight;
+    }
+
+    /**
+     * The merge starts: the copies are made at the target's size, the picture noted (at most
+     * {@code pictureW} by {@code pictureH}), the part worked on worked out (the solid step only),
+     * and the depth saved as it is. Returns the copy it was saved to.
+     */
+    static int begin(boolean late, int pictureW, int pictureH) throws ReflectiveOperationException {
+        prepare(targetWidth, targetHeight, targetFormat);
+        notePicture(pictureW, pictureH);
+        if (late) prepareLate();
+        else region();
+        int before = late ? lateSaved : saved;
+        copy(depthTexture, before);
+        return before;
+    }
+
+    /** The merge drew the far terrain's depth in: it is copied for the restore. True. */
+    static boolean written(boolean late) {
+        copy(depthTexture, late ? lateWritten : written);
+        state = 1;
+        return true;
+    }
+
+    /** The mod writes its depth into the game's itself this frame: nothing to merge. False. */
+    static boolean notNeeded() {
+        state = 2;
+        return false;
+    }
+
+    /** A merge wrote outside the scissor once: from the next frame on, all of the texture is worked on. */
+    static boolean unscissored() {
+        return unscissored;
+    }
+
+    static void unscissor() {
+        unscissored = true;
+    }
+
+    /** The full-screen triangle's vertex array, made with the first copies. */
+    static int vertexArray() {
+        return vertexArray;
+    }
+
+    /** The copies of the solid step, before and after the entities, for {@link FarTerrainMod#writeFigures}. */
+    static int writtenCopy() {
+        return written;
+    }
+
+    static int drawnCopy() {
+        return drawn;
+    }
+
+    /** The rectangles our far figures cover on a picture {@code w} by {@code h}: see {@link DepthMath#rectangles}. */
+    static int figureRectangles(int[] rectangles, int w, int h) {
+        return DepthMath.rectangles(VIEW_PROJECTION, FIGURES, figures, rectangles, w, h);
+    }
+
+    /** Scissors to a rectangle held to this frame's part of the copies; false where nothing is left. */
+    static boolean scissorWithin(int x, int y, int w, int h) {
+        int x0 = Math.max(x, REGION[0]), y0 = Math.max(y, REGION[1]);
+        int x1 = Math.min(x + w, REGION[0] + REGION[2]), y1 = Math.min(y + h, REGION[1] + REGION[3]);
+        if (x1 <= x0 || y1 <= y0) return false;
+        GL11C.glScissor(x0, y0, x1 - x0, y1 - y0);
+        return true;
+    }
+
     // --- After --------------------------------------------------------------------------
 
     /** Gives the depth back after the solid step, or after the translucent one ({@code late}). */
@@ -1149,8 +1154,8 @@ public final class FarDepth {
     /** Something else the far terrain's depth must cover this frame: a sphere each, around the camera. */
     private static float[] around = new float[4 * 256];
     private static int arounds;
-    /** Voxy's blit turned the scissor off once: it is not scissored again. */
-    private static boolean voxyUnscissored;
+    /** A mod's merge turned the scissor off once (Voxy's blit): the depth is not scissored again. */
+    private static boolean unscissored;
 
     /**
      * The figures of this frame were all handed over, and the entities are not drawn yet. From
@@ -1195,7 +1200,7 @@ public final class FarDepth {
         REGION[0] = REGION[1] = 0;
         REGION[2] = width;
         REGION[3] = height;
-        if (whole || voxyUnscissored) return;
+        if (whole || unscissored) return;
         int w = Math.min(pictureWidth, width), h = Math.min(pictureHeight, height);
         if (w <= 0 || h <= 0) return;
         int[] near = NEAR_BOUNDS;
@@ -1242,12 +1247,12 @@ public final class FarDepth {
     }
 
     /** Whether this frame works on less than all of the texture. */
-    private static boolean partial() {
+    static boolean partial() {
         return REGION[0] != 0 || REGION[1] != 0 || REGION[2] != width || REGION[3] != height;
     }
 
     /** Draws only inside this frame's part of the texture. */
-    private static void scissor() {
+    static void scissor() {
         GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
         GL11C.glScissor(REGION[0], REGION[1], REGION[2], REGION[3]);
     }
@@ -1285,97 +1290,6 @@ public final class FarDepth {
         FIGURES[i + 3] = (float) radius;
     }
 
-    /** The rectangles of Voxy's picture our figures cover this frame: see {@link DepthMath#rectangles}. */
-    private static final int[] RECTANGLES = new int[4 * 512];
-
-    /** Our framebuffers around Voxy's opaque and translucent depth textures. */
-    private static int voxyOpaqueTarget, voxyTranslucentTarget;
-    private static int intoVoxyProgram;
-    /** Its uniforms, looked up once. */
-    private static int[] intoVoxyUniforms;
-    private static final Matrix4f FROM_GAME = new Matrix4f();
-    private static final float[] FROM_GAME_VALUES = new float[16], TO_VOXY_VALUES = new float[16];
-
-    /** Voxy draws under a shader pack that keeps its terrain out of the game's depth. */
-    static boolean keepsOwnDepth() throws ReflectiveOperationException {
-        if (!(merging() instanceof VoxyTerrain)) return false;
-        Object system = VoxyLink.renderSystem();
-        return system != null && VoxyLink.keepsOwnDepth(VoxyLink.pipeline(system));
-    }
-
-    /**
-     * Writes our far figures into Voxy's opaque and translucent depth, so that a pack that
-     * shades past the render distance from Voxy's depth (Photon's shadows) finds the mob there,
-     * not the terrain behind it. Only the pixels where one of our figures was just drawn, in
-     * front of everything, inside the rectangles they cover and past the render distance:
-     * anywhere else Voxy's depth, and so what Voxy draws, is left exactly as it was.
-     * Voxy's pixels are the game's, one for one, from the bottom left corner; the depth goes
-     * back to a distance in front of the camera through the game's projection, then forward
-     * through Voxy's.
-     */
-    static void intoVoxy() throws ReflectiveOperationException {
-        Object system = VoxyLink.renderSystem();
-        if (system == null) return;
-        Object pipeline = VoxyLink.pipeline(system);
-        Object viewport = VoxyLink.viewport(system);
-        if (!VoxyLink.underShaders(pipeline) || viewport == null) return;
-        int opaque = VoxyLink.opaqueDepth(pipeline), translucent = VoxyLink.translucentDepth(pipeline);
-        int vw = VoxyLink.viewportWidth(viewport), vh = VoxyLink.viewportHeight(viewport);
-        if (opaque == 0 || translucent == 0 || vw <= 0 || vh <= 0) return;
-        int count = DepthMath.rectangles(VIEW_PROJECTION, FIGURES, figures, RECTANGLES, vw, vh);
-        if (count <= 0) return;
-        boolean[] layout = VoxyLink.depthLayout(pipeline);
-        boolean reversed = layout[0], zeroToOne = layout[1];
-        float[] fromGame = FROM_GAME.set(VoxyLink.gameProjection(viewport)).invert().get(FROM_GAME_VALUES);
-        float[] toVoxy = VoxyLink.voxyProjection(viewport).get(TO_VOXY_VALUES);
-        if (intoVoxyProgram == 0) {
-            intoVoxyProgram = GlPrograms.fullScreen("Voxy depth", INTO_VOXY, "written", "drawn");
-            intoVoxyUniforms = GlPrograms.uniforms(intoVoxyProgram, "size", "fromGame", "toVoxy", "beyond", "depthLayout");
-        }
-        voxyOpaqueTarget = attachDepth(voxyOpaqueTarget, opaque);
-        voxyTranslucentTarget = attachDepth(voxyTranslucentTarget, translucent);
-        // Our framebuffers, depth only: blending and the colour masks are left alone.
-        GlState gl = GlState.save(2, GlState.SCISSOR_BOX);
-        try {
-            GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
-            GL11C.glDisable(GL11C.GL_CULL_FACE);
-            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
-            GL11C.glDepthFunc(reversed ? GL11C.GL_GREATER : GL11C.GL_LESS);
-            GL11C.glDepthMask(true);
-            GL11C.glViewport(0, 0, vw, vh);
-            GL20C.glUseProgram(intoVoxyProgram);
-            GL20C.glUniform2f(intoVoxyUniforms[0], vw, vh);
-            GL20C.glUniformMatrix4fv(intoVoxyUniforms[1], false, fromGame);
-            GL20C.glUniformMatrix4fv(intoVoxyUniforms[2], false, toVoxy);
-            // Nothing the game draws itself is past its render distance: only our figures are.
-            float renderDistance = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f - 16f;
-            GL20C.glUniform1f(intoVoxyUniforms[3], renderDistance);
-            GL20C.glUniform4f(intoVoxyUniforms[4],
-                    DepthFar.reversed() ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-            GL30C.glBindVertexArray(vertexArray);
-            for (int unit = 0; unit < 2; unit++) {
-                GL33C.glBindSampler(unit, 0);
-                GlCalls.bindTextureUnit(unit, unit == 0 ? written : drawn);
-            }
-            GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
-            for (int framebuffer : new int[]{voxyOpaqueTarget, voxyTranslucentTarget}) {
-                GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, framebuffer);
-                for (int i = 0; i < count; i++) {
-                    // Held to this frame's part of the copies: outside it they hold an older frame.
-                    int x0 = Math.max(RECTANGLES[i * 4], REGION[0]), y0 = Math.max(RECTANGLES[i * 4 + 1], REGION[1]);
-                    int x1 = Math.min(RECTANGLES[i * 4] + RECTANGLES[i * 4 + 2], REGION[0] + REGION[2]);
-                    int y1 = Math.min(RECTANGLES[i * 4 + 1] + RECTANGLES[i * 4 + 3], REGION[1] + REGION[3]);
-                    if (x1 <= x0 || y1 <= y0) continue;
-                    GL11C.glScissor(x0, y0, x1 - x0, y1 - y0);
-                    GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
-                }
-            }
-        } finally {
-            gl.restore();
-        }
-    }
-
     /**
      * A framebuffer of our own around a depth texture: {@code framebuffer}, or a new one when
      * 0, with {@code depth} attached again on every call. A texture deleted and made again -
@@ -1392,33 +1306,6 @@ public final class FarDepth {
         GlCalls.framebufferTexture(framebuffer, stencil ? GL30C.GL_DEPTH_STENCIL_ATTACHMENT : GL30C.GL_DEPTH_ATTACHMENT, depth);
         return framebuffer;
     }
-
-    /** A screen-filling triangle that writes, in Voxy's projection, wherever an entity was drawn. */
-    private static final String INTO_VOXY = """
-            #version 330 core
-            uniform sampler2D written;
-            uniform sampler2D drawn;
-            uniform vec2 size;     // Voxy's viewport
-            uniform mat4 fromGame; // the inverse of the game's projection
-            uniform mat4 toVoxy;   // Voxy's projection
-            uniform vec4 depthLayout; // reversed, 0..1: the game's, then Voxy's
-            uniform float beyond;     // the game's render distance, in blocks
-            void main() {
-                ivec2 at = ivec2(gl_FragCoord.xy);
-                float entity = texelFetch(drawn, at, 0).r;
-                if (entity == texelFetch(written, at, 0).r) discard;
-                if (depthLayout.x > 0.5 ? !(entity > 0.0) : !(entity < 1.0)) discard;
-                float z = depthLayout.y > 0.5 ? entity : entity * 2.0 - 1.0;
-                vec4 view = fromGame * vec4(gl_FragCoord.xy / size * 2.0 - 1.0, z, 1.0);
-                if (length(view.xyz / view.w) < beyond) discard;
-                vec4 clip = toVoxy * vec4(view.xyz / view.w, 1.0);
-                float depth = clip.z / clip.w;
-                if (depthLayout.w < 0.5) depth = depth * 0.5 + 0.5;
-                // Nearer than Voxy's near plane, or past its far one: nothing to write.
-                if (!(depth > 0.0 && depth < 1.0)) discard;
-                gl_FragDepth = depth;
-            }
-            """;
 
     // --- Distant Horizons' fade -------------------------------------------------------------
 
@@ -1728,7 +1615,7 @@ public final class FarDepth {
                 GlPrograms.fullScreen("Depth view", VIEW, "depth"),
                 GlPrograms.fullScreen("Distant Horizons depth", DH_MERGE, "dhDepth"),
                 GlPrograms.fullScreen("Lodistance depth", LOD_MERGE, "gameDepth"),
-                GlPrograms.fullScreen("Voxy depth", INTO_VOXY, "written", "drawn"),
+                GlPrograms.fullScreen("Voxy depth", VoxyTerrain.INTO_VOXY, "written", "drawn"),
                 GlPrograms.fullScreen("Fade mask", UNMASK, "current", "written", "drawn"),
                 GlPrograms.fullScreen("Depth restore", RESTORE, "saved", "written", "drawn"),
         };
