@@ -36,4 +36,11 @@ public interface CreatureCompat {
     /** Makes the copy of a remembered mob of this type id ready to be drawn as its mod draws it. */
     default void prepareCopy(String type, Entity copy) {
     }
+
+    // --- Drawing ----------------------------------------------------------------------------
+
+    /** Whether its impostor is pictured from several heights, as a flyer seen from below often is. */
+    default boolean picturedFromHeights(Entity entity) {
+        return false;
+    }
 }

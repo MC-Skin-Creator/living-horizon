@@ -23,7 +23,8 @@ public final class CreatureCompats {
     /** Every adapter, in the order they are asked; each made only when its mod is installed. */
     static final List<Entry> KNOWN = List.of(
             new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new),
-            new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new)
+            new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new),
+            new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new)
     );
 
     private CreatureCompats() {
@@ -50,5 +51,13 @@ public final class CreatureCompats {
     /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
     public static void prepareCopy(String type, Entity copy) {
         for (CreatureCompat compat : registry().of(Hook.PREPARE_COPY, copy.getClass())) compat.prepareCopy(type, copy);
+    }
+
+    /** Whether another mod says its impostor is pictured from several heights: Ice and Fire's dragons. */
+    public static boolean picturedFromHeights(Entity entity) {
+        for (CreatureCompat compat : registry().of(Hook.PICTURED_FROM_HEIGHTS, entity.getClass())) {
+            if (compat.picturedFromHeights(entity)) return true;
+        }
+        return false;
     }
 }

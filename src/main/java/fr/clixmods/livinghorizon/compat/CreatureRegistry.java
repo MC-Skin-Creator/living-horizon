@@ -22,7 +22,8 @@ final class CreatureRegistry {
     /** Every hook of {@link CreatureCompat}: its method, and whether it takes an entity. */
     enum Hook {
         FLIGHT(false, "flight", String.class),
-        PREPARE_COPY(true, "prepareCopy", String.class, Entity.class);
+        PREPARE_COPY(true, "prepareCopy", String.class, Entity.class),
+        PICTURED_FROM_HEIGHTS(true, "picturedFromHeights", Entity.class);
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;

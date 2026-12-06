@@ -7,6 +7,7 @@ import fr.clixmods.livinghorizon.Stats;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.ambient.Herd;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.DrawnGround;
 import fr.clixmods.livinghorizon.compat.EcstaticLink;
 import fr.clixmods.livinghorizon.compat.EntityCulling;
@@ -14,7 +15,6 @@ import fr.clixmods.livinghorizon.compat.EntityCulling;
 /*import fr.clixmods.livinghorizon.compat.EtfLink;*/
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarViewLink;
-import fr.clixmods.livinghorizon.compat.IceAndFire;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.compat.ValkyrienSkies;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
@@ -670,7 +670,7 @@ public final class GhostRenderer {
      * dragons, and a boat or a vehicle, which an aircraft is, flying overhead or seen from a cliff.
      */
     private static boolean fromHeights(Entity entity) {
-        return MobFlight.pictured(entity) || !(entity instanceof LivingEntity) || IceAndFire.flies(entity);
+        return MobFlight.pictured(entity) || !(entity instanceof LivingEntity) || CreatureCompats.picturedFromHeights(entity);
     }
 
     /**
