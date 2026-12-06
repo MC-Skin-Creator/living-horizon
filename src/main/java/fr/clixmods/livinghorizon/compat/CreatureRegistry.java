@@ -26,7 +26,8 @@ final class CreatureRegistry {
         LEFT_TO_GAME(true, "leftToGame", Entity.class),
         PICTURED_FROM_HEIGHTS(true, "picturedFromHeights", Entity.class),
         DRAWN(true, "drawn", Entity.class),
-        STATE_LIGHT(false, "stateLight", Object.class, int.class);
+        STATE_LIGHT(false, "stateLight", Object.class, int.class),
+        DRAW_DEFERRED(false, "drawDeferred");
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;

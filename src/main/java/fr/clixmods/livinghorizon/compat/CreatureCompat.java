@@ -60,4 +60,12 @@ public interface CreatureCompat {
      */
     default void stateLight(Object state, int light) {
     }
+
+    /**
+     * Draws now what its mod queued to draw later, with the target and matrices in use: after each
+     * view of a picture is baked, and after the far figures, before the far terrain's depth is
+     * taken back.
+     */
+    default void drawDeferred() {
+    }
 }
