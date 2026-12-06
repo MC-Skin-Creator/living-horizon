@@ -31,7 +31,9 @@ final class CreatureRegistry {
         STATE_LIGHT(false, "stateLight", Object.class, int.class),
         DRAW_DEFERRED(false, "drawDeferred"),
         DRAWING(false, "drawing", Object.class),
-        WORN_TEXTURE(true, "wornTexture", Entity.class, Identifier.class);
+        WORN_TEXTURE(true, "wornTexture", Entity.class, Identifier.class),
+        MODEL_VARIANT(true, "modelVariant", Entity.class),
+        RELOADED(false, "reloaded");
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;
