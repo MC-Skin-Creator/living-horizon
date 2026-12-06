@@ -54,4 +54,9 @@ public interface Egg {
     default List<? extends Entity> figures() {
         return List.of();
     }
+
+    /** How many times bigger than in the game one of its {@link #figures} is drawn, around its feet. */
+    default double size(Entity figure) {
+        return 1.0;
+    }
 }
