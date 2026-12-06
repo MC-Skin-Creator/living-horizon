@@ -69,17 +69,23 @@ public final class Occlusion {
      * box's bottom) seen from the eye, drawn {@code scale} times its size; false until there is one.
      */
     static boolean hidden(Object key, AABB box, double eyeX, double eyeY, double eyeZ, double scale) {
+        return hidden(key, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, eyeX, eyeY, eyeZ, scale);
+    }
+
+    /** The same, the box given by its corners: no box made for each of a thousand mobs a frame. */
+    static boolean hidden(Object key, double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                          double eyeX, double eyeY, double eyeZ, double scale) {
         // Asked about, so the far terrain's depth must be in the picture this frame.
         FarDepth.needed();
         if (byPixels()) return false;
-        double x = (box.minX + box.maxX) * 0.5, z = (box.minZ + box.maxZ) * 0.5;
-        double width = Math.max(box.getXsize(), box.getZsize()), tall = box.getYsize();
+        double x = (minX + maxX) * 0.5, z = (minZ + maxZ) * 0.5;
+        double width = Math.max(maxX - minX, maxZ - minZ), tall = maxY - minY;
         // The GPU's answer is the better one: what the player sees, no world to read.
         // Never mixed with the world's answer, which disagrees often enough to make mobs blink.
         if (byDepth()) {
             double half = Math.max(width * 0.5, tall * 0.35) * scale;
             double height = tall * scale;
-            double dx = x - eyeX, dy = box.minY - eyeY, dz = z - eyeZ;
+            double dx = x - eyeX, dy = minY - eyeY, dz = z - eyeZ;
             // The box is tested against the far terrain's depth: it must be merged there. Half a
             // block more than its sides and the queries' own margin.
             FarDepth.around(dx, dy + height * 0.5, dz, Math.max(half, height * 0.5) + 0.5);
@@ -88,7 +94,7 @@ public final class Occlusion {
         double[] at = ASKED.get(key);
         if (at == null) ASKED.put(key, at = new double[5]);
         at[0] = x;
-        at[1] = box.minY;
+        at[1] = minY;
         at[2] = z;
         at[3] = tall;
         at[4] = round;

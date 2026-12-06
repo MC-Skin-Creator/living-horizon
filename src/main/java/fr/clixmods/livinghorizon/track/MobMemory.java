@@ -191,6 +191,8 @@ public final class MobMemory {
         transient int slot = -1;
         /** When it was last drawn, in nanoseconds; 0 if never. */
         transient long drawnAt;
+        /** What the renderer last drew of it, kept for the next frames: see {@code GhostRenderer.reuse}. */
+        public transient @Nullable Object drawing;
         /** A minecart still rolling along its rails, where the server keeps moving it; null once it stands. */
         transient @Nullable MinecartCoast coast;
         /** The tick the far world was last asked whether it is underground; 0 if never. */

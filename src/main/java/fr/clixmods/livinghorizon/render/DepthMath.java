@@ -183,23 +183,34 @@ public final class DepthMath {
     public static boolean bounds(Matrix4fc viewProjection, float[] spheres, int count, int[] out, int width, int height,
                                  int margin) {
         float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-        Vector4f corner = new Vector4f();
+        // The matrix is linear: a corner is the centre's image plus or minus each axis's column times
+        // the radius. Eight full products a sphere, for a thousand figures and boxes a frame, cost.
+        Matrix4fc m = viewProjection;
+        float m00 = m.m00(), m01 = m.m01(), m03 = m.m03(), m10 = m.m10(), m11 = m.m11(), m13 = m.m13();
+        float m20 = m.m20(), m21 = m.m21(), m23 = m.m23(), m30 = m.m30(), m31 = m.m31(), m33 = m.m33();
         for (int f = 0; f < count; f++) {
             float x = spheres[f * 4], y = spheres[f * 4 + 1], z = spheres[f * 4 + 2], r = spheres[f * 4 + 3];
+            float cx = m00 * x + m10 * y + m20 * z + m30;
+            float cy = m01 * x + m11 * y + m21 * z + m31;
+            float cw = m03 * x + m13 * y + m23 * z + m33;
+            float ax = m00 * r, ay = m01 * r, aw = m03 * r;
+            float bx = m10 * r, by = m11 * r, bw = m13 * r;
+            float dx = m20 * r, dy = m21 * r, dw = m23 * r;
             float lowX = Float.MAX_VALUE, lowY = Float.MAX_VALUE, highX = -Float.MAX_VALUE, highY = -Float.MAX_VALUE;
             int behind = 0, near = 0;
             for (int c = 0; c < 8; c++) {
-                viewProjection.transform(corner.set(x + ((c & 1) == 0 ? -r : r), y + ((c & 2) == 0 ? -r : r),
-                        z + ((c & 4) == 0 ? -r : r), 1f));
-                if (corner.w <= 0f) behind++;
-                if (corner.w <= 0.05f) {
+                float sa = (c & 1) == 0 ? -1f : 1f, sb = (c & 2) == 0 ? -1f : 1f, sd = (c & 4) == 0 ? -1f : 1f;
+                float w = cw + sa * aw + sb * bw + sd * dw;
+                if (w <= 0f) behind++;
+                if (w <= 0.05f) {
                     near++;
                     continue;
                 }
-                lowX = Math.min(lowX, corner.x / corner.w);
-                lowY = Math.min(lowY, corner.y / corner.w);
-                highX = Math.max(highX, corner.x / corner.w);
-                highY = Math.max(highY, corner.y / corner.w);
+                float px = (cx + sa * ax + sb * bx + sd * dx) / w, py = (cy + sa * ay + sb * by + sd * dy) / w;
+                lowX = Math.min(lowX, px);
+                lowY = Math.min(lowY, py);
+                highX = Math.max(highX, px);
+                highY = Math.max(highY, py);
             }
             if (behind == 8) continue;
             if (near > 0) return false;

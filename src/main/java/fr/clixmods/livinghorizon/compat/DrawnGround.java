@@ -59,7 +59,7 @@ public final class DrawnGround {
 
     /** What is known of one chunk; written by the reader threads, read by the game's. */
     private static final class Chunk {
-        /** Where it is, packed as the keys of {@link #CHUNKS}. */
+        /** Where it is, packed ({@link ChunkKey#pack}). */
         final long key;
         volatile boolean ground;
         volatile boolean asking;
@@ -77,6 +77,7 @@ public final class DrawnGround {
         }
     }
 
+    /** By their {@link ChunkKey#hashed} keys. */
     private static final ConcurrentHashMap<Long, Chunk> CHUNKS = new ConcurrentHashMap<>();
     /** Asked this frame: the chunk and the column of the mob that asked. */
     private static final List<Chunk> ASKED = new ArrayList<>();
@@ -94,6 +95,42 @@ public final class DrawnGround {
     private static double farDrawn;
     private static long farDrawnAt = Long.MIN_VALUE;
 
+    /**
+     * The chunks last looked up, by a few bits of their key: the same few chunks are asked about
+     * for each of a thousand mobs a frame, and a lookup of the map (a boxed key) each time cost.
+     * Emptied whenever a chunk leaves the map.
+     */
+    private static final Chunk[] RECENT = new Chunk[1024];
+
+    /** What every mob of a frame asks: read once a frame ({@link #frame}), not once a mob. */
+    private static boolean fresh;
+    private static int renderDistance;
+    private static boolean installed, present;
+
+    /** A frame starts: what the mobs ask is read again at the first of them. */
+    public static void frame() {
+        fresh = false;
+    }
+
+    private static void refresh() {
+        if (fresh) return;
+        fresh = true;
+        renderDistance = Minecraft.getInstance().options.getEffectiveRenderDistance();
+        installed = LodWorld.installed();
+        present = LodWorld.present();
+    }
+
+    /** The chunk at {@code packed} if one is known, from {@link #RECENT} when it is there. */
+    private static @Nullable Chunk known(long packed) {
+        long hashed = ChunkKey.hashed(packed);
+        int slot = (int) (hashed ^ hashed >>> 32) & (RECENT.length - 1);
+        Chunk chunk = RECENT[slot];
+        if (chunk != null && chunk.key == packed) return chunk;
+        chunk = CHUNKS.get(hashed);
+        if (chunk != null) RECENT[slot] = chunk;
+        return chunk;
+    }
+
     private DrawnGround() {
     }
 
@@ -103,6 +140,7 @@ public final class DrawnGround {
         ASKED.clear();
         reading = false;
         CHUNKS.clear();
+        Arrays.fill(RECENT, null);
         DECISIONS.clear();
         revisit = false;
     }
@@ -141,11 +179,12 @@ public final class DrawnGround {
      * or one the far world said has terrain, now or in an earlier game. The GPU need not look then.
      */
     public static boolean known(ClientLevel level, Vec3 eye, double x, double z) {
+        refresh();
         int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
-        int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
+        int distance = renderDistance;
         if (reach(eye, cx, cz) < (long) distance * distance && level.hasChunk(cx, cz)) return true;
-        long key = (long) cx << 32 | (cz & 0xFFFFFFFFL);
-        Chunk chunk = CHUNKS.get(key);
+        long key = ChunkKey.pack(cx, cz);
+        Chunk chunk = known(key);
         return chunk != null && chunk.ground || GroundMemory.has(key);
     }
 
@@ -153,17 +192,18 @@ public final class DrawnGround {
         int bx = Mth.floor(x), bz = Mth.floor(z), cx = bx >> 4, cz = bz >> 4;
         eyeX = Mth.floor(eye.x) >> 4;
         eyeZ = Mth.floor(eye.z) >> 4;
-        int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
+        refresh();
+        int distance = renderDistance;
         long reach = reach(eye, cx, cz);
         if (reach < (long) distance * distance && level.hasChunk(cx, cz)) {
             // Near the edge, the far world is asked ahead: the answer is there when the mob or the edge moves.
             int inner = Math.max(0, distance - AHEAD);
-            if (reach >= (long) inner * inner && LodWorld.present() && withinFar(eye, x, z)) chunk(cx, cz, bx, bz);
+            if (reach >= (long) inner * inner && present && withinFar(eye, x, z)) chunk(cx, cz, bx, bz);
             return Answer.TERRAIN;
         }
-        if (!LodWorld.installed()) return Answer.VOID;
+        if (!installed) return Answer.VOID;
         // Installed but not read now (paused after a failed read): no answer either way.
-        if (!LodWorld.present()) return Answer.UNKNOWN;
+        if (!present) return Answer.UNKNOWN;
         if (!withinFar(eye, x, z)) return Answer.VOID;
         return chunk(cx, cz, bx, bz).answer();
     }
@@ -188,8 +228,12 @@ public final class DrawnGround {
 
     /** What is known of a chunk, asking the far world about it when it is time. */
     private static Chunk chunk(int cx, int cz, int bx, int bz) {
-        if (CHUNKS.size() > CHUNKS_KEPT) forgetFarthest(eyeX, eyeZ);
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
+        long packed = ChunkKey.pack(cx, cz);
+        Chunk chunk = known(packed);
+        if (chunk == null) {
+            if (CHUNKS.size() > CHUNKS_KEPT) forgetFarthest(eyeX, eyeZ);
+            chunk = CHUNKS.computeIfAbsent(ChunkKey.hashed(packed), hashed -> new Chunk(ChunkKey.packed(hashed)));
+        }
         // Its file read since this chunk was first asked about.
         if (!chunk.ground && GroundMemory.has(chunk.key)) chunk.ground = true;
         if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && System.nanoTime() >= chunk.next) {
@@ -214,7 +258,8 @@ public final class DrawnGround {
         long[] keys = CHUNKS.keySet().stream().mapToLong(Long::longValue).toArray();
         long[] far = new long[keys.length];
         for (int i = 0; i < keys.length; i++) {
-            long dx = (int) (keys[i] >> 32) - cx, dz = (int) keys[i] - cz;
+            long packed = ChunkKey.packed(keys[i]);
+            long dx = ChunkKey.x(packed) - cx, dz = ChunkKey.z(packed) - cz;
             far[i] = dx * dx + dz * dz;
         }
         long[] sorted = far.clone();
@@ -223,6 +268,7 @@ public final class DrawnGround {
         for (int i = 0; i < keys.length; i++) {
             if (far[i] > keep) CHUNKS.remove(keys[i]);
         }
+        Arrays.fill(RECENT, null);
     }
 
     /**
@@ -248,7 +294,7 @@ public final class DrawnGround {
      */
     static void noted(int x, int z) {
         int cx = x >> 4, cz = z >> 4;
-        Chunk chunk = CHUNKS.computeIfAbsent((long) cx << 32 | (cz & 0xFFFFFFFFL), Chunk::new);
+        Chunk chunk = CHUNKS.computeIfAbsent(ChunkKey.hashed(ChunkKey.pack(cx, cz)), hashed -> new Chunk(ChunkKey.packed(hashed)));
         if (chunk.ground) return;
         if (chunk.misses > 0) revisit = true;
         chunk.ground = true;

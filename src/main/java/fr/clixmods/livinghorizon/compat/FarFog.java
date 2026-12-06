@@ -53,9 +53,7 @@ public final class FarFog {
     public static DhFog.@Nullable Ramps capped(float environmentalStart, float environmentalEnd,
                                               float renderDistanceStart, float renderDistanceEnd) {
         DhFog.Ramps ramps = choose(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
-        written = ramps == null ? "" : String.format(java.util.Locale.ROOT, "; every way %.0f..%.0f, across %.0f..%.0f blocks, at most %.2f",
-                ramps.environmentalStart(), ramps.environmentalEnd(), ramps.renderDistanceStart(),
-                ramps.renderDistanceEnd(), ramps.alpha());
+        written = ramps;
         return ramps;
     }
 
@@ -65,8 +63,7 @@ public final class FarFog {
      */
     static DhFog.@Nullable Smooth cappedSmooth(float start) {
         DhFog.Smooth fog = chooseSmooth(start);
-        written = fog == null ? "" : String.format(java.util.Locale.ROOT, "; %s %.0f..%.0f blocks, at most %.2f",
-                fog.spherical() ? "every way" : "across", fog.start(), fog.end(), fog.alpha());
+        written = fog;
         return fog;
     }
 
@@ -83,8 +80,7 @@ public final class FarFog {
         if (start < NO_RENDER_DISTANCE_FOG) return game("its own fog is on");
         if (!config.optDhFog) return game("DH Fog Fix off, no fog at all");
         DhFog.Smooth fog = DhFog.nowSmooth();
-        source = fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                : "Distant Horizons' (" + DhFog.describe() + ")";
+        source = fog == null ? DH_NONE : DH_FOG;
         return fog;
     }
 
@@ -103,8 +99,7 @@ public final class FarFog {
         if (environmentalStart >= NO_RENDER_DISTANCE_FOG && renderDistanceStart >= NO_RENDER_DISTANCE_FOG) {
             if (!config.optDhFog) return game("DH Fog Fix off, no fog at all");
             DhFog.Ramps ramps = DhFog.now();
-            source = ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                    : "Distant Horizons' (" + DhFog.describe() + ")";
+            source = ramps == null ? DH_NONE : DH_FOG;
             return ramps;
         }
         DhFog.Ramps lodistance = lodistance(environmentalEnd, renderDistanceStart, renderDistanceEnd);
@@ -150,15 +145,31 @@ public final class FarFog {
 
     /** Whose fog the figures got last, and why. */
     private static volatile String source = "not written yet";
-    /** The ramps the figures got last, in words. */
-    private static volatile String written = "";
+    /**
+     * {@link #source} for Distant Horizons' fog, put in words only when asked: worked out on every
+     * fog update, its settings formatted each time were a cost of every frame with it.
+     */
+    private static final String DH_FOG = "Distant Horizons'", DH_NONE = "the game's: none, Distant Horizons' fog unread or off";
+    /** The ramps ({@link DhFog.Ramps} or {@link DhFog.Smooth}) the figures got last; null for the game's. */
+    private static volatile @Nullable Object written;
     /** Frames ours was bound, and frames it was not though written, and why the last one. */
     private static volatile long bound, missed;
     private static volatile String missedWhy = "";
 
     /** The fog the distant figures get, for {@code /livinghorizon lod}. */
     public static String status() {
-        StringBuilder text = new StringBuilder(source).append(written);
+        String from = source;
+        StringBuilder text = new StringBuilder(from);
+        if (from == DH_FOG) text.append(" (").append(DhFog.describe()).append(')');
+        else if (from == DH_NONE) text.append(" (").append(DhFog.why()).append(')');
+        Object ramps = written;
+        if (ramps instanceof DhFog.Ramps r) {
+            text.append(String.format(java.util.Locale.ROOT, "; every way %.0f..%.0f, across %.0f..%.0f blocks, at most %.2f",
+                    r.environmentalStart(), r.environmentalEnd(), r.renderDistanceStart(), r.renderDistanceEnd(), r.alpha()));
+        } else if (ramps instanceof DhFog.Smooth fog) {
+            text.append(String.format(java.util.Locale.ROOT, "; %s %.0f..%.0f blocks, at most %.2f",
+                    fog.spherical() ? "every way" : "across", fog.start(), fog.end(), fog.alpha()));
+        }
         text.append("; bound ").append(bound).append(" frames");
         if (missed > 0) text.append(", not ").append(missed).append(" (").append(missedWhy).append(')');
         return text.toString();

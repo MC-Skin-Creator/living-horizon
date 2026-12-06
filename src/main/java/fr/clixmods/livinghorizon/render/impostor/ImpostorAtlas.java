@@ -504,13 +504,34 @@ public final class ImpostorAtlas {
      * the pages: switching the mode finds the other kind baked already.
      */
     public static ImpostorKey shown(ImpostorKey key) {
-        if (!octahedral || FIGURES.contains(key) || ImpostorKey.octahedral(key) != null) return key;
+        if (!octahedral) return key;
+        // Asked for each of a thousand pictures a frame: worked out once per key while the
+        // settings it depends on stay, rather than four lookups and two new objects each time.
+        int stamp = (octahedralShader ? 1 : 0) | (octahedralNormals ? 2 : 0) | (relief ? 4 : 0) | grid << 3;
+        if (stamp != shownAsStamp || SHOWN_AS.size() > SHOWN_AS_MOST) {
+            SHOWN_AS.clear();
+            shownAsStamp = stamp;
+        }
+        ImpostorKey known = SHOWN_AS.get(key);
+        if (known != null) return known;
+        ImpostorKey shown = shownNow(key);
+        SHOWN_AS.put(key, shown);
+        return shown;
+    }
+
+    private static ImpostorKey shownNow(ImpostorKey key) {
+        if (FIGURES.contains(key) || ImpostorKey.octahedral(key) != null) return key;
         boolean shader = octahedralShader;
         // The steps of a walk are seen for a moment, far away: a coarser grid, a quarter of the
         // views of a 8×8 sheet, since baked from every side they made most of the waiting.
         int frames = ImpostorKey.walk(key) != null ? Math.min(grid, WALK_GRID) : grid;
         return ImpostorKey.octahedral(key, frames, shader, shader ? octahedralNormals : relief);
     }
+
+    /** The keys {@link #shown} gave, for the settings of {@link #shownAsStamp}; emptied when those change. */
+    private static final Map<ImpostorKey, ImpostorKey> SHOWN_AS = new HashMap<>();
+    private static final int SHOWN_AS_MOST = 1 << 16;
+    private static int shownAsStamp = -1;
 
     /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */
     static double octahedralSize(double height, double width) {
@@ -754,6 +775,24 @@ public final class ImpostorAtlas {
         return (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) && !failed;
     }
 
+    /**
+     * Changes whenever {@link #sheet} may answer otherwise than before for some key: a sheet baked or
+     * let go, an alias, a setting that changes which sheet a figure shows. Asked once a frame, it
+     * also takes in a setting changed since; a figure may keep the sheet it was given meanwhile.
+     */
+    public static long epoch() {
+        settle();
+        int stamp = (octahedral ? 1 : 0) | (octahedralShader ? 2 : 0) | (octahedralNormals ? 4 : 0) | (relief ? 8 : 0) | grid << 4;
+        if (stamp != epochStamp) {
+            epochStamp = stamp;
+            aliasChanges++;
+        }
+        return ALLOCATOR.changes() + aliasChanges;
+    }
+
+    private static long aliasChanges;
+    private static int epochStamp = -1;
+
     /** The pictures of a figure, if baked. Counts as a use, so the sheets in use are kept. */
     public static @Nullable Sheet sheet(ImpostorKey key) {
         settle();
@@ -943,7 +982,7 @@ public final class ImpostorAtlas {
      * from disk when an earlier game baked it, as a mob's sheet is.
      */
     public static void request(ImpostorKey key, ImpostorFigure figure) {
-        FIGURES.add(key);
+        if (FIGURES.add(key)) SHOWN_AS.clear();
         if (failed || sheet(key) != null || refused(key) || !QUEUED.add(key)) return;
         if (!ImpostorDisk.ready()) {
             UNLISTED_FIGURES.put(key, figure);
@@ -1010,7 +1049,7 @@ public final class ImpostorAtlas {
         ORIGINS.remove(key);
         WALKERS.remove(key);
         BAKED_FROM.remove(key);
-        ALIASES.values().removeIf(key::equals);
+        if (ALIASES.values().removeIf(key::equals)) aliasChanges++;
         LOOKS.values().removeIf(key::equals);
     }
 
@@ -1102,6 +1141,7 @@ public final class ImpostorAtlas {
         BANDS.clear();
         ORIGINS.clear();
         ALIASES.clear();
+        aliasChanges++;
         LOOKS.clear();
         QUEUE.clear();
         WALK_QUEUE.clear();
@@ -1118,6 +1158,7 @@ public final class ImpostorAtlas {
         REFUSED.clear();
         UNDRAWABLE.clear();
         ImpostorKey.forgetAll();
+        SHOWN_AS.clear();
         // The packs or the mods may have changed: the sheets on disk are looked for again.
         ImpostorDisk.reset();
     }
@@ -1133,7 +1174,7 @@ public final class ImpostorAtlas {
         generation++;
         ALLOCATOR.removeIf(classic);
         ORIGINS.keySet().removeIf(classic);
-        ALIASES.entrySet().removeIf(alias -> classic.test(alias.getKey()) || classic.test(alias.getValue()));
+        if (ALIASES.entrySet().removeIf(alias -> classic.test(alias.getKey()) || classic.test(alias.getValue()))) aliasChanges++;
         LOOKS.values().removeIf(classic);
         // The rows of what is being baked go back: its results are of the old generation, thrown
         // away when they come (and the figure drawn over several frames given up).
@@ -1847,12 +1888,13 @@ public final class ImpostorAtlas {
         ImpostorKey same = LOOKS.get(look);
         if (same != null && !same.equals(key) && ALLOCATOR.contains(same)) {
             ALIASES.put(key, same);
+            aliasChanges++;
             ALLOCATOR.touch(same);
             ALLOCATOR.free(index);
             return true;
         }
         // Baked again (a walk's resting picture, from the mob the walk is baked from): its own pixels now.
-        ALIASES.remove(key);
+        if (ALIASES.remove(key) != null) aliasChanges++;
         LOOKS.values().removeIf(key::equals);
         LOOKS.put(look, key);
         int row = index % SheetAllocator.ROWS;

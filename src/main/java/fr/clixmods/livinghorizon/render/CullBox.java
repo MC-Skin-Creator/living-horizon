@@ -32,6 +32,23 @@ public final class CullBox {
         if (!fr.clixmods.livinghorizon.FarConfig.get().optCullBoxCache) return asked(entity, partialTick);
         Kept kept = holder != null ? (holder.known ? holder : null) : KEPT.get(entity);
         double x = entity.getX(), y = entity.getY(), z = entity.getZ();
+        kept = keep(entity, partialTick, holder, kept, x, y, z);
+        return kept.none ? null : new AABB(x + kept.minX, y + kept.minY, z + kept.minZ, x + kept.maxX, y + kept.maxY, z + kept.maxZ);
+    }
+
+    /**
+     * The box kept in {@code holder}, a remembered mob's own, asked again when it is time, read
+     * from its offsets ({@link Kept#minX} and so on) with no box made: false when the game never
+     * culls it. Only with the boxes kept ({@code optCullBoxCache}); the view test of each of a
+     * thousand copies a frame made a box for nothing.
+     */
+    static boolean keep(Entity entity, float partialTick, Kept holder) {
+        Kept kept = keep(entity, partialTick, holder, holder.known ? holder : null, entity.getX(), entity.getY(), entity.getZ());
+        return !kept.none;
+    }
+
+    private static Kept keep(Entity entity, float partialTick, @Nullable Kept holder, @Nullable Kept kept,
+                             double x, double y, double z) {
         // Asked again now and then, each at a moment of its own: a box changes as the mob grows or
         // changes its gear, rarely. Asked every frame, for thousands of copies, it was most of the
         // extraction (the head item read for each, on 26.3).
@@ -54,7 +71,7 @@ public final class CullBox {
             }
         }
         kept.used = frame;
-        return kept.none ? null : new AABB(x + kept.minX, y + kept.minY, z + kept.minZ, x + kept.maxX, y + kept.maxY, z + kept.maxZ);
+        return kept;
     }
 
     /** Frames a kept box is used before it is asked again, and the spread round that. */
@@ -72,6 +89,9 @@ public final class CullBox {
             return known;
         }
         double minX, minY, minZ, maxX, maxY, maxZ;
+        /** Found outside the view: stays so until the view's drift passes this, for a few frames from then. */
+        double outsideUntil = Double.NEGATIVE_INFINITY;
+        long outsideFrame;
     }
 
     /** The kept boxes, on the render thread only, as the figures are extracted. */

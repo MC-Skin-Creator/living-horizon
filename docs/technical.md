@@ -1547,7 +1547,11 @@ through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied 
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
 Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
-after.
+after. With OpenGL the merge and both fades (a copy, the mask and the copy back, for each of
+its two fades) are held to the figures' rectangle (`FarDepth.gpuRegion`, see
+[Only around the figures](#only-around-the-figures)): over the whole screen they were seven
+full-screen passes a frame. With Vulkan, whose scissor counts from the top, they cover the
+whole screen.
 
 ### Lodistance
 
@@ -1671,6 +1675,10 @@ Lodistance's included, the restore, the fade's mask) is held to it with the scis
   `FarDepth.figuresKnown` says when they are), when something far is drawn with no place
   given (`FarDepth.neededAnywhere`), when a sphere reaches behind the camera, past three
   quarters of the picture, and with the depth view on.
+
+On 26.3's GPU device path the same rectangle holds Distant Horizons' merge and its fades
+(`FarDepth.gpuRegion`); the `dhregion` scenario checks that its picture and the mobs hidden are
+the same as over the whole screen.
 
 Voxy's depth blit (0.2.16 to 0.2.20) leaves the scissor alone; one that turned it off would be
 caught after the blit and the whole texture used from then on. The `depthregion` scenario

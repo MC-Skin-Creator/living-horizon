@@ -539,6 +539,17 @@ come back, add it here in the same pull request: this file is what the next sess
   wolves; zombies and cows fine): the game culls a mob at a distance that grows with its size, a
   chicken past 16 blocks at 50 %. `GhostRenderer.unseen` takes over from the game's own test
   (`Entity.shouldRender`), never from a fixed distance: a fixed 24 blocks left a gap.
+- **Distant mobs appearing a moment late as the camera turns** (the edge of the screen filling in
+  after a quick turn): a copy found well outside the view, past 64 blocks, is not tested again
+  for up to 16 frames while the camera has turned, widened or moved less than its margin
+  (`GhostRenderer.stillOutside`, `drift`). A move of the camera that `drift` does not count
+  leaves it out too long. The `turnaround` scenario checks it; *Skip Outside the View* off turns
+  it off.
+- **A distant picture a few frames behind** (a still mob's picture changing late after it was
+  sheared, lit or given a new sheet): a still copy's picture is drawn again as it was for up to 8
+  frames (`GhostRenderer.reuse`), while the mob has not moved or turned, the atlas has not changed
+  (`ImpostorAtlas.epoch`) and the camera has moved less than a hundredth of the distance. Anything
+  else a picture depends on must invalidate it there, or wait those frames.
 - **Distant mobs jumping or sprinting as the player comes back** (the copy runs or teleports to
   the real mob once it is sent again): the server stops sending a mob at its tracking range
   (160 blocks for animals, scaled by *Entity Distance*) but keeps moving it out to the
@@ -965,6 +976,20 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+- **Distant Horizons costing more frames than Voxy** (issue #380's kind of report, with it):
+  measure the mod's code, not the frame time, in the `perf` scenario with `--with
+  distanthorizons` on 26.3 (its own work makes the frame time swing by 20 ms there), and profile
+  it with JFR. Three costs were found and must not come back. On 26.3's GPU device path the merge
+  and both fades (a copy, the mask, the copy back, each) covered the whole screen every frame:
+  they are held to the figures' rectangle (`FarDepth.gpuRegion`, whole with Vulkan), and the
+  merge runs only inside the world's bracket (`gpuMerge` with `armed`), never in an impostor
+  bake's pass. Anything read from Distant Horizons every frame goes through handles linked once
+  (`DhDepth.handles`), never `Method.invoke`, `Field.getFloat` or a `getMethod` per frame. And a
+  map keyed by a chunk packed as `cx << 32 | cz` hashes it with `ChunkKey.hashed`: as a `Long` it
+  hashes to `cx ^ cz`, the bins of a `ConcurrentHashMap` become trees, and each lookup reflects
+  on the key's class (`Class.getGenericInterfaces` under `comparableClassFor` in a profile).
+  Text for `/livinghorizon lod` or the debug panel is put in words when asked (`FarFog.status`),
+  never formatted every frame. The `dhregion` scenario checks the rectangle with Distant Horizons.
 - **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
   them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
   call, and was more than half of it. A puppet never moves through the game: its feet are set with

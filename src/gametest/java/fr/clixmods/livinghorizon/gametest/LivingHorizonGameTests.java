@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.TurnAroundScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkWorldScenario;
@@ -18,6 +19,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.GeckoLibScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GraveyardBirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UselessReptileScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhFogScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhRegionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
@@ -144,6 +146,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ImpostorShadingScenario(),
             new FarFogScenario(),
             new DhFogScenario(),
+            new DhRegionScenario(),
             new RememberedMobsScenario(),
             new SeedMobsScenario(),
             new SpyglassBuildScenario(),
@@ -215,6 +218,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new PopInScenario(),
             new PerfScenario(),
             new ViewCrowdScenario(),
+            new TurnAroundScenario(),
             new BenchmarkScenario(),
             new BenchmarkWorldScenario(),
             new RegressionScenario(),

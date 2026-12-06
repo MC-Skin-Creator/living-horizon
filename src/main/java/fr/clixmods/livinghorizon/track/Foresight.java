@@ -167,6 +167,11 @@ public final class Foresight {
     private Long2ObjectOpenHashMap<long[]> index = new Long2ObjectOpenHashMap<>();
     /** Chunks asked for already, whatever came of it. */
     private Worked worked = new Worked();
+
+    /** The chunks asked for so far, for the tests. */
+    Worked worked() {
+        return worked;
+    }
     /** Bumped when the world or dimension changes: what was asked before is dropped as it comes. */
     private int generation;
     private int clock;
@@ -185,6 +190,9 @@ public final class Foresight {
     /** The chunks along the spyglass, middle of the view first, for the way it looked last. */
     private long coneKey = Long.MIN_VALUE;
     private long[] cone = new long[0];
+    /** The chunks asked for, where {@link #around} last found all of them within its reach asked for. */
+    private @Nullable Worked allAsked;
+    private int allAskedChanges, allAskedX, allAskedZ, allAskedReach;
 
     // --- Every tick ------------------------------------------------------------------------
 
@@ -383,19 +391,33 @@ public final class Foresight {
      * the player sees first (where they look, and right round them), then the others, each the
      * nearest first. A wider <i>Mob Render Distance</i> fills in where they look before behind them.
      */
-    private long[] around(double x, double z, double lookX, double lookZ, int reach, int most) {
+    long[] around(double x, double z, double lookX, double lookZ, int reach, int most) {
         int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
         double flat = Math.sqrt(lookX * lookX + lookZ * lookZ);
         Filter seen = (a, b) -> {
             double dx = (a << 4) + 8 - x, dz = (b << 4) + 8 - z, length = Math.sqrt(dx * dx + dz * dz);
             return length < 64 || flat < 1e-3 || (dx * lookX + dz * lookZ) / (length * flat) >= VIEW_COS;
         };
-        long[] first = rings(cx, cz, reach, most, (a, b) -> !worked.contains(SeedDraws.chunk(a, b)) && seen.keep(a, b));
+        // Every chunk within reach asked for already, from this chunk: nothing to go round again until
+        // one is let go. Gone round every quarter of a second, a Mob Render Distance of 4096 blocks
+        // was 400 000 lookups for nothing, a twentieth of the game's thread under a shader pack.
+        if (worked == allAsked && worked.changes == allAskedChanges && cx == allAskedX && cz == allAskedZ
+                && reach == allAskedReach) {
+            return new long[0];
+        }
+        Worked.Cursor marked = worked.cursor();
+        long[] first = rings(cx, cz, reach, most, (a, b) -> !marked.contains(a, b) && seen.keep(a, b));
         if (first.length >= most) return first;
-        long[] then = rings(cx, cz, reach, most - first.length,
-                (a, b) -> !worked.contains(SeedDraws.chunk(a, b)) && !seen.keep(a, b));
+        long[] then = rings(cx, cz, reach, most - first.length, (a, b) -> !marked.contains(a, b) && !seen.keep(a, b));
         long[] both = java.util.Arrays.copyOf(first, first.length + then.length);
         System.arraycopy(then, 0, both, first.length, then.length);
+        if (both.length == 0) {
+            allAsked = worked;
+            allAskedChanges = worked.changes;
+            allAskedX = cx;
+            allAskedZ = cz;
+            allAskedReach = reach;
+        }
         return both;
     }
 
@@ -723,7 +745,11 @@ public final class Foresight {
             bits[i >> 6] |= 1L << (i & 63);
         }
 
+        /** Bumped whenever a chunk may have been let go, so that one is asked for again: see {@link #around}. */
+        int changes;
+
         void unmark(long chunk) {
+            changes++;
             int cx = SeedDraws.chunkX(chunk), cz = SeedDraws.chunkZ(chunk);
             long[] bits = regions.get(SeedDraws.chunk(cx >> 5, cz >> 5));
             if (bits == null) return;
@@ -769,8 +795,37 @@ public final class Foresight {
             return (bits[i >> 6] & 1L << (i & 63)) != 0;
         }
 
+        /** Reads chunk after chunk, on the thread that marks them, between two marks. */
+        Cursor cursor() {
+            return new Cursor();
+        }
+
+        /**
+         * {@link #contains} for chunks read one after another, the last block of 32 by 32 kept: the
+         * rings go round in runs of chunks of the same block, one map lookup for up to 32 of them.
+         */
+        final class Cursor {
+            private boolean has;
+            private long key;
+            private long @Nullable [] bits;
+
+            boolean contains(int cx, int cz) {
+                long region = SeedDraws.chunk(cx >> 5, cz >> 5);
+                if (!has || region != key) {
+                    has = true;
+                    key = region;
+                    bits = regions.get(region);
+                }
+                long[] here = bits;
+                if (here == null) return false;
+                int i = (cx & 31) + (cz & 31) * 32;
+                return (here[i >> 6] & 1L << (i & 63)) != 0;
+            }
+        }
+
         /** Every chunk of the other marked here too. */
         void add(Worked other) {
+            changes++;
             for (Long2ObjectMap.Entry<long[]> entry : other.regions.long2ObjectEntrySet()) {
                 long[] bits = regions.computeIfAbsent(entry.getLongKey(), key -> new long[16]);
                 for (int i = 0; i < 16; i++) bits[i] |= entry.getValue()[i];
