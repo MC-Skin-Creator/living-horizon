@@ -819,14 +819,33 @@ public final class GhostRenderer {
     private static boolean occluded(Object key, Entity entity, FarConfig config, CullBox.@Nullable Kept kept) {
         if (!config.hideOccludedMobs) return false;
         // The box the game culls it by, its whole model; never hidden when the game never culls it.
-        AABB box = CullBox.of(entity, frameTick, kept);
-        if (box == null) return false;
-        double dx = entity.getX() - eyeX, dy = entity.getY() - eyeY, dz = entity.getZ() - eyeZ;
+        double x = entity.getX(), y = entity.getY(), z = entity.getZ();
+        double minX, minY, minZ, maxX, maxY, maxZ;
+        if (kept != null && kept.known() && config.optCullBoxCache) {
+            // Its kept offsets: no box made for each mob a frame.
+            if (!CullBox.keep(entity, frameTick, kept)) return false;
+            minX = x + kept.minX;
+            minY = y + kept.minY;
+            minZ = z + kept.minZ;
+            maxX = x + kept.maxX;
+            maxY = y + kept.maxY;
+            maxZ = z + kept.maxZ;
+        } else {
+            AABB box = CullBox.of(entity, frameTick, kept);
+            if (box == null) return false;
+            minX = box.minX;
+            minY = box.minY;
+            minZ = box.minZ;
+            maxX = box.maxX;
+            maxY = box.maxY;
+            maxZ = box.maxZ;
+        }
+        double dx = x - eyeX, dy = y - eyeY, dz = z - eyeZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         // Drawn bigger than it is with a minimum size: the bigger box, as drawn, is what must be hidden.
-        double boost = Apparent.boost(Apparent.extent(box.getYsize(), Math.max(box.getXsize(), box.getZsize())), distance,
+        double boost = Apparent.boost(Apparent.extent(maxY - minY, Math.max(maxX - minX, maxZ - minZ)), distance,
                 pixelsPerRadian, config.minApparentPixels);
-        if (!Occlusion.hidden(key, box, eyeX, eyeY, eyeZ, boost)) {
+        if (!Occlusion.hidden(key, minX, minY, minZ, maxX, maxY, maxZ, eyeX, eyeY, eyeZ, boost)) {
             return false;
         }
         // Its box is where the far terrain's depth is needed (Occlusion.hidden): only the far plane here.
