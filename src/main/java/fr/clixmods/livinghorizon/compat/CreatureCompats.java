@@ -24,7 +24,8 @@ public final class CreatureCompats {
     static final List<Entry> KNOWN = List.of(
             new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new),
             new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new),
-            new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new)
+            new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new),
+            new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new)
     );
 
     private CreatureCompats() {
@@ -59,5 +60,10 @@ public final class CreatureCompats {
             if (compat.picturedFromHeights(entity)) return true;
         }
         return false;
+    }
+
+    /** The entity is drawn this frame by the mod, in the game's place: Entity Culling ticks it in full. */
+    public static void drawn(Entity entity) {
+        for (CreatureCompat compat : registry().of(Hook.DRAWN, entity.getClass())) compat.drawn(entity);
     }
 }
