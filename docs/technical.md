@@ -1449,6 +1449,9 @@ that a mob met in an earlier game is read back rather than baked.
 - **Lycanites Mobs** (Forge 1.20.1) queues most of its models and draws them at a later stage of
   the frame: `compat/LycaniteMobs` draws that queue after each view is baked, and after the far
   figures, before the far terrain's depth is taken back.
+- **FAUNA Engine** (Book of Dragons; Forge 1.20.1, NeoForge 1.21.1) queues its creatures during the
+  entity pass and draws them at the loader's "after entities" stage: `compat/FaunaEngine` tells it
+  the pass is over while the far figures are drawn, so they are drawn at once, inside the bracket.
 
 ### Preview
 
