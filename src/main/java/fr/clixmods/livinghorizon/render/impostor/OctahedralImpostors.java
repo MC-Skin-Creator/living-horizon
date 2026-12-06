@@ -39,7 +39,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 /**
- * Where the octahedral impostors are drawn ({@code impostorOctahedral}): a render type of the
+ * Where the octahedral impostors are drawn (a kind in {@code Simplification.OCTAHEDRAL}): a render type of the
  * game's, with a shader of the mod's, the colours of a page and its normal map beside them.
  *
  * <p>Each figure is one quad of four vertices that all carry the same thing: the figure's

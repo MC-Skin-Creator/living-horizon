@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.ui;
 import com.mojang.serialization.Codec;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.render.DistancePreview.Shape;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -78,17 +79,13 @@ public final class FarConfigScreen extends SideOptionsScreen {
         // in the world behind the screen while it is hovered or changed (distance()).
         header(Component.translatable(KEY + "impostorsSection"));
         subheader(Component.translatable(KEY + "simplification"));
-        list.addSmall(
-                bool("impostors", c.impostors, v -> c.impostors = v),
-                bool("impostorEntities", c.impostorEntities, v -> c.impostorEntities = v));
-        list.addSmall(bool("impostorPlayers", c.impostorPlayers, v -> c.impostorPlayers = v),
-                bool("impostorBirds", c.impostorBirds, v -> c.impostorBirds = v));
+        // A row each: a kind's name and its mode are too long for half a row in most languages.
+        list.addBig(mode("impostors", Simplification.ALL, c.impostors, v -> c.impostors = v));
+        list.addBig(mode("impostorEntities", Simplification.ALL, c.impostorEntities, v -> c.impostorEntities = v));
+        list.addBig(mode("impostorPlayers", Simplification.ALL, c.impostorPlayers, v -> c.impostorPlayers = v));
+        list.addBig(mode("impostorBirds", Simplification.FLAT, c.impostorBirds, v -> c.impostorBirds = v));
         list.addSmall(bool("impostorAnimation", c.impostorAnimation, v -> c.impostorAnimation = v),
                 bool("impostorPlayerPostures", c.impostorPlayerPostures, v -> c.impostorPlayerPostures = v));
-        list.addSmall(bool("impostorOctahedral", c.impostorOctahedral, v -> c.impostorOctahedral = v)
-                        .createButton(minecraft.options, 0, 0, 150),
-                Button.builder(Component.translatable(KEY + "impostorOctaSettings"), b -> minecraft.setScreen(new OctahedralScreen(this)))
-                        .tooltip(Tooltip.create(Component.translatable(KEY + "impostorOctaSettings.tooltip"))).build());
         list.addBig(distance(Shape.AROUND, blocks("impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE,
                 c.impostorDistance, v -> c.impostorDistance = v)));
         list.addBig(unit("impostorPixels", "pixels", 0, FarConfig.MAX_IMPOSTOR_PIXELS, c.impostorPixels,
@@ -99,7 +96,9 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 c.impostorMobMemory, v -> c.impostorMobMemory = v));
         list.addBig(unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
                 c.impostorPlayerMemory, v -> c.impostorPlayerMemory = v));
-        list.addSmall(opens(this, "simplificationAdvanced", SimplificationAdvancedScreen::new), null);
+        list.addSmall(opens(this, "simplificationAdvanced", SimplificationAdvancedScreen::new),
+                Button.builder(Component.translatable(KEY + "impostorOctaSettings"), b -> minecraft.setScreen(new OctahedralScreen(this)))
+                        .tooltip(Tooltip.create(Component.translatable(KEY + "impostorOctaSettings.tooltip"))).build());
 
         header(Component.translatable(KEY + "players"));
         list.addSmall(bool("enabled", c.enabled, v -> c.enabled = v).createButton(minecraft.options, 0, 0, 150), null);
@@ -336,6 +335,31 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 // The cycle button puts the caption in front by itself.
                 (caption, v) -> Component.translatable(KEY + name + "." + v),
                 new OptionInstance.Enum<>(values, Codec.STRING), values.contains(value) ? value : values.get(0), set::accept);
+    }
+
+    /**
+     * How a kind of figure is simplified, among {@code modes} (a kind without octahedral pictures
+     * offers fewer); every kind's button names the modes alike.
+     */
+    static OptionInstance<Simplification> mode(String name, Simplification[] modes, Simplification value,
+                                               Consumer<Simplification> set) {
+        List<Simplification> values = List.of(modes);
+        return new OptionInstance<>(KEY + name, OptionInstance.cachedConstantTooltip(modeTooltip(name, modes)),
+                (caption, v) -> modeName(v),
+                new OptionInstance.Enum<>(values, Codec.STRING.xmap(Simplification::valueOf, Simplification::name)),
+                values.contains(value) ? value : values.get(values.size() - 1), set::accept);
+    }
+
+    /** A mode's name on the buttons of both screens: off in the game's own word. */
+    static Component modeName(Simplification mode) {
+        return Component.translatable(mode.on() ? KEY + "simplificationMode." + mode.id() : "options.off");
+    }
+
+    /** A kind's tooltip, then what its modes are, when it has more than classic pictures. */
+    static Component modeTooltip(String name, Simplification[] modes) {
+        Component tooltip = Component.translatable(KEY + name + ".tooltip");
+        if (modes.length <= Simplification.FLAT.length) return tooltip;
+        return tooltip.copy().append("\n\n").append(Component.translatable(KEY + "simplificationMode.tooltip"));
     }
 
     private static <T> OptionInstance.TooltipSupplier<T> tooltip(String name) {

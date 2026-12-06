@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -26,7 +27,7 @@ public final class UndergroundScenario implements Scenario {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
             config.hideOccludedMobs = false;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.outlineCopies = true;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {

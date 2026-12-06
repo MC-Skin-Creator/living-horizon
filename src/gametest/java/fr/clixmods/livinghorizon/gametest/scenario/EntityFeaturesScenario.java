@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -75,7 +76,7 @@ public final class EntityFeaturesScenario implements Scenario {
         });
         Scene.configure(context, config -> {
             config.hideOccludedMobs = false;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             for (String swimmer : SWIMMERS) {
                 if (!config.mobTypes.contains("minecraft:" + swimmer)) config.mobTypes.add("minecraft:" + swimmer);
             }
@@ -130,7 +131,7 @@ public final class EntityFeaturesScenario implements Scenario {
 
         Path models = Scene.screenshot(context, this, "cows-models");
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
         });
@@ -169,7 +170,7 @@ public final class EntityFeaturesScenario implements Scenario {
             }
         }
         forget(context, world);
-        Scene.configure(context, config -> config.impostors = false);
+        Scene.configure(context, config -> config.impostors = Simplification.OFF);
     }
 
     /**
@@ -215,7 +216,7 @@ public final class EntityFeaturesScenario implements Scenario {
         });
         Scene.screenshot(context, this, "remembered-models");
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 100;
             config.impostorPixels = 0;
         });

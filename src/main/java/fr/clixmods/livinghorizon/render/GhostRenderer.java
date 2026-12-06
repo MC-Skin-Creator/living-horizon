@@ -600,7 +600,7 @@ public final class GhostRenderer {
                 Entity mount = live.getRootVehicle();
                 EntityCulling.drawn(live);
                 if (debug) DebugMarks.mark(live, Mark.PLAYER);
-                if (config.impostorPlayers && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
+                if (config.impostorPlayers.on() && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
                         : !EXTRACTED.contains(mount) && impostorRiding(minecraft, eye, live, mount, partialTick, config))) {
                     continue;
                 }
@@ -615,7 +615,7 @@ public final class GhostRenderer {
                 if (skipped(puppet, false)) continue;
                 if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
                 Entity mount = config.showVehicles ? player.mountPuppet() : null;
-                if (config.impostorPlayers && (mount == null ? impostor(minecraft, eye, puppet, partialTick, config)
+                if (config.impostorPlayers.on() && (mount == null ? impostor(minecraft, eye, puppet, partialTick, config)
                         : impostorRiding(minecraft, eye, puppet, mount, partialTick, config))) {
                     continue;
                 }
@@ -910,7 +910,7 @@ public final class GhostRenderer {
             if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
             // Far away a picture, as for players online, in whatever posture they are: drawn
             // from the puppet and its look, so nothing is extracted for it.
-            if (config.impostorPlayers && restingImpostor(minecraft, eye, puppet, mount, look, partialTick, config)) continue;
+            if (config.impostorPlayers.on() && restingImpostor(minecraft, eye, puppet, mount, look, partialTick, config)) continue;
             EntityRenderState body = extract(dispatcher, puppet, partialTick);
             if (body == null) continue;
             // In a bed, laid along it.
@@ -1128,7 +1128,7 @@ public final class GhostRenderer {
     private static boolean pictureable(Minecraft minecraft, Entity entity, FarConfig config) {
         boolean living = entity instanceof LivingEntity;
         return config.enabled && (living || fr.clixmods.livinghorizon.track.Vehicles.is(entity))
-                && (creature(entity) ? config.impostors : config.impostorEntities)
+                && (creature(entity) ? config.impostors.on() : config.impostorEntities.on())
                 && !entity.isPassenger() && !entity.isVehicle() && !entity.isInvisible()
                 && !(entity instanceof LivingEntity glider && glider.isFallFlying())
                 && !unpictured(entity) && drawable(minecraft.getEntityRenderDispatcher(), entity);
@@ -1139,7 +1139,7 @@ public final class GhostRenderer {
         long now = System.currentTimeMillis();
         if (now - lastPrewarm < 1000) return;
         lastPrewarm = now;
-        for (FarPlayer player : config.impostorPlayers ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
+        for (FarPlayer player : config.impostorPlayers.on() ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
             RemotePlayer puppet = player.puppet();
             // Baked once they land: gliding, the picture would show them lying in the air.
             if (puppet != null && !puppet.isFallFlying()) prewarmPlayer(puppet, config);
@@ -1153,13 +1153,13 @@ public final class GhostRenderer {
                 if (asked >= PREWARM_MOST) break;
                 if (entity == minecraft.player) continue;
                 if (entity instanceof Player player) {
-                    if (config.impostorPlayers && !player.isFallFlying() && !player.isPassenger() && !player.isInvisible()) {
+                    if (config.impostorPlayers.on() && !player.isFallFlying() && !player.isPassenger() && !player.isInvisible()) {
                         prewarmPlayer(player, config);
                         asked++;
                     }
                 } else if (pictureable(minecraft, entity, config)) {
                     ImpostorKey key = ImpostorKey.of(entity);
-                    if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
+                    if (fromHeights(entity) && !ImpostorAtlas.octahedral(key)) {
                         for (int height = 0; height < ImpostorViews.HEIGHTS.length; height++) {
                             ImpostorAtlas.request(ImpostorKey.seenFrom(key, height), entity);
                         }
@@ -1180,10 +1180,10 @@ public final class GhostRenderer {
             MobMemory.Remembered mob = shown.get((from + i) % shown.size());
             Entity puppet = mob.puppet();
             if (puppet == null || !config.shows(creature(puppet)) || unpictured(puppet)
-                    || !(creature(puppet) ? config.impostors : config.impostorEntities)) continue;
+                    || !(creature(puppet) ? config.impostors.on() : config.impostorEntities.on())) continue;
             ImpostorKey key = ImpostorKey.of(puppet);
             // Octahedral: one sheet holds every height.
-            if (!fromHeights(puppet) || ImpostorAtlas.octahedral()) {
+            if (!fromHeights(puppet) || ImpostorAtlas.octahedral(key)) {
                 ImpostorAtlas.request(key, puppet);
                 // Its walk once it has its resting picture, which stands in for every step meanwhile,
                 // only within Animated Picture Distance, and only while it walks: the walk takes video
@@ -1271,15 +1271,15 @@ public final class GhostRenderer {
             return false;
         }
         // Players are asked for under their own switch, before; mobs and the rest under theirs.
-        if (!(entity instanceof Player) && !(creature(entity) ? config.impostors : config.impostorEntities)) return false;
+        if (!(entity instanceof Player) && !(creature(entity) ? config.impostors.on() : config.impostorEntities.on())) return false;
         sinceLastTick(entity);
         ImpostorKey key = ImpostorKey.of(entity);
         // A mob's body turns on its own; a boat or a vehicle is the way it faces.
         float yaw = !Float.isNaN(facing) ? facing : entity instanceof LivingEntity living
                 ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
                 : Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
-        boolean aloft = fromHeights(entity) || ImpostorAtlas.octahedral();
-        if (ImpostorAtlas.octahedral()) {
+        boolean aloft = fromHeights(entity) || ImpostorAtlas.octahedral(key);
+        if (ImpostorAtlas.octahedral(key)) {
             // Octahedral: baked from every height round its middle, which the shader turns to the camera.
             dy += ImpostorAtlas.middle(entity);
         } else if (aloft) {
@@ -1380,11 +1380,11 @@ public final class GhostRenderer {
         float yaw = Mth.rotLerp(partialTick, facingO, facing);
         double extent = Math.max(Math.max(mount.getBbHeight(), seat.y + rider.getBbHeight()), mount.getBbWidth());
         // On an aircraft, a boat or a happy ghast, the rider is pictured from the heights its mount is.
-        boolean aloft = fromHeights(mount) || ImpostorAtlas.octahedral();
+        boolean aloft = fromHeights(mount) || ImpostorAtlas.octahedral(key);
         double dy = 0;
         if (aloft) {
             dy = ImpostorAtlas.middle(mount, new ImpostorAtlas.Rider(rider, seat, turned));
-            if (!ImpostorAtlas.octahedral()) key = seenFrom(key, mount, eye, partialTick, 0, dy, 0);
+            if (!ImpostorAtlas.octahedral(key)) key = seenFrom(key, mount, eye, partialTick, 0, dy, 0);
         }
         return picture(minecraft, eye, rider, mount, key, seat, turned, partialTick, config, 0, dy, 0, yaw, extent, aloft,
                 carrying(mount, partialTick, config));
@@ -1414,7 +1414,7 @@ public final class GhostRenderer {
                 && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
             if (last != null) SHOWN.remove(shown);
             // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
-            if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral()) {
+            if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral(key)) {
                 turn(shown, key, last, yaw, ax, az, distance, apparent, size, config);
             }
             return false;
@@ -1581,7 +1581,7 @@ public final class GhostRenderer {
         // one carrying someone stays a model, a player and their mount being pictured together.
         boolean living = entity instanceof LivingEntity;
         if (!config.enabled || !ImpostorAtlas.usable() || !living && !fr.clixmods.livinghorizon.track.Vehicles.is(entity)
-                || entity instanceof Player || !(creature(entity) ? config.impostors : config.impostorEntities)
+                || entity instanceof Player || !(creature(entity) ? config.impostors.on() : config.impostorEntities.on())
                 || entity.isPassenger() || entity.isVehicle()
                 || entity instanceof LivingEntity glider && glider.isFallFlying()
                 || unpictured(entity) || entity.isInvisible() || pixelsPerRadian <= 0) {
@@ -1603,7 +1603,7 @@ public final class GhostRenderer {
         }
         if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
-        if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
+        if (fromHeights(entity) && !ImpostorAtlas.octahedral(key)) {
             key = seenFrom(key, entity, minecraft.gameRenderer.getMainCamera().position(), 1f, 0, ImpostorAtlas.middle(entity), 0);
         }
         if (ImpostorAtlas.sheet(key) != null) return true;
@@ -1684,7 +1684,7 @@ public final class GhostRenderer {
      */
     public static boolean pictureInstead(Entity entity, double camX, double camY, double camZ) {
         FarConfig config = FarConfig.get();
-        if (!config.enabled || !config.impostorPlayers || pixelsPerRadian <= 0 || !ImpostorAtlas.usable()) return false;
+        if (!config.enabled || !config.impostorPlayers.on() || pixelsPerRadian <= 0 || !ImpostorAtlas.usable()) return false;
         AbstractClientPlayer rider = null;
         if (entity instanceof AbstractClientPlayer player) {
             rider = player;
