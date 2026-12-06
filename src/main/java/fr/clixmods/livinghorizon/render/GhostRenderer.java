@@ -852,8 +852,10 @@ public final class GhostRenderer {
                 if (debug) DebugMarks.mark(entity, Mark.UNDERGROUND);
                 continue;
             }
-            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
+            // Out of view first, as for the copies: the ground under one is asked of the GPU and the
+            // far world, worth it only for those in view.
             if (skipped(entity, true)) continue;
+            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
             if (occluded(entity.getUUID(), entity, config, null)) continue;
             EntityCulling.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
@@ -1612,15 +1614,33 @@ public final class GhostRenderer {
         return ImpostorAtlas.awaited(key);
     }
 
-    /** The mobs the game left to the mod ({@link #forcedPicture}), as pictures. */
+    /**
+     * The mobs the game asked about this frame ({@code EntityRenderDispatcherMixin}, before it chose
+     * what it draws) and left to the mod as pictures. Asked once there: going over every entity of
+     * the level again in {@link #forced}, each worked out a second time, cost several percent of the
+     * frame rate with a crowd near the player.
+     */
+    private static final List<Entity> FORCED = new java.util.ArrayList<>();
+
+    /** {@link #forcedPicture}, the entity kept for {@link #forced} when the game leaves it to the mod. */
+    public static boolean leftToMod(Entity entity) {
+        if (!forcedPicture(entity)) return false;
+        FORCED.add(entity);
+        return true;
+    }
+
+    /** The mobs the game left to the mod ({@link #leftToMod}), as pictures. */
     private static void forced(Minecraft minecraft, Vec3 eye, float partialTick, FarConfig config) {
-        if (minecraft.level == null) return;
-        for (Entity entity : minecraft.level.entitiesForRendering()) {
-            // Already pictured this frame: a copy, a mob past the game's distance.
+        if (FORCED.isEmpty()) return;
+        // Asked again for the shadow pass of a shader pack: pictured once.
+        for (Entity entity : FORCED) {
+            if (minecraft.level == null || entity.isRemoved() || entity.level() != minecraft.level) continue;
+            // Already pictured this frame: a copy, a mob past the game's distance, or asked twice.
             Shown shown = SHOWN.get(entity);
             if (shown != null && shown.frame == frame) continue;
-            if (forcedPicture(entity)) impostor(minecraft, eye, entity, partialTick, config);
+            impostor(minecraft, eye, entity, partialTick, config);
         }
+        FORCED.clear();
     }
 
     /** The body rotation the game lays a sleeper at in a bed facing {@code bed}. */
