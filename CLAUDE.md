@@ -703,6 +703,11 @@ come back, add it here in the same pull request: this file is what the next sess
   through the renderer and tells it itself (`EtfLink.drawing`); an EMF pack that walks the legs
   reads its limb speed from there too (legs still, arms swinging, before 1.21.2). The `entityfeatures` scenario
   checks it: `run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations`.
+- **Every far mob of a kind in one texture as a simplified image, without Entity Texture Features**
+  (Quark's cow, pig and chicken variants; issue #107): the texture is picked from what no
+  synched value shows (Quark: the mob's UUID), so mobs of one look shared a sheet.
+  `ImpostorKey.own` notes the texture each look is drawn in; once one look is seen in two, its
+  kind is marked (`TEXTURE_PER_MOB` in `RESTLESS`, kept on disk) and its texture goes into the key.
 - **GeckoLib mobs on 1.21.2 to 1.21.8** (a crash under `GhostRenderer.state`, every distant one
   drawn as the same mob, or the eight views of its picture all facing one way): GeckoLib's
   `createRenderState()` returns null (4 and 5), and GeckoLib 4's `render` draws the entity it
