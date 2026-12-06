@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -39,7 +40,9 @@ final class CreatureRegistry {
         RELOADED(false, "reloaded"),
         SEEN_LOOK(false, "seenLook", UUID.class),
         DRESS_OFFLINE(false, "dressOffline", Level.class, UUID.class, String.class),
-        LEFT_SERVER(false, "leftServer");
+        LEFT_SERVER(false, "leftServer"),
+        BEFORE_PUPPET_TICK(true, "beforePuppetTick", RestingPuppet.class),
+        AFTER_PUPPET_TICK(true, "afterPuppetTick", RestingPuppet.class);
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;

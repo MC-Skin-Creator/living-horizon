@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.compat.CreatureRegistry.Entry;
 import fr.clixmods.livinghorizon.compat.CreatureRegistry.Hook;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.MobFlight;
+import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -35,7 +36,8 @@ public final class CreatureCompats {
             new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new),
             new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new),
             new Entry("Entity Model Features", EmfLink::installed, EmfLink::new),
-            new Entry("Minecraft Comes Alive", McaLook::present, Mca::new)
+            new Entry("Minecraft Comes Alive", McaLook::present, Mca::new),
+            new Entry("Epic Fight", () -> Platform.isModLoaded("epicfight"), EpicFight::new)
     );
 
     private static final Runnable NOTHING = () -> {
@@ -182,6 +184,16 @@ public final class CreatureCompats {
     /** The client leaves its server. */
     public static void leftServer() {
         for (CreatureCompat compat : registry().all(Hook.LEFT_SERVER)) compat.leftServer();
+    }
+
+    /** At the head of the tick of a player who logged off: Epic Fight's hooks, as the level would call them. */
+    public static void beforePuppetTick(RestingPuppet puppet) {
+        for (CreatureCompat compat : registry().of(Hook.BEFORE_PUPPET_TICK, puppet.getClass())) compat.beforePuppetTick(puppet);
+    }
+
+    /** At every end of that tick. */
+    public static void afterPuppetTick(RestingPuppet puppet) {
+        for (CreatureCompat compat : registry().of(Hook.AFTER_PUPPET_TICK, puppet.getClass())) compat.afterPuppetTick(puppet);
     }
 
     /** Whether a mod's class is there, found without running anything of it. */
