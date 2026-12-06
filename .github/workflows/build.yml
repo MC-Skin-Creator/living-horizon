@@ -2,37 +2,45 @@ name: build
 
 # Only pull requests trigger it: main is built by the release workflow on the same
 # commit, and a push trigger as well would run every commit twice once a PR is open.
-# Closing is listened to as well: merging a feature/ or fix/ branch cancels its build
-# still running, which the merge made pointless (the release does not wait for it and
-# builds again). Every job skips on that event.
+# Closing is listened to as well: merging a feature/ or fix/ branch cancels its run
+# still in progress, which the merge made pointless. Every job skips on that event.
+# Labels are listened to for the `build` label alone: adding it starts the full build
+# without a new push, removing it falls back to the tests. Any other label, and any label
+# on a pull request into main (always built in full), runs nothing.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, closed, labeled, unlabeled]
 
-# Compiles and tests every Minecraft target and attaches the jar as a
-# short-lived workflow artifact, so a PR can be test-installed before it merges.
+# By default a pull request runs the tests only: the unit tests of every Minecraft
+# version (one Fabric node each, no jar) and the changelog check. Into main
+# (the release pull request), or into any branch with the `build` label, it compiles and
+# tests every Minecraft target instead and attaches the jars as short-lived workflow
+# artifacts, so a PR can be test-installed before it merges.
 # These are not releases: no tag, no GitHub release, no version bump.
 #
 # A pull request that changes only Markdown files and the LICENSE builds nothing: the
-# targets are skipped, and the changelog is still checked. These are the files the
-# release ignores too (its paths-ignore); a trigger filter would skip the changelog check.
+# tests and targets are skipped, and the changelog is still checked. These are the files
+# the release ignores too (its paths-ignore); a trigger filter would skip the changelog check.
 #
-# A pull request into develop or main stamps the version its merge will release, and
-# once every target is built leaves a marker naming the merged files and that version.
-# The release workflow finds it and publishes these jars rather than building again,
-# provided the pushed commit holds exactly the files built here.
+# A pull request into main stamps the version its merge will release, and once every
+# target is built leaves a marker naming the merged files and that version. The release
+# workflow finds it and publishes these jars rather than building again, provided the
+# pushed commit holds exactly the files built here; otherwise it builds every target itself.
 permissions:
   contents: read
 
-# A newer push to the same branch or PR makes the run in progress obsolete, and so does
-# merging a feature/ or fix/ branch. Any other close (develop into main, a PR closed
-# unmerged) takes a group of its own, so that it cancels nothing.
+# A newer push to the same branch or PR makes the run in progress obsolete, and so do
+# merging a feature/ or fix/ branch and adding or removing the `build` label. Any other
+# close (develop into main, a PR closed unmerged) and any other label (or any label into
+# main) take a group of their own, so that they cancel nothing.
 concurrency:
   group: >-
-    ${{ github.event.action == 'closed'
+    ${{ ((github.event.action == 'closed'
     && !(github.event.pull_request.merged
-    && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/')))
-    && format('{0}-closed-{1}', github.workflow, github.run_id)
+    && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/'))))
+    || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
+    && (github.event.label.name != 'build' || github.base_ref == 'main')))
+    && format('{0}-idle-{1}', github.workflow, github.run_id)
     || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: true
 
@@ -42,7 +50,11 @@ jobs:
   # nothing. The release turns the files into the version's section and posts it on
   # Modrinth, CurseForge and Discord.
   changelog:
-    if: github.event.action != 'closed'
+    # Nothing on a close, nor on a label other than `build`, nor on any label into main.
+    if: >-
+      github.event.action != 'closed'
+      && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
+      || (github.event.label.name == 'build' && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -54,15 +66,22 @@ jobs:
         run: node .github/scripts/changelog-check.js "origin/${{ github.base_ref }}"
 
   # The version the merge releases, worked out once on the merge GitHub prepared, with
-  # the same script as the release. Empty off develop and main, and when the merge
-  # releases nothing: the jars then keep the version in the file.
+  # the same script as the release. Empty off main (develop releases nothing), and when
+  # the merge releases nothing: the jars then keep the version in the file. Also says
+  # whether the full build runs: always into main, elsewhere with the `build` label.
   version:
-    if: github.event.action != 'closed'
+    # Nothing on a close, nor on a label other than `build`, nor on any label into main.
+    if: >-
+      github.event.action != 'closed'
+      && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
+      || (github.event.label.name == 'build' && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
       tree: ${{ steps.version.outputs.tree }}
       code: ${{ steps.changes.outputs.code }}
+      full: ${{ github.base_ref == 'main' || contains(github.event.pull_request.labels.*.name, 'build') }}
+      versions: ${{ steps.versions.outputs.nodes }}
 
     steps:
       - name: Checkout
@@ -79,13 +98,23 @@ jobs:
           set -euo pipefail
           version=''
           case "$BASE" in
-            develop|main) version=$(.github/scripts/release-version.sh "$BASE") ;;
+            main) version=$(.github/scripts/release-version.sh main) ;;
           esac
           echo "Version: ${version:-unchanged}"
           {
             echo "version=${version}"
             echo "tree=$(git rev-parse 'HEAD^{tree}')"
           } >> "$GITHUB_OUTPUT"
+
+      - name: List the game versions
+        # One Fabric node per Minecraft version of stonecutter.properties.toml, for the tests.
+        id: versions
+        run: |
+          set -euo pipefail
+          nodes=$(python3 .github/scripts/release-targets.py | python3 -c '
+          import json, sys
+          print(json.dumps([t["node"] for t in json.load(sys.stdin) if t["loader"] == "fabric"]))')
+          echo "nodes=${nodes}" >> "$GITHUB_OUTPUT"
 
       - name: Look for anything but documentation
         # What the merge GitHub prepared changes on the base: HEAD^1 is the base, HEAD^2
@@ -110,9 +139,66 @@ jobs:
           fi
           echo "code=${code}" >> "$GITHUB_OUTPUT"
 
+  # The default: the unit tests on every Minecraft version, one Fabric node each (read
+  # from stonecutter.properties.toml), so every version's Stonecutter branches compile and
+  # pass. check runs the tests and compiles the client game tests where they exist; no
+  # jar is made. The other loaders are compiled on the pull request into main, or with
+  # the `build` label: their sources are the same, only the platform code differs.
+  test:
+    needs: version
+    if: needs.version.outputs.code == 'true' && needs.version.outputs.full != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON(needs.version.outputs.versions) }}
+    name: test ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    # As for the build jobs: gradle.sh gives each of its three attempts 25 minutes.
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore the Gradle cache
+        # Read only, as for the build jobs.
+        uses: ./.github/actions/gradle-cache
+        with:
+          node: ${{ matrix.node }}
+
+      - name: Set up JDKs
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # As below: the last entry runs Gradle itself.
+          java-version: |
+            25
+            17
+            21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Test
+        # A download that fails or hangs is tried again (gradle.sh); a test failure is not.
+        env:
+          NODE: ${{ matrix.node }}
+        run: .github/scripts/gradle.sh ":${NODE}:check"
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-${{ matrix.node }}
+          path: versions/${{ matrix.node }}/build/reports/tests/test
+          retention-days: 7
+
+  # Into main, or with the `build` label: every target, its tests and its jar.
   build:
     needs: version
-    if: github.event.action != 'closed' && needs.version.outputs.code == 'true'
+    if: needs.version.outputs.code == 'true' && needs.version.outputs.full == 'true'
     # One job per Stonecutter target, so a version that stops compiling fails on its
     # own line. A target added to stonecutter.properties.toml is added here too.
     strategy:
@@ -261,7 +347,8 @@ jobs:
 
   # Only once every target built: the marker tells the release that this run holds the
   # jars of every target for these files (the merge's tree) at this version. Skipped with
-  # the build when only documentation changed: the release skips such a push as well.
+  # the build, and empty off main: the release then builds itself. Skipped as well when
+  # only documentation changed: the release skips such a push too.
   prebuilt:
     needs: [version, build]
     if: needs.version.outputs.version != ''

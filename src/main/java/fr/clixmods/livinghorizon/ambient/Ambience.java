@@ -22,6 +22,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import fr.clixmods.livinghorizon.track.EntityNbt;
 import org.jspecify.annotations.Nullable;
 
@@ -456,21 +458,19 @@ public final class Ambience {
             found.clear();
             level = current;
         }
-        // The easter eggs: by chance only on the days the calendar allows, one at a time. The
-        // daily ones (3, 4, 5) keep days of their own, alongside the others: nobody waits for them.
+        // The easter eggs: by chance only on the days the calendar allows each, every one on its
+        // own days and its own draws: none waits for another. The daily ones (3, 4, 5) keep theirs.
         calendar.tick(current);
         boolean eggs = config.easterEggs && current.dimension() == Level.OVERWORLD;
-        boolean free = !ufo.busy() && !pass.busy() && !bigfoot.busy() && !ghostBoat.busy() && !ghostVillager.busy();
-        for (Egg egg : more) free &= !egg.busy();
-        ufo.tick(current, self, eggs, free && calendar.allows(1));
-        pass.tick(current, self, eggs, free && calendar.allows(2));
+        ufo.tick(current, self, eggs, calendar.allows(1));
+        pass.tick(current, self, eggs, calendar.allows(2));
         ghosts.tick(current, self, eggs);
         herobrine.tick(current, self, eggs);
         waver.tick(current, self, eggs);
-        bigfoot.tick(current, self, eggs, free && calendar.allows(6));
-        ghostBoat.tick(current, self, eggs, free && calendar.allows(7));
-        ghostVillager.tick(current, self, eggs, free && calendar.allows(8));
-        for (Egg egg : more) egg.tick(current, self, eggs, free && (!egg.paced() || calendar.allows(egg.number())));
+        bigfoot.tick(current, self, eggs, calendar.allows(6));
+        ghostBoat.tick(current, self, eggs, calendar.allows(7));
+        ghostVillager.tick(current, self, eggs, calendar.allows(8));
+        for (Egg egg : more) egg.tick(current, self, eggs, !egg.paced() || calendar.allows(egg.number()));
         flyers.clear();
         if (!config.skyBirds || current.dimension() != Level.OVERWORLD) {
             groups.clear();
@@ -708,7 +708,7 @@ public final class Ambience {
             high = top - around >= 5;
         }
         Place place = classify(block, biome, high);
-        return place == null ? null : new Spot(place, x + 0.5, top, z + 0.5);
+        return place == null ? null : new Spot(place, x + 0.5, surface(level, x, top, z, x + 0.5, z + 0.5), z + 0.5);
     }
 
     private static @Nullable Place classify(@Nullable BlockState block, String biome, boolean high) {
@@ -747,7 +747,28 @@ public final class Ambience {
     /** Where to stand at a column: the loaded ground when there is one, otherwise a guess. */
     private static double ground(ClientLevel level, double x, double z, Heightmap.Types surface, double guess) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        return held(level, bx, bz) ? level.getHeight(surface, bx, bz) : guess;
+        return held(level, bx, bz) ? surface(level, bx, level.getHeight(surface, bx, bz), bz, x, z) : guess;
+    }
+
+    /**
+     * The height a bird stands at on the block under {@code top} (a heightmap's answer, one
+     * above that block), at {@code (x, z)}: the top of what it collides with there, so a slab,
+     * a stair's lower step or farmland are stood on where they end, not a block up. A block
+     * with nothing to collide with (water, tall grass, a carpet of snow) keeps {@code top}.
+     */
+    static double surface(ClientLevel level, int bx, int top, int bz, double x, double z) {
+        BlockPos at = new BlockPos(bx, top - 1, bz);
+        BlockState block = level.getBlockState(at);
+        if (!block.getFluidState().isEmpty()) return top;
+        VoxelShape shape = block.getCollisionShape(level, at);
+        if (shape.isEmpty()) return top;
+        double fx = x - bx, fz = z - bz, height = -1;
+        for (AABB box : shape.toAabbs()) {
+            if (fx >= box.minX && fx <= box.maxX && fz >= box.minZ && fz <= box.maxZ) height = Math.max(height, box.maxY);
+        }
+        // Beside a post or a wall's middle: on its top, as nothing lower is there to stand on.
+        if (height < 0) height = shape.max(Direction.Axis.Y);
+        return top - 1 + height;
     }
 
     private static float silhouetteSize(FarConfig config, double base) {
@@ -983,7 +1004,9 @@ public final class Ambience {
                 int bx = Mth.floor(x), bz = Mth.floor(z);
                 if (!held(level, bx, bz)) continue;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                if (level.getFluidState(new BlockPos(bx, top - 1, bz)).isEmpty()) return new double[]{x, top, z};
+                if (level.getFluidState(new BlockPos(bx, top - 1, bz)).isEmpty()) {
+                    return new double[]{x, surface(level, bx, top, bz, x, z), z};
+                }
             }
             return null;
         }
@@ -1167,7 +1190,7 @@ public final class Ambience {
             BlockState below = level.getBlockState(new BlockPos(bx, top - 1, bz));
             boolean water = below.getFluidState().is(FluidTags.WATER);
             boolean fits = onTrees ? below.is(BlockTags.LEAVES) : onWater == water;
-            return fits ? top : Double.NaN;
+            return fits ? surface(level, bx, top, bz, x, z) : Double.NaN;
         }
 
         /**
@@ -1180,13 +1203,14 @@ public final class Ambience {
             for (int tries = 0; tries < 8; tries++) {
                 double px = tries == 0 ? x : aroundX + r.nextGaussian() * 2;
                 double pz = tries == 0 ? z : aroundZ + r.nextGaussian() * 2;
-                double py = perchAt(px, pz);
-                if (Double.isNaN(py)) continue;
                 if (loaded(px, pz)) {
                     // Moved in from the edge, not anywhere on the block: a hop stays a hop.
                     px = Mth.clamp(px, Math.floor(px) + 0.25, Math.floor(px) + 0.75);
                     pz = Mth.clamp(pz, Math.floor(pz) + 0.25, Math.floor(pz) + 0.75);
                 }
+                // Read where it lands: a stair's two steps stand at two heights.
+                double py = perchAt(px, pz);
+                if (Double.isNaN(py)) continue;
                 if (!crowded(px, pz, skip)) return new double[]{px, py, pz};
             }
             return null;

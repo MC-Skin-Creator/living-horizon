@@ -115,6 +115,8 @@ final class IrisLink {
     private static boolean readsNormals;
     private static boolean normalsUnknown;
     private static java.lang.reflect.@Nullable Method pipelineManager, pipelineNullable;
+    /** {@code shouldBindPBR}, for the pipeline class it was found on. */
+    private static java.lang.reflect.@Nullable Field bindsPbr;
 
     /**
      * Whether the shader pack on samples normal maps (Photon with its <em>Normal Mapping</em>,
@@ -137,10 +139,15 @@ final class IrisLink {
             Object pipeline = pipelineNullable.invoke(manager);
             if (pipeline == null) return false;
             if (pipeline != normalsPipeline) {
-                java.lang.reflect.Field field = pipeline.getClass().getDeclaredField("shouldBindPBR");
-                field.setAccessible(true);
+                // Under a pack that reads no normal maps the flag is read on every call: the field
+                // is found once per pipeline class, not looked up and opened each time.
+                if (bindsPbr == null || bindsPbr.getDeclaringClass() != pipeline.getClass()) {
+                    java.lang.reflect.Field field = pipeline.getClass().getDeclaredField("shouldBindPBR");
+                    field.setAccessible(true);
+                    bindsPbr = field;
+                }
                 // Set as the programs are built: read again for each new pipeline, a moment after.
-                readsNormals = field.getBoolean(pipeline);
+                readsNormals = bindsPbr.getBoolean(pipeline);
                 if (readsNormals) normalsPipeline = pipeline;
             }
             return readsNormals;

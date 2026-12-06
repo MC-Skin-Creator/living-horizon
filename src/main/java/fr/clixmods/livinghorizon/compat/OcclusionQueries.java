@@ -42,7 +42,7 @@ import java.util.Map;
  * <p>How the GPU answers depends on what it offers. From OpenGL 4.3 (or a 3.3 context with its
  * shader storage extensions, as NVIDIA gives Minecraft 26.x), every box of the frame
  * goes in one instanced draw: each fragment that passes the depth test writes a word for its
- * box into a buffer, which is copied and read back once a fence says the GPU is done - a
+ * box into a buffer, which is copied and read back once a timestamp query says the GPU is done - a
  * dozen calls a frame whatever the number of mobs ({@link #drawWords}). Without it, each box
  * is drawn inside an occlusion query of its own ({@link #drawQueries}), five calls per box.
  *
@@ -479,7 +479,7 @@ public final class OcclusionQueries {
     /**
      * The boxes of one frame drawn at once: the words the fragments wrote, copied into
      * {@code buffer} (one unsigned int per box, 0 until a fragment of it passed), and the
-     * fence placed after the copy, which says when the words may be read.
+     * timestamp query placed after the copy, which says when the words may be read.
      */
     private static final class Words {
         int buffer;
@@ -487,7 +487,8 @@ public final class OcclusionQueries {
         long capacity;
         /** The buffer's storage, mapped for good where the context can: read with no call to the driver. */
         IntBuffer mapped;
-        long sync;
+        /** A timestamp query placed after the copy: available once the GPU got past it. 0 until made. */
+        int done;
         /** The keys of its boxes, the first {@link #size}: kept and filled again. */
         Object[] keys = new Object[64];
         int size;
@@ -543,7 +544,7 @@ public final class OcclusionQueries {
 
     /**
      * Every box in one instanced draw: a fragment that passes the depth test writes 1 for its
-     * box, the words are copied to a buffer of this batch, and a fence is placed after the copy.
+     * box, the words are copied to a buffer of this batch, and a timestamp is placed after the copy.
      * Every binding touched is put back: the game, Sodium and the shader packs keep buffers there.
      */
     private static void drawWords() {
@@ -613,7 +614,12 @@ public final class OcclusionQueries {
             }
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, storage);
         }
-        batch.sync = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        // When the words may be read: a timestamp, recorded once every command before it is done. Never
+        // a fence: on an RTX 3050 Ti on 26.1 (NVIDIA's 3.3 context), a fence placed and polled every
+        // frame cost about 10 % of the frame rate, where the timestamp, polled like the per-box
+        // queries, costs as little as they do.
+        if (batch.done == 0) batch.done = GL15C.glGenQueries();
+        GL33C.glQueryCounter(batch.done, GL33C.GL_TIMESTAMP);
         if (batch.keys.length < n) batch.keys = new Object[Math.max(n, batch.keys.length * 2)];
         System.arraycopy(askedKeys, 0, batch.keys, 0, n);
         batch.size = n;
@@ -621,14 +627,12 @@ public final class OcclusionQueries {
         WORDS_IN_FLIGHT.add(batch);
     }
 
-    /** Takes in the words of every batch whose fence has passed, oldest first, without waiting. */
+    /** Takes in the words of every batch the GPU is done with, oldest first, without waiting. */
     private static void takeWords() {
         while (!WORDS_IN_FLIGHT.isEmpty()) {
             Words batch = WORDS_IN_FLIGHT.peek();
-            if (GL32C.glGetSynci(batch.sync, GL32C.GL_SYNC_STATUS, null) != GL32C.GL_SIGNALED) return;
+            if (GL15C.glGetQueryObjecti(batch.done, GL15C.GL_QUERY_RESULT_AVAILABLE) == GL11C.GL_FALSE) return;
             WORDS_IN_FLIGHT.poll();
-            GL32C.glDeleteSync(batch.sync);
-            batch.sync = 0;
             int n = batch.size;
             IntBuffer read = batch.mapped;
             if (read == null) {

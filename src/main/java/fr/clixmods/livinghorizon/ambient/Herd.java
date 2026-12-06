@@ -274,7 +274,7 @@ public final class Herd implements Egg {
         eyeZ = eye.z;
     }
 
-    /** {@code quiet}: no other easter egg under way, so this one may start by chance. */
+    /** {@code quiet}: the calendar lets this one start by chance today. */
     @Override
     public void tick(ClientLevel current, LocalPlayer self, boolean enabled, boolean quiet) {
         if (busy() && (!enabled || current != level)) clear();
