@@ -89,6 +89,9 @@ public final class DhRegionScenario implements Scenario {
             Path withoutOn = without(context);
             context.waitTicks(20);
             Path onAgain = Scene.screenshot(context, this, "rectangle-again");
+            // The rectangle follows the mobs, who walk between the shots: compare outside both.
+            int[] later = context.computeOnClient(minecraft -> FarDepth.gpuRegion());
+            if (later != null) region = union(region, later);
 
             Scene.configure(context, config -> config.optDepthRegion = false);
             context.waitTicks(20);
@@ -171,6 +174,13 @@ public final class DhRegionScenario implements Scenario {
         } catch (IOException e) {
             throw new AssertionError("dhregion: could not read the screenshots", e);
         }
+    }
+
+    /** The smallest rectangle holding {@code a} and {@code b}, with {@code a}'s screen size. */
+    private static int[] union(int[] a, int[] b) {
+        int x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
+        int right = Math.max(a[0] + a[2], b[0] + b[2]), top = Math.max(a[1] + a[3], b[1] + b[3]);
+        return new int[]{x, y, right - x, top - y, a[4], a[5]};
     }
 
     private static int difference(int p, int q) {
