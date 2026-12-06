@@ -763,80 +763,6 @@ public final class FarDepth {
         return false;
     }
 
-    /**
-     * Distant Horizons draws its terrain into a framebuffer of its own and never writes its
-     * depth into the game's, so the entities would show through it. Its depth texture is
-     * converted from its projection to the game's, and written wherever it is nearer than
-     * what is there: the same merge as Voxy's, undone by {@link #restore} the same way.
-     */
-    static boolean mergeDh(boolean late) throws ReflectiveOperationException {
-        DhFrame dh = DhDepth.read();
-        if (dh == null) return skip(DhDepth.reason());
-        // Our own framebuffer, the main depth texture attached to it just now, and no colour.
-        target = ownTarget();
-        if (target == 0) return skip("no framebuffer to draw into");
-        depthTexture = ownTargetDepth;
-        int w = GlCache.width(depthTexture), h = GlCache.height(depthTexture), f = GlCache.format(depthTexture);
-        if (w <= 0 || h <= 0) return skip("the depth texture has no size");
-        int dhWidth = GlCache.width(dh.texture()), dhHeight = GlCache.height(dh.texture());
-        if (dhWidth <= 0 || dhHeight <= 0) return skip("Distant Horizons has no depth yet");
-        prepare(w, h, f);
-        notePicture(w, h);
-        if (late) prepareLate();
-        else region();
-        prepareDhProgram();
-
-        copy(depthTexture, late ? lateSaved : saved);
-        // No colour attached: blending and the colour masks are left alone.
-        GlState gl = GlState.save(1, GlState.SCISSOR_BOX);
-        try {
-            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, target);
-            scissor();
-            GL11C.glDisable(GL11C.GL_CULL_FACE);
-            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
-            GL11C.glDepthFunc(DepthFar.reversed() ? GL11C.GL_GREATER : GL11C.GL_LESS);
-            GL11C.glDepthMask(true);
-            GL11C.glViewport(0, 0, w, h);
-            GL20C.glUseProgram(dhProgram);
-            GL20C.glUniform2f(dhUniforms[0], w, h);
-            GL20C.glUniform2f(dhUniforms[1], dhWidth, dhHeight);
-            GL20C.glUniform4f(dhUniforms[2], dh.a(), dh.b(), dh.signedFlag(), dh.nothing());
-            Minecraft minecraft = Minecraft.getInstance();
-            float[] terms = DepthFar.terms(minecraft);
-            GL20C.glUniform2f(dhUniforms[3], terms[0], terms[1]);
-            GL20C.glUniform2f(dhUniforms[4], DepthFar.reversed() ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f);
-            Matrix4fc inverse = dh.inverse();
-            GL20C.glUniform1f(dhUniforms[5], inverse != null ? 1f : 0f);
-            if (inverse != null) GL20C.glUniformMatrix4fv(dhUniforms[6], false, inverse.get(DH_INVERSE));
-            GL30C.glBindVertexArray(vertexArray);
-            GL33C.glBindSampler(0, dhSampler);
-            GlCalls.bindTextureUnit(0, dh.texture());
-            GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
-        } finally {
-            gl.restore();
-        }
-        copy(depthTexture, late ? lateWritten : written);
-        state = 1;
-        return true;
-    }
-
-    private static int dhProgram, dhSampler;
-    /** Its uniforms, looked up once. */
-    private static int[] dhUniforms;
-    private static final float[] DH_INVERSE = new float[16];
-
-    /** The program of {@link #DH_MERGE} and a sampler that reads a depth texture as it is, made once. */
-    private static void prepareDhProgram() {
-        if (dhProgram != 0) return;
-        dhProgram = GlPrograms.fullScreen("Distant Horizons depth", DH_MERGE, "dhDepth");
-        dhUniforms = GlPrograms.uniforms(dhProgram, "screen", "dhSize", "dh", "game", "depthLayout", "exact", "dhInverse");
-        dhSampler = GL33C.glGenSamplers();
-        GL33C.glSamplerParameteri(dhSampler, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
-        GL33C.glSamplerParameteri(dhSampler, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
-        GL33C.glSamplerParameteri(dhSampler, GL14C.GL_TEXTURE_COMPARE_MODE, GL11C.GL_NONE);
-    }
-
     // --- Lodistance -----------------------------------------------------------------------
 
     private static int lodProgram;
@@ -869,7 +795,7 @@ public final class FarDepth {
         notePicture(w, h);
         if (late) prepareLate();
         else region();
-        prepareDhProgram();
+        ForeignDepth.prepare();
         if (lodProgram == 0) {
             lodProgram = GlPrograms.fullScreen("Lodistance depth", LOD_MERGE, "gameDepth");
             lodUniforms = GlPrograms.uniforms(lodProgram, "screen", "lod", "game", "depthLayout", "inverseView", "reach");
@@ -891,7 +817,7 @@ public final class FarDepth {
             GL11C.glDepthMask(true);
             GL11C.glViewport(0, 0, w, h);
             GL30C.glBindVertexArray(vertexArray);
-            GL33C.glBindSampler(0, dhSampler);
+            GL33C.glBindSampler(0, ForeignDepth.sampler());
             if (inGame) {
                 // Its pixels only, which may move either way: nearer, or past the game's far plane.
                 GL11C.glDepthFunc(GL11C.GL_ALWAYS);
@@ -909,15 +835,15 @@ public final class FarDepth {
             } else {
                 // Nearer only: written over what the game drew where it is in front.
                 GL11C.glDepthFunc(reversed ? GL11C.GL_GREATER : GL11C.GL_LESS);
-                GL20C.glUseProgram(dhProgram);
-                GL20C.glUniform2f(dhUniforms[0], w, h);
-                GL20C.glUniform2f(dhUniforms[1], lodSize[0], lodSize[1]);
+                GL20C.glUseProgram(ForeignDepth.program());
+                GL20C.glUniform2f(ForeignDepth.uniforms[0], w, h);
+                GL20C.glUniform2f(ForeignDepth.uniforms[1], lodSize[0], lodSize[1]);
                 // Its own depth: OpenGL's usual direction, empty at 1, laid out as the game's device is.
-                GL20C.glUniform4f(dhUniforms[2], 0f, 0f, zeroToOne ? 0f : 1f, 1f);
-                GL20C.glUniform2f(dhUniforms[3], terms[0], terms[1]);
-                GL20C.glUniform2f(dhUniforms[4], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-                GL20C.glUniform1f(dhUniforms[5], 1f);
-                GL20C.glUniformMatrix4fv(dhUniforms[6], false, LodistanceLink.ownProjection(LOD_MATRIX).invert().get(LOD_INVERSE));
+                GL20C.glUniform4f(ForeignDepth.uniforms[2], 0f, 0f, zeroToOne ? 0f : 1f, 1f);
+                GL20C.glUniform2f(ForeignDepth.uniforms[3], terms[0], terms[1]);
+                GL20C.glUniform2f(ForeignDepth.uniforms[4], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
+                GL20C.glUniform1f(ForeignDepth.uniforms[5], 1f);
+                GL20C.glUniformMatrix4fv(ForeignDepth.uniforms[6], false, LodistanceLink.ownProjection(LOD_MATRIX).invert().get(LOD_INVERSE));
                 GlCalls.bindTextureUnit(0, lodTexture);
             }
             GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
@@ -960,34 +886,6 @@ public final class FarDepth {
                 float w = lhDistance(d, lod, zeroToOne);
                 if (!(w > 0.0)) discard;
                 gl_FragDepth = clamp(lhGameDepth(-w, game, zeroToOne), 0.0, 1.0);
-            }
-            """;
-
-    /**
-     * Distant Horizons' depth to the game's: back to a distance in front of the camera
-     * through Distant Horizons' own projection, then forward through the game's. The same as
-     * {@code far_depth_merge.fsh} on 26.3, both from {@code far_depth.glsl}.
-     */
-    private static final String DH_MERGE = """
-            #version 330 core
-            uniform sampler2D dhDepth;
-            uniform vec2 screen;
-            uniform vec2 dhSize;
-            uniform vec4 dh;   // projection a, projection b, 1 when the depth is -1..1, depth of nothing
-            uniform vec2 game; // the game's projection a and b, see DepthFar.terms
-            uniform vec2 depthLayout; // 1 when the game's depth is reversed, 1 when it is 0..1
-            uniform float exact;      // 1 when Distant Horizons' whole projection is known
-            uniform mat4 dhInverse;   // its inverse: view bobbing moves its depth too
-            """ + GlPrograms.DEPTH_MATH + """
-
-            void main() {
-                float d = texelFetch(dhDepth, ivec2(gl_FragCoord.xy / screen * dhSize), 0).r;
-                if (d == dh.w) discard;
-                float z = lhDhViewZ(d, dh, exact > 0.5, dhInverse, gl_FragCoord.xy / screen);
-                if (!(z < 0.0)) discard;
-                float depth = lhGameDepth(z, game, depthLayout.y > 0.5);
-                if (depthLayout.x > 0.5 ? !(depth > 0.0) : !(depth < 1.0)) discard;
-                gl_FragDepth = clamp(depth, 0.0, 1.0);
             }
             """;
 
@@ -1613,7 +1511,7 @@ public final class FarDepth {
     public static void compileAll() {
         int[] programs = {
                 GlPrograms.fullScreen("Depth view", VIEW, "depth"),
-                GlPrograms.fullScreen("Distant Horizons depth", DH_MERGE, "dhDepth"),
+                GlPrograms.fullScreen("Distant Horizons depth", ForeignDepth.MERGE, "dhDepth"),
                 GlPrograms.fullScreen("Lodistance depth", LOD_MERGE, "gameDepth"),
                 GlPrograms.fullScreen("Voxy depth", VoxyTerrain.INTO_VOXY, "written", "drawn"),
                 GlPrograms.fullScreen("Fade mask", UNMASK, "current", "written", "drawn"),
