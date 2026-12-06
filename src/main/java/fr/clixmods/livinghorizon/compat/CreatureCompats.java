@@ -1,0 +1,53 @@
+package fr.clixmods.livinghorizon.compat;
+
+import fr.clixmods.livinghorizon.compat.CreatureRegistry.Entry;
+import fr.clixmods.livinghorizon.compat.CreatureRegistry.Hook;
+import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.track.MobFlight;
+import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * The creatures of other mods: every hook of {@link CreatureCompat}, asked of the adapters of the
+ * mods installed. The rest of the mod calls these, never a mod by name.
+ *
+ * <p>Supporting another mod's creatures is one adapter class in {@code compat/} and one line in
+ * {@link #KNOWN}; a hook it needs that none has yet is one default method in {@link CreatureCompat},
+ * one {@link Hook} and one method here.
+ *
+ * <p>Client only: nothing a dedicated server loads reaches this class.
+ */
+public final class CreatureCompats {
+    /** Every adapter, in the order they are asked; each made only when its mod is installed. */
+    static final List<Entry> KNOWN = List.of(
+            new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new)
+    );
+
+    private CreatureCompats() {
+    }
+
+    /** Made the first time a hook is asked, once the game has loaded every mod. */
+    private static final class Holder {
+        static final CreatureRegistry REGISTRY = new CreatureRegistry(CreatureRegistry.installed(KNOWN));
+    }
+
+    private static CreatureRegistry registry() {
+        return Holder.REGISTRY;
+    }
+
+    /** How a remembered mob of another mod flies far away, by its type id: null for one that walks. Any thread. */
+    public static @Nullable MobFlight flight(String type) {
+        for (CreatureCompat compat : registry().all(Hook.FLIGHT)) {
+            MobFlight flight = compat.flight(type);
+            if (flight != null) return flight;
+        }
+        return null;
+    }
+
+    /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
+    public static void prepareCopy(String type, Entity copy) {
+        for (CreatureCompat compat : registry().of(Hook.PREPARE_COPY, copy.getClass())) compat.prepareCopy(type, copy);
+    }
+}
