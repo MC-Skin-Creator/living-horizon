@@ -23,33 +23,28 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Voxy's terrain in the depth buffer while the entities are drawn, and only then: so that
- * a distant mob behind a Voxy tree is hidden by the tree, pixel by pixel, like any mob
- * behind any block.
- *
- * <p>Voxy writes its terrain's depth into the game's after drawing it - unless a shader
- * pack says not to, which Photon does ({@code excludeLodsFromVanillaDepth}): the pack
- * composites Voxy's terrain itself later, and finds it by where the game's depth is empty.
- * Leaving Voxy's depth there for the rest of the frame would break that. So, around the
- * one call that draws the entities:
+ * The far terrain's depth in the depth buffer while the entities are drawn, and only then: so
+ * that a distant mob behind a Voxy or Distant Horizons hill is hidden by the hill, pixel by
+ * pixel, like any mob behind any block. Around the one call that draws the entities:
  *
  * <ol>
- *   <li>before: the depth is saved, then Voxy's own depth blit - the one it runs when a
- *       pack allows it - writes its terrain into it, and that state is saved too;</li>
- *   <li>the entities are drawn, tested against Voxy's terrain like against any block;</li>
- *   <li>after: wherever the depth is still what Voxy wrote, the saved one comes back;
+ *   <li>before: the depth is saved, then the first usable far-terrain mod of
+ *       {@link FarTerrainMods} writes its terrain into it ({@link FarTerrainMod#merge}), and that
+ *       state is saved too;</li>
+ *   <li>the entities are drawn, tested against the far terrain like against any block;</li>
+ *   <li>after: wherever the depth is still what the mod wrote, the saved one comes back;
  *       wherever an entity was drawn, its depth stays.</li>
  * </ol>
  *
  * <p>From 26.1 the translucent parts of the entities have a step of their own, bracketed the
- * same way: see {@link #beforeTranslucent}.
+ * same way: see {@link #beforeTranslucent}. Distant Horizons' fade has one too: see
+ * {@link #beforeFade}.
  *
- * <p>Without a pack, Voxy already writes its depth for good and this does nothing.
- *
- * <p>Voxy's and Distant Horizons' own textures are read, never written, but for our own
- * figures' pixels: see {@link VoxyTerrain#writeFigures()}. Voxy has no API for this: its classes are reached
- * by reflection, every GL state touched is put back, and any failure turns this off for the
- * session.
+ * <p>This class holds the frame's sequence only: the brackets, the part of the picture worked
+ * on, the copies, the GL state saved and the timings. What is done with each mod is in its
+ * adapter. The other mods' own textures are read, never written, but for our own figures'
+ * pixels: see {@link VoxyTerrain#writeFigures()}. Every GL state touched is put back, and any
+ * failure turns this off for the session.
  */
 public final class FarDepth {
     private static boolean ready, broken;

@@ -64,7 +64,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 
 | Item | Voxy | Distant Horizons | Lodistance | Far View | Ecstatic |
 |---|---|---|---|---|---|
-| Distant mobs fogged like its terrain | ✅ `FarFog` | ✅ `DhFog` | 🟡 its ramp alone, without the game's atmospheric fog (`FarFog.lodistance`); within the game's render distance mobs are a little clearer than the game's terrain | 🟡 its haze is the game's terrain fog, which the entities share | 🟡 its ramp, exactly (`EcstaticLink.fog`), without a shader pack |
+| Distant mobs fogged like its terrain | ✅ `FarFog` | ✅ `DhFog` | 🟡 its ramp alone, without the game's atmospheric fog (`LodistanceTerrain`'s fog); within the game's render distance mobs are a little clearer than the game's terrain | 🟡 its haze is the game's terrain fog, which the entities share | 🟡 its ramp, exactly (`EcstaticLink.fog`), without a shader pack |
 
 ## 6. What the player sees
 
