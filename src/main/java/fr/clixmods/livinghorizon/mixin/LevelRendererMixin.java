@@ -266,6 +266,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarFog;
+import fr.clixmods.livinghorizon.compat.FaunaEngine;
 import fr.clixmods.livinghorizon.compat.LycaniteMobs;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -340,7 +341,13 @@ abstract class LevelRendererMixin {
         PoseStack pose = new PoseStack();
         //?} else
         /^PoseStack pose = level;^/
-        GhostRenderer.draw(pose, buffers, camera.position());
+        // FAUNA Engine would queue its creatures for after the far depth is taken back: drawn now.
+        Runnable queueing = FaunaEngine.drawingNow();
+        try {
+            GhostRenderer.draw(pose, buffers, camera.position());
+        } finally {
+            queueing.run();
+        }
         Sink sink = new Sink(buffers);
         AmbientRenderer.submit(pose, camera.position(), sink);
         ImpostorRenderer.submit(pose, sink);
