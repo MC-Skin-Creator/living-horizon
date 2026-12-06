@@ -95,4 +95,13 @@ public interface CreatureCompat {
     default Identifier wornTexture(Entity entity, Identifier texture) {
         return texture;
     }
+
+    /** Which of its models its mod gives this entity, when it gives its kind several: 0 for the only one. */
+    default int modelVariant(Entity entity) {
+        return 0;
+    }
+
+    /** Resource packs were reloaded: what was learnt of their models is out of date. */
+    default void reloaded() {
+    }
 }

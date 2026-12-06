@@ -2,7 +2,6 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
-import fr.clixmods.livinghorizon.compat.EmfLink;
 import fr.clixmods.livinghorizon.compat.Mca;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
@@ -467,7 +466,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         long worn = worn(entity, type, hash);
         if (worn != 0) hash = hash * 31 + worn;
         // Which of a pack's models it wears, through Entity Model Features: a ram with horns or not.
-        int model = EmfLink.variant(entity);
+        int model = CreatureCompats.modelVariant(entity);
         return new ImpostorKey(type, model == 0 ? hash : hash * 31 + 0x6D0DE1L * model);
     }
 

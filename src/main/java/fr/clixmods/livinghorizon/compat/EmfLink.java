@@ -16,30 +16,33 @@ import org.jspecify.annotations.Nullable;
  * Entity Model Features (Traben), which the Fresh Animations pack draws its models through. A
  * pack may give a kind of mob several models (a ram with horns, a sheep without), picked for each
  * mob from its id and the pack's rules, as Entity Texture Features picks textures. Which one a
- * mob wears goes into its impostor's key ({@link #variant}): left out, two sheep of one look but
+ * mob wears goes into its impostor's key ({@link #modelVariant}): left out, two sheep of one look but
  * two models shared a picture, and a picture of a walk baked from the other one showed horns on a
  * sheep without as it walked. Reached by reflection, through the public parts of EMF and ETF, so
  * that the mod loads without them; any failure turns it off, said once in the log.
  */
-public final class EmfLink {
+final class EmfLink implements CreatureCompat {
     private static final String ROOT = "traben.entity_model_features.";
 
-    private static @Nullable MethodHandle rootOf, tester, suffix;
-    private static @Nullable Class<?> emfModel;
+    private @Nullable MethodHandle rootOf, tester, suffix;
+    private @Nullable Class<?> emfModel;
     /** Each renderer's model's picker of variants, or {@link #NONE} for one without. */
-    private static final Map<Object, Object> TESTERS = new IdentityHashMap<>();
+    private final Map<Object, Object> testers = new IdentityHashMap<>();
     private static final Object NONE = new Object();
-    private static boolean looked, logged;
+    private boolean looked, logged;
 
-    private EmfLink() {
+    /** Whether EMF's classes are there; the adapter is made only then, as EMF is found by its classes. */
+    static boolean installed() {
+        return CreatureCompats.hasClass(ROOT + "models.IEMFModel");
     }
 
     /**
      * Which of its pack's models {@code entity} wears: 0 without EMF, or for a kind its pack gives
      * one model; otherwise the number EMF picks for it, from its id and the pack's rules.
      */
+    @Override
     @SuppressWarnings("rawtypes")
-    public static int variant(Entity entity) {
+    public int modelVariant(Entity entity) {
         if (!looked) find();
         MethodHandle root = rootOf, test = tester, pick = suffix;
         Class<?> model = emfModel;
@@ -47,13 +50,13 @@ public final class EmfLink {
         try {
             Object renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
             if (!(renderer instanceof LivingEntityRenderer living)) return 0;
-            Object picker = TESTERS.get(renderer);
+            Object picker = testers.get(renderer);
             if (picker == null) {
                 Object shape = living.getModel();
                 // A model the pack does not change has no root of EMF's: one model, no variants.
                 Object top = model.isInstance(shape) ? root.invoke(shape) : null;
                 Object found = top == null ? null : test.invoke(top);
-                TESTERS.put(renderer, picker = found == null ? NONE : found);
+                testers.put(renderer, picker = found == null ? NONE : found);
             }
             return picker == NONE ? 0 : (int) pick.invoke(picker, entity);
         } catch (Throwable error) {
@@ -64,11 +67,12 @@ public final class EmfLink {
     }
 
     /** Resource packs were reloaded: their models, and the pickers of their variants, are new. */
-    public static void reloaded() {
-        TESTERS.clear();
+    @Override
+    public void reloaded() {
+        testers.clear();
     }
 
-    private static void find() {
+    private void find() {
         looked = true;
         try {
             emfModel = Class.forName(ROOT + "models.IEMFModel");
@@ -85,7 +89,7 @@ public final class EmfLink {
         }
     }
 
-    private static void broken(Throwable error) {
+    private void broken(Throwable error) {
         if (logged) return;
         logged = true;
         LivingHorizonClient.LOGGER.warn("Entity Model Features found, but not the version this mod knows", error);

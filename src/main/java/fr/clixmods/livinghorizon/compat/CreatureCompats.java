@@ -31,7 +31,8 @@ public final class CreatureCompats {
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
             new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new),
             new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new),
-            new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new)
+            new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new),
+            new Entry("Entity Model Features", EmfLink::installed, EmfLink::new)
     );
 
     private static final Runnable NOTHING = () -> {
@@ -130,6 +131,23 @@ public final class CreatureCompats {
             texture = compat.wornTexture(entity, texture);
         }
         return texture;
+    }
+
+    /**
+     * Which of a pack's models this entity wears, through Entity Model Features: 0 without, or for a
+     * kind given one model.
+     */
+    public static int modelVariant(Entity entity) {
+        for (CreatureCompat compat : registry().of(Hook.MODEL_VARIANT, entity.getClass())) {
+            int variant = compat.modelVariant(entity);
+            if (variant != 0) return variant;
+        }
+        return 0;
+    }
+
+    /** Resource packs were reloaded: their models are new. */
+    public static void reloaded() {
+        for (CreatureCompat compat : registry().all(Hook.RELOADED)) compat.reloaded();
     }
 
     /** Whether a mod's class is there, found without running anything of it. */
