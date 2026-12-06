@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -37,7 +38,7 @@ public final class RestingImpostorsScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
             config.offlineLife = false;
-            config.impostorPlayers = true;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             // One on foot, one on a horse, both 150 blocks south of the camera.

@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.BakeThread;
@@ -26,7 +27,7 @@ public final class ThreadAdaptersScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.impostorDistance = 24;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
@@ -57,7 +58,7 @@ public final class ThreadAdaptersScenario implements Scenario {
     private void bake(ClientGameTestContext context, boolean thread) {
         context.runOnClient(minecraft -> ImpostorAtlas.regenerate());
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.debugBakeThread = thread;
         });
         int before = context.computeOnClient(minecraft -> BakeThread.taken());

@@ -957,7 +957,8 @@ or the weather (`Ambience.summon`).
 
 ## Impostors
 
-In game: four switches, each on by default and on its own: *Simplified Mobs* (`impostors`),
+In game: four settings, each on by default and on its own, each a mode (`Simplification`: *OFF*,
+*Classic*, *Octahedral*; the birds *OFF* or *Classic* only): *Simplified Mobs* (`impostors`),
 *Simplified Birds* (`impostorBirds`: the 3D birds, whatever else is drawn far away, so the
 pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles and mannequins, the
 *Entities* tab of the list of mobs, `GhostRenderer.creature`) and *Simplified Players*
@@ -970,9 +971,9 @@ frame. A boat or a vehicle is pictured from every height, as a phantom or a ghas
 
 ### Octahedral impostors
 
-*Octahedral Mode* (`impostorOctahedral`, off by default; *Octahedral Settings...*, `ui/OctahedralScreen`,
-and the same rows on Sodium's page) bakes every mob and entity (not the birds) into an octahedral
-sheet instead: `impostorOctaGrid` by `impostorOctaGrid` frames (8 by default, 4 to 16) over the
+A kind in the *Octahedral* mode (`Simplification.OCTAHEDRAL`, each kind's default: mobs, entities and
+players each on its own, never the birds; *Octahedral Settings...*, `ui/OctahedralScreen`, and the same
+rows on Sodium's page) bakes its figures into an octahedral sheet instead: `impostorOctaGrid` by `impostorOctaGrid` frames (8 by default, 4 to 16) over the
 half sphere above the figure, unfolded on a hemi-octahedron, the edge of the grid on the horizon
 and its middle straight above (`ImpostorViews.frameDirection`). Each frame is drawn round the
 figure's middle. Frames are 32 pixels, four to a 64-pixel tile, eight tiles a row, the rows
@@ -1045,9 +1046,14 @@ Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to
 (`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it
 (`GhostRenderer.forced`); until it is baked the game draws it. *Always Simplify* (`debugAllPictured`,
 *Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
-Octahedral Mode on, with a *Simplification Distance* of 24 (Potato), 32, 40 (the default), 52 and 64
-blocks (Ultra); settings version 16 moves settings that were on a preset to its new values
-(`QualityPreset.matchesFormer`).
+every pictured kind octahedral (a kind off stays off), with a *Simplification Distance* of 24 (Potato),
+32, 40 (the default), 52 and 64 blocks (Ultra); settings version 16 moves settings that were on a preset
+to its new values (`QualityPreset.matchesFormer`). Up to settings version 16 one switch, *Octahedral
+Mode* (`impostorOctahedral`), chose for every kind at once; version 17 gives its choice to each kind that
+was on (`FarConfig.migrate`, first, so that the older steps see the modes), and a mode written wrong in
+the file takes its default. Which kind a sheet is for comes from its key's type
+(`ImpostorAtlas.octahedral(ImpostorKey)`: a player's, or `MobKinds.creature(String)`, mobs against the
+other entities, as `GhostRenderer.creature` sorts them).
 
 Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
 Size* raised): it was a model past twice its picture's pixels, which made those settings look
@@ -2103,10 +2109,10 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 
 | Setting | In game | Default | Range | What it does |
 |---|---|---|---|---|
-| `impostors` | Simplified Mobs | `true` | | Far mobs drawn as a flat picture of themselves (see [Impostors](#impostors)) |
-| `impostorBirds` | Simplified Birds | `true` | | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
-| `impostorEntities` | Simplified Entities | `true` | | Far boats, vehicles and mannequins drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
-| `impostorPlayers` | Simplified Players | `true` | | Distant players become impostors too; off, they keep their whole model at any distance |
+| `impostors` | Simplified Mobs | `octahedral` | `off`, `classic`, `octahedral` | Far mobs drawn as a picture of themselves (see [Impostors](#impostors)), flat or octahedral |
+| `impostorBirds` | Simplified Birds | `classic` | `off`, `classic` | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
+| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles and mannequins drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
+| `impostorPlayers` | Simplified Players | `octahedral` | `off`, `classic`, `octahedral` | Distant players become impostors too; off, they keep their whole model at any distance |
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6 |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
 | `impostorPixels` | Simplification Size | `10` pixels | 0 to 64 | A figure shorter than this on screen is an impostor too, even closer than `impostorDistance` (`0`: the distance alone) |

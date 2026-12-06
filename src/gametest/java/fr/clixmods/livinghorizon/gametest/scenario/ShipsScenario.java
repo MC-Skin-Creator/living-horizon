@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -106,7 +107,7 @@ public final class ShipsScenario implements Scenario {
                 return missing.toString();
             });
             Scene.screenshotAtlas(context, this);
-            Scene.configure(context, config -> config.impostorEntities = false);
+            Scene.configure(context, config -> config.impostorEntities = Simplification.OFF);
             Scene.screenshot(context, this, "remembered-models");
             if (!built.isEmpty()) throw new AssertionError("ships: no copy of" + built);
             if (!pictured.isEmpty()) throw new AssertionError("ships: no pictures of" + pictured);

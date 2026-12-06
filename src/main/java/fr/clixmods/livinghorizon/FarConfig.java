@@ -54,7 +54,7 @@ public final class FarConfig {
     @SerializedName(value = "depthOcclusion", alternate = "voxyOcclusion")
     public boolean depthOcclusion = true;
 
-    private static final int CURRENT = 16;
+    private static final int CURRENT = 17;
 
     /** The game's own namespace, the one an id without a colon belongs to. */
     private static final String GAME = "minecraft";
@@ -360,27 +360,41 @@ public final class FarConfig {
      * themselves, turned to the camera, instead of their whole model. The pictures are
      * baked from the game's own renderers when a world is joined and again whenever the
      * resource packs change, so skins, mobs and packs are all followed. "Simplified Mobs";
-     * {@link #impostorEntities} and {@link #impostorPlayers} do the same for the others.
+     * {@link #impostorEntities} and {@link #impostorPlayers} do the same for the others. Each
+     * kind has its own mode: off, classic pictures, or octahedral ones (see {@link Simplification}).
      */
-    public boolean impostors = true;
+    public Simplification impostors = Simplification.OCTAHEDRAL;
 
-    /** Boats, vehicles and mannequins as flat pictures too, as mobs are ("Simplified Entities"). */
-    public boolean impostorEntities = true;
+    /** Boats, vehicles and mannequins as pictures too, as mobs are ("Simplified Entities"). */
+    public Simplification impostorEntities = Simplification.OCTAHEDRAL;
 
     /**
      * 3D birds past {@link #impostorDistance}, or smaller on screen than {@link #impostorPixels},
-     * as flat pictures of themselves ("Simplified Birds"), whatever else is drawn far away.
+     * as flat pictures of themselves ("Simplified Birds"), whatever else is drawn far away. Never
+     * octahedral: off or classic ({@link Simplification#FLAT}).
      */
-    public boolean impostorBirds = true;
+    public Simplification impostorBirds = Simplification.CLASSIC;
 
     /** Whether birds are drawn as flat pictures: shown, in 3D, and simplified. */
     public boolean birdImpostors() {
-        return skyBirds && impostorBirds && birdModels();
+        return skyBirds && impostorBirds.on() && birdModels();
     }
 
-    /** Whether anything is drawn as a flat picture: mobs, the other entities or players. */
+    /** Whether anything is drawn as a picture: mobs, the other entities or players. */
     public boolean anyImpostors() {
-        return impostors || impostorEntities || impostorPlayers;
+        return impostors.on() || impostorEntities.on() || impostorPlayers.on();
+    }
+
+    /** Whether any kind is pictured octahedral: mobs, the other entities or players. */
+    public boolean anyOctahedral() {
+        return impostors.octahedral() || impostorEntities.octahedral() || impostorPlayers.octahedral();
+    }
+
+    /** Every kind that is pictured, mobs, entities and players, in {@code mode}; birds have classic pictures only. */
+    public void picturesIn(Simplification mode) {
+        if (impostors.on()) impostors = mode;
+        if (impostorEntities.on()) impostorEntities = mode;
+        if (impostorPlayers.on()) impostorPlayers = mode;
     }
 
     /**
@@ -402,8 +416,8 @@ public final class FarConfig {
     /** Range of {@link #impostorPixels}. */
     public static final int MAX_IMPOSTOR_PIXELS = 64;
 
-    /** Distant players become impostors too; off, they keep their whole model at any distance. */
-    public boolean impostorPlayers = true;
+    /** Distant players become impostors too, in their own mode; off, they keep their whole model at any distance. */
+    public Simplification impostorPlayers = Simplification.OCTAHEDRAL;
     /**
      * Players pictured in every posture, baked ahead (standing, crouching, swimming, sitting, lying):
      * a player who crouches or swims far away keeps a picture in that posture. Off, they are
@@ -437,16 +451,13 @@ public final class FarConfig {
     public static final int MIN_ANIMATION_DISTANCE = 16, MAX_ANIMATION_DISTANCE = 2000;
 
     /**
-     * Octahedral impostors: each mob or entity is baked from 25 directions round and above it,
-     * with a normal map for each, and the graphics card blends the three nearest to the camera
-     * and lights them as the game lights a model (see {@code OctahedralImpostors}). Off: the
-     * classic eight pictures round it. Only on 1.21.11 and 26.3; under a shader pack the CPU
-     * picks the nearest frame. On by default, and turned on by every preset.
+     * Before version 17, Octahedral Mode, for every kind pictured at once; read once, then dropped:
+     * each kind has its mode now ({@link Simplification#OCTAHEDRAL}), the default and every preset's.
      */
-    public boolean impostorOctahedral = true;
+    private @Nullable Boolean impostorOctahedral;
 
     /**
-     * Frames along a side of an octahedral sheet ({@link #impostorOctahedral}): 8 takes 64 frames
+     * Frames along a side of an octahedral sheet ({@link Simplification#OCTAHEDRAL}): 8 takes 64 frames
      * of 32 pixels, two rows of a page; 16 takes 256, eight rows, four times the memory. Every
      * sheet is baked again when it changes.
      */
@@ -729,6 +740,20 @@ public final class FarConfig {
      * what the file left out. Does nothing to settings already up to date, the defaults included.
      */
     static void migrate(FarConfig config) {
+        // A mode written by hand wrong: the default.
+        FarConfig defaults = new FarConfig();
+        if (config.impostors == null) config.impostors = defaults.impostors;
+        if (config.impostorEntities == null) config.impostorEntities = defaults.impostorEntities;
+        if (config.impostorPlayers == null) config.impostorPlayers = defaults.impostorPlayers;
+        if (config.impostorBirds == null) config.impostorBirds = defaults.impostorBirds;
+        if (config.version < 17) {
+            // One mode per kind took the place of the Yes/No switches and Octahedral Mode, for every
+            // kind at once (on unless the file said otherwise): a kind that was on takes that mode.
+            // First, so that the steps below see the modes, as they saw both switches.
+            config.picturesIn(Boolean.FALSE.equals(config.impostorOctahedral)
+                    ? Simplification.CLASSIC : Simplification.OCTAHEDRAL);
+            config.impostorOctahedral = null;
+        }
         if (config.version < 2) {
             // 0.1.0 kept far players at least 14 pixels tall by default, which made
             // them giants next to the terrain they stand on.
@@ -770,7 +795,7 @@ public final class FarConfig {
             if (config.mobMaxDistance == 0) config.mobMaxDistance = 512;
             if ("sleep".equals(config.offlinePose)) config.offlinePose = "sit";
             if (config.impostorDistance == 200) config.impostorDistance = 128;
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
         }
         if (config.version < 8) {
             // One switch per kind of figure now; the old ones turn on what they covered.
@@ -852,10 +877,12 @@ public final class FarConfig {
                     if (preset.matchesFormer(config) && config.impostorAnimationDistance == preset.animationDistance()) on = preset;
                 }
                 if (on != null) on.apply(config);
-                else config.impostorOctahedral = false;
+                else config.picturesIn(Simplification.CLASSIC);
             }
         }
         // Written by hand out of range: the nearest end.
+        // Birds are never octahedral.
+        if (config.impostorBirds.octahedral()) config.impostorBirds = Simplification.CLASSIC;
         config.impostorMobMemory = Math.clamp(config.impostorMobMemory, MIN_MOB_MEMORY, MAX_MOB_MEMORY);
         config.impostorPlayerMemory = Math.clamp(config.impostorPlayerMemory, MIN_PLAYER_MEMORY, MAX_PLAYER_MEMORY);
         config.impostorPixels = Math.clamp(config.impostorPixels, 0, MAX_IMPOSTOR_PIXELS);

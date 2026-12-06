@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.clixmods.livinghorizon.FarConfig;
@@ -19,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -51,10 +53,12 @@ public final class SodiumControlsScenario implements Scenario {
                 minecraft.options.hideGui = true;
                 //?}
             });
-            // Every switch on, so that no row starts greyed out.
+            // Every switch on, so that no row starts greyed out; the kinds pictured classic, so that one
+            // click on each goes on to octahedral rather than off, which would grey the pictures' rows.
             Scene.configure(context, c -> {
                 c.skyBirds = true;
-                c.offlinePlayers = c.offlineLife = c.impostors = true;
+                c.offlinePlayers = c.offlineLife = true;
+                c.impostors = c.impostorEntities = c.impostorPlayers = Simplification.CLASSIC;
             });
             Object firstPage = context.computeOnClient(minecraft -> SodiumUi.pages().get(0));
             List<String> failures = new ArrayList<>();
@@ -375,6 +379,7 @@ public final class SodiumControlsScenario implements Scenario {
     private static String read(FarConfig config, String name) {
         try {
             Object value = FarConfig.class.getField(name).get(config);
+            if (value instanceof Enum<?> e) return e.name().toLowerCase(Locale.ROOT);
             return value instanceof Double d && d == Math.rint(d) ? String.valueOf(d.longValue()) : String.valueOf(value);
         } catch (ReflectiveOperationException e) {
             return "no field " + name;
@@ -389,8 +394,20 @@ public final class SodiumControlsScenario implements Scenario {
         return json.getAsString();
     }
 
-    /** A row's value as the settings keep it: an enum by the text the file holds. */
+    /**
+     * A row's value as the settings keep it: an enum by the text the file holds, one standing for
+     * another (the birds' modes) by that one's.
+     */
     private static String expected(Object value) {
+        if (value instanceof Enum<?> wrapper) {
+            try {
+                var field = wrapper.getClass().getDeclaredField("mode");
+                field.setAccessible(true);
+                value = field.get(wrapper);
+            } catch (ReflectiveOperationException ignored) {
+                // An enum of the page's own.
+            }
+        }
         if (value instanceof Enum<?> e) {
             Function<Enum<?>, String> id = v -> {
                 try {
@@ -398,7 +415,7 @@ public final class SodiumControlsScenario implements Scenario {
                     field.setAccessible(true);
                     return String.valueOf(field.get(v));
                 } catch (ReflectiveOperationException ex) {
-                    return v.name();
+                    return v.name().toLowerCase(Locale.ROOT);
                 }
             };
             return id.apply(e);

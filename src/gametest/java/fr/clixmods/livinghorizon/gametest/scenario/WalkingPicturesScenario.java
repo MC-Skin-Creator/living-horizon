@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -58,7 +59,7 @@ public final class WalkingPicturesScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorAnimation = true;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
@@ -135,9 +136,9 @@ public final class WalkingPicturesScenario implements Scenario {
             }
             Scene.screenshot(context, this, "standing");
             // The same mobs as their models, standing too, to compare their pose with the pictures'.
-            Scene.configure(context, config -> config.impostors = false);
+            Scene.configure(context, config -> config.impostors = Simplification.OFF);
             Scene.screenshot(context, this, "standing-models");
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             context.runOnClient(minecraft ->
                     Scene.log("walkingpictures drawn impostors=" + PolygonStats.impostors() + " models=" + PolygonStats.models()));
 

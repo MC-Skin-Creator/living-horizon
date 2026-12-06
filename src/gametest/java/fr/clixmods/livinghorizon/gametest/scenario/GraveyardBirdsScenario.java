@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -41,7 +42,7 @@ public final class GraveyardBirdsScenario implements Scenario {
         });
         Scene.configure(context, config -> {
             config.hideOccludedMobs = false;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.animationMinPixels = 0;
             for (String bird : BIRDS) {
                 if (!config.mobTypes.contains("graveyard:" + bird)) config.mobTypes.add("graveyard:" + bird);

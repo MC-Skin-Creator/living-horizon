@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.state.CameraRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.compat.LycaniteMobs;
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.compat.EmfLink;
@@ -422,8 +423,8 @@ public final class ImpostorAtlas {
     /** Whether the pages hold pictures for a shader pack, with their normal maps: see {@link #relief()}. */
     private static boolean relief;
 
-    /** Whether the entities' sheets are octahedral: see {@link #octahedral()}. */
-    private static boolean octahedral;
+    /** Whether the sheets of mobs, of the other entities and of players are octahedral: see {@link #octahedral(ImpostorKey)}. */
+    private static boolean octahedralMobs, octahedralEntities, octahedralPlayers;
     /** Whether the octahedral sheets are drawn by the mod's own shader: see {@link #octahedralShader()}. */
     private static boolean octahedralShader;
     /** Whether the octahedral sheets drawn by the mod's shader have normal maps ({@code impostorOctaNormals}). */
@@ -436,14 +437,22 @@ public final class ImpostorAtlas {
     private static final Set<ImpostorKey> FIGURES = new HashSet<>();
 
     /**
-     * Whether the entities are baked into octahedral sheets ({@code impostorOctahedral}): seen
-     * from {@link ImpostorViews#FRAMES} directions round and above them, each with its normal map,
-     * which {@link OctahedralImpostors} blends three at a time on the graphics card and lights as
-     * the game lights a model; on every version, the shader only where it exists
-     * ({@link #octahedralShader()}).
+     * Whether the figures of {@code key}'s kind (mobs, the other entities or players, each in its
+     * own {@link fr.clixmods.livinghorizon.Simplification mode}) are baked into octahedral sheets:
+     * seen from {@link ImpostorViews#FRAMES} directions round and above them, each with its normal
+     * map, which {@link OctahedralImpostors} blends three at a time on the graphics card and lights
+     * as the game lights a model; on every version, the shader only where it exists
+     * ({@link #octahedralShader()}). The mod's own figures (birds) never are.
      */
+    public static boolean octahedral(ImpostorKey key) {
+        if (FIGURES.contains(key)) return false;
+        if (ImpostorKey.PLAYER.equals(key.type())) return octahedralPlayers;
+        return MobKinds.creature(key.type()) ? octahedralMobs : octahedralEntities;
+    }
+
+    /** Whether any kind is baked into octahedral sheets now. */
     public static boolean octahedral() {
-        return octahedral;
+        return octahedralMobs || octahedralEntities || octahedralPlayers;
     }
 
     /**
@@ -455,7 +464,7 @@ public final class ImpostorAtlas {
      * normal map as it lights the classic ones ({@link #relief()}).
      */
     public static boolean octahedralShader() {
-        return octahedral && octahedralShader;
+        return octahedral() && octahedralShader;
     }
 
     /** Whether the octahedral sheets drawn by the mod's shader have normal maps now (with the depth for the parallax). */
@@ -499,12 +508,12 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * The key the pictures of {@code key} are baked and looked up under now: its octahedral key in
-     * Octahedral Mode (the mod's own figures excepted), the key itself otherwise. Both kinds stay in
-     * the pages: switching the mode finds the other kind baked already.
+     * The key the pictures of {@code key} are baked and looked up under now: its octahedral key when
+     * its kind is pictured octahedral ({@link #octahedral(ImpostorKey)}), the key itself otherwise.
+     * Both kinds stay in the pages: switching the mode finds the other kind baked already.
      */
     public static ImpostorKey shown(ImpostorKey key) {
-        if (!octahedral || FIGURES.contains(key) || ImpostorKey.octahedral(key) != null) return key;
+        if (ImpostorKey.octahedral(key) != null || !octahedral(key)) return key;
         boolean shader = octahedralShader;
         // The steps of a walk are seen for a moment, far away: a coarser grid, a quarter of the
         // views of a 8×8 sheet, since baked from every side they made most of the waiting.
@@ -544,7 +553,9 @@ public final class ImpostorAtlas {
             reliefAsked = now;
             reliefWanted = FarConfig.get().impostorShading && BACKEND.reliefs() && IrisNormals.packReadsNormalMaps();
             FarConfig config = FarConfig.get();
-            octahedralWanted = config.impostorOctahedral;
+            octahedralMobsWanted = config.impostors.octahedral();
+            octahedralEntitiesWanted = config.impostorEntities.octahedral();
+            octahedralPlayersWanted = config.impostorPlayers.octahedral();
             // Where the mod's shader cannot run (a version without it, or a shader pack on), the
             // nearest frame is drawn as a classic picture.
             octahedralShaderWanted = OctahedralImpostors.supported() && !IrisNormals.shaderPackOn();
@@ -558,7 +569,8 @@ public final class ImpostorAtlas {
     /** Nanoseconds between two readings of whether the pack lights the pictures with normal maps. */
     private static final long RELIEF_EVERY = 250_000_000L;
     private static long reliefAsked;
-    private static boolean reliefRead, reliefWanted, octahedralWanted, octahedralShaderWanted, octahedralNormalsWanted;
+    private static boolean reliefRead, reliefWanted, octahedralShaderWanted, octahedralNormalsWanted;
+    private static boolean octahedralMobsWanted, octahedralEntitiesWanted, octahedralPlayersWanted;
     private static int gridWanted = 8;
 
     /** How many levels a sheet has: its colours, then its normal map's while {@link #normalMaps}. */
@@ -1072,7 +1084,7 @@ public final class ImpostorAtlas {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page);
     }
 
-    /** The normal map of one atlas page, by name, while {@link #octahedral}. */
+    /** The normal map of one atlas page, by name, while {@link #octahedral()}. */
     public static Identifier normalsId(int page) {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page + "_normals");
     }
@@ -1080,9 +1092,11 @@ public final class ImpostorAtlas {
     /** Drops what a reload or a switch-off made stale. */
     private static void settle() {
         boolean wanted = wantsRelief();
-        // Octahedral Mode and its options only change which keys are asked for (shown): every
-        // sheet already baked, classic or octahedral, stays.
-        octahedral = octahedralWanted;
+        // The kinds' modes and the octahedral options only change which keys are asked for (shown):
+        // every sheet already baked, classic or octahedral, stays.
+        octahedralMobs = octahedralMobsWanted;
+        octahedralEntities = octahedralEntitiesWanted;
+        octahedralPlayers = octahedralPlayersWanted;
         octahedralShader = octahedralShaderWanted;
         octahedralNormals = octahedralNormalsWanted;
         grid = gridWanted;
