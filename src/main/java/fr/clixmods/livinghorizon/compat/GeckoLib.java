@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Method;
@@ -14,17 +13,15 @@ import java.lang.reflect.Method;
  * that the mod loads without GeckoLib; any failure turns this off. Does nothing to a state that
  * is not GeckoLib's (GeckoLib 4 has none).
  */
-public final class GeckoLib {
-    private static @Nullable Class<?> geoState;
-    private static @Nullable Method add;
-    private static @Nullable Object packedLight;
-    private static boolean looked;
-
-    private GeckoLib() {
-    }
+final class GeckoLib implements CreatureCompat {
+    private @Nullable Class<?> geoState;
+    private @Nullable Method add;
+    private @Nullable Object packedLight;
+    private boolean looked;
 
     /** Tells a GeckoLib state the light it is drawn in. */
-    public static void light(Object state, int light) {
+    @Override
+    public void stateLight(Object state, int light) {
         if (!looked) find();
         Class<?> type = geoState;
         Method method = add;
@@ -37,9 +34,8 @@ public final class GeckoLib {
         }
     }
 
-    private static void find() {
+    private void find() {
         looked = true;
-        if (!Platform.isModLoaded("geckolib")) return;
         try {
             Class<?> state = Class.forName("software.bernie.geckolib.renderer.base.GeoRenderState");
             Object ticket = Class.forName("software.bernie.geckolib.constant.DataTickets").getField("PACKED_LIGHT").get(null);

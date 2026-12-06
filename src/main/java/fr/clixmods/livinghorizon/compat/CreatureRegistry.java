@@ -25,7 +25,8 @@ final class CreatureRegistry {
         PREPARE_COPY(true, "prepareCopy", String.class, Entity.class),
         LEFT_TO_GAME(true, "leftToGame", Entity.class),
         PICTURED_FROM_HEIGHTS(true, "picturedFromHeights", Entity.class),
-        DRAWN(true, "drawn", Entity.class);
+        DRAWN(true, "drawn", Entity.class),
+        STATE_LIGHT(false, "stateLight", Object.class, int.class);
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;
