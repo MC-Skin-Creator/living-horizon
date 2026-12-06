@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -19,21 +18,19 @@ import java.util.List;
  * picture or the depth they need is still in place. Reached by reflection; any failure turns
  * this off.
  */
-public final class LycaniteMobs {
+final class LycaniteMobs implements CreatureCompat {
     private static final String[] BATCHERS = {
             "com.lycanitesmobs.client.renderer.util.VBOBatcher",
             "com.lycanitesmobs.client.renderer.util.IrisStaticVboBatcher",
     };
 
     /** Each batcher's {@code endDeferredBatches}, bound to its instance. */
-    private static List<MethodHandle> flushes = List.of();
-    private static boolean looked;
-
-    private LycaniteMobs() {
-    }
+    private List<MethodHandle> flushes = List.of();
+    private boolean looked;
 
     /** Draws what Lycanites Mobs queued for later, now, with the target and matrices in use. */
-    public static void drawQueued() {
+    @Override
+    public void drawDeferred() {
         if (!looked) find();
         if (flushes.isEmpty()) return;
         try {
@@ -44,9 +41,8 @@ public final class LycaniteMobs {
         }
     }
 
-    private static void find() {
+    private void find() {
         looked = true;
-        if (!Platform.isModLoaded("lycanitesmobs")) return;
         List<MethodHandle> found = new ArrayList<>();
         MethodHandles.Lookup lookup = MethodHandles.publicLookup();
         for (String name : BATCHERS) {

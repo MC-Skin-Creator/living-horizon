@@ -27,7 +27,8 @@ public final class CreatureCompats {
             new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new),
             new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new),
             new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new),
-            new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new)
+            new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
+            new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new)
     );
 
     private CreatureCompats() {
@@ -80,5 +81,10 @@ public final class CreatureCompats {
     /** A figure's state is drawn through its renderer in this light: GeckoLib 5 reads it from the state. */
     public static void stateLight(Object state, int light) {
         for (CreatureCompat compat : registry().all(Hook.STATE_LIGHT)) compat.stateLight(state, light);
+    }
+
+    /** Draws now what other mods queued for later: Lycanites Mobs' models, into a picture or inside the far depth. */
+    public static void drawDeferred() {
+        for (CreatureCompat compat : registry().all(Hook.DRAW_DEFERRED)) compat.drawDeferred();
     }
 }
