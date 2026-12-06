@@ -234,9 +234,11 @@ public final class GhostRenderer {
     static @Nullable Mark skip(Entity entity, boolean mayVanish, CullBox.@Nullable Kept kept) {
         // Its culling box already kept: one test, the box the game culls it by, which holds its
         // hitbox. Thousands of copies out of view were tested twice, the hitbox then that box.
-        if (kept != null && kept.known()) {
-            AABB box = CullBox.of(entity, frameTick, kept);
-            return count(box == null ? null : why(box, mayVanish));
+        if (kept != null && kept.known() && FarConfig.get().optCullBoxCache) {
+            if (!CullBox.keep(entity, frameTick, kept)) return count(null);
+            double size = Math.max(0.5, Math.max(kept.maxY - kept.minY, Math.max(kept.maxX - kept.minX, kept.maxZ - kept.minZ)));
+            return count(why(entity.getX() + (kept.minX + kept.maxX) * 0.5 - eyeX, entity.getY() + (kept.minY + kept.maxY) * 0.5 - eyeY,
+                    entity.getZ() + (kept.minZ + kept.maxZ) * 0.5 - eyeZ, size, mayVanish));
         }
         double size = Math.max(0.5, Math.max(entity.getBbHeight(), entity.getBbWidth()));
         Mark why = why(entity.getX() - eyeX, entity.getY() + size * 0.5 - eyeY, entity.getZ() - eyeZ, size, mayVanish);
@@ -310,6 +312,7 @@ public final class GhostRenderer {
     public static void beginFrame() {
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
+        DrawnGround.frame();
         EXTRACTED.clear();
         TRANSFORMS.clear();
         transforms = 0;
