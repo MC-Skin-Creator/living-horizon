@@ -76,10 +76,13 @@ public final class FarDepth {
         boolean began;
         /** Whether {@link #before()} wrote the far terrain's depth, so that {@link #after()} must undo it. */
         boolean merged;
+        /** The mod whose depth {@link #before()} merged: the translucent step merges the same one. */
+        @Nullable FarTerrainMod mergedBy;
         /** The depth was copied without the far terrain's: for the debug view, or for Distant Horizons' fade. */
         boolean captured;
-        /** Whether {@link #after()} writes our far figures into Voxy's own depth. */
+        /** Whether {@link #after()} writes our far figures into Voxy's own depth: {@code figuresTo}'s. */
         boolean intoVoxy;
+        @Nullable FarTerrainMod figuresTo;
         /** What {@code FarDepthGpu} is to do: see {@link #gpuMerge()}. */
         boolean gpuMerge, gpuFade;
         /** The entities of this frame are known: {@code written} before them, {@code drawn} after. */
@@ -100,6 +103,7 @@ public final class FarDepth {
 
         void reset() {
             armed = began = merged = captured = intoVoxy = gpuMerge = gpuFade = fadeMask = fading = false;
+            mergedBy = figuresTo = null;
             lateOwner = null;
             lateMerge = lateCopy = lateMerged = lateBegan = lateShown = lateFade = false;
         }
@@ -199,7 +203,7 @@ public final class FarDepth {
      * between it and the eye, or the fade paints its terrain over it.
      */
     public static boolean fadesOverFigures() {
-        return FarConfig.get().optDhFade && DhDepth.available() && !DhDepth.shaderPackOn();
+        return FarConfig.get().optDhFade && FarTerrainMods.anyFades();
     }
 
     /** The world's entities are submitted: the next drawing of features is theirs. */
@@ -242,9 +246,25 @@ public final class FarDepth {
     }
 
     private static boolean workOutGpuPath() {
+        mod = FarTerrainMods.first();
         if (!DepthFar.openGl()) return true;
-        return gpuAvailable && !available() && DhDepth.available() && !DhDepth.shaderPackOn()
-                && !DhDepth.drawsWithOpenGl();
+        if (!gpuAvailable) return false;
+        if (!broken) ready = true;
+        FarTerrainMod first = mod;
+        return first != null && first.gpuPath();
+    }
+
+    /**
+     * The first usable far-terrain mod of {@link FarTerrainMods}, worked out with {@link #gpuPath}
+     * once a frame ({@link #noteView}): a few cached answers, no reflection, nothing allocated.
+     */
+    private static @Nullable FarTerrainMod mod;
+
+    /** The mod whose depth is merged this frame: {@link #mod}, none after a failure. */
+    static @Nullable FarTerrainMod merging() {
+        if (broken) return null;
+        ready = true;
+        return mod;
     }
 
     /**
@@ -313,7 +333,7 @@ public final class FarDepth {
         try {
             if (gpuPath()) {
                 // Distant Horizons alone: Voxy draws with OpenGL only. No shader pack either.
-                boolean dh = wanted && config.anyFar() && DhDepth.available() && !DhDepth.shaderPackOn();
+                boolean dh = wanted && config.anyFar() && FarTerrainMods.anyFades();
                 FRAME.gpuMerge = dh && config.depthOcclusion;
                 FRAME.gpuFade = dh && config.optDhFade;
                 if (!FRAME.gpuMerge) {
@@ -324,33 +344,34 @@ public final class FarDepth {
             }
             boolean merging = wanted && config.anyFar() && config.depthOcclusion;
             boolean queries = wanted && config.anyDistant() && config.hideOccludedMobs && config.optOcclusionQueries;
-            // The merge and the test both draw: the GL state is saved once around the two.
-            // What the merge touches: Voxy's blit everything, Distant Horizons' and Lodistance's one
-            // texture unit and the scissor box. Less than a step asks for throws, and turns the merge off.
+            // The merge and the test both draw: the GL state is saved once around the two, as much
+            // as the mod merged says its merge touches. Less than a step asks for throws, and turns
+            // the merge off.
+            FarTerrainMod chosen = merging && queries ? merging() : null;
             GlState gl = !merging || !queries ? null
-                    : available() ? GlState.save(3, GlState.COLOUR | GlState.SCISSOR_BOX | GlState.READ_FRAMEBUFFER)
-                    : GlState.save(1, GlState.SCISSOR_BOX);
+                    : GlState.save(chosen != null ? chosen.glSave() : GlState.needs(1, GlState.SCISSOR_BOX));
             try {
                 if (!wanted) {
                     reason = "nothing far to hide this frame";
                 } else if (merging) {
-                    if (available()) FRAME.merged = merge(false);
-                    else if (!broken && DhDepth.available()) FRAME.merged = mergeDh(false);
-                    else if (!broken && LodistanceLink.linked()) FRAME.merged = mergeLodistance(false);
-                    // Why Distant Horizons is of no use (too old, most often), not what an earlier frame said.
-                    else if (Platform.isModLoaded("distanthorizons")) reason = DhDepth.reason();
-                    else if (Platform.isModLoaded("lodistance")) reason = "Lodistance is not the version this mod knows";
-                    else if (FarViewLink.installed()) reason = "Far View draws into the game's depth itself: nothing to merge";
-                    else reason = "neither Voxy, Distant Horizons nor Lodistance is usable";
+                    FarTerrainMod by = merging();
+                    if (by != null) {
+                        FRAME.merged = by.merge(false);
+                        if (FRAME.merged) FRAME.mergedBy = by;
+                    }
+                    // Why a mod is of no use (too old, most often), not what an earlier frame said.
+                    else reason = FarTerrainMods.whyNone();
                 }
                 // Distant Horizons' fade, without a shader pack, needs to know where the entities are.
-                boolean dhFade = wanted && config.anyFar() && config.optDhFade && DhDepth.available()
-                        && !DhDepth.shaderPackOn();
-                // A pack that keeps Voxy's depth apart reads it past the game's: our far figures go there too.
-                boolean voxy = wanted && config.anyFar() && config.optVoxyShadows && figures > 0 && keepsOwnDepth();
+                boolean dhFade = wanted && config.anyFar() && config.optDhFade && FarTerrainMods.anyFades();
+                // A pack that keeps the far terrain's depth apart reads it past the game's (Voxy's):
+                // our far figures go there too.
+                FarTerrainMod into = wanted && config.anyFar() && config.optVoxyShadows && figures > 0 ? merging() : null;
+                boolean voxy = into != null && into.wantsFigures();
                 // The depth view shows the game's depth even when there was nothing to merge.
                 if (!FRAME.merged && (config.debugDepthView != 0 || dhFade || queries || voxy)) FRAME.captured = capture();
                 FRAME.intoVoxy = voxy && (FRAME.merged || FRAME.captured);
+                FRAME.figuresTo = FRAME.intoVoxy ? into : null;
                 FRAME.fadeMask = dhFade && (FRAME.merged || FRAME.captured) && target == ownTarget;
                 // The depth as it is now - far terrain in it, entities not yet - is what hides distant mobs.
                 // Tested on its copy: the game's own texture, which Distant Horizons reads later in the
@@ -441,7 +462,7 @@ public final class FarDepth {
                 else if (FRAME.captured && (FRAME.intoVoxy || FRAME.fadeMask || FarConfig.get().debugDepthView != 0)) {
                     copy(depthTexture, drawn);
                 }
-                if (FRAME.intoVoxy) intoVoxy();
+                if (FRAME.intoVoxy) FRAME.figuresTo.writeFigures();
             } finally {
                 if (gl != null) gl.restore();
             }
@@ -488,7 +509,7 @@ public final class FarDepth {
         if (!late(owner)) return;
         FRAME.lateBegan = true;
         try {
-            if (FRAME.lateMerge) FRAME.lateMerged = mergeFar(true);
+            if (FRAME.lateMerge) FRAME.lateMerged = FRAME.mergedBy != null && FRAME.mergedBy.merge(true);
             else {
                 prepareLate();
                 copy(depthTexture, lateWritten);
@@ -733,14 +754,19 @@ public final class FarDepth {
      * everything here - Voxy's depth written there, the depth view and the occlusion queries.
      */
     private static void notePicture(int w, int h) throws ReflectiveOperationException {
-        pictureWidth = w;
-        pictureHeight = h;
-        if (!available()) {
-            float fraction = IrisLink.packScale();
-            pictureWidth = Math.round(w * fraction);
-            pictureHeight = Math.round(h * fraction);
-            return;
-        }
+        FarTerrainMod by = merging();
+        if (by != null) by.picture(w, h, PICTURE);
+        else FarTerrainMod.packScaled(w, h, PICTURE);
+        pictureWidth = PICTURE[0];
+        pictureHeight = PICTURE[1];
+    }
+
+    private static final int[] PICTURE = new int[2];
+
+    /** {@link FarTerrainMod#picture} for Voxy: the viewport a pack's render scale gives it. */
+    static void voxyPicture(int w, int h, int[] size) throws ReflectiveOperationException {
+        size[0] = w;
+        size[1] = h;
         Object system = VoxyLink.renderSystem();
         if (system == null) return;
         Object pipeline = VoxyLink.pipeline(system);
@@ -749,8 +775,8 @@ public final class FarDepth {
         if (viewport == null) return;
         int vw = VoxyLink.viewportWidth(viewport), vh = VoxyLink.viewportHeight(viewport);
         if (vw <= 0 || vh <= 0) return;
-        pictureWidth = Math.min(vw, w);
-        pictureHeight = Math.min(vh, h);
+        size[0] = Math.min(vw, w);
+        size[1] = Math.min(vh, h);
     }
 
     /** The width the world is drawn to in the depth this frame, for {@link OcclusionQueries}. */
@@ -772,7 +798,7 @@ public final class FarDepth {
      * Writes Voxy's depth into the game's: {@code saved} before, {@code written} after, or the
      * late copies for the translucent step ({@code late}), in the framebuffer the solid step used.
      */
-    private static boolean merge(boolean late) throws ReflectiveOperationException {
+    static boolean mergeVoxy(boolean late) throws ReflectiveOperationException {
         Object system = VoxyLink.renderSystem();
         if (system == null) return skip("Voxy is not rendering");
         Object pipeline = VoxyLink.pipeline(system);
@@ -844,7 +870,7 @@ public final class FarDepth {
      * converted from its projection to the game's, and written wherever it is nearer than
      * what is there: the same merge as Voxy's, undone by {@link #restore} the same way.
      */
-    private static boolean mergeDh(boolean late) throws ReflectiveOperationException {
+    static boolean mergeDh(boolean late) throws ReflectiveOperationException {
         DhFrame dh = DhDepth.read();
         if (dh == null) return skip(DhDepth.reason());
         // Our own framebuffer, the main depth texture attached to it just now, and no colour.
@@ -912,13 +938,6 @@ public final class FarDepth {
         GL33C.glSamplerParameteri(dhSampler, GL14C.GL_TEXTURE_COMPARE_MODE, GL11C.GL_NONE);
     }
 
-    /** Merges the far terrain of whichever mod draws it: Voxy, Distant Horizons or Lodistance. */
-    private static boolean mergeFar(boolean late) throws ReflectiveOperationException {
-        if (available()) return merge(late);
-        if (DhDepth.available()) return mergeDh(late);
-        return mergeLodistance(late);
-    }
-
     // --- Lodistance -----------------------------------------------------------------------
 
     private static int lodProgram;
@@ -933,7 +952,7 @@ public final class FarDepth {
      * real depth. Without Sodium it is in a texture of its own, written in like Distant
      * Horizons'. Either way {@link #restore} gives the game's depth back as it was.
      */
-    private static boolean mergeLodistance(boolean late) throws ReflectiveOperationException {
+    static boolean mergeLodistance(boolean late) throws ReflectiveOperationException {
         String why = LodistanceLink.drawing();
         if (why != null) return skip(why);
         // Not checked under a pack yet: what Iris does with its passes is unknown there.
@@ -1278,8 +1297,8 @@ public final class FarDepth {
     private static final float[] FROM_GAME_VALUES = new float[16], TO_VOXY_VALUES = new float[16];
 
     /** Voxy draws under a shader pack that keeps its terrain out of the game's depth. */
-    private static boolean keepsOwnDepth() throws ReflectiveOperationException {
-        if (!available()) return false;
+    static boolean keepsOwnDepth() throws ReflectiveOperationException {
+        if (!(merging() instanceof VoxyTerrain)) return false;
         Object system = VoxyLink.renderSystem();
         return system != null && VoxyLink.keepsOwnDepth(VoxyLink.pipeline(system));
     }
@@ -1294,7 +1313,7 @@ public final class FarDepth {
      * back to a distance in front of the camera through the game's projection, then forward
      * through Voxy's.
      */
-    private static void intoVoxy() throws ReflectiveOperationException {
+    static void intoVoxy() throws ReflectiveOperationException {
         Object system = VoxyLink.renderSystem();
         if (system == null) return;
         Object pipeline = VoxyLink.pipeline(system);
@@ -1594,6 +1613,16 @@ public final class FarDepth {
         private GlState() {
         }
 
+        /** What a step changes, as one number: {@code units} texture units (0 to 3) and the {@code extras}. */
+        static int needs(int units, int extras) {
+            return units << 8 | extras;
+        }
+
+        /** Saves the state a step changes, given by {@link #needs}. */
+        static GlState save(int needs) {
+            return save(needs >>> 8, needs & 0xff);
+        }
+
         /** Saves the state a step changes: {@code units} texture units (0 to 3) and the {@code extras}. */
         static GlState save(int units, int extras) {
             if (OPEN.open) {
@@ -1679,14 +1708,6 @@ public final class FarDepth {
             if (on) GL11C.glEnable(capability);
             else GL11C.glDisable(capability);
         }
-    }
-
-    // --- Voxy ---------------------------------------------------------------------------
-
-    private static boolean available() {
-        if (broken) return false;
-        ready = true;
-        return VoxyLink.linked();
     }
 
     private static void fail(Throwable e) {
