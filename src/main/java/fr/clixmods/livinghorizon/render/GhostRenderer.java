@@ -15,7 +15,6 @@ import fr.clixmods.livinghorizon.compat.EcstaticLink;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarViewLink;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
-import fr.clixmods.livinghorizon.compat.ValkyrienSkies;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -435,10 +434,10 @@ public final class GhostRenderer {
 
     /**
      * Whether the mod may draw this entity far away: not when its renderer failed once, nor
-     * when Valkyrien Skies carries it on a ship (its renderer places it there itself).
+     * when another mod places it itself (Valkyrien Skies, on a ship).
      */
     public static boolean drawable(EntityRenderDispatcher dispatcher, Entity entity) {
-        return !LEFT_OUT.contains(entity.getType()) && !ValkyrienSkies.onShip(entity);
+        return !LEFT_OUT.contains(entity.getType()) && !CreatureCompats.leftToGame(entity);
     }
 
     private static void leaveOut(EntityType<?> type, Throwable error) {

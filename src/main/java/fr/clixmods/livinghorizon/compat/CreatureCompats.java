@@ -25,7 +25,8 @@ public final class CreatureCompats {
             new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new),
             new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new),
             new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new),
-            new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new)
+            new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new),
+            new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new)
     );
 
     private CreatureCompats() {
@@ -52,6 +53,14 @@ public final class CreatureCompats {
     /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
     public static void prepareCopy(String type, Entity copy) {
         for (CreatureCompat compat : registry().of(Hook.PREPARE_COPY, copy.getClass())) compat.prepareCopy(type, copy);
+    }
+
+    /** Whether another mod draws this entity itself, never the mod far away: Valkyrien Skies' ships carry it. */
+    public static boolean leftToGame(Entity entity) {
+        for (CreatureCompat compat : registry().of(Hook.LEFT_TO_GAME, entity.getClass())) {
+            if (compat.leftToGame(entity)) return true;
+        }
+        return false;
     }
 
     /** Whether another mod says its impostor is pictured from several heights: Ice and Fire's dragons. */
