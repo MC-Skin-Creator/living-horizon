@@ -26,7 +26,8 @@ public final class CreatureCompats {
             new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new),
             new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new),
             new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new),
-            new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new)
+            new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new),
+            new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new)
     );
 
     private CreatureCompats() {
@@ -74,5 +75,10 @@ public final class CreatureCompats {
     /** The entity is drawn this frame by the mod, in the game's place: Entity Culling ticks it in full. */
     public static void drawn(Entity entity) {
         for (CreatureCompat compat : registry().of(Hook.DRAWN, entity.getClass())) compat.drawn(entity);
+    }
+
+    /** A figure's state is drawn through its renderer in this light: GeckoLib 5 reads it from the state. */
+    public static void stateLight(Object state, int light) {
+        for (CreatureCompat compat : registry().all(Hook.STATE_LIGHT)) compat.stateLight(state, light);
     }
 }

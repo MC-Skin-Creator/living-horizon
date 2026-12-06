@@ -52,4 +52,12 @@ public interface CreatureCompat {
     /** The entity is drawn this frame, by the mod in the game's place: told as the game's own draw tells it. */
     default void drawn(Entity entity) {
     }
+
+    /**
+     * A figure's state is about to be drawn through its renderer, outside the game's own draw of an
+     * entity, in this light: given to the state where the mod's hook on that draw would put it.
+     * Up to 1.21.8, where a state may be the game's or the mod's stand-in.
+     */
+    default void stateLight(Object state, int light) {
+    }
 }
