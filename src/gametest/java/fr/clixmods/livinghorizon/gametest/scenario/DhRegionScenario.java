@@ -78,13 +78,17 @@ public final class DhRegionScenario implements Scenario {
                         minecraft.getMainRenderTarget().width, minecraft.getMainRenderTarget().height};
             });
             int hiddenOn = context.computeOnClient(minecraft -> Occlusion.hiddenCount());
-            Path on = Scene.screenshot(context, this, "rectangle");
-            Path again = Scene.screenshot(context, this, "rectangle-again");
             Scene.log("dhregion rectangle " + Arrays.toString(region) + ", hidden " + hiddenOn + " of " + shown);
             if (region == null) throw new AssertionError("dhregion: the whole screen was worked on");
             if ((long) region[2] * region[3] * 4 > (long) region[4] * region[5]) {
                 throw new AssertionError("dhregion: the rectangle " + Arrays.toString(region) + " is not a small part of the screen");
             }
+            // Each shot against Distant Horizons alone taken between two of its own: its terrain
+            // goes on loading, and a pixel that changed meanwhile says nothing.
+            Path on = Scene.screenshot(context, this, "rectangle");
+            Path withoutOn = without(context);
+            context.waitTicks(20);
+            Path onAgain = Scene.screenshot(context, this, "rectangle-again");
 
             Scene.configure(context, config -> config.optDepthRegion = false);
             context.waitTicks(20);
@@ -93,17 +97,11 @@ public final class DhRegionScenario implements Scenario {
             }
             int hiddenOff = context.computeOnClient(minecraft -> Occlusion.hiddenCount());
             Path off = Scene.screenshot(context, this, "whole");
-
-            // Distant Horizons' picture as without this mod: neither its depth merged nor its fade masked.
-            Scene.configure(context, config -> {
-                config.optDepthRegion = true;
-                config.depthOcclusion = false;
-                config.optDhFade = false;
-            });
+            Path withoutOff = without(context);
             context.waitTicks(20);
-            Path without = Scene.screenshot(context, this, "without");
+            Path offAgain = Scene.screenshot(context, this, "whole-again");
 
-            int rectangle = changedOutside(on, again, without, region), whole = changedOutside(on, again, off, without, region);
+            int rectangle = changedOutside(on, onAgain, withoutOn, region), whole = changedOutside(off, offAgain, withoutOff, region);
             Scene.log("dhregion pixels changed outside the rectangle against Distant Horizons alone: " + rectangle
                     + " with the rectangle, " + whole + " over the whole screen; hidden " + hiddenOn + " in the rectangle, "
                     + hiddenOff + " over the whole screen");
@@ -115,6 +113,7 @@ public final class DhRegionScenario implements Scenario {
             }
         } finally {
             Scene.configure(context, config -> {
+                config.optDepthRegion = true;
                 config.depthOcclusion = true;
                 config.optDhFade = true;
             });
@@ -126,23 +125,36 @@ public final class DhRegionScenario implements Scenario {
         }
     }
 
-    /** {@link #changedOutside(Path, Path, Path, Path, int[])} of {@code shot} itself. */
-    private static int changedOutside(Path shot, Path again, Path reference, int[] region) {
-        return changedOutside(shot, again, shot, reference, region);
+    /**
+     * Distant Horizons' picture as without this mod (neither its depth merged nor its fade
+     * masked), then the mod's depth work on again.
+     */
+    private Path without(ClientGameTestContext context) {
+        Scene.configure(context, config -> {
+            config.depthOcclusion = false;
+            config.optDhFade = false;
+        });
+        context.waitTicks(20);
+        Path shot = Scene.screenshot(context, this, "without");
+        Scene.configure(context, config -> {
+            config.depthOcclusion = true;
+            config.optDhFade = true;
+        });
+        return shot;
     }
 
     /**
      * Pixels outside the rectangle ({@code x, y, width, height} from the bottom left of a picture
-     * {@code region[4]} by {@code region[5]}, a few pixels wider) where {@code compared} differs
-     * from {@code reference} by more than four steps, from a little above the horizon down, where
+     * {@code region[4]} by {@code region[5]}, a few pixels wider) where {@code shot} differs from
+     * {@code reference} by more than four steps, from a little above the horizon down, where
      * Distant Horizons' terrain is (the clouds move between two shots). Only where {@code shot}
-     * and {@code again}, the same frame taken twice, agree: the horizon shimmers from one frame to
-     * the next.
+     * and {@code again}, taken before and after the reference, agree: the horizon shimmers and
+     * Distant Horizons' terrain goes on loading.
      */
-    private static int changedOutside(Path shot, Path again, Path compared, Path reference, int[] region) {
+    private static int changedOutside(Path shot, Path again, Path reference, int[] region) {
         try {
             BufferedImage a = ImageIO.read(shot.toFile()), b = ImageIO.read(again.toFile());
-            BufferedImage c = ImageIO.read(compared.toFile()), r = ImageIO.read(reference.toFile());
+            BufferedImage r = ImageIO.read(reference.toFile());
             double sx = (double) a.getWidth() / region[4], sy = (double) a.getHeight() / region[5];
             int left = (int) Math.floor(region[0] * sx) - 2, right = (int) Math.ceil((region[0] + region[2]) * sx) + 2;
             int top = (int) Math.floor((region[5] - region[1] - region[3]) * sy) - 2;
@@ -152,7 +164,7 @@ public final class DhRegionScenario implements Scenario {
                 for (int x = 0; x < a.getWidth(); x++) {
                     if (x >= left && x < right && y >= top && y < bottom) continue;
                     if (difference(a.getRGB(x, y), b.getRGB(x, y)) > 1) continue;
-                    if (difference(c.getRGB(x, y), r.getRGB(x, y)) > 4) changed++;
+                    if (difference(a.getRGB(x, y), r.getRGB(x, y)) > 4) changed++;
                 }
             }
             return changed;
