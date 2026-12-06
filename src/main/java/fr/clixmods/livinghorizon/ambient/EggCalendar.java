@@ -16,11 +16,13 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * When the easter eggs may come by chance, in days of the game this player has lived in a
- * world: each from a day of its own on, never two within a few days of each other; the daily
- * ones ({@link Daily}: 3, 4 and 5) on days of their own, alongside the others. A day is a dawn seen in the overworld,
+ * world: each from a day of its own on, then two to four days after it last came, whatever the
+ * others do; the daily ones ({@link Daily}: 3, 4 and 5) on days of their own. A day is a dawn seen in the overworld,
  * a night slept through included.
  *
  * <p>Kept per server, in {@code config/livinghorizon/calendar/<server>.json}. Calling an
@@ -39,9 +41,9 @@ public final class EggCalendar {
     private static final class State {
         /** Dawns seen. */
         int days;
-        /** No easter egg comes by chance before this day: the last one was not long ago. */
-        @SerializedName("next")
-        int quietUntil;
+        /** By number, the day before which each may not come by chance again: it came not long ago. */
+        @SerializedName("wait")
+        Map<String, Integer> waitUntil = new HashMap<>();
         /** Each daily one comes every day from this one on, until it is seen; -1 until drawn. */
         @SerializedName("next3")
         int from3 = -1;
@@ -126,22 +128,27 @@ public final class EggCalendar {
             return;
         }
         boolean now = level.isBrightOutside();
-        if (known && now && !bright) {
-            state.days++;
-            save();
-        }
+        if (known && now && !bright) dawn();
         bright = now;
         known = true;
     }
 
-    /** Whether easter egg {@code number} may come by chance today. */
-    boolean allows(int number) {
-        return state.days >= FIRST[number] && state.days >= state.quietUntil;
+    /** A day more lived in this world. */
+    void dawn() {
+        state.days++;
+        save();
     }
 
-    /** Easter egg {@code number} came by chance: none other for two to four days. */
+    /** Whether easter egg {@code number} may come by chance today. */
+    boolean allows(int number) {
+        Integer until = state.waitUntil == null ? null : state.waitUntil.get(String.valueOf(number));
+        return state.days >= FIRST[number] && (until == null || state.days >= until);
+    }
+
+    /** Easter egg {@code number} came by chance: not again for two to four days. The others keep their own days. */
     void shown(int number) {
-        state.quietUntil = state.days + 2 + random.nextInt(3);
+        if (state.waitUntil == null) state.waitUntil = new HashMap<>();
+        state.waitUntil.put(String.valueOf(number), state.days + 2 + random.nextInt(3));
         save();
     }
 

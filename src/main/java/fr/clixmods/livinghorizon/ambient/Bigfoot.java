@@ -97,7 +97,7 @@ public final class Bigfoot {
         active = true;
     }
 
-    /** On its way or under way: no other easter egg starts meanwhile. */
+    /** On its way or under way. */
     public boolean busy() {
         return searching || active;
     }
@@ -237,7 +237,7 @@ public final class Bigfoot {
         active = true;
     }
 
-    /** {@code quiet}: no other easter egg under way, so this one may start by chance. */
+    /** {@code quiet}: the calendar lets this one start by chance today. */
     public void tick(ClientLevel current, LocalPlayer self, boolean enabled, boolean quiet) {
         if (busy() && (!enabled || current != level)) clear();
         if (!enabled) return;
