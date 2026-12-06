@@ -3,7 +3,10 @@ package fr.clixmods.livinghorizon.compat;
 import fr.clixmods.livinghorizon.track.MobFlight;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+
+import java.util.UUID;
 
 /**
  * What the mod does for the creatures of another mod: one adapter per mod, made only when that
@@ -96,6 +99,11 @@ public interface CreatureCompat {
         return texture;
     }
 
+    /** A number that changes with the look its mod gives this entity, 0 for none: two looks never share a picture. */
+    default int lookHash(Entity entity) {
+        return 0;
+    }
+
     /** Which of its models its mod gives this entity, when it gives its kind several: 0 for the only one. */
     default int modelVariant(Entity entity) {
         return 0;
@@ -103,5 +111,23 @@ public interface CreatureCompat {
 
     /** Resource packs were reloaded: what was learnt of their models is out of date. */
     default void reloaded() {
+    }
+
+    // --- Players who logged off -------------------------------------------------------------
+
+    /**
+     * How the player of this id looks with this mod, as this client knows it now, kept with them
+     * as they log off (a spot's {@code mca}, the one such look a spot has room for); null for none.
+     */
+    default @Nullable String seenLook(UUID player) {
+        return null;
+    }
+
+    /** The puppet of a player who logged off is made, or dressed again: hands its mod the look kept with them. */
+    default void dressOffline(Level level, UUID player, @Nullable String look) {
+    }
+
+    /** The client leaves its server: what was handed to the mod for it is forgotten. */
+    default void leftServer() {
     }
 }
