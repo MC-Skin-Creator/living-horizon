@@ -10,8 +10,6 @@ import fr.clixmods.livinghorizon.ambient.Herd;
 import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.DrawnGround;
 import fr.clixmods.livinghorizon.compat.EcstaticLink;
-//? if <1.21.9
-/*import fr.clixmods.livinghorizon.compat.EtfLink;*/
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarViewLink;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
@@ -483,7 +481,7 @@ public final class GhostRenderer {
         Vec3 offset = renderer.getRenderOffset(state);
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
-        Runnable told = EtfLink.drawing(state);
+        Runnable told = CreatureCompats.drawing(state);
         Runnable back = null;
         PoseStack.Pose top = pose.last();
         try {
@@ -518,7 +516,7 @@ public final class GhostRenderer {
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
         state.apply();
-        Runnable told = EtfLink.drawing(state);
+        Runnable told = CreatureCompats.drawing(state);
         try {
             renderer.render(entity, Mth.lerp(tick, entity.yRotO, entity.getYRot()), tick, pose, buffers, light);
         } finally {

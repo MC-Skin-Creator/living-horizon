@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.track.MobFlight;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -74,5 +75,24 @@ public interface CreatureCompat {
      * taken back.
      */
     default void drawDeferred() {
+    }
+
+    /**
+     * A figure is about to be drawn through its renderer, outside the game's own draw of an entity,
+     * from this state (the entity before 1.21.2): told to its mod as that draw would tell it. Gives
+     * back what undoes it once drawn, or null. Before 1.21.9 only.
+     */
+    default @Nullable Runnable drawing(Object state) {
+        return null;
+    }
+
+    // --- Impostors: what tells two looks apart --------------------------------------------
+
+    /**
+     * The texture its mod dresses this entity in, in place of {@code texture}, the one its renderer
+     * names: {@code texture} itself when it has no other. The same whatever the frame.
+     */
+    default Identifier wornTexture(Entity entity, Identifier texture) {
+        return texture;
     }
 }

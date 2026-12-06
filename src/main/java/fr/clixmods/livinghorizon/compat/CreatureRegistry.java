@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +29,9 @@ final class CreatureRegistry {
         PICTURED_FROM_HEIGHTS(true, "picturedFromHeights", Entity.class),
         DRAWN(true, "drawn", Entity.class),
         STATE_LIGHT(false, "stateLight", Object.class, int.class),
-        DRAW_DEFERRED(false, "drawDeferred");
+        DRAW_DEFERRED(false, "drawDeferred"),
+        DRAWING(false, "drawing", Object.class),
+        WORN_TEXTURE(true, "wornTexture", Entity.class, Identifier.class);
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;

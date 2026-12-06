@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-import fr.clixmods.livinghorizon.compat.EtfLink;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.compat.EmfLink;
 import fr.clixmods.livinghorizon.compat.Mca;
@@ -485,12 +485,12 @@ public record ImpostorKey(String type, long appearance, int posture) {
      * the same in every game, so that the sheet is found again on disk.
      */
     private static long worn(Entity entity, String type, long look) {
-        if (!(entity instanceof LivingEntity) || !EtfLink.present()) return 0;
+        if (!(entity instanceof LivingEntity) || !CreatureCompats.dressesTextures(entity)) return 0;
         if (TEXTURES.size() > 4096) TEXTURES.clear();
         Identifier texture = TEXTURES.computeIfAbsent(new ImpostorKey(type, look), ignored -> Optional.ofNullable(texture(entity)))
                 .orElse(null);
         if (texture == null) return 0;
-        Identifier worn = EtfLink.worn(entity, texture);
+        Identifier worn = CreatureCompats.wornTexture(entity, texture);
         return worn.equals(texture) ? 0 : worn.toString().hashCode();
     }
 
