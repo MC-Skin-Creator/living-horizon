@@ -6,9 +6,11 @@ import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.MobFlight;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The creatures of other mods: every hook of {@link CreatureCompat}, asked of the adapters of the
@@ -32,7 +34,8 @@ public final class CreatureCompats {
             new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new),
             new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new),
             new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new),
-            new Entry("Entity Model Features", EmfLink::installed, EmfLink::new)
+            new Entry("Entity Model Features", EmfLink::installed, EmfLink::new),
+            new Entry("Minecraft Comes Alive", McaLook::present, Mca::new)
     );
 
     private static final Runnable NOTHING = () -> {
@@ -134,6 +137,18 @@ public final class CreatureCompats {
     }
 
     /**
+     * A number that changes with the look another mod gives this entity, 0 for none: a player
+     * Minecraft Comes Alive draws as a villager.
+     */
+    public static int lookHash(Entity entity) {
+        for (CreatureCompat compat : registry().of(Hook.LOOK_HASH, entity.getClass())) {
+            int hash = compat.lookHash(entity);
+            if (hash != 0) return hash;
+        }
+        return 0;
+    }
+
+    /**
      * Which of a pack's models this entity wears, through Entity Model Features: 0 without, or for a
      * kind given one model.
      */
@@ -148,6 +163,25 @@ public final class CreatureCompats {
     /** Resource packs were reloaded: their models are new. */
     public static void reloaded() {
         for (CreatureCompat compat : registry().all(Hook.RELOADED)) compat.reloaded();
+    }
+
+    /** How another mod draws the player of this id, as this client knows it now (MCA's look); null for none. */
+    public static @Nullable String seenLook(UUID player) {
+        for (CreatureCompat compat : registry().all(Hook.SEEN_LOOK)) {
+            String look = compat.seenLook(player);
+            if (look != null) return look;
+        }
+        return null;
+    }
+
+    /** The puppet of a player who logged off is made or dressed again, with the look kept with them. */
+    public static void dressOffline(Level level, UUID player, @Nullable String look) {
+        for (CreatureCompat compat : registry().all(Hook.DRESS_OFFLINE)) compat.dressOffline(level, player, look);
+    }
+
+    /** The client leaves its server. */
+    public static void leftServer() {
+        for (CreatureCompat compat : registry().all(Hook.LEFT_SERVER)) compat.leftServer();
     }
 
     /** Whether a mod's class is there, found without running anything of it. */

@@ -2,11 +2,13 @@ package fr.clixmods.livinghorizon.compat;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -32,8 +34,12 @@ final class CreatureRegistry {
         DRAW_DEFERRED(false, "drawDeferred"),
         DRAWING(false, "drawing", Object.class),
         WORN_TEXTURE(true, "wornTexture", Entity.class, Identifier.class),
+        LOOK_HASH(true, "lookHash", Entity.class),
         MODEL_VARIANT(true, "modelVariant", Entity.class),
-        RELOADED(false, "reloaded");
+        RELOADED(false, "reloaded"),
+        SEEN_LOOK(false, "seenLook", UUID.class),
+        DRESS_OFFLINE(false, "dressOffline", Level.class, UUID.class, String.class),
+        LEFT_SERVER(false, "leftServer");
 
         /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
         final boolean perEntity;

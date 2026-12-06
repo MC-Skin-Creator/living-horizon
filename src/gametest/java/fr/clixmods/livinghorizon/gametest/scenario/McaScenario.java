@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.Mca;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.McaLook;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -150,8 +150,8 @@ public final class McaScenario implements Scenario {
                 new PositionsMessage.Look(null, null, List.of(), mca), 0, false);
     }
 
-    /** What MCA was handed for the puppet of {@code name} ({@link Mca#lookHash}), 0 for nothing. */
+    /** What MCA was handed for the puppet of {@code name} ({@link CreatureCompats#lookHash}), 0 for nothing. */
     private static int lookHash(Minecraft minecraft, String name) {
-        return Mca.lookHash(puppet(minecraft, name));
+        return CreatureCompats.lookHash(puppet(minecraft, name));
     }
 }
