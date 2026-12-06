@@ -5,17 +5,13 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
 //?}
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
-import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-
 /**
- * Voxy's fog on the world's entities, without a shader pack (Lodistance's too: see
- * {@link #lodistance}). Voxy fogs its terrain the way the
+ * The far-terrain mods' fog on the world's entities, without a shader pack: each mod's
+ * {@link FarTerrainMod.Fog}, asked in the order of {@link FarTerrainMods}, those that take the
+ * game's fog away (Distant Horizons, Lodistance, Ecstatic) before the one that caps it (Voxy).
+ * Voxy fogs its terrain the way the
  * game fogs the world (the environmental fog: none at its start, full at its end, 1024 blocks in
  * a clear overworld), but stops it growing past a distance of its own: the render distance, at
  * least 320 blocks, times the square root of 3 (1.5 render distances before 0.2.6). The game's
@@ -39,7 +35,7 @@ public final class FarFog {
     /** Where our fog sits in the game's fog buffer, after its own: a multiple of any uniform offset alignment. */
     public static final int OFFSET = 256;
     /** A render distance fog starting past this is off: Voxy moves it to a billion blocks. */
-    private static final float NO_RENDER_DISTANCE_FOG = 1e8f;
+    static final float NO_RENDER_DISTANCE_FOG = 1e8f;
 
     private FarFog() {
     }
@@ -74,18 +70,17 @@ public final class FarFog {
         FarConfig config = FarConfig.get();
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (IrisLink.shaderPackOn()) return game("a shader pack fogs them");
-        DhFog.Smooth ecstatic = EcstaticLink.fog(start);
-        if (ecstatic != null) {
-            source = "Ecstatic's";
-            return ecstatic;
+        // A mod that takes the game's fog away is asked first, then one that caps it.
+        for (int pass = 0; pass < 2; pass++) {
+            for (FarTerrainMod mod : FarTerrainMods.all()) {
+                FarTerrainMod.Fog fog = mod.fog();
+                if (fog == null || fog.replaces() != (pass == 0)) continue;
+                DhFog.Smooth smooth = fog.smooth(start);
+                if (smooth != FarTerrainMod.Fog.PASS_SMOOTH) return smooth;
+            }
         }
-        // A fog that ends close (water, lava, blindness), or Distant Horizons not drawing.
-        if (start < NO_RENDER_DISTANCE_FOG) return game("its own fog is on");
-        if (!config.optDhFog) return game("DH Fog Fix off, no fog at all");
-        DhFog.Smooth fog = DhFog.nowSmooth();
-        source = fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                : "Distant Horizons' (" + DhFog.describe() + ")";
-        return fog;
+        // A fog that ends close (water, lava, blindness), or no mod's.
+        return game("its own fog is on");
     }
 
     private static DhFog.@Nullable Ramps choose(float environmentalStart, float environmentalEnd,
@@ -99,49 +94,23 @@ public final class FarFog {
         }
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (IrisLink.shaderPackOn()) return game("a shader pack fogs them");
-        // Distant Horizons takes the game's fog away altogether, both ramps; Voxy only the render distance's.
-        if (environmentalStart >= NO_RENDER_DISTANCE_FOG && renderDistanceStart >= NO_RENDER_DISTANCE_FOG) {
-            if (!config.optDhFog) return game("DH Fog Fix off, no fog at all");
-            DhFog.Ramps ramps = DhFog.now();
-            source = ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                    : "Distant Horizons' (" + DhFog.describe() + ")";
-            return ramps;
+        // A mod that takes the game's fog away is asked first (Distant Horizons both ramps,
+        // Lodistance the render distance's), then one that caps it (Voxy).
+        for (int pass = 0; pass < 2; pass++) {
+            for (FarTerrainMod mod : FarTerrainMods.all()) {
+                FarTerrainMod.Fog fog = mod.fog();
+                if (fog == null || fog.replaces() != (pass == 0)) continue;
+                DhFog.Ramps ramps = fog.ramps(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
+                if (ramps != FarTerrainMod.Fog.PASS) return ramps;
+            }
         }
-        DhFog.Ramps lodistance = lodistance(environmentalEnd, renderDistanceStart, renderDistanceEnd);
-        if (lodistance != null) return lodistance;
-        // A fog that ends close (water, lava, blindness) is left alone, as Voxy leaves it.
-        if (!config.optVoxyFog) return game("Voxy Fog Fix off");
-        if (renderDistanceStart < NO_RENDER_DISTANCE_FOG || environmentalEnd < 10
-                || environmentalEnd - environmentalStart <= 1) return game("its own fog is on");
-        float[] far = limited(environmentalStart, environmentalEnd, voxyLimit());
-        if (far == null) return game("neither Voxy's nor Distant Horizons' fog");
-        source = "Voxy's, stopping at " + Math.round(far[0]) + " blocks";
-        return new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
-    }
-
-    /**
-     * Lodistance's fog on the entities. It pushes the game's render distance fog out to where its
-     * own terrain's fog runs, but leaves the game's other ramp, the atmospheric fog (1024 blocks in
-     * a clear overworld), which its terrain does not have: a mob a thousand blocks away was a flat
-     * patch of fog colour on clear hills. The entities get its ramp alone. Within the game's own
-     * render distance they are then a little clearer than the game's terrain behind them, at most
-     * by what that fog reaches at the render distance: the far ones matter more. Where the
-     * atmospheric fog ends before the render distance (the Nether, thick weather, water), and with
-     * Lodistance not drawing or not extending the fog, the game's is left. Null then.
-     */
-    private static DhFog.@Nullable Ramps lodistance(float environmentalEnd, float renderDistanceStart,
-                                                   float renderDistanceEnd) {
-        if (!LodistanceLink.linked() || LodistanceLink.drawing() != null || !LodistanceLink.extendsFog()) return null;
-        float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
-        if (environmentalEnd <= view || !(renderDistanceEnd > renderDistanceStart)) return null;
-        source = "Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks";
-        return new DhFog.Ramps(NO_FOG, NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
+        return game("neither Voxy's nor Distant Horizons' fog");
     }
 
     /** A ramp that never starts: the shaders' fog is 0 short of its start. */
-    private static final float NO_FOG = 1e9f;
+    static final float NO_FOG = 1e9f;
 
-    private static <T> @Nullable T game(String why) {
+    static <T> @Nullable T game(String why) {
         source = "the game's: " + why;
         return null;
     }
@@ -150,6 +119,11 @@ public final class FarFog {
 
     /** Whose fog the figures got last, and why. */
     private static volatile String source = "not written yet";
+
+    /** Whose fog the figures get this frame: a mod's {@link FarTerrainMod.Fog} says. */
+    static void source(String whose) {
+        source = whose;
+    }
     /** The ramps the figures got last, in words. */
     private static volatile String written = "";
     /** Frames ours was bound, and frames it was not though written, and why the last one. */
@@ -183,67 +157,6 @@ public final class FarFog {
      */
     public static void limitForTests(float blocks) {
         limitForTests = blocks;
-    }
-
-    // --- Voxy's settings ----------------------------------------------------------------------
-
-    private static boolean linked, broken;
-    private static @Nullable Field config, environmentalFog, hasFog;
-    private static @Nullable Method renderingEnabled, fogMode;
-    /** A Voxy before 0.2.6, which stops its fog at 1.5 render distances. */
-    private static boolean early;
-
-    /** Blocks past which Voxy's fog stops growing, or NaN where Voxy draws no fog. */
-    private static float voxyLimit() {
-        if (!linked) link();
-        if (broken || config == null) return Float.NaN;
-        try {
-            Object settings = config.get(null);
-            if (settings == null) return Float.NaN;
-            if (renderingEnabled != null && !(boolean) renderingEnabled.invoke(settings)) return Float.NaN;
-            boolean fog = fogMode != null && hasFog != null
-                    ? hasFog.getBoolean(fogMode.invoke(settings))
-                    : environmentalFog != null && environmentalFog.getBoolean(settings);
-            if (!fog) return Float.NaN;
-            float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
-            return early ? view * 1.5f : Math.max(view, 320f) * (float) Math.sqrt(3);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            broken = true;
-            LivingHorizonClient.LOGGER.warn("Voxy's fog settings could not be read: distant mobs keep the game's fog", e);
-            return Float.NaN;
-        }
-    }
-
-    private static void link() {
-        linked = true;
-        if (!Platform.isModLoaded("voxy")) return;
-        try {
-            Class<?> type = Class.forName("me.cortex.voxy.client.config.VoxyConfig");
-            config = type.getField("CONFIG");
-            try {
-                renderingEnabled = type.getMethod("isRenderingEnabled");
-            } catch (NoSuchMethodException e) {
-                renderingEnabled = null;
-            }
-            try {
-                // From 0.2.19: fog, fade, both or neither.
-                fogMode = type.getMethod("getFogMode");
-                hasFog = Class.forName("me.cortex.voxy.client.core.NormalRenderPipeline$FogMode").getField("hasFog");
-            } catch (NoSuchMethodException | ClassNotFoundException | NoSuchFieldException e) {
-                fogMode = null;
-                hasFog = null;
-                environmentalFog = type.getField("useEnvironmentalFog");
-            }
-            try {
-                type.getField("renderVanillaFog");
-                early = true;
-            } catch (NoSuchFieldException e) {
-                early = false;
-            }
-        } catch (ReflectiveOperationException | LinkageError e) {
-            broken = true;
-            LivingHorizonClient.LOGGER.warn("Voxy found, but not its fog settings: distant mobs keep the game's fog", e);
-        }
     }
 
     // --- While the entities are drawn ---------------------------------------------------------

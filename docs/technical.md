@@ -1503,6 +1503,27 @@ that finds the one before it missing (a hook lost to a rename, another mod chang
 says so once in the log and in `/livinghorizon lod` ("steps out of order"); the `depthview`
 game test fails on it.
 
+`FarDepth` holds only that sequence: the brackets, the part of the picture worked on
+(`region`), the copies of the depth, the GL state saved and the timings. What is done with each
+far-terrain mod lives in its adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerrain`,
+`LodistanceTerrain`, `FarViewTerrain`, `EcstaticTerrain`), held in order in `FarTerrainMods`:
+
+- `usable()`, worked out once a frame in `noteView` (a few cached answers, no reflection,
+  nothing allocated): the first usable adapter of the list is the one merged, its fog and
+  world read first. None usable: `whyNot()` of the first that says why, for `/livinghorizon lod`;
+- `merge(late)` writes its depth in, through `FarDepth`'s steps (`useTarget`, `begin`,
+  `written`, `skip`), and `glSave()` says what GL state it touches, which the bracket around
+  the merge and the occlusion test saves;
+- `fades()`, `gpuPath()`, `picture()` (a pack's render scale), `wantsFigures()` and
+  `writeFigures()` (our figures into its own depth), `depthChanged()` (the window resized);
+- `fog()`, asked by `FarFog` in the list's order, the mods that take the game's fog away
+  before the one that caps it; `status()`, its line in `/livinghorizon lod` (`Links.report`);
+  `source()`, its world for `LodWorld`.
+
+The adapters reach their mods through the `*Link` classes, by reflection, as before. Supporting
+a new far-terrain mod is one adapter and one line in `FarTerrainMods`; `FarTerrainModsTest`
+checks the choice and the reasons with fake adapters.
+
 The shaders' depth arithmetic is written once, `shaders/include/far_depth.glsl`: the OpenGL
 programs splice it in (`GlPrograms`), 26.3's take it with `#include`, and `DepthMath` mirrors it
 in Java for `DepthMathTest`. The `depthview` game test compiles every program, those only Voxy,
@@ -1565,7 +1586,7 @@ It draws its terrain one of two ways:
   projection gives that distance, so that the game's terrain always wins over it. A distant mob
   behind one of its hills is hidden only past twice the hill's distance, and shows through it
   otherwise. (Its formula leaves out the projection's far plane: past half of it, its terrain
-  comes in front of the game's depth for the same distance instead.) `FarDepth.mergeLodistance`
+  comes in front of the game's depth for the same distance instead.) `LodistanceTerrain.merge`
   moves those pixels to their real depth around the entities, either way, past the far plane to
   the far plane, and `restore` puts Lodistance's back. A pixel is taken for its terrain only where,
   read as the game's own, it would lie farther across than any of the game's chunks
@@ -1580,7 +1601,7 @@ The occlusion queries read the merged depth, so *Skip Hidden Mobs* works behind 
 Its fog: it pushes the game's render distance fog out to where its own terrain's fog runs
 (from `fogStart` times its distance to its distance), but its terrain has none of the game's
 atmospheric fog (1024 blocks in a clear overworld), which still reached the entities: a mob a
-thousand blocks away was a flat patch of fog colour on clear hills. `FarFog.lodistance` gives
+thousand blocks away was a flat patch of fog colour on clear hills. `LodistanceTerrain`'s fog gives
 the entities its ramp alone, so within the game's render distance they are a little clearer
 than the game's terrain behind them; where the atmospheric fog ends before the render distance
 (the Nether, thick weather) the game's stays.
@@ -1589,7 +1610,7 @@ than the game's terrain behind them; where the atmospheric fog ends before the r
 per column, the block at the top of each, water over them; no biomes) without its locks, and
 `LodWorld.drawnDistance` its distance setting. Not done yet: Vulkan (the GPU device path, where
 the merge could not be taken back and would change how its terrain looks against clouds and
-particles) and shader packs, where it is left alone (`mergeLodistance` says why).
+particles) and shader packs, where it is left alone (`LodistanceTerrain.merge` says why).
 
 ### Far View
 
@@ -1665,7 +1686,7 @@ Lodistance's included, the restore, the fade's mask) is held to it with the scis
 - it holds every far figure (`FarDepth.figure`), the nearer ones and the birds that terrain
   could hide (`FarDepth.around`; not those in open sky, `ambient/OpenSky`), and each box the occlusion queries test, eight pixels wider;
 - outside it the game's depth is never written, so nothing has to be put back there, and the
-  copies hold an older frame that nothing reads (`intoVoxy`'s rectangles are held to it too);
+  copies hold an older frame that nothing reads (`VoxyTerrain.writeFigures`' rectangles are held to it too);
 - it is the whole texture when the figures are not all known before the entities are drawn
   (before 1.21.9 the birds and impostors are drawn after `FarDepth.before`;
   `FarDepth.figuresKnown` says when they are), when something far is drawn with no place
@@ -1683,7 +1704,7 @@ where the game's depth ends. Photon's screen-space shadows, used past its shadow
 from the point Voxy's depth gives. At a distant mob, that point is the terrain behind it,
 whose shadow then fell across the mob.
 
-So right after the entities are drawn, `FarDepth.intoVoxy` writes our figures into both of
+So right after the entities are drawn, `VoxyTerrain.writeFigures` writes our figures into both of
 Voxy's depth textures, and nothing else:
 
 - only inside the screen rectangles of the figures drawn past the render distance
@@ -1705,13 +1726,14 @@ up. The depth steps and the occlusion test keep those few:
   copies `FarDepth` makes are noted as they are made (`GlCache.made`, `deleted`), never asked
   about.
 - **`FarDepth.GlState`** reads only what a step changes: the texture units it binds, and only
-  for the steps that move them the scissor box (`intoVoxy`, Voxy's blit), the read framebuffer
+  for the steps that move them the scissor box (`writeFigures`, Voxy's blit), the read framebuffer
   (Voxy's blit) and blending and the colour mask of every draw buffer (Voxy's blit, the
   restore into Voxy's framebuffer, the depth view). Our own framebuffers have no colour: the
-  steps drawing there (the occlusion test, Distant Horizons' merge, the fade mask, `intoVoxy`)
+  steps drawing there (the occlusion test, Distant Horizons' merge, the fade mask, `writeFigures`)
   leave blending and the colour masks alone. Where a bracket runs two steps (the merge and the
-  occlusion test, the restore and `intoVoxy`), one save covers both. One object, reused.
-- **Voxy's framebuffer** (`noteTarget`) is asked for only under a pack that keeps Voxy's depth
+  occlusion test, the restore and `writeFigures`), one save covers both, as much as the merged
+  mod's `glSave()` says. One object, reused.
+- **Voxy's framebuffer** (`VoxyTerrain.noteTarget`) is asked for only under a pack that keeps Voxy's depth
   apart, the one case the merge reads it.
 
 ### OpenGL 4.1 and older
