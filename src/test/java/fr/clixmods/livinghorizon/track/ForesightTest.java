@@ -94,4 +94,36 @@ class ForesightTest {
         assertNull(Foresight.read(new ByteArrayInputStream(bytes), WORLD + 1, OVERWORLD));
         assertNull(Foresight.read(new ByteArrayInputStream(bytes), WORLD, "minecraft:the_nether"));
     }
+
+    @Test
+    void goesRoundAgainOnlyOnceAChunkIsLetGo() {
+        Foresight foresight = new Foresight();
+        long[] all = foresight.around(8, 8, 1, 0, 6, 10_000);
+        assertEquals(113, all.length);
+        for (long chunk : all) foresight.worked().mark(chunk);
+        assertEquals(0, foresight.around(8, 8, 1, 0, 6, 10_000).length);
+        // Nothing changed: the same answer without going round.
+        assertEquals(0, foresight.around(8, 8, 0, 1, 6, 10_000).length);
+        long dropped = SeedDraws.chunk(3, -4);
+        foresight.worked().unmark(dropped);
+        assertArrayEquals(new long[] {dropped}, foresight.around(8, 8, 1, 0, 6, 10_000));
+        foresight.worked().mark(dropped);
+        // A chunk farther on: the chunks newly within reach.
+        assertEquals(13, foresight.around(8 + 16, 8, 1, 0, 6, 10_000).length);
+        // Wider: the ring beyond.
+        assertTrue(foresight.around(8, 8, 1, 0, 7, 10_000).length > 0);
+    }
+
+    @Test
+    void theCursorReadsWhatTheMarksSay() {
+        Foresight.Worked worked = new Foresight.Worked();
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < 500; i++) worked.mark(SeedDraws.chunk(random.nextInt(200) - 100, random.nextInt(200) - 100));
+        Foresight.Worked.Cursor cursor = worked.cursor();
+        for (int x = -110; x < 110; x++) {
+            for (int z = -110; z < 110; z++) {
+                assertEquals(worked.contains(SeedDraws.chunk(x, z)), cursor.contains(x, z), x + ", " + z);
+            }
+        }
+    }
 }
