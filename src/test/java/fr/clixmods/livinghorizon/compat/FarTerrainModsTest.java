@@ -1,6 +1,5 @@
 package fr.clixmods.livinghorizon.compat;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 /** Which far-terrain mod's depth is merged, and why none is, with fake adapters. */
 class FarTerrainModsTest {
     /** A mod that merges or not, usable or not, with a reason to give or none. */
-    private record Fake(String name, boolean merges, boolean usable, @Nullable String whyNot) implements FarTerrainMod {
+    private record Fake(String name, boolean merges, boolean usable, String whyNot) implements FarTerrainMod {
         @Override
         public String status() {
             return usable ? "linked" : "not installed";
