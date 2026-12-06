@@ -86,6 +86,12 @@ public final class SimplificationModesScenario implements Scenario {
                 Scene.screenshot(context, this, each.name);
                 if (each.mobs != Simplification.OFF) Scene.screenshotAtlas(context, this);
             }
+            // The mod's screen, the cursor over Simplified Mobs: its modes explained in its tooltip.
+            context.setScreen(() -> new fr.clixmods.livinghorizon.ui.FarConfigScreen(null));
+            context.getInput().setCursorPos(180, 171);
+            context.waitTicks(5);
+            Scene.screenshot(context, this, "tooltip");
+            context.setScreen(() -> null);
             command(context, "livinghorizon debug offline test clear");
             context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(1.0));
         }
