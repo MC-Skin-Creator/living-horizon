@@ -12,12 +12,17 @@ import java.io.File;
  */
 public final class Settings {
     public static final String MOBS = "mobs";
+    public static final String PLAYERS = "players";
     /** The most distant mobs a player may ask for: past it the game slows down, never a limit removed. */
     public static final int MAX_MOBS = 4096;
 
     public static boolean distantMobs = true;
     public static int maxDistantMobs = 512;
     public static int mobMaxDistance = 512;
+
+    public static boolean enabled = true;
+    public static boolean offlinePlayers = true;
+    public static int playerMaxDistance = 2048;
 
     private static Configuration config;
 
@@ -39,7 +44,12 @@ public final class Settings {
         maxDistantMobs = clamp(slider(config.get(MOBS, "maxDistantMobs", 512, null, 0, MAX_MOBS)).getInt(),
                 0, MAX_MOBS);
         mobMaxDistance = clamp(slider(config.get(MOBS, "mobMaxDistance", 512, null, 64, 4096)).getInt(), 64, 4096);
+        enabled = property(config.get(PLAYERS, "enabled", true)).getBoolean();
+        offlinePlayers = property(config.get(PLAYERS, "offlinePlayers", true)).getBoolean();
+        playerMaxDistance = clamp(slider(config.get(PLAYERS, "playerMaxDistance", 2048, null, 64, 4096)).getInt(),
+                64, 4096);
         config.setCategoryLanguageKey(MOBS, "livinghorizon.options.mobs.creatures");
+        config.setCategoryLanguageKey(PLAYERS, "livinghorizon.options.players");
         if (config.hasChanged()) config.save();
     }
 
