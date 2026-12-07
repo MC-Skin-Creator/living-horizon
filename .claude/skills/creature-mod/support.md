@@ -14,6 +14,7 @@ loader or version the client game tests do not run, or a mod set that does not s
 | GeckoLib | `GeckoLib`: draw | GeckoLib 5, 1.21.5 to 1.21.8; the rest is generic (`ReusedStates`, `MobMotion.apply`) | The light its state needs, given around each figure (`drawing`) | `geckolib --with geckolib,untitled-duck-mod` | ✅ | yes |
 | Ice and Fire | `IceAndFire`: look | Forge 1.20.1 | Its flyers pictured from several heights (`picturedFromHeights`); its size refreshed in copies (generic) | none: the client game tests do not run on Forge | 🟡 | no |
 | Lycanites Mobs | `LycaniteMobs`: draw | Forge 1.20.1 | Its queued models drawn into pictures and inside the far depth (`drawDeferred`) | none: Forge | 🟡 | no |
+| FAUNA Engine (Book of Dragons) | `FaunaEngine`: draw | Forge 1.20.1, NeoForge 1.21.1 | Told to draw each figure of the mod at once, not queued for after the far depth (`drawing`) | none: Forge and NeoForge; checked by hand on a NeoForge 1.21.1 server and client | ✅ NeoForge 1.21.1, 🟡 Forge 1.20.1 | no |
 | Entity Culling | `EntityCulling`: draw | every version | Told which entities the mod draws: no head shaking (`drawn`) | `headturn --with entityculling` | ✅ | no |
 | Valkyrien Skies | `ValkyrienSkies`: draw | where it ships | What its ships carry is left to the game (`leftToGame`) | none | 🟡 | no |
 | Entity Texture Features | `EtfLink`: texture, draw | every version; its draw hook before 1.21.9 | The texture each mob wears in its picture's key (`wornTexture`); told which figure is drawn (`drawing`) | `entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations` | ✅ | no |
@@ -27,6 +28,5 @@ loader or version the client game tests do not run, or a mod set that does not s
 |---|---|---|
 | #432 | Cobblemon | An adapter in the copy role, with two new hooks there: `saved(Entity, CompoundTag)` and `loaded(Entity, CompoundTag)`, called by `EntityNbt` through `CreatureCompats` |
 | #436 | Alex's Mobs and other flyers left in the air | An adapter in the copy role: `prepareCopy` for a type no other adapter flies, and a new `copyFlight(Entity)` read by `MobMemory.flight` |
-| #443 | FAUNA Engine (Book of Dragons) | An adapter in the draw role, with a new bracket around the far figures (`drawingFar()`, an undo like `drawing`), called by `LevelRendererMixin` |
 | #431 | Quark | No adapter: generic learning in `ImpostorKey`, behind `CreatureCompats.dressesTextures` |
 | #435 | chained mobs | No adapter: generic in `track/Segments` |

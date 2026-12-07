@@ -34,6 +34,7 @@ public final class CreatureCompats {
             new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new),
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
             new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new),
+            new Entry("FAUNA Engine", () -> Platform.isModLoaded("faunaengine"), FaunaEngine::new),
             new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new),
             new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new),
             new Entry("Entity Model Features", EmfLink::installed, EmfLink::new),
@@ -90,7 +91,8 @@ public final class CreatureCompats {
 
     /**
      * A figure is about to be drawn through its renderer, outside the game's own draw of an entity,
-     * in this light (before 1.21.9): Entity Texture Features is told which, GeckoLib 5 given the light.
+     * in this light (before 1.21.9): Entity Texture Features is told which, GeckoLib 5 given the light,
+     * FAUNA Engine told to draw it at once.
      * Run what it gives back once drawn.
      */
     public static Runnable drawing(Object state, int light) {
