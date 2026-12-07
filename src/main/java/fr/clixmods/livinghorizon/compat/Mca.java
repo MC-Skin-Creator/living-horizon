@@ -30,7 +30,7 @@ import java.util.WeakHashMap;
  * ({@link #seenLook}). Reached by reflection, so that the mod loads without MCA; any failure turns
  * this off.
  */
-final class Mca implements CreatureCompat {
+final class Mca implements LookCompat, OfflineLookCompat {
     /** The villager MCA makes for a player's look, with the same saved data. */
     private static final String VILLAGER = "mca:male_villager";
 

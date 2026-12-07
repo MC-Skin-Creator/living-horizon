@@ -19,7 +19,7 @@ import java.lang.invoke.MethodType;
  * Reached by reflection, so that the mod loads without it; any failure turns it off, said once
  * in the log.
  */
-final class EtfLink implements CreatureCompat {
+final class EtfLink implements TextureCompat, DrawCompat {
     private static final String ROOT = "traben.entity_texture_features.";
     /** ETF's own copy of a texture, its emissive pixels taken out, is in a namespace of this prefix. */
     private static final String PATCHED = "etf_patched_";
@@ -73,7 +73,7 @@ final class EtfLink implements CreatureCompat {
      * renderer, without that draw. Gives back what undoes it.
      ^/
     @Override
-    public Runnable drawing(Object figure) {
+    public Runnable drawing(Object figure, int light) {
         if (!looked) find();
         EntityRenderState state = (EntityRenderState) figure;
         MethodHandle of = stateOf, on = mount, off = unMount;

@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.compat.CreatureRegistry.Entry;
-import fr.clixmods.livinghorizon.compat.CreatureRegistry.Hook;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.MobFlight;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
@@ -14,12 +13,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The creatures of other mods: every hook of {@link CreatureCompat}, asked of the adapters of the
- * mods installed. The rest of the mod calls these, never a mod by name.
+ * The creatures of other mods: every hook of the {@link CreatureCompat} roles, asked of the
+ * adapters of the mods installed, and how their answers combine. The rest of the mod calls these,
+ * never a mod by name.
  *
- * <p>Supporting another mod's creatures is one adapter class in {@code compat/} and one line in
- * {@link #KNOWN}; a hook it needs that none has yet is one default method in {@link CreatureCompat},
- * one {@link Hook} and one method here.
+ * <p>Supporting another mod's creatures is one adapter class in {@code compat/}, taking the roles it
+ * needs, and one line in {@link #KNOWN} (the {@code creature-mod} skill). A hook none has yet is one
+ * default method in its role and one method here; a new role, one interface and one line in
+ * {@link CreatureRegistry#ROLES}.
  *
  * <p>Client only: nothing a dedicated server loads reaches this class.
  */
@@ -57,7 +58,7 @@ public final class CreatureCompats {
 
     /** How a remembered mob of another mod flies far away, by its type id: null for one that walks. Any thread. */
     public static @Nullable MobFlight flight(String type) {
-        for (CreatureCompat compat : registry().all(Hook.FLIGHT)) {
+        for (CopyCompat compat : registry().all(CreatureRegistry.COPY)) {
             MobFlight flight = compat.flight(type);
             if (flight != null) return flight;
         }
@@ -66,76 +67,69 @@ public final class CreatureCompats {
 
     /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
     public static void prepareCopy(String type, Entity copy) {
-        for (CreatureCompat compat : registry().of(Hook.PREPARE_COPY, copy.getClass())) compat.prepareCopy(type, copy);
+        for (CopyCompat compat : registry().of(CreatureRegistry.COPY, copy.getClass())) compat.prepareCopy(type, copy);
     }
 
     /** One tick of a copy's animation, for a mod that picks it in the tick a copy never runs: Useless Reptile's dragons. */
     public static void animate(Entity copy, boolean moving) {
-        for (CreatureCompat compat : registry().of(Hook.ANIMATE, copy.getClass())) compat.animate(copy, moving);
+        for (CopyCompat compat : registry().of(CreatureRegistry.COPY, copy.getClass())) compat.animate(copy, moving);
     }
 
     /** Whether another mod draws this entity itself, never the mod far away: Valkyrien Skies' ships carry it. */
     public static boolean leftToGame(Entity entity) {
-        for (CreatureCompat compat : registry().of(Hook.LEFT_TO_GAME, entity.getClass())) {
+        for (DrawCompat compat : registry().of(CreatureRegistry.DRAW, entity.getClass())) {
             if (compat.leftToGame(entity)) return true;
         }
         return false;
     }
 
-    /** Whether another mod says its impostor is pictured from several heights: Ice and Fire's dragons. */
-    public static boolean picturedFromHeights(Entity entity) {
-        for (CreatureCompat compat : registry().of(Hook.PICTURED_FROM_HEIGHTS, entity.getClass())) {
-            if (compat.picturedFromHeights(entity)) return true;
-        }
-        return false;
-    }
-
-    /** The entity is drawn this frame by the mod, in the game's place: Entity Culling ticks it in full. */
+    /** The mod draws this live entity this frame, in the game's place: Entity Culling ticks it in full. */
     public static void drawn(Entity entity) {
-        for (CreatureCompat compat : registry().of(Hook.DRAWN, entity.getClass())) compat.drawn(entity);
+        for (DrawCompat compat : registry().of(CreatureRegistry.DRAW, entity.getClass())) compat.drawn(entity);
     }
 
-    /** A figure's state is drawn through its renderer in this light: GeckoLib 5 reads it from the state. */
-    public static void stateLight(Object state, int light) {
-        for (CreatureCompat compat : registry().all(Hook.STATE_LIGHT)) compat.stateLight(state, light);
+    /**
+     * A figure is about to be drawn through its renderer, outside the game's own draw of an entity,
+     * in this light (before 1.21.9): Entity Texture Features is told which, GeckoLib 5 given the light.
+     * Run what it gives back once drawn.
+     */
+    public static Runnable drawing(Object state, int light) {
+        DrawCompat[] told = registry().all(CreatureRegistry.DRAW);
+        Runnable undo = null;
+        Runnable[] more = null;
+        for (int i = 0; i < told.length; i++) {
+            Runnable back = told[i].drawing(state, light);
+            if (back == null) continue;
+            if (undo == null) {
+                undo = back;
+            } else {
+                // Two mods to put back: only then is anything made per figure.
+                if (more == null) more = new Runnable[told.length];
+                more[i] = back;
+            }
+        }
+        if (more == null) return undo == null ? NOTHING : undo;
+        Runnable first = undo;
+        Runnable[] rest = more;
+        return () -> {
+            for (int i = rest.length - 1; i >= 0; i--) {
+                if (rest[i] != null) rest[i].run();
+            }
+            first.run();
+        };
     }
 
     /** Draws now what other mods queued for later: Lycanites Mobs' models, into a picture or inside the far depth. */
     public static void drawDeferred() {
-        for (CreatureCompat compat : registry().all(Hook.DRAW_DEFERRED)) compat.drawDeferred();
+        for (DrawCompat compat : registry().all(CreatureRegistry.DRAW)) compat.drawDeferred();
     }
 
-    /**
-     * A figure is about to be drawn through its renderer, outside the game's own draw of an entity:
-     * Entity Texture Features is told which, before 1.21.9. Run what it gives back once drawn.
-     */
-    public static Runnable drawing(Object state) {
-        CreatureCompat[] told = registry().all(Hook.DRAWING);
-        if (told.length == 0) return NOTHING;
-        if (told.length == 1) {
-            Runnable undo = told[0].drawing(state);
-            return undo == null ? NOTHING : undo;
+    /** Whether another mod says the picture of this entity is taken from several heights: Ice and Fire's dragons. */
+    public static boolean picturedFromHeights(Entity entity) {
+        for (LookCompat compat : registry().of(CreatureRegistry.LOOK, entity.getClass())) {
+            if (compat.picturedFromHeights(entity)) return true;
         }
-        Runnable[] undo = new Runnable[told.length];
-        for (int i = 0; i < told.length; i++) undo[i] = told[i].drawing(state);
-        return () -> {
-            for (int i = undo.length - 1; i >= 0; i--) {
-                if (undo[i] != null) undo[i].run();
-            }
-        };
-    }
-
-    /** Whether a mod may dress entities of this one's class in another texture than its renderer names: ETF. */
-    public static boolean dressesTextures(Entity entity) {
-        return registry().of(Hook.WORN_TEXTURE, entity.getClass()).length > 0;
-    }
-
-    /** The texture other mods dress this entity in, in place of the one its renderer names: {@code texture} without. */
-    public static Identifier wornTexture(Entity entity, Identifier texture) {
-        for (CreatureCompat compat : registry().of(Hook.WORN_TEXTURE, entity.getClass())) {
-            texture = compat.wornTexture(entity, texture);
-        }
-        return texture;
+        return false;
     }
 
     /**
@@ -143,7 +137,7 @@ public final class CreatureCompats {
      * Minecraft Comes Alive draws as a villager.
      */
     public static int lookHash(Entity entity) {
-        for (CreatureCompat compat : registry().of(Hook.LOOK_HASH, entity.getClass())) {
+        for (LookCompat compat : registry().of(CreatureRegistry.LOOK, entity.getClass())) {
             int hash = compat.lookHash(entity);
             if (hash != 0) return hash;
         }
@@ -155,7 +149,7 @@ public final class CreatureCompats {
      * kind given one model.
      */
     public static int modelVariant(Entity entity) {
-        for (CreatureCompat compat : registry().of(Hook.MODEL_VARIANT, entity.getClass())) {
+        for (LookCompat compat : registry().of(CreatureRegistry.LOOK, entity.getClass())) {
             int variant = compat.modelVariant(entity);
             if (variant != 0) return variant;
         }
@@ -164,12 +158,25 @@ public final class CreatureCompats {
 
     /** Resource packs were reloaded: their models are new. */
     public static void reloaded() {
-        for (CreatureCompat compat : registry().all(Hook.RELOADED)) compat.reloaded();
+        for (LookCompat compat : registry().all(CreatureRegistry.LOOK)) compat.reloaded();
+    }
+
+    /** Whether a mod may dress entities of this one's class in another texture than its renderer names: ETF. */
+    public static boolean dressesTextures(Entity entity) {
+        return registry().of(CreatureRegistry.TEXTURE, entity.getClass()).length > 0;
+    }
+
+    /** The texture other mods dress this entity in, in place of the one its renderer names: {@code texture} without. */
+    public static Identifier wornTexture(Entity entity, Identifier texture) {
+        for (TextureCompat compat : registry().of(CreatureRegistry.TEXTURE, entity.getClass())) {
+            texture = compat.wornTexture(entity, texture);
+        }
+        return texture;
     }
 
     /** How another mod draws the player of this id, as this client knows it now (MCA's look); null for none. */
     public static @Nullable String seenLook(UUID player) {
-        for (CreatureCompat compat : registry().all(Hook.SEEN_LOOK)) {
+        for (OfflineLookCompat compat : registry().all(CreatureRegistry.OFFLINE_LOOK)) {
             String look = compat.seenLook(player);
             if (look != null) return look;
         }
@@ -178,22 +185,22 @@ public final class CreatureCompats {
 
     /** The puppet of a player who logged off is made or dressed again, with the look kept with them. */
     public static void dressOffline(Level level, UUID player, @Nullable String look) {
-        for (CreatureCompat compat : registry().all(Hook.DRESS_OFFLINE)) compat.dressOffline(level, player, look);
+        for (OfflineLookCompat compat : registry().all(CreatureRegistry.OFFLINE_LOOK)) compat.dressOffline(level, player, look);
     }
 
     /** The client leaves its server. */
     public static void leftServer() {
-        for (CreatureCompat compat : registry().all(Hook.LEFT_SERVER)) compat.leftServer();
+        for (OfflineLookCompat compat : registry().all(CreatureRegistry.OFFLINE_LOOK)) compat.leftServer();
     }
 
     /** At the head of the tick of a player who logged off: Epic Fight's hooks, as the level would call them. */
     public static void beforePuppetTick(RestingPuppet puppet) {
-        for (CreatureCompat compat : registry().of(Hook.BEFORE_PUPPET_TICK, puppet.getClass())) compat.beforePuppetTick(puppet);
+        for (PuppetTickCompat compat : registry().of(CreatureRegistry.PUPPET_TICK, puppet.getClass())) compat.beforePuppetTick(puppet);
     }
 
     /** At every end of that tick. */
     public static void afterPuppetTick(RestingPuppet puppet) {
-        for (CreatureCompat compat : registry().of(Hook.AFTER_PUPPET_TICK, puppet.getClass())) compat.afterPuppetTick(puppet);
+        for (PuppetTickCompat compat : registry().of(CreatureRegistry.PUPPET_TICK, puppet.getClass())) compat.afterPuppetTick(puppet);
     }
 
     /** Whether a mod's class is there, found without running anything of it. */

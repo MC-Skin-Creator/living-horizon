@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * sheep without as it walked. Reached by reflection, through the public parts of EMF and ETF, so
  * that the mod loads without them; any failure turns it off, said once in the log.
  */
-final class EmfLink implements CreatureCompat {
+final class EmfLink implements LookCompat {
     private static final String ROOT = "traben.entity_model_features.";
 
     private @Nullable MethodHandle rootOf, tester, suffix;

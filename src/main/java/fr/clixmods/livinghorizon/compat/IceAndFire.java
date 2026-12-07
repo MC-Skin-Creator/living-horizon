@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * they are pictured from several heights, as a phantom or an aircraft is. Reached by name, so
  * that the mod loads without Ice and Fire.
  */
-final class IceAndFire implements CreatureCompat {
+final class IceAndFire implements LookCompat {
     private static final String FLYING_MOUNT = "com.github.alexthe666.iceandfire.entity.util.IFlyingMount";
 
     private @Nullable Class<?> flyingMount;

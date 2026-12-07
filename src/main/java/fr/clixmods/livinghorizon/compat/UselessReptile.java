@@ -20,7 +20,7 @@ import java.util.Collection;
  * </ul>
  * Reached by reflection, so that the mod loads without it; any failure turns this off.
  */
-final class UselessReptile implements CreatureCompat {
+final class UselessReptile implements CopyCompat {
     private @Nullable Class<?> dragon;
     private @Nullable Method controller, setMoving, play, playing;
     private @Nullable Object main, blink;

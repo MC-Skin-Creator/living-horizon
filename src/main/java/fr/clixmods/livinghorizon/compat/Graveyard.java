@@ -17,7 +17,7 @@ import java.util.Set;
  * in the sky. The copy is put in its flying state, wings flapping. Reached by reflection, so that
  * the mod loads without it; any failure turns this off.
  */
-final class Graveyard implements CreatureCompat {
+final class Graveyard implements CopyCompat {
     /** Its birds, by type id. */
     private static final Set<String> BIRDS = Set.of("graveyard:crow", "graveyard:raven", "graveyard:magpie");
 

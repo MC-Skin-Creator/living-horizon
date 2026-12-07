@@ -18,7 +18,7 @@ import java.lang.invoke.MethodType;
  * away either, so those entities are left to the game. Reached by reflection; any failure turns
  * this off.
  */
-final class ValkyrienSkies implements CreatureCompat {
+final class ValkyrienSkies implements DrawCompat {
     private volatile @Nullable MethodHandle inShipyard;
     private volatile boolean looked;
 

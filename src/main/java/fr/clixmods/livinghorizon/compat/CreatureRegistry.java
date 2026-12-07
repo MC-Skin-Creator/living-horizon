@@ -1,111 +1,69 @@
 package fr.clixmods.livinghorizon.compat;
 
-import fr.clixmods.livinghorizon.track.RestingPuppet;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
- * The {@link CreatureCompat} adapters of the mods installed, and which of them answers each hook:
- * for the hooks that take an entity, by the entity's class, worked out once per class and kept
- * in a {@link ClassValue} (no map lookup per figure); for the others, one array per hook.
+ * The {@link CreatureCompat} adapters of the mods installed, by role: for each role, every adapter
+ * that takes it, and for each class of entity, those that {@link CreatureCompat#covers cover} it,
+ * worked out once per class and kept in a {@link ClassValue} (no map lookup per figure).
  * {@link CreatureCompats} holds the one the game uses; tests make their own.
  */
 final class CreatureRegistry {
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
-    static final CreatureCompat[] NONE = {};
 
-    /** Every hook of {@link CreatureCompat}: its method, and whether it takes an entity. */
-    enum Hook {
-        FLIGHT(false, "flight", String.class),
-        PREPARE_COPY(true, "prepareCopy", String.class, Entity.class),
-        ANIMATE(true, "animate", Entity.class, boolean.class),
-        LEFT_TO_GAME(true, "leftToGame", Entity.class),
-        PICTURED_FROM_HEIGHTS(true, "picturedFromHeights", Entity.class),
-        DRAWN(true, "drawn", Entity.class),
-        STATE_LIGHT(false, "stateLight", Object.class, int.class),
-        DRAW_DEFERRED(false, "drawDeferred"),
-        DRAWING(false, "drawing", Object.class),
-        WORN_TEXTURE(true, "wornTexture", Entity.class, Identifier.class),
-        LOOK_HASH(true, "lookHash", Entity.class),
-        MODEL_VARIANT(true, "modelVariant", Entity.class),
-        RELOADED(false, "reloaded"),
-        SEEN_LOOK(false, "seenLook", UUID.class),
-        DRESS_OFFLINE(false, "dressOffline", Level.class, UUID.class, String.class),
-        LEFT_SERVER(false, "leftServer"),
-        BEFORE_PUPPET_TICK(true, "beforePuppetTick", RestingPuppet.class),
-        AFTER_PUPPET_TICK(true, "afterPuppetTick", RestingPuppet.class);
+    /** One role an adapter may take: an interface of hooks about one thing. */
+    static final class Role<T extends CreatureCompat> {
+        final Class<T> type;
+        final int index;
+        final T[] none;
 
-        /** Resolved by the entity's class ({@link CreatureCompat#covers}), or for every entity. */
-        final boolean perEntity;
-        final String method;
-        final Class<?>[] parameters;
-
-        Hook(boolean perEntity, String method, Class<?>... parameters) {
-            this.perEntity = perEntity;
-            this.method = method;
-            this.parameters = parameters;
+        @SuppressWarnings("unchecked")
+        private Role(Class<T> type, int index) {
+            this.type = type;
+            this.index = index;
+            this.none = (T[]) Array.newInstance(type, 0);
         }
 
-        /** Whether this adapter overrides the hook, rather than keeping the interface's nothing. */
-        boolean in(CreatureCompat adapter) {
-            try {
-                return adapter.getClass().getMethod(method, parameters).getDeclaringClass() != CreatureCompat.class;
-            } catch (NoSuchMethodException error) {
-                throw new IllegalStateException("CreatureCompat has no " + method, error);
-            }
+        @Override
+        public String toString() {
+            return type.getSimpleName();
         }
     }
 
-    private static final Hook[] HOOKS = Hook.values();
+    static final Role<CopyCompat> COPY = new Role<>(CopyCompat.class, 0);
+    static final Role<DrawCompat> DRAW = new Role<>(DrawCompat.class, 1);
+    static final Role<LookCompat> LOOK = new Role<>(LookCompat.class, 2);
+    static final Role<TextureCompat> TEXTURE = new Role<>(TextureCompat.class, 3);
+    static final Role<OfflineLookCompat> OFFLINE_LOOK = new Role<>(OfflineLookCompat.class, 4);
+    static final Role<PuppetTickCompat> PUPPET_TICK = new Role<>(PuppetTickCompat.class, 5);
+    /** Every role, each at its index. A new role is one interface and one line here. */
+    static final List<Role<?>> ROLES = List.of(COPY, DRAW, LOOK, TEXTURE, OFFLINE_LOOK, PUPPET_TICK);
 
     /** One adapter, made only when {@code present} says its mod is installed. */
     record Entry(String name, BooleanSupplier present, Supplier<? extends CreatureCompat> make) {
     }
 
-    /** For each hook, every adapter that has it, in the order of {@link CreatureCompats#KNOWN}. */
-    private final CreatureCompat[][] all = new CreatureCompat[HOOKS.length][];
-    /** Whether any adapter has a hook that takes an entity: without, no class is ever looked at. */
-    private final boolean anyPerEntity;
-    private final ClassValue<CreatureCompat[][]> byClass = new ClassValue<>() {
+    /** For each role, every adapter that takes it, in the order of {@link CreatureCompats#KNOWN}. */
+    private final Object[][] all = new Object[ROLES.size()][];
+    /** For each class, and each role, the adapters that cover it. */
+    private final ClassValue<Object[][]> byClass = new ClassValue<>() {
         @Override
-        protected CreatureCompat[][] computeValue(Class<?> type) {
-            CreatureCompat[][] found = new CreatureCompat[HOOKS.length][];
-            for (Hook hook : HOOKS) {
-                CreatureCompat[] candidates = all[hook.ordinal()];
-                if (!hook.perEntity || candidates.length == 0) {
-                    found[hook.ordinal()] = candidates;
-                    continue;
-                }
-                List<CreatureCompat> covering = new ArrayList<>(candidates.length);
-                for (CreatureCompat adapter : candidates) {
-                    if (covers(adapter, type)) covering.add(adapter);
-                }
-                found[hook.ordinal()] = covering.isEmpty() ? NONE : covering.toArray(NONE);
-            }
+        protected Object[][] computeValue(Class<?> type) {
+            Object[][] found = new Object[ROLES.size()][];
+            for (Role<?> role : ROLES) found[role.index] = covering(role, type);
             return found;
         }
     };
 
     CreatureRegistry(List<? extends CreatureCompat> adapters) {
-        boolean perEntity = false;
-        for (Hook hook : HOOKS) {
-            List<CreatureCompat> having = new ArrayList<>();
-            for (CreatureCompat adapter : adapters) {
-                if (hook.in(adapter)) having.add(adapter);
-            }
-            all[hook.ordinal()] = having.isEmpty() ? NONE : having.toArray(NONE);
-            perEntity |= hook.perEntity && !having.isEmpty();
-        }
-        anyPerEntity = perEntity;
+        for (Role<?> role : ROLES) all[role.index] = taking(role, adapters);
     }
 
     /** The adapters of the mods installed among {@code entries}; an absent one is never made. */
@@ -123,16 +81,37 @@ final class CreatureRegistry {
         return made;
     }
 
-    /** Every adapter that has this hook, whatever the entity. */
-    CreatureCompat[] all(Hook hook) {
-        return all[hook.ordinal()];
+    /** Every adapter that takes this role, whatever the entity: for the hooks that take none. */
+    @SuppressWarnings("unchecked")
+    <T extends CreatureCompat> T[] all(Role<T> role) {
+        return (T[]) all[role.index];
     }
 
-    /** The adapters that have this hook for entities of this class: none for most. */
-    CreatureCompat[] of(Hook hook, Class<?> type) {
-        // Nothing installed has the hook: no class looked at.
-        if (!anyPerEntity || all[hook.ordinal()].length == 0) return NONE;
-        return byClass.get(type)[hook.ordinal()];
+    /** The adapters in this role that cover entities of this class: none for most. */
+    @SuppressWarnings("unchecked")
+    <T extends CreatureCompat> T[] of(Role<T> role, Class<?> type) {
+        T[] candidates = (T[]) all[role.index];
+        // No installed mod takes the role: no class looked at.
+        if (candidates.length == 0) return candidates;
+        return (T[]) byClass.get(type)[role.index];
+    }
+
+    private static <T extends CreatureCompat> T[] taking(Role<T> role, List<? extends CreatureCompat> adapters) {
+        List<T> taking = new ArrayList<>();
+        for (CreatureCompat adapter : adapters) {
+            if (role.type.isInstance(adapter)) taking.add(role.type.cast(adapter));
+        }
+        return taking.isEmpty() ? role.none : taking.toArray(role.none);
+    }
+
+    private <T extends CreatureCompat> T[] covering(Role<T> role, Class<?> type) {
+        T[] candidates = all(role);
+        if (candidates.length == 0) return candidates;
+        List<T> covering = new ArrayList<>(candidates.length);
+        for (T adapter : candidates) {
+            if (covers(adapter, type)) covering.add(adapter);
+        }
+        return covering.isEmpty() ? role.none : covering.toArray(role.none);
     }
 
     private static boolean covers(CreatureCompat adapter, Class<?> type) {

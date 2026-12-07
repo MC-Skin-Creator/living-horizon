@@ -20,7 +20,7 @@ import java.util.Set;
  * drawn wings out, and made old enough to be seen. Reached by reflection, so that the mod loads
  * without it; any failure turns this off.
  */
-final class AmbientBirds implements CreatureCompat {
+final class AmbientBirds implements CopyCompat {
     /** Ticks a bird of Ambient Birds takes to fade in, counted from when it was made. */
     private static final int FADE_IN = 30;
     /** Its birds, by type id. */

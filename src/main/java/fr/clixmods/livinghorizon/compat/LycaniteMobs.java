@@ -18,7 +18,7 @@ import java.util.List;
  * picture or the depth they need is still in place. Reached by reflection; any failure turns
  * this off.
  */
-final class LycaniteMobs implements CreatureCompat {
+final class LycaniteMobs implements DrawCompat {
     private static final String[] BATCHERS = {
             "com.lycanitesmobs.client.renderer.util.VBOBatcher",
             "com.lycanitesmobs.client.renderer.util.IrisStaticVboBatcher",
@@ -27,6 +27,12 @@ final class LycaniteMobs implements CreatureCompat {
     /** Each batcher's {@code endDeferredBatches}, bound to its instance. */
     private List<MethodHandle> flushes = List.of();
     private boolean looked;
+
+    /** Draws its queue alone: no hook that takes an entity. */
+    @Override
+    public boolean covers(Class<?> type) {
+        return false;
+    }
 
     /** Draws what Lycanites Mobs queued for later, now, with the target and matrices in use. */
     @Override

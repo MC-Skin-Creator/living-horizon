@@ -481,12 +481,12 @@ public final class GhostRenderer {
         Vec3 offset = renderer.getRenderOffset(state);
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
-        Runnable told = CreatureCompats.drawing(state);
+        Runnable told = CreatureCompats.drawing(state, light);
         Runnable back = null;
         PoseStack.Pose top = pose.last();
         try {
             // A renderer that draws the entity it was last handed: handed this one again.
-            back = ReusedStates.hand(renderer, state, light);
+            back = ReusedStates.hand(renderer, state);
             renderer.render(state, pose, buffers, light);
         } catch (RuntimeException | LinkageError error) {
             Entity entity = ReusedStates.entity(state);
@@ -516,7 +516,7 @@ public final class GhostRenderer {
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
         state.apply();
-        Runnable told = CreatureCompats.drawing(state);
+        Runnable told = CreatureCompats.drawing(state, light);
         try {
             renderer.render(entity, Mth.lerp(tick, entity.yRotO, entity.getYRot()), tick, pose, buffers, light);
         } finally {

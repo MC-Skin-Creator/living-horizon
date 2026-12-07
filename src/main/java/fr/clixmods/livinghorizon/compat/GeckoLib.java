@@ -13,25 +13,32 @@ import java.lang.reflect.Method;
  * that the mod loads without GeckoLib; any failure turns this off. Does nothing to a state that
  * is not GeckoLib's (GeckoLib 4 has none).
  */
-final class GeckoLib implements CreatureCompat {
+final class GeckoLib implements DrawCompat {
     private @Nullable Class<?> geoState;
     private @Nullable Method add;
     private @Nullable Object packedLight;
     private boolean looked;
 
-    /** Tells a GeckoLib state the light it is drawn in. */
+    /** Draws through states alone: no hook that takes an entity. */
     @Override
-    public void stateLight(Object state, int light) {
+    public boolean covers(Class<?> type) {
+        return false;
+    }
+
+    /** Tells a GeckoLib state the light it is drawn in. Nothing to undo. */
+    @Override
+    public @Nullable Runnable drawing(Object state, int light) {
         if (!looked) find();
         Class<?> type = geoState;
         Method method = add;
-        if (type == null || method == null || !type.isInstance(state)) return;
+        if (type == null || method == null || !type.isInstance(state)) return null;
         try {
             method.invoke(state, packedLight, light);
         } catch (ReflectiveOperationException | RuntimeException error) {
             LivingHorizonClient.LOGGER.warn("GeckoLib found, but not the version this mod knows", error);
             add = null;
         }
+        return null;
     }
 
     private void find() {

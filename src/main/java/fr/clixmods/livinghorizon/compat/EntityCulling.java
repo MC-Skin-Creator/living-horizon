@@ -16,7 +16,7 @@ import java.lang.invoke.MethodType;
  * The mod says so for the entities it draws, as the game's draw does. Reached by reflection,
  * so that the mod loads without it; any failure turns this off.
  */
-final class EntityCulling implements CreatureCompat {
+final class EntityCulling implements DrawCompat {
     private @Nullable Class<?> cullable;
     private volatile @Nullable MethodHandle setOutOfCamera;
     private volatile boolean looked;

@@ -26,7 +26,7 @@ import java.util.Optional;
  * <p>Reached by reflection, so that the mod loads without it; checked against Epic Fight 21.17
  * (NeoForge 1.21.1). Any failure, or an older version without these hooks, turns this off.
  */
-final class EpicFight implements CreatureCompat {
+final class EpicFight implements PuppetTickCompat {
     private boolean looked;
     private boolean working;
 

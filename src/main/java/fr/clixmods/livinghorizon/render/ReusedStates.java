@@ -1,8 +1,7 @@
 package fr.clixmods.livinghorizon.render;
 
 //? if >=1.21.2 && <1.21.9 {
-/*import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import net.minecraft.client.renderer.entity.EntityRenderer;
+/*import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.Entity;
@@ -23,8 +22,8 @@ import java.util.Map;
  * entity is kept with it. Just before the state is drawn, the renderer is handed that entity
  * again, and what the mod changed in the state (body, head, legs: an impostor's view, a resting
  * player's pose) is given to the entity while it is drawn ({@link #hand}). Any renderer made
- * that way is drawn the same; only the light GeckoLib 5 wants in its state is its own
- * ({@link GeckoLib#light}).
+ * that way is drawn the same; the light GeckoLib 5 wants in its state is given by its adapter,
+ * as each figure is drawn ({@code CreatureCompats.drawing}).
  ^/
 public final class ReusedStates {
     private ReusedStates() {
@@ -80,11 +79,9 @@ public final class ReusedStates {
      * otherwise run what it returns once drawn, which puts the entity back as it was.
      ^/
     @SuppressWarnings("unchecked")
-    public static @Nullable Runnable hand(EntityRenderer<?, ?> renderer, EntityRenderState state, int light) {
+    public static @Nullable Runnable hand(EntityRenderer<?, ?> renderer, EntityRenderState state) {
         Figure figure = FIGURES.get(state);
         if (figure == null) return null;
-        // GeckoLib 5 reads the light from the state, where only the game's draw puts it.
-        CreatureCompats.stateLight(state, light);
         Runnable back = figure.pose(state);
         try {
             EntityRenderState shared = ((EntityRenderer<Entity, EntityRenderState>) renderer)
