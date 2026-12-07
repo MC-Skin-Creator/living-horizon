@@ -17,7 +17,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * Reads the world past the render distance, from whichever mod keeps it - Voxy, Distant
- * Horizons, Lodistance, Far View or Ecstatic, none required: the ground and biome of a column - for the birds to find
+ * Horizons, Lodistance, Farfield, Far View or Ecstatic, none required: the ground and biome of a column - for the birds to find
  * coasts, fields and lakes, and for the mobs to find where they may walk - and the first
  * block along a line, for the line of sight and {@code /livinghorizon lod}.
  *
@@ -183,7 +183,7 @@ public final class LodWorld {
         return source == null ? 0 : source.clearDistance();
     }
 
-    /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance or Far View), answering or not. */
+    /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance, Farfield or Far View), answering or not. */
     public static boolean installed() {
         for (LodSource source : SOURCES) {
             if (source.loaded()) return true;
@@ -191,7 +191,7 @@ public final class LodWorld {
         return false;
     }
 
-    /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance or Far View) and answering: there is a far world to read. */
+    /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance, Farfield or Far View) and answering: there is a far world to read. */
     public static boolean present() {
         return source() != null;
     }
@@ -235,7 +235,7 @@ public final class LodWorld {
         if (source == null) {
             String failure = status().failure();
             result.completeExceptionally(new IllegalStateException(failure != null ? failure
-                    : "no far-terrain mod is loaded (Voxy, Distant Horizons, Lodistance, Far View or Ecstatic)"));
+                    : "no far-terrain mod is loaded (Voxy, Distant Horizons, Lodistance, Farfield, Far View or Ecstatic)"));
             return result;
         }
         run(source, () -> {

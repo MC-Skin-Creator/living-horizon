@@ -18,7 +18,7 @@ final class FarTerrainMods {
     /** Made on first use, on the client only: a dedicated server never loads an adapter. */
     private static final class All {
         static final FarTerrainMod[] LIST = {new VoxyTerrain(), new DhTerrain(), new LodistanceTerrain(),
-                new FarViewTerrain(), new EcstaticTerrain()};
+                new FarfieldTerrain(), new FarViewTerrain(), new EcstaticTerrain()};
         static final String NONE = none(LIST);
     }
 
