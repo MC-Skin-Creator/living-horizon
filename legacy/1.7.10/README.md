@@ -45,7 +45,8 @@ never written here.
   (`client/Scenario`, inert without it): a flat creative world, mobs summoned, the player moved,
   `LHTEST` lines in the log and screenshots in `build/game-test/lh-<name>-*.png`. `mobs` checks
   the distant mobs and the settings screen, `players` the shared players (test players offered
-  to the integrated server's publisher).
+  to the integrated server's publisher), `impostors` the simplified images (models and pictures
+  side by side, and the atlas saved as `lh-impostors-atlas.png`).
 
 ## What it does so far
 
@@ -72,6 +73,13 @@ never written here.
   name to 20 characters: 1.7.10 servers and clients agree with each other only). A client draws
   the players the game does not, online ones walking to where the server says, those who logged
   off standing where they were. *Show Players*, *Offline Players*, *Player Render Distance*.
+
+- **Simplified images** (`client/Impostors`): past *Simplification Distance*, or smaller than
+  *Simplification Size* on screen (the main tree's shared `ImpostorThreshold`), a remembered mob
+  or a far player is drawn as a picture of itself, one of eight views (`ImpostorViews`, shared)
+  baked into an atlas framebuffer the first time its look is needed (its kind and what its save
+  says of how it looks; a player's skin), with an orthographic camera turned round it, and drawn
+  as a quad turned to the camera, in the world's light. *Simplified Mobs*, *Simplified Players*.
 
 ## Layout
 
