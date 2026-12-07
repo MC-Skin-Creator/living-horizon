@@ -5,6 +5,9 @@ The targets are the tables of stonecutter.properties.toml - one per node, named 
 "1.21.11" or "26.1.x-forge" - so a version added there is built and published without
 the workflow being touched. Each entry carries what publishing needs: the loader, the
 game releases the jar is marked compatible with, and the Modrinth release type.
+
+The Minecraft 1.7.10 port (legacy/1.7.10) is not a Stonecutter node: it comes last, marked
+"legacy", which targets.yml builds in its own folder and the Gradle cache leaves out.
 """
 import json
 import sys
@@ -28,5 +31,13 @@ for node, table in config.items():
         # Beta unless a table says otherwise: the mod is below 1.0.0.
         "type": mod.get("release_type", "beta"),
     })
+
+targets.append({
+    "node": "1.7.10-forge",
+    "loader": "forge",
+    "releases": "1.7.10",
+    "type": "beta",
+    "legacy": True,
+})
 
 print(json.dumps(targets))

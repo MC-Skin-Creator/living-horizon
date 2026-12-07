@@ -87,7 +87,7 @@ jobs:
           java-version: 8
 
       - name: Set up JDKs
-        if: steps.reuse.outputs.taken != 'true'
+        if: steps.reuse.outputs.taken != 'true' && !matrix.target.legacy
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -99,11 +99,19 @@ jobs:
             17
             21
 
+      - name: Set up JDKs for the 1.7.10 port
+        # Java 8 (above) for the game; 25, last, runs Gradle: RetroFuturaGradle 2 is built for it.
+        if: steps.reuse.outputs.taken != 'true' && matrix.target.legacy
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 25
+
       - name: Restore the Gradle cache
         # Read only, as on a pull request: the cache workflow saves it on develop, which
         # main cannot read, so the release mostly builds without and develop's testing
-        # builds read it.
-        if: steps.reuse.outputs.taken != 'true'
+        # builds read it. The 1.7.10 port is not a Stonecutter node: no entry of its own.
+        if: steps.reuse.outputs.taken != 'true' && !matrix.target.legacy
         uses: ./.github/actions/gradle-cache
         with:
           node: ${{ matrix.target.node }}
@@ -127,12 +135,20 @@ jobs:
           grep '^mod.version' stonecutter.properties.toml
 
       - name: Build
-        if: steps.reuse.outputs.taken != 'true'
+        if: steps.reuse.outputs.taken != 'true' && !matrix.target.legacy
         # The tests already ran on the pull request; this only builds the jar. A download
         # that fails or hangs is tried again (gradle.sh); any other failure is not.
         env:
           NODE: ${{ matrix.target.node }}
         run: .github/scripts/gradle.sh ":${NODE}:buildAndCollect"
+
+      - name: Build the 1.7.10 port
+        # A Gradle project of its own (legacy/1.7.10); its buildAndCollect puts the jar where the others go.
+        if: steps.reuse.outputs.taken != 'true' && matrix.target.legacy
+        working-directory: legacy/1.7.10
+        env:
+          GRADLE_JAVA_HOMES: JAVA_HOME_8_X64,JAVA_HOME_25_X64
+        run: ../../.github/scripts/gradle.sh buildAndCollect
 
       - name: Hand the files to the caller
         uses: actions/upload-artifact@v4

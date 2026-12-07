@@ -101,7 +101,9 @@ jobs:
       # targets: built when its files change, or with the `build` label.
       legacy: >-
         ${{ steps.changes.outputs.legacy == 'true'
-        || contains(github.event.pull_request.labels.*.name, 'build') }}
+        || github.base_ref == 'main'
+        || contains(github.event.pull_request.labels.*.name, 'build')
+        || contains(github.event.pull_request.labels.*.name, 'testing') }}
 
     steps:
       - name: Checkout
@@ -227,7 +229,8 @@ jobs:
           retention-days: 7
 
   # The Minecraft 1.7.10 port: a Gradle project of its own (legacy/1.7.10, RetroFuturaGradle),
-  # never a Stonecutter target, and not released yet. Its jar is attached for 14 days.
+  # never a Stonecutter node, released with the others (release-targets.py lists it last). Its
+  # jar is attached for 14 days like theirs, stamped with the version the merge will release.
   legacy-1_7_10:
     needs: version
     if: needs.version.outputs.legacy == 'true'
@@ -254,20 +257,30 @@ jobs:
         with:
           cache-disabled: true
 
+      - name: Stamp the version
+        # As for the other targets: the number the release will give this jar.
+        if: needs.version.outputs.version != ''
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          sed -i "s/^mod\.version = .*/mod.version = \"${VERSION}\"/" stonecutter.properties.toml
+          grep '^mod.version' stonecutter.properties.toml
+
       - name: Build
         # A download that fails or hangs is tried again (gradle.sh); a compile error is not.
         working-directory: legacy/1.7.10
         env:
           GRADLE_JAVA_HOMES: JAVA_HOME_8_X64,JAVA_HOME_25_X64
-        run: ../../.github/scripts/gradle.sh build
+        run: ../../.github/scripts/gradle.sh buildAndCollect
 
       - name: Upload the jar
         uses: actions/upload-artifact@v4
         with:
           name: livinghorizon-1.7.10-forge
-          path: |
-            legacy/1.7.10/build/libs/*.jar
-            !legacy/1.7.10/build/libs/*-dev.jar
+          # Laid out like the other targets' (build/libs/<version>/), which the release takes.
+          path: build/libs/*/*
+          if-no-files-found: error
           retention-days: 14
 
   # Into main, or with the `build` or `testing` label: every target, its tests and its jar.
@@ -425,7 +438,7 @@ jobs:
   # the build, and without a version (into develop without the `testing` label): the
   # release then builds itself. Skipped as well when only documentation changed.
   prebuilt:
-    needs: [version, build]
+    needs: [version, build, legacy-1_7_10]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
 

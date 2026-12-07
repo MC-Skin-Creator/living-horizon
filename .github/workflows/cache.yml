@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           entries=$(python3 .github/scripts/release-targets.py | python3 -c '
           import json, sys
-          nodes = [t["node"] for t in json.load(sys.stdin) if t["loader"] in ("forge", "neoforge")]
+          nodes = [t["node"] for t in json.load(sys.stdin) if t["loader"] in ("forge", "neoforge") and not t.get("legacy")]
           print(json.dumps(["shared"] + nodes))')
           echo "entries=${entries}" >> "$GITHUB_OUTPUT"
 
