@@ -5,6 +5,8 @@
 // Tiles across a page (ImpostorViews.VIEWS), and the strip of a frame never read (ImpostorRenderer.INSET).
 const float OCTA_TILES = 8.0;
 const float OCTA_INSET = 1.0 / 16.0;
+// Mip levels of a page (ImpostorAtlas.MIPS).
+const int OCTA_LEVELS = 4;
 
 // A direction from the figure, given by its angle round in the game's yaw (0 south, 90 west).
 vec3 octaYawDirection(float angle, float across, float up) {
@@ -102,4 +104,17 @@ vec3 octaCorner(vec3 middle, int corner, int first, int strips, int left, int ri
     float x = (far ? float(right + 1) : float(left)) / 16.0 - 0.5;
     float y = 0.5 - (high ? float(first) : float(first + strips)) / 8.0;
     return middle + (side * x + up * y) * size;
+}
+
+// The texel of a page a frame is read from at a point (xy) and its level (z): the level whose texels
+// are nearest the pixel's size on screen, rounded to the finer one, as the game reads a model's
+// texture. dx, dy: how far the point moves across the page from one pixel to the next. Read whole
+// (texelFetch), never blended with the texels round it nor with another level: blended, a picture was
+// blurred next to its model, whose low resolution texels the game draws as hard squares.
+ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
+    vec2 x = dx * vec2(size), y = dy * vec2(size);
+    float lod = 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
+    int level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
+    ivec2 levelSize = max(size / (1 << level), ivec2(1));
+    return ivec3(clamp(ivec2(at * vec2(levelSize)), ivec2(0), levelSize - 1), level);
 }

@@ -1875,8 +1875,10 @@ public final class ImpostorAtlas {
         // Octahedral: its frames laid a tile each, eight tiles a row, rows stacked.
         int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1, render = request.render();
         int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, render, tall) : pictures;
+        // An octahedral sheet's colours crisp, as a model's texels: its frames are read where the line of
+        // sight meets them, often magnified, and an averaged texel edge showed as a blur.
         int[][] sheet = glow ? ImpostorPixels.glowSheet(views, render, ImpostorViews.TILE, MIPS)
-                : ImpostorPixels.sheet(views, render, ImpostorViews.TILE, MIPS);
+                : ImpostorPixels.sheet(views, render, ImpostorViews.TILE, MIPS, request.octahedral());
         return ImpostorPixels.stack(sheet, ImpostorViews.TILE, tall);
     }
 
