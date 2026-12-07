@@ -1,0 +1,9 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Mobs
+livinghorizon.options.distantMobs=Show Mobs
+livinghorizon.options.distantMobs.tooltip=Animals, villagers and golems stay visible once out of range, where they were last seen.
+livinghorizon.options.maxDistantMobs=Max Mobs
+livinghorizon.options.maxDistantMobs.tooltip=How many distant mobs are shown at once, nearest first. Lowering it improves performance.
+livinghorizon.options.mobMaxDistance=Mob Render Distance
+livinghorizon.options.mobMaxDistance.tooltip=How far away distant mobs are shown.

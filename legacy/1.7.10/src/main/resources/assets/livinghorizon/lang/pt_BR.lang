@@ -1,0 +1,9 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Criaturas
+livinghorizon.options.distantMobs=Mostrar criaturas
+livinghorizon.options.distantMobs.tooltip=Animais, aldeões e golens continuam visíveis fora do alcance, onde foram vistos pela última vez.
+livinghorizon.options.maxDistantMobs=Máx. de criaturas
+livinghorizon.options.maxDistantMobs.tooltip=Quantas criaturas distantes são exibidas ao mesmo tempo, as mais próximas primeiro. Reduzir melhora o desempenho.
+livinghorizon.options.mobMaxDistance=Distância das criaturas
+livinghorizon.options.mobMaxDistance.tooltip=Até que distância as criaturas distantes são exibidas.

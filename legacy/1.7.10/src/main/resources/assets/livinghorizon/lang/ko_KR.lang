@@ -1,0 +1,9 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=몹
+livinghorizon.options.distantMobs=몹 표시
+livinghorizon.options.distantMobs.tooltip=동물, 주민, 골렘이 범위를 벗어나도 마지막으로 본 자리에서 계속 보입니다.
+livinghorizon.options.maxDistantMobs=최대 몹 수
+livinghorizon.options.maxDistantMobs.tooltip=한 번에 표시되는 멀리 있는 몹의 수이며, 가까운 몹부터 표시됩니다. 낮추면 성능이 개선됩니다.
+livinghorizon.options.mobMaxDistance=몹 렌더 거리
+livinghorizon.options.mobMaxDistance.tooltip=멀리 있는 몹이 표시되는 거리입니다.
