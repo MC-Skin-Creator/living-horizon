@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Draws the remembered mobs ({@link MobMemory}) as their models, at the end of the world's frame
+ * Draws the remembered mobs ({@link MobMemory}) and the far players ({@link FarPlayers}) as their models, at the end of the world's frame
  * (Forge's {@code RenderWorldLastEvent}), with fixed-function OpenGL.
  *
  * <p>The game draws up to twice its render distance ({@code farPlaneDistance * 2}, its far
@@ -36,12 +36,14 @@ public final class GhostRenderer {
     private static final float SKY = 240f;
 
     private final MobMemory memory;
+    private final FarPlayers players;
     private final FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
     private final float[] game = new float[16];
     private int drawn, failed;
 
-    public GhostRenderer(MobMemory memory) {
+    public GhostRenderer(MobMemory memory, FarPlayers players) {
         this.memory = memory;
+        this.players = players;
     }
 
     /** How many copies were drawn in the last frame. */
@@ -51,29 +53,28 @@ public final class GhostRenderer {
 
     public void render(float partial) {
         drawn = 0;
-        if (!Settings.distantMobs) return;
         Minecraft mc = Minecraft.getMinecraft();
         EntityLivingBase view = mc.renderViewEntity;
         if (view == null || mc.theWorld == null) return;
         double camX = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial;
         double camY = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial;
         double camZ = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partial;
-        List<MobMemory.Copy> shown = memory.shown(camX, camZ);
+        List<Entity> shown = players.shown(camX, camZ);
+        if (Settings.distantMobs) for (MobMemory.Copy copy : memory.shown(camX, camZ)) shown.add(copy.entity);
         if (shown.isEmpty()) return;
 
         // In front of the camera only, with a wide margin: the game's own frustum ends at its far plane.
         Vec3 look = view.getLook(partial);
         double facing = mc.gameSettings.thirdPersonView == 2 ? -1 : 1;
-        List<MobMemory.Copy> near = new ArrayList<MobMemory.Copy>(), far = new ArrayList<MobMemory.Copy>();
+        List<Entity> near = new ArrayList<Entity>(), far = new ArrayList<Entity>();
         readProjection();
         double gameFar = Depth.far(game), gameNear = Depth.near(game);
-        for (MobMemory.Copy copy : shown) {
-            Entity e = copy.entity;
+        for (Entity e : shown) {
             double dx = e.posX - camX, dy = e.posY + e.height / 2 - camY, dz = e.posZ - camZ;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double ahead = facing * (dx * look.xCoord + dy * look.yCoord + dz * look.zCoord);
             if (ahead < distance * 0.3 - e.width - e.height) continue;
-            (distance < gameFar * NEAR_PART ? near : far).add(copy);
+            (distance < gameFar * NEAR_PART ? near : far).add(e);
         }
         if (near.isEmpty() && far.isEmpty()) return;
 
@@ -91,9 +92,7 @@ public final class GhostRenderer {
             draw(near, camX, camY, camZ, partial);
             if (!far.isEmpty()) {
                 double reach = 0;
-                for (MobMemory.Copy copy : far) {
-                    reach = Math.max(reach, Math.hypot(copy.entity.posX - camX, copy.entity.posZ - camZ) + 64);
-                }
+                for (Entity e : far) reach = Math.max(reach, Math.hypot(e.posX - camX, e.posZ - camZ) + 64);
                 GL11.glMatrixMode(GL11.GL_PROJECTION);
                 GL11.glPushMatrix();
                 // Its own near plane just before them, to spread the little depth range it has.
@@ -117,20 +116,21 @@ public final class GhostRenderer {
     }
 
     /** The farthest copy drawn, for the fog's end. */
-    private static double fogReach(List<MobMemory.Copy> copies, double x, double z) {
+    private static double fogReach(List<Entity> figures, double x, double z) {
         double reach = 0;
-        for (MobMemory.Copy copy : copies) reach = Math.max(reach, Math.hypot(copy.entity.posX - x, copy.entity.posZ - z));
+        for (Entity e : figures) reach = Math.max(reach, Math.hypot(e.posX - x, e.posZ - z));
         return reach * 2;
     }
 
-    private void draw(List<MobMemory.Copy> copies, double camX, double camY, double camZ, float partial) {
-        for (MobMemory.Copy copy : copies) {
-            Entity e = copy.entity;
+    private void draw(List<Entity> figures, double camX, double camY, double camZ, float partial) {
+        for (Entity e : figures) {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 0, SKY);
             GL11.glColor4f(1, 1, 1, 1);
             try {
-                RenderManager.instance.renderEntityWithPosYaw(e, e.posX - camX, e.posY - camY, e.posZ - camZ,
-                        e.rotationYaw, partial);
+                double x = e.lastTickPosX + (e.posX - e.lastTickPosX) * partial;
+                double y = e.lastTickPosY + (e.posY - e.lastTickPosY) * partial;
+                double z = e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * partial;
+                RenderManager.instance.renderEntityWithPosYaw(e, x - camX, y - camY, z - camZ, e.rotationYaw, partial);
                 drawn++;
             } catch (RuntimeException ex) {
                 if (failed++ == 0) LivingHorizon.LOG.warn("Living Horizon: a distant {} could not be drawn", e.getClass().getName(), ex);
