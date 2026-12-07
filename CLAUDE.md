@@ -125,8 +125,11 @@ when Maven Central answers 429). Its README says how it is laid out and run.
 - Settings live in Forge's configuration (`Settings`) and screen (`client/ConfigScreen`), named
   by the main tree's `livinghorizon.options.<field>` keys; its lang files are `.lang`
   (`en_US.lang`...), all 14 languages, checked by `LegacyLangTest`.
-- What a dedicated server loads (`LivingHorizon`, `CommonProxy`) never touches a client class:
-  the client's side goes through `@SidedProxy` (`client/ClientProxy`).
+- What a dedicated server loads (`LivingHorizon`, `CommonProxy`, `Network`, `Settings`,
+  `track/PositionPublisher`) never touches a client class: the client's side goes through
+  `@SidedProxy` (`client/ClientProxy`).
+- The positions channel is `lh:positions` there (1.7.10 caps a channel name at 20 characters), in
+  the same `PositionsMessage` format: 1.7.10 servers and clients agree with each other only.
 
 ## Settings live in two screens
 
