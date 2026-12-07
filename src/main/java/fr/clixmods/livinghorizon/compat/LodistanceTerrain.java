@@ -126,7 +126,7 @@ final class LodistanceTerrain implements FarTerrainMod {
      * its terrain only where, read as the game's own, it would lie farther across than any of
      * the game's chunks: everything nearer is left as it is.
      */
-    static final String MERGE = """
+    private static final String MERGE = """
             #version 330 core
             uniform sampler2D gameDepth;
             uniform vec2 screen;
@@ -152,6 +152,12 @@ final class LodistanceTerrain implements FarTerrainMod {
             }
             """;
 
+
+    @Override
+    public void compile() {
+        ForeignDepth.compile();
+        GL20C.glDeleteProgram(GlPrograms.fullScreen("Lodistance depth", MERGE, "gameDepth"));
+    }
 
     @Override
     public LodSource source() {

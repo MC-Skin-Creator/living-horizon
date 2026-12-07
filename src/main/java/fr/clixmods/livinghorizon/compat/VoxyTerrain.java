@@ -61,6 +61,11 @@ final class VoxyTerrain implements FarTerrainMod {
         return source;
     }
 
+    @Override
+    public void compile() {
+        GL20C.glDeleteProgram(GlPrograms.fullScreen("Voxy depth", INTO_VOXY, "written", "drawn"));
+    }
+
     // --- Where Voxy draws ---------------------------------------------------------------------
 
     /** Where Voxy drew its terrain this frame, and over how much of it. */
@@ -72,7 +77,8 @@ final class VoxyTerrain implements FarTerrainMod {
      * depth goes to as well. Nothing is bound between Minecraft's render passes, so this is the
      * moment to note it.
      */
-    static void noteTarget() {
+    @Override
+    public void beforeTerrain() {
         VoxyLink.targetHooked();
         if (!DepthFar.openGl()) return;
         // Only read by the merge, which runs under a pack that keeps Voxy's depth apart: asking
@@ -133,7 +139,7 @@ final class VoxyTerrain implements FarTerrainMod {
         Object system = VoxyLink.renderSystem();
         if (system == null) return FarDepth.skip("Voxy is not rendering");
         Object pipeline = VoxyLink.pipeline(system);
-        if (!VoxyLink.keepsOwnDepth(pipeline)) return FarDepth.notNeeded();
+        if (!VoxyLink.keepsOwnDepth(pipeline)) return FarDepth.notNeeded(this);
         Object viewport = VoxyLink.viewport(system);
         if (viewport == null) return FarDepth.skip("Voxy has no viewport");
         int voxyTexture = VoxyLink.translucentDepth(pipeline);
@@ -266,7 +272,7 @@ final class VoxyTerrain implements FarTerrainMod {
     }
 
     /** A screen-filling triangle that writes, in Voxy's projection, wherever an entity was drawn. */
-    static final String INTO_VOXY = """
+    private static final String INTO_VOXY = """
             #version 330 core
             uniform sampler2D written;
             uniform sampler2D drawn;
@@ -302,9 +308,21 @@ final class VoxyTerrain implements FarTerrainMod {
     }
 
     /**
-     * Voxy's fog on the entities: it fogs its terrain the way the game fogs the world, but stops
-     * the fog growing past a distance of its own ({@link FarFog}). It caps the game's fog, and is
-     * asked last: the fallback whatever is installed.
+     * Voxy's fog on the entities. Voxy fogs its terrain the way the game fogs the world (the
+     * environmental fog: none at its start, full at its end, 1024 blocks in a clear overworld),
+     * but stops it growing past a distance of its own: the render distance, at least 320 blocks,
+     * times the square root of 3 (1.5 render distances before 0.2.6). The game's fog on entities
+     * keeps growing: a mob past that distance was paler than the hill it stood on, down to a flat
+     * patch of fog colour near the fog's end.
+     *
+     * <p>The game's shaders mix an entity's colour with the fog colour by the fog times that
+     * colour's alpha, the fog going linearly from its start to its end. Ending it at Voxy's
+     * distance and scaling the alpha by the fog Voxy reaches there gives Voxy's curve exactly: the
+     * same fog up to that distance, all the way from the camera, and Voxy's from there on. Only
+     * the enchantment glint and lightning, which read the fog without its alpha, fade a little
+     * sooner. Voxy moves the game's render distance fog to a billion blocks; it is not there
+     * before 1.21.6. It caps the game's fog, so it is asked after the mods that replace it, and
+     * answers whatever is installed: the fallback.
      */
     private static final class VoxyFog implements Fog {
         @Override

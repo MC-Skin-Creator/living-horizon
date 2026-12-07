@@ -3,8 +3,8 @@ package fr.clixmods.livinghorizon.compat;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One mod that draws terrain past the render distance (Voxy, Distant Horizons, Lodistance, Far
- * View, Ecstatic), and everything Living Horizon does with it: its far terrain's depth merged
+ * One mod that draws terrain past the render distance, and everything Living Horizon does with
+ * it: its far terrain's depth merged
  * under the entities, its fog on them, its line in {@code /livinghorizon lod} and the reader of
  * its world. {@link FarTerrainMods} holds them in order; {@link FarDepth} runs the first one
  * {@link #usable()} each frame.
@@ -65,8 +65,8 @@ interface FarTerrainMod {
     }
 
     /**
-     * Whether it fades its terrain over the game's picture this frame (Distant Horizons without a
-     * shader pack): the figures past the render distance are kept out of the fade.
+     * Whether it fades its terrain over the game's picture this frame: the figures past the
+     * render distance are kept out of the fade.
      */
     default boolean fades() {
         return false;
@@ -75,7 +75,7 @@ interface FarTerrainMod {
     /**
      * How much of the depth texture, {@code w} by {@code h}, the world is drawn to this frame,
      * from its bottom left corner, into {@code size}: a shader pack's render scale, which a mod
-     * may know better than Iris (Voxy is told it by the pack).
+     * may know better than Iris (when the pack tells the mod itself).
      */
     default void picture(int w, int h, int[] size) throws ReflectiveOperationException {
         packScaled(w, h, size);
@@ -90,7 +90,7 @@ interface FarTerrainMod {
 
     /**
      * Whether a shader pack reads its own depth past the game's, where our far figures must go
-     * too ({@link #writeFigures}): Voxy under Photon.
+     * too ({@link #writeFigures}), for the pack's shadows there.
      */
     default boolean wantsFigures() throws ReflectiveOperationException {
         return false;
@@ -102,6 +102,26 @@ interface FarTerrainMod {
 
     /** The game's depth texture was made again (the window resized): what was noted of it is stale. */
     default void depthChanged() {
+    }
+
+    /**
+     * A hook into a far-terrain mod's renderer says it is about to draw its terrain into whatever
+     * is bound ({@link FarDepth#noteTarget()}): the adapter whose mod it is notes what it needs.
+     */
+    default void beforeTerrain() {
+    }
+
+    /** A hook into a far-terrain mod's renderer says it is about to fade ({@link FarDepth#beforeFade()}). */
+    default void fadeHooked() {
+    }
+
+    /** Whether its depth was ever worked with this session, for {@link FarDepth#state()}. */
+    default boolean started() {
+        return false;
+    }
+
+    /** Compiles and deletes the OpenGL programs only it uses, throwing at the first that fails: for the game tests. */
+    default void compile() {
     }
 
     /** Its fog on the world's entities, or null where it never changes theirs. */
@@ -123,8 +143,8 @@ interface FarTerrainMod {
         DhFog.Smooth PASS_SMOOTH = new DhFog.Smooth(0, 0, false, 0);
 
         /**
-         * Whether it takes the game's fog away and fogs its terrain itself (Distant Horizons,
-         * Lodistance, Ecstatic), rather than capping the game's (Voxy): those are asked first.
+         * Whether it takes the game's fog away and fogs its terrain itself, rather than capping
+         * the game's: those are asked first.
          */
         boolean replaces();
 

@@ -44,6 +44,14 @@ final class FarTerrainMods {
         return false;
     }
 
+    /** Whether one of the list has worked with its depth this session. */
+    static boolean anyStarted() {
+        for (FarTerrainMod mod : All.LIST) {
+            if (mod.started()) return true;
+        }
+        return false;
+    }
+
     /** The reader of each adapter's world, in the list's order. */
     static LodSource[] sources() {
         LodSource[] sources = new LodSource[All.LIST.length];
@@ -75,7 +83,7 @@ final class FarTerrainMods {
         return none;
     }
 
-    /** "neither Voxy, Distant Horizons nor Lodistance is usable", from those of the list that merge. */
+    /** "neither A, B nor C is usable", from the names of those of the list that merge. */
     static String none(FarTerrainMod[] mods) {
         List<String> names = new ArrayList<>();
         for (FarTerrainMod mod : mods) {

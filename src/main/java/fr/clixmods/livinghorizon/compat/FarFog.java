@@ -10,41 +10,28 @@ import org.jspecify.annotations.Nullable;
 /**
  * The far-terrain mods' fog on the world's entities, without a shader pack: each mod's
  * {@link FarTerrainMod.Fog}, asked in the order of {@link FarTerrainMods}, those that take the
- * game's fog away (Distant Horizons, Lodistance, Ecstatic) before the one that caps it (Voxy).
- * Voxy fogs its terrain the way the
- * game fogs the world (the environmental fog: none at its start, full at its end, 1024 blocks in
- * a clear overworld), but stops it growing past a distance of its own: the render distance, at
- * least 320 blocks, times the square root of 3 (1.5 render distances before 0.2.6). The game's
- * fog on entities keeps growing: a mob past that distance was paler than the hill it stood on,
- * down to a flat patch of fog colour near the fog's end.
+ * game's fog away and fog their terrain themselves before those that cap the game's. The first
+ * that answers gives the entities its fog; none, and they keep the game's.
  *
- * <p>The game's shaders mix an entity's colour with the fog colour by the fog times that
- * colour's alpha, the fog going linearly from its start to its end. Ending it at Voxy's
- * distance and scaling the alpha by the fog Voxy reaches there gives Voxy's curve exactly: the
- * same fog up to that distance, all the way from the camera, and Voxy's from there on. The
- * game writes that fog next to its own ({@code FogRendererMixin}), and it is bound while the
- * world's entities are drawn, nowhere else: the sky, the clouds and the terrain keep the game's.
- * Only the enchantment glint and lightning, which read the fog without its alpha, fade a little
- * sooner.
- *
- * <p>Before 1.21.6 the game's fog is one value, set for whatever is drawn next ({@link GameFog}):
- * Distant Horizons' is set while the world's entities are drawn ({@link DhFog#fitSmooth}), and
- * the game's put back after. Voxy is not there before 1.21.6.
+ * <p>From 1.21.6 the game writes that fog next to its own ({@code FogRendererMixin}), and it is
+ * bound while the world's entities are drawn, nowhere else: the sky, the clouds and the terrain
+ * keep the game's. Before 1.21.6 the game's fog is one value, set for whatever is drawn next
+ * ({@link GameFog}): the mod's is set while the world's entities are drawn, and the game's put
+ * back after.
  */
 public final class FarFog {
     /** Where our fog sits in the game's fog buffer, after its own: a multiple of any uniform offset alignment. */
     public static final int OFFSET = 256;
-    /** A render distance fog starting past this is off: Voxy moves it to a billion blocks. */
+    /** A fog starting past this is off: a far-terrain mod moved it out, to a billion blocks or more. */
     static final float NO_RENDER_DISTANCE_FOG = 1e8f;
 
     private FarFog() {
     }
 
     /**
-     * The fog the entities get, from the game's this frame: Voxy's changes in it, or Distant
-     * Horizons' fog where it took the game's away ({@link DhFog}). Null where it is the game's:
-     * switched off ({@code optVoxyFog}, {@code optDhFog}), neither mod's fog, a shader pack, the
-     * game's render distance fog on, or Voxy's limit past the fog's end.
+     * The fog the entities get, from the game's this frame: a far-terrain mod's, which caps the
+     * game's or takes its place. Null where it is the game's: no mod's fog, its fix switched off,
+     * a shader pack, or the mod's fog changing nothing.
      */
     public static DhFog.@Nullable Ramps capped(float environmentalStart, float environmentalEnd,
                                               float renderDistanceStart, float renderDistanceEnd) {
@@ -56,8 +43,8 @@ public final class FarFog {
     }
 
     /**
-     * The fog the entities get before 1.21.6, from the game's start this frame: Distant
-     * Horizons' where it took the game's away. Null where it is the game's.
+     * The fog the entities get before 1.21.6, from the game's start this frame: a far-terrain
+     * mod's where it took the game's away. Null where it is the game's.
      */
     static DhFog.@Nullable Smooth cappedSmooth(float start) {
         DhFog.Smooth fog = chooseSmooth(start);
@@ -94,8 +81,7 @@ public final class FarFog {
         }
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (IrisLink.shaderPackOn()) return game("a shader pack fogs them");
-        // A mod that takes the game's fog away is asked first (Distant Horizons both ramps,
-        // Lodistance the render distance's), then one that caps it (Voxy).
+        // A mod that takes the game's fog away is asked first, then one that caps it.
         for (int pass = 0; pass < 2; pass++) {
             for (FarTerrainMod mod : FarTerrainMods.all()) {
                 FarTerrainMod.Fog fog = mod.fog();
@@ -104,7 +90,7 @@ public final class FarFog {
                 if (ramps != FarTerrainMod.Fog.PASS) return ramps;
             }
         }
-        return game("neither Voxy's nor Distant Horizons' fog");
+        return game("no far-terrain mod's fog");
     }
 
     /** A ramp that never starts: the shaders' fog is 0 short of its start. */
@@ -148,12 +134,12 @@ public final class FarFog {
         return new float[]{Math.max(limit, start + 1), reached};
     }
 
-    /** A limit in place of Voxy's, NaN for none. */
+    /** A limit in place of the capping mod's, NaN for none. */
     private static float limitForTests = Float.NaN;
 
     /**
-     * Makes the fog stop growing at {@code blocks}, as Voxy's does, with or without Voxy; NaN
-     * for Voxy's again. For the client game tests, where Voxy cannot run.
+     * Makes the fog stop growing at {@code blocks}, as a mod's that caps it does, with or without
+     * that mod; NaN for the mods' again. For the client game tests, where no far-terrain mod runs.
      */
     public static void limitForTests(float blocks) {
         limitForTests = blocks;
@@ -234,10 +220,10 @@ public final class FarFog {
         return end();
     }
     //?} else {
-    /*// Before 1.21.6: the game's fog, put back after the entities while Distant Horizons' is set.
+    /*// Before 1.21.6: the game's fog, put back after the entities while a mod's is set.
     private static float @Nullable [] saved;
 
-    // Just before the world's entities are drawn: Distant Horizons' fog is set in place of the game's.
+    // Just before the world's entities are drawn: a mod's fog is set in place of the game's.
     public static void begin(@Nullable Object by) {
         if (!armed) return;
         armed = false;

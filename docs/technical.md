@@ -1495,7 +1495,7 @@ installed or off and why, the fallbacks in use, and how often the mixins into Vo
 ### One frame
 
 `FarDepth`'s steps run in this order, each frame: `noteView` (the matrices; everything kept for
-the frame, `FarDepth.Frame`, is forgotten here), `noteTarget` (Voxy draws its terrain), `arm`
+the frame, `FarDepth.Frame`, is forgotten here), `noteTarget` (a far-terrain mod draws its terrain: Voxy's hook), `arm`
 (the entities are submitted), `before` and `after` around the solid step, from 26.1
 `beforeTranslucent` and `afterTranslucent` around the translucent one, `beforeFade` and
 `afterFade` around each of Distant Horizons' fades, then `drawDebugView` with the HUD. A step
@@ -1504,8 +1504,9 @@ says so once in the log and in `/livinghorizon lod` ("steps out of order"); the 
 game test fails on it.
 
 `FarDepth` holds only that sequence: the brackets, the part of the picture worked on
-(`region`), the copies of the depth, the GL state saved and the timings. What is done with each
-far-terrain mod lives in its adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerrain`,
+(`region`), the copies of the depth, the GL state saved and the timings, and names no mod (nor do
+`FarFog`, `FarTerrainMod` and `ForeignDepth`): what is done with each far-terrain mod lives in its
+adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerrain`,
 `LodistanceTerrain`, `FarViewTerrain`, `EcstaticTerrain`), held in order in `FarTerrainMods`:
 
 - `usable()`, worked out once a frame in `noteView` (a few cached answers, no reflection,
@@ -1515,7 +1516,9 @@ far-terrain mod lives in its adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerra
   `written`, `skip`), and `glSave()` says what GL state it touches, which the bracket around
   the merge and the occlusion test saves;
 - `fades()`, `gpuPath()`, `picture()` (a pack's render scale), `wantsFigures()` and
-  `writeFigures()` (our figures into its own depth), `depthChanged()` (the window resized);
+  `writeFigures()` (our figures into its own depth), `depthChanged()` (the window resized),
+  `beforeTerrain()` and `fadeHooked()` (hooks into its renderer, through `FarDepth.noteTarget` and
+  `beforeFade`), `started()`, `compile()` (its own programs, for the `depthview` game test);
 - `fog()`, asked by `FarFog` in the list's order, the mods that take the game's fog away
   before the one that caps it; `status()`, its line in `/livinghorizon lod` (`Links.report`);
   `source()`, its world for `LodWorld`.
@@ -1733,7 +1736,7 @@ up. The depth steps and the occlusion test keep those few:
   leave blending and the colour masks alone. Where a bracket runs two steps (the merge and the
   occlusion test, the restore and `writeFigures`), one save covers both, as much as the merged
   mod's `glSave()` says. One object, reused.
-- **Voxy's framebuffer** (`VoxyTerrain.noteTarget`) is asked for only under a pack that keeps Voxy's depth
+- **Voxy's framebuffer** (`VoxyTerrain.beforeTerrain`) is asked for only under a pack that keeps Voxy's depth
   apart, the one case the merge reads it.
 
 ### OpenGL 4.1 and older

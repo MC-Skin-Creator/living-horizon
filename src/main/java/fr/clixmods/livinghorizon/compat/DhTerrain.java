@@ -102,6 +102,21 @@ final class DhTerrain implements FarTerrainMod {
     }
 
     @Override
+    public void fadeHooked() {
+        DhLink.fadeHooked();
+    }
+
+    @Override
+    public boolean started() {
+        return DhDepth.started();
+    }
+
+    @Override
+    public void compile() {
+        ForeignDepth.compile();
+    }
+
+    @Override
     public boolean fades() {
         return DhDepth.available() && !DhDepth.shaderPackOn();
     }
