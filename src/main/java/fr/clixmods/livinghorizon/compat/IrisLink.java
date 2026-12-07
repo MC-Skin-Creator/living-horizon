@@ -3,6 +3,9 @@ package fr.clixmods.livinghorizon.compat;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +31,11 @@ final class IrisLink {
     /** The current pack's options, for its render scale. */
     private static @Nullable Method currentPack, packOptions, optionValues, optionSet, booleanOption, stringOption;
     private static @Nullable Method booleanOptions, stringOptions;
+    /**
+     * The methods asked every frame, bound once: called through {@link Method#invoke}, the access
+     * checks ran a few dozen times a frame. Null where a handle cannot be made: the method then.
+     */
+    private static @Nullable MethodHandle packInUseCall, shadowPassCall, dhNearCall, dhFarCall, currentPackCall;
     /** The pack the scale was read from, and the scale: Iris builds a new pack when an option changes. */
     private static @Nullable Object scaledPack;
     private static float scale = 1f;
@@ -60,6 +68,7 @@ final class IrisLink {
             Object instance = type.getMethod("getInstance").invoke(null);
             packInUse = type.getMethod("isShaderPackInUse");
             api = instance;
+            packInUseCall = handle(packInUse, instance, boolean.class);
             STATUS.set("linked");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             packInUse = null;
@@ -69,6 +78,7 @@ final class IrisLink {
         }
         shadowPass = Links.optionalMethod(type, "isRenderingShadowPass");
         if (shadowPass == null) STATUS.fallback("no shadow pass flag");
+        shadowPassCall = handle(shadowPass, api, boolean.class);
         Class<?> compat = Links.optionalClass("net.irisshaders.iris.compat.dh.DHCompat");
         dhNear = Links.optionalMethod(compat, "getNearPlane");
         dhFar = Links.optionalMethod(compat, "getFarPlane");
@@ -76,6 +86,8 @@ final class IrisLink {
             dhNear = dhFar = null;
             STATUS.fallback("no Distant Horizons planes: its depth read as without a pack");
         }
+        dhNearCall = handle(dhNear, null, float.class);
+        dhFarCall = handle(dhFar, null, float.class);
         Class<?> values = Links.optionalClass("net.irisshaders.iris.shaderpack.option.values.OptionValues");
         Class<?> set = Links.optionalClass("net.irisshaders.iris.shaderpack.option.OptionSet");
         currentPack = Links.optionalMethod(Links.optionalClass("net.irisshaders.iris.Iris"), "getCurrentPack");
@@ -91,6 +103,19 @@ final class IrisLink {
             currentPack = null;
             STATUS.fallback("no pack options: render scale read as 1");
         }
+        currentPackCall = handle(currentPack, null, Object.class);
+    }
+
+    /** {@code method} bound to {@code receiver} (null for a static one), taking nothing and giving {@code returns}. */
+    private static @Nullable MethodHandle handle(@Nullable Method method, @Nullable Object receiver, Class<?> returns) {
+        if (method == null) return null;
+        try {
+            MethodHandle handle = MethodHandles.publicLookup().unreflect(method);
+            if (receiver != null) handle = handle.bindTo(receiver);
+            return handle.asType(MethodType.methodType(returns));
+        } catch (IllegalAccessException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** Whether Iris (or Oculus) is there, in a version this mod knows. */
@@ -104,8 +129,9 @@ final class IrisLink {
         link();
         if (packInUse == null) return false;
         try {
-            return (boolean) packInUse.invoke(api);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            MethodHandle call = packInUseCall;
+            return call != null ? (boolean) call.invokeExact() : (boolean) packInUse.invoke(api);
+        } catch (Throwable e) {
             return false;
         }
     }
@@ -159,8 +185,9 @@ final class IrisLink {
         link();
         if (shadowPass == null) return false;
         try {
-            return (boolean) shadowPass.invoke(api);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            MethodHandle call = shadowPassCall;
+            return call != null ? (boolean) call.invokeExact() : (boolean) shadowPass.invoke(api);
+        } catch (Throwable e) {
             return false;
         }
     }
@@ -172,10 +199,13 @@ final class IrisLink {
     static float @Nullable [] dhPlanes() {
         if (!shaderPackOn() || dhNear == null || dhFar == null) return null;
         try {
-            float near = (float) dhNear.invoke(null), far = (float) dhFar.invoke(null);
+            MethodHandle nearCall = dhNearCall, farCall = dhFarCall;
+            float near = nearCall != null ? (float) nearCall.invokeExact() : (float) dhNear.invoke(null);
+            float far = farCall != null ? (float) farCall.invokeExact() : (float) dhFar.invoke(null);
             return near > 0.0f && far > near ? new float[]{near, far} : null;
         } catch (Throwable e) {
             dhNear = dhFar = null;
+            dhNearCall = dhFarCall = null;
             STATUS.fallback("Distant Horizons planes failed: its depth read as without a pack");
             LivingHorizonClient.LOGGER.warn("Iris did not answer as expected: Distant Horizons' depth is read as without a shader pack", e);
             return null;
@@ -191,7 +221,9 @@ final class IrisLink {
     static float packScale() {
         if (!shaderPackOn() || currentPack == null) return 1f;
         try {
-            Object pack = ((Optional<?>) currentPack.invoke(null)).orElse(null);
+            MethodHandle call = currentPackCall;
+            Object current = call != null ? (Object) call.invokeExact() : currentPack.invoke(null);
+            Object pack = ((Optional<?>) current).orElse(null);
             if (pack == null) return 1f;
             if (pack == scaledPack) return scale;
             scaledPack = pack;
@@ -205,7 +237,7 @@ final class IrisLink {
             float read = Float.parseFloat((String) stringOption.invoke(values, "TAAU_RENDER_SCALE"));
             if (read >= 0.25f && read <= 1f) scale = read;
             return scale;
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (Throwable e) {
             return 1f;
         }
     }

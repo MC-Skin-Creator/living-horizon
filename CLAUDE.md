@@ -752,7 +752,8 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisLink` keeps its methods and takes no lock
-  once linked.
+  once linked, and calls those asked every frame through handles bound once (`IrisLink.handle`):
+  `Method.invoke` checked access on each of a few dozen calls a frame.
 - **Perched birds darting to and fro, standing in the air or inside a block** (tits, robins,
   ducks): a move's progress is `timer / length`, so the rest after landing is `rest`, never
   added to `length` (which put an arrived bird back part of the way). Where a bird lands comes
