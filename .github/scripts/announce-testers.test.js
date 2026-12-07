@@ -3,7 +3,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { baseOf, changelogMessages, announcement, LIMIT } = require('./announce-testers');
+const fs = require('fs');
+const { baseOf, changelogMessages, readTemplate, announcement, TEMPLATE, LIMIT } = require('./announce-testers');
+
+const template = readTemplate(fs.readFileSync(TEMPLATE, 'utf8'));
 
 const entry = (part, kind, n, size = 60) =>
   ({ part, kind, text: '**Entry ' + n + '** — ' + 'x'.repeat(size) + '.' });
@@ -50,12 +53,29 @@ test('one bullet longer than a message is cut, not lost', () => {
   assert.ok(messages[0].length <= LIMIT);
 });
 
+test('the template has every message, within Discord\'s limit', () => {
+  for (const section of ['first', 'first-empty', 'next', 'next-empty']) {
+    assert.ok(template[section].length > 0, section);
+    assert.ok(template[section].length < LIMIT - 200, section + ' leaves room for the values');
+  }
+  assert.match(template.title, /\{base\}/);
+});
+
+test('a template with an unknown placeholder or a missing section is refused', () => {
+  const sections = ['title', 'first', 'first-empty', 'next', 'next-empty'];
+  const text = sections.map(s => '## ' + s + '\n\nHello {ping}\n').join('\n');
+  assert.ok(readTemplate(text));
+  assert.throws(() => readTemplate(text.replace('## next-empty', '## other')), /no next-empty section/);
+  assert.throws(() => readTemplate(text + '\n{pong}\n'), /\{pong\}/);
+});
+
 test('the call pings the role, and says where the changelog is', () => {
-  const opening = announcement({ version: '0.21.0-dev.990', url: 'https://x/r', role: '123', changes: true, opening: true });
-  assert.match(opening, /^Hello <@&123> a new version is available for testing: \*\*v0\.21\.0-dev\.990\*\*/);
+  const opening = announcement(template, { version: '0.21.0-dev.990', url: 'https://x/r', role: '123', changes: true, opening: true });
+  assert.match(opening, /^Hello <@&123>, a new version is available for testing: \*\*v0\.21\.0-dev\.990\*\*/);
   assert.match(opening, /Download: https:\/\/x\/r/);
   assert.match(opening, /Changelog below/);
-  const reply = announcement({ version: '0.21.0-dev.991', url: 'u', role: '', since: 'v0.21.0-dev.990', changes: false, opening: false });
-  assert.match(reply, /^Hello testers,/);
+  assert.doesNotMatch(opening, /\{|\}/, 'every placeholder filled');
+  const reply = announcement(template, { version: '0.21.0-dev.991', url: 'u', role: '', since: 'v0.21.0-dev.990', changes: false, opening: false });
+  assert.match(reply, /^Hello Testers,/);
   assert.match(reply, /No new changelog entry since v0\.21\.0-dev\.990\./);
 });

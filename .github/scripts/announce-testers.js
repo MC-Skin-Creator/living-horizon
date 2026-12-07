@@ -4,8 +4,8 @@
  * channel of the DISCORD_WEBHOOK_TESTERS webhook (a repository secret). Each version
  * X.Y.Z gets a post of its own, named after it: the first build of a version opens it
  * with the whole Unreleased changelog, and each later build replies in it with the
- * entries added or changed since the build before. No dependency and no AI: the text is
- * what the pull requests wrote, in English.
+ * entries added or changed since the build before. No dependency and no AI: the messages
+ * are the template .github/discord/testers.md, the changelog what the pull requests wrote.
  *
  *   node .github/scripts/announce-testers.js --version 0.21.0-dev.990 --url <release page>
  *        [--thread <post id> --since v0.21.0-dev.984] [--dry]
@@ -20,6 +20,7 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 const { execFileSync } = require('child_process');
 const fragments = require('./changelog-fragments');
 
@@ -34,10 +35,17 @@ function entriesOf(since) {
   const { fragments: waiting, errors } = fragments.read();
   for (const e of errors) console.log('::warning::' + e);
   if (since) {
-    const changed = new Set(execFileSync('git', ['diff', '--name-only', '--diff-filter=AM', since, 'HEAD', '--',
-      'changelog/unreleased/'], { encoding: 'utf8', cwd: fragments.ROOT })
-      .split('\n').filter(Boolean).map(f => f.replace(/^changelog\/unreleased\//, '')));
-    return waiting.filter(f => changed.has(f.file)).map(f => ({ part: f.part, kind: f.kind, text: f.en }));
+    let diff = null;
+    try {
+      diff = execFileSync('git', ['diff', '--name-only', '--diff-filter=AM', since, 'HEAD', '--', 'changelog/unreleased/'],
+        { encoding: 'utf8', cwd: fragments.ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch (e) {
+      console.log('::warning::' + since + ' cannot be compared with this build: the whole changelog is posted.');
+    }
+    if (diff !== null) {
+      const changed = new Set(diff.split('\n').filter(Boolean).map(f => f.replace(/^changelog\/unreleased\//, '')));
+      return waiting.filter(f => changed.has(f.file)).map(f => ({ part: f.part, kind: f.kind, text: f.en }));
+    }
   }
   const file = fragments.ROOT + '/changelog/en.md';
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -83,19 +91,42 @@ function changelogMessages(entries) {
   return messages;
 }
 
-/** The message that calls the testers. */
-function announcement({ version, url, role, since, changes, opening }) {
-  const hello = role ? 'Hello <@&' + role + '>' : 'Hello testers,';
-  const out = [hello + ' a new version is available for testing: **v' + version + '**', '', '🔗 Download: ' + url, ''];
-  if (opening) {
-    out.push(changes ? 'Changelog below, please keep your feedback in this post 👇'
-      : 'No changelog entry yet. Please keep your feedback in this post 👇');
-  } else {
-    out.push(changes ? 'What changed since ' + since + ' is below 👇'
-      : 'No new changelog entry since ' + since + '.');
+const TEMPLATE = path.join(fragments.ROOT, '.github', 'discord', 'testers.md');
+const SECTIONS = ['title', 'first', 'first-empty', 'next', 'next-empty'];
+const PLACEHOLDERS = ['ping', 'version', 'base', 'url', 'since'];
+
+/** The template's sections, by name: the text under each "## name", its comment left out. */
+function readTemplate(text) {
+  const sections = {};
+  let name = null;
+  for (const line of text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
+    const heading = /^## (.+?)\s*$/.exec(line);
+    if (heading) { name = heading[1]; sections[name] = []; }
+    else if (name) sections[name].push(line);
   }
-  out.push('', 'Some of these changes may hurt your performance. If you notice a drop, please report it. Thank you all!');
-  return out.join('\n');
+  for (const key of Object.keys(sections)) sections[key] = sections[key].join('\n').trim();
+  const missing = SECTIONS.filter(s => !sections[s]);
+  if (missing.length) throw new Error('The testers\' template has no ' + missing.join(', ') + ' section.');
+  for (const [key, value] of Object.entries(sections)) {
+    for (const [, word] of value.matchAll(/\{([a-z]+)\}/g)) {
+      if (!PLACEHOLDERS.includes(word)) throw new Error('The template\'s ' + key + ' uses {' + word + '}, which is not one of '
+        + PLACEHOLDERS.map(p => '{' + p + '}').join(', ') + '.');
+    }
+  }
+  return sections;
+}
+
+/** A section with its placeholders filled. */
+function fill(template, section, values) {
+  return template[section].replace(/\{([a-z]+)\}/g, (_, word) => values[word] ?? '');
+}
+
+/** The message that calls the testers, from the template. */
+function announcement(template, { version, url, role, since, changes, opening }) {
+  const section = (opening ? 'first' : 'next') + (changes ? '' : '-empty');
+  return fill(template, section, {
+    ping: role ? '<@&' + role + '>' : 'Testers', version, base: baseOf(version), url, since: since || ''
+  });
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -146,14 +177,15 @@ async function main(argv) {
     return 0;
   }
 
+  const template = readTemplate(fs.readFileSync(TEMPLATE, 'utf8'));
   const send = async (opening, entries) => {
     const changes = changelogMessages(entries);
     const first = {
       username: PROJECT,
-      content: announcement({ version, url, role, since, changes: changes.length > 0, opening }),
+      content: announcement(template, { version, url, role, since, changes: changes.length > 0, opening }),
       allowed_mentions: role ? { parse: [], roles: [role] } : { parse: [] }
     };
-    if (opening) first.thread_name = PROJECT + ' ' + baseOf(version);
+    if (opening) first.thread_name = fill(template, 'title', { base: baseOf(version), version }).slice(0, 100);
     const rest = changes.map(content => ({ username: PROJECT, content, allowed_mentions: { parse: [] } }));
     if (dry) {
       console.log(JSON.stringify({ thread: opening ? '(new post)' : thread, messages: [first].concat(rest) }, null, 2));
@@ -193,7 +225,7 @@ async function main(argv) {
   return result.partial ? 1 : 0;
 }
 
-module.exports = { baseOf, changelogMessages, announcement, LIMIT };
+module.exports = { baseOf, changelogMessages, readTemplate, announcement, TEMPLATE, LIMIT };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(code => process.exit(code), e => { console.error(e); process.exit(1); });
