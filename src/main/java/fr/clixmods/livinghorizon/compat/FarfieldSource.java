@@ -12,6 +12,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -133,6 +136,23 @@ final class FarfieldSource implements LodSource {
 
     @Override
     public LodWorld.@Nullable Surface column(Object world, int x, int z) throws Throwable {
+        return column(world, x, z, null);
+    }
+
+    /** A section of its world, read once per {@code sections} when one is given (along a ray). */
+    private static @Nullable Object section(Object world, long sectionKey, @Nullable Map<Long, Optional<Object>> sections)
+            throws ReflectiveOperationException {
+        if (sections != null) {
+            Optional<Object> known = sections.get(sectionKey);
+            if (known != null) return known.orElse(null);
+        }
+        Object section = (boolean) exists.invoke(world, sectionKey) ? read.invoke(world, sectionKey) : null;
+        if (sections != null) sections.put(sectionKey, Optional.ofNullable(section));
+        return section;
+    }
+
+    private LodWorld.@Nullable Surface column(Object world, int x, int z, @Nullable Map<Long, Optional<Object>> sections)
+            throws Throwable {
         reads.incrementAndGet();
         int airId = (int) air.invoke(world);
         Object classes = materials.invoke(world);
@@ -143,9 +163,7 @@ final class FarfieldSource implements LodSource {
             boolean any = false;
             Integer waterTop = null;
             for (int sy = Math.floorDiv(maxY - 1, size); sy >= Math.floorDiv(minY, size); sy--) {
-                long sectionKey = (long) pack.invoke(null, level, sx, sy, sz);
-                if (!(boolean) exists.invoke(world, sectionKey)) continue;
-                Object section = read.invoke(world, sectionKey);
+                Object section = section(world, (long) pack.invoke(null, level, sx, sy, sz), sections);
                 if (section == null) continue;
                 any = true;
                 for (int vy = SIZE - 1; vy >= 0; vy--) {
@@ -220,18 +238,23 @@ final class FarfieldSource implements LodSource {
         return state;
     }
 
-    /** Walks the ray in steps that grow with the distance, against the top of each column. */
+    /**
+     * Walks the ray a block at a time up to 256 blocks, then in steps of up to 4, against the top of
+     * each column: a wall a few blocks thick is never stepped over near. Each section is decoded
+     * once per ray.
+     */
     @Override
     public double firstHit(Object world, double ax, double ay, double az, double dx, double dy, double dz,
                            double from, double to) throws Throwable {
         long last = Long.MIN_VALUE;
         LodWorld.Surface column = null;
-        for (double t = from; t < to; t += Math.clamp(t / 32.0, 1.0, 16.0)) {
+        Map<Long, Optional<Object>> sections = new HashMap<>();
+        for (double t = from; t < to; t += Math.clamp(t / 256.0, 1.0, 4.0)) {
             int x = (int) Math.floor(ax + dx * t), z = (int) Math.floor(az + dz * t);
             long at = (long) x << 32 | (z & 0xFFFFFFFFL);
             if (at != last) {
                 last = at;
-                column = column(world, x, z);
+                column = column(world, x, z, sections);
             }
             if (column != null && !column.water() && ay + dy * t <= column.y() + 1) return t;
         }
