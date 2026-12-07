@@ -12,7 +12,8 @@ skill is for the other cases: the workflow had no webhook, its post failed, or t
 the text to paste elsewhere. Without the label, nothing is published, so the newest
 pre-release may be older than `develop`: say so to the user, and suggest running the testing
 workflow by hand from `develop`. This skill turns the newest pre-release into a Discord message
-(in English) that asks the community to test it, in the same words as the workflow. Nothing is
+(in English) that asks the community to test it, in the words of the workflow's template
+(`.github/discord/testers.md`) when the user asks for the forum's. Nothing is
 posted: the message is handed back to the user to paste.
 
 ## Steps

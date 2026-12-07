@@ -246,12 +246,17 @@ When in doubt, label it: a broken loader found at release costs more than one fu
 full build as `build`, at the version its merge will publish, and once merged
 `.github/workflows/testing.yml` publishes `develop` as a GitHub pre-release `vX.Y.Z-dev.N`
 (`release-version.sh develop`: N counts the commits), taking the pull request's jars when the
-merge holds the same files, and calls the testers on Discord once it is downloadable. Only the
-user adds it, when they want testers: an AI agent never does unless asked. Run by hand from
+merge holds the same files, and calls the testers on Discord once it is downloadable. The
+user decides when a version goes to the testers. When they ask for it ("a version to test",
+"for the testers", "send it to the testers"), an AI agent adds the label to the pull request
+it opens or names (`gh api repos/{owner}/{repo}/issues/{n}/labels -f 'labels[]=testing'`),
+says so, and adds `build` too where it is missing; it never adds it unasked. Run by hand from
 `develop`, the workflow does the same for its head. Two merges in a row announce the newer
 only. The call goes to a forum channel (the webhook in `DISCORD_WEBHOOK_TESTERS`, a secret),
 pinging the role whose ID is in `DISCORD_ROLE_TESTERS` (a variable; no ping without it), with
-`.github/scripts/announce-testers.js`: one post per X.Y.Z, opened with the whole Unreleased
+`.github/scripts/announce-testers.js`, in the words of the template `.github/discord/testers.md`
+(the post's title, the first build's call and a later build's, each with and without a
+changelog; its comment lists the placeholders): one post per X.Y.Z, opened with the whole Unreleased
 changelog in English, then a reply per later build with the entries added or changed since the
 build before. The post's id is kept in the pre-release's notes (`<!-- discord-thread: … -->`),
 where the next build of that version finds it. A pre-release whose X.Y.Z is released is
