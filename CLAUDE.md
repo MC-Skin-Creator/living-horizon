@@ -689,6 +689,14 @@ come back, add it here in the same pull request: this file is what the next sess
   that turns the head without `yHeadRotO`. A mob the mod draws in the game's place is told seen
   (`compat/EntityCulling.drawn`, from `GhostRenderer`); the `headturn` scenario checks it with
   Entity Culling in `-Plh.mods`.
+- **Distant figures sliding and jerking with Entity Model Features** (Fresh Animations or a player
+  animation pack; issue #331): EMF plays an entity's animations once in `distance / 20` frames
+  (its *Animation LOD*, from the player, times FOV / 70, fewer under 59 FPS) and keeps the last
+  pose in between, one frame in 25 at 500 blocks. `GhostRenderer.extract` notes each figure (`EmfLink.drawn`), and `EmfLodMixin`
+  answers EMF's `isLODSkippingThisFrame` with no skip for them (`EMFLODHandler` from 3.3,
+  `EMFAnimationEntityContext` before), except in Iris's shadow pass. The `emf` scenario checks it
+  with a pack of its own (`run.sh emf --with entity-model-features,entitytexturefeatures`); at a
+  narrow FOV and close cows EMF skips nothing, and the scenario would prove nothing.
 - **Distant mobs wrong with Entity Texture Features, Entity Model Features or Fresh Animations**
   (every far cow of a pack of random textures in one texture as an impostor; Fresh Animations'
   fish lying on their side far away; before 1.21.9, far mobs in the game's textures, or all in

@@ -267,7 +267,7 @@ public final class EntityFeaturesScenario implements Scenario {
             Files.createDirectories(folder);
             ImageIO.write(plain(base, 0xEB28EB), "png", folder.resolve(file + "2.png").toFile());
             ImageIO.write(plain(base, 0xF0D21E), "png", folder.resolve(file + "3.png").toFile());
-            Files.writeString(root.resolve("pack.mcmeta"), mcmeta());
+            Files.writeString(root.resolve("pack.mcmeta"), mcmeta("Living Horizon test: random cows"));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write the test pack", e);
         }
@@ -285,19 +285,19 @@ public final class EntityFeaturesScenario implements Scenario {
         return out;
     }
 
-    /** The pack's description, made for this game version. */
-    private static String mcmeta() {
+    /** A test pack's description, made for this game version. */
+    static String mcmeta(String description) {
         //? if >=1.21.9 {
         var format = SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES);
         String range = "[" + format.major() + "," + format.minor() + "]";
-        return "{\"pack\":{\"description\":\"Living Horizon test: random cows\",\"min_format\":" + range
+        return "{\"pack\":{\"description\":\"" + description + "\",\"min_format\":" + range
                 + ",\"max_format\":" + range + "}}";
         //?} elif >=1.21.6 {
         /*int format = SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES);
-        return "{\"pack\":{\"description\":\"Living Horizon test: random cows\",\"pack_format\":" + format + "}}";
+        return "{\"pack\":{\"description\":\"" + description + "\",\"pack_format\":" + format + "}}";
         *///?} else {
         /*int format = SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES);
-        return "{\"pack\":{\"description\":\"Living Horizon test: random cows\",\"pack_format\":" + format + "}}";
+        return "{\"pack\":{\"description\":\"" + description + "\",\"pack_format\":" + format + "}}";
         *///?}
     }
 
