@@ -14,8 +14,10 @@ val minecraftVersion = "1.7.10"
 val forgeVersion = "10.13.4.1614"
 
 group = "fr.clixmods"
-version = modVersion
-base.archivesName.set("livinghorizon-forge-$minecraftVersion")
+// Named like every other target's jar, which the release and the platforms find by it:
+// livinghorizon-0.20.0+mc1.7.10-forge.jar.
+version = "$modVersion+mc$minecraftVersion-forge"
+base.archivesName.set("livinghorizon")
 
 java {
     toolchain {
@@ -112,4 +114,14 @@ tasks.processResources {
     from(rootDir.resolve("../../src/main/resources/assets/livinghorizon/icon.png")) {
         into("assets/livinghorizon")
     }
+}
+
+// What the release takes: the reobfuscated jar, in the repository's build/libs/<mod version>/,
+// where every Stonecutter target's buildAndCollect puts its own.
+tasks.register<Copy>("buildAndCollect") {
+    group = "build"
+    description = "Builds the mod jar and copies it to ../../build/libs/{mod version}/"
+    dependsOn(tasks.build)
+    from(tasks.named("reobfJar"))
+    into(rootDir.resolve("../../build/libs/$modVersion"))
 }
