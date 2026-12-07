@@ -123,8 +123,8 @@ public final class LodWorld {
      */
     private static volatile ConcurrentHashMap<Long, Known> memory = new ConcurrentHashMap<>();
 
-    private static final LodSource[] SOURCES = {new VoxySource(), new DhSource(), new LodistanceSource(),
-            new FarViewSource(), new EcstaticSource()};
+    /** Each far-terrain mod's reader, in the order of {@link FarTerrainMods}. */
+    private static final LodSource[] SOURCES = FarTerrainMods.sources();
 
     private LodWorld() {
     }

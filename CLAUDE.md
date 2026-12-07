@@ -150,7 +150,8 @@ Writing the mobs into Voxy's depth over the whole screen, for Photon's shadows, 
 water under Photon. Check any change to `compat/` against this section.
 
 Supporting a new far-terrain mod, or saying how well one is supported: the `far-terrain-mod`
-skill (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
+skill (a new mod is one `FarTerrainMod` adapter, with the capabilities it has, and one line in
+`FarTerrainMods`) (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
 that changes the support of Voxy, Distant Horizons or another such mod.
 
 ## Easter eggs are secret
@@ -331,7 +332,8 @@ come back, add it here in the same pull request: this file is what the next sess
   `/livinghorizon lod`, with *Lazy far depth* off, since lazy depth hides the real reason.
   "off" there means a step threw and the depth stays off until a restart: the log says why
   ("Using the far terrain's depth failed"). "a step changes GL state its bracket did not
-  save": a step's `GlState.save` asks for more than `beforeEntities`' bracket around it.
+  save": a step's `GlState.save` asks for more than `beforeEntities`' bracket around it, which
+  saves what the merged mod's `DepthMerge.glSave()` says.
 - **Part of the far terrain's depth missing, cut along a straight line** (a far mob showing
   through Voxy's or Distant Horizons' terrain on one side of an edge, the depth view fine):
   the merge is held to a rectangle round the figures (`FarDepth.region`, *Local Far Depth*).
@@ -394,13 +396,13 @@ come back, add it here in the same pull request: this file is what the next sess
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
 - **Distant mobs through Lodistance's terrain** (Fabric 26.3; hidden only far behind its hills):
   with Sodium, Lodistance writes its terrain into the game's depth at half the depth of its
-  distance, so that the game's terrain always wins. `FarDepth.mergeLodistance` moves the pixels
+  distance, so that the game's terrain always wins. `LodistanceTerrain.merge` moves the pixels
   farther across than any of the game's chunks to their real depth around the entities; without
   Sodium its depth is a texture of its own, merged like Distant Horizons'. It has no API and no
   source: `LodistanceLink` reads its fields, so check a new version by decompiling its jar from
   CurseForge (in the scratchpad, never copied in). Not done yet with Vulkan or a shader pack.
   Distant mobs a flat patch of fog colour on its clear hills: its terrain has no atmospheric
-  fog, which the game still gave the entities; `FarFog.lodistance` gives them its ramp alone.
+  fog, which the game still gave the entities; `LodistanceTerrain`'s fog gives them its ramp alone.
   The `lodistance` scenario checks it (its jar in `build/game-test-mods/26.3-with/lodistance/`,
   `--with lodistance`, with and without `--sodium`).
 - **Distant mobs painted over by Ecstatic's terrain behind them** (NeoForge 1.21.1, single
@@ -431,7 +433,7 @@ come back, add it here in the same pull request: this file is what the next sess
   (`DhSource.Opened`), and `LodWorld.suspend` interrupts those still waiting (`ModCalls`), which
   Distant Horizons answers as cancelled. The game's thread never waits for a read of another mod.
 - **Depth view lighter or darker as far mobs show or hide**: the game's far plane follows the
-  farthest figure drawn (`GhostRenderer.farPlane`); the view shades against `FarDepth.VIEW_FAR`.
+  farthest figure drawn (`GhostRenderer.farPlane`); the view shades against `DepthView.VIEW_FAR`.
 - **Far View** (Forge and NeoForge, 1.20.1 to 1.21.4; no API, no source): it draws its height
   grid into the game's own depth, before the entities, with the game's projection pushed out, so
   nothing merges it. Every distant mob hidden past the render distance with it: its grid not read
@@ -470,13 +472,13 @@ come back, add it here in the same pull request: this file is what the next sess
   terrain meets Voxy's, the game's part shrunk towards the bottom left): a shader pack's render
   scale, Photon's TAAU most often. The pack draws the world, entities included, in the bottom
   left corner of the depth texture and tells Voxy so with `useViewportDims` and `renderScale`
-  in its `voxy.json`; Voxy's viewport `width`/`height` is that corner. `FarDepth.notePicture`
+  in its `voxy.json`; Voxy's viewport `width`/`height` is that corner. `VoxyTerrain.picture`
   reads it, and anything drawn into or read from the game's depth must stay inside it.
   Distant Horizons is not told: `IrisLink.packScale` reads Photon's own options
   (`TAAU`, `TAAU_RENDER_SCALE`) from Iris, the value its `voxy.json` gives Voxy.
 - **Terrain shadows across distant mobs** (Photon with Voxy, the edge of a ledge's shadow on a
   mob standing in front of it): the pack shades fragments past the render distance plus 64
-  blocks with shadows marched through Voxy's own depth. `FarDepth.intoVoxy` writes our figures
+  blocks with shadows marched through Voxy's own depth. `VoxyTerrain.write` (its `FigureDepth`) writes our figures
   there, inside the screen rectangles `FarDepth.figure` collects, past the render distance and
   only where they were just drawn; anything wider (Voxy's water gone under Photon) is a bug.
 - **Flat geometry lit wrong under shaders** (impostors, bird silhouettes dark or lit from
@@ -502,7 +504,7 @@ come back, add it here in the same pull request: this file is what the next sess
   with OpenGL follows `DepthFar.reversed()`, read from the projection, never `REVERSED`.
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
-  already open when `FarDepth.merge` runs. The merge sets it itself there, as `mergeDh` does.
+  already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.
@@ -774,7 +776,7 @@ come back, add it here in the same pull request: this file is what the next sess
   `GlCache` keeps what OpenGL said of a texture's size and format and a framebuffer's
   attachment, asked again on a resize and once a second. A texture this mod makes or deletes
   is told to it (`GlCache.made`, `deleted`); one made elsewhere under an old name at the same
-  size is only seen at the next refresh. A step drawing inside a `FarDepth.GlState` bracket
+  size is only seen at the next refresh. A step drawing inside a `GlState` bracket
   that changes more than the bracket saved throws: widen the bracket's `save`. A step that
   starts drawing into a framebuffer with colour must save `GlState.COLOUR` and set blending
   and the colour mask itself.
@@ -983,7 +985,7 @@ come back, add it here in the same pull request: this file is what the next sess
   pack, with Voxy's fog on): Voxy stops its terrain's fog growing past a limit of its own, which
   the game's fog on entities does not know. `FarFog` gives the world's entities Voxy's curve, from
   a second fog `FogRendererMixin` writes next to the game's; a new Voxy that computes its limit
-  otherwise (`NormalRenderPipeline.finish`, `javap`) needs `FarFog.voxyLimit` to follow.
+  otherwise (`NormalRenderPipeline.finish`, `javap`) needs `VoxyTerrain`'s `voxyLimit` to follow.
 - **Distant mobs sharp against Distant Horizons' fogged terrain** (no fog on them at all, without a
   shader pack): Distant Horizons pushes both of the game's fog ramps out to 4×10¹⁴ blocks and fogs
   its terrain in a pass of its own. `DhFog` gives the entities its far fog through the game's two
@@ -994,7 +996,7 @@ come back, add it here in the same pull request: this file is what the next sess
   depth view looks right): from 26.3 the game caches blending and the colour mask per draw
   buffer and skips the call when its cache already says so. Anything that toggles `GL_BLEND` or
   `glColorMask` for all buffers at once and puts back the first buffer's value desynchronises
-  that cache for the pack's other buffers. `FarDepth.GlState` saves and restores both per draw
+  that cache for the pack's other buffers. `GlState` saves and restores both per draw
   buffer (`glEnablei`, `glColorMaski`); every raw GL draw of the mod goes through it.
 - **CI jobs running for hours, or failing on a Forge node with `IOException: closed`**
   (`Received RST_STREAM`, after a `Cache miss!` stack trace that is only information): Forge's
