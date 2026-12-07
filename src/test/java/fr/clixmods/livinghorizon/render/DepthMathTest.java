@@ -215,6 +215,43 @@ class DepthMathTest {
      * depth): Distant Horizons' stored depth, in either of its layouts, through its terms or its
      * whole matrix, into the game's in each of its layouts lands where the game draws the point.
      */
+    /**
+     * Farfield's depth (its client API): the game's projection with near and far planes of its
+     * own, times the camera's turn, OpenGL's -1..1, handed out as the inverse of that whole
+     * view-projection, to a position from the camera. Its stored depth, through that inverse, into
+     * the game's in each of its layouts lands where the game draws the point: the {@code w} row of
+     * a view-projection divides by the same {@code z} as the projection's alone.
+     */
+    @Test
+    void farfieldDepthThroughItsInverseViewProjection() {
+        Matrix4f turn = new Matrix4f().rotateX((float) Math.toRadians(12)).rotateY((float) Math.toRadians(-130));
+        float[] farfieldTerms = DepthMath.terms(96f, 9000f, false, false);
+        Matrix4f farfield = new Matrix4f(perspective(NEAR, FAR, false, false)).mul(bobbing())
+                .m22(farfieldTerms[0]).m32(farfieldTerms[1]).mul(turn);
+        Matrix4f inverse = new Matrix4f();
+        assertTrue(DepthMath.invert(farfield.get(new float[16]), false, inverse));
+        for (boolean reversed : BOTH) {
+            for (boolean zeroToOne : BOTH) {
+                Matrix4f game = perspective(NEAR, FAR, reversed, zeroToOne).mul(bobbing());
+                float[] gameTerms = DepthMath.fromProjection(game);
+                assertNotNull(gameTerms);
+                for (float[] v : new float[][]{{-300, 40, 250}, {600, -10, 800}, {-2000, 120, 2500}, {150, 0, 120}}) {
+                    Vector4f clip = farfield.transform(new Vector4f(v[0], v[1], v[2], 1f));
+                    if (clip.w <= 0) continue;
+                    float x = (clip.x / clip.w) * 0.5f + 0.5f, y = (clip.y / clip.w) * 0.5f + 0.5f;
+                    float stored = stored(farfield, v[0], v[1], v[2], false);
+                    if (stored >= 1f) continue;
+                    float z = DepthMath.dhViewZ(stored, 0f, 0f, true, inverse, x, y);
+                    Vector4f view = new Matrix4f(turn).transform(new Vector4f(v[0], v[1], v[2], 1f));
+                    String at = "reversed " + reversed + ", 0..1 " + zeroToOne + ", at " + v[0] + ", " + v[2];
+                    assertTrue(z < 0f, at);
+                    assertEquals(stored(game, view.x, view.y, view.z, zeroToOne),
+                            DepthMath.depth(gameTerms[0], gameTerms[1], zeroToOne, -z), 2e-4f, at);
+                }
+            }
+        }
+    }
+
     @Test
     void distantHorizonsDepthIntoTheGamesAsTheShadersDo() {
         Matrix4f bob = bobbing();

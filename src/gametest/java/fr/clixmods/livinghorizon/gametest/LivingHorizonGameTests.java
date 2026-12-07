@@ -60,6 +60,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.OcclusionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OfflineTabListScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OtherDimensionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LinksScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.FarfieldScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LodistanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OptionsButtonScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OptionsScreenScenario;
@@ -186,6 +187,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new GiantCullScenario(),
             new GiantZombieScenario(),
             new LodistanceScenario(),
+            new FarfieldScenario(),
             new UnloadScenario(),
             new UndergroundScenario(),
             new MobFileScenario(),
