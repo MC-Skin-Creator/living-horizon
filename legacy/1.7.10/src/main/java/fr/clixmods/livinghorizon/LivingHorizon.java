@@ -18,7 +18,8 @@ import org.apache.logging.log4j.Logger;
         // Everything is drawn on the client: a server without the mod, or with another
         // version of it, is joined all the same.
         acceptableRemoteVersions = "*",
-        acceptedMinecraftVersions = "[1.7.10]")
+        acceptedMinecraftVersions = "[1.7.10]",
+        guiFactory = "fr.clixmods.livinghorizon.client.GuiFactory")
 public final class LivingHorizon {
     public static final String MOD_ID = "livinghorizon";
     public static final Logger LOG = LogManager.getLogger("Living Horizon");
@@ -30,6 +31,7 @@ public final class LivingHorizon {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        Settings.load(event.getSuggestedConfigurationFile());
         proxy.preInit(event);
     }
 
