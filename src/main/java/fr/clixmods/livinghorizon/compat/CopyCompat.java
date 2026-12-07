@@ -27,6 +27,15 @@ interface CopyCompat extends CreatureCompat {
     default void loaded(Entity copy, CompoundTag tag) {
     }
 
+    /**
+     * How the copy of a remembered mob flies far away, whatever its kind, once it was
+     * {@link #prepareCopy made ready}: one left in the air; null for one that walks. Every tick of
+     * every copy it covers.
+     */
+    default @Nullable MobFlight copyFlight(Entity copy) {
+        return null;
+    }
+
     /** Makes the copy of a remembered mob of this type id ready to be drawn as its mod draws it, once, as it is made. */
     default void prepareCopy(String type, Entity copy) {
     }

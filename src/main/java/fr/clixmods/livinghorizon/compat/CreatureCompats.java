@@ -31,6 +31,8 @@ public final class CreatureCompats {
             new Entry("Ambient Birds", () -> Platform.isModLoaded("ambientbirds"), AmbientBirds::new),
             new Entry("The Graveyard", () -> Platform.isModLoaded("graveyard"), Graveyard::new),
             new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFire::new),
+            new Entry("Alex's Mobs", () -> Platform.isModLoaded("alexsmobs"), AlexsMobs::new),
+            new Entry("Alex's Caves", () -> Platform.isModLoaded("alexscaves"), AlexsCaves::new),
             new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCulling::new),
             new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkies::new),
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
@@ -76,6 +78,18 @@ public final class CreatureCompats {
     /** Gives a copy just loaded from {@code tag} what its mod's own load threw away on the client. */
     public static void loaded(Entity copy, CompoundTag tag) {
         for (CopyCompat compat : registry().of(CreatureRegistry.COPY, copy.getClass())) compat.loaded(copy, tag);
+    }
+
+    /**
+     * How the copy of a remembered mob flies far away when its kind alone does not say: another
+     * mod's flyer left in the air (Alex's Mobs' birds, Ice and Fire's dragons). Null for one that walks.
+     */
+    public static @Nullable MobFlight copyFlight(Entity copy) {
+        for (CopyCompat compat : registry().of(CreatureRegistry.COPY, copy.getClass())) {
+            MobFlight flight = compat.copyFlight(copy);
+            if (flight != null) return flight;
+        }
+        return null;
     }
 
     /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
