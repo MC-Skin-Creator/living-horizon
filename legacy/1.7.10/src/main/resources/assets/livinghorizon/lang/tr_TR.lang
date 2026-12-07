@@ -1,0 +1,25 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Canlılar
+livinghorizon.options.distantMobs=Canlıları Göster
+livinghorizon.options.distantMobs.tooltip=Hayvanlar, köylüler ve golemler menzil dışına çıktıklarında da en son görüldükleri yerde görünür kalır.
+livinghorizon.options.maxDistantMobs=En Fazla Canlı
+livinghorizon.options.maxDistantMobs.tooltip=Aynı anda kaç uzak canlının gösterileceği, önce en yakınlar. Düşürmek performansı arttırır.
+livinghorizon.options.mobMaxDistance=Canlı Görüş Mesafesi
+livinghorizon.options.mobMaxDistance.tooltip=Uzak canlıların ne kadar uzağa kadar gösterileceği.
+livinghorizon.options.players=Uzaktaki Oyuncular
+livinghorizon.options.enabled=Oyuncuları Göster
+livinghorizon.options.enabled.tooltip=Diğer oyuncuları, sunucunun onları göndermeyi bıraktığı mesafenin ötesinde de göstermeye devam eder.
+livinghorizon.options.offlinePlayers=Çevrim Dışı Oyuncu
+livinghorizon.options.offlinePlayers.tooltip=Oyundan çıkan oyuncular geri gelene kadar oldukları yerde kalır. KAPALI: ne gösterilir ne de hatırlanırlar.
+livinghorizon.options.playerMaxDistance=Oyuncu Görüş Mesafesi
+livinghorizon.options.playerMaxDistance.tooltip=Uzaktaki oyuncuların ne kadar uzağa kadar gösterileceği.
+livinghorizon.options.simplification=Basitleştirme
+livinghorizon.options.impostors=Basit Canlılar
+livinghorizon.options.impostors.tooltip=Belli bir mesafeden sonra canlılar tam 3D modeller yerine resimler olarak çizilir. Fark uzaktan zor görülür ve çok canlı varken performans çok daha iyidir.\n\nPerformans etkisi: Yüksek
+livinghorizon.options.impostorPlayers=Basit Oyuncular
+livinghorizon.options.impostorPlayers.tooltip=Uzaktaki oyuncular da canlılar gibi basitleştirilir. KAPALI: her mesafede tam modellerini korurlar, böylece görünümleri ve zırhları tüm ayrıntısıyla kalır.\n\nPerformans etkisi: Orta
+livinghorizon.options.impostorDistance=Basitleştirme Mesafesi
+livinghorizon.options.impostorDistance.tooltip=Varlıkların basitleştirilmeye başladığı mesafe. Düşük değer performansı arttırır; yüksek değer tam modelleri daha uzun süre korur. KAPALI yalnızca boyutu kullanır.\n\nPerformans etkisi: Yüksek
+livinghorizon.options.impostorPixels=Basitleştirme Boyutu
+livinghorizon.options.impostorPixels.tooltip=Ekranda bundan küçük görünen varlıklar, basitleştirme mesafesinden yakında olsalar da basitleştirilir. Yüksek değer performansı arttırır; KAPALI yalnızca mesafeyi kullanır.\n\nPerformans etkisi: Orta

@@ -3,7 +3,9 @@ package fr.clixmods.livinghorizon.track;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,15 +39,15 @@ class ByDistanceTest {
     @Test
     void theSpyglassFirst() {
         // Where the spyglass looks: its distance as it is; elsewhere a billion blocks more, as choosing does.
-        List<double[]> mobs = new ArrayList<>(List.of(new double[]{10, 0}, new double[]{3000, 1}, new double[]{20, 0},
+        List<double[]> mobs = new ArrayList<>(Arrays.asList(new double[]{10, 0}, new double[]{3000, 1}, new double[]{20, 0},
                 new double[]{2000, 1}));
         ByDistance.sort(mobs, mob -> mob[1] == 1 ? mob[0] : mob[0] + 1e9);
-        assertEquals(List.of(2000.0, 3000.0, 10.0, 20.0), mobs.stream().map(mob -> mob[0]).toList());
+        assertEquals(Arrays.asList(2000.0, 3000.0, 10.0, 20.0), mobs.stream().map(mob -> mob[0]).collect(Collectors.toList()));
     }
 
     @Test
     void negativeCountsAsNothing() {
-        List<double[]> mobs = new ArrayList<>(List.of(new double[]{4}, new double[]{-2}, new double[]{0}));
+        List<double[]> mobs = new ArrayList<>(Arrays.asList(new double[]{4}, new double[]{-2}, new double[]{0}));
         ByDistance.sort(mobs, mob -> mob[0]);
         assertEquals(4.0, mobs.get(2)[0]);
     }

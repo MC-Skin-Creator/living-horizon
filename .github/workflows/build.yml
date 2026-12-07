@@ -97,6 +97,11 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'build')
         || contains(github.event.pull_request.labels.*.name, 'testing') }}
       versions: ${{ steps.versions.outputs.nodes }}
+      # The Minecraft 1.7.10 port (legacy/1.7.10), a Gradle project apart from the Stonecutter
+      # targets: built when its files change, or with the `build` label.
+      legacy: >-
+        ${{ steps.changes.outputs.legacy == 'true'
+        || contains(github.event.pull_request.labels.*.name, 'build') }}
 
     steps:
       - name: Checkout
@@ -141,6 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           code=true
+          legacy=true
           if git rev-parse -q --verify 'HEAD^2' >/dev/null && files=$(git diff --name-only 'HEAD^1' HEAD); then
             code=false
             while IFS= read -r file; do
@@ -149,8 +155,16 @@ jobs:
                 *) code=true; break ;;
               esac
             done <<< "$files"
+            legacy=false
+            # Its own files, and the main tree's files it compiles as they are (shared-sources.txt).
+            shared=$(grep -vE '^[[:space:]]*(#|$)' legacy/1.7.10/shared-sources.txt || true)
+            if grep -qE '^(legacy/|\.github/workflows/build\.yml$|\.github/scripts/gradle\.sh$)' <<< "$files" \
+              || { [ -n "$shared" ] && grep -qxF "$shared" <<< "$files"; }; then
+              legacy=true
+            fi
           fi
-          echo "Code changed: ${code}"
+          echo "Code changed: ${code}, 1.7.10 port changed: ${legacy}"
+          echo "legacy=${legacy}" >> "$GITHUB_OUTPUT"
           if [ "$code" = false ]; then
             echo 'Only documentation changed: no target is built.' >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -211,6 +225,50 @@ jobs:
           name: test-report-${{ matrix.node }}
           path: versions/${{ matrix.node }}/build/reports/tests/test
           retention-days: 7
+
+  # The Minecraft 1.7.10 port: a Gradle project of its own (legacy/1.7.10, RetroFuturaGradle),
+  # never a Stonecutter target, and not released yet. Its jar is attached for 14 days.
+  legacy-1_7_10:
+    needs: version
+    if: needs.version.outputs.legacy == 'true'
+    name: build 1.7.10-forge (legacy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDKs
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          # Java 8 compiles and runs the game; the last entry, 25, runs Gradle itself
+          # (RetroFuturaGradle 2 is built for it).
+          java-version: |
+            8
+            25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Build
+        # A download that fails or hangs is tried again (gradle.sh); a compile error is not.
+        working-directory: legacy/1.7.10
+        env:
+          GRADLE_JAVA_HOMES: JAVA_HOME_8_X64,JAVA_HOME_25_X64
+        run: ../../.github/scripts/gradle.sh build
+
+      - name: Upload the jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: livinghorizon-1.7.10-forge
+          path: |
+            legacy/1.7.10/build/libs/*.jar
+            !legacy/1.7.10/build/libs/*-dev.jar
+          retention-days: 14
 
   # Into main, or with the `build` or `testing` label: every target, its tests and its jar.
   build:

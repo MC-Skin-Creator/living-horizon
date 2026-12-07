@@ -136,8 +136,8 @@ public final class ImpostorViews {
         double l1 = Math.abs(lx) + Math.abs(ly) + Math.abs(lz);
         double gx = (lx + lz) / l1, gy = (lx - lz) / l1;
         double px = (gx * 0.5 + 0.5) * (grid - 1), py = (gy * 0.5 + 0.5) * (grid - 1);
-        int cx = Math.clamp((int) Math.floor(px), 0, grid - 2), cy = Math.clamp((int) Math.floor(py), 0, grid - 2);
-        double fx = Math.clamp(px - cx, 0, 1), fy = Math.clamp(py - cy, 0, 1);
+        int cx = Math.max(0, Math.min((int) Math.floor(px), grid - 2)), cy = Math.max(0, Math.min((int) Math.floor(py), grid - 2));
+        double fx = Math.max(0, Math.min(px - cx, 1)), fy = Math.max(0, Math.min(py - cy, 1));
         int a;
         if (fx + fy <= 1) {
             a = cx + grid * cy;

@@ -1,0 +1,25 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Mob
+livinghorizon.options.distantMobs=Mobを表示
+livinghorizon.options.distantMobs.tooltip=動物、村人、ゴーレムが範囲外に出ても、最後に見た場所で見え続けます。
+livinghorizon.options.maxDistantMobs=最大Mob数
+livinghorizon.options.maxDistantMobs.tooltip=一度に表示する遠くのMobの数です（近いものから）。下げるとパフォーマンスが向上します。
+livinghorizon.options.mobMaxDistance=Mobの描画距離
+livinghorizon.options.mobMaxDistance.tooltip=遠くのMobを表示する距離です。
+livinghorizon.options.players=遠くのプレイヤー
+livinghorizon.options.enabled=プレイヤーを表示
+livinghorizon.options.enabled.tooltip=サーバーが送信を止める距離を超えても、他のプレイヤーを表示し続けます。
+livinghorizon.options.offlinePlayers=オフラインのプレイヤー
+livinghorizon.options.offlinePlayers.tooltip=ログアウトしたプレイヤーは、戻ってくるまでその場所に残ります。オフ：表示も記憶もされません。
+livinghorizon.options.playerMaxDistance=プレイヤーの描画距離
+livinghorizon.options.playerMaxDistance.tooltip=遠くのプレイヤーを表示する距離です。
+livinghorizon.options.simplification=簡略化
+livinghorizon.options.impostors=簡略化Mob
+livinghorizon.options.impostors.tooltip=一定の距離より先では、Mobを完全な3Dモデルではなく画像として描画します。遠くからでは違いがわかりにくく、Mobが多いときのパフォーマンスが大きく向上します。\n\nパフォーマンスへの影響：高
+livinghorizon.options.impostorPlayers=簡略化プレイヤー
+livinghorizon.options.impostorPlayers.tooltip=遠くのプレイヤーもMobと同じように簡略化されます。オフ：どの距離でも完全なモデルのままで、スキンや防具が細部まで保たれます。\n\nパフォーマンスへの影響：中
+livinghorizon.options.impostorDistance=簡略化の距離
+livinghorizon.options.impostorDistance.tooltip=エンティティが簡略化される距離です。低いとパフォーマンスが向上し、高いと完全なモデルを長く保ちます。オフではサイズのみを使います。\n\nパフォーマンスへの影響：高
+livinghorizon.options.impostorPixels=簡略化のサイズ
+livinghorizon.options.impostorPixels.tooltip=画面上でこれより小さいエンティティは、簡略化の距離より近くでも簡略化されます。高いとパフォーマンスが向上し、オフでは距離のみを使います。\n\nパフォーマンスへの影響：中
