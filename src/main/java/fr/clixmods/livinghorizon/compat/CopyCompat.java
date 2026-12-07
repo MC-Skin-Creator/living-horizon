@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.track.MobFlight;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -13,6 +14,17 @@ interface CopyCompat extends CreatureCompat {
     /** How a remembered mob of this type id flies far away; null for one of another mod, or that walks. Any thread. */
     default @Nullable MobFlight flight(String type) {
         return null;
+    }
+
+    /**
+     * Adds to the data a copy will be made from, {@code tag}, what its mod's own save leaves out on
+     * the client, read from the live entity. Render thread.
+     */
+    default void saved(Entity entity, CompoundTag tag) {
+    }
+
+    /** Gives a copy just loaded from {@code tag} what its mod's own load threw away on the client. Render thread. */
+    default void loaded(Entity copy, CompoundTag tag) {
     }
 
     /** Makes the copy of a remembered mob of this type id ready to be drawn as its mod draws it, once, as it is made. */

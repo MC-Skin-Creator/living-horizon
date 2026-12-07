@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
+| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -884,8 +884,8 @@ one adapter class and one line in `CreatureCompats.KNOWN`: the `creature-mod` sk
 causes that come back, how to write one and how well each is supported.
 
 - **Roles.** An adapter takes only the roles its mod needs, each a small interface whose hooks
-  do nothing unless overridden: `CopyCompat` (`flight` by type id, `prepareCopy`, `animate`: the
-  copies, which never tick), `DrawCompat` (`leftToGame`, `drawn`, `drawing` around each figure
+  do nothing unless overridden: `CopyCompat` (`flight` by type id, `prepareCopy`, `animate`,
+  `saved` and `loaded` around a copy's data: the copies, made from saves and never ticked), `DrawCompat` (`leftToGame`, `drawn`, `drawing` around each figure
   before 1.21.9, `drawDeferred`: a figure drawn outside the game's own draw of an entity),
   `LookCompat` (`picturedFromHeights`, `lookHash`, `modelVariant`, `reloaded`) and
   `TextureCompat` (`wornTexture`: what tells two pictures apart), `OfflineLookCompat`
@@ -920,6 +920,7 @@ causes that come back, how to write one and how well each is supported.
 | GeckoLib | `GeckoLib` | draw: `drawing` (its state's light, 1.21.5 to 1.21.8) |
 | Lycanites Mobs | `LycaniteMobs` | draw: `drawDeferred` |
 | FAUNA Engine (Book of Dragons) | `FaunaEngine` | draw: `drawing` |
+| Cobblemon | `Cobblemon` | copy: `saved`, `loaded` (a Pokémon's species and aspects, which its client-side load throws away) |
 | Useless Reptile | `UselessReptile` | copy: `animate` |
 | Entity Texture Features | `EtfLink` | texture: `wornTexture`; draw: `drawing` (before 1.21.9) |
 | Entity Model Features | `EmfLink` | look: `modelVariant`, `reloaded` |

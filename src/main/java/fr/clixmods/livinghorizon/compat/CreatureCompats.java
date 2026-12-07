@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.compat.CreatureRegistry.Entry;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.MobFlight;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -35,6 +36,7 @@ public final class CreatureCompats {
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLib::new),
             new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycaniteMobs::new),
             new Entry("FAUNA Engine", () -> Platform.isModLoaded("faunaengine"), FaunaEngine::new),
+            new Entry("Cobblemon", () -> Platform.isModLoaded("cobblemon"), Cobblemon::new),
             new Entry("Useless Reptile", () -> Platform.isModLoaded("uselessreptile"), UselessReptile::new),
             new Entry("Entity Texture Features", EtfLink::installed, EtfLink::new),
             new Entry("Entity Model Features", EmfLink::installed, EmfLink::new),
@@ -64,6 +66,16 @@ public final class CreatureCompats {
             if (flight != null) return flight;
         }
         return null;
+    }
+
+    /** Adds to the data a copy will be made from what its mod's own save leaves out on the client: a Pokémon's look. */
+    public static void saved(Entity entity, CompoundTag tag) {
+        for (CopyCompat compat : registry().of(CreatureRegistry.COPY, entity.getClass())) compat.saved(entity, tag);
+    }
+
+    /** Gives a copy just loaded from {@code tag} what its mod's own load threw away on the client. */
+    public static void loaded(Entity copy, CompoundTag tag) {
+        for (CopyCompat compat : registry().of(CreatureRegistry.COPY, copy.getClass())) compat.loaded(copy, tag);
     }
 
     /** Makes the copy of a remembered mob ready to be drawn as its mod draws it: its wings out, say. */
