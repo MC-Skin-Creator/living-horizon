@@ -11,7 +11,6 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL33C;
@@ -120,9 +119,9 @@ public final class FarDepth {
         return outOfOrder;
     }
 
-    private static int target, depthTexture, width, height, format;
-    private static int saved, written, drawn, faded;
-    private static int program, vertexArray;
+    private static int target, depthTexture;
+    /** The restore's program. */
+    private static int program;
     private static int state;
     /** Why the last frame did nothing, for {@code /livinghorizon lod}. */
     private static String reason = "no frame yet";
@@ -236,8 +235,7 @@ public final class FarDepth {
         mergedLastFrame = done;
         if (done) {
             state = 1;
-            width = w;
-            height = h;
+            DepthCopies.showSize(w, h);
         } else {
             state = 0;
             reason = why;
@@ -318,7 +316,7 @@ public final class FarDepth {
                 // The depth as it is now - far terrain in it, entities not yet - is what hides distant mobs.
                 // Tested on its copy: the game's own texture, which a far-terrain mod may read later in
                 // the frame, is never attached anywhere else in the middle of the frame.
-                if (queries && (FRAME.merged || FRAME.captured)) OcclusionQueries.run(written, width, height);
+                if (queries && (FRAME.merged || FRAME.captured)) OcclusionQueries.run(DepthCopies.written, DepthCopies.width, DepthCopies.height);
             } finally {
                 if (gl != null) gl.restore();
             }
@@ -354,8 +352,8 @@ public final class FarDepth {
         // Its field of view and depth layout come from the camera's own: the bobbing would sway them.
         DepthFar.noteProjection(projection);
         // Whatever is tested against the world's depth is projected the way the world was drawn.
-        Matrix4f drawn = worldProjection ? WORLD_PROJECTION : projection;
-        VIEW_PROJECTION.set(drawn).mul(modelView);
+        Matrix4f asDrawn = worldProjection ? WORLD_PROJECTION : projection;
+        VIEW_PROJECTION.set(asDrawn).mul(modelView);
         OcclusionQueries.viewNoted();
     }
 
@@ -402,7 +400,7 @@ public final class FarDepth {
                 // Captured only: the copy after the entities is read by the debug view, a mod's fade
                 // and our figures into a mod's own depth, and made for nothing otherwise.
                 else if (FRAME.captured && (FRAME.intoMod || FRAME.fadeMask || FarConfig.get().debugDepthView != 0)) {
-                    copy(depthTexture, drawn);
+                    DepthCopies.copy(depthTexture, DepthCopies.drawn);
                 }
                 if (FRAME.intoMod) FRAME.figuresTo.writeFigures();
             } finally {
@@ -423,8 +421,6 @@ public final class FarDepth {
 
     // --- The translucent step -----------------------------------------------------------------
 
-    /** The translucent step's copies of the depth: before it, the far terrain's in it, after it. */
-    private static int lateSaved, lateWritten, lateDrawn;
 
     private static boolean late(Object owner) {
         return owner == FRAME.lateOwner && (FRAME.lateMerge || FRAME.lateCopy) && !irisShadowPass();
@@ -453,8 +449,8 @@ public final class FarDepth {
         try {
             if (FRAME.lateMerge) FRAME.lateMerged = FRAME.mergedBy != null && FRAME.mergedBy.merge(true);
             else {
-                prepareLate();
-                copy(depthTexture, lateWritten);
+                DepthCopies.prepareLate();
+                DepthCopies.copy(depthTexture, DepthCopies.lateWritten);
             }
         } catch (Throwable e) {
             fail(e);
@@ -482,7 +478,7 @@ public final class FarDepth {
         if (!FRAME.lateBegan) outOfOrder("the translucent step was drawn without the step before it");
         try {
             if (FRAME.lateMerged) restore(true);
-            else if (FRAME.lateCopy) copy(depthTexture, lateDrawn);
+            else if (FRAME.lateCopy) DepthCopies.copy(depthTexture, DepthCopies.lateDrawn);
             FRAME.lateShown = FRAME.lateMerged || FRAME.lateCopy;
             FRAME.lateFade = FRAME.fadeMask && FRAME.lateShown;
         } catch (Throwable e) {
@@ -492,37 +488,10 @@ public final class FarDepth {
         FRAME.lateOwner = null;
     }
 
-    /**
-     * The game's depth once the whole world is drawn, for the depth view's fourth picture only:
-     * made the first time that picture is chosen, copied only while it is.
-     */
-    private static int finished;
 
-    /**
-     * The world is drawn: the depth view's fourth picture is copied, with whatever was drawn after
-     * the entities. A far-terrain mod that draws after the entities, tested against our figures'
-     * depth, has drawn by then: this is where its hills and our mobs can be seen at the same
-     * distances.
-     */
+    /** The world is drawn: see {@link DepthView#worldDrawn()}. */
     public static void worldDrawn() {
-        if (FarConfig.get().debugDepthView != 4 || saved == 0 || depthTexture == 0 || !DepthFar.openGl() || gpuPath()) {
-            return;
-        }
-        try {
-            if (finished == 0) finished = texture();
-            copy(depthTexture, finished);
-        } catch (Throwable e) {
-            LivingHorizonClient.LOGGER.warn("Copying the depth for the depth view failed", e);
-            FarConfig.get().debugDepthView = 0;
-        }
-    }
-
-    /** The translucent step's copies, made the first time they are needed. */
-    private static void prepareLate() {
-        if (lateSaved != 0) return;
-        lateSaved = texture();
-        lateWritten = texture();
-        lateDrawn = texture();
+        DepthView.worldDrawn();
     }
 
     private static boolean mergedLastFrame;
@@ -548,98 +517,28 @@ public final class FarDepth {
         if (w <= 0 || h <= 0) return false;
         prepare(w, h, f);
         notePicture(w, h);
-        DepthRegion.region(VIEW_PROJECTION, width, height, pictureWidth, pictureHeight);
-        if (FarConfig.get().debugDepthView != 0) copy(depthTexture, saved);
-        copy(depthTexture, written);
+        DepthRegion.region(VIEW_PROJECTION, DepthCopies.width, DepthCopies.height, pictureWidth, pictureHeight);
+        if (FarConfig.get().debugDepthView != 0) DepthCopies.copy(depthTexture, DepthCopies.saved);
+        DepthCopies.copy(depthTexture, DepthCopies.written);
         return true;
     }
 
-    // --- Debug view ---------------------------------------------------------------------
+    // --- Debug view: see DepthView -----------------------------------------------------------
 
-    private static int viewProgram, viewTarget;
-    /** Its uniforms, looked up once: each lookup waits for the driver. */
-    private static int[] viewUniforms;
-
-    /**
-     * Draws one of the depth copies of the last frame in the bottom right corner of the
-     * screen, near white to far black, the sky in dark blue: {@code 1} the game's depth,
-     * {@code 2} with the far terrain merged in, {@code 3} after the entities were drawn, {@code 4}
-     * once the whole world is drawn (what a far terrain drawn after the entities added).
-     * Called with the HUD, after the world, before the HUD itself is drawn over it.
-     */
+    /** Draws one of the depth copies of the last frame over the screen: see {@link DepthView#draw}. */
     public static void drawDebugView(int mode) {
-        if (mode < 1 || mode > 4 || saved == 0 || mode == 4 && finished == 0 || !DepthFar.openGl() || gpuPath()) return;
-        try {
-            Minecraft minecraft = Minecraft.getInstance();
-            int colorId = mainTexture(false);
-            if (colorId == 0) return;
-            if (viewProgram == 0) {
-                viewProgram = GlPrograms.fullScreen("Depth view", VIEW, "depth");
-                viewUniforms = GlPrograms.uniforms(viewProgram, "area", "size", "planes", "terms", "depthLayout");
-            }
-            if (viewTarget == 0) viewTarget = GlCalls.createFramebuffer();
-            // Every frame: see attachDepth.
-            GlCalls.framebufferTexture(viewTarget, GL30C.GL_COLOR_ATTACHMENT0, colorId);
-            int screenW = minecraft.getMainRenderTarget().width, screenH = minecraft.getMainRenderTarget().height;
-            int w = screenW * 2 / 5, h = screenH * 2 / 5, x = screenW - w - 8, y = 8;
-            GlState gl = GlState.save(1, GlState.COLOUR);
-            try {
-                GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, viewTarget);
-                GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
-                GL11C.glDisable(GL11C.GL_CULL_FACE);
-                GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-                GL11C.glDisable(GL11C.GL_BLEND);
-                GL11C.glDisable(GL11C.GL_DEPTH_TEST);
-                GL11C.glDepthMask(false);
-                GL11C.glColorMask(true, true, true, true);
-                GL11C.glViewport(x, y, w, h);
-                GL20C.glUseProgram(viewProgram);
-                GL20C.glUniform4f(viewUniforms[0], x, y, w, h);
-                // The part the world is drawn to, so that the view matches the screen under a render scale.
-                GL20C.glUniform2f(viewUniforms[1], pictureWidth, pictureHeight);
-                float[] terms = DepthFar.terms(minecraft), planes = DepthFar.planes(minecraft);
-                GL20C.glUniform2f(viewUniforms[2], planes[0], VIEW_FAR);
-                GL20C.glUniform2f(viewUniforms[3], terms[0], terms[1]);
-                GL20C.glUniform2f(viewUniforms[4], DepthFar.reversed() ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f);
-                GL30C.glBindVertexArray(vertexArray);
-                GL33C.glBindSampler(0, 0);
-                GlCalls.bindTextureUnit(0, mode == 1 ? saved : mode == 2 ? written : mode == 4 ? finished
-                        : FRAME.lateShown ? lateDrawn : drawn);
-                GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
-            } finally {
-                gl.restore();
-            }
-        } catch (Throwable e) {
-            LivingHorizonClient.LOGGER.warn("Drawing the depth view failed", e);
-            FarConfig.get().debugDepthView = 0;
-        }
+        DepthView.draw(mode);
     }
 
-    /**
-     * The distance the depth view shades black, the same every frame. The game's far plane moves
-     * out to the farthest distant figure drawn ({@code GhostRenderer.farPlane}): shaded against
-     * it, the view grew darker or lighter as far mobs were hidden or shown, its terrain unchanged.
-     */
-    static final float VIEW_FAR = 4096f;
+    /** Whether the depth view's "after the entities" is the copy after the translucent step this frame. */
+    static boolean lateShown() {
+        return FRAME.lateShown;
+    }
 
-    /** The depth view: the same as {@code far_depth_view.fsh} on 26.3, both from {@code far_depth.glsl}. */
-    private static final String VIEW = """
-            #version 330 core
-            uniform sampler2D depth;
-            uniform vec4 area;
-            uniform vec2 size;
-            uniform vec2 planes;
-            uniform vec2 terms;  // the projection's two terms, see DepthFar.terms
-            uniform vec2 depthLayout; // 1 when the depth is reversed, 1 when it is 0..1
-            out vec4 color;
-            """ + GlPrograms.DEPTH_MATH + """
-
-            void main() {
-                vec2 uv = (gl_FragCoord.xy - area.xy) / area.zw;
-                float d = texelFetch(depth, ivec2(uv * size), 0).r;
-                color = lhDepthShade(d, terms, planes, depthLayout.x > 0.5, depthLayout.y > 0.5);
-            }
-            """;
+    /** The game's depth texture this frame's merge or copy used; 0 before any. */
+    static int depthTexture() {
+        return depthTexture;
+    }
 
     /** Whether a shader pack is on, for the benchmark's report. */
     public static boolean shaderPack() {
@@ -657,7 +556,7 @@ public final class FarDepth {
         if (broken) return "off";
         return switch (state) {
             // On in an earlier frame says nothing of this one: why this one did nothing, then.
-            case 1 -> mergedLastFrame ? "on, " + width + "x" + height
+            case 1 -> mergedLastFrame ? "on, " + DepthCopies.width + "x" + DepthCopies.height
                     + (DepthRegion.partial() ? " (around the figures: " + DepthRegion.width() + "x" + DepthRegion.height() + ")" : "") : "waiting: " + reason;
             case 2 -> "not needed (" + ownDepthBy + " writes its own depth)";
             default -> "waiting: " + reason;
@@ -670,7 +569,7 @@ public final class FarDepth {
      * The OpenGL name of the main render target's depth or colour texture, 0 when it has
      * none OpenGL knows (Vulkan from 26.2). Before 1.21.5 the target held the names itself.
      */
-    private static int mainTexture(boolean depth) {
+    static int mainTexture(boolean depth) {
         Minecraft minecraft = Minecraft.getInstance();
         //? if >=1.21.5 {
         var texture = depth ? minecraft.getMainRenderTarget().getDepthTexture() : minecraft.getMainRenderTarget().getColorTexture();
@@ -772,16 +671,16 @@ public final class FarDepth {
     static int begin(boolean late, int pictureW, int pictureH) throws ReflectiveOperationException {
         prepare(targetWidth, targetHeight, targetFormat);
         notePicture(pictureW, pictureH);
-        if (late) prepareLate();
-        else DepthRegion.region(VIEW_PROJECTION, width, height, pictureWidth, pictureHeight);
-        int before = late ? lateSaved : saved;
-        copy(depthTexture, before);
+        if (late) DepthCopies.prepareLate();
+        else DepthRegion.region(VIEW_PROJECTION, DepthCopies.width, DepthCopies.height, pictureWidth, pictureHeight);
+        int before = late ? DepthCopies.lateSaved : DepthCopies.saved;
+        DepthCopies.copy(depthTexture, before);
         return before;
     }
 
     /** The merge drew the far terrain's depth in: it is copied for the restore. True. */
     static boolean written(boolean late) {
-        copy(depthTexture, late ? lateWritten : written);
+        DepthCopies.copy(depthTexture, late ? DepthCopies.lateWritten : DepthCopies.written);
         state = 1;
         return true;
     }
@@ -807,16 +706,16 @@ public final class FarDepth {
 
     /** The full-screen triangle's vertex array, made with the first copies. */
     static int vertexArray() {
-        return vertexArray;
+        return DepthCopies.vertexArray;
     }
 
     /** The copies of the solid step, before and after the entities, for {@link FarTerrainMod#writeFigures}. */
     static int writtenCopy() {
-        return written;
+        return DepthCopies.written;
     }
 
     static int drawnCopy() {
-        return drawn;
+        return DepthCopies.drawn;
     }
 
     /** The rectangles our far figures cover on a picture {@code w} by {@code h}: see {@link DepthRegion#figureRectangles}. */
@@ -841,8 +740,8 @@ public final class FarDepth {
 
     /** Gives the depth back after the solid step, or after the translucent one ({@code late}). */
     private static void restore(boolean late) {
-        int before = late ? lateSaved : saved, withFar = late ? lateWritten : written, after = late ? lateDrawn : drawn;
-        copy(depthTexture, after);
+        int before = late ? DepthCopies.lateSaved : DepthCopies.saved, withFar = late ? DepthCopies.lateWritten : DepthCopies.written, after = late ? DepthCopies.lateDrawn : DepthCopies.drawn;
+        DepthCopies.copy(depthTexture, after);
         // The framebuffer a mod drew into has colour; ours has none, and needs neither blending
         // nor the colour masks touched.
         boolean colour = target != ownTarget;
@@ -860,9 +759,9 @@ public final class FarDepth {
             GL11C.glEnable(GL11C.GL_DEPTH_TEST);
             GL11C.glDepthFunc(GL11C.GL_ALWAYS);
             GL11C.glDepthMask(true);
-            GL11C.glViewport(0, 0, width, height);
+            GL11C.glViewport(0, 0, DepthCopies.width, DepthCopies.height);
             GL20C.glUseProgram(program);
-            GL30C.glBindVertexArray(vertexArray);
+            GL30C.glBindVertexArray(DepthCopies.vertexArray);
             for (int unit = 0; unit < 3; unit++) {
                 GL33C.glBindSampler(unit, 0);
                 GlCalls.bindTextureUnit(unit, unit == 0 ? before : unit == 1 ? withFar : after);
@@ -914,7 +813,7 @@ public final class FarDepth {
 
     /** For the game tests: see {@link DepthRegion#report}. */
     public static int[] regionReport() {
-        return DepthRegion.report(VIEW_PROJECTION, width, height, pictureWidth, pictureHeight);
+        return DepthRegion.report(VIEW_PROJECTION, DepthCopies.width, DepthCopies.height, pictureWidth, pictureHeight);
     }
 
     /**
@@ -926,9 +825,9 @@ public final class FarDepth {
      */
     static int attachDepth(int framebuffer, int depth) {
         if (framebuffer == 0) framebuffer = GlCalls.createFramebuffer();
-        int format = GlCache.format(depth);
-        boolean stencil = format == GL30C.GL_DEPTH24_STENCIL8 || format == GL30C.GL_DEPTH32F_STENCIL8
-                || format == GL30C.GL_DEPTH_STENCIL;
+        int kind = GlCache.format(depth);
+        boolean stencil = kind == GL30C.GL_DEPTH24_STENCIL8 || kind == GL30C.GL_DEPTH32F_STENCIL8
+                || kind == GL30C.GL_DEPTH_STENCIL;
         if (!stencil) GlCalls.framebufferTexture(framebuffer, GL30C.GL_DEPTH_STENCIL_ATTACHMENT, 0);
         GlCalls.framebufferTexture(framebuffer, stencil ? GL30C.GL_DEPTH_STENCIL_ATTACHMENT : GL30C.GL_DEPTH_ATTACHMENT, depth);
         return framebuffer;
@@ -958,7 +857,7 @@ public final class FarDepth {
         if (FRAME.armed && (FRAME.merged || FRAME.captured)) outOfOrder("a far-terrain mod's fade ran while the entities were drawn");
         if (!FRAME.fadeMask || FRAME.fading || !DepthFar.openGl()) return;
         try {
-            copy(depthTexture, faded);
+            DepthCopies.copy(depthTexture, DepthCopies.faded);
             // Our own framebuffer (the mask is only made there), depth only: blending and the
             // colour masks are left alone.
             GlState gl = GlState.save(3, GlState.SCISSOR_BOX);
@@ -971,23 +870,23 @@ public final class FarDepth {
                 GL11C.glEnable(GL11C.GL_DEPTH_TEST);
                 GL11C.glDepthFunc(GL11C.GL_ALWAYS);
                 GL11C.glDepthMask(true);
-                GL11C.glViewport(0, 0, width, height);
+                GL11C.glViewport(0, 0, DepthCopies.width, DepthCopies.height);
                 if (unmaskProgram == 0) {
                     unmaskProgram = GlPrograms.fullScreen("Fade mask", UNMASK, "current", "written", "drawn");
                     unmaskEmpty = GL20C.glGetUniformLocation(unmaskProgram, "empty");
                 }
                 GL20C.glUseProgram(unmaskProgram);
                 GL20C.glUniform1f(unmaskEmpty, DepthFar.reversed() ? 0f : 1f);
-                GL30C.glBindVertexArray(vertexArray);
+                GL30C.glBindVertexArray(DepthCopies.vertexArray);
                 for (int unit = 0; unit < 3; unit++) {
                     GL33C.glBindSampler(unit, 0);
-                    GlCalls.bindTextureUnit(unit, unit == 0 ? faded : unit == 1 ? written : drawn);
+                    GlCalls.bindTextureUnit(unit, unit == 0 ? DepthCopies.faded : unit == 1 ? DepthCopies.written : DepthCopies.drawn);
                 }
                 GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
                 // The translucent step's figures, drawn after the solid ones: tested against the same copy.
                 if (FRAME.lateFade) {
-                    GlCalls.bindTextureUnit(1, lateWritten);
-                    GlCalls.bindTextureUnit(2, lateDrawn);
+                    GlCalls.bindTextureUnit(1, DepthCopies.lateWritten);
+                    GlCalls.bindTextureUnit(2, DepthCopies.lateDrawn);
                     GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
                 }
             } finally {
@@ -1014,7 +913,7 @@ public final class FarDepth {
         if (!FRAME.fading) return;
         FRAME.fading = false;
         try {
-            copy(faded, depthTexture);
+            DepthCopies.copy(DepthCopies.faded, depthTexture);
         } catch (Throwable e) {
             FRAME.fadeMask = false;
             fail(e);
@@ -1041,37 +940,10 @@ public final class FarDepth {
 
     // --- GPU objects ----------------------------------------------------------------------
 
-    /** Copies this frame's part of the texture: see {@link #region()}. */
-    private static void copy(int from, int to) {
-        GlCalls.copyDepth(from, to, DepthRegion.x(), DepthRegion.y(), DepthRegion.width(), DepthRegion.height(), format);
-    }
-
+    /** The copies at the size of {@code w} by {@code h} in format {@code f}, and the restore's program. */
     private static void prepare(int w, int h, int f) {
-        if (program == 0) {
-            program = GlPrograms.fullScreen("Depth restore", RESTORE, "saved", "written", "drawn");
-            vertexArray = GlCalls.createVertexArray();
-        }
-        if (saved != 0 && w == width && h == height && f == format) return;
-        for (int texture : new int[]{saved, written, drawn, faded, lateSaved, lateWritten, lateDrawn, finished}) {
-            if (texture == 0) continue;
-            GL11C.glDeleteTextures(texture);
-            GlCache.deleted(texture);
-        }
-        lateSaved = lateWritten = lateDrawn = finished = 0;
-        FRAME.lateShown = FRAME.lateFade = false;
-        width = w;
-        height = h;
-        format = f;
-        saved = texture();
-        written = texture();
-        drawn = texture();
-        faded = texture();
-    }
-
-    private static int texture() {
-        int texture = GlCalls.depthTexture(format, width, height);
-        GlCache.made(texture, width, height, format);
-        return texture;
+        if (program == 0) program = GlPrograms.fullScreen("Depth restore", RESTORE, "saved", "written", "drawn");
+        if (DepthCopies.prepare(w, h, f)) FRAME.lateShown = FRAME.lateFade = false;
     }
 
     /** A screen-filling triangle that puts back the saved depth wherever no entity was drawn. */
@@ -1104,7 +976,7 @@ public final class FarDepth {
      */
     public static void compileAll() {
         int[] programs = {
-                GlPrograms.fullScreen("Depth view", VIEW, "depth"),
+                GlPrograms.fullScreen("Depth view", DepthView.VIEW, "depth"),
                 GlPrograms.fullScreen("Fade mask", UNMASK, "current", "written", "drawn"),
                 GlPrograms.fullScreen("Depth restore", RESTORE, "saved", "written", "drawn"),
         };
