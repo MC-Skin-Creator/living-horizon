@@ -77,6 +77,8 @@ public final class FarfieldScenario implements Scenario {
             // Walk away: the wall is Farfield's past the render distance, the cows the mod's copies.
             Scene.command(world, "tp @a 0 ~ -200 0 0");
             context.waitTicks(400);
+            Scene.screenshot(context, this, "after-20s");
+            context.waitTicks(800);
             for (Links.Report link : context.computeOnClient(minecraft -> Links.report())) {
                 Scene.log("farfield link " + link.mod() + ": " + link.status());
             }
