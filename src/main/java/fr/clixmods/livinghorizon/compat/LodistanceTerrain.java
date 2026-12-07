@@ -14,7 +14,7 @@ import org.lwjgl.opengl.GL33C;
  * Lodistance (Fabric 26.3): its terrain at the depth the game would give it, around the entities
  * ({@link LodistanceLink}), its fog on them and its world ({@link LodistanceSource}).
  */
-final class LodistanceTerrain implements FarTerrainMod {
+final class LodistanceTerrain implements FarTerrainMod, DepthMerge {
     private final LodistanceSource source = new LodistanceSource();
 
     @Override
@@ -25,6 +25,11 @@ final class LodistanceTerrain implements FarTerrainMod {
     @Override
     public String status() {
         return LodistanceLink.status();
+    }
+
+    @Override
+    public DepthMerge depth() {
+        return this;
     }
 
     @Override
@@ -50,18 +55,18 @@ final class LodistanceTerrain implements FarTerrainMod {
      * Horizons'. Either way the restore gives the game's depth back as it was.
      */
     @Override
-    public boolean merge(boolean late) throws ReflectiveOperationException {
+    public boolean merge(MergeFrame frame, boolean late) throws ReflectiveOperationException {
         String why = LodistanceLink.drawing();
-        if (why != null) return FarDepth.skip(why);
+        if (why != null) return frame.skip(why);
         // Not checked under a pack yet: what Iris does with its passes is unknown there.
-        if (IrisLink.shaderPackOn()) return FarDepth.skip("Lodistance under a shader pack is not supported yet");
+        if (IrisLink.shaderPackOn()) return frame.skip("Lodistance under a shader pack is not supported yet");
         boolean inGame = LodistanceLink.intoGameDepth();
         int lodTexture = inGame ? 0 : LodistanceLink.ownDepth();
         int[] lodSize = inGame ? null : LodistanceLink.ownSize();
-        if (!inGame && (lodTexture == 0 || lodSize[0] <= 0 || lodSize[1] <= 0)) return FarDepth.skip("Lodistance has no depth yet");
-        if (!FarDepth.useTarget(FarDepth.ownTarget())) return false;
-        int w = FarDepth.targetWidth(), h = FarDepth.targetHeight();
-        int before = FarDepth.begin(late, w, h);
+        if (!inGame && (lodTexture == 0 || lodSize[0] <= 0 || lodSize[1] <= 0)) return frame.skip("Lodistance has no depth yet");
+        if (!frame.useTarget(frame.ownTarget())) return false;
+        int w = frame.targetWidth(), h = frame.targetHeight();
+        int before = frame.begin(late, w, h);
         ForeignDepth.prepare();
         if (lodProgram == 0) {
             lodProgram = GlPrograms.fullScreen("Lodistance depth", MERGE, "gameDepth");
@@ -74,16 +79,10 @@ final class LodistanceTerrain implements FarTerrainMod {
         // No colour attached: blending and the colour masks are left alone.
         GlState gl = GlState.save(glSave());
         try {
-            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, FarDepth.target());
-            FarDepth.scissor();
-            GL11C.glDisable(GL11C.GL_CULL_FACE);
-            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
-            GL11C.glDepthMask(true);
-            GL11C.glViewport(0, 0, w, h);
-            GL30C.glBindVertexArray(FarDepth.vertexArray());
-            GL33C.glBindSampler(0, ForeignDepth.sampler());
+            ForeignDepth.setUp(frame, w, h);
             if (inGame) {
+                GL30C.glBindVertexArray(frame.vertexArray());
+                GL33C.glBindSampler(0, ForeignDepth.sampler());
                 // Its pixels only, which may move either way: nearer, or past the game's far plane.
                 GL11C.glDepthFunc(GL11C.GL_ALWAYS);
                 GL20C.glUseProgram(lodProgram);
@@ -92,30 +91,22 @@ final class LodistanceTerrain implements FarTerrainMod {
                 GL20C.glUniform2f(lodUniforms[1], lod[0], lod[1]);
                 GL20C.glUniform2f(lodUniforms[2], terms[0], terms[1]);
                 GL20C.glUniform2f(lodUniforms[3], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-                GL20C.glUniformMatrix4fv(lodUniforms[4], false, LOD_MATRIX.set(FarDepth.viewProjection()).invert().get(LOD_INVERSE));
+                GL20C.glUniformMatrix4fv(lodUniforms[4], false, LOD_MATRIX.set(frame.viewProjection()).invert().get(LOD_INVERSE));
                 // Farther than any of the game's own chunks reach: Lodistance leaves out those
                 // within the render distance less a chunk, and the game draws none past it.
                 GL20C.glUniform1f(lodUniforms[5], minecraft.options.getEffectiveRenderDistance() * 16f + 32f);
                 GlCalls.bindTextureUnit(0, before);
+                GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
             } else {
-                // Nearer only: written over what the game drew where it is in front.
-                GL11C.glDepthFunc(reversed ? GL11C.GL_GREATER : GL11C.GL_LESS);
-                GL20C.glUseProgram(ForeignDepth.program());
-                GL20C.glUniform2f(ForeignDepth.uniforms[0], w, h);
-                GL20C.glUniform2f(ForeignDepth.uniforms[1], lodSize[0], lodSize[1]);
-                // Its own depth: OpenGL's usual direction, empty at 1, laid out as the game's device is.
-                GL20C.glUniform4f(ForeignDepth.uniforms[2], 0f, 0f, zeroToOne ? 0f : 1f, 1f);
-                GL20C.glUniform2f(ForeignDepth.uniforms[3], terms[0], terms[1]);
-                GL20C.glUniform2f(ForeignDepth.uniforms[4], reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-                GL20C.glUniform1f(ForeignDepth.uniforms[5], 1f);
-                GL20C.glUniformMatrix4fv(ForeignDepth.uniforms[6], false, LodistanceLink.ownProjection(LOD_MATRIX).invert().get(LOD_INVERSE));
-                GlCalls.bindTextureUnit(0, lodTexture);
+                // Nearer only: written over what the game drew where it is in front. Its own depth:
+                // OpenGL's usual direction, empty at 1, laid out as the game's device is.
+                ForeignDepth.draw(frame, w, h, lodTexture, lodSize[0], lodSize[1],
+                        0f, 0f, zeroToOne ? 0f : 1f, 1f, LodistanceLink.ownProjection(LOD_MATRIX).invert());
             }
-            GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
         } finally {
             gl.restore();
         }
-        return FarDepth.written(late);
+        return frame.written(late);
     }
 
     /**
@@ -166,7 +157,7 @@ final class LodistanceTerrain implements FarTerrainMod {
 
     // --- Its fog --------------------------------------------------------------------------------
 
-    private static final Fog FOG = new Fog() {
+    private static final TerrainFog FOG = new TerrainFog() {
         @Override
         public boolean replaces() {
             return true;
@@ -185,17 +176,17 @@ final class LodistanceTerrain implements FarTerrainMod {
          */
         @Override
         public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
-                                          float renderDistanceStart, float renderDistanceEnd) {
+                                          float renderDistanceStart, float renderDistanceEnd, Note note) {
             if (!LodistanceLink.linked() || LodistanceLink.drawing() != null || !LodistanceLink.extendsFog()) return PASS;
             float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
             if (environmentalEnd <= view || !(renderDistanceEnd > renderDistanceStart)) return PASS;
-            FarFog.source("Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks");
+            note.source("Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks");
             return new DhFog.Ramps(FarFog.NO_FOG, FarFog.NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
         }
     };
 
     @Override
-    public Fog fog() {
+    public TerrainFog fog() {
         return FOG;
     }
 }

@@ -7,8 +7,9 @@ import java.util.List;
 
 /**
  * The far-terrain mods Living Horizon knows, in order: where several are installed, the first
- * {@link FarTerrainMod#usable() usable} one is merged, and its fog and world read. Supporting a
- * new one is an adapter class and a line in {@link All#LIST}.
+ * whose {@link DepthMerge} is usable is merged, and the first that answers gives its fog and
+ * world. Supporting a new one is an adapter class and a line in {@link All#LIST}; what the rest of
+ * the mod asks of the list goes through the methods here, which ask each capability.
  */
 final class FarTerrainMods {
     private FarTerrainMods() {
@@ -39,17 +40,61 @@ final class FarTerrainMods {
     /** Whether one of the list fades its terrain over the game's picture this frame. */
     static boolean anyFades() {
         for (FarTerrainMod mod : All.LIST) {
-            if (mod.fades()) return true;
+            TerrainFade fade = mod.fade();
+            if (fade != null && fade.active()) return true;
         }
         return false;
+    }
+
+    /** A hook into a mod's renderer says a fade is about to run: each fade notes it. */
+    static void fadeHooked() {
+        for (FarTerrainMod mod : All.LIST) {
+            TerrainFade fade = mod.fade();
+            if (fade != null) fade.hooked();
+        }
     }
 
     /** Whether one of the list has worked with its depth this session. */
     static boolean anyStarted() {
         for (FarTerrainMod mod : All.LIST) {
-            if (mod.started()) return true;
+            DepthMerge depth = mod.depth();
+            if (depth != null && depth.started()) return true;
         }
         return false;
+    }
+
+    /** The first depth of the list the game's own GPU device can read this frame, or null. */
+    static @Nullable GpuDepth gpuReady() {
+        for (FarTerrainMod mod : All.LIST) {
+            DepthMerge depth = mod.depth();
+            GpuDepth gpu = depth == null ? null : depth.gpu();
+            if (gpu != null && gpu.ready()) return gpu;
+        }
+        return null;
+    }
+
+    /** A hook into a mod's renderer says it is about to draw its terrain; {@code chosen} the merge of this frame. */
+    static void beforeTerrain(@Nullable FarTerrainMod chosen) {
+        for (FarTerrainMod mod : All.LIST) {
+            DepthMerge depth = mod.depth();
+            if (depth != null) depth.beforeTerrain(mod == chosen);
+        }
+    }
+
+    /** The game's depth texture was made again: each merge forgets what it noted of it. */
+    static void depthChanged() {
+        for (FarTerrainMod mod : All.LIST) {
+            DepthMerge depth = mod.depth();
+            if (depth != null) depth.depthChanged();
+        }
+    }
+
+    /** Compiles each merge's own programs, for the game tests. */
+    static void compile() {
+        for (FarTerrainMod mod : All.LIST) {
+            DepthMerge depth = mod.depth();
+            if (depth != null) depth.compile();
+        }
     }
 
     /** The reader of each adapter's world, in the list's order. */
@@ -70,7 +115,8 @@ final class FarTerrainMods {
 
     static @Nullable FarTerrainMod first(FarTerrainMod[] mods) {
         for (FarTerrainMod mod : mods) {
-            if (mod.merges() && mod.usable()) return mod;
+            DepthMerge depth = mod.depth();
+            if (depth != null && depth.usable()) return mod;
         }
         return null;
     }
@@ -87,7 +133,7 @@ final class FarTerrainMods {
     static String none(FarTerrainMod[] mods) {
         List<String> names = new ArrayList<>();
         for (FarTerrainMod mod : mods) {
-            if (mod.merges()) names.add(mod.name());
+            if (mod.depth() != null) names.add(mod.name());
         }
         if (names.isEmpty()) return "no far terrain mod is usable";
         if (names.size() == 1) return names.get(0) + " is not usable";

@@ -38,8 +38,9 @@ import java.util.Optional;
 
 /^*
  * What {@link FarDepth} does with OpenGL, done through the game's own GPU device (26.3): with
- * Vulkan, and with OpenGL over Distant Horizons (see {@link FarDepth#gpuPath()}). Distant
- * Horizons' depth merged before the entities, the distant figures kept out of its fade, and
+ * Vulkan, and with OpenGL where the merged mod prefers it (see {@link FarDepth#gpuPath()}). The
+ * depth of the first far-terrain mod the device can read ({@link GpuDepth}; Distant Horizons
+ * today, whose depth layout its shaders read, {@code DhFrame}) merged before the entities, the distant figures kept out of its fade, and
  * which distant mobs the depth hides, in place of OpenGL's occlusion queries.
  *
  * <p>Nothing may be copied in the middle of the world's render pass there, so neither step
@@ -167,11 +168,12 @@ public final class FarDepthGpu {
         preparedUniforms = null;
         preparedDepth = null;
         FarDepth.gpuAvailable();
-        if (broken || !FarDepth.gpuPath() || !DhDepth.available() || DhDepth.shaderPackOn()) return;
+        GpuDepth gpu = FarTerrainMods.gpuReady();
+        if (broken || !FarDepth.gpuPath() || gpu == null) return;
         try {
-            DhFrame dh = DhDepth.readView();
+            DhFrame dh = gpu.read();
             if (dh == null || !(dh.view() instanceof GpuTextureView dhView)) {
-                preparedReason = DhDepth.reason();
+                preparedReason = gpu.why();
                 return;
             }
             float[] game = DepthFar.terms(Minecraft.getInstance());

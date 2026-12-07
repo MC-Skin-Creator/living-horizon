@@ -144,7 +144,8 @@ Writing the mobs into Voxy's depth over the whole screen, for Photon's shadows, 
 water under Photon. Check any change to `compat/` against this section.
 
 Supporting a new far-terrain mod, or saying how well one is supported: the `far-terrain-mod`
-skill (a new mod is one `FarTerrainMod` adapter and one line in `FarTerrainMods`) (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
+skill (a new mod is one `FarTerrainMod` adapter, with the capabilities it has, and one line in
+`FarTerrainMods`) (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
 that changes the support of Voxy, Distant Horizons or another such mod.
 
 ## Easter eggs are secret
@@ -325,7 +326,7 @@ come back, add it here in the same pull request: this file is what the next sess
   "off" there means a step threw and the depth stays off until a restart: the log says why
   ("Using the far terrain's depth failed"). "a step changes GL state its bracket did not
   save": a step's `GlState.save` asks for more than `beforeEntities`' bracket around it, which
-  saves what the merged mod's `FarTerrainMod.glSave()` says.
+  saves what the merged mod's `DepthMerge.glSave()` says.
 - **Part of the far terrain's depth missing, cut along a straight line** (a far mob showing
   through Voxy's or Distant Horizons' terrain on one side of an edge, the depth view fine):
   the merge is held to a rectangle round the figures (`FarDepth.region`, *Local Far Depth*).
@@ -470,7 +471,7 @@ come back, add it here in the same pull request: this file is what the next sess
   (`TAAU`, `TAAU_RENDER_SCALE`) from Iris, the value its `voxy.json` gives Voxy.
 - **Terrain shadows across distant mobs** (Photon with Voxy, the edge of a ledge's shadow on a
   mob standing in front of it): the pack shades fragments past the render distance plus 64
-  blocks with shadows marched through Voxy's own depth. `VoxyTerrain.writeFigures` writes our figures
+  blocks with shadows marched through Voxy's own depth. `VoxyTerrain.write` (its `FigureDepth`) writes our figures
   there, inside the screen rectangles `FarDepth.figure` collects, past the render distance and
   only where they were just drawn; anything wider (Voxy's water gone under Photon) is a bug.
 - **Flat geometry lit wrong under shaders** (impostors, bird silhouettes dark or lit from

@@ -8,11 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 /** Which far-terrain mod's depth is merged, and why none is, with fake adapters. */
 class FarTerrainModsTest {
-    /** A mod that merges or not, usable or not, with a reason to give or none. */
-    private record Fake(String name, boolean merges, boolean usable, String whyNot) implements FarTerrainMod {
+    /** A depth merge that is usable or not, and never merges anything. */
+    private record FakeDepth(boolean usable) implements DepthMerge {
+        @Override
+        public boolean merge(MergeFrame frame, boolean late) {
+            return false;
+        }
+    }
+
+    /** A mod with a depth to merge or none, with a reason to give or none. */
+    private record Fake(String name, DepthMerge depth, String whyNot) implements FarTerrainMod {
         @Override
         public String status() {
-            return usable ? "linked" : "not installed";
+            return "fake";
         }
 
         @Override
@@ -21,28 +29,31 @@ class FarTerrainModsTest {
         }
     }
 
-    private static final Fake VOXY = new Fake("Voxy", true, false, null);
-    private static final Fake DH = new Fake("Distant Horizons", true, false, "Distant Horizons found, but too old");
-    private static final Fake LODISTANCE = new Fake("Lodistance", true, false, null);
-    private static final Fake FAR_VIEW = new Fake("Far View", false, false, null);
+    private static Fake merging(String name, boolean usable, String whyNot) {
+        return new Fake(name, new FakeDepth(usable), whyNot);
+    }
+
+    private static final Fake VOXY = merging("Voxy", false, null);
+    private static final Fake DH = merging("Distant Horizons", false, "Distant Horizons found, but too old");
+    private static final Fake LODISTANCE = merging("Lodistance", false, null);
+    private static final Fake FAR_VIEW = new Fake("Far View", null, null);
 
     @Test
     void firstUsableInOrder() {
-        Fake voxy = new Fake("Voxy", true, true, null), dh = new Fake("Distant Horizons", true, true, null);
+        Fake voxy = merging("Voxy", true, null), dh = merging("Distant Horizons", true, null);
         assertSame(voxy, FarTerrainMods.first(new FarTerrainMod[]{voxy, dh}));
         assertSame(dh, FarTerrainMods.first(new FarTerrainMod[]{VOXY, dh}));
         assertNull(FarTerrainMods.first(new FarTerrainMod[]{VOXY, DH, LODISTANCE, FAR_VIEW}));
     }
 
     @Test
-    void oneThatDoesNotMergeIsNeverChosen() {
-        Fake drawsIntoTheGame = new Fake("Far View", false, true, null);
-        assertNull(FarTerrainMods.first(new FarTerrainMod[]{drawsIntoTheGame}));
+    void oneWithoutADepthIsNeverChosen() {
+        assertNull(FarTerrainMods.first(new FarTerrainMod[]{FAR_VIEW}));
     }
 
     @Test
     void reasonOfTheFirstThatGivesOne() {
-        Fake farView = new Fake("Far View", false, false, "Far View draws into the game's depth itself: nothing to merge");
+        Fake farView = new Fake("Far View", null, "Far View draws into the game's depth itself: nothing to merge");
         FarTerrainMod[] list = {VOXY, DH, LODISTANCE, farView};
         assertEquals("Distant Horizons found, but too old", FarTerrainMods.whyNone(list, "none"));
         assertEquals(farView.whyNot(), FarTerrainMods.whyNone(new FarTerrainMod[]{VOXY, LODISTANCE, farView}, "none"));
@@ -59,10 +70,19 @@ class FarTerrainModsTest {
     }
 
     @Test
+    void capabilitiesAreAbsentByDefault() {
+        assertNull(FAR_VIEW.depth());
+        assertNull(FAR_VIEW.fade());
+        assertNull(FAR_VIEW.fog());
+        assertNull(VOXY.depth().figures());
+        assertNull(VOXY.depth().gpu());
+    }
+
+    @Test
     void glSaveRoundTrips() {
         int needs = GlState.needs(3, GlState.COLOUR | GlState.READ_FRAMEBUFFER);
         assertEquals(3, needs >>> 8);
         assertEquals(GlState.COLOUR | GlState.READ_FRAMEBUFFER, needs & 0xff);
-        assertEquals(GlState.needs(1, GlState.SCISSOR_BOX), VOXY.glSave(), "the default");
+        assertEquals(GlState.needs(1, GlState.SCISSOR_BOX), VOXY.depth().glSave(), "the default");
     }
 }

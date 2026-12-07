@@ -1,8 +1,13 @@
 package fr.clixmods.livinghorizon.compat;
 
+import fr.clixmods.livinghorizon.render.DepthFar;
+import net.minecraft.client.Minecraft;
+import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL14C;
 import org.lwjgl.opengl.GL20C;
+import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL33C;
 
 /**
@@ -13,7 +18,7 @@ import org.lwjgl.opengl.GL33C;
 final class ForeignDepth {
     private static int program, sampler;
     /** Its uniforms, looked up once: screen, farSize, far, game, depthLayout, exact, farInverse. */
-    static int[] uniforms;
+    private static int[] uniforms;
 
     private ForeignDepth() {
     }
@@ -27,6 +32,46 @@ final class ForeignDepth {
         GL33C.glSamplerParameteri(sampler, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
         GL33C.glSamplerParameteri(sampler, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
         GL33C.glSamplerParameteri(sampler, GL14C.GL_TEXTURE_COMPARE_MODE, GL11C.GL_NONE);
+    }
+
+    private static final float[] INVERSE = new float[16];
+
+    /**
+     * The state every merge into our own framebuffer draws with: its target, this frame's part
+     * of the texture, depth only, written where nearer. Inside the merge's {@link GlState} bracket.
+     */
+    static void setUp(MergeFrame frame, int w, int h) {
+        GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, frame.target());
+        frame.scissor();
+        GL11C.glDisable(GL11C.GL_CULL_FACE);
+        GL11C.glDisable(GL11C.GL_STENCIL_TEST);
+        GL11C.glEnable(GL11C.GL_DEPTH_TEST);
+        GL11C.glDepthFunc(DepthFar.reversed() ? GL11C.GL_GREATER : GL11C.GL_LESS);
+        GL11C.glDepthMask(true);
+        GL11C.glViewport(0, 0, w, h);
+    }
+
+    /**
+     * Draws the mod's depth {@code texture}, {@code textureW} by {@code textureH}, into the game's
+     * {@code w} by {@code h}, after {@link #setUp} and {@link #prepare}: its projection's two terms
+     * {@code a} and {@code b}, 1 in {@code signed} when its depth is -1..1, its depth of nothing,
+     * and the inverse of its whole projection where known.
+     */
+    static void draw(MergeFrame frame, int w, int h, int texture, int textureW, int textureH,
+                     float a, float b, float signed, float nothing, @Nullable Matrix4fc inverse) {
+        GL20C.glUseProgram(program);
+        GL20C.glUniform2f(uniforms[0], w, h);
+        GL20C.glUniform2f(uniforms[1], textureW, textureH);
+        GL20C.glUniform4f(uniforms[2], a, b, signed, nothing);
+        float[] terms = DepthFar.terms(Minecraft.getInstance());
+        GL20C.glUniform2f(uniforms[3], terms[0], terms[1]);
+        GL20C.glUniform2f(uniforms[4], DepthFar.reversed() ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f);
+        GL20C.glUniform1f(uniforms[5], inverse != null ? 1f : 0f);
+        if (inverse != null) GL20C.glUniformMatrix4fv(uniforms[6], false, inverse.get(INVERSE));
+        GL30C.glBindVertexArray(frame.vertexArray());
+        GL33C.glBindSampler(0, sampler);
+        GlCalls.bindTextureUnit(0, texture);
+        GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
     }
 
     static int program() {

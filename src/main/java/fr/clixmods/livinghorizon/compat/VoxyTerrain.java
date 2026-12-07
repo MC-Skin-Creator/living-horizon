@@ -25,7 +25,7 @@ import java.lang.reflect.Method;
  * terrain itself later, and finds it by where the game's depth is empty. Without a pack, Voxy
  * already writes its depth for good and the merge does nothing.
  */
-final class VoxyTerrain implements FarTerrainMod {
+final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth {
     private final VoxySource source = new VoxySource();
 
     @Override
@@ -36,6 +36,16 @@ final class VoxyTerrain implements FarTerrainMod {
     @Override
     public String status() {
         return VoxyLink.status();
+    }
+
+    @Override
+    public DepthMerge depth() {
+        return this;
+    }
+
+    @Override
+    public FigureDepth figures() {
+        return this;
     }
 
     @Override
@@ -78,14 +88,14 @@ final class VoxyTerrain implements FarTerrainMod {
      * moment to note it.
      */
     @Override
-    public void beforeTerrain() {
+    public void beforeTerrain(boolean chosen) {
         VoxyLink.targetHooked();
         if (!DepthFar.openGl()) return;
         // Only read by the merge, which runs under a pack that keeps Voxy's depth apart: asking
         // OpenGL costs a wait for the driver, so not on the frames that cannot use the answer.
         FarConfig config = FarConfig.get();
         try {
-            if (!config.anyFar() || !config.depthOcclusion || !keepsOwnDepth()) return;
+            if (!config.anyFar() || !config.depthOcclusion || !chosen || !keepsOwnDepth()) return;
         } catch (ReflectiveOperationException e) {
             return;
         }
@@ -102,7 +112,6 @@ final class VoxyTerrain implements FarTerrainMod {
 
     /** Voxy draws under a shader pack that keeps its terrain out of the game's depth. */
     private static boolean keepsOwnDepth() throws ReflectiveOperationException {
-        if (!(FarDepth.merging() instanceof VoxyTerrain)) return false;
         Object system = VoxyLink.renderSystem();
         return system != null && VoxyLink.keepsOwnDepth(VoxyLink.pipeline(system));
     }
@@ -135,28 +144,28 @@ final class VoxyTerrain implements FarTerrainMod {
      * keeps the solid step's.
      */
     @Override
-    public boolean merge(boolean late) throws ReflectiveOperationException {
+    public boolean merge(MergeFrame frame, boolean late) throws ReflectiveOperationException {
         Object system = VoxyLink.renderSystem();
-        if (system == null) return FarDepth.skip("Voxy is not rendering");
+        if (system == null) return frame.skip("Voxy is not rendering");
         Object pipeline = VoxyLink.pipeline(system);
-        if (!VoxyLink.keepsOwnDepth(pipeline)) return FarDepth.notNeeded(this);
+        if (!VoxyLink.keepsOwnDepth(pipeline)) return frame.notNeeded();
         Object viewport = VoxyLink.viewport(system);
-        if (viewport == null) return FarDepth.skip("Voxy has no viewport");
+        if (viewport == null) return frame.skip("Voxy has no viewport");
         int voxyTexture = VoxyLink.translucentDepth(pipeline);
-        if (voxyTexture == 0) return FarDepth.skip("Voxy has no depth texture");
+        if (voxyTexture == 0) return frame.skip("Voxy has no depth texture");
 
         // The game's depth texture: the one Voxy drew into, or else the main one.
-        int framebuffer = FarDepth.target();
+        int framebuffer = frame.target();
         if (!late) {
-            framebuffer = voxyTarget != 0 ? voxyTarget : FarDepth.ownTarget();
+            framebuffer = voxyTarget != 0 ? voxyTarget : frame.ownTarget();
             voxyTarget = 0;
         }
-        if (!FarDepth.useTarget(framebuffer)) return false;
-        int w = FarDepth.targetWidth(), h = FarDepth.targetHeight();
-        FarDepth.begin(late, voxyWidth > 0 ? voxyWidth : w, voxyHeight > 0 ? voxyHeight : h);
+        if (!frame.useTarget(framebuffer)) return false;
+        int w = frame.targetWidth(), h = frame.targetHeight();
+        frame.begin(late, voxyWidth > 0 ? voxyWidth : w, voxyHeight > 0 ? voxyHeight : h);
         GlState gl = GlState.save(glSave());
         try {
-            FarDepth.scissor();
+            frame.scissor();
             GL11C.glColorMask(false, false, false, false);
             GL11C.glDepthMask(true);
             //? if >=26.3 {
@@ -166,24 +175,24 @@ final class VoxyTerrain implements FarTerrainMod {
             *///?}
             // Voxy's blit reads its picture in screen fractions: stretched over the part of the
             // texture the world is drawn to, it lands where the pack draws the entities.
-            GL11C.glViewport(0, 0, FarDepth.pictureWidth(), FarDepth.pictureHeight());
+            GL11C.glViewport(0, 0, frame.pictureWidth(), frame.pictureHeight());
             Matrix4f transform = new Matrix4f(VoxyLink.gameProjection(viewport)).mul(VoxyLink.modelView(viewport));
-            VoxyLink.blitDepth(pipeline, voxyTexture, FarDepth.target(), viewport, transform);
+            VoxyLink.blitDepth(pipeline, voxyTexture, frame.target(), viewport, transform);
             // Voxy's blit leaves the scissor alone (0.2.16 to 0.2.20). One that turns it off wrote
             // its depth outside the part put back this frame: from the next one on, all of it is.
-            if (!GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST) && FarDepth.partial() && !FarDepth.unscissored()) {
-                FarDepth.unscissor();
+            if (!GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST) && frame.partial() && !frame.unscissored()) {
+                frame.unscissor();
                 LivingHorizonClient.LOGGER.warn("Voxy's depth blit turned the scissor off: the far terrain's depth is merged over the whole screen from now on");
             }
         } finally {
             gl.restore();
         }
-        return FarDepth.written(late);
+        return frame.written(late);
     }
 
     // --- Into Voxy's depth --------------------------------------------------------------------
 
-    /** The rectangles of Voxy's picture our figures cover this frame: see {@link FarDepth#figureRectangles}. */
+    /** The rectangles of Voxy's picture our figures cover this frame: see {@link MergeFrame#figureRectangles}. */
     private static final int[] RECTANGLES = new int[4 * 512];
     /** Our framebuffers around Voxy's opaque and translucent depth textures. */
     private static int voxyOpaqueTarget, voxyTranslucentTarget;
@@ -195,7 +204,7 @@ final class VoxyTerrain implements FarTerrainMod {
 
     /** A pack that keeps Voxy's depth apart reads it past the game's: our far figures go there too. */
     @Override
-    public boolean wantsFigures() throws ReflectiveOperationException {
+    public boolean wanted() throws ReflectiveOperationException {
         return keepsOwnDepth();
     }
 
@@ -210,7 +219,7 @@ final class VoxyTerrain implements FarTerrainMod {
      * through Voxy's.
      */
     @Override
-    public void writeFigures() throws ReflectiveOperationException {
+    public void write(MergeFrame frame) throws ReflectiveOperationException {
         Object system = VoxyLink.renderSystem();
         if (system == null) return;
         Object pipeline = VoxyLink.pipeline(system);
@@ -219,7 +228,7 @@ final class VoxyTerrain implements FarTerrainMod {
         int opaque = VoxyLink.opaqueDepth(pipeline), translucent = VoxyLink.translucentDepth(pipeline);
         int vw = VoxyLink.viewportWidth(viewport), vh = VoxyLink.viewportHeight(viewport);
         if (opaque == 0 || translucent == 0 || vw <= 0 || vh <= 0) return;
-        int count = FarDepth.figureRectangles(RECTANGLES, vw, vh);
+        int count = frame.figureRectangles(RECTANGLES, vw, vh);
         if (count <= 0) return;
         boolean[] layout = VoxyLink.depthLayout(pipeline);
         boolean reversed = layout[0], zeroToOne = layout[1];
@@ -229,8 +238,8 @@ final class VoxyTerrain implements FarTerrainMod {
             intoVoxyProgram = GlPrograms.fullScreen("Voxy depth", INTO_VOXY, "written", "drawn");
             intoVoxyUniforms = GlPrograms.uniforms(intoVoxyProgram, "size", "fromGame", "toVoxy", "beyond", "depthLayout");
         }
-        voxyOpaqueTarget = FarDepth.attachDepth(voxyOpaqueTarget, opaque);
-        voxyTranslucentTarget = FarDepth.attachDepth(voxyTranslucentTarget, translucent);
+        voxyOpaqueTarget = frame.attachDepth(voxyOpaqueTarget, opaque);
+        voxyTranslucentTarget = frame.attachDepth(voxyTranslucentTarget, translucent);
         // Our framebuffers, depth only: blending and the colour masks are left alone.
         GlState gl = GlState.save(2, GlState.SCISSOR_BOX);
         try {
@@ -250,17 +259,17 @@ final class VoxyTerrain implements FarTerrainMod {
             GL20C.glUniform1f(intoVoxyUniforms[3], renderDistance);
             GL20C.glUniform4f(intoVoxyUniforms[4],
                     DepthFar.reversed() ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, reversed ? 1f : 0f, zeroToOne ? 1f : 0f);
-            GL30C.glBindVertexArray(FarDepth.vertexArray());
+            GL30C.glBindVertexArray(frame.vertexArray());
             for (int unit = 0; unit < 2; unit++) {
                 GL33C.glBindSampler(unit, 0);
-                GlCalls.bindTextureUnit(unit, unit == 0 ? FarDepth.writtenCopy() : FarDepth.drawnCopy());
+                GlCalls.bindTextureUnit(unit, unit == 0 ? frame.writtenCopy() : frame.drawnCopy());
             }
             GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
             for (int framebuffer : new int[]{voxyOpaqueTarget, voxyTranslucentTarget}) {
                 GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, framebuffer);
                 for (int i = 0; i < count; i++) {
                     // Held to this frame's part of the copies: outside it they hold an older frame.
-                    if (!FarDepth.scissorWithin(RECTANGLES[i * 4], RECTANGLES[i * 4 + 1], RECTANGLES[i * 4 + 2], RECTANGLES[i * 4 + 3])) {
+                    if (!frame.scissorWithin(RECTANGLES[i * 4], RECTANGLES[i * 4 + 1], RECTANGLES[i * 4 + 2], RECTANGLES[i * 4 + 3])) {
                         continue;
                     }
                     GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
@@ -298,108 +307,8 @@ final class VoxyTerrain implements FarTerrainMod {
             }
             """;
 
-    // --- Its fog --------------------------------------------------------------------------------
-
-    private static final Fog FOG = new VoxyFog();
-
     @Override
-    public Fog fog() {
-        return FOG;
-    }
-
-    /**
-     * Voxy's fog on the entities. Voxy fogs its terrain the way the game fogs the world (the
-     * environmental fog: none at its start, full at its end, 1024 blocks in a clear overworld),
-     * but stops it growing past a distance of its own: the render distance, at least 320 blocks,
-     * times the square root of 3 (1.5 render distances before 0.2.6). The game's fog on entities
-     * keeps growing: a mob past that distance was paler than the hill it stood on, down to a flat
-     * patch of fog colour near the fog's end.
-     *
-     * <p>The game's shaders mix an entity's colour with the fog colour by the fog times that
-     * colour's alpha, the fog going linearly from its start to its end. Ending it at Voxy's
-     * distance and scaling the alpha by the fog Voxy reaches there gives Voxy's curve exactly: the
-     * same fog up to that distance, all the way from the camera, and Voxy's from there on. Only
-     * the enchantment glint and lightning, which read the fog without its alpha, fade a little
-     * sooner. Voxy moves the game's render distance fog to a billion blocks; it is not there
-     * before 1.21.6. It caps the game's fog, so it is asked after the mods that replace it, and
-     * answers whatever is installed: the fallback.
-     */
-    private static final class VoxyFog implements Fog {
-        @Override
-        public boolean replaces() {
-            return false;
-        }
-
-        @Override
-        public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
-                                          float renderDistanceStart, float renderDistanceEnd) {
-            // A fog that ends close (water, lava, blindness) is left alone, as Voxy leaves it.
-            if (!FarConfig.get().optVoxyFog) return FarFog.game("Voxy Fog Fix off");
-            if (renderDistanceStart < FarFog.NO_RENDER_DISTANCE_FOG || environmentalEnd < 10
-                    || environmentalEnd - environmentalStart <= 1) return FarFog.game("its own fog is on");
-            float[] far = FarFog.limited(environmentalStart, environmentalEnd, voxyLimit());
-            if (far == null) return FarFog.game("neither Voxy's nor Distant Horizons' fog");
-            FarFog.source("Voxy's, stopping at " + Math.round(far[0]) + " blocks");
-            return new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
-        }
-
-        private static boolean linked, broken;
-        private static @Nullable Field config, environmentalFog, hasFog;
-        private static @Nullable Method renderingEnabled, fogMode;
-        /** A Voxy before 0.2.6, which stops its fog at 1.5 render distances. */
-        private static boolean early;
-
-        /** Blocks past which Voxy's fog stops growing, or NaN where Voxy draws no fog. */
-        private static float voxyLimit() {
-            if (!linked) link();
-            if (broken || config == null) return Float.NaN;
-            try {
-                Object settings = config.get(null);
-                if (settings == null) return Float.NaN;
-                if (renderingEnabled != null && !(boolean) renderingEnabled.invoke(settings)) return Float.NaN;
-                boolean fog = fogMode != null && hasFog != null
-                        ? hasFog.getBoolean(fogMode.invoke(settings))
-                        : environmentalFog != null && environmentalFog.getBoolean(settings);
-                if (!fog) return Float.NaN;
-                float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
-                return early ? view * 1.5f : Math.max(view, 320f) * (float) Math.sqrt(3);
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                broken = true;
-                LivingHorizonClient.LOGGER.warn("Voxy's fog settings could not be read: distant mobs keep the game's fog", e);
-                return Float.NaN;
-            }
-        }
-
-        private static void link() {
-            linked = true;
-            if (!Platform.isModLoaded("voxy")) return;
-            try {
-                Class<?> type = Class.forName("me.cortex.voxy.client.config.VoxyConfig");
-                config = type.getField("CONFIG");
-                try {
-                    renderingEnabled = type.getMethod("isRenderingEnabled");
-                } catch (NoSuchMethodException e) {
-                    renderingEnabled = null;
-                }
-                try {
-                    // From 0.2.19: fog, fade, both or neither.
-                    fogMode = type.getMethod("getFogMode");
-                    hasFog = Class.forName("me.cortex.voxy.client.core.NormalRenderPipeline$FogMode").getField("hasFog");
-                } catch (NoSuchMethodException | ClassNotFoundException | NoSuchFieldException e) {
-                    fogMode = null;
-                    hasFog = null;
-                    environmentalFog = type.getField("useEnvironmentalFog");
-                }
-                try {
-                    type.getField("renderVanillaFog");
-                    early = true;
-                } catch (NoSuchFieldException e) {
-                    early = false;
-                }
-            } catch (ReflectiveOperationException | LinkageError e) {
-                broken = true;
-                LivingHorizonClient.LOGGER.warn("Voxy found, but not its fog settings: distant mobs keep the game's fog", e);
-            }
-        }
+    public TerrainFog fog() {
+        return VoxyFog.INSTANCE;
     }
 }

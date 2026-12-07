@@ -65,23 +65,28 @@ shows the problem (the `game-test` skill; a jar from outside Modrinth goes in
 
 Everything the mod does with one far-terrain mod is one adapter, `compat/<Mod>Terrain`
 implementing `FarTerrainMod`, added on one line of `FarTerrainMods.All.LIST` (its place in the
-list is its priority when several are installed). `FarDepth` runs it; nothing else names it.
+list is its priority when several are installed). The interface is small; what the mod can do
+is a capability it returns or not (`depth()`, `fade()`, `fog()`), and an adapter implements only
+the interfaces of the capabilities it has. `FarDepth` and `FarFog` run them; nothing else names
+the mod.
 
 1. **Link** (`compat/<Mod>Link`): finds its classes and fields once, by reflection, never
    writes one of them, turns itself off for the session with one log line when something is
    missing ("<Mod> found, but not the version this mod knows"), and gives its line in
    `/livinghorizon lod` through the adapter's `status()`. A newer or older version's missing
-   piece is a fallback, noted once. `usable()` and `whyNot()` say whether its depth can be
-   merged, and why not.
-2. **Depth** (the adapter's `merge(late)`; `FarDepthGpu` on 26.3's GPU path): the far terrain in
-   the game's depth around the entities only, put back after by `FarDepth` (`restore`), so that
-   its own rendering is untouched (CLAUDE.md, "Never change another mod's rendering"). It goes
-   through `FarDepth.useTarget`, `begin` and `written`, and `glSave()` declares the GL state it
-   touches. A mod that draws into the game's depth itself says `merges()` false. Its arithmetic in
-   `render/DepthMath` with a `DepthMathTest` case, mirrored in `shaders/include/far_depth.glsl`.
+   piece is a fallback, noted once. `whyNot()` says why its depth is of no use.
+2. **Depth** (a `DepthMerge` from `depth()`; `GpuDepth` from its `gpu()` for 26.3's GPU device
+   path): the far terrain in the game's depth around the entities only, put back after by
+   `FarDepth` (`restore`), so that its own rendering is untouched (CLAUDE.md, "Never change
+   another mod's rendering"). `merge(frame, late)` works only through the `MergeFrame` it is
+   handed (`useTarget`, `begin`, `written`; `ForeignDepth` for a depth texture of its own), and
+   `glSave()` declares the GL state it touches. A mod that draws into the game's depth itself has
+   no `depth()`. A fade over the picture is a `TerrainFade`; our figures written into its own
+   depth, a `FigureDepth`. Its arithmetic in `render/DepthMath` with a `DepthMathTest` case,
+   mirrored in `shaders/include/far_depth.glsl`.
 3. **World** (`compat/<Mod>Source`, the `LodSource` the adapter's `source()` returns, read by
    `LodWorld` in the list's order): columns, slices, rays, its distances.
-4. **Fog** (the adapter's `fog()`, asked by `FarFog`): distant mobs fogged like its terrain.
+4. **Fog** (a `TerrainFog` from `fog()`, asked by `FarFog.ask`): distant mobs fogged like its terrain.
 5. **Shader packs and Vulkan**: each checked, or left alone with the reason in `FarDepth.state()`.
 6. **Everything around it**: the items of part 7 of the checklist.
 7. **Tell the players** (part 8 of the checklist), once the mod is well supported: its terrain
@@ -124,7 +129,7 @@ list is its priority when several are installed). `FarDepth` runs it; nothing el
 | Iris's shadow pass from 26.2 left out | `irisShadowPass` | Under a pack, the depth view |
 | Under a shader pack (Iris, Oculus on Forge, Photon, Complementary) | `IrisLink`, its `merge…` | `--shaders`, the depth view |
 | A pack's render scale (Photon's TAAU) | its adapter's `picture`, `IrisLink.packScale` | Photon with TAAU on: no gap in the depth view |
-| Vulkan, and 26.3's GPU device path | `FarDepthGpu`, `gpuPath()` | The game in Vulkan |
+| Vulkan, and 26.3's GPU device path | `FarDepthGpu`, its `GpuDepth` | The game in Vulkan |
 | View bobbing: no blinking mobs as the player walks | the exact projection (`DhFrame.inverse`) | Walk with bobbing on, watch the depth view |
 | Its far plane and ours: a figure near our far plane, its terrain beyond | `DepthFar`, `DepthMath` | A `DepthMathTest` case over the whole range |
 | *Skip Hidden Mobs* (the occlusion queries read the merged depth) | `OcclusionQueries` | `culled()` behind its wall |
@@ -138,7 +143,7 @@ list is its priority when several are installed). `FarDepth` runs it; nothing el
 | Item | Where | How to check |
 |---|---|---|
 | A fade or composite after the entities that would paint over distant figures | `beforeFade` (`optDhFade`) | Distant mobs in front of its terrain stay visible |
-| A pack's shadows marched through its own depth (Photon over Voxy) | `wantsFigures`, `writeFigures` (`optVoxyShadows`) | Photon: no terrain shadow across a mob standing in front |
+| A pack's shadows marched through its own depth (Photon over Voxy) | its `FigureDepth` (`optVoxyShadows`) | Photon: no terrain shadow across a mob standing in front |
 
 ### 5. Fog
 

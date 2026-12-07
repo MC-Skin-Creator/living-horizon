@@ -2,14 +2,7 @@ package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.platform.Platform;
-import fr.clixmods.livinghorizon.render.DepthFar;
-import net.minecraft.client.Minecraft;
-import org.joml.Matrix4fc;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL20C;
-import org.lwjgl.opengl.GL30C;
-import org.lwjgl.opengl.GL33C;
 
 /**
  * Distant Horizons: its depth texture converted from its projection to the game's and written
@@ -17,7 +10,7 @@ import org.lwjgl.opengl.GL33C;
  * the figures kept out of its fade, its fog on the entities ({@link DhFog}) and its world
  * ({@link DhSource}).
  */
-final class DhTerrain implements FarTerrainMod {
+final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDepth {
     private final DhSource source = new DhSource();
 
     @Override
@@ -31,6 +24,21 @@ final class DhTerrain implements FarTerrainMod {
     }
 
     @Override
+    public DepthMerge depth() {
+        return this;
+    }
+
+    @Override
+    public TerrainFade fade() {
+        return this;
+    }
+
+    @Override
+    public GpuDepth gpu() {
+        return this;
+    }
+
+    @Override
     public boolean usable() {
         return DhDepth.available();
     }
@@ -41,8 +49,6 @@ final class DhTerrain implements FarTerrainMod {
         return Platform.isModLoaded("distanthorizons") ? DhDepth.reason() : null;
     }
 
-    private static final float[] INVERSE = new float[16];
-
     /**
      * Distant Horizons draws its terrain into a framebuffer of its own and never writes its
      * depth into the game's, so the entities would show through it. Its depth texture is
@@ -50,46 +56,26 @@ final class DhTerrain implements FarTerrainMod {
      * what is there: the same merge as Voxy's, undone the same way.
      */
     @Override
-    public boolean merge(boolean late) throws ReflectiveOperationException {
+    public boolean merge(MergeFrame frame, boolean late) throws ReflectiveOperationException {
         DhFrame dh = DhDepth.read();
-        if (dh == null) return FarDepth.skip(DhDepth.reason());
+        if (dh == null) return frame.skip(DhDepth.reason());
         // Our own framebuffer, the main depth texture attached to it just now, and no colour.
-        if (!FarDepth.useTarget(FarDepth.ownTarget())) return false;
-        int w = FarDepth.targetWidth(), h = FarDepth.targetHeight();
+        if (!frame.useTarget(frame.ownTarget())) return false;
+        int w = frame.targetWidth(), h = frame.targetHeight();
         int dhWidth = GlCache.width(dh.texture()), dhHeight = GlCache.height(dh.texture());
-        if (dhWidth <= 0 || dhHeight <= 0) return FarDepth.skip("Distant Horizons has no depth yet");
-        FarDepth.begin(late, w, h);
+        if (dhWidth <= 0 || dhHeight <= 0) return frame.skip("Distant Horizons has no depth yet");
+        frame.begin(late, w, h);
         ForeignDepth.prepare();
         // No colour attached: blending and the colour masks are left alone.
         GlState gl = GlState.save(glSave());
         try {
-            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, FarDepth.target());
-            FarDepth.scissor();
-            GL11C.glDisable(GL11C.GL_CULL_FACE);
-            GL11C.glDisable(GL11C.GL_STENCIL_TEST);
-            GL11C.glEnable(GL11C.GL_DEPTH_TEST);
-            GL11C.glDepthFunc(DepthFar.reversed() ? GL11C.GL_GREATER : GL11C.GL_LESS);
-            GL11C.glDepthMask(true);
-            GL11C.glViewport(0, 0, w, h);
-            int[] uniforms = ForeignDepth.uniforms;
-            GL20C.glUseProgram(ForeignDepth.program());
-            GL20C.glUniform2f(uniforms[0], w, h);
-            GL20C.glUniform2f(uniforms[1], dhWidth, dhHeight);
-            GL20C.glUniform4f(uniforms[2], dh.a(), dh.b(), dh.signedFlag(), dh.nothing());
-            float[] terms = DepthFar.terms(Minecraft.getInstance());
-            GL20C.glUniform2f(uniforms[3], terms[0], terms[1]);
-            GL20C.glUniform2f(uniforms[4], DepthFar.reversed() ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f);
-            Matrix4fc inverse = dh.inverse();
-            GL20C.glUniform1f(uniforms[5], inverse != null ? 1f : 0f);
-            if (inverse != null) GL20C.glUniformMatrix4fv(uniforms[6], false, inverse.get(INVERSE));
-            GL30C.glBindVertexArray(FarDepth.vertexArray());
-            GL33C.glBindSampler(0, ForeignDepth.sampler());
-            GlCalls.bindTextureUnit(0, dh.texture());
-            GL11C.glDrawArrays(GL11C.GL_TRIANGLES, 0, 3);
+            ForeignDepth.setUp(frame, w, h);
+            ForeignDepth.draw(frame, w, h, dh.texture(), dhWidth, dhHeight,
+                    dh.a(), dh.b(), dh.signedFlag(), dh.nothing(), dh.inverse());
         } finally {
             gl.restore();
         }
-        return FarDepth.written(late);
+        return frame.written(late);
     }
 
     /**
@@ -97,12 +83,28 @@ final class DhTerrain implements FarTerrainMod {
      * installed) and has no depth the game's device can read.
      */
     @Override
-    public boolean gpuPath() {
+    public boolean preferred() {
         return !DhDepth.shaderPackOn() && !DhDepth.drawsWithOpenGl();
     }
 
+    /** Without a shader pack: Iris draws its terrain otherwise. */
     @Override
-    public void fadeHooked() {
+    public boolean ready() {
+        return DhDepth.available() && !DhDepth.shaderPackOn();
+    }
+
+    @Override
+    public @Nullable DhFrame read() {
+        return DhDepth.readView();
+    }
+
+    @Override
+    public String why() {
+        return DhDepth.reason();
+    }
+
+    @Override
+    public void hooked() {
         DhLink.fadeHooked();
     }
 
@@ -116,8 +118,9 @@ final class DhTerrain implements FarTerrainMod {
         ForeignDepth.compile();
     }
 
+    /** Without a shader pack: under one, the pack composites its terrain. */
     @Override
-    public boolean fades() {
+    public boolean active() {
         return DhDepth.available() && !DhDepth.shaderPackOn();
     }
 
@@ -128,7 +131,7 @@ final class DhTerrain implements FarTerrainMod {
 
     // --- Its fog --------------------------------------------------------------------------------
 
-    private static final Fog FOG = new Fog() {
+    private static final TerrainFog FOG = new TerrainFog() {
         @Override
         public boolean replaces() {
             return true;
@@ -137,24 +140,24 @@ final class DhTerrain implements FarTerrainMod {
         /** Distant Horizons takes the game's fog away altogether, both ramps; Voxy only the render distance's. */
         @Override
         public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
-                                          float renderDistanceStart, float renderDistanceEnd) {
+                                          float renderDistanceStart, float renderDistanceEnd, Note note) {
             if (environmentalStart < FarFog.NO_RENDER_DISTANCE_FOG || renderDistanceStart < FarFog.NO_RENDER_DISTANCE_FOG) {
                 return PASS;
             }
-            if (!FarConfig.get().optDhFog) return FarFog.game("DH Fog Fix off, no fog at all");
+            if (!FarConfig.get().optDhFog) return note.game("DH Fog Fix off, no fog at all");
             DhFog.Ramps ramps = DhFog.now();
-            FarFog.source(ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
+            note.source(ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
                     : "Distant Horizons' (" + DhFog.describe() + ")");
             return ramps;
         }
 
         @Override
-        public DhFog.@Nullable Smooth smooth(float start) {
+        public DhFog.@Nullable Smooth smooth(float start, Note note) {
             // A fog that ends close (water, lava, blindness), or Distant Horizons not drawing.
             if (start < FarFog.NO_RENDER_DISTANCE_FOG) return PASS_SMOOTH;
-            if (!FarConfig.get().optDhFog) return FarFog.game("DH Fog Fix off, no fog at all");
+            if (!FarConfig.get().optDhFog) return note.game("DH Fog Fix off, no fog at all");
             DhFog.Smooth fog = DhFog.nowSmooth();
-            FarFog.source(fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
+            note.source(fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
                     : "Distant Horizons' (" + DhFog.describe() + ")");
             return fog;
         }
@@ -162,7 +165,7 @@ final class DhTerrain implements FarTerrainMod {
 
     /** Its far fog, through the game's two ramps ({@link DhFog}): asked whatever is installed, once the game's fog is gone. */
     @Override
-    public Fog fog() {
+    public TerrainFog fog() {
         return FOG;
     }
 }

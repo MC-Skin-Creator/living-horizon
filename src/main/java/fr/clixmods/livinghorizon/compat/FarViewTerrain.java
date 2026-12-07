@@ -21,16 +21,6 @@ final class FarViewTerrain implements FarTerrainMod {
     }
 
     @Override
-    public boolean merges() {
-        return false;
-    }
-
-    @Override
-    public boolean usable() {
-        return false;
-    }
-
-    @Override
     public @Nullable String whyNot() {
         return FarViewLink.installed() ? "Far View draws into the game's depth itself: nothing to merge" : null;
     }

@@ -21,16 +21,6 @@ final class EcstaticTerrain implements FarTerrainMod {
     }
 
     @Override
-    public boolean merges() {
-        return false;
-    }
-
-    @Override
-    public boolean usable() {
-        return false;
-    }
-
-    @Override
     public @Nullable String whyNot() {
         return null;
     }
@@ -40,7 +30,7 @@ final class EcstaticTerrain implements FarTerrainMod {
         return source;
     }
 
-    private static final Fog FOG = new Fog() {
+    private static final TerrainFog FOG = new TerrainFog() {
         @Override
         public boolean replaces() {
             return true;
@@ -48,17 +38,17 @@ final class EcstaticTerrain implements FarTerrainMod {
 
         /** Before 1.21.6 only: Ecstatic is on NeoForge 1.21.1. */
         @Override
-        public DhFog.@Nullable Smooth smooth(float start) {
+        public DhFog.@Nullable Smooth smooth(float start, Note note) {
             DhFog.Smooth ecstatic = EcstaticLink.fog(start);
             if (ecstatic == null) return PASS_SMOOTH;
-            FarFog.source("Ecstatic's");
+            note.source("Ecstatic's");
             return ecstatic;
         }
     };
 
     /** Its fog on the entities, from its ring and fog falloff settings ({@link EcstaticLink#fog}). */
     @Override
-    public Fog fog() {
+    public TerrainFog fog() {
         return FOG;
     }
 }

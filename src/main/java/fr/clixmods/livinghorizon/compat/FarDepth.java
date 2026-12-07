@@ -26,7 +26,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <ol>
  *   <li>before: the depth is saved, then the first usable far-terrain mod of
- *       {@link FarTerrainMods} writes its terrain into it ({@link FarTerrainMod#merge}), and that
+ *       {@link FarTerrainMods} writes its terrain into it ({@link DepthMerge#merge}), and that
  *       state is saved too;</li>
  *   <li>the entities are drawn, tested against the far terrain like against any block;</li>
  *   <li>after: wherever the depth is still what the mod wrote, the saved one comes back;
@@ -35,12 +35,12 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>From 26.1 the translucent parts of the entities have a step of their own, bracketed the
  * same way: see {@link #beforeTranslucent}. A mod that fades its terrain over the picture
- * ({@link FarTerrainMod#fades()}) has one too: see {@link #beforeFade}.
+ * ({@link TerrainFade}) has one too: see {@link #beforeFade}.
  *
  * <p>This class holds the frame's sequence only: the brackets, the part of the picture worked
  * on, the copies, the GL state saved and the timings. It names no mod: what is done with each
  * is in its adapter. The other mods' own textures are read, never written, but for our own
- * figures' pixels: see {@link FarTerrainMod#writeFigures()}. Every GL state touched is put back, and any
+ * figures' pixels: see {@link FigureDepth}. Every GL state touched is put back, and any
  * failure turns this off for the session.
  */
 public final class FarDepth {
@@ -72,7 +72,7 @@ public final class FarDepth {
         boolean captured;
         /** Whether {@link #after()} writes our far figures into a mod's own depth: {@code figuresTo}'s. */
         boolean intoMod;
-        @Nullable FarTerrainMod figuresTo;
+        @Nullable FigureDepth figuresTo;
         /** What {@code FarDepthGpu} is to do: see {@link #gpuMerge()}. */
         boolean gpuMerge, gpuFade;
         /** The entities of this frame are known: {@code written} before them, {@code drawn} after. */
@@ -93,7 +93,8 @@ public final class FarDepth {
 
         void reset() {
             armed = began = merged = captured = intoMod = gpuMerge = gpuFade = fadeMask = fading = false;
-            mergedBy = figuresTo = null;
+            mergedBy = null;
+            figuresTo = null;
             lateOwner = null;
             lateMerge = lateCopy = lateMerged = lateBegan = lateShown = lateFade = false;
         }
@@ -140,10 +141,10 @@ public final class FarDepth {
 
     /**
      * A far-terrain mod is about to draw its terrain into whatever is bound (a hook into its
-     * renderer): each adapter notes what it needs ({@link FarTerrainMod#beforeTerrain()}).
+     * renderer): each merge notes what it needs ({@link DepthMerge#beforeTerrain}).
      */
     public static void noteTarget() {
-        for (FarTerrainMod mod : FarTerrainMods.all()) mod.beforeTerrain();
+        FarTerrainMods.beforeTerrain(broken ? null : mod);
     }
 
     /**
@@ -183,7 +184,7 @@ public final class FarDepth {
     /**
      * Whether the far terrain's depth goes through the game's own GPU device this frame rather
      * than straight OpenGL: always with Vulkan; with OpenGL too when the mod merged says so
-     * ({@link FarTerrainMod#gpuPath()}). Worked out once a frame ({@link #noteView}): the
+     * ({@link GpuDepth#preferred()}). Worked out once a frame ({@link #noteView}): the
      * adapters ask their mods through reflection, and every distant mob asks it.
      */
     public static boolean gpuPath() {
@@ -197,7 +198,9 @@ public final class FarDepth {
         if (!gpuAvailable) return false;
         if (!broken) ready = true;
         FarTerrainMod first = mod;
-        return first != null && first.gpuPath();
+        DepthMerge depth = first == null ? null : first.depth();
+        GpuDepth gpu = depth == null ? null : depth.gpu();
+        return gpu != null && gpu.preferred();
     }
 
     /**
@@ -207,7 +210,7 @@ public final class FarDepth {
     private static @Nullable FarTerrainMod mod;
 
     /** The mod whose depth is merged this frame: {@link #mod}, none after a failure. */
-    static @Nullable FarTerrainMod merging() {
+    private static @Nullable FarTerrainMod merging() {
         if (broken) return null;
         ready = true;
         return mod;
@@ -289,14 +292,14 @@ public final class FarDepth {
             // the merge off.
             FarTerrainMod chosen = merging && queries ? merging() : null;
             GlState gl = !merging || !queries ? null
-                    : GlState.save(chosen != null ? chosen.glSave() : GlState.needs(1, GlState.SCISSOR_BOX));
+                    : GlState.save(chosen != null ? depthOf(chosen).glSave() : GlState.needs(1, GlState.SCISSOR_BOX));
             try {
                 if (!wanted) {
                     reason = "nothing far to hide this frame";
                 } else if (merging) {
                     FarTerrainMod by = merging();
                     if (by != null) {
-                        FRAME.merged = by.merge(false);
+                        FRAME.merged = merge(by, false);
                         if (FRAME.merged) FRAME.mergedBy = by;
                     }
                     // Why a mod is of no use (too old, most often), not what an earlier frame said.
@@ -306,8 +309,9 @@ public final class FarDepth {
                 boolean fade = wanted && config.anyFar() && config.optDhFade && FarTerrainMods.anyFades();
                 // A pack that keeps the far terrain's depth apart reads the mod's own depth past the
                 // game's: our far figures go there too.
-                FarTerrainMod into = wanted && config.anyFar() && config.optVoxyShadows && DepthRegion.figureCount() > 0 ? merging() : null;
-                boolean figuresInto = into != null && into.wantsFigures();
+                FarTerrainMod by = wanted && config.anyFar() && config.optVoxyShadows && DepthRegion.figureCount() > 0 ? merging() : null;
+                FigureDepth into = by == null ? null : depthOf(by).figures();
+                boolean figuresInto = into != null && into.wanted();
                 // The depth view shows the game's depth even when there was nothing to merge.
                 if (!FRAME.merged && (config.debugDepthView != 0 || fade || queries || figuresInto)) FRAME.captured = capture();
                 FRAME.intoMod = figuresInto && (FRAME.merged || FRAME.captured);
@@ -402,7 +406,7 @@ public final class FarDepth {
                 else if (FRAME.captured && (FRAME.intoMod || FRAME.fadeMask || FarConfig.get().debugDepthView != 0)) {
                     DepthCopies.copy(depthTexture, DepthCopies.drawn);
                 }
-                if (FRAME.intoMod) FRAME.figuresTo.writeFigures();
+                if (FRAME.intoMod && FRAME.figuresTo != null) FRAME.figuresTo.write(KIT);
             } finally {
                 if (gl != null) gl.restore();
             }
@@ -447,7 +451,7 @@ public final class FarDepth {
         if (!late(owner)) return;
         FRAME.lateBegan = true;
         try {
-            if (FRAME.lateMerge) FRAME.lateMerged = FRAME.mergedBy != null && FRAME.mergedBy.merge(true);
+            if (FRAME.lateMerge) FRAME.lateMerged = FRAME.mergedBy != null && merge(FRAME.mergedBy, true);
             else {
                 DepthCopies.prepareLate();
                 DepthCopies.copy(depthTexture, DepthCopies.lateWritten);
@@ -580,11 +584,11 @@ public final class FarDepth {
     }
 
     /** A framebuffer of our own around the main render target's depth texture. */
-    static int ownTarget() {
+    private static int ownTarget() {
         int depth = mainTexture(true);
         if (depth == 0) return 0;
         if (ownTargetDepth != depth) {
-            for (FarTerrainMod mod : FarTerrainMods.all()) mod.depthChanged();
+            FarTerrainMods.depthChanged();
         }
         ownTarget = attachDepth(ownTarget, depth);
         ownTargetDepth = depth;
@@ -593,14 +597,14 @@ public final class FarDepth {
 
     /**
      * Notes how much of the depth texture the world is drawn to, at most {@code w} by
-     * {@code h}, as the mod merged says ({@link FarTerrainMod#picture}): under a pack that renders
+     * {@code h}, as the mod merged says ({@link DepthMerge#picture}): under a pack that renders
      * smaller, everything here works in that corner - the far depth written there, the depth view
      * and the occlusion queries.
      */
     private static void notePicture(int w, int h) throws ReflectiveOperationException {
         FarTerrainMod by = merging();
-        if (by != null) by.picture(w, h, PICTURE);
-        else FarTerrainMod.packScaled(w, h, PICTURE);
+        if (by != null) depthOf(by).picture(w, h, PICTURE);
+        else DepthMerge.packScaled(w, h, PICTURE);
         pictureWidth = PICTURE[0];
         pictureHeight = PICTURE[1];
     }
@@ -617,7 +621,7 @@ public final class FarDepth {
         return pictureHeight;
     }
 
-    static boolean skip(String why) {
+    private static boolean skip(String why) {
         reason = why;
         return false;
     }
@@ -631,7 +635,7 @@ public final class FarDepth {
      * ({@link #ownTarget()}), or another mod's, whose depth attachment must be a texture. False,
      * the reason noted, where there is none or it has no size.
      */
-    static boolean useTarget(int framebuffer) {
+    private static boolean useTarget(int framebuffer) {
         target = framebuffer;
         if (target == 0) return skip("no framebuffer to draw into");
         if (target == ownTarget) {
@@ -650,25 +654,12 @@ public final class FarDepth {
         return true;
     }
 
-    /** The framebuffer of this frame's merge, kept for its translucent step. */
-    static int target() {
-        return target;
-    }
-
-    static int targetWidth() {
-        return targetWidth;
-    }
-
-    static int targetHeight() {
-        return targetHeight;
-    }
-
     /**
      * The merge starts: the copies are made at the target's size, the picture noted (at most
      * {@code pictureW} by {@code pictureH}), the part worked on worked out (the solid step only),
      * and the depth saved as it is. Returns the copy it was saved to.
      */
-    static int begin(boolean late, int pictureW, int pictureH) throws ReflectiveOperationException {
+    private static int begin(boolean late, int pictureW, int pictureH) throws ReflectiveOperationException {
         prepare(targetWidth, targetHeight, targetFormat);
         notePicture(pictureW, pictureH);
         if (late) DepthCopies.prepareLate();
@@ -679,62 +670,154 @@ public final class FarDepth {
     }
 
     /** The merge drew the far terrain's depth in: it is copied for the restore. True. */
-    static boolean written(boolean late) {
+    private static boolean written(boolean late) {
         DepthCopies.copy(depthTexture, late ? DepthCopies.lateWritten : DepthCopies.written);
         state = 1;
         return true;
     }
 
     /** The mod writes its depth into the game's itself this frame: nothing to merge. False. */
-    static boolean notNeeded(FarTerrainMod by) {
+    private static boolean notNeeded() {
         state = 2;
-        ownDepthBy = by.name();
+        ownDepthBy = mergingNow != null ? mergingNow.name() : "";
         return false;
     }
 
     /** The mod that last wrote its own depth into the game's, for {@link #state()}. */
     private static String ownDepthBy = "";
 
-    /** A merge wrote outside the scissor once: from the next frame on, all of the texture is worked on. */
-    static boolean unscissored() {
-        return DepthRegion.unscissored();
+    /** The merge running now, for {@link #notNeeded()}. */
+    private static @Nullable FarTerrainMod mergingNow;
+
+    /** The merge of a mod of the list: every one the list chooses has one. */
+    private static DepthMerge depthOf(FarTerrainMod mod) {
+        DepthMerge depth = mod.depth();
+        if (depth == null) throw new IllegalStateException(mod.name() + " has no depth to merge");
+        return depth;
     }
 
-    static void unscissor() {
-        DepthRegion.unscissor();
+    /** Runs {@code mod}'s merge with this frame's {@link MergeFrame}. */
+    private static boolean merge(FarTerrainMod mod, boolean late) throws ReflectiveOperationException {
+        mergingNow = mod;
+        try {
+            return depthOf(mod).merge(KIT, late);
+        } finally {
+            mergingNow = null;
+        }
     }
 
-    /** The full-screen triangle's vertex array, made with the first copies. */
-    static int vertexArray() {
-        return DepthCopies.vertexArray;
-    }
+    /** What the merges are handed: this frame's target, copies and region. */
+    private static final MergeFrame KIT = new MergeFrame() {
+        @Override
+        public int ownTarget() {
+            return FarDepth.ownTarget();
+        }
 
-    /** The copies of the solid step, before and after the entities, for {@link FarTerrainMod#writeFigures}. */
-    static int writtenCopy() {
-        return DepthCopies.written;
-    }
+        @Override
+        public boolean useTarget(int framebuffer) {
+            return FarDepth.useTarget(framebuffer);
+        }
 
-    static int drawnCopy() {
-        return DepthCopies.drawn;
-    }
+        @Override
+        public int target() {
+            return target;
+        }
 
-    /** The rectangles our far figures cover on a picture {@code w} by {@code h}: see {@link DepthRegion#figureRectangles}. */
-    static int figureRectangles(int[] rectangles, int w, int h) {
-        return DepthRegion.figureRectangles(VIEW_PROJECTION, rectangles, w, h);
-    }
+        @Override
+        public int targetWidth() {
+            return targetWidth;
+        }
 
-    /** Scissors to a rectangle held to this frame's part of the copies; false where nothing is left. */
-    static void scissor() {
-        DepthRegion.scissor();
-    }
+        @Override
+        public int targetHeight() {
+            return targetHeight;
+        }
 
-    static boolean partial() {
-        return DepthRegion.partial();
-    }
+        @Override
+        public int begin(boolean late, int pictureW, int pictureH) throws ReflectiveOperationException {
+            return FarDepth.begin(late, pictureW, pictureH);
+        }
 
-    static boolean scissorWithin(int x, int y, int w, int h) {
-        return DepthRegion.scissorWithin(x, y, w, h);
-    }
+        @Override
+        public boolean written(boolean late) {
+            return FarDepth.written(late);
+        }
+
+        @Override
+        public boolean skip(String why) {
+            return FarDepth.skip(why);
+        }
+
+        @Override
+        public boolean notNeeded() {
+            return FarDepth.notNeeded();
+        }
+
+        @Override
+        public int pictureWidth() {
+            return pictureWidth;
+        }
+
+        @Override
+        public int pictureHeight() {
+            return pictureHeight;
+        }
+
+        @Override
+        public Matrix4fc viewProjection() {
+            return VIEW_PROJECTION;
+        }
+
+        @Override
+        public void scissor() {
+            DepthRegion.scissor();
+        }
+
+        @Override
+        public boolean partial() {
+            return DepthRegion.partial();
+        }
+
+        @Override
+        public boolean scissorWithin(int x, int y, int w, int h) {
+            return DepthRegion.scissorWithin(x, y, w, h);
+        }
+
+        @Override
+        public boolean unscissored() {
+            return DepthRegion.unscissored();
+        }
+
+        @Override
+        public void unscissor() {
+            DepthRegion.unscissor();
+        }
+
+        @Override
+        public int figureRectangles(int[] rectangles, int w, int h) {
+            return DepthRegion.figureRectangles(VIEW_PROJECTION, rectangles, w, h);
+        }
+
+        @Override
+        public int writtenCopy() {
+            return DepthCopies.written;
+        }
+
+        @Override
+        public int drawnCopy() {
+            return DepthCopies.drawn;
+        }
+
+        @Override
+        public int vertexArray() {
+            return DepthCopies.vertexArray;
+        }
+
+        @Override
+        public int attachDepth(int framebuffer, int depth) {
+            return FarDepth.attachDepth(framebuffer, depth);
+        }
+    };
 
     // --- After --------------------------------------------------------------------------
 
@@ -839,12 +922,12 @@ public final class FarDepth {
 
     /**
      * A far-terrain mod is about to fade the game's picture into its terrain (a hook into its
-     * renderer; {@link FarTerrainMod#fades()}). It takes anything the game drew past the render
+     * renderer; {@link TerrainFade}). It takes anything the game drew past the render
      * distance for terrain left over, and paints its own terrain over it - the distant mobs
      * included. For the fade, the pixels of the entities read as sky, which it leaves alone.
      */
     public static void beforeFade() {
-        for (FarTerrainMod mod : FarTerrainMods.all()) mod.fadeHooked();
+        FarTerrainMods.fadeHooked();
         long started = Profile.begin(Profile.Section.DEPTH_BEFORE_FADE);
         try {
             beforeUnmask();
@@ -969,7 +1052,7 @@ public final class FarDepth {
     // --- For the game tests -------------------------------------------------------------------
 
     /**
-     * Compiles every OpenGL program here, the adapters' too ({@link FarTerrainMod#compile()}, those
+     * Compiles every OpenGL program here, the adapters' too ({@link DepthMerge#compile()}, those
      * only their mods would ask for), and the fragment shaders of {@code FarDepthGpu} (26.3) as
      * OpenGL reads them, and throws at the first that fails: the game tests run without these
      * mods, and on an older game.
@@ -981,7 +1064,7 @@ public final class FarDepth {
                 GlPrograms.fullScreen("Depth restore", RESTORE, "saved", "written", "drawn"),
         };
         for (int program : programs) GL20C.glDeleteProgram(program);
-        for (FarTerrainMod mod : FarTerrainMods.all()) mod.compile();
+        FarTerrainMods.compile();
         for (String name : new String[]{"far_depth_merge", "far_fade_mask", "far_depth_view", "far_visibility"}) {
             String file = "/assets/livinghorizon/shaders/core/" + name + ".fsh";
             try (InputStream in = FarDepth.class.getResourceAsStream(file)) {
