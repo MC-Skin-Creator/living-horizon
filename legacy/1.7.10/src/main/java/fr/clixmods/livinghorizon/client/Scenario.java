@@ -80,6 +80,92 @@ public final class Scenario {
         ticks++;
         if ("mobs".equals(name)) mobs(mc);
         if ("players".equals(name)) players(mc);
+        if ("impostors".equals(name)) impostors(mc);
+    }
+
+    /** Simplified images: the same remembered mobs as models, then as pictures, seen through a narrow view; the atlas saved. */
+    private void impostors(Minecraft mc) {
+        switch (ticks) {
+            case 20:
+                onServer.add(placing(10, 12, 0, -90, 10));
+                break;
+            case 60:
+                onServer.add(summoning());
+                break;
+            case 100:
+                mc.gameSettings.fovSetting = 10;
+                Settings.impostors = false;
+                Settings.impostorPlayers = false;
+                onServer.add(placing(-70, 9, 0, -90, 0));
+                break;
+            case 180:
+                shot(mc, "models");
+                Settings.impostors = true;
+                Settings.impostorPlayers = true;
+                break;
+            case 220:
+                shot(mc, "pictures");
+                saveAtlas(mc);
+                break;
+            case 230:
+                // From the side, the mobs turned every way: the same views as their models.
+                Settings.impostors = false;
+                onServer.add(placing(-70, 9, 40, -109, 0));
+                break;
+            case 260:
+                shot(mc, "models-side");
+                Settings.impostors = true;
+                break;
+            case 280:
+                shot(mc, "pictures-side");
+                break;
+            case 290:
+                mc.gameSettings.fovSetting = 70;
+                LivingHorizon.LOG.info("LHTEST done");
+                mc.shutdown();
+                break;
+            default:
+        }
+    }
+
+    /** The atlas of pictures as a PNG beside the screenshots, its first rows. */
+    private void saveAtlas(Minecraft mc) {
+        int texture = client.renderer().impostors().texture();
+        if (texture < 0) return;
+        int size = Impostors.ATLAS, rows = 256;
+        java.nio.ByteBuffer pixels = org.lwjgl.BufferUtils.createByteBuffer(size * size * 4);
+        org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, texture);
+        org.lwjgl.opengl.GL11.glGetTexImage(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL12.GL_BGRA,
+                org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, pixels);
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(1024, rows,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < 1024; x++) image.setRGB(x, rows - 1 - y, pixels.getInt((y * size + x) * 4));
+        }
+        try {
+            java.io.File file = new java.io.File(mc.mcDataDir, "screenshots/lh-" + name + "-atlas.png");
+            javax.imageio.ImageIO.write(image, "png", file);
+        } catch (java.io.IOException e) {
+            LivingHorizon.LOG.warn("LHTEST atlas not saved", e);
+        }
+    }
+
+    private Runnable summoning() {
+        return new Runnable() {
+            @Override
+            public void run() {
+                World world = MinecraftServer.getServer().worldServers[0];
+                world.getGameRules().setOrCreateGameRule("doDaylightCycle", "false");
+                world.getGameRules().setOrCreateGameRule("doMobSpawning", "false");
+                world.setWorldTime(6000);
+                for (int i = 0; i < 16; i++) {
+                    EntityLiving mob = i % 5 == 0 ? new EntityVillager(world) : i % 5 == 1 ? new EntitySheep(world)
+                            : i % 5 == 2 ? new EntityPig(world) : i % 5 == 3 ? new EntityHorse(world) : new EntityCow(world);
+                    mob.setLocationAndAngles(40 + (i % 4) * 4, 4, -12 + (i / 4) * 8, 90 * (i % 4), 0);
+                    world.spawnEntityInWorld(mob);
+                }
+            }
+        };
     }
 
     /** Distant and offline players shared by the server: drawn, each switch turning its own off. */
@@ -216,8 +302,9 @@ public final class Scenario {
     }
 
     private void shot(Minecraft mc, String what) {
-        LivingHorizon.LOG.info("LHTEST {} copies={} players={} drawn={} player={},{},{}", what,
-                client.memory().copies().size(), client.players().names(), client.renderer().drawn(), (int) mc.thePlayer.posX, (int) mc.thePlayer.posY, (int) mc.thePlayer.posZ);
+        LivingHorizon.LOG.info("LHTEST {} copies={} players={} drawn={} pictures={} player={},{},{}", what,
+                client.memory().copies().size(), client.players().names(), client.renderer().drawn(),
+                client.renderer().pictures(), (int) mc.thePlayer.posX, (int) mc.thePlayer.posY, (int) mc.thePlayer.posZ);
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, "lh-" + name + "-" + what + ".png", mc.displayWidth,
                 mc.displayHeight, mc.getFramebuffer());
     }
