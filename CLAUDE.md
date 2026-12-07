@@ -1269,6 +1269,8 @@ default branch; pull requests go to `develop`, so the issue stays open. As soon 
 is seen, close the issue as completed, and tick its `- [ ]` line in the task list of every
 issue that names it (a parent plan such as #157), leaving the rest of that body unchanged.
 An issue that the pull request resolves only in part stays open; say what is left.
+The `sync-fixed-issues` skill does it for every merged pull request, and tells the Discord posts
+linked to those issues once their fix is in a release.
 
 ## License
 
