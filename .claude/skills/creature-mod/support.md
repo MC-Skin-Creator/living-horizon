@@ -29,4 +29,3 @@ loader or version the client game tests do not run, or a mod set that does not s
 | #432 | Cobblemon | An adapter in the copy role, with two new hooks there: `saved(Entity, CompoundTag)` and `loaded(Entity, CompoundTag)`, called by `EntityNbt` through `CreatureCompats` |
 | #436 | Alex's Mobs and other flyers left in the air | An adapter in the copy role: `prepareCopy` for a type no other adapter flies, and a new `copyFlight(Entity)` read by `MobMemory.flight` |
 | #431 | Quark | No adapter: generic learning in `ImpostorKey`, behind `CreatureCompats.dressesTextures` |
-| #435 | chained mobs | No adapter: generic in `track/Segments` |
