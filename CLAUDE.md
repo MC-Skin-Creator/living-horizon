@@ -114,6 +114,11 @@ when Maven Central answers 429). Its README says how it is laid out and run.
 - Not a release target until the port is ready (its last milestone): nothing in
   `release-targets.py`, the build matrix, the release or the platforms picks it up. CI builds it
   in a job of its own (`legacy-1_7_10` in `build.yml`) when `legacy/` changes or with `build`.
+- Shared logic: the files of the main tree named in `legacy/1.7.10/shared-sources.txt` (and their
+  tests) are compiled into the port as they are, so they stay Java 8 and free of the game's
+  classes (no `Math.clamp`, `List.of`, `HexFormat`, records). Where the main class cannot be
+  (`track/PositionsMessage`, records), the port has a Java 8 copy under the same name, and the
+  main tree's test of it runs on both: a change to the messages' layout is made in both copies.
 - Checked in the real game with `.claude/skills/game-test/legacy-1.7.10.sh` (Forge's production
   client on Xvfb, or its dedicated server), never with the Fabric client game tests.
 - What a dedicated server loads (`LivingHorizon`, `CommonProxy`) never touches a client class:
@@ -1013,7 +1018,8 @@ come back, add it here in the same pull request: this file is what the next sess
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else
   raises `READABLE_FROM` too, and older clients stop reading. `PositionsMessageTest` holds the
-  exact bytes: a layout change that fails it needs one of the two.
+  exact bytes: a layout change that fails it needs one of the two, and goes into the 1.7.10
+  port's copy (`legacy/1.7.10/.../track/PositionsMessage.java`), which the same test checks.
 - **Skip Hidden Mobs costing a lot with many mobs** (the debug panel's occlusion line says "one
   query each"): the one-draw path of `OcclusionQueries` (OpenGL 4.3, a word per box in a shader
   storage buffer, read back once a timestamp query is available) failed and the per-box queries took over, five GL
