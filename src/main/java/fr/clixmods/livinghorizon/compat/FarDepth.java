@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.render.DepthFar;
-import fr.clixmods.livinghorizon.render.DepthMath;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
@@ -148,29 +147,6 @@ public final class FarDepth {
         for (FarTerrainMod mod : FarTerrainMods.all()) mod.beforeTerrain();
     }
 
-    /** Something is drawn past the render distance this frame, where the far terrain could hide it. */
-    private static boolean needed;
-    /** Something is drawn past the render distance this frame whose place on screen is not known. */
-    private static boolean anywhere;
-
-    /**
-     * Called for anything drawn past the render distance, whose place on screen is handed over
-     * with {@link #figure} or {@link #around}. Without it the frame is left alone: copies of
-     * the depth texture are no small cost for nothing.
-     */
-    public static void needed() {
-        needed = true;
-    }
-
-    /**
-     * {@link #needed()}, for something whose place on screen is not handed over: the far
-     * terrain's depth is worked on over the whole picture this frame.
-     */
-    public static void neededAnywhere() {
-        needed = true;
-        anywhere = true;
-    }
-
     /**
      * Whether a far-terrain mod fades its terrain over the game's picture this frame: then
      * anything drawn past the render distance must say so, even where no terrain stands
@@ -295,12 +271,7 @@ public final class FarDepth {
         FRAME.intoMod = false;
         FRAME.lateShown = false;
         FarConfig config = FarConfig.get();
-        // The depth view shows the far terrain merged even when nothing far is drawn this frame.
-        boolean wanted = needed || !config.optLazyDepth || config.debugDepthView != 0;
-        // The depth view shows the copies whole.
-        whole = anywhere || !figuresKnown || !config.optDepthRegion || config.debugDepthView != 0;
-        needed = false;
-        anywhere = false;
+        boolean wanted = DepthRegion.startFrame(config);
         try {
             if (gpuPath()) {
                 // Only a mod that fades its terrain over the picture has a depth there (no shader pack).
@@ -337,7 +308,7 @@ public final class FarDepth {
                 boolean fade = wanted && config.anyFar() && config.optDhFade && FarTerrainMods.anyFades();
                 // A pack that keeps the far terrain's depth apart reads the mod's own depth past the
                 // game's: our far figures go there too.
-                FarTerrainMod into = wanted && config.anyFar() && config.optVoxyShadows && figures > 0 ? merging() : null;
+                FarTerrainMod into = wanted && config.anyFar() && config.optVoxyShadows && DepthRegion.figureCount() > 0 ? merging() : null;
                 boolean figuresInto = into != null && into.wantsFigures();
                 // The depth view shows the game's depth even when there was nothing to merge.
                 if (!FRAME.merged && (config.debugDepthView != 0 || fade || queries || figuresInto)) FRAME.captured = capture();
@@ -577,7 +548,7 @@ public final class FarDepth {
         if (w <= 0 || h <= 0) return false;
         prepare(w, h, f);
         notePicture(w, h);
-        region();
+        DepthRegion.region(VIEW_PROJECTION, width, height, pictureWidth, pictureHeight);
         if (FarConfig.get().debugDepthView != 0) copy(depthTexture, saved);
         copy(depthTexture, written);
         return true;
@@ -687,7 +658,7 @@ public final class FarDepth {
         return switch (state) {
             // On in an earlier frame says nothing of this one: why this one did nothing, then.
             case 1 -> mergedLastFrame ? "on, " + width + "x" + height
-                    + (partial() ? " (around the figures: " + REGION[2] + "x" + REGION[3] + ")" : "") : "waiting: " + reason;
+                    + (DepthRegion.partial() ? " (around the figures: " + DepthRegion.width() + "x" + DepthRegion.height() + ")" : "") : "waiting: " + reason;
             case 2 -> "not needed (" + ownDepthBy + " writes its own depth)";
             default -> "waiting: " + reason;
         };
@@ -802,7 +773,7 @@ public final class FarDepth {
         prepare(targetWidth, targetHeight, targetFormat);
         notePicture(pictureW, pictureH);
         if (late) prepareLate();
-        else region();
+        else DepthRegion.region(VIEW_PROJECTION, width, height, pictureWidth, pictureHeight);
         int before = late ? lateSaved : saved;
         copy(depthTexture, before);
         return before;
@@ -827,11 +798,11 @@ public final class FarDepth {
 
     /** A merge wrote outside the scissor once: from the next frame on, all of the texture is worked on. */
     static boolean unscissored() {
-        return unscissored;
+        return DepthRegion.unscissored();
     }
 
     static void unscissor() {
-        unscissored = true;
+        DepthRegion.unscissor();
     }
 
     /** The full-screen triangle's vertex array, made with the first copies. */
@@ -848,18 +819,22 @@ public final class FarDepth {
         return drawn;
     }
 
-    /** The rectangles our far figures cover on a picture {@code w} by {@code h}: see {@link DepthMath#rectangles}. */
+    /** The rectangles our far figures cover on a picture {@code w} by {@code h}: see {@link DepthRegion#figureRectangles}. */
     static int figureRectangles(int[] rectangles, int w, int h) {
-        return DepthMath.rectangles(VIEW_PROJECTION, FIGURES, figures, rectangles, w, h);
+        return DepthRegion.figureRectangles(VIEW_PROJECTION, rectangles, w, h);
     }
 
     /** Scissors to a rectangle held to this frame's part of the copies; false where nothing is left. */
+    static void scissor() {
+        DepthRegion.scissor();
+    }
+
+    static boolean partial() {
+        return DepthRegion.partial();
+    }
+
     static boolean scissorWithin(int x, int y, int w, int h) {
-        int x0 = Math.max(x, REGION[0]), y0 = Math.max(y, REGION[1]);
-        int x1 = Math.min(x + w, REGION[0] + REGION[2]), y1 = Math.min(y + h, REGION[1] + REGION[3]);
-        if (x1 <= x0 || y1 <= y0) return false;
-        GL11C.glScissor(x0, y0, x1 - x0, y1 - y0);
-        return true;
+        return DepthRegion.scissorWithin(x, y, w, h);
     }
 
     // --- After --------------------------------------------------------------------------
@@ -875,7 +850,7 @@ public final class FarDepth {
         try {
             GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, target);
             // Outside the part merged, the depth is as the game left it: nothing to put back.
-            scissor();
+            DepthRegion.scissor();
             GL11C.glDisable(GL11C.GL_CULL_FACE);
             GL11C.glDisable(GL11C.GL_STENCIL_TEST);
             if (colour) {
@@ -898,161 +873,48 @@ public final class FarDepth {
         }
     }
 
-    // --- Where the depth is worked on -------------------------------------------------------
-
-    /** Pixels added round the figures' rectangle: a model outgrows its sphere a little (a tail, a wing). */
-    private static final int REGION_MARGIN = 8;
-    /** Past this share of the picture, all of the texture is worked on: a rectangle saves little then. */
-    private static final float REGION_MOST = 0.75f;
-    /** Past this many spheres in a frame, all of the texture is worked on. */
-    private static final int SPHERES_MAX = 8192;
-    /**
-     * The part of the depth texture this frame's copies and passes cover, from its bottom left
-     * corner: {@code x, y, width, height}. See {@link #region()}.
-     */
-    private static final int[] REGION = new int[4];
-    private static final int[] BOUNDS = new int[4], NEAR_BOUNDS = new int[4];
-    /** This frame works on all of the texture: see {@link #region()}. */
-    private static boolean whole;
-    /** Every figure of this frame was handed over before the entities are drawn: see {@link #figuresKnown()}. */
-    private static boolean figuresKnown;
-    /** Something else the far terrain's depth must cover this frame: a sphere each, around the camera. */
-    private static float[] around = new float[4 * 256];
-    private static int arounds;
-    /** A mod's merge turned the scissor off once: the depth is not scissored again. */
-    private static boolean unscissored;
+    // --- What the far terrain's depth must cover: see DepthRegion ------------------------------
 
     /**
-     * The figures of this frame were all handed over, and the entities are not drawn yet. From
-     * 1.21.9 the figures, birds and impostors are submitted before the entities are drawn; before
-     * that, they are drawn after {@link #before()}, which then does not know where they are and
-     * works on the whole texture.
+     * Called for anything drawn past the render distance, whose place on screen is handed over
+     * with {@link #figure} or {@link #around}. Without it the frame is left alone: copies of
+     * the depth texture are no small cost for nothing.
      */
+    public static void needed() {
+        DepthRegion.needed();
+    }
+
+    /**
+     * {@link #needed()}, for something whose place on screen is not handed over: the far
+     * terrain's depth is worked on over the whole picture this frame.
+     */
+    public static void neededAnywhere() {
+        DepthRegion.neededAnywhere();
+    }
+
+    /** The figures of this frame were all handed over, and the entities are not drawn yet. */
     public static void figuresKnown() {
-        figuresKnown = true;
+        DepthRegion.figuresKnown();
     }
-
-    /**
-     * Something drawn this frame that the far terrain's depth must cover, but not written into
-     * a mod's own depth: a figure nearer than the render distance, a bird, a box the occlusion queries test.
-     * A sphere {@code radius} blocks wide around {@code (x, y, z)} from the camera.
-     */
-    public static void around(double x, double y, double z, double radius) {
-        if (arounds * 4 >= around.length) {
-            if (around.length >= 4 * SPHERES_MAX) {
-                anywhere = true;
-                return;
-            }
-            around = java.util.Arrays.copyOf(around, around.length * 2);
-        }
-        int i = arounds++ * 4;
-        around[i] = (float) x;
-        around[i + 1] = (float) y;
-        around[i + 2] = (float) z;
-        around[i + 3] = (float) radius;
-    }
-
-    /**
-     * Works out the part of the depth texture this frame's copies and passes cover: the rectangle
-     * around the figures, the birds and the occlusion queries' boxes, a few pixels wider. Outside
-     * it the game's depth is never written, so there is nothing to put back, and the copies hold
-     * an older frame that nothing reads there. All of the texture when the figures were not known
-     * in time, something far was drawn somewhere unknown, a sphere reaches behind the camera, the
-     * rectangle covers most of the picture, the depth view is on (it shows the copies whole) or
-     * {@code optDepthRegion} is off. Called once the picture's size is known, before any copy.
-     */
-    private static void region() {
-        REGION[0] = REGION[1] = 0;
-        REGION[2] = width;
-        REGION[3] = height;
-        if (whole || unscissored) return;
-        int w = Math.min(pictureWidth, width), h = Math.min(pictureHeight, height);
-        if (w <= 0 || h <= 0) return;
-        int[] near = NEAR_BOUNDS;
-        if (!DepthMath.bounds(VIEW_PROJECTION, FIGURES, figures, BOUNDS, w, h, REGION_MARGIN)
-                || !DepthMath.bounds(VIEW_PROJECTION, around, arounds, near, w, h, REGION_MARGIN)) return;
-        if (near[2] > 0 && near[3] > 0) {
-            if (BOUNDS[2] > 0 && BOUNDS[3] > 0) {
-                int x1 = Math.max(BOUNDS[0] + BOUNDS[2], near[0] + near[2]);
-                int y1 = Math.max(BOUNDS[1] + BOUNDS[3], near[1] + near[3]);
-                BOUNDS[0] = Math.min(BOUNDS[0], near[0]);
-                BOUNDS[1] = Math.min(BOUNDS[1], near[1]);
-                BOUNDS[2] = x1 - BOUNDS[0];
-                BOUNDS[3] = y1 - BOUNDS[1];
-            } else {
-                System.arraycopy(near, 0, BOUNDS, 0, 4);
-            }
-        }
-        if ((float) BOUNDS[2] * BOUNDS[3] > REGION_MOST * w * h) return;
-        System.arraycopy(BOUNDS, 0, REGION, 0, 4);
-    }
-
-    /**
-     * For the game tests, between two frames: the last frame's part of the texture
-     * ({@code x, y, width, height}), the texture's size, how many spheres were handed over, and
-     * how many of their rectangles on screen reach out of that part (none, or a figure there
-     * showed through the far terrain).
-     */
-    public static int[] regionReport() {
-        int w = Math.min(pictureWidth, width), h = Math.min(pictureHeight, height);
-        int[] one = new int[4];
-        float[] sphere = new float[4];
-        int outside = 0;
-        for (int list = 0; list < 2; list++) {
-            float[] spheres = list == 0 ? FIGURES : around;
-            int count = list == 0 ? figures : arounds;
-            for (int i = 0; i < count; i++) {
-                System.arraycopy(spheres, i * 4, sphere, 0, 4);
-                if (DepthMath.rectangles(VIEW_PROJECTION, sphere, 1, one, w, h) == 0) continue;
-                if (one[0] < REGION[0] || one[1] < REGION[1] || one[0] + one[2] > REGION[0] + REGION[2]
-                        || one[1] + one[3] > REGION[1] + REGION[3]) outside++;
-            }
-        }
-        return new int[]{REGION[0], REGION[1], REGION[2], REGION[3], width, height, figures + arounds, outside};
-    }
-
-    /** Whether this frame works on less than all of the texture. */
-    static boolean partial() {
-        return REGION[0] != 0 || REGION[1] != 0 || REGION[2] != width || REGION[3] != height;
-    }
-
-    /** Draws only inside this frame's part of the texture. */
-    static void scissor() {
-        GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
-        GL11C.glScissor(REGION[0], REGION[1], REGION[2], REGION[3]);
-    }
-
-    // --- The figures past the render distance ------------------------------------------------
-
-    /** Our figures drawn past the render distance this frame: a sphere each, around the camera. */
-    private static float[] FIGURES = new float[4 * 512];
-    private static int figures;
 
     /** A new frame: the figures of the last one are forgotten. */
     public static void beginFigures() {
-        figures = 0;
-        arounds = 0;
-        figuresKnown = false;
+        DepthRegion.beginFigures();
     }
 
-    /**
-     * A figure drawn past the render distance this frame: a sphere {@code radius} blocks wide
-     * around {@code (x, y, z)} from the camera. Only there is a mod's own depth ever written, and the
-     * far terrain's depth covers it.
-     */
+    /** A figure drawn past the render distance: see {@link DepthRegion#figure}. */
     public static void figure(double x, double y, double z, double radius) {
-        if (figures * 4 >= FIGURES.length) {
-            if (FIGURES.length >= 4 * SPHERES_MAX) {
-                anywhere = true;
-                return;
-            }
-            FIGURES = java.util.Arrays.copyOf(FIGURES, FIGURES.length * 2);
-        }
-        int i = figures++ * 4;
-        FIGURES[i] = (float) x;
-        FIGURES[i + 1] = (float) y;
-        FIGURES[i + 2] = (float) z;
-        FIGURES[i + 3] = (float) radius;
+        DepthRegion.figure(x, y, z, radius);
+    }
+
+    /** Something else the far terrain's depth must cover: see {@link DepthRegion#around}. */
+    public static void around(double x, double y, double z, double radius) {
+        DepthRegion.around(x, y, z, radius);
+    }
+
+    /** For the game tests: see {@link DepthRegion#report}. */
+    public static int[] regionReport() {
+        return DepthRegion.report(VIEW_PROJECTION, width, height, pictureWidth, pictureHeight);
     }
 
     /**
@@ -1103,7 +965,7 @@ public final class FarDepth {
             try {
                 GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, target);
                 // The copies are this frame's only there; the figures are all inside it.
-                scissor();
+                DepthRegion.scissor();
                 GL11C.glDisable(GL11C.GL_CULL_FACE);
                 GL11C.glDisable(GL11C.GL_STENCIL_TEST);
                 GL11C.glEnable(GL11C.GL_DEPTH_TEST);
@@ -1181,7 +1043,7 @@ public final class FarDepth {
 
     /** Copies this frame's part of the texture: see {@link #region()}. */
     private static void copy(int from, int to) {
-        GlCalls.copyDepth(from, to, REGION[0], REGION[1], REGION[2], REGION[3], format);
+        GlCalls.copyDepth(from, to, DepthRegion.x(), DepthRegion.y(), DepthRegion.width(), DepthRegion.height(), format);
     }
 
     private static void prepare(int w, int h, int f) {
