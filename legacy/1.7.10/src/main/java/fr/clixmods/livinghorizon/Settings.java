@@ -14,6 +14,7 @@ public final class Settings {
     public static final String MOBS = "mobs";
     public static final String PLAYERS = "players";
     public static final String SIMPLIFICATION = "simplification";
+    public static final String BIRDS = "birds";
     /** The most distant mobs a player may ask for: past it the game slows down, never a limit removed. */
     public static final int MAX_MOBS = 4096;
 
@@ -29,6 +30,10 @@ public final class Settings {
     public static boolean impostorPlayers = true;
     public static int impostorDistance = 40;
     public static int impostorPixels = 10;
+
+    public static boolean skyBirds = true;
+    public static int birdDensity = 100;
+    public static int birdMaxDistance = 800;
 
     private static Configuration config;
 
@@ -59,6 +64,10 @@ public final class Settings {
         impostorDistance = clamp(slider(config.get(SIMPLIFICATION, "impostorDistance", 40, null, 0, 512)).getInt(),
                 0, 512);
         impostorPixels = clamp(slider(config.get(SIMPLIFICATION, "impostorPixels", 10, null, 0, 64)).getInt(), 0, 64);
+        skyBirds = property(config.get(BIRDS, "skyBirds", true)).getBoolean();
+        birdDensity = clamp(slider(config.get(BIRDS, "birdDensity", 100, null, 0, 400)).getInt(), 0, 400);
+        birdMaxDistance = clamp(slider(config.get(BIRDS, "birdMaxDistance", 800, null, 64, 2048)).getInt(), 64, 2048);
+        config.setCategoryLanguageKey(BIRDS, "livinghorizon.options.birds");
         config.setCategoryLanguageKey(SIMPLIFICATION, "livinghorizon.options.simplification");
         config.setCategoryLanguageKey(MOBS, "livinghorizon.options.mobs.creatures");
         config.setCategoryLanguageKey(PLAYERS, "livinghorizon.options.players");

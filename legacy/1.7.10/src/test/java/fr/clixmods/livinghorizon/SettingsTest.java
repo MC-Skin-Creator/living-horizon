@@ -43,7 +43,7 @@ class SettingsTest {
                 settings++;
             }
         }
-        assertEquals(10, settings);
+        assertEquals(13, settings);
     }
 
     @Test
