@@ -268,24 +268,16 @@ public final class ImpostorPixels {
 
     /**
      * The frames of an octahedral sheet laid out as views of a classic one, {@code tall} times as
-     * many ({@link #stack} then puts each eight under the last), so that the same mip levels,
-     * page rows and files hold them: each view holds four frames, two by two, at half its side.
-     * Frame {@code f} is in view {@code f / 4}, its column {@code f % 2} and its row {@code f / 2 % 2}
-     * from the top ({@link ImpostorViews#frameX}, {@link ImpostorViews#frameY}). Bottom row first, as read back.
+     * many ({@link #stack} then puts each eight under the last), so that the same mip levels, page
+     * rows and files hold them: frame {@code f} is view {@code f}, a tile of its own
+     * ({@link ImpostorViews#frameX}, {@link ImpostorViews#frameY}); the views past the last frame are empty.
      *
      * @param frames {@code render * render} pixels each, bottom row first
      */
     public static int[][] octahedral(int[][] frames, int render, int tall) {
-        int half = render / 2;
         int[][] views = new int[ImpostorViews.VIEWS * tall][];
-        for (int view = 0; view < views.length; view++) views[view] = new int[render * render];
-        for (int frame = 0; frame < frames.length && frame < 4 * views.length; frame++) {
-            int[] small = halve(frames[frame], render);
-            int[] view = views[frame / 4];
-            int column = frame % 2, rowFromTop = frame / 2 % 2;
-            // Bottom row first: the upper frames are in the second half of the rows.
-            int baseY = rowFromTop == 0 ? half : 0, baseX = column * half;
-            for (int y = 0; y < half; y++) System.arraycopy(small, y * half, view, (baseY + y) * render + baseX, half);
+        for (int view = 0; view < views.length; view++) {
+            views[view] = view < frames.length ? frames[view] : new int[render * render];
         }
         return views;
     }

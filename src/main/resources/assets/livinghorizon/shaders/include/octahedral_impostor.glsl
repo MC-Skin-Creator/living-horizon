@@ -82,12 +82,11 @@ void octaPick(vec3 toCamera, float yaw, int grid, bool blend, out ivec3 frames, 
 }
 
 // Where a point of a frame is in the page. sheetV: the v of the sheet's top and the height of its
-// row; tall: tiles down that row. Eight tiles a row, four frames a tile (ImpostorViews.frameX, frameY).
+// row; tall: tiles down that row. Eight tiles a row, a frame a tile (ImpostorViews.frameX, frameY).
 vec2 octaAtlas(int frame, vec2 uv, vec2 sheetV, int tall) {
-    int tile = frame / 4;
-    float column = float(tile % 8 * 2 + frame % 2), row = float(tile / 8 * 2 + frame / 2 % 2);
+    float column = float(frame % 8), row = float(frame / 8);
     uv = clamp(uv, OCTA_INSET, 1.0 - OCTA_INSET);
-    return vec2((column + uv.x) / (OCTA_TILES * 2.0), sheetV.x + (row + uv.y) * 0.5 / float(tall) * sheetV.y);
+    return vec2((column + uv.x) / OCTA_TILES, sheetV.x + (row + uv.y) / float(tall) * sheetV.y);
 }
 
 // A corner of the quad, or of one of its bands, square to the line of sight. corner: 0 to 3
