@@ -299,7 +299,7 @@ final class MobMotion {
         }
 
         // On it, or on the way to it in a straight line when it is not one tick away.
-        double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
+        double dx = tx - x, dz = tz - z, d = len(dx, dz);
         double reach;
         if (followed) {
             // At the pace that brings it where the server has it by the next answer.
@@ -331,7 +331,7 @@ final class MobMotion {
 
         // Walking back to its spot, or on its way somewhere: facing the way it goes. Followed
         // on the server: facing the way the real one faces, which turns where it walks.
-        boolean going = !followed && (catching || air >= 0 || (home > 0 && Math.hypot(x - fromX, z - fromZ) > 0.02));
+        boolean going = !followed && (catching || air >= 0 || (home > 0 && len(x - fromX, z - fromZ) > 0.02));
         float turnTo = going ? (float) (Mth.atan2(z - fromZ, x - fromX) * Mth.RAD_TO_DEG) - 90f : facing;
         body = Mth.approachDegrees(body, turnTo, walking || going || followed ? TURN : 4f);
         if (followed) {
@@ -341,7 +341,7 @@ final class MobMotion {
             head = Mth.approachDegrees(head, body + look, 8f);
         }
         pitch = Mth.lerp(0.15f, pitch, grazing ? 40f : 0f);
-        apply(puppet, Math.hypot(x - fromX, z - fromZ));
+        apply(puppet, len(x - fromX, z - fromZ));
         settle(mob, tiny && !followed && air < 0 && x == wasX && y + lift == wasY && z == wasZ
                 && body == wasBody && head == wasHead && Math.abs(pitch - wasPitch) < 0.01f);
     }
@@ -373,7 +373,7 @@ final class MobMotion {
             y += dy / d * step;
             z += dz / d * step;
         }
-        double mx = x - fromX, my = y - fromY, mz = z - fromZ, across = Math.hypot(mx, mz);
+        double mx = x - fromX, my = y - fromY, mz = z - fromZ, across = len(mx, mz);
         float turnTo, tiltTo;
         if (across > 1e-3) {
             turnTo = (float) (Mth.atan2(mz, mx) * Mth.RAD_TO_DEG) - 90f;
@@ -385,7 +385,7 @@ final class MobMotion {
         } else {
             // Hanging where its flight has it: the way its flight goes on.
             double nx = flyNext[0] - flyNow[0], nz = flyNext[2] - flyNow[2];
-            turnTo = Math.hypot(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
+            turnTo = len(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
             tiltTo = 0f;
         }
         body = Mth.approachDegrees(body, turnTo, TURN);
@@ -417,8 +417,8 @@ final class MobMotion {
         if (!placed) place(mob);
         hurrying = hurry;
         double tx = real.getX(), ty = real.getY(), tz = real.getZ();
-        double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
-        double pace = Math.hypot(real.getX() - real.xo, real.getZ() - real.zo);
+        double dx = tx - x, dz = tz - z, d = len(dx, dz);
+        double pace = len(real.getX() - real.xo, real.getZ() - real.zo);
         double reach = Math.max(walkPace(puppet) * config.joinPace / 100.0 * hurry, pace + 0.01);
         double step = gait.hops() ? hop(d, reach) : Math.min(d, reach);
         double fromX = x, fromZ = z;
@@ -442,8 +442,8 @@ final class MobMotion {
         float headTo = real instanceof LivingEntity living ? faces(living.yHeadRot) : yaw;
         head = Mth.approachDegrees(head, d > 1.5 ? body : headTo, 10f);
         pitch = Mth.lerp(0.3f, pitch, real.getXRot());
-        apply(puppet, Math.hypot(x - fromX, z - fromZ));
-        boolean there = air < 0 && Math.hypot(tx - x, tz - z) < 0.1 && Math.abs(ty - y) < 0.15
+        apply(puppet, len(x - fromX, z - fromZ));
+        boolean there = air < 0 && len(tx - x, tz - z) < 0.1 && Math.abs(ty - y) < 0.15
                 && Math.abs(Mth.wrapDegrees(body - yaw)) < 15;
         boolean stood = joined;
         joined = there;
@@ -542,5 +542,13 @@ final class MobMotion {
             if (hurrying > 1) rest = (int) (rest / hurrying);
         }
         lift = air >= 0 ? gait.lift(air) : 0;
+    }
+
+    /**
+     * The length of {@code (a, b)}: {@link Math#hypot} guards against overflow nothing here comes
+     * near, and runs in plain Java, hundreds of times a tick.
+     */
+    static double len(double a, double b) {
+        return Math.sqrt(a * a + b * b);
     }
 }

@@ -1317,7 +1317,7 @@ public final class MobMemory {
                 mob.still = isStill(living, mob, config, pixelsPerRadian);
                 boolean tiny = mob.still;
                 double handover = Math.max(24, Math.min(sent(type(mob)), renderDistanceBlocks));
-                float home = MobMotion.home(Math.hypot(mob.x - selfX, mob.z - selfZ), handover);
+                float home = MobMotion.home(MobMotion.len(mob.x - selfX, mob.z - selfZ), handover);
                 // Easter egg 15 holds a few copies still, turned to the player: their loop waits.
                 if (Herd.turn(living)) {
                     motion(mob).held(living, mob);
