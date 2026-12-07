@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -28,7 +29,7 @@ public final class ImpostorsScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
@@ -39,7 +40,7 @@ public final class ImpostorsScenario implements Scenario {
             context.waitTicks(60);
 
             // Asked for at once rather than waiting for them to be needed.
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             context.runOnClient(minecraft -> {
                 for (Entity entity : minecraft.level.entitiesForRendering()) {
                     if (entity instanceof LivingEntity) ImpostorAtlas.request(ImpostorKey.of(entity), entity);
@@ -53,11 +54,11 @@ public final class ImpostorsScenario implements Scenario {
             });
             if (failed) throw new AssertionError("The impostor bake failed, see the log");
 
-            Scene.configure(context, config -> config.impostors = false);
+            Scene.configure(context, config -> config.impostors = Simplification.OFF);
             Scene.screenshot(context, this, "models");
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
             Scene.screenshot(context, this, "models-zoom");
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             Scene.screenshot(context, this, "impostors-zoom");
             context.runOnClient(minecraft ->
                     Scene.log("impostors drawn=" + PolygonStats.impostors() + " models=" + PolygonStats.models()));

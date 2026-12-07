@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg10;
@@ -61,7 +62,7 @@ public final class MoreEggsScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
             config.easterEggs = true;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
         });
         String wanted = System.getProperty("livinghorizon.eggs", "").trim().toLowerCase(Locale.ROOT);

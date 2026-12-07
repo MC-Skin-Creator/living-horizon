@@ -147,7 +147,8 @@ ducks, bats... They land on trees, buildings, fields and beaches.
 - **No AI far away.** Far entities play ready-made animations that fit the ground around
   them. Players who logged off and birds have a small AI only when you are close.
 - **Simplified Entities.** Far mobs, vehicles and players are drawn as flat pictures instead
-  of 3D models. It costs much less to draw, so you can show many more entities.
+  of 3D models. It costs much less to draw, so you can show many more entities. Each kind
+  can be *Classic* or *Octahedral*, pictured from all round and from above.
 - **Everything runs on your computer.** The server only shares positions, so two players
   can see the same far mob doing different things.
 

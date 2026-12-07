@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -31,7 +32,7 @@ public final class PlayerPosturesScenario implements Scenario {
     @Override
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
-            config.impostorPlayers = true;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
             config.impostorPlayerPostures = true;
             config.impostorDistance = 16;
             config.impostorPixels = 0;

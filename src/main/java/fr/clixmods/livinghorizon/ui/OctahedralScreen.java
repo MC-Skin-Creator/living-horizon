@@ -10,7 +10,7 @@ import static fr.clixmods.livinghorizon.ui.FarConfigScreen.bool;
 import static fr.clixmods.livinghorizon.ui.FarConfigScreen.chunks;
 
 /**
- * The options of the octahedral simplified images ({@code impostorOctahedral}): how many frames
+ * The options of the octahedral simplified images (each kind's {@code Simplification.OCTAHEDRAL}): how many frames
  * they are baked from, and what their shader does with them. The same rows are on Sodium's page.
  */
 public final class OctahedralScreen extends SideOptionsScreen {
@@ -24,7 +24,6 @@ public final class OctahedralScreen extends SideOptionsScreen {
     protected void addOptions() {
         if (list == null) return;
         FarConfig c = FarConfig.get();
-        list.addSmall(bool("impostorOctahedral", c.impostorOctahedral, v -> c.impostorOctahedral = v), null);
         list.addBig(chunks("impostorOctaGrid", FarConfig.MIN_OCTA_GRID, FarConfig.MAX_OCTA_GRID, c.impostorOctaGrid,
                 v -> c.impostorOctaGrid = v));
         list.addSmall(

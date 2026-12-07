@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import com.mojang.authlib.GameProfile;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.gametest.Scenario;
@@ -48,8 +49,8 @@ public final class GlidersScenario implements Scenario {
     @Override
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
-            config.impostors = true;
-            config.impostorPlayers = true;
+            config.impostors = Simplification.OCTAHEDRAL;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
             config.impostorDistance = 8;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;

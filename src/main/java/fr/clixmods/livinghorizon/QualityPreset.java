@@ -5,7 +5,8 @@ import java.util.Locale;
 /**
  * Ready-made settings for how far and how many: {@link #NORMAL} is the defaults, the others
  * trade the cost of drawing more and farther for a fuller horizon. They set only the
- * settings that scale that cost, and turn Octahedral Mode on, whose pictures are close to the
+ * settings that scale that cost, and picture octahedral every kind that is pictured (mobs,
+ * entities, players: a kind left off stays off), whose pictures are close to the
  * models: from 24 blocks (Potato) up to 64 (Ultra); everything else stays as the player chose it (Animated Pictures
  * too). None of them goes without a limit: that is for a player who chose it, and was asked first.
  */
@@ -24,7 +25,7 @@ public enum QualityPreset {
 
     private final int impostorDistance, maxDistantMobs, mobMaxDistance, birdDensity, birdMaxDistance,
             animationDistance;
-    /** Its Simplification Distance before Octahedral Mode (settings version 15 and older). */
+    /** Its Simplification Distance before the octahedral pictures (settings version 15 and older). */
     private final int formerDistance;
 
     QualityPreset(int impostorDistance, int maxDistantMobs, int mobMaxDistance, int birdDensity, int birdMaxDistance,
@@ -59,11 +60,12 @@ public enum QualityPreset {
         c.birdDensity = birdDensity;
         c.birdMaxDistance = birdMaxDistance;
         c.impostorAnimationDistance = animationDistance;
-        c.impostorOctahedral = true;
+        c.picturesIn(Simplification.OCTAHEDRAL);
     }
 
     public boolean matches(FarConfig c) {
-        return matchesScale(c) && c.impostorAnimationDistance == animationDistance && c.impostorOctahedral;
+        return matchesScale(c) && c.impostorAnimationDistance == animationDistance
+                && !c.anyIn(Simplification.CLASSIC);
     }
 
     /** Whether the settings it had before it set {@link FarConfig#impostorAnimationDistance} are its own. */
@@ -71,7 +73,7 @@ public enum QualityPreset {
         return matchesScale(c, impostorDistance);
     }
 
-    /** The same, with the Simplification Distance it had before Octahedral Mode (settings version 15 and older). */
+    /** The same, with the Simplification Distance it had before the octahedral pictures (settings version 15 and older). */
     boolean matchesFormer(FarConfig c) {
         return matchesScale(c, formerDistance);
     }

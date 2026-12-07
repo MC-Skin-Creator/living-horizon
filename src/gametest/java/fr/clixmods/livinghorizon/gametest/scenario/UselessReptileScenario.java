@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -46,7 +47,7 @@ public final class UselessReptileScenario implements Scenario {
             config.hideOccludedMobs = false;
             // Past the 8 chunks the client holds, without Voxy: drawn over the void all the same.
             config.onlyOverTerrain = false;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             for (String dragon : DRAGONS) {
                 if (!config.mobTypes.contains("uselessreptile:" + dragon)) config.mobTypes.add("uselessreptile:" + dragon);
             }

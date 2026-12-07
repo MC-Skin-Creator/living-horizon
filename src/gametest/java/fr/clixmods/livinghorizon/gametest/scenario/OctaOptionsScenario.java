@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -22,8 +23,8 @@ public final class OctaOptionsScenario implements Scenario {
     }
 
     private static final Case[] ALL = {
-            new Case("models", c -> c.impostors = false),
-            new Case("classic", c -> c.impostorOctahedral = false),
+            new Case("models", c -> c.impostors = Simplification.OFF),
+            new Case("classic", c -> c.picturesIn(Simplification.CLASSIC)),
             new Case("octa-all", c -> {
             }),
             new Case("octa-noblend", c -> c.impostorOctaBlend = false),
@@ -115,8 +116,8 @@ public final class OctaOptionsScenario implements Scenario {
     }
 
     private static void defaults(FarConfig config) {
-        config.impostors = true;
-        config.impostorOctahedral = true;
+        config.impostors = Simplification.OCTAHEDRAL;
+        config.picturesIn(Simplification.OCTAHEDRAL);
         config.impostorOctaGrid = 8;
         config.impostorOctaBlend = true;
         config.impostorOctaParallax = true;

@@ -57,9 +57,10 @@ through them, they cannot block or push you, and mobs ignore them.
 ### Simplified Entities
 
 Many games draw far objects as **impostors**: a flat picture instead of a 3D model. Living
-Horizon does the same for far mobs, vehicles, players and birds, each with its own switch:
+Horizon does the same for far mobs, vehicles, players and birds, each with its own setting:
 *Simplified Mobs*, *Simplified Entities*, *Simplified Players* and *Simplified Birds*. It costs much less to draw,
-so you can show many more entities.
+so you can show many more entities. Each can be *Classic*, a picture from eight sides, or *Octahedral*, pictured
+from all round and from above. Birds are *Classic* only.
 
 Keep *Simplified Mobs* on if you raise *Mob Render Distance* or *Max Mobs*. A *Preset*
 (*Low*, *Normal*, *High*, *Ultra*) sets everything at once.

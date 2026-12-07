@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -37,7 +38,7 @@ public final class BobbyScenario implements Scenario {
         boolean bobby = Platform.isModLoaded("bobby");
         context.runOnClient(minecraft -> minecraft.options.renderDistance().set(12));
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
         });

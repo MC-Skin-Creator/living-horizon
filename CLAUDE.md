@@ -114,6 +114,12 @@ page is named by the key `livinghorizon.options.<field>` of the `FarConfig` fiel
 the `sodiumcontrols` scenario finds rows by that name and checks that each one writes its
 field. Run it (`run.sh sodium,sodiumcontrols --sodium`) after any change to the settings.
 
+A tooltip is read at a glance: a tooltip that explains several choices or modes gives each one a
+paragraph of its own, separated by a blank line (`\n\n` in the lang files), never a run of
+sentences. How much a setting weighs on the frame rate is said as Sodium says it, *Performance
+impact: Low / Medium / High / Varies*, from one table both screens read (`ui/Impact`): the mod's
+screens add the line at the end of the tooltip, Sodium's page shows its own.
+
 A slider of whole numbers on the mod's screens goes through `FarConfigScreen`'s helpers
 (`ui/NumberSlider`: one step per arrow key; where no limit follows its end, typed with a right
 click, digits only, past the end too; a slider within bounds takes no typing), never a bare `IntRange`. No limit is a value of its own, never a number
@@ -658,7 +664,7 @@ come back, add it here in the same pull request: this file is what the next sess
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
   `WindowEventMixin` leaves out that window's events; any other window the mod makes needs the same.
-- **Octahedral pictures gliding, legs still** (mobs moving as pictures with *Octahedral Mode* on,
+- **Octahedral pictures gliding, legs still** (mobs moving as pictures in the *Octahedral* mode,
   their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
   walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames

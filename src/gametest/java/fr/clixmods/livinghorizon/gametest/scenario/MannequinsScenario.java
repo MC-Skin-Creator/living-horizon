@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -54,7 +55,7 @@ public final class MannequinsScenario implements Scenario {
         //? if >=1.21.9 {
         context.runOnClient(minecraft -> minecraft.options.renderDistance().set(12));
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 100;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
