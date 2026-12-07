@@ -240,7 +240,7 @@ public final class ImpostorRenderer {
         float uSpan = board.sheet.uSpan(), vSpan = board.sheet.vSpan(), uLeft = board.sheet.u(board.view), vUp = board.sheet.v();
         if (board.sheet.octahedral()) {
             // Under a shader pack: the frame nearest the camera, picked here, as the shader would pick it.
-            int frame = ImpostorViews.pick(board.sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS)[0];
+            int frame = ImpostorViews.nearest(board.sheet.grid(), board.yaw, -board.x, -board.y, -board.z);
             uLeft = board.sheet.frameU(frame);
             vUp = board.sheet.frameV(frame);
             uSpan = board.sheet.frameUSpan();

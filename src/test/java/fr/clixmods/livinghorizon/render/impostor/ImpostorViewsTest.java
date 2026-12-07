@@ -127,6 +127,7 @@ class ImpostorViewsTest {
                 // The figure faces south (yaw 0): its own frame is the world's.
                 int[] picked = ImpostorViews.pick(grid, 0, d[0] * 50, d[1] * 50, d[2] * 50, weights);
                 assertEquals(frame, picked[0], "grid " + grid + " frame " + frame);
+                assertEquals(frame, ImpostorViews.nearest(grid, 0, d[0] * 50, d[1] * 50, d[2] * 50), "grid " + grid + " frame " + frame);
                 double sum = weights[0] + weights[1] + weights[2];
                 assertEquals(1.0, sum, 1e-9);
             }
@@ -143,6 +144,22 @@ class ImpostorViewsTest {
             double yaw = Math.toRadians(90);
             double x = d[0] * Math.cos(yaw) - d[2] * Math.sin(yaw), z = d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw);
             assertEquals(frame, ImpostorViews.pick(grid, 90, x, d[1], z, weights)[0], "frame " + frame);
+            assertEquals(frame, ImpostorViews.nearest(grid, 90, x, d[1], z), "frame " + frame);
+        }
+    }
+
+    /** The nearest frame without the weights is pick's, from any side, height and distance. */
+    @Test
+    void nearestIsPicksFirst() {
+        java.util.Random random = new java.util.Random(448);
+        double[] weights = new double[3];
+        for (int grid = 4; grid <= 16; grid++) {
+            for (int i = 0; i < 20_000; i++) {
+                double yaw = random.nextDouble() * 720 - 360, scale = Math.exp(random.nextDouble() * 9);
+                double dx = random.nextGaussian() * scale, dy = random.nextGaussian() * scale, dz = random.nextGaussian() * scale;
+                assertEquals(ImpostorViews.pick(grid, yaw, dx, dy, dz, weights)[0], ImpostorViews.nearest(grid, yaw, dx, dy, dz),
+                        "grid " + grid + " yaw " + yaw + " " + dx + " " + dy + " " + dz);
+            }
         }
     }
 

@@ -151,19 +151,56 @@ public final class ImpostorViews {
             weights[2] = 1 - fx;
         }
         int b = cx + 1 + grid * cy, c = cx + grid * (cy + 1);
-        // The nearest of the four corners by angle: on the unfolded grid a lighter one can be nearer.
+        return new int[]{nearestCorner(grid, cx, cy, lx, ly, lz), a, b, c};
+    }
+
+    /**
+     * {@code pick(...)[0]}, the frame shown when the frames are not blended and under a shader
+     * pack, without the weights, an array or an arc tangent: the direction is turned back by the
+     * figure's yaw instead, and left unnormalised, which neither the folding nor the nearest
+     * corner depends on. Asked for every picture of every frame under a pack.
+     */
+    public static int nearest(int grid, double figureYaw, double dx, double dy, double dz) {
+        double yaw = Math.toRadians(figureYaw), sin = Math.sin(yaw), cos = Math.cos(yaw);
+        double lx = dx * cos + dz * sin, ly = Math.max(dy, 0), lz = dz * cos - dx * sin;
+        double l1 = Math.abs(lx) + Math.abs(ly) + Math.abs(lz);
+        double gx = (lx + lz) / l1, gy = (lx - lz) / l1;
+        double px = (gx * 0.5 + 0.5) * (grid - 1), py = (gy * 0.5 + 0.5) * (grid - 1);
+        int cx = Math.clamp((int) Math.floor(px), 0, grid - 2), cy = Math.clamp((int) Math.floor(py), 0, grid - 2);
+        return nearestCorner(grid, cx, cy, lx, ly, lz);
+    }
+
+    /** The nearest of a cell's four corners by angle: on the unfolded grid a lighter one can be nearer. */
+    private static int nearestCorner(int grid, int cx, int cy, double lx, double ly, double lz) {
+        double[] d = directions(grid);
         int nearest = cx + grid * cy;
-        double best = -2;
+        double best = Double.NEGATIVE_INFINITY;
         for (int corner = 0; corner < 4; corner++) {
             int frame = cx + corner % 2 + grid * (cy + corner / 2);
-            double[] d = frameDirection(frame, grid);
-            double dot = d[0] * lx + d[1] * ly + d[2] * lz;
+            int i = frame * 3;
+            double dot = d[i] * lx + d[i + 1] * ly + d[i + 2] * lz;
             if (dot > best) {
                 best = dot;
                 nearest = frame;
             }
         }
-        return new int[]{nearest, a, b, c};
+        return nearest;
+    }
+
+    /** Every frame's {@link #frameDirection} of a grid, x, y, z each, worked out once. */
+    private record Directions(double[] xyz) {
+    }
+
+    private static final Directions[] DIRECTIONS = new Directions[33];
+
+    private static double[] directions(int grid) {
+        Directions cached = grid >= 0 && grid < DIRECTIONS.length ? DIRECTIONS[grid] : null;
+        if (cached != null) return cached.xyz();
+        int frames = frames(grid);
+        double[] xyz = new double[frames * 3];
+        for (int frame = 0; frame < frames; frame++) System.arraycopy(frameDirection(frame, grid), 0, xyz, frame * 3, 3);
+        if (grid >= 0 && grid < DIRECTIONS.length) DIRECTIONS[grid] = new Directions(xyz);
+        return xyz;
     }
 
     /** Which of {@link #HEIGHTS} is nearest to a camera looking down on a figure from {@code elevation} degrees. */
