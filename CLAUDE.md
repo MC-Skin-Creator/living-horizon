@@ -768,7 +768,7 @@ come back, add it here in the same pull request: this file is what the next sess
   `GlCache` keeps what OpenGL said of a texture's size and format and a framebuffer's
   attachment, asked again on a resize and once a second. A texture this mod makes or deletes
   is told to it (`GlCache.made`, `deleted`); one made elsewhere under an old name at the same
-  size is only seen at the next refresh. A step drawing inside a `FarDepth.GlState` bracket
+  size is only seen at the next refresh. A step drawing inside a `GlState` bracket
   that changes more than the bracket saved throws: widen the bracket's `save`. A step that
   starts drawing into a framebuffer with colour must save `GlState.COLOUR` and set blending
   and the colour mask itself.
@@ -985,7 +985,7 @@ come back, add it here in the same pull request: this file is what the next sess
   depth view looks right): from 26.3 the game caches blending and the colour mask per draw
   buffer and skips the call when its cache already says so. Anything that toggles `GL_BLEND` or
   `glColorMask` for all buffers at once and puts back the first buffer's value desynchronises
-  that cache for the pack's other buffers. `FarDepth.GlState` saves and restores both per draw
+  that cache for the pack's other buffers. `GlState` saves and restores both per draw
   buffer (`glEnablei`, `glColorMaski`); every raw GL draw of the mod goes through it.
 - **CI jobs running for hours, or failing on a Forge node with `IOException: closed`**
   (`Received RST_STREAM`, after a `Cache miss!` stack trace that is only information): Forge's

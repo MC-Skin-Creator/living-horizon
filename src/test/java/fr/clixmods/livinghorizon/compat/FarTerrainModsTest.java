@@ -60,9 +60,9 @@ class FarTerrainModsTest {
 
     @Test
     void glSaveRoundTrips() {
-        int needs = FarDepth.GlState.needs(3, FarDepth.GlState.COLOUR | FarDepth.GlState.READ_FRAMEBUFFER);
+        int needs = GlState.needs(3, GlState.COLOUR | GlState.READ_FRAMEBUFFER);
         assertEquals(3, needs >>> 8);
-        assertEquals(FarDepth.GlState.COLOUR | FarDepth.GlState.READ_FRAMEBUFFER, needs & 0xff);
-        assertEquals(FarDepth.GlState.needs(1, FarDepth.GlState.SCISSOR_BOX), VOXY.glSave(), "the default");
+        assertEquals(GlState.COLOUR | GlState.READ_FRAMEBUFFER, needs & 0xff);
+        assertEquals(GlState.needs(1, GlState.SCISSOR_BOX), VOXY.glSave(), "the default");
     }
 }

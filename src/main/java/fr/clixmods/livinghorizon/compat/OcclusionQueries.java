@@ -318,7 +318,7 @@ public final class OcclusionQueries {
             int viewHeight = pictureHeight > 0 ? Math.min(pictureHeight, height) : height;
             // Our framebuffer has no colour, and no texture is bound: blending, the colour masks,
             // the texture units and the scissor box are left alone, and not read.
-            FarDepth.GlState gl = FarDepth.GlState.save(0, 0);
+            GlState gl = GlState.save(0, 0);
             boolean clamp = GL11C.glIsEnabled(GL32C.GL_DEPTH_CLAMP);
             try {
                 GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, framebuffer);

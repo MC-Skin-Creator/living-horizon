@@ -1728,7 +1728,7 @@ up. The depth steps and the occlusion test keep those few:
   again once the main render target changes size, and once a second whatever happens. The
   copies `FarDepth` makes are noted as they are made (`GlCache.made`, `deleted`), never asked
   about.
-- **`FarDepth.GlState`** reads only what a step changes: the texture units it binds, and only
+- **`GlState`** reads only what a step changes: the texture units it binds, and only
   for the steps that move them the scissor box (`writeFigures`, Voxy's blit), the read framebuffer
   (Voxy's blit) and blending and the colour mask of every draw buffer (Voxy's blit, the
   restore into Voxy's framebuffer, the depth view). Our own framebuffers have no colour: the
@@ -1747,7 +1747,7 @@ goes through `compat/GlCalls`, which asks the context once and goes another way 
 function is missing:
 
 - **Direct state access** (4.5): objects are bound, changed, and the binding found there put
-  back. `bindTextureUnit` leaves its unit active, inside a `FarDepth.GlState` that saved it.
+  back. `bindTextureUnit` leaves its unit active, inside a `GlState` that saved it.
   The impostors' depth read back on 26.3 (`OverrideBake.readDepth`) is `glGetTexImage` there.
 - **`glCopyImageSubData`** (4.3): the depth copies are blits between two framebuffers of its own,
   the scissor test off for them.

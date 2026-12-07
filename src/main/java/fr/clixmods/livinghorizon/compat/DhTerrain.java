@@ -61,7 +61,7 @@ final class DhTerrain implements FarTerrainMod {
         FarDepth.begin(late, w, h);
         ForeignDepth.prepare();
         // No colour attached: blending and the colour masks are left alone.
-        FarDepth.GlState gl = FarDepth.GlState.save(glSave());
+        GlState gl = GlState.save(glSave());
         try {
             GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, FarDepth.target());
             FarDepth.scissor();

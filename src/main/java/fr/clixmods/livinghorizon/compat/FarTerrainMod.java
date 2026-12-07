@@ -40,11 +40,11 @@ interface FarTerrainMod {
     @Nullable String whyNot();
 
     /**
-     * The GL state its {@link #merge} touches, as {@link FarDepth.GlState#needs}: the bracket
+     * The GL state its {@link #merge} touches, as {@link GlState#needs}: the bracket
      * around the merge and the occlusion test saves that much, and a step asking for more throws.
      */
     default int glSave() {
-        return FarDepth.GlState.needs(1, FarDepth.GlState.SCISSOR_BOX);
+        return GlState.needs(1, GlState.SCISSOR_BOX);
     }
 
     /**

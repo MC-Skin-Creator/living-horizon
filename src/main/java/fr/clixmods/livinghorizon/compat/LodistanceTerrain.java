@@ -72,7 +72,7 @@ final class LodistanceTerrain implements FarTerrainMod {
         float[] terms = DepthFar.terms(minecraft);
         boolean reversed = DepthFar.reversed(), zeroToOne = DepthFar.zeroToOne();
         // No colour attached: blending and the colour masks are left alone.
-        FarDepth.GlState gl = FarDepth.GlState.save(glSave());
+        GlState gl = GlState.save(glSave());
         try {
             GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, FarDepth.target());
             FarDepth.scissor();

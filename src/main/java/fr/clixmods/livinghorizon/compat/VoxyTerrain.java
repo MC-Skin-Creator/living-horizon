@@ -52,8 +52,8 @@ final class VoxyTerrain implements FarTerrainMod {
     /** Voxy's blit is not ours, and draws into a framebuffer with colour: all it might touch. */
     @Override
     public int glSave() {
-        return FarDepth.GlState.needs(3, FarDepth.GlState.COLOUR | FarDepth.GlState.SCISSOR_BOX
-                | FarDepth.GlState.READ_FRAMEBUFFER);
+        return GlState.needs(3, GlState.COLOUR | GlState.SCISSOR_BOX
+                | GlState.READ_FRAMEBUFFER);
     }
 
     @Override
@@ -154,7 +154,7 @@ final class VoxyTerrain implements FarTerrainMod {
         if (!FarDepth.useTarget(framebuffer)) return false;
         int w = FarDepth.targetWidth(), h = FarDepth.targetHeight();
         FarDepth.begin(late, voxyWidth > 0 ? voxyWidth : w, voxyHeight > 0 ? voxyHeight : h);
-        FarDepth.GlState gl = FarDepth.GlState.save(glSave());
+        GlState gl = GlState.save(glSave());
         try {
             FarDepth.scissor();
             GL11C.glColorMask(false, false, false, false);
@@ -232,7 +232,7 @@ final class VoxyTerrain implements FarTerrainMod {
         voxyOpaqueTarget = FarDepth.attachDepth(voxyOpaqueTarget, opaque);
         voxyTranslucentTarget = FarDepth.attachDepth(voxyTranslucentTarget, translucent);
         // Our framebuffers, depth only: blending and the colour masks are left alone.
-        FarDepth.GlState gl = FarDepth.GlState.save(2, FarDepth.GlState.SCISSOR_BOX);
+        GlState gl = GlState.save(2, GlState.SCISSOR_BOX);
         try {
             GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
             GL11C.glDisable(GL11C.GL_CULL_FACE);

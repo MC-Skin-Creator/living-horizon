@@ -132,7 +132,7 @@ public final class GlCalls {
 
     /**
      * Binds a 2D texture to a unit. Without direct state access this leaves that unit active:
-     * only inside a {@code FarDepth.GlState} that saved the unit, which puts both back.
+     * only inside a {@code GlState} that saved the unit, which puts both back.
      */
     static void bindTextureUnit(int unit, int texture) {
         know();
