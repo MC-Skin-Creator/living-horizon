@@ -1,0 +1,9 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Моби
+livinghorizon.options.distantMobs=Показувати мобів
+livinghorizon.options.distantMobs.tooltip=Тварини, селяни й ґолеми залишаються видимими поза зоною досяжності, там, де їх бачили востаннє.
+livinghorizon.options.maxDistantMobs=Макс. мобів
+livinghorizon.options.maxDistantMobs.tooltip=Скільки далеких мобів показано одночасно, починаючи з найближчих. Зменшення покращує продуктивність.
+livinghorizon.options.mobMaxDistance=Промальовка мобів
+livinghorizon.options.mobMaxDistance.tooltip=На якій відстані показано далеких мобів.

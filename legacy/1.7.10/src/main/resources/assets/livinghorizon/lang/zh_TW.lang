@@ -1,0 +1,9 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=生物
+livinghorizon.options.distantMobs=顯示生物
+livinghorizon.options.distantMobs.tooltip=動物、村民和魔像離開範圍後仍然可見，留在最後看到牠們的地方。
+livinghorizon.options.maxDistantMobs=最大生物數量
+livinghorizon.options.maxDistantMobs.tooltip=同時顯示的遠處生物數量，優先顯示最近的。降低此值可提升效能。
+livinghorizon.options.mobMaxDistance=生物顯示距離
+livinghorizon.options.mobMaxDistance.tooltip=遠處生物最遠顯示多遠。
