@@ -70,6 +70,10 @@ jobs:
       - name: Check the changelog
         run: node .github/scripts/changelog-check.js "origin/${{ github.base_ref }}"
 
+      - name: Test the CI scripts
+        # The scripts that turn the changelog into the testers' Discord messages.
+        run: node --test .github/scripts/*.test.js
+
   # The version the merge releases, worked out once on the merge GitHub prepared, with
   # the same script as the release. Into develop, only with the `testing` label, whose
   # merge publishes a pre-release for the testers; empty otherwise, and when the merge
