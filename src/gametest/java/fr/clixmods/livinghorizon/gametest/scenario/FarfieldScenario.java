@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.compat.LodWorld;
@@ -59,7 +60,7 @@ public final class FarfieldScenario implements Scenario {
             minecraft.options.renderDistance().set(8);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.onlyOverTerrain = false;
             config.depthOcclusion = true;
             config.hideOccludedMobs = true;
