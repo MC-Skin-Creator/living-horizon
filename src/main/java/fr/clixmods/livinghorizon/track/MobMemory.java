@@ -501,6 +501,7 @@ public final class MobMemory {
         if (entity == null) return null;
         try {
             EntityNbt.load(entity, level, tag);
+            CreatureCompats.loaded(entity, tag);
         } catch (RuntimeException e) {
             return null;
         }
@@ -1060,7 +1061,9 @@ public final class MobMemory {
     /** The mob as the game saves it: variants, colours, equipment, name, age. */
     private static @Nullable CompoundTag snapshot(Entity mob, ClientLevel level) {
         try {
-            return EntityNbt.save(mob, level);
+            CompoundTag tag = EntityNbt.save(mob, level);
+            CreatureCompats.saved(mob, tag);
+            return tag;
         } catch (RuntimeException e) {
             unkept(mob.getType(), "its save failed", e);
             return null;
@@ -2224,6 +2227,7 @@ public final class MobMemory {
                 return;
             }
             EntityNbt.load(entity, level, tag);
+            CreatureCompats.loaded(entity, tag);
             Puppets.inWater(entity);
             if (entity instanceof LivingEntity living) {
                 // A puppet never ticks, so a hit taken just before it was remembered would
@@ -2267,6 +2271,7 @@ public final class MobMemory {
             CompoundTag tag = parsed.join();
             if (tag == null || !(Puppets.create(type, level) instanceof LivingEntity twin)) return null;
             EntityNbt.load(twin, level, tag);
+            CreatureCompats.loaded(twin, tag);
             Puppets.inWater(twin);
             twin.setUUID(UUID.randomUUID());
             twin.setCustomName(null);

@@ -757,6 +757,13 @@ come back, add it here in the same pull request: this file is what the next sess
   A renderer that throws while extracting or drawing is left out, logged once.
   GeckoLib copies sliding in their idle pose (up to 1.21.4): GeckoLib 4 plays a walk only from
   the entity's motion, which `MobMotion.apply` sets. The `geckolib` scenario checks it.
+- **Distant Pokémon turning into random other Pokémon** (Cobblemon, issue #97): on the client a
+  `PokemonEntity` loaded from a save throws its saved Pokémon away and makes a blank one, of a
+  random species, which it is then drawn as. The `Cobblemon` adapter keeps the live one's synched
+  species and aspects in its copy's data (`CopyCompat.saved`, from `MobMemory.snapshot` and a
+  resting player's mount) and sets them back once loaded (`loaded`); data kept without them gives
+  the saved species and shiny state. Cobblemon does not start in a dev client (its Kotlin
+  reflection asks for intermediary names): check it in a production Fabric 1.21.1 client.
 - **Useless Reptile's dragons in a T-pose far away** (copies drawn as models, wings and legs spread;
   from 1.21.11): it animates with Biscuit Roll, whose controllers play what the dragon's
   `tickAnimations` chose, on the client up to 0.14 and on the server only from 0.15, sent to the

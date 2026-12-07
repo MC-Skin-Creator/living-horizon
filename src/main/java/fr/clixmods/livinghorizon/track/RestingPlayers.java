@@ -175,6 +175,7 @@ public final class RestingPlayers {
                                   @Nullable Boolean aloft) {
             try {
                 CompoundTag saved = EntityNbt.save(vehicle, vehicle.level());
+                CreatureCompats.saved(vehicle, saved);
                 RestingMount.keepMotion(vehicle, saved, going);
                 if (aloft != null) saved.putBoolean("OnGround", !aloft);
                 return new Mount(EntityType.getKey(vehicle.getType()).toString(), saved.toString(),
