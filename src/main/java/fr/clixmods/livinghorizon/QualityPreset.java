@@ -65,8 +65,7 @@ public enum QualityPreset {
 
     public boolean matches(FarConfig c) {
         return matchesScale(c) && c.impostorAnimationDistance == animationDistance
-                && !c.impostors.equals(Simplification.CLASSIC) && !c.impostorEntities.equals(Simplification.CLASSIC)
-                && !c.impostorPlayers.equals(Simplification.CLASSIC);
+                && !c.anyIn(Simplification.CLASSIC);
     }
 
     /** Whether the settings it had before it set {@link FarConfig#impostorAnimationDistance} are its own. */

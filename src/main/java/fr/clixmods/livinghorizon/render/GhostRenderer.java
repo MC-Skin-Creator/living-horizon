@@ -694,6 +694,11 @@ public final class GhostRenderer {
         return MobKinds.creature(entity.getType());
     }
 
+    /** Whether a mob, or another entity, is drawn as a picture past the thresholds: its kind's mode is not off. */
+    private static boolean simplified(Entity entity, FarConfig config) {
+        return config.simplification(creature(entity)).on();
+    }
+
     /** How far a remembered or sent figure of the mobs' list is drawn: the mobs' distance, or the other entities'. */
     private static int maxDistance(Entity entity, FarConfig config) {
         return creature(entity) ? config.mobMaxDistance : config.entityMaxDistance;
@@ -1128,7 +1133,7 @@ public final class GhostRenderer {
     private static boolean pictureable(Minecraft minecraft, Entity entity, FarConfig config) {
         boolean living = entity instanceof LivingEntity;
         return config.enabled && (living || fr.clixmods.livinghorizon.track.Vehicles.is(entity))
-                && (creature(entity) ? config.impostors.on() : config.impostorEntities.on())
+                && simplified(entity, config)
                 && !entity.isPassenger() && !entity.isVehicle() && !entity.isInvisible()
                 && !(entity instanceof LivingEntity glider && glider.isFallFlying())
                 && !unpictured(entity) && drawable(minecraft.getEntityRenderDispatcher(), entity);
@@ -1180,7 +1185,7 @@ public final class GhostRenderer {
             MobMemory.Remembered mob = shown.get((from + i) % shown.size());
             Entity puppet = mob.puppet();
             if (puppet == null || !config.shows(creature(puppet)) || unpictured(puppet)
-                    || !(creature(puppet) ? config.impostors.on() : config.impostorEntities.on())) continue;
+                    || !simplified(puppet, config)) continue;
             ImpostorKey key = ImpostorKey.of(puppet);
             // Octahedral: one sheet holds every height.
             if (!fromHeights(puppet) || ImpostorAtlas.octahedral(key)) {
@@ -1271,7 +1276,7 @@ public final class GhostRenderer {
             return false;
         }
         // Players are asked for under their own switch, before; mobs and the rest under theirs.
-        if (!(entity instanceof Player) && !(creature(entity) ? config.impostors.on() : config.impostorEntities.on())) return false;
+        if (!(entity instanceof Player) && !simplified(entity, config)) return false;
         sinceLastTick(entity);
         ImpostorKey key = ImpostorKey.of(entity);
         // A mob's body turns on its own; a boat or a vehicle is the way it faces.
@@ -1581,7 +1586,7 @@ public final class GhostRenderer {
         // one carrying someone stays a model, a player and their mount being pictured together.
         boolean living = entity instanceof LivingEntity;
         if (!config.enabled || !ImpostorAtlas.usable() || !living && !fr.clixmods.livinghorizon.track.Vehicles.is(entity)
-                || entity instanceof Player || !(creature(entity) ? config.impostors.on() : config.impostorEntities.on())
+                || entity instanceof Player || !simplified(entity, config)
                 || entity.isPassenger() || entity.isVehicle()
                 || entity instanceof LivingEntity glider && glider.isFallFlying()
                 || unpictured(entity) || entity.isInvisible() || pixelsPerRadian <= 0) {

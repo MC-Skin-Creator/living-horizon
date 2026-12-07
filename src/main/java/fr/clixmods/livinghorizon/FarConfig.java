@@ -385,9 +385,14 @@ public final class FarConfig {
         return impostors.on() || impostorEntities.on() || impostorPlayers.on();
     }
 
-    /** Whether any kind is pictured octahedral: mobs, the other entities or players. */
-    public boolean anyOctahedral() {
-        return impostors.octahedral() || impostorEntities.octahedral() || impostorPlayers.octahedral();
+    /** Whether mobs, the other entities or players are pictured in {@code mode}. */
+    public boolean anyIn(Simplification mode) {
+        return impostors == mode || impostorEntities == mode || impostorPlayers == mode;
+    }
+
+    /** The mode of the mobs ({@code creature}) or of the other entities: boats, vehicles, mannequins. */
+    public Simplification simplification(boolean creature) {
+        return creature ? impostors : impostorEntities;
     }
 
     /** Every kind that is pictured, mobs, entities and players, in {@code mode}; birds have classic pictures only. */
