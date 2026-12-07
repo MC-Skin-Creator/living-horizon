@@ -561,7 +561,7 @@ public final class FarDepth {
         return switch (state) {
             // On in an earlier frame says nothing of this one: why this one did nothing, then.
             case 1 -> mergedLastFrame ? "on, " + DepthCopies.width + "x" + DepthCopies.height
-                    + (DepthRegion.partial() ? " (around the figures: " + DepthRegion.width() + "x" + DepthRegion.height() + ")" : "") : "waiting: " + reason;
+                    + (DepthRegion.partialOf(DepthCopies.width, DepthCopies.height) ? " (around the figures: " + DepthRegion.width() + "x" + DepthRegion.height() + ")" : "") : "waiting: " + reason;
             case 2 -> "not needed (" + ownDepthBy + " writes its own depth)";
             default -> "waiting: " + reason;
         };

@@ -198,6 +198,11 @@ final class DepthRegion {
         return REGION[0] != 0 || REGION[1] != 0 || REGION[2] != width || REGION[3] != height;
     }
 
+    /** Whether the last region covers less than a texture {@code w} by {@code h}, for {@code /livinghorizon lod}. */
+    static boolean partialOf(int w, int h) {
+        return REGION[0] != 0 || REGION[1] != 0 || REGION[2] != w || REGION[3] != h;
+    }
+
     /** Draws only inside this frame's part of the texture. */
     static void scissor() {
         GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
