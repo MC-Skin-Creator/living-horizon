@@ -1036,11 +1036,14 @@ players each on its own, never the birds; *Octahedral Settings...*, `ui/Octahedr
 rows on Sodium's page) bakes its figures into an octahedral sheet instead: `impostorOctaGrid` by `impostorOctaGrid` frames (8 by default, 4 to 16) over the
 half sphere above the figure, unfolded on a hemi-octahedron, the edge of the grid on the horizon
 and its middle straight above (`ImpostorViews.frameDirection`). Each frame is drawn round the
-figure's middle. Frames are 32 pixels, four to a 64-pixel tile, eight tiles a row, the rows
-stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`, `frameY`): a sheet of
-grid 8 is two rows of tiles tall, of grid 16 eight. `SheetAllocator` gives such a kind pages whose
-rows are that tall (`tall`), counted as many rows against the budget, and the files on disk hold
-them as they are. The disk's fingerprint says how they were baked (`ImpostorAtlas.bakeLine`).
+figure's middle. A frame is a whole 64-pixel tile, baked at the size a classic view is, eight
+tiles a row, the rows stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`,
+`frameY`): a sheet of grid 8 is eight rows of tiles tall, of grid 16 thirty-two. At 32 pixels, four
+frames to a tile, a face (a villager's eyes and nose, a pig's snout) was lost in a blur.
+`SheetAllocator` gives such a kind pages whose rows are that tall (`tall`), counted as many rows
+against the budget, never more than 256 tiles down a page (`MOST_TILES`, 16384 pixels: grid 16 gets
+pages of 8 rows), and the files on disk hold them as they are. The disk's fingerprint says how they
+were baked (the `octahedral` line, with the frame's side: sheets of an older layout are baked again).
 An octahedral sheet has a key of its own (`ImpostorKey.octahedral`: the classic key, the grid,
 for the shader or a pack, with normal maps or not), so classic and octahedral sheets live side by
 side, in the pages and on disk: switching the mode, the grid or the normal maps only changes which
@@ -1060,6 +1063,10 @@ camera, folds the way to the camera onto the grid and picks the frames:
   (`impostorOctaParallax`, `PARALLAX`) moves that point, in one step, to where the frame's depth
   puts the surface. The depth is the blue of the normal map: 0 at the front of the frame's sphere,
   1 at its back. The normal's part towards the camera is worked out from red and green.
+- The frames' coverages are blended, each read back from the alpha the page stores (a steep ramp
+  through `ImpostorPixels.CUT`, 0.1, at half coverage: none at 0, all at 1), and the figure is kept
+  where they cover half: one frame alone is cut where the game cuts a classic picture, and a frame
+  weighing little leaves no fringe round the others. The `octafront` scenario checks it.
 - *Normal Map* (`impostorOctaNormals`, `NORMALS`): frames baked lit evenly, their normals turned
   into the world's and lit with the game's two lights; off, baked with the game's shading and no
   normal map (half the memory, and no parallax, whose depth it holds).
