@@ -53,7 +53,38 @@ repositories {
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
+    // The main tree's @Nullable, in the classes shared with it.
+    compileOnly("org.jspecify:jspecify:1.0.0")
+    testCompileOnly("org.jspecify:jspecify:1.0.0")
+    // JUnit 5.13 is the last to run on Java 8.
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// The main tree's pure classes and their tests, compiled here as they are (shared-sources.txt):
+// one source for both, never a copy.
+val repository: File = rootDir.resolve("../..").canonicalFile
+val sharedSources: List<String> = rootDir.resolve("shared-sources.txt").readLines()
+    .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+
+fun shared(set: String, into: String) = tasks.register<Sync>("shared${set.replaceFirstChar { it.uppercase() }}Sources") {
+    val prefix = "src/$set/java/"
+    sharedSources.filter { it.startsWith(prefix) }.forEach { path ->
+        val file = repository.resolve(path)
+        check(file.isFile) { "shared-sources.txt names $path, which does not exist" }
+        from(file) { into(path.removePrefix(prefix).substringBeforeLast('/')) }
+    }
+    into(layout.buildDirectory.dir(into))
+}
+
+val sharedMain = shared("main", "shared/main")
+val sharedTest = shared("test", "shared/test")
+sourceSets.main { java.srcDir(sharedMain) }
+sourceSets.test { java.srcDir(sharedTest) }
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 // mcmod.info: the version, the authors and contributors from CREDITS.md.

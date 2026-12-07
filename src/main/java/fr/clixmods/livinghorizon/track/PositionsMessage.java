@@ -40,6 +40,9 @@ import java.util.UUID;
  * Version 5 adds, after it, how a player who logged off looks with Minecraft Comes Alive.
  * Version 6 adds, after which part of their list a message is, whether the server lets a client
  * list the players who logged off in its player list (Tab): version 5 takes them as listed.
+ *
+ * <p>The Minecraft 1.7.10 port has a Java 8 copy of this class ({@code legacy/1.7.10}), checked by
+ * the same {@code PositionsMessageTest}: a change to the layout is made in both.
  */
 public final class PositionsMessage {
     /** The layout written here. */
