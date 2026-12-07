@@ -368,4 +368,102 @@ class DepthMathTest {
         assertTrue(out[0] + out[2] <= width && out[1] + out[3] <= height);
         assertEquals(height, out[3]);
     }
+
+    /**
+     * Spheres inside the rectangle found so far are let through without their corners: the
+     * rectangle and the answer are those of every corner worked out, in every layout, for
+     * figures along the horizon, around the camera, behind it and off screen.
+     */
+    @Test
+    void boundsSkipChangesNothing() {
+        java.util.Random random = new java.util.Random(448);
+        int[] got = new int[4], expected = new int[4];
+        for (int view = 0; view < 4000; view++) {
+            boolean reversed = (view & 1) != 0, zeroToOne = (view & 2) != 0;
+            float fov = (float) Math.toRadians(50 + random.nextFloat() * 60);
+            float far = 512 + random.nextFloat() * 15000;
+            Matrix4f viewProjection = new Matrix4f().perspective(fov, 16f / 9f, reversed ? far : NEAR, reversed ? NEAR : far,
+                    zeroToOne);
+            if (random.nextBoolean()) viewProjection.mul(bobbing());
+            viewProjection.rotateX((float) Math.toRadians(random.nextFloat() * 60 - 30))
+                    .rotateY((float) (random.nextFloat() * Math.PI * 2));
+            int count = random.nextInt(2000);
+            float[] spheres = new float[count * 4];
+            for (int i = 0; i < count; i++) {
+                double angle = random.nextDouble() * Math.PI * 2, distance;
+                float height, radius = 0.3f + random.nextFloat() * 6;
+                int kind = random.nextInt(100);
+                if (kind < 85) {
+                    distance = 50 + random.nextDouble() * 2000;
+                    height = (float) (random.nextGaussian() * 20);
+                } else if (kind < 99) {
+                    distance = random.nextDouble() * 50;
+                    height = (float) (random.nextGaussian() * 10);
+                } else {
+                    distance = random.nextDouble() * 4;
+                    height = 0;
+                }
+                spheres[i * 4] = (float) (Math.cos(angle) * distance);
+                spheres[i * 4 + 1] = height;
+                spheres[i * 4 + 2] = (float) (Math.sin(angle) * distance);
+                spheres[i * 4 + 3] = radius;
+            }
+            int width = 1920, height = 1009;
+            boolean answer = DepthMath.bounds(viewProjection, spheres, count, got, width, height, 8);
+            assertEquals(boundsByCorners(viewProjection, spheres, count, expected, width, height, 8), answer);
+            if (answer) assertArrayEquals(expected, got, "view " + view);
+        }
+    }
+
+    /** {@link DepthMath#bounds} as it was before it let spheres through: every corner worked out. */
+    private static boolean boundsByCorners(Matrix4f m, float[] spheres, int count, int[] out, int width, int height,
+                                           int margin) {
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int f = 0; f < count; f++) {
+            float x = spheres[f * 4], y = spheres[f * 4 + 1], z = spheres[f * 4 + 2], r = spheres[f * 4 + 3];
+            float cx = m.m00() * x + m.m10() * y + m.m20() * z + m.m30();
+            float cy = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
+            float cw = m.m03() * x + m.m13() * y + m.m23() * z + m.m33();
+            float lowX = Float.MAX_VALUE, lowY = Float.MAX_VALUE, highX = -Float.MAX_VALUE, highY = -Float.MAX_VALUE;
+            int behind = 0, near = 0;
+            for (int c = 0; c < 8; c++) {
+                float sa = (c & 1) == 0 ? -1f : 1f, sb = (c & 2) == 0 ? -1f : 1f, sd = (c & 4) == 0 ? -1f : 1f;
+                float w = cw + sa * m.m03() * r + sb * m.m13() * r + sd * m.m23() * r;
+                if (w <= 0f) behind++;
+                if (w <= 0.05f) {
+                    near++;
+                    continue;
+                }
+                float px = (cx + sa * m.m00() * r + sb * m.m10() * r + sd * m.m20() * r) / w;
+                float py = (cy + sa * m.m01() * r + sb * m.m11() * r + sd * m.m21() * r) / w;
+                lowX = Math.min(lowX, px);
+                lowY = Math.min(lowY, py);
+                highX = Math.max(highX, px);
+                highY = Math.max(highY, py);
+            }
+            if (behind == 8) continue;
+            if (near > 0) return false;
+            lowX = Math.max(lowX, -1f);
+            lowY = Math.max(lowY, -1f);
+            highX = Math.min(highX, 1f);
+            highY = Math.min(highY, 1f);
+            if (highX < lowX || highY < lowY) continue;
+            minX = Math.min(minX, lowX);
+            minY = Math.min(minY, lowY);
+            maxX = Math.max(maxX, highX);
+            maxY = Math.max(maxY, highY);
+        }
+        out[0] = out[1] = out[2] = out[3] = 0;
+        if (maxX < minX || maxY < minY) return true;
+        int x0 = Math.max(0, (int) Math.floor((minX * 0.5f + 0.5f) * width) - margin);
+        int y0 = Math.max(0, (int) Math.floor((minY * 0.5f + 0.5f) * height) - margin);
+        int x1 = Math.min(width, (int) Math.ceil((maxX * 0.5f + 0.5f) * width) + margin);
+        int y1 = Math.min(height, (int) Math.ceil((maxY * 0.5f + 0.5f) * height) + margin);
+        if (x1 <= x0 || y1 <= y0) return true;
+        out[0] = x0;
+        out[1] = y0;
+        out[2] = x1 - x0;
+        out[3] = y1 - y0;
+        return true;
+    }
 }

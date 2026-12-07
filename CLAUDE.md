@@ -330,7 +330,9 @@ come back, add it here in the same pull request: this file is what the next sess
   the merge is held to a rectangle round the figures (`FarDepth.region`, *Local Far Depth*).
   Something drawn past the render distance must hand its place over (`FarDepth.figure` or
   `around`) or say it has none (`neededAnywhere`), before `FarDepth.before`. Turn
-  `optDepthRegion` off to tell.
+  `optDepthRegion` off to tell. `DepthMath.bounds` lets a sphere through without its corners when
+  it is proven inside the rectangle so far; a change there is checked against the corner-by-corner
+  copy in `DepthMathTest.boundsSkipChangesNothing`.
 - **Distant Horizons version.** Players run old ones: `DhDepth` and `DhSource` work from
   2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
   (`getDepthRange`, `getDepthDirection`: OpenGL's usual one), before 3.3 the depth texture is

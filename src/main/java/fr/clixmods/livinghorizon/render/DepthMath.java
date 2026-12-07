@@ -188,11 +188,34 @@ public final class DepthMath {
         Matrix4fc m = viewProjection;
         float m00 = m.m00(), m01 = m.m01(), m03 = m.m03(), m10 = m.m10(), m11 = m.m11(), m13 = m.m13();
         float m20 = m.m20(), m21 = m.m21(), m23 = m.m23(), m30 = m.m30(), m31 = m.m31(), m33 = m.m33();
+        // How far a corner's x, y and w can be from the centre's, per block of radius.
+        float spanX = Math.abs(m00) + Math.abs(m10) + Math.abs(m20);
+        float spanY = Math.abs(m01) + Math.abs(m11) + Math.abs(m21);
+        float spanW = Math.abs(m03) + Math.abs(m13) + Math.abs(m23);
         for (int f = 0; f < count; f++) {
             float x = spheres[f * 4], y = spheres[f * 4 + 1], z = spheres[f * 4 + 2], r = spheres[f * 4 + 3];
             float cx = m00 * x + m10 * y + m20 * z + m30;
             float cy = m01 * x + m11 * y + m21 * z + m31;
             float cw = m03 * x + m13 * y + m23 * z + m33;
+            // Inside the rectangle found so far, whatever its corners: nothing to add, and no
+            // division. Every corner's x lies within cx plus or minus its span, its w within
+            // [wNear, wFar], both positive, so its x / w is at most hiX over the smaller w when hiX
+            // is positive, over the larger one otherwise; the same for the other three sides. Past
+            // a screen edge the union already reaches, the side is held there. Clear of the near
+            // plane only (0.06 against the corners' 0.05): a sphere near or behind the camera takes
+            // the corners, whose answer is then the whole picture. Most spheres take this, once a
+            // few dozen have spread the rectangle along the horizon.
+            float rw = spanW * r, wNear = cw - rw;
+            if (wNear > 0.06f) {
+                float wFar = cw + rw, rx = spanX * r, ry = spanY * r;
+                float hiX = cx + rx, loX = cx - rx, hiY = cy + ry, loY = cy - ry;
+                if ((maxX >= 1f || hiX <= (maxX - 1e-5f) * (hiX >= 0f ? wNear : wFar))
+                        && (minX <= -1f || loX >= (minX + 1e-5f) * (loX >= 0f ? wFar : wNear))
+                        && (maxY >= 1f || hiY <= (maxY - 1e-5f) * (hiY >= 0f ? wNear : wFar))
+                        && (minY <= -1f || loY >= (minY + 1e-5f) * (loY >= 0f ? wFar : wNear))) {
+                    continue;
+                }
+            }
             float ax = m00 * r, ay = m01 * r, aw = m03 * r;
             float bx = m10 * r, by = m11 * r, bw = m13 * r;
             float dx = m20 * r, dy = m21 * r, dw = m23 * r;
