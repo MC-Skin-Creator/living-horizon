@@ -81,6 +81,12 @@ never written here.
   says of how it looks; a player's skin), with an orthographic camera turned round it, and drawn
   as a quad turned to the camera, in the world's light. *Simplified Mobs*, *Simplified Players*.
 
+- **Distant Horizons** (3.4.0 and later ship for 1.7.10; `client/compat`): its terrain is put
+  into the game's depth while the distant figures are drawn and taken out after, so its hills
+  hide them (`DepthMerge`, a GLSL 1.20 pass; `DhDepthMath` holds the arithmetic). Written from
+  its API and checked with `javap`, not yet in a game with it (see the far-terrain-mod skill's
+  `support.md`).
+
 ## Layout
 
 - `fr.clixmods.livinghorizon.LivingHorizon`: the `@Mod`, loaded on both sides.

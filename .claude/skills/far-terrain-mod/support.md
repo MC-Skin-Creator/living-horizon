@@ -107,3 +107,22 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
   mobs behind and in front of its hills, its fog on them, the depth view's *Whole World*,
   `/livinghorizon lod`: the README already lists it. Shader packs once its Iris support lands.
 - **Voxy**: a game test, once something can run it.
+
+## Distant Horizons on Minecraft 1.7.10 (`legacy/1.7.10`)
+
+Distant Horizons 3.4.0 ships for Forge 1.7.10 (API 7.3.0, Java 8 bytecode, loaded through
+UniMixins' early mixins; GTNHLib and Angelica optional). The port reaches it by reflection
+(`client/compat/DistantHorizons`), as PR "feat(legacy): hide distant figures behind Distant
+Horizons on 1.7.10" did; checked against the jar from Modrinth with `javap`, never run here.
+How it draws there: its terrain at the head of `RenderGlobal.sortAndRender` pass 0, into its own
+framebuffer, laid over the game's colours with no depth (its apply shader writes no
+`gl_FragDepth`); it turns the game's fog off and pushes its ends to 15 and 16 Mi blocks.
+
+| Item | Distant Horizons on 1.7.10 |
+|---|---|
+| Found by reflection, off for the session when something is missing | 🟡 `DistantHorizons` (depth texture, depth range and direction, `RENDER_PARAMS.dhProjectionMatrix`) |
+| Line in a status command | ❌ no command on 1.7.10 yet; `LHTEST` logs its status |
+| Its depth around the figures, the game's put back | 🟡 `DepthMerge`, a GLSL 1.20 pass per projection (the game's, then the far figures' in the back of the range), only over the game's sky; the arithmetic in `DhDepthMathTest`; the shader compiles and links on Mesa |
+| Its fog on the figures | ❌ the figures fog from the render distance to twice it when it pushed the game's out; not its own ramp (`DhFog` is not ported) |
+| Its world (ground, *Only Over Terrain*) | ❌ |
+| Shader packs (Angelica) | ❌ |
