@@ -9,9 +9,19 @@
 #   fix: / perf:               -> patch
 #   anything else              -> no release
 #
+# With --min-patch, a patch bump is produced even when nothing earns a release: a
+# pre-release of develop for the testers always previews a version above the last one.
+#
 # The Minecraft version is deliberately absent: game compatibility is carried by
 # the artifact name, never by the mod version.
 set -euo pipefail
+
+min_patch=false
+case "${1:-}" in
+    --min-patch) min_patch=true ;;
+    "") ;;
+    *) echo "usage: $0 [--min-patch]" >&2; exit 2 ;;
+esac
 
 # Stable tags only: a -dev. pre-release is never a baseline.
 last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-dev\.' | head -n 1 || true)
@@ -52,6 +62,8 @@ if grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' <<<"$subjects" \
 elif grep -qE '^feat(\([^)]*\))?:' <<<"$subjects"; then
     bump=minor
 elif grep -qE '^(fix|perf)(\([^)]*\))?:' <<<"$subjects"; then
+    bump=patch
+elif [ "$min_patch" = true ]; then
     bump=patch
 fi
 
