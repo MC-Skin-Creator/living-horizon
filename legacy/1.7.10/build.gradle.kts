@@ -45,6 +45,8 @@ tasks.injectTags.configure {
 // to start the game's window over it.
 tasks.withType<JavaExec>().configureEach {
     jvmArgs("-Djavax.accessibility.assistive_technologies=")
+    // A scripted check in the game (client.Scenario), for the game-test skill's runs.
+    providers.gradleProperty("lh.scenario").orNull?.let { jvmArgs("-Dlh.scenario=$it") }
 }
 
 repositories {
