@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod behind `CreatureCompat`, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
+| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -536,7 +536,7 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   or copy still fails is not drawn far away, and the log says why, once per kind.
 - **Other mods' mobs known by name**, through their mod's adapter
   ([Other mods' creatures](#other-mods-creatures)), get more: how they fly far away
-  (`CreatureCompat.flight`, read by `MobFlight`), and what their copy needs to be drawn the way
+  (`CopyCompat.flight`, read by `MobFlight`), and what their copy needs to be drawn the way
   their mod draws them (`prepareCopy`). Known now: the nine birds of
   [Ambient Birds](https://modrinth.com/mod/ambient-birds) (`compat/AmbientBirds`), which wheel
   in the sky, their copy told it flies past as Ambient Birds tells its flocks (wings out, and
@@ -879,43 +879,51 @@ entitytexturefeatures,entity-model-features --pack fresh-animations`). What they
 ### Other mods' creatures
 
 Everything the mod does for another mod's creatures goes through one adapter per mod in
-`compat/`, which implements `CreatureCompat`; the rest of the mod asks `CreatureCompats`, never a
-mod by name. Supporting a mod is one adapter class and one line in `CreatureCompats.KNOWN`.
+`compat/`; the rest of the mod asks `CreatureCompats`, never a mod by name. Supporting a mod is
+one adapter class and one line in `CreatureCompats.KNOWN`: the `creature-mod` skill holds the
+causes that come back, how to write one and how well each is supported.
 
+- **Roles.** An adapter takes only the roles its mod needs, each a small interface whose hooks
+  do nothing unless overridden: `CopyCompat` (`flight` by type id, `prepareCopy`, `animate`: the
+  copies, which never tick), `DrawCompat` (`leftToGame`, `drawn`, `drawing` around each figure
+  before 1.21.9, `drawDeferred`: a figure drawn outside the game's own draw of an entity),
+  `LookCompat` (`picturedFromHeights`, `lookHash`, `modelVariant`, `reloaded`) and
+  `TextureCompat` (`wornTexture`: what tells two pictures apart), `OfflineLookCompat`
+  (`seenLook`, `dressOffline`, `leftServer`) and `PuppetTickCompat` (`beforePuppetTick`,
+  `afterPuppetTick`: players who logged off). `CreatureCompats` says how answers combine (any
+  true, first not 0, each handed the last). A new role is an interface and a line in
+  `CreatureRegistry.ROLES`.
 - **Made only when installed.** Each line of `KNOWN` names the mod, how it is found (its mod id,
   or its classes for Entity Texture Features and Entity Model Features) and the adapter's
-  constructor, run only then: an absent mod costs nothing. The registry (`CreatureRegistry`) is
-  made the first time a hook is asked. Inside, an adapter reaches its mod by reflection, looked
-  up once, and turns itself off when that fails ("found, but not the version this mod knows").
-  Stonecutter's branches for a mod stay in its adapter.
-- **Hooks.** Every hook is a default method that does nothing; the registry notes which hooks
-  each adapter overrides and asks it for those only. Copies: `flight` (by type id), `prepareCopy`,
-  `animate`. Drawing: `leftToGame`, `picturedFromHeights`, `drawn`, `stateLight`, `drawDeferred`,
-  `drawing`. Impostor keys: `wornTexture`, `lookHash`, `modelVariant`, `reloaded`. Players who
-  logged off: `seenLook`, `dressOffline`, `leftServer`, `beforePuppetTick`, `afterPuppetTick`.
-- **Per class, once.** A hook that takes an entity is asked only of the adapters that
-  `cover` its class, worked out the first time that class is met and kept in a `ClassValue`:
-  one array per hook, empty for the game's own mobs unless a mod covers every entity (Entity
-  Culling, ETF). A hook no installed adapter has returns at once, without looking at the class.
-  These are asked for every figure, every frame, of thousands of copies: never a loop over
-  every adapter, nor a map lookup, per call.
+  constructor, run only then, which reaches nothing of the mod: an absent mod costs nothing.
+- **One way to reach a mod.** Every adapter extends `ReflectiveCompat`: its `link()` looks the
+  mod's classes and members up once, from any thread, the first time they are needed; a version
+  it does not know is said once in the log ("found, but not the version this mod knows", and what
+  is lost) and the adapter is off; a call that throws later turns it off the same way (`fail`).
+  `cover` names the mod's entity class. Stonecutter's branches for a mod stay in its adapter.
+- **Per class, once.** A hook that takes an entity is asked only of the adapters in its role that
+  cover its class, worked out the first time that class is met and kept in a `ClassValue`, in an
+  array of the role's own type: empty for the game's own mobs unless a mod covers every entity
+  (Entity Culling, ETF). A role no installed adapter takes returns at once, without looking at the
+  class. These are asked for every figure, every frame, of thousands of copies: never a loop over
+  every adapter, a map lookup, an allocation or a reflective lookup per call.
 - **Client only.** A dedicated server never loads an adapter; `McaLook`, which reads MCA's
   player data on the server, is not one.
 
-| Mod | Adapter | Hooks |
+| Mod | Adapter | Roles: hooks |
 |---|---|---|
-| Ambient Birds | `AmbientBirds` | `flight`, `prepareCopy` |
-| The Graveyard | `Graveyard` | `flight`, `prepareCopy` |
-| Ice and Fire | `IceAndFire` | `picturedFromHeights` |
-| Entity Culling | `EntityCulling` | `drawn` |
-| Valkyrien Skies | `ValkyrienSkies` | `leftToGame` |
-| GeckoLib | `GeckoLib` | `stateLight` |
-| Lycanites Mobs | `LycaniteMobs` | `drawDeferred` |
-| Useless Reptile | `UselessReptile` | `animate` |
-| Entity Texture Features | `EtfLink` | `wornTexture`, `drawing` (before 1.21.9) |
-| Entity Model Features | `EmfLink` | `modelVariant`, `reloaded` |
-| Minecraft Comes Alive | `Mca` | `lookHash`, `seenLook`, `dressOffline`, `leftServer` |
-| Epic Fight | `EpicFight` | `beforePuppetTick`, `afterPuppetTick` |
+| Ambient Birds | `AmbientBirds` | copy: `flight`, `prepareCopy` |
+| The Graveyard | `Graveyard` | copy: `flight`, `prepareCopy` |
+| Ice and Fire | `IceAndFire` | look: `picturedFromHeights` |
+| Entity Culling | `EntityCulling` | draw: `drawn` |
+| Valkyrien Skies | `ValkyrienSkies` | draw: `leftToGame` |
+| GeckoLib | `GeckoLib` | draw: `drawing` (its state's light, 1.21.5 to 1.21.8) |
+| Lycanites Mobs | `LycaniteMobs` | draw: `drawDeferred` |
+| Useless Reptile | `UselessReptile` | copy: `animate` |
+| Entity Texture Features | `EtfLink` | texture: `wornTexture`; draw: `drawing` (before 1.21.9) |
+| Entity Model Features | `EmfLink` | look: `modelVariant`, `reloaded` |
+| Minecraft Comes Alive | `Mca` | look: `lookHash`; offline look: `seenLook`, `dressOffline`, `leftServer` |
+| Epic Fight | `EpicFight` | puppet tick: `beforePuppetTick`, `afterPuppetTick` |
 
 ## Birds
 
@@ -1484,7 +1492,7 @@ that a mob met in an earlier game is read back rather than baked.
   the mod changed in the state since (the body turned for each view, the legs stilled) is given
   to the entity while it is drawn, then put back. GeckoLib 5 throws when its state lacks the
   light, which it adds only in its hook on the game's own draw of an entity: `compat/GeckoLib`
-  gives it, by reflection. A renderer that throws while it draws is left out, and the poses it
+  gives it, by reflection, around each figure drawn (`CreatureCompats.drawing`). A renderer that throws while it draws is left out, and the poses it
   pushed are popped. GeckoLib 4
   (up to 1.21.4) plays a mob's walk only when it moves, read from its motion: `MobMotion.apply`
   gives a copy the step it just took as its motion. GeckoLib 5 reads the legs' speed, which

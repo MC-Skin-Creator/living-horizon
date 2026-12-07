@@ -152,7 +152,9 @@ water under Photon. Check any change to `compat/` against this section.
 Supporting a new far-terrain mod, or saying how well one is supported: the `far-terrain-mod`
 skill (a new mod is one `FarTerrainMod` adapter, with the capabilities it has, and one line in
 `FarTerrainMods`) (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
-that changes the support of Voxy, Distant Horizons or another such mod.
+that changes the support of Voxy, Distant Horizons or another such mod. A mod whose mobs,
+entities or player looks are drawn far away: the `creature-mod` skill
+(`.claude/skills/creature-mod/`), its `support.md` updated the same way.
 
 ## Easter eggs are secret
 
@@ -598,15 +600,18 @@ come back, add it here in the same pull request: this file is what the next sess
   them go where this client holds no chunk, and the game stops moving an entity there.
   `MobMemory.strand` hands such a mob to its copy until its chunk is back. Another mod's mob
   drawn perched, invisible or walking far away when it should fly: its mod has no adapter yet
-  (`CreatureCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
+  (`CopyCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
   was renamed (the log says "found, but not the version this mod knows").
-- **Supporting another mod's creatures** (anything the mod does for one creature mod, below):
-  one adapter class in `compat/` implementing `CreatureCompat`, and one line in
-  `CreatureCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter is
-  never made. A hook that takes an entity is resolved once per entity class (`covers`, kept in a
-  `ClassValue` by `CreatureRegistry`): never a loop over every adapter nor a map lookup per figure.
-  A hook none has yet is a default method, a `CreatureRegistry.Hook` and a `CreatureCompats`
-  method. `CreatureRegistryTest` checks the registry with fake adapters.
+- **Supporting another mod's creatures**, or one broken far away: the `creature-mod` skill
+  (`.claude/skills/creature-mod/`), whose table of causes covers most cases (a copy never ticks,
+  data the client never saves, drawn outside the game's draw, two looks no value tells apart). One
+  adapter class in `compat/` (`extends ReflectiveCompat`, taking the roles it needs: `CopyCompat`,
+  `DrawCompat`, `LookCompat`, `TextureCompat`, `OfflineLookCompat`, `PuppetTickCompat`) and one
+  line in `CreatureCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter
+  is never made. A hook that takes an entity is resolved once per entity class (`covers`, kept in
+  a `ClassValue` by `CreatureRegistry`): never a loop over every adapter, a map lookup or an
+  allocation per figure. `CreatureRegistryTest` and `ReflectiveCompatTest` check both with fakes;
+  the skill's `support.md` is updated by any pull request that changes a creature mod's support.
 - **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
   "Caught error loading resourcepacks, removing all selected resourcepacks", a
   `NullPointerException` under `ShaderManager$1.applyImport`): from 1.21.2 the game reads every
@@ -724,7 +729,7 @@ come back, add it here in the same pull request: this file is what the next sess
   was last handed, never the state. `ReusedStates` gives each figure a state of its own and hands
   the renderer its entity again in `drawState`, with what the mod changed in the state given to
   the entity. GeckoLib 5 ("Attempted to retrieve data from GeoRenderState that does not exist")
-  wants the light in its state, added only by its hook on the game's draw: `compat/GeckoLib.stateLight`.
+  wants the light in its state, added only by its hook on the game's draw: `compat/GeckoLib.drawing`.
   A renderer that throws while extracting or drawing is left out, logged once.
   GeckoLib copies sliding in their idle pose (up to 1.21.4): GeckoLib 4 plays a walk only from
   the entity's motion, which `MobMotion.apply` sets. The `geckolib` scenario checks it.
@@ -735,13 +740,13 @@ come back, add it here in the same pull request: this file is what the next sess
   chooses for it from `MobMotion` (`apply` and `rest`), and Biscuit Roll knows an animation's file
   only once the copy was drawn. The `uselessreptile` scenario checks it
   (`run.sh uselessreptile --with useless-reptile,yacl`). Another mod that picks its animations in
-  the tick needs an adapter with the same hook (`CreatureCompat.animate`).
+  the tick needs an adapter with the same hook (`CopyCompat.animate`).
 - **Lycanites Mobs blank or through the far terrain** (Forge 1.20.1: its pictures empty in the
   impostor screen, its far models seen through Voxy's or Distant Horizons' hills): Lycanites queues
   the opaque parts of its OBJ models (`VBOBatcher.queueDeferred`) and draws them at Forge's
   `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/LycaniteMobs.drawDeferred`
   draws the queue after each baked view and before the bracket closes. Another mod that defers its
-  draws that way needs an adapter with the same hook (`CreatureCompat.drawDeferred`).
+  draws that way needs an adapter with the same hook (`DrawCompat.drawDeferred`).
 - **Entities on a Valkyrien Skies ship drawn in the wrong place far away** (a seat, a vehicle or its
   rider floating, or nowhere): Valkyrien Skies keeps them in its shipyard, far from the world, and its
   renderer moves them onto the ship from the camera, whatever place it is handed.
