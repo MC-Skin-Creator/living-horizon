@@ -48,6 +48,7 @@ file says how well each one is supported; a pull request that changes that updat
 | A close-up of part of it in its picture, or no picture | Its model reaches far past its box | generic: `MAX_GROW`, `ImpostorPixels.centred` | Ice and Fire, Shippy Ships |
 | A player who logged off in the wrong look, or frozen | The mod knows a player's look, or animates them, only while online or in the level | `OfflineLookCompat` (`seenLook`, `dressOffline`, `leftServer`); `PuppetTickCompat` | MCA, Epic Fight |
 | Hangs still far away | It makes mobs on the client alone, which stop where no chunk is held | generic: `MobMemory.strand` | Ambient Birds |
+| A head alone, or its body in pieces | **A chain of entities**: parts that are not mobs, links strolling apart, what the head hands its parts | generic: `track/Segments`, by shape | Alex's Mobs (#435) |
 | Vanishes far away | Not alive (a vehicle), or its save throws ("is not drawn far away: its save failed") | generic: `track/Vehicles` by shape, the log | Immersive Aircraft, Shippy Ships |
 
 What is "generic" works for any mod: it was found with one, but names none. Extend it there rather
