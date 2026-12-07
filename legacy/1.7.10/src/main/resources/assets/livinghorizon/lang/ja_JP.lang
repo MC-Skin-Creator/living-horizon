@@ -1,0 +1,16 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Mob
+livinghorizon.options.distantMobs=Mobを表示
+livinghorizon.options.distantMobs.tooltip=動物、村人、ゴーレムが範囲外に出ても、最後に見た場所で見え続けます。
+livinghorizon.options.maxDistantMobs=最大Mob数
+livinghorizon.options.maxDistantMobs.tooltip=一度に表示する遠くのMobの数です（近いものから）。下げるとパフォーマンスが向上します。
+livinghorizon.options.mobMaxDistance=Mobの描画距離
+livinghorizon.options.mobMaxDistance.tooltip=遠くのMobを表示する距離です。
+livinghorizon.options.players=遠くのプレイヤー
+livinghorizon.options.enabled=プレイヤーを表示
+livinghorizon.options.enabled.tooltip=サーバーが送信を止める距離を超えても、他のプレイヤーを表示し続けます。
+livinghorizon.options.offlinePlayers=オフラインのプレイヤー
+livinghorizon.options.offlinePlayers.tooltip=ログアウトしたプレイヤーは、戻ってくるまでその場所に残ります。オフ：表示も記憶もされません。
+livinghorizon.options.playerMaxDistance=プレイヤーの描画距離
+livinghorizon.options.playerMaxDistance.tooltip=遠くのプレイヤーを表示する距離です。

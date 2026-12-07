@@ -1,0 +1,16 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Canlılar
+livinghorizon.options.distantMobs=Canlıları Göster
+livinghorizon.options.distantMobs.tooltip=Hayvanlar, köylüler ve golemler menzil dışına çıktıklarında da en son görüldükleri yerde görünür kalır.
+livinghorizon.options.maxDistantMobs=En Fazla Canlı
+livinghorizon.options.maxDistantMobs.tooltip=Aynı anda kaç uzak canlının gösterileceği, önce en yakınlar. Düşürmek performansı arttırır.
+livinghorizon.options.mobMaxDistance=Canlı Görüş Mesafesi
+livinghorizon.options.mobMaxDistance.tooltip=Uzak canlıların ne kadar uzağa kadar gösterileceği.
+livinghorizon.options.players=Uzaktaki Oyuncular
+livinghorizon.options.enabled=Oyuncuları Göster
+livinghorizon.options.enabled.tooltip=Diğer oyuncuları, sunucunun onları göndermeyi bıraktığı mesafenin ötesinde de göstermeye devam eder.
+livinghorizon.options.offlinePlayers=Çevrim Dışı Oyuncu
+livinghorizon.options.offlinePlayers.tooltip=Oyundan çıkan oyuncular geri gelene kadar oldukları yerde kalır. KAPALI: ne gösterilir ne de hatırlanırlar.
+livinghorizon.options.playerMaxDistance=Oyuncu Görüş Mesafesi
+livinghorizon.options.playerMaxDistance.tooltip=Uzaktaki oyuncuların ne kadar uzağa kadar gösterileceği.

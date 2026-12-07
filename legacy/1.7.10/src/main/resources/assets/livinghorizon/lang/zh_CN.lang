@@ -1,0 +1,16 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=生物
+livinghorizon.options.distantMobs=显示生物
+livinghorizon.options.distantMobs.tooltip=动物、村民和傀儡离开范围后仍然可见，留在最后看到它们的地方。
+livinghorizon.options.maxDistantMobs=最大生物数量
+livinghorizon.options.maxDistantMobs.tooltip=同时显示的远处生物数量，优先显示最近的。降低此值可提升性能。
+livinghorizon.options.mobMaxDistance=生物渲染距离
+livinghorizon.options.mobMaxDistance.tooltip=远处生物最远显示多远。
+livinghorizon.options.players=远处玩家
+livinghorizon.options.enabled=显示玩家
+livinghorizon.options.enabled.tooltip=服务器停止发送其他玩家后，仍继续显示他们。
+livinghorizon.options.offlinePlayers=离线玩家
+livinghorizon.options.offlinePlayers.tooltip=已下线的玩家会留在原处，直到他们回来。关：既不显示也不记住他们。
+livinghorizon.options.playerMaxDistance=玩家渲染距离
+livinghorizon.options.playerMaxDistance.tooltip=远处玩家最远显示多远。

@@ -1,0 +1,16 @@
+# Living Horizon for Minecraft 1.7.10. Setting names as in the main lang files.
+livinghorizon.options.title=Living Horizon
+livinghorizon.options.mobs.creatures=Criaturas
+livinghorizon.options.distantMobs=Mostrar criaturas
+livinghorizon.options.distantMobs.tooltip=Los animales, aldeanos y gólems siguen visibles fuera de alcance, donde se vieron por última vez.
+livinghorizon.options.maxDistantMobs=Máx. de criaturas
+livinghorizon.options.maxDistantMobs.tooltip=Cuántas criaturas lejanas se muestran a la vez, las más cercanas primero. Bajarlo mejora el rendimiento.
+livinghorizon.options.mobMaxDistance=Renderizado de criaturas
+livinghorizon.options.mobMaxDistance.tooltip=Hasta qué distancia se muestran las criaturas lejanas.
+livinghorizon.options.players=Jugadores lejanos
+livinghorizon.options.enabled=Mostrar jugadores
+livinghorizon.options.enabled.tooltip=Sigue mostrando a los demás jugadores más allá de la distancia a la que el servidor deja de enviarlos.
+livinghorizon.options.offlinePlayers=Mostrar desconectados
+livinghorizon.options.offlinePlayers.tooltip=Los jugadores que se desconectan se quedan donde estaban hasta que vuelven. NO: ni se muestran ni se recuerdan.
+livinghorizon.options.playerMaxDistance=Renderizado de jugadores
+livinghorizon.options.playerMaxDistance.tooltip=Hasta qué distancia se muestran los jugadores lejanos.
