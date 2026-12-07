@@ -10,6 +10,7 @@ loader or version the client game tests do not run, or a mod set that does not s
 |---|---|---|---|---|---|---|
 | Ambient Birds | `AmbientBirds`: copy | Fabric 1.21.2 to 1.21.10 | Its birds wheel far away, wings out and seen (`flight`, `prepareCopy`); stranded ones handed to their copy (generic) | `stranded` with it in `-Plh.mods` | 🟡 | yes |
 | The Graveyard | `Graveyard`: copy | every version | Its corvids wheel far away, flapping (`flight`, `prepareCopy`) | `graveyardbirds --with the-graveyard-fabric,villagerstradingplus,geckolib` | 🟡 on 1.21.11 Fabric refuses that mod set | yes |
+| Cobblemon | `Cobblemon`: copy | Fabric and NeoForge 1.21.1 (all it ships that this mod runs on) | A Pokémon's species and aspects kept with its copy's data and set back once loaded, which its client-side load throws away (`saved`, `loaded`; from Cobblemon's own save when not kept) | none: 1.21.1, and it does not start in a dev client; checked by hand in a production Fabric 1.21.1 client | ✅ Fabric 1.21.1, 🟡 NeoForge 1.21.1 | no |
 | Useless Reptile | `UselessReptile`: copy | from 1.21.11 (Biscuit Roll); older ones are GeckoLib's | Its dragons' copies play walk, idle and blink (`animate`) | `uselessreptile --with useless-reptile,yacl` | ✅ | yes |
 | GeckoLib | `GeckoLib`: draw | GeckoLib 5, 1.21.5 to 1.21.8; the rest is generic (`ReusedStates`, `MobMotion.apply`) | The light its state needs, given around each figure (`drawing`) | `geckolib --with geckolib,untitled-duck-mod` | ✅ | yes |
 | Ice and Fire | `IceAndFire`: look | Forge 1.20.1 | Its flyers pictured from several heights (`picturedFromHeights`); its size refreshed in copies (generic) | none: the client game tests do not run on Forge | 🟡 | no |
@@ -26,7 +27,6 @@ loader or version the client game tests do not run, or a mod set that does not s
 
 | Pull request | Mod | How it fits |
 |---|---|---|
-| #432 | Cobblemon | An adapter in the copy role, with two new hooks there: `saved(Entity, CompoundTag)` and `loaded(Entity, CompoundTag)`, called by `EntityNbt` through `CreatureCompats` |
 | #436 | Alex's Mobs and other flyers left in the air | An adapter in the copy role: `prepareCopy` for a type no other adapter flies, and a new `copyFlight(Entity)` read by `MobMemory.flight` |
 | #431 | Quark | No adapter: generic learning in `ImpostorKey`, behind `CreatureCompats.dressesTextures` |
 | #435 | chained mobs | No adapter: generic in `track/Segments` |
