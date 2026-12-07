@@ -78,6 +78,7 @@ final class FarfieldLink {
      */
     static @Nullable Frame frame() {
         if (!linked()) return null;
+        if (IrisLink.shaderPackOn()) return packFrame();
         try {
             Object frame = lodFrame.invoke(null);
             if (frame == null || !(boolean) active.invoke(frame)) return null;
@@ -92,10 +93,50 @@ final class FarfieldLink {
         }
     }
 
+    private static boolean packReady, packLinked;
+    private static Method packDepth, packProjection;
+    /** The far distance its terrain is drawn to under a pack, as it hands the pack. */
+    private static Method packFar;
+
+    /**
+     * Under a shader pack, where its API shares nothing: the depth texture it draws its terrain into
+     * for the pack (through the pack's Voxy or Distant Horizons contract), before the entities, kept
+     * to the next frame, with the projection it was drawn with, both read from its internal
+     * {@code IrisLod} (no API: only read, as the pack does). OpenGL's usual depth, empty at 1.
+     */
+    private static @Nullable Frame packFrame() {
+        if (!packReady) {
+            packReady = true;
+            try {
+                Class<?> lod = Class.forName("io.lakio.farfield.client.render.iris.IrisLod");
+                packDepth = lod.getMethod("opaqueDepthTexture");
+                packProjection = lod.getMethod("dhProjection");
+                packFar = lod.getMethod("dhFar");
+                packLinked = true;
+            } catch (ReflectiveOperationException | LinkageError e) {
+                STATUS.fallback("no depth under a shader pack (its pack link is not the version this mod knows)");
+                LivingHorizonClient.LOGGER.warn("Farfield's depth under a shader pack is not the version this mod knows", e);
+            }
+        }
+        if (!packLinked) return null;
+        try {
+            int texture = (int) packDepth.invoke(null);
+            if (texture == 0) return null;
+            Matrix4f projection = (Matrix4f) packProjection.invoke(null);
+            if (projection.determinant() == 0f) return null;
+            return new Frame(texture, false, false, projection.invert(), (float) packFar.invoke(null) / 2f);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            packLinked = false;
+            STATUS.fallback("no depth under a shader pack (" + e + ")");
+            LivingHorizonClient.LOGGER.warn("Farfield's depth under a shader pack stopped answering as expected", e);
+            return null;
+        }
+    }
+
     /** Why Farfield gives no depth this frame, read on the render thread. */
     static String whyNoFrame() {
         if (!linked()) return "Farfield is not the version this mod knows";
-        if (IrisLink.shaderPackOn()) return "Farfield shares no depth under a shader pack";
+        if (IrisLink.shaderPackOn()) return "Farfield draws nothing for this shader pack, or its pack link is not the version this mod knows";
         return "Farfield has drawn no terrain yet";
     }
 
@@ -106,7 +147,8 @@ final class FarfieldLink {
     /**
      * Farfield's depth this frame: its texture (the size of the game's main target), its layout,
      * the inverse of the view-projection it was drawn with (to a position from the camera), and
-     * the farthest of its terrain drawn, in blocks.
+     * the farthest of its terrain drawn, in blocks. Under a shader pack the inverse is of its
+     * projection alone, to a position in view space: the merge reads only its {@code w} either way.
      */
     record Frame(int texture, boolean reverseZ, boolean zeroToOne, Matrix4f inverse, float viewDistance) {
         /** Its stored depth of nothing. */
