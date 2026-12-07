@@ -69,7 +69,7 @@ client class.
 |---|---|
 | Mod id / package | `livinghorizon` / `fr.clixmods.livinghorizon` |
 | Loaders | Fabric, Quilt (on the Fabric API), NeoForge (from 1.20.6), Forge: one node per game version and loader |
-| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x` and `26.3.x`, through Stonecutter; a node covers the releases its table names. `1.7.10` (Forge) is a port of its own in `legacy/1.7.10/`, in progress (#453) |
+| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x` and `26.3.x`, through Stonecutter; a node covers the releases its table names. `1.7.10` (Forge) is a port of its own in `legacy/1.7.10/` (#453), released with the rest |
 | Mappings | Official Mojang mappings on every target |
 | Java | 17 up to 1.20.4, 21 from 1.20.5, 25 on 26.x |
 | Command | `/livinghorizon` |
@@ -111,9 +111,11 @@ when Maven Central answers 429). Its README says how it is laid out and run.
   `func_` names never written by hand).
 - The mod version is `mod.version` of `stonecutter.properties.toml` and the contributors those of
   `CREDITS.md`, both read by its build script; never written into it.
-- Not a release target until the port is ready (its last milestone): nothing in
-  `release-targets.py`, the build matrix, the release or the platforms picks it up. CI builds it
-  in a job of its own (`legacy-1_7_10` in `build.yml`) when `legacy/` changes or with `build`.
+- Released with the other targets: `release-targets.py` lists it last as the `1.7.10-forge`
+  target, marked `legacy`, which `targets.yml` builds in its own folder (`buildAndCollect`, its
+  jar named `livinghorizon-<version>+mc1.7.10-forge.jar` like the others) and `cache.yml` leaves
+  out. On a pull request CI builds it in a job of its own (`legacy-1_7_10` in `build.yml`) when
+  `legacy/` or a shared file changes, into `main`, or with `build` or `testing`.
 - Shared logic: the files of the main tree named in `legacy/1.7.10/shared-sources.txt` (and their
   tests) are compiled into the port as they are, so they stay Java 8 and free of the game's
   classes (no `Math.clamp`, `List.of`, `HexFormat`, records). Where the main class cannot be
