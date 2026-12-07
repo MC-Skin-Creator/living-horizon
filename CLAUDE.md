@@ -251,6 +251,27 @@ Minecraft version on Fabric, so the label is for what they cannot see:
 
 When in doubt, label it: a broken loader found at release costs more than one full build.
 
+**The `testing` label calls the testers.** On a pull request into `develop` it runs the same
+full build as `build`, at the version its merge will publish, and once merged
+`.github/workflows/testing.yml` publishes `develop` as a GitHub pre-release `vX.Y.Z-dev.N`
+(`release-version.sh develop`: N counts the commits), taking the pull request's jars when the
+merge holds the same files, and calls the testers on Discord once it is downloadable. The
+user decides when a version goes to the testers. When they ask for it ("a version to test",
+"for the testers", "send it to the testers"), an AI agent adds the label to the pull request
+it opens or names (`gh api repos/{owner}/{repo}/issues/{n}/labels -f 'labels[]=testing'`),
+says so, and adds `build` too where it is missing; it never adds it unasked. Run by hand from
+`develop`, the workflow does the same for its head. Two merges in a row announce the newer
+only. The call goes to a forum channel (the webhook in `DISCORD_WEBHOOK_TESTERS`, a secret),
+pinging the role whose ID is in `DISCORD_ROLE_TESTERS` (a variable; no ping without it), with
+`.github/scripts/announce-testers.js`, in the words of the template `.github/discord/testers.md`
+(the post's title, the first build's call and a later build's, each with and without a
+changelog; its comment lists the placeholders): one post per X.Y.Z, opened with the whole Unreleased
+changelog in English, then a reply per later build with the entries added or changed since the
+build before. The post's id is kept in the pre-release's notes (`<!-- discord-thread: … -->`),
+where the next build of that version finds it. A pre-release whose X.Y.Z is released is
+removed (its tag stays). Pre-releases are never "Latest" and never go to Modrinth, CurseForge
+or Nexus Mods.
+
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
 has done nothing for 5 minutes (no log line, no byte written, no CPU for Java) or after 25
 minutes, and one stopped that way or ended by a failed download is tried again, three times
@@ -267,13 +288,15 @@ for seven days is dropped; running the workflow by hand from `develop` fills it 
 The release does not build again what a pull request built. A pull request into `main`
 stamps the version its merge will release (`.github/scripts/release-version.sh`, shared by
 both workflows) and, once every target is built, leaves a `prebuilt-<tree>-<version>`
-marker; a pull request into `develop` leaves none. The release takes that run's jars when the pushed commit has the same tree and
+marker; a pull request into `develop` leaves one only with the `testing` label, for its
+pre-release. The release (or the testing build) takes that run's jars when the pushed commit has the same tree and
 version and one of its parents is the run's head; otherwise (base moved since the build,
 artifact expired, squash merge) it builds, target by target where a jar is missing.
 
 `.github/workflows/release.yml` runs on every push to `main` (except doc-only ones) and by
 hand from `main`. A merge into `develop` builds and publishes nothing (only `cache.yml` runs,
-when the files that key the Gradle cache change): no pre-release. A push to `main` does this:
+when the files that key the Gradle cache change), unless its pull request has the `testing`
+label (above). A push to `main` does this:
 
 - `.github/scripts/next-version.sh` derives the version from the conventional-commit
   subjects since the last tag: `feat` is a minor, `fix`/`perf` a patch, a breaking change
@@ -281,7 +304,8 @@ when the files that key the Gradle cache change): no pre-release. A push to `mai
   release. `1.0.0` is never computed: cut it by hand with the workflow's `version` input.
   So is a first release at a number the commits would not give.
 - Each target builds on its own runner, or takes the pull request's jar
-  (`.github/scripts/release-targets.py` reads the tables of `stonecutter.properties.toml`),
+  (`.github/workflows/targets.yml`, shared with the testing build;
+  `.github/scripts/release-targets.py` reads the tables of `stonecutter.properties.toml`),
   then the release is tagged, the version and the dated changelog are committed back to
   `main`, and the GitHub release gets the jars. It is a full release, GitHub's "Latest",
   never a pre-release; below 1.0.0 it is titled `vX.Y.Z (beta)`.
