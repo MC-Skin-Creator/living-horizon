@@ -156,7 +156,10 @@ jobs:
               esac
             done <<< "$files"
             legacy=false
-            if grep -qE '^(legacy/|\.github/workflows/build\.yml$|\.github/scripts/gradle\.sh$)' <<< "$files"; then
+            # Its own files, and the main tree's files it compiles as they are (shared-sources.txt).
+            shared=$(grep -vE '^[[:space:]]*(#|$)' legacy/1.7.10/shared-sources.txt || true)
+            if grep -qE '^(legacy/|\.github/workflows/build\.yml$|\.github/scripts/gradle\.sh$)' <<< "$files" \
+              || { [ -n "$shared" ] && grep -qxF "$shared" <<< "$files"; }; then
               legacy=true
             fi
           fi
