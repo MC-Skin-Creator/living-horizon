@@ -19,6 +19,7 @@ public final class ClientProxy extends CommonProxy {
     private final SharedPositions shared = new SharedPositions();
     private final FarPlayers players = new FarPlayers(shared);
     private final GhostRenderer renderer = new GhostRenderer(memory, players);
+    private final Birds birds = new Birds();
 
     @Override
     public void init(FMLInitializationEvent event) {
@@ -33,11 +34,13 @@ public final class ClientProxy extends CommonProxy {
         if (event.phase != TickEvent.Phase.END) return;
         memory.tick();
         players.tick();
+        birds.tick();
     }
 
     @SubscribeEvent
     public void onRenderLast(RenderWorldLastEvent event) {
         renderer.render(event.partialTicks);
+        birds.render(event.partialTicks);
     }
 
     @SubscribeEvent
@@ -45,6 +48,7 @@ public final class ClientProxy extends CommonProxy {
         memory.forget();
         shared.clear();
         players.clear();
+        birds.clear();
     }
 
     @SubscribeEvent
@@ -61,6 +65,10 @@ public final class ClientProxy extends CommonProxy {
 
     public FarPlayers players() {
         return players;
+    }
+
+    public Birds birds() {
+        return birds;
     }
 
     public GhostRenderer renderer() {
