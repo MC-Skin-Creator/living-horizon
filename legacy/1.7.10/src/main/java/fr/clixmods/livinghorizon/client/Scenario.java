@@ -245,6 +245,9 @@ public final class Scenario {
                 break;
             case 100:
                 shot(mc, "near");
+                String merge = client.renderer().farTerrain().check();
+                LivingHorizon.LOG.info("LHTEST distanthorizons={} merge-shader={}",
+                        fr.clixmods.livinghorizon.client.compat.DistantHorizons.status(), merge == null ? "linked" : merge);
                 break;
             case 110:
                 // A narrow view, so that mobs a hundred blocks off show in the picture.

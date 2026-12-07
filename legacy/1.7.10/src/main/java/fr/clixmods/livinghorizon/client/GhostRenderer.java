@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.client;
 
 import fr.clixmods.livinghorizon.LivingHorizon;
 import fr.clixmods.livinghorizon.Settings;
+import fr.clixmods.livinghorizon.client.compat.DepthMerge;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import net.minecraft.client.Minecraft;
@@ -34,18 +35,25 @@ import java.util.WeakHashMap;
  * narrow, but a mob past twice the render distance is a pixel or two tall: the order of its parts
  * and of the copies among themselves cannot be seen there. The fog starts where the game's does and ends at the
  * twice the farthest copy, so that a far mob fades into the sky instead of vanishing at the edge.
+ *
+ * <p>With Distant Horizons, its terrain is put into the game's depth for each pass and taken out
+ * after ({@link DepthMerge}), so that its hills hide the figures behind them.
  */
 public final class GhostRenderer {
     /** The game's far plane is used up to this part of it; past it the projection is pushed out. */
     private static final double NEAR_PART = 0.95;
     /** Full sky light, no block light: an unloaded chunk would read dark. */
     private static final float SKY = 240f;
+    /** Past this fog end, another mod (Distant Horizons) pushed the game's fog out of the way. */
+    private static final float FOG_PUSHED_OUT = 1 << 20;
     /** The same, as the tessellator takes it: sky light 15, block light 0. */
     private static final int FULL_SKY = 15 << 20;
 
     private final MobMemory memory;
     private final FarPlayers players;
     private final Impostors impostors = new Impostors();
+    /** Distant Horizons' terrain in the game's depth while the figures are drawn. */
+    private final DepthMerge farTerrain = new DepthMerge();
     /** The figures shown as pictures last frame, and the picture each showed. */
     private final Map<Entity, Integer> pictured = new WeakHashMap<Entity, Integer>();
     private double pixelsPerRadian;
@@ -67,6 +75,10 @@ public final class GhostRenderer {
     /** How many of them were pictures. */
     public int pictures() {
         return pictures;
+    }
+
+    public DepthMerge farTerrain() {
+        return farTerrain;
     }
 
     public Impostors impostors() {
@@ -103,6 +115,11 @@ public final class GhostRenderer {
         if (near.isEmpty() && far.isEmpty()) return;
 
         float fogStart = GL11.glGetFloat(GL11.GL_FOG_START), fogEnd = GL11.glGetFloat(GL11.GL_FOG_END);
+        if (fogEnd > FOG_PUSHED_OUT) {
+            // Distant Horizons pushed the game's fog out and fogs its terrain itself: from the render distance.
+            fogStart = mc.gameSettings.renderDistanceChunks * 16;
+            fogEnd = fogStart * 2;
+        }
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         try {
             GL11.glEnable(GL11.GL_FOG);
@@ -114,6 +131,8 @@ public final class GhostRenderer {
             impostors.bake(partial);
             RenderHelper.enableStandardItemLighting();
             mc.entityRenderer.enableLightmap(partial);
+            boolean merged = farTerrain.begin();
+            if (merged) farTerrain.merge(game[10], game[14], 0, 1);
             draw(near, camX, camY, camZ, partial);
             if (!far.isEmpty()) {
                 double reach = 0;
@@ -121,8 +140,11 @@ public final class GhostRenderer {
                 GL11.glMatrixMode(GL11.GL_PROJECTION);
                 GL11.glPushMatrix();
                 // Its own near plane just before them, to spread the little depth range it has.
-                load(Depth.withPlanes(game, gameFar * NEAR_PART * 0.9, reach));
-                GL11.glDepthRange(Depth.behindTerrain(gameNear, gameFar), 1);
+                float[] farProjection = Depth.withPlanes(game, gameFar * NEAR_PART * 0.9, reach);
+                double edge = Depth.behindTerrain(gameNear, gameFar);
+                if (merged) farTerrain.merge(farProjection[10], farProjection[14], edge, 1);
+                load(farProjection);
+                GL11.glDepthRange(edge, 1);
                 GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 try {
                     draw(far, camX, camY, camZ, partial);
@@ -133,6 +155,7 @@ public final class GhostRenderer {
                     GL11.glMatrixMode(GL11.GL_MODELVIEW);
                 }
             }
+            if (merged) farTerrain.end();
             mc.entityRenderer.disableLightmap(partial);
             RenderHelper.disableStandardItemLighting();
         } finally {
