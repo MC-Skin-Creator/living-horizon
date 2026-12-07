@@ -44,7 +44,8 @@ never written here.
 - Scenarios: `legacy-1.7.10.sh <name>` starts the client with `-Dlh.scenario=<name>`
   (`client/Scenario`, inert without it): a flat creative world, mobs summoned, the player moved,
   `LHTEST` lines in the log and screenshots in `build/game-test/lh-<name>-*.png`. `mobs` checks
-  the distant mobs and the settings screen.
+  the distant mobs and the settings screen, `players` the shared players (test players offered
+  to the integrated server's publisher).
 
 ## What it does so far
 
@@ -62,6 +63,15 @@ never written here.
   Distance*, in Forge's settings screen (the mod list's *Config* button, `client/ConfigScreen`),
   in the 14 languages of the mod (`assets/livinghorizon/lang/*.lang`, checked by
   `LegacyLangTest`).
+
+- **Distant and offline players** (`track/PositionPublisher`, `client/SharedPositions`,
+  `client/FarPlayers`): a server with the mod (dedicated, or the one inside a client's game)
+  shares where every player is a few times a second, their skin every few seconds, and where
+  those who logged off were last, kept in the world's `livinghorizon-positions.dat`; all in
+  `track/PositionsMessage`'s format, on the channel `lh:positions` (1.7.10 limits a channel's
+  name to 20 characters: 1.7.10 servers and clients agree with each other only). A client draws
+  the players the game does not, online ones walking to where the server says, those who logged
+  off standing where they were. *Show Players*, *Offline Players*, *Player Render Distance*.
 
 ## Layout
 
