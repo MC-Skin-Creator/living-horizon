@@ -81,6 +81,37 @@ public final class Scenario {
         if ("mobs".equals(name)) mobs(mc);
         if ("players".equals(name)) players(mc);
         if ("impostors".equals(name)) impostors(mc);
+        if ("birds".equals(name)) birds(mc);
+    }
+
+    /** Birds: a flock sent from in front of the player, seen coming, then the switch turned off. */
+    private void birds(Minecraft mc) {
+        switch (ticks) {
+            case 20:
+                mc.gameSettings.fovSetting = 50;
+                onServer.add(placing(0, 12, 0, -90, -45));
+                break;
+            case 60:
+                client.birds().spawn(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, 0, Birds.reach());
+                break;
+            case 100:
+                shot(mc, "coming");
+                break;
+            case 220:
+                shot(mc, "nearer");
+                Settings.skyBirds = false;
+                break;
+            case 240:
+                shot(mc, "off");
+                Settings.skyBirds = true;
+                mc.gameSettings.fovSetting = 70;
+                break;
+            case 250:
+                LivingHorizon.LOG.info("LHTEST done");
+                mc.shutdown();
+                break;
+            default:
+        }
     }
 
     /** Simplified images: the same remembered mobs as models, then as pictures, seen through a narrow view; the atlas saved. */
@@ -305,9 +336,9 @@ public final class Scenario {
     }
 
     private void shot(Minecraft mc, String what) {
-        LivingHorizon.LOG.info("LHTEST {} copies={} players={} drawn={} pictures={} player={},{},{}", what,
+        LivingHorizon.LOG.info("LHTEST {} copies={} players={} drawn={} pictures={} flocks={} player={},{},{}", what,
                 client.memory().copies().size(), client.players().names(), client.renderer().drawn(),
-                client.renderer().pictures(), (int) mc.thePlayer.posX, (int) mc.thePlayer.posY, (int) mc.thePlayer.posZ);
+                client.renderer().pictures(), client.birds().flocks() + client.birds().where(), (int) mc.thePlayer.posX, (int) mc.thePlayer.posY, (int) mc.thePlayer.posZ);
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, "lh-" + name + "-" + what + ".png", mc.displayWidth,
                 mc.displayHeight, mc.getFramebuffer());
     }
