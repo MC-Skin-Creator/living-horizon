@@ -30,9 +30,10 @@ import java.util.function.Consumer;
  * model against a shot of the empty field: how much of their outlines overlap, how far their colours
  * are where both are drawn, and how many pixels the picture covers for each of the model's.
  *
- * <p>From the front, every mob's octahedral picture must cover about as much as its model: cut out
- * at half its alpha, the octahedral shader once left a horse or a chicken seen front on far away a
- * sliver, and every mob a tenth smaller up close.
+ * <p>From the front, every mob's octahedral picture must cover about as much as its model, and be
+ * about as sharp: cut out at half its alpha, the octahedral shader once left a horse or a chicken seen
+ * front on far away a sliver, and every mob a tenth smaller up close; in frames of 32 pixels, averaged
+ * down and read through the filter, a villager's eyes and a pig's snout were a blur.
  */
 public final class OctaFrontScenario implements Scenario {
     /** The mobs, with what keeps each one the same from shot to shot. */
@@ -59,8 +60,20 @@ public final class OctaFrontScenario implements Scenario {
     /** A pixel differing from the empty field by more than this, over the three colours, is a figure's. */
     private static final int FIGURE = 40;
 
-    /** Pixels an octahedral picture seen from the front covers for each of its model's, at least and at most; the most colour difference. */
-    private static final double MIN_AREA = 0.9, MAX_AREA = 1.3, MAX_COLOUR = 40;
+    /**
+     * Pixels an octahedral picture seen from the front covers for each of its model's, at least and at most
+     * (far away a model loses thin parts to its texels from one shot to the next: a classic picture covers
+     * a third more), and the most colour difference.
+     */
+    private static final double MIN_AREA = 0.9, MAX_AREA = 1.5, MAX_COLOUR = 40;
+
+    /**
+     * How sharp the octahedral pictures seen from the front must be, all mobs together, against their
+     * models: the colour steps between neighbouring pixels inside the figures, at least this share of
+     * the models'. Averaged down and read through the filter, they had 0.7 of it close up and 0.5 far
+     * away, a villager's eyes and a pig's snout a blur.
+     */
+    private static final double MIN_SHARPNESS = 0.8;
 
     private record Mode(String name, Consumer<FarConfig> set) {
     }
@@ -124,6 +137,7 @@ public final class OctaFrontScenario implements Scenario {
                             shots[m] = read(Scene.screenshot(context, this, view + "-" + mode.name));
                         }
                         compare(pass, view, empty, shots, a == 0 && !above ? failures : null);
+                        if (a == 0 && !above) sharpness(pass, view, empty, shots, failures);
                     }
                 }
             }
@@ -194,6 +208,41 @@ public final class OctaFrontScenario implements Scenario {
                             view, MOBS[i][0], area, MIN_AREA, MAX_AREA, difference, MAX_COLOUR));
                 }
             }
+        }
+    }
+
+    /**
+     * How sharp the classic and octahedral pictures are against the models, all mobs together: the
+     * mean colour step between a pixel inside a figure and its neighbours right and below. An
+     * octahedral picture less sharp than {@link #MIN_SHARPNESS} of its model is added to {@code failures}.
+     */
+    private static void sharpness(Pass pass, String view, BufferedImage empty, BufferedImage[] shots, List<String> failures) {
+        int width = empty.getWidth();
+        double perBlock = pass.perBlock(empty.getHeight());
+        double[] steps = new double[shots.length];
+        for (int i = 0; i < MOBS.length; i++) {
+            int middle = (int) Math.round(width / 2.0 + offset(pass, i) * perBlock);
+            int half = (int) (pass.spacing * perBlock / 2) - 2;
+            int left = Math.max(0, middle - half), right = Math.min(width, middle + half), band = right - left;
+            for (int m = 0; m < shots.length; m++) {
+                boolean[] mask = mask(empty, shots[m], left, right);
+                long sum = 0;
+                int count = 0;
+                for (int p = 0; p + band + 1 < mask.length; p++) {
+                    if (p % band == band - 1 || !mask[p] || !mask[p + 1] || !mask[p + band]) continue;
+                    int x = left + p % band, y = p / band;
+                    int here = shots[m].getRGB(x, y);
+                    sum += distance(here, shots[m].getRGB(x + 1, y)) + distance(here, shots[m].getRGB(x, y + 1));
+                    count++;
+                }
+                steps[m] += count == 0 ? 0 : sum / (double) count / MOBS.length;
+            }
+        }
+        double classic = steps[0] == 0 ? 0 : steps[1] / steps[0], octahedral = steps[0] == 0 ? 0 : steps[2] / steps[0];
+        Scene.log(String.format(Locale.ROOT, "octafront %s sharpness against the models: classic %.2f, octahedral %.2f",
+                view, classic, octahedral));
+        if (octahedral < MIN_SHARPNESS) {
+            failures.add(String.format(Locale.ROOT, "%s sharpness %.2f of the models' (at least %.2f)", view, octahedral, MIN_SHARPNESS));
         }
     }
 
