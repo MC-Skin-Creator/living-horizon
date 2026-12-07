@@ -169,6 +169,10 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   Fabric jar for the node's game version, in a folder of its own, loaded by that run only. Its
   own dependencies are not fetched; the Fabric API is there already. The `vehicles` scenario
   checks Immersive Aircraft's aircraft with `--with immersive-aircraft`, the minecart without.
+- Another mod's mobs in general: the `modmobs` scenario summons three of each of its living kinds
+  past the entity distance and checks they are drawn far away, pictured, kept apart by texture,
+  remembered and walking (`run.sh modmobs --with friends-and-foes,resourceful-lib`; `LH_MODMOBS=a,b`
+  keeps those namespaces only). The mod's own dependencies go in `--with` too.
 
 ## Never
 
