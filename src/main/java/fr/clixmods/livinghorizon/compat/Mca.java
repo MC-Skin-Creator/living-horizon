@@ -27,16 +27,14 @@ import java.util.WeakHashMap;
  * server only answers while that player is online: a player who logged off before this game
  * saw them was drawn in their plain skin. The puppet of a player who logged off gets a villager
  * made from the look the server shared, or the one this client kept as they left
- * ({@link #seenLook}). Reached by reflection, so that the mod loads without MCA; any failure turns
- * this off.
+ * ({@link #seenLook}).
  */
-final class Mca implements LookCompat, OfflineLookCompat {
+final class Mca extends ReflectiveCompat implements LookCompat, OfflineLookCompat {
     /** The villager MCA makes for a player's look, with the same saved data. */
     private static final String VILLAGER = "mca:male_villager";
 
     private @Nullable Map<Object, Object> players;
     private @Nullable Method playerModel;
-    private boolean looked;
     /** The villagers handed to MCA here, by player id, and the look each was made from. */
     private final Map<UUID, Handed> handed = new HashMap<>();
     /** A hash of each villager's look, for the impostors' keys; dropped with the villager. */
@@ -45,10 +43,38 @@ final class Mca implements LookCompat, OfflineLookCompat {
     private record Handed(Object villager, String look, Level level) {
     }
 
-    /** Only players are drawn by MCA as villagers. */
+    Mca() {
+        super("Minecraft Comes Alive", "the players who logged off keep their own skin");
+    }
+
+    /** Its client's map of the players it draws as villagers; only players are covered. */
     @Override
-    public boolean covers(Class<?> type) {
-        return Player.class.isAssignableFrom(type);
+    protected boolean link() {
+        for (String root : McaLook.PACKAGES) {
+            try {
+                Class<?> client = Class.forName(root + "MCAClient");
+                if (client.getField("playerData").get(null) instanceof Map<?, ?> map) {
+                    @SuppressWarnings("unchecked") Map<Object, Object> known = (Map<Object, Object>) map;
+                    players = known;
+                }
+                try {
+                    playerModel = Class.forName(root + "entity.VillagerLike").getMethod("getPlayerModel");
+                } catch (ReflectiveOperationException none) {
+                    // An MCA without player models: always a villager.
+                }
+                if (players != null) {
+                    cover(Player.class);
+                    return true;
+                }
+            } catch (ClassNotFoundException missing) {
+                // The other package.
+            } catch (ReflectiveOperationException | LinkageError error) {
+                players = null;
+                break;
+            }
+        }
+        warn(null);
+        return false;
     }
 
     /**
@@ -136,33 +162,6 @@ final class Mca implements LookCompat, OfflineLookCompat {
     }
 
     private @Nullable Map<Object, Object> players() {
-        if (!looked) find();
-        return players;
-    }
-
-    private void find() {
-        looked = true;
-        for (String root : McaLook.PACKAGES) {
-            try {
-                Class<?> client = Class.forName(root + "MCAClient");
-                if (client.getField("playerData").get(null) instanceof Map<?, ?> map) {
-                    @SuppressWarnings("unchecked") Map<Object, Object> known = (Map<Object, Object>) map;
-                    players = known;
-                }
-                try {
-                    playerModel = Class.forName(root + "entity.VillagerLike").getMethod("getPlayerModel");
-                } catch (ReflectiveOperationException none) {
-                    // An MCA without player models: always a villager.
-                }
-                if (players != null) return;
-            } catch (ClassNotFoundException missing) {
-                // The other package.
-            } catch (ReflectiveOperationException | LinkageError error) {
-                players = null;
-                break;
-            }
-        }
-        LivingHorizonClient.LOGGER.warn("Minecraft Comes Alive found, but not the version this mod knows: the players "
-                + "who logged off keep their own skin");
+        return ready() ? players : null;
     }
 }

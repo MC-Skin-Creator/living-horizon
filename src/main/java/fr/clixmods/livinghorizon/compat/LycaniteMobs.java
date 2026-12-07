@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
+import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -15,10 +15,9 @@ import java.util.List;
  * picture was baked empty, the queued parts landing in the world later, at the place the bake
  * had put them; and a far model was drawn once the far terrain's depth was taken back, so it
  * showed through it. The mod draws the queue itself right after its own figures, where the
- * picture or the depth they need is still in place. Reached by reflection; any failure turns
- * this off.
+ * picture or the depth they need is still in place.
  */
-final class LycaniteMobs implements DrawCompat {
+final class LycaniteMobs extends ReflectiveCompat implements DrawCompat {
     private static final String[] BATCHERS = {
             "com.lycanitesmobs.client.renderer.util.VBOBatcher",
             "com.lycanitesmobs.client.renderer.util.IrisStaticVboBatcher",
@@ -26,7 +25,29 @@ final class LycaniteMobs implements DrawCompat {
 
     /** Each batcher's {@code endDeferredBatches}, bound to its instance. */
     private List<MethodHandle> flushes = List.of();
-    private boolean looked;
+
+    LycaniteMobs() {
+        super("Lycanites Mobs", "");
+    }
+
+    /** Every batcher found; older versions have no Iris batcher, and one without any queue has nothing to draw. */
+    @Override
+    protected boolean link() {
+        List<MethodHandle> found = new ArrayList<>();
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        for (String name : BATCHERS) {
+            try {
+                Class<?> batcher = Class.forName(name);
+                Object instance = lookup.findStatic(batcher, "getInstance", MethodType.methodType(batcher)).invoke();
+                found.add(lookup.findVirtual(batcher, "endDeferredBatches", MethodType.methodType(void.class))
+                        .bindTo(instance));
+            } catch (Throwable error) {
+                LoggerFactory.getLogger("Living Horizon").debug("Lycanites Mobs: no {}", name, error);
+            }
+        }
+        flushes = List.copyOf(found);
+        return !flushes.isEmpty();
+    }
 
     /** Draws its queue alone: no hook that takes an entity. */
     @Override
@@ -37,31 +58,11 @@ final class LycaniteMobs implements DrawCompat {
     /** Draws what Lycanites Mobs queued for later, now, with the target and matrices in use. */
     @Override
     public void drawDeferred() {
-        if (!looked) find();
-        if (flushes.isEmpty()) return;
+        if (!ready()) return;
         try {
             for (MethodHandle flush : flushes) flush.invoke();
         } catch (Throwable error) {
-            LivingHorizonClient.LOGGER.warn("Lycanites Mobs found, but not the version this mod knows", error);
-            flushes = List.of();
+            fail(error);
         }
-    }
-
-    private void find() {
-        looked = true;
-        List<MethodHandle> found = new ArrayList<>();
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        for (String name : BATCHERS) {
-            try {
-                Class<?> batcher = Class.forName(name);
-                Object instance = lookup.findStatic(batcher, "getInstance", MethodType.methodType(batcher)).invoke();
-                found.add(lookup.findVirtual(batcher, "endDeferredBatches", MethodType.methodType(void.class))
-                        .bindTo(instance));
-            } catch (Throwable error) {
-                // Older versions have no Iris batcher; one without any queue has nothing to draw.
-                LivingHorizonClient.LOGGER.debug("Lycanites Mobs: no {}", name, error);
-            }
-        }
-        flushes = List.copyOf(found);
     }
 }

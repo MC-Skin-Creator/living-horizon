@@ -1,6 +1,5 @@
 package fr.clixmods.livinghorizon.compat;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -18,14 +17,10 @@ import java.util.Collection;
  * <li>0.15 (26.1, 26.3) chooses on the server only, and the client plays what it is sent: the copy
  * is told whether it moves, and its main controller plays walk or idle, its blink one blink.</li>
  * </ul>
- * Reached by reflection, so that the mod loads without it; any failure turns this off.
  */
-final class UselessReptile implements CopyCompat {
-    private @Nullable Class<?> dragon;
+final class UselessReptile extends ReflectiveCompat implements CopyCompat {
     private @Nullable Method controller, setMoving, play, playing;
     private @Nullable Object main, blink;
-    private volatile boolean looked;
-    private boolean broken;
     /** Each kind of dragon's own {@code tickAnimations}, looked up once. */
     private static final ClassValue<Method> TICK = new ClassValue<>() {
         @Override
@@ -38,19 +33,43 @@ final class UselessReptile implements CopyCompat {
         }
     };
 
-    @Override
-    public boolean covers(Class<?> type) {
-        if (!looked) find();
-        Class<?> found = dragon;
-        return found != null && found.isAssignableFrom(type);
+    UselessReptile() {
+        super("Useless Reptile", "");
     }
 
-    /** One tick of a copy's animation; {@code moving} as it walks. Does nothing to any other mob. */
+    @Override
+    protected boolean link() throws ReflectiveOperationException {
+        Class<?> type, brController;
+        try {
+            // Biscuit Roll's dragons only; before 1.21.11 they are GeckoLib's, which needs nothing.
+            Class<?> animated = Class.forName("nordmods.biscuit_roll.common.animation.BRAnimatedObject");
+            type = Class.forName("nordmods.uselessreptile.common.entity.base.URDragonEntity");
+            if (!animated.isAssignableFrom(type)) return false;
+            brController = Class.forName("nordmods.biscuit_roll.common.animation.controller.BRAnimationController");
+        } catch (ClassNotFoundException notBiscuitRoll) {
+            // An older Useless Reptile, drawn with GeckoLib.
+            return false;
+        }
+        try {
+            Class<?> controllers = Class.forName("nordmods.uselessreptile.common.entity.base.URDragonEntity$AnimationController");
+            controller = type.getMethod("getAnimationController", controllers);
+            setMoving = type.getMethod("setMoving", boolean.class);
+            play = brController.getMethod("playAnimation", String.class);
+            playing = brController.getMethod("getPlayingAnimations");
+            main = enumConstant(controllers, "MAIN");
+            blink = enumConstant(controllers, "BLINK");
+        } catch (ClassNotFoundException | NoSuchMethodException clientChooses) {
+            // 0.12 and 0.14: no controller by name; the copy's own tickAnimations chooses.
+            controller = null;
+        }
+        cover(type);
+        return true;
+    }
+
+    /** One tick of a dragon's copy's animation; {@code moving} as it walks. */
     @Override
     public void animate(Entity copy, boolean moving) {
-        if (!looked) find();
-        Class<?> type = dragon;
-        if (broken || type == null || !type.isInstance(copy)) return;
+        if (!working()) return;
         try {
             if (controller == null) {
                 // It chooses on the client: from the motion the copy has.
@@ -62,38 +81,7 @@ final class UselessReptile implements CopyCompat {
             Object blinking = controller.invoke(copy, blink);
             if (((Collection<?>) playing.invoke(blinking)).isEmpty()) play.invoke(blinking, "blink");
         } catch (ReflectiveOperationException | RuntimeException error) {
-            LivingHorizonClient.LOGGER.warn("Useless Reptile found, but not the version this mod knows", error);
-            broken = true;
-        }
-    }
-
-    private synchronized void find() {
-        if (looked) return;
-        try {
-            // Biscuit Roll's dragons only; before 1.21.11 they are GeckoLib's, which needs nothing.
-            Class<?> animated = Class.forName("nordmods.biscuit_roll.common.animation.BRAnimatedObject");
-            Class<?> type = Class.forName("nordmods.uselessreptile.common.entity.base.URDragonEntity");
-            if (!animated.isAssignableFrom(type)) return;
-            Class<?> brController = Class.forName("nordmods.biscuit_roll.common.animation.controller.BRAnimationController");
-            try {
-                Class<?> controllers = Class.forName("nordmods.uselessreptile.common.entity.base.URDragonEntity$AnimationController");
-                controller = type.getMethod("getAnimationController", controllers);
-                setMoving = type.getMethod("setMoving", boolean.class);
-                play = brController.getMethod("playAnimation", String.class);
-                playing = brController.getMethod("getPlayingAnimations");
-                main = enumConstant(controllers, "MAIN");
-                blink = enumConstant(controllers, "BLINK");
-            } catch (ClassNotFoundException | NoSuchMethodException clientChooses) {
-                // 0.12 and 0.14: no controller by name; the copy's own tickAnimations chooses.
-                controller = null;
-            }
-            dragon = type;
-        } catch (ClassNotFoundException notBiscuitRoll) {
-            // An older Useless Reptile, drawn with GeckoLib.
-        } catch (RuntimeException | LinkageError error) {
-            LivingHorizonClient.LOGGER.warn("Useless Reptile found, but not the version this mod knows", error);
-        } finally {
-            looked = true;
+            fail(error);
         }
     }
 
