@@ -187,7 +187,7 @@ Open the settings from the Options screen, Mod Menu, Sodium's *Video Settings* o
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3, and 1.7.10 on Forge (a first version).
 - Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.

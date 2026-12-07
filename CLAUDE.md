@@ -69,7 +69,7 @@ client class.
 |---|---|
 | Mod id / package | `livinghorizon` / `fr.clixmods.livinghorizon` |
 | Loaders | Fabric, Quilt (on the Fabric API), NeoForge (from 1.20.6), Forge: one node per game version and loader |
-| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x` and `26.3.x`, through Stonecutter; a node covers the releases its table names |
+| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x` and `26.3.x`, through Stonecutter; a node covers the releases its table names. `1.7.10` (Forge) is a port of its own in `legacy/1.7.10/` (#453), released with the rest |
 | Mappings | Official Mojang mappings on every target |
 | Java | 17 up to 1.20.4, 21 from 1.20.5, 25 on 26.x |
 | Command | `/livinghorizon` |
@@ -97,6 +97,41 @@ an older node is checked by starting its client.
 Mod and dependency versions live in `stonecutter.properties.toml`, never hardcoded
 in the build scripts. `docs/technical.md` describes how each part works. The README and the
 store description (`store/listing.md`) are written with the `readme-writing` skill.
+
+## The Minecraft 1.7.10 port
+
+`legacy/1.7.10/` is the port to Minecraft 1.7.10 and Forge 10.13.4.1614 (issue #453), a Gradle
+project of its own that the Stonecutter build never includes: 1.7.10 has no Mojang mappings,
+no Loom and no built-in Mixin, and draws with fixed-function OpenGL. It is built with
+RetroFuturaGradle (MCP names in the sources, SRG in the jar), Gradle on Java 25 and the game on
+Java 8: `cd legacy/1.7.10 && ./gradlew build` (`-I ../../.github/scripts/central-mirror.gradle`
+when Maven Central answers 429). Its README says how it is laid out and run.
+
+- Java 8 only there: no records, no `var`, no API newer than Java 8; MCP names (`EntityLiving`,
+  `func_` names never written by hand).
+- The mod version is `mod.version` of `stonecutter.properties.toml` and the contributors those of
+  `CREDITS.md`, both read by its build script; never written into it.
+- Released with the other targets: `release-targets.py` lists it last as the `1.7.10-forge`
+  target, marked `legacy`, which `targets.yml` builds in its own folder (`buildAndCollect`, its
+  jar named `livinghorizon-<version>+mc1.7.10-forge.jar` like the others) and `cache.yml` leaves
+  out. On a pull request CI builds it in a job of its own (`legacy-1_7_10` in `build.yml`) when
+  `legacy/` or a shared file changes, into `main`, or with `build` or `testing`.
+- Shared logic: the files of the main tree named in `legacy/1.7.10/shared-sources.txt` (and their
+  tests) are compiled into the port as they are, so they stay Java 8 and free of the game's
+  classes (no `Math.clamp`, `List.of`, `HexFormat`, records). Where the main class cannot be
+  (`track/PositionsMessage`, records), the port has a Java 8 copy under the same name, and the
+  main tree's test of it runs on both: a change to the messages' layout is made in both copies.
+- Checked in the real game with `.claude/skills/game-test/legacy-1.7.10.sh [scenario]` (Forge's
+  production client on Xvfb, or its dedicated server; scenarios in `client/Scenario`), never with
+  the Fabric client game tests.
+- Settings live in Forge's configuration (`Settings`) and screen (`client/ConfigScreen`), named
+  by the main tree's `livinghorizon.options.<field>` keys; its lang files are `.lang`
+  (`en_US.lang`...), all 14 languages, checked by `LegacyLangTest`.
+- What a dedicated server loads (`LivingHorizon`, `CommonProxy`, `Network`, `Settings`,
+  `track/PositionPublisher`) never touches a client class: the client's side goes through
+  `@SidedProxy` (`client/ClientProxy`).
+- The positions channel is `lh:positions` there (1.7.10 caps a channel name at 20 characters), in
+  the same `PositionsMessage` format: 1.7.10 servers and clients agree with each other only.
 
 ## Settings live in two screens
 
@@ -1011,7 +1046,8 @@ come back, add it here in the same pull request: this file is what the next sess
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else
   raises `READABLE_FROM` too, and older clients stop reading. `PositionsMessageTest` holds the
-  exact bytes: a layout change that fails it needs one of the two.
+  exact bytes: a layout change that fails it needs one of the two, and goes into the 1.7.10
+  port's copy (`legacy/1.7.10/.../track/PositionsMessage.java`), which the same test checks.
 - **Skip Hidden Mobs costing a lot with many mobs** (the debug panel's occlusion line says "one
   query each"): the one-draw path of `OcclusionQueries` (OpenGL 4.3, a word per box in a shader
   storage buffer, read back once a timestamp query is available) failed and the per-box queries took over, five GL

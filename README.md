@@ -133,7 +133,7 @@ and later) or `/livinghorizon config`.
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3, and 1.7.10 on Forge (a first version: see below).
 - Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
@@ -155,6 +155,12 @@ page, one file per game version and loader:
 | 1.21.11 | ✓ | ✓ | ✓ |
 | 26.1 to 26.1.2 | ✓ | ✓ | 26.1.2 |
 | 26.2, 26.3 | ✓ | ✓ | ✓ |
+| 1.7.10 | | | ✓ |
+
+On 1.7.10 the mod is a first version: distant mobs stand still where they were last seen,
+players and offline players are shown, distant figures can be simplified images, and flocks
+of birds cross the sky. Its settings are in the mod list's *Config* button. A 1.7.10 server
+shares players with 1.7.10 players only.
 
 ## Compatibility
 
