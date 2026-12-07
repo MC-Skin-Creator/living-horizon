@@ -69,7 +69,7 @@ client class.
 |---|---|
 | Mod id / package | `livinghorizon` / `fr.clixmods.livinghorizon` |
 | Loaders | Fabric, Quilt (on the Fabric API), NeoForge (from 1.20.6), Forge: one node per game version and loader |
-| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x` and `26.3.x`, through Stonecutter; a node covers the releases its table names |
+| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x` and `26.3.x`, through Stonecutter; a node covers the releases its table names. `1.7.10` (Forge) is a port of its own in `legacy/1.7.10/`, in progress (#453) |
 | Mappings | Official Mojang mappings on every target |
 | Java | 17 up to 1.20.4, 21 from 1.20.5, 25 on 26.x |
 | Command | `/livinghorizon` |
@@ -97,6 +97,27 @@ an older node is checked by starting its client.
 Mod and dependency versions live in `stonecutter.properties.toml`, never hardcoded
 in the build scripts. `docs/technical.md` describes how each part works. The README and the
 store description (`store/listing.md`) are written with the `readme-writing` skill.
+
+## The Minecraft 1.7.10 port
+
+`legacy/1.7.10/` is the port to Minecraft 1.7.10 and Forge 10.13.4.1614 (issue #453), a Gradle
+project of its own that the Stonecutter build never includes: 1.7.10 has no Mojang mappings,
+no Loom and no built-in Mixin, and draws with fixed-function OpenGL. It is built with
+RetroFuturaGradle (MCP names in the sources, SRG in the jar), Gradle on Java 25 and the game on
+Java 8: `cd legacy/1.7.10 && ./gradlew build` (`-I ../../.github/scripts/central-mirror.gradle`
+when Maven Central answers 429). Its README says how it is laid out and run.
+
+- Java 8 only there: no records, no `var`, no API newer than Java 8; MCP names (`EntityLiving`,
+  `func_` names never written by hand).
+- The mod version is `mod.version` of `stonecutter.properties.toml` and the contributors those of
+  `CREDITS.md`, both read by its build script; never written into it.
+- Not a release target until the port is ready (its last milestone): nothing in
+  `release-targets.py`, the build matrix, the release or the platforms picks it up. CI builds it
+  in a job of its own (`legacy-1_7_10` in `build.yml`) when `legacy/` changes or with `build`.
+- Checked in the real game with `.claude/skills/game-test/legacy-1.7.10.sh` (Forge's production
+  client on Xvfb, or its dedicated server), never with the Fabric client game tests.
+- What a dedicated server loads (`LivingHorizon`, `CommonProxy`) never touches a client class:
+  the client's side goes through `@SidedProxy` (`client/ClientProxy`).
 
 ## Settings live in two screens
 

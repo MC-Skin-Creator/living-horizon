@@ -174,3 +174,22 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
 
 - Commit screenshots, logs or anything under `build/`.
 - Point the game test's run directory at `run/`: it is deleted before every run.
+
+## Minecraft 1.7.10 (the Forge port)
+
+The port in `legacy/1.7.10/` has no Fabric client game tests: it is started in Forge's own
+production game, the reobfuscated jar in its `mods/` folder, by RetroFuturaGradle's
+`runObfClient` and `runObfServer`:
+
+```
+.claude/skills/game-test/legacy-1.7.10.sh           # client on Xvfb: build/game-test/title.png
+.claude/skills/game-test/legacy-1.7.10.sh server    # dedicated server
+```
+
+It needs Java 8 and 25 (`apt-get install openjdk-8-jdk-headless openjdk-25-jdk-headless`), and
+`xrandr` (`apt-get install x11-xserver-utils`), which LWJGL 2 runs to list the screen's modes
+(`ArrayIndexOutOfBoundsException` in `LinuxDisplay.getAvailableDisplayModes` without it). The
+log is `legacy/1.7.10/build/game-test/<side>.log`; success is the line
+`Living Horizon <version> loaded on Minecraft 1.7.10`. Clicks go through `xdotool` on display
+`:77` while it runs. The server waits for `legacy/1.7.10/run/obfuscated/eula.txt`, which the user
+writes: accepting Mojang's EULA is theirs to do.
