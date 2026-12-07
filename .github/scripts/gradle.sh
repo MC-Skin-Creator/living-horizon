@@ -35,6 +35,9 @@ gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
 # "429 Too Many Requests" Central gives them (central-mirror.gradle).
 mirror="$(cd "$(dirname "$0")" && pwd)/central-mirror.gradle"
 tick_rate=$(getconf CLK_TCK)
+# The JDKs Gradle may use as toolchains, by the variables setup-java sets: the 1.7.10 build
+# (legacy/1.7.10) adds Java 8's.
+java_homes=${GRADLE_JAVA_HOMES:-JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64}
 
 # CPU time used so far by every Java process (Gradle, its daemon, the tools it runs), in
 # clock ticks: ps only counts whole seconds, which idle JVMs cross now and then.
@@ -58,7 +61,7 @@ run_attempt() {
     : > "$log"
     timeout --kill-after=1m "$limit" ./gradlew "$@" --stacktrace --configure-on-demand \
         --init-script "$mirror" \
-        -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64 \
+        -Porg.gradle.java.installations.fromEnv="$java_homes" \
         > "$log" 2>&1 &
     local pid=$!
     tail -n +1 -f --pid="$pid" "$log" &
