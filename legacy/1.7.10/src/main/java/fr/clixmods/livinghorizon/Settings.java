@@ -13,6 +13,7 @@ import java.io.File;
 public final class Settings {
     public static final String MOBS = "mobs";
     public static final String PLAYERS = "players";
+    public static final String SIMPLIFICATION = "simplification";
     /** The most distant mobs a player may ask for: past it the game slows down, never a limit removed. */
     public static final int MAX_MOBS = 4096;
 
@@ -23,6 +24,11 @@ public final class Settings {
     public static boolean enabled = true;
     public static boolean offlinePlayers = true;
     public static int playerMaxDistance = 2048;
+
+    public static boolean impostors = true;
+    public static boolean impostorPlayers = true;
+    public static int impostorDistance = 40;
+    public static int impostorPixels = 10;
 
     private static Configuration config;
 
@@ -48,6 +54,12 @@ public final class Settings {
         offlinePlayers = property(config.get(PLAYERS, "offlinePlayers", true)).getBoolean();
         playerMaxDistance = clamp(slider(config.get(PLAYERS, "playerMaxDistance", 2048, null, 64, 4096)).getInt(),
                 64, 4096);
+        impostors = property(config.get(SIMPLIFICATION, "impostors", true)).getBoolean();
+        impostorPlayers = property(config.get(SIMPLIFICATION, "impostorPlayers", true)).getBoolean();
+        impostorDistance = clamp(slider(config.get(SIMPLIFICATION, "impostorDistance", 40, null, 0, 512)).getInt(),
+                0, 512);
+        impostorPixels = clamp(slider(config.get(SIMPLIFICATION, "impostorPixels", 10, null, 0, 64)).getInt(), 0, 64);
+        config.setCategoryLanguageKey(SIMPLIFICATION, "livinghorizon.options.simplification");
         config.setCategoryLanguageKey(MOBS, "livinghorizon.options.mobs.creatures");
         config.setCategoryLanguageKey(PLAYERS, "livinghorizon.options.players");
         if (config.hasChanged()) config.save();
@@ -65,11 +77,12 @@ public final class Settings {
 
     @SuppressWarnings("unchecked")
     private static Class<? extends cpw.mods.fml.client.config.GuiConfigEntries.IConfigEntry> sliderClass() {
-        if (!cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient()) return null;
         try {
+            if (!cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient()) return null;
             return (Class<? extends cpw.mods.fml.client.config.GuiConfigEntries.IConfigEntry>)
                     Class.forName("cpw.mods.fml.client.config.GuiConfigEntries$NumberSliderEntry");
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException | RuntimeException | LinkageError e) {
+            // No client's classes, or no game at all (a unit test): a text field instead.
             return null;
         }
     }

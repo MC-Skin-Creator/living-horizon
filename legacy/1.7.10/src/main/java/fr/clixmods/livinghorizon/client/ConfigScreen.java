@@ -20,11 +20,11 @@ public final class ConfigScreen extends GuiConfig {
         super(parent, elements(), LivingHorizon.MOD_ID, false, false, I18n.format("livinghorizon.options.title"));
     }
 
-    /** Every setting in one list: the players' first, then the mobs', as on the newer versions' screen. */
+    /** Every setting in one list: the players' first, then the mobs', then the simplification's, as on the newer versions' screen. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static List<IConfigElement> elements() {
         List<IConfigElement> all = new ArrayList<IConfigElement>();
-        for (String category : new String[]{Settings.PLAYERS, Settings.MOBS}) {
+        for (String category : new String[]{Settings.PLAYERS, Settings.MOBS, Settings.SIMPLIFICATION}) {
             all.addAll((List<IConfigElement>) (List) new ConfigElement(Settings.config().getCategory(category))
                     .getChildElements());
         }
