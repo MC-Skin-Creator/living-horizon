@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.track;
 
 import com.mojang.authlib.GameProfile;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.EpicFight;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.LodWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -465,14 +465,14 @@ public final class RestingPuppet extends RemotePlayer {
 
     void tick(ClientLevel level, FarConfig config, Around around, int[] work, @Nullable Entity you) {
         // Never in the level, so never ticked by it: Epic Fight's hooks around its own tick.
-        EpicFight.beforeTick(this);
+        CreatureCompats.beforePuppetTick(this);
         try {
             tickOwn(level, config, around, work, you);
         } finally {
             // It never moves through the game, which says whether it stands; animations ask
             // (Epic Fight, Entity Model Features packs). On its feet unless thrown or carried.
             Puppets.stand(this, !riding && activity != Activity.FLY);
-            EpicFight.afterTick(this);
+            CreatureCompats.afterPuppetTick(this);
         }
     }
 

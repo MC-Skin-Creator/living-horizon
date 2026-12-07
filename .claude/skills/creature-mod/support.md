@@ -1,0 +1,32 @@
+# How well each creature mod is supported
+
+One row per mod with an adapter in `compat/` (`CreatureCompats.KNOWN`). A pull request that
+changes the support of one updates its row in the same pull request; one that adds a mod adds it.
+
+Marks: ✅ checked in game by its scenario · 🟡 written and compiled, not checked in game here (a
+loader or version the client game tests do not run, or a mod set that does not start) · ❌ not done.
+
+| Mod | Adapter, roles | Where it matters | What it does | Scenario | Checked | README |
+|---|---|---|---|---|---|---|
+| Ambient Birds | `AmbientBirds`: copy | Fabric 1.21.2 to 1.21.10 | Its birds wheel far away, wings out and seen (`flight`, `prepareCopy`); stranded ones handed to their copy (generic) | `stranded` with it in `-Plh.mods` | 🟡 | yes |
+| The Graveyard | `Graveyard`: copy | every version | Its corvids wheel far away, flapping (`flight`, `prepareCopy`) | `graveyardbirds --with the-graveyard-fabric,villagerstradingplus,geckolib` | 🟡 on 1.21.11 Fabric refuses that mod set | yes |
+| Useless Reptile | `UselessReptile`: copy | from 1.21.11 (Biscuit Roll); older ones are GeckoLib's | Its dragons' copies play walk, idle and blink (`animate`) | `uselessreptile --with useless-reptile,yacl` | ✅ | yes |
+| GeckoLib | `GeckoLib`: draw | GeckoLib 5, 1.21.5 to 1.21.8; the rest is generic (`ReusedStates`, `MobMotion.apply`) | The light its state needs, given around each figure (`drawing`) | `geckolib --with geckolib,untitled-duck-mod` | ✅ | yes |
+| Ice and Fire | `IceAndFire`: look | Forge 1.20.1 | Its flyers pictured from several heights (`picturedFromHeights`); its size refreshed in copies (generic) | none: the client game tests do not run on Forge | 🟡 | no |
+| Lycanites Mobs | `LycaniteMobs`: draw | Forge 1.20.1 | Its queued models drawn into pictures and inside the far depth (`drawDeferred`) | none: Forge | 🟡 | no |
+| Entity Culling | `EntityCulling`: draw | every version | Told which entities the mod draws: no head shaking (`drawn`) | `headturn --with entityculling` | ✅ | no |
+| Valkyrien Skies | `ValkyrienSkies`: draw | where it ships | What its ships carry is left to the game (`leftToGame`) | none | 🟡 | no |
+| Entity Texture Features | `EtfLink`: texture, draw | every version; its draw hook before 1.21.9 | The texture each mob wears in its picture's key (`wornTexture`); told which figure is drawn (`drawing`) | `entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations` | ✅ | no |
+| Entity Model Features | `EmfLink`: look | every version | Which of a pack's models a mob wears in its picture's key (`modelVariant`, `reloaded`) | `entityfeatures`, as above | ✅ | no |
+| Minecraft Comes Alive | `Mca`: look, offline look | 1.20.1 to 1.20.4, 1.21.1, 26.1 to 26.3 (all it ships) | The look of players who logged off kept and handed back (`seenLook`, `dressOffline`, `leftServer`), in their picture's key (`lookHash`); `McaLook` reads it on the server | `mca --with minecraft-comes-alive-reborn` (26.2: none for 1.21.11) | ✅ | no |
+| Epic Fight | `EpicFight`: puppet tick | NeoForge 1.21.1 (checked against 21.17) | Players who logged off animated by it (`beforePuppetTick`, `afterPuppetTick`) | none | 🟡 | no |
+
+## Open pull requests that add one
+
+| Pull request | Mod | How it fits |
+|---|---|---|
+| #432 | Cobblemon | An adapter in the copy role, with two new hooks there: `saved(Entity, CompoundTag)` and `loaded(Entity, CompoundTag)`, called by `EntityNbt` through `CreatureCompats` |
+| #436 | Alex's Mobs and other flyers left in the air | An adapter in the copy role: `prepareCopy` for a type no other adapter flies, and a new `copyFlight(Entity)` read by `MobMemory.flight` |
+| #443 | FAUNA Engine (Book of Dragons) | An adapter in the draw role, with a new bracket around the far figures (`drawingFar()`, an undo like `drawing`), called by `LevelRendererMixin` |
+| #431 | Quark | No adapter: generic learning in `ImpostorKey`, behind `CreatureCompats.dressesTextures` |
+| #435 | chained mobs | No adapter: generic in `track/Segments` |

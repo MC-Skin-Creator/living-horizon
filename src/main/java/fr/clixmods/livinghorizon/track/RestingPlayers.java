@@ -12,7 +12,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.Mca;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.McaLook;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.nbt.CompoundTag;
@@ -372,7 +372,7 @@ public final class RestingPlayers {
         for (String name : queued) lookups.remove(key(name));
         queued.clear();
         spots.clear();
-        Mca.forget();
+        CreatureCompats.leftServer();
         fakes.clear();
         fromHost.clear();
         puppets.clear();
@@ -398,7 +398,7 @@ public final class RestingPlayers {
         UUID id = Profiles.id(profile);
         // How MCA draws them, for a server that shares nothing of them: it forgets it as this game leaves.
         Spot known = spots.get(key(Profiles.name(profile)));
-        String mca = id != null ? Mca.seen(id) : null;
+        String mca = id != null ? CreatureCompats.seenLook(id) : null;
         Spot spot = new Spot(Profiles.name(profile), id, null, null, dimension, x, y, z, yaw,
                 System.currentTimeMillis(), mount, gear, null, mca != null ? mca : known != null ? known.mca() : null)
                 .dressed(profile);
@@ -511,7 +511,7 @@ public final class RestingPlayers {
         if (puppet != null && old.restsLike(spot)) {
             // Only how they look changed: the same puppet goes on where it is, dressed again.
             puppet.dress(spot);
-            Mca.dress(puppet.level(), puppet.getUUID(), spot.mca());
+            CreatureCompats.dressOffline(puppet.level(), puppet.getUUID(), spot.mca());
             puppets.put(spot, puppet);
             if (lookedAt == old) lookedAt = spot;
         }
@@ -677,7 +677,7 @@ public final class RestingPlayers {
         RestingPuppet puppet = puppets.get(spot);
         if (puppet != null) return puppet;
         puppet = Puppets.numbered(new RestingPuppet(level, spot, spot.profile()));
-        Mca.dress(level, puppet.getUUID(), spot.mca());
+        CreatureCompats.dressOffline(level, puppet.getUUID(), spot.mca());
         // A spot no longer listed (moved, back online) gets one that is not kept: nothing would take it away.
         if (spots.get(key(spot.name())) == spot) puppets.put(spot, puppet);
         return puppet;

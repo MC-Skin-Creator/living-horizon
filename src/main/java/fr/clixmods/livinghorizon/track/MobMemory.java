@@ -9,6 +9,7 @@ import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Herd;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.LodWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
@@ -2238,7 +2239,7 @@ public final class MobMemory {
                 living.yHeadRotO = living.yHeadRot;
             }
             // Another mod's bird: wings out, drawn as that mod draws one flying.
-            ModdedMobs.prepare(mob.type, entity);
+            CreatureCompats.prepareCopy(mob.type, entity);
             MobMotion motion = mob.motion;
             if (motion != null && motion.placed()) {
                 entity.setPos(motion.x(), motion.y(), motion.z());

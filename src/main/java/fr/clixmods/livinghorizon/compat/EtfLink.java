@@ -1,6 +1,5 @@
 package fr.clixmods.livinghorizon.compat;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
 //? if <1.21.9
 /*import net.minecraft.client.renderer.entity.state.EntityRenderState;*/
 import net.minecraft.resources.Identifier;
@@ -16,27 +15,25 @@ import java.lang.invoke.MethodType;
  * its kind, picked from its id and what the pack's rules read on it: two cows the game draws
  * alike may wear two textures, which an impostor's key must tell apart (issue #96). Entity
  * Model Features, and the Fresh Animations pack with it, animate the models through ETF.
- * Reached by reflection, so that the mod loads without it; any failure turns it off, said once
- * in the log.
+ * Said once in the log when its classes are not the ones this mod knows.
  */
-public final class EtfLink {
+final class EtfLink extends ReflectiveCompat implements TextureCompat, DrawCompat {
     private static final String ROOT = "traben.entity_texture_features.";
     /** ETF's own copy of a texture, its emissive pixels taken out, is in a namespace of this prefix. */
     private static final String PATCHED = "etf_patched_";
 
-    private static @Nullable MethodHandle variantOf;
+    private @Nullable MethodHandle variantOf;
     //? if <1.21.9 {
-    /*private static @Nullable MethodHandle stateOf, mount, unMount;
+    /*private @Nullable MethodHandle stateOf, mount, unMount;
     *///?}
-    private static boolean looked;
 
-    private EtfLink() {
+    EtfLink() {
+        super("Entity Texture Features", "");
     }
 
-    /** Whether ETF is there, in a version this mod knows. */
-    public static boolean present() {
-        if (!looked) find();
-        return variantOf != null;
+    /** Whether ETF's classes are there; the adapter is made only then, as ETF is found by its classes. */
+    static boolean installed() {
+        return CreatureCompats.hasClass(ROOT + "ETFApi");
     }
 
     /**
@@ -44,15 +41,17 @@ public final class EtfLink {
      * names: {@code texture} itself without ETF, or when no pack has another for it. Never a
      * blink, nor ETF's copy patched for an emissive layer: the texture worn, whatever the frame.
      */
-    public static Identifier worn(Entity entity, Identifier texture) {
-        if (!looked) find();
+    @Override
+    public Identifier wornTexture(Entity entity, Identifier texture) {
+        if (!working()) return texture;
         MethodHandle handle = variantOf;
         if (handle == null) return texture;
         try {
             Identifier worn = (Identifier) handle.invoke(entity, texture);
             return worn == null ? texture : steady(worn);
         } catch (Throwable error) {
-            broken(error);
+            // Its textures off; telling it which figure is drawn may still work.
+            warn(error);
             variantOf = null;
             return texture;
         }
@@ -75,8 +74,10 @@ public final class EtfLink {
      * told of. The mod draws its figures, far away and in the impostor pictures, through their
      * renderer, without that draw. Gives back what undoes it.
      ^/
-    public static Runnable drawing(EntityRenderState state) {
-        if (!looked) find();
+    @Override
+    public Runnable drawing(Object figure, int light) {
+        if (!ready()) return NOTHING;
+        EntityRenderState state = (EntityRenderState) figure;
         MethodHandle of = stateOf, on = mount, off = unMount;
         if (of == null || on == null || off == null) return NOTHING;
         try {
@@ -87,7 +88,7 @@ public final class EtfLink {
             if (told == null) return NOTHING;
             on.invoke(told);
         } catch (Throwable error) {
-            broken(error);
+            warn(error);
             stateOf = null;
             return NOTHING;
         }
@@ -95,7 +96,7 @@ public final class EtfLink {
             try {
                 off.invoke();
             } catch (Throwable error) {
-                broken(error);
+                warn(error);
                 stateOf = null;
             }
         };
@@ -105,15 +106,22 @@ public final class EtfLink {
     };
     *///?}
 
-    private static void find() {
-        looked = true;
+    @Override
+    protected boolean link() throws ReflectiveOperationException {
+        Class<?> api;
         try {
-            Class<?> api = Class.forName(ROOT + "ETFApi");
-            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-            variantOf = lookup.findStatic(api, "getCurrentETFVariantTextureOfEntity",
-                    MethodType.methodType(Identifier.class, Entity.class, Identifier.class));
-            //? if <1.21.9 {
-            /*Class<?> state = Class.forName(ROOT + "features.state.ETFEntityRenderState");
+            api = Class.forName(ROOT + "ETFApi");
+        } catch (ClassNotFoundException absent) {
+            // No ETF: nothing to do.
+            return false;
+        }
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        variantOf = lookup.findStatic(api, "getCurrentETFVariantTextureOfEntity",
+                MethodType.methodType(Identifier.class, Entity.class, Identifier.class));
+        //? if <1.21.9 {
+        /*// Telling it which figure is drawn: lost alone if its classes moved, the textures kept.
+        try {
+            Class<?> state = Class.forName(ROOT + "features.state.ETFEntityRenderState");
             Class<?> current = Class.forName(ROOT + "features.state.ETFState");
             //? if >=1.21.2 {
             stateOf = lookup.findVirtual(Class.forName(ROOT + "features.state.HoldsETFRenderState"), "etf$getState",
@@ -122,15 +130,10 @@ public final class EtfLink {
             /^stateOf = lookup.findStatic(state, "forEntity", MethodType.methodType(state, Class.forName(ROOT + "utils.ETFEntity")));^/
             mount = lookup.findStatic(current, "mount", MethodType.methodType(void.class, state));
             unMount = lookup.findStatic(current, "unMount", MethodType.methodType(void.class));
-            *///?}
-        } catch (ClassNotFoundException absent) {
-            // No ETF: nothing to do.
         } catch (ReflectiveOperationException | LinkageError error) {
-            broken(error);
+            warn(error);
         }
-    }
-
-    private static void broken(Throwable error) {
-        LivingHorizonClient.LOGGER.warn("Entity Texture Features found, but not the version this mod knows", error);
+        *///?}
+        return true;
     }
 }
