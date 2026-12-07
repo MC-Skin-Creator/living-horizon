@@ -40,11 +40,21 @@ flat in float yaw;
 
 out vec4 fragColor;
 
-// Below this, the blended picture is see-through.
-const float CUTOUT = 0.5;
+// The alpha the pages store for half coverage, where the game's cut-out shader cuts a picture
+// (ImpostorPixels.CUT, 26 of 255): their alpha is a steep ramp through it.
+const float CUTOUT = 0.1;
+
+// How much of a pixel a frame covers, from the alpha it stores: half at the cut, none at 0, all at 1.
+// The frames' coverages are blended, and the figure kept where they cover half: one frame alone is
+// cut where the game cuts a classic picture, and a frame weighing little shows no fringe round the
+// others. Cut at 0.5 on the alpha itself, every edge lost part of a pixel at each mip level, and a
+// mob seen front on far away shrank to a sliver.
+float coverage(float alpha) {
+    return alpha < CUTOUT ? 0.5 * alpha / CUTOUT : 0.5 + 0.5 * (alpha - CUTOUT) / (1.0 - CUTOUT);
+}
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
-void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal) {
+void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
     if (weight <= 0.0) return;
     bool normals = (Variant & 4) != 0;
     mat3 basis = octaFrameBasis(frame, gridTall.x, yaw);
@@ -62,6 +72,7 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal) 
     vec2 at = octaAtlas(frame, uv, sheetV, gridTall.y);
     vec4 c = texture(Sampler0, at);
     float share = weight * c.a;
+    covered += weight * coverage(c.a);
     colour += vec4(c.rgb * share, share);
     if (normals) {
         vec2 xy = texture(Sampler1, at).rg * 2.0 - 1.0;
@@ -72,11 +83,12 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal) 
 
 void main() {
     vec4 colour = vec4(0.0), normal = vec4(0.0);
-    sampleFrame(frames.x, weights.x, colour, normal);
-    sampleFrame(frames.y, weights.y, colour, normal);
-    sampleFrame(frames.z, weights.z, colour, normal);
+    float covered = 0.0;
+    sampleFrame(frames.x, weights.x, colour, normal, covered);
+    sampleFrame(frames.y, weights.y, colour, normal, covered);
+    sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
-    if (colour.a < CUTOUT * total) {
+    if (covered < 0.5 * total || colour.a <= 0.0) {
         discard;
     }
     vec4 color = vec4(colour.rgb / colour.a, 1.0);
