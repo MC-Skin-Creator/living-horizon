@@ -1706,8 +1706,12 @@ Horizons' (`ForeignDepth`); the restore gives the game's depth back. Its other r
 after the level, is never made. The copy costs Farfield one screen-sized depth copy a frame.
 
 Under a shader pack Farfield draws through the pack's Voxy or Distant Horizons contract, into
-the pack's own buffers, and shares no depth (`lodFrame()` inactive): nothing is merged there
-yet, and `/livinghorizon lod` says why. Its fog needs nothing: it moves the game's fog out to its
+the pack's own buffers, and its API shares no depth (`lodFrame()` inactive). It still draws its
+terrain before the entities, into a depth texture of its own that it hands the pack
+(`vxDepthTexOpaque` / `dhDepthTex`), cleared at the next frame: `FarfieldLink.packFrame` reads it
+from its internal `IrisLod` (`opaqueDepthTexture`, `dhProjection`, by reflection, only read) and
+it is merged the same way. Not checked in game yet: under Complementary on llvmpipe the game is
+too slow for the `farfield` scenario. Its fog needs nothing: it moves the game's fog out to its
 own distance (from six tenths of it), the entities' with it, and fogs its terrain with that fog.
 
 Its world has no API: `FarfieldSource` reads its internal classes by reflection (read, never

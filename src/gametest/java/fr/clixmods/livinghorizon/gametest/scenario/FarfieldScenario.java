@@ -25,7 +25,8 @@ import java.util.concurrent.TimeoutException;
  * through it, since Farfield clears its depth before the entities. Its world is read too: the
  * wall's height over the ground, and the wall straight ahead. Where Farfield draws nothing (a
  * graphics driver without what it needs) the depth is not checked, and it says why. Without
- * Farfield it says so.
+ * Farfield it says so. Under a shader pack on llvmpipe (Complementary) the game is too slow for it:
+ * Farfield's server takes a few dozen chunks and none of the wall; run it on a graphics card.
  */
 public final class FarfieldScenario implements Scenario {
     private static final String[] MOBS = {"cow"};
@@ -57,8 +58,7 @@ public final class FarfieldScenario implements Scenario {
         }
         context.runOnClient(minecraft -> {
             minecraft.options.entityDistanceScaling().set(0.5);
-            // Under a shader pack on llvmpipe, a lighter scene: the client keeps up with its server.
-            minecraft.options.renderDistance().set(Platform.isModLoaded("iris") ? 4 : 8);
+            minecraft.options.renderDistance().set(8);
         });
         Scene.configure(context, config -> {
             config.impostors = Simplification.OFF;

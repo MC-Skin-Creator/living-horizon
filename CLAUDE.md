@@ -436,8 +436,10 @@ come back, add it here in the same pull request: this file is what the next sess
   terrain, then clears its depth. `FarfieldTerrain` merges the copy its client API shares
   (`requestLodDepth` once, `lodFrame()` each frame: this frame's from where it draws until the next
   starts), through the inverse view-projection it gives. Never `requestGameDepth`: that has Farfield
-  write into the game's depth for every mod. Under a shader pack it shares none (`lodFrame()`
-  inactive) and nothing is merged. Its world has no API: `FarfieldSource` reads its internal classes
+  write into the game's depth for every mod. Under a shader pack its API shares none (`lodFrame()`
+  inactive): `FarfieldLink.packFrame` reads the depth texture it fills for the pack instead
+  (`IrisLod.opaqueDepthTexture`, `dhProjection`); a rename there turns it off, said in the lod line.
+  Headless with a pack it is too slow to check (Farfield's server ingests a few chunks). Its world has no API: `FarfieldSource` reads its internal classes
   by reflection (`LodWorldProvider.current`, `LodWorld.read`, `LodKey.pack`, its preview tiles);
   "its world is not the version this mod knows" in the log is one renamed. Its source is public
   (LGPL-3: read it, never copy it). Its fog needs nothing: it moves the game's, the entities' too.

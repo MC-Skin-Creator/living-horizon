@@ -41,9 +41,9 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 |---|---|---|---|---|---|---|
 | Without a shader pack | ✅ Voxy writes it itself | ✅ merged | ✅ with Sodium (12 of 12 cows hidden) · 🟡 without Sodium (it drew nothing in the game tests) | 🟡 Far View writes it itself with the game's projection · with *Seamless*, lines of sight only | 🟡 nothing merged: it draws after the entities, tested against their depth; its far plane taken by the game's (`DepthMathTest`) | ✅ merged from its shared depth (12 of 12 cows hidden, 0 without) |
 | Translucent step from 26.1 | ✅ | ✅ | 🟡 same code | — 1.21.4 at most | — 1.21.1 only | 🟡 same code, its copy valid all frame |
-| Iris's shadow pass left out | ✅ | ✅ | — not under a pack yet | — 1.21.4 at most | — 1.21.1 only | — nothing merged under a pack |
-| Under a shader pack | ✅ Photon | ✅ Iris, Oculus | ❌ left alone, says why | 🟡 it draws in Iris's terrain phase, the game's projection | ❌ it advises against packs for now | ❌ it shares no depth there; left alone, says why |
-| A pack's render scale | ✅ | ✅ | ❌ | ❌ not looked at | ❌ | — nothing merged under a pack |
+| Iris's shadow pass left out | ✅ | ✅ | — not under a pack yet | — 1.21.4 at most | — 1.21.1 only | 🟡 same code |
+| Under a shader pack | ✅ Photon | ✅ Iris, Oculus | ❌ left alone, says why | 🟡 it draws in Iris's terrain phase, the game's projection | ❌ it advises against packs for now | 🟡 the depth it fills for the pack (`IrisLod`), merged; too slow to check headless |
+| A pack's render scale | ✅ | ✅ | ❌ | ❌ not looked at | ❌ | 🟡 same code |
 | Vulkan, 26.3's GPU path | — OpenGL only | ✅ | ❌ | — 1.21.4 at most | — 1.21.1, OpenGL only | — it draws nothing with Vulkan |
 | View bobbing | ✅ | ✅ `DhFrame.inverse` | ✅ its depth does not depend on it | 🟡 the game's own projection | 🟡 its projection and the game's are bobbed the same way | 🟡 its whole inverse view-projection (`DepthMathTest`) |
 | Far planes over the whole range (`DepthMathTest`) | ✅ | ✅ | ✅ moved both ways past half the far plane | — nothing converted · ❌ *Seamless* | 🟡 the game's is its own while it draws | ✅ |
@@ -94,8 +94,8 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 
 ## Left to do
 
-- **Farfield**: shader packs (it shares no depth under one: the pack's own would have to be read);
-  its biome; walking on more than its top block; another loader and version by hand; then the
+- **Farfield**: shader packs on a graphics card (the depth it fills for the pack is merged, not
+  checked in game: headless with Complementary the game is too slow); its biome; walking on more than its top block; another loader and version by hand; then the
   README and the store.
 
 - **Lodistance**: run the `lodistance` scenario again with Sodium (its ground checks, the
