@@ -41,6 +41,27 @@ never written here.
   `Living Horizon <version> loaded` and screenshots the client's title screen. LWJGL 2 needs
   `xrandr` (package `x11-xserver-utils`). The dedicated server needs `run/obfuscated/eula.txt`
   with `eula=true`, written by whoever accepts Mojang's EULA.
+- Scenarios: `legacy-1.7.10.sh <name>` starts the client with `-Dlh.scenario=<name>`
+  (`client/Scenario`, inert without it): a flat creative world, mobs summoned, the player moved,
+  `LHTEST` lines in the log and screenshots in `build/game-test/lh-<name>-*.png`. `mobs` checks
+  the distant mobs and the settings screen.
+
+## What it does so far
+
+- **Distant mobs** (`client/MobMemory`, `client/GhostRenderer`): an animal, villager, golem or
+  water mob the server stops sending far from the player (`track/Reach`: alive, not dropped up
+  close) is remembered as the game saves it, and a copy is drawn where it stood, as its model,
+  up to *Mob Render Distance*, the *Max Mobs* nearest. A copy goes when the server sends its mob
+  again (the same entity id) or when the player comes near and the mob is not there. Kept for
+  the session, per dimension. Copies stand still.
+- Drawn at the end of the frame (`RenderWorldLastEvent`): within the game's far plane (twice
+  its render distance) with its projection and depth, so terrain hides them; past it with the
+  projection pushed out, in the back of the depth range, behind all the game's terrain
+  (`client/Depth`). The fog ends at twice the farthest copy.
+- **Settings** (`Settings`, `config/livinghorizon.cfg`): *Show Mobs*, *Max Mobs*, *Mob Render
+  Distance*, in Forge's settings screen (the mod list's *Config* button, `client/ConfigScreen`),
+  in the 14 languages of the mod (`assets/livinghorizon/lang/*.lang`, checked by
+  `LegacyLangTest`).
 
 ## Layout
 

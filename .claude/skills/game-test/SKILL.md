@@ -184,7 +184,12 @@ production game, the reobfuscated jar in its `mods/` folder, by RetroFuturaGradl
 ```
 .claude/skills/game-test/legacy-1.7.10.sh           # client on Xvfb: build/game-test/title.png
 .claude/skills/game-test/legacy-1.7.10.sh server    # dedicated server
+.claude/skills/game-test/legacy-1.7.10.sh mobs      # a scenario: screenshots in build/game-test/
 ```
+
+A scenario is a step of `client/Scenario` (in `legacy/1.7.10`), chosen with `-Dlh.scenario`: it
+makes a flat creative world, acts on the integrated server's thread (summons, moves the player),
+logs `LHTEST` lines and saves `lh-<scenario>-<step>.png`, then closes the game.
 
 It needs Java 8 and 25 (`apt-get install openjdk-8-jdk-headless openjdk-25-jdk-headless`), and
 `xrandr` (`apt-get install x11-xserver-utils`), which LWJGL 2 runs to list the screen's modes
