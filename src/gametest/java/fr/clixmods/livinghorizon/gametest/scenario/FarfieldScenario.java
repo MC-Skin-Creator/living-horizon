@@ -57,7 +57,8 @@ public final class FarfieldScenario implements Scenario {
         }
         context.runOnClient(minecraft -> {
             minecraft.options.entityDistanceScaling().set(0.5);
-            minecraft.options.renderDistance().set(8);
+            // Under a shader pack on llvmpipe, a lighter scene: the client keeps up with its server.
+            minecraft.options.renderDistance().set(Platform.isModLoaded("iris") ? 4 : 8);
         });
         Scene.configure(context, config -> {
             config.impostors = Simplification.OFF;
