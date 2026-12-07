@@ -710,7 +710,7 @@ come back, add it here in the same pull request: this file is what the next sess
   far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
   as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
   which ate part of a pixel off every edge at each mip level. They blend the frames' coverages read
-  back from that ramp and keep half (`coverage` in the three `octahedral_impostor*.fsh`); a flat 0.1
+  back from that ramp and keep half (`octaCoverage`, in `include/octahedral_impostor.glsl`); a flat 0.1
   showed a fringe of the frame weighing least. `OctahedralCutoutTest` and the `octafront` scenario
   check it. A face lost up close (a villager's eyes and nose, a pig's snout) was the frames' size: 32
   pixels, four to a tile. A frame is a whole tile now (`ImpostorViews.FRAME`), as a classic view.

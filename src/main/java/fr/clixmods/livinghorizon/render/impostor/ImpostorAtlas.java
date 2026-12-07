@@ -263,9 +263,9 @@ public final class ImpostorAtlas {
             return index % SheetAllocator.ROWS;
         }
 
-        /** Pixels along a side of one of its pictures: a frame's on an octahedral sheet. */
+        /** Pixels along a side of one of its pictures: a classic view's or an octahedral frame's, a tile each. */
         public int tile() {
-            return octahedral() ? ImpostorViews.FRAME : ImpostorViews.TILE;
+            return ImpostorViews.TILE;
         }
 
         /** The left edge of a view's tile, as a fraction of the page's width. */
