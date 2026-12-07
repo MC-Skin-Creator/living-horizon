@@ -5,6 +5,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import fr.clixmods.livinghorizon.LivingHorizon;
 import fr.clixmods.livinghorizon.Settings;
+import fr.clixmods.livinghorizon.track.Dimensions;
+import fr.clixmods.livinghorizon.track.PositionsMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.EntityLiving;
@@ -77,6 +79,57 @@ public final class Scenario {
         if (mc.thePlayer == null || mc.theWorld == null) return;
         ticks++;
         if ("mobs".equals(name)) mobs(mc);
+        if ("players".equals(name)) players(mc);
+    }
+
+    /** Distant and offline players shared by the server: drawn, each switch turning its own off. */
+    private void players(Minecraft mc) {
+        if (ticks >= 40 && ticks < 230) {
+            double z = -20 + (ticks - 40) * 0.2;
+            LivingHorizon.PUBLISHER.offerTestPlayers(java.util.Arrays.asList(
+                    test("Walker", 120, z, true, 0f), test("Resting", 60, 10, false, 90f),
+                    test("FarAway", 260, -10, false, 90f)));
+        }
+        switch (ticks) {
+            case 20:
+                mc.gameSettings.fovSetting = 30;
+                onServer.add(placing(0, 12, 0, -90, 3));
+                break;
+            case 120:
+                shot(mc, "shown");
+                break;
+            case 130:
+                Settings.offlinePlayers = false;
+                break;
+            case 160:
+                shot(mc, "online-only");
+                Settings.enabled = false;
+                break;
+            case 190:
+                shot(mc, "none");
+                Settings.enabled = true;
+                Settings.offlinePlayers = true;
+                mc.gameSettings.fovSetting = 70;
+                break;
+            case 200:
+                mc.displayGuiScreen(new ConfigScreen(null));
+                break;
+            case 215:
+                shot(mc, "settings");
+                mc.displayGuiScreen(null);
+                break;
+            case 240:
+                LivingHorizon.PUBLISHER.offerTestPlayers(java.util.Collections.<PositionsMessage.Player>emptyList());
+                LivingHorizon.LOG.info("LHTEST done");
+                mc.shutdown();
+                break;
+            default:
+        }
+    }
+
+    private static PositionsMessage.Player test(String name, double x, double z, boolean online, float yaw) {
+        return new PositionsMessage.Player(name, x, 4, z, yaw, Dimensions.id(0), online, false, null, null, null,
+                online ? 0 : System.currentTimeMillis(), true);
     }
 
     /** Distant mobs: remembered as the player leaves them, drawn near and past the game's far plane, the settings screen. */
@@ -163,8 +216,8 @@ public final class Scenario {
     }
 
     private void shot(Minecraft mc, String what) {
-        LivingHorizon.LOG.info("LHTEST {} copies={} drawn={} player={},{},{}", what, client.memory().copies().size(),
-                client.renderer().drawn(), (int) mc.thePlayer.posX, (int) mc.thePlayer.posY, (int) mc.thePlayer.posZ);
+        LivingHorizon.LOG.info("LHTEST {} copies={} players={} drawn={} player={},{},{}", what,
+                client.memory().copies().size(), client.players().names(), client.renderer().drawn(), (int) mc.thePlayer.posX, (int) mc.thePlayer.posY, (int) mc.thePlayer.posZ);
         ScreenShotHelper.saveScreenshot(mc.mcDataDir, "lh-" + name + "-" + what + ".png", mc.displayWidth,
                 mc.displayHeight, mc.getFramebuffer());
     }
