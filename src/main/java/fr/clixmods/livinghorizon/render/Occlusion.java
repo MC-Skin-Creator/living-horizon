@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.CharFarViewLink;
 import fr.clixmods.livinghorizon.compat.FarViewLink;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.compat.LodWorld;
@@ -61,6 +62,9 @@ public final class Occlusion {
         // Far View's Seamless option squeezes its terrain into the back of the depth, with a
         // projection of its own: a mob's depth cannot be compared with it.
         if (FarViewLink.squeezesDepth()) return false;
+        // Char's Far View under a shader pack without far-land programs: its land is painted over
+        // the finished picture, never in a depth the queries could test against.
+        if (CharFarViewLink.withoutDepth()) return false;
         return FarDepth.gpuPath() ? OcclusionQueries.gpuReady() : DepthFar.openGl();
     }
 
