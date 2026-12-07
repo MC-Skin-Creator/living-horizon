@@ -399,10 +399,9 @@ public final class ImpostorAtlas {
             return Float.isNaN(elevation) ? 0f : elevation;
         }
 
-        /** Pixels along a side of the target a view is drawn in. */
+        /** Pixels along a side of the target a view is drawn in: an octahedral frame is a tile, as a classic view. */
         int render() {
-            // An octahedral frame is half a tile: drawn at half the size, it is still twice its pixels.
-            return octahedral() ? RENDER / 2 : RENDER;
+            return RENDER;
         }
     }
 
@@ -1873,7 +1872,7 @@ public final class ImpostorAtlas {
 
     /** The mip levels of a figure's views as they go in its page, or of its glow layer's. Any thread. */
     private static int[][] laidOut(Request request, int[][] pictures, boolean glow) {
-        // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
+        // Octahedral: its frames laid a tile each, eight tiles a row, rows stacked.
         int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1, render = request.render();
         int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, render, tall) : pictures;
         int[][] sheet = glow ? ImpostorPixels.glowSheet(views, render, ImpostorViews.TILE, MIPS)

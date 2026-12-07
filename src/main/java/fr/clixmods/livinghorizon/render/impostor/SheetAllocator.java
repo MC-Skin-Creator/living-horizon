@@ -34,6 +34,11 @@ final class SheetAllocator<K, T> {
     static final int FIRST_ROWS = 4, ROWS = 32;
     /** How many times a kind's pages double, from {@link #FIRST_ROWS} to {@link #ROWS}: 4, 8, 16, 32. */
     static final int DOUBLINGS = 3;
+    /**
+     * Tiles down a page at most: 16384 pixels, the tallest texture every graphics card takes. A
+     * kind of octahedral sheet many tiles tall gets pages of fewer rows (grid 16: 32 tiles a sheet, 8 rows).
+     */
+    static final int MOST_TILES = 256;
 
     /**
      * Milliseconds a sheet is kept after it was last drawn or asked for, however full the
@@ -165,7 +170,7 @@ final class SheetAllocator<K, T> {
             pagesOfType++;
             if (!page.free.isEmpty()) return number * ROWS + page.free.pop();
         }
-        int rows = Math.min(ROWS, FIRST_ROWS << Math.min(pagesOfType, DOUBLINGS));
+        int rows = Math.min(rows(tall), FIRST_ROWS << Math.min(pagesOfType, DOUBLINGS));
         boolean player = player(type);
         if (taken(player) + rows * tall <= budget.rows(player)) {
             int number = open(type, rows, tall);
@@ -182,6 +187,11 @@ final class SheetAllocator<K, T> {
             return entry.getValue().index();
         }
         return -1;
+    }
+
+    /** Rows down the largest page of sheets {@code tall} tiles tall. */
+    static int rows(int tall) {
+        return Math.max(1, Math.min(ROWS, MOST_TILES / tall));
     }
 
     /** A row back to its page, its sheet not placed, thrown away or shared with another. */
