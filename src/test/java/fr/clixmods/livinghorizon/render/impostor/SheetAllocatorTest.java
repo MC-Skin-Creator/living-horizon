@@ -189,4 +189,29 @@ class SheetAllocatorTest {
         assertEquals(0, allocator.pages());
         assertEquals(0, allocator.size());
     }
+
+    @Test
+    void pagesOfTallSheetsStayWithinWhatEveryCardTakes() {
+        for (int grid : new int[]{4, 8, 16}) {
+            int tall = ImpostorViews.tall(grid);
+            List<Page> pages = new ArrayList<>();
+            SheetAllocator<Key, Page> octahedral = new SheetAllocator<>(() -> now, Key::type, players -> 100_000,
+                    new SheetAllocator.Textures<>() {
+                        @Override
+                        public Page open(int number, int width, int height) {
+                            Page page = new Page(number, height);
+                            pages.add(page);
+                            return page;
+                        }
+
+                        @Override
+                        public void release(int number, Page texture) {
+                        }
+                    }, key -> { }, key -> tall);
+            for (int look = 0; look < 200; look++) assertTrue(octahedral.allocate(new Key(COW, look)) >= 0);
+            for (Page page : pages) {
+                assertTrue(page.height <= SheetAllocator.MOST_TILES * ImpostorViews.TILE, "grid " + grid + ": " + page.height);
+            }
+        }
+    }
 }
