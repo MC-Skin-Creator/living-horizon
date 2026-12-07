@@ -45,16 +45,25 @@ public final class ImpostorPixels {
      * @param levels  how many levels, each half the side of the one before
      */
     public static int[][] mips(int[] picture, int size, int tile, int levels) {
+        return mips(picture, size, tile, levels, false);
+    }
+
+    /**
+     * The same, {@code crisp}: each pixel takes the colour of one of the four it stands for
+     * ({@link #crisp}), never their average, as a model's texels are drawn whole however small,
+     * while its alpha stays their coverage.
+     */
+    public static int[][] mips(int[] picture, int size, int tile, int levels, boolean crisp) {
         int[][] out = new int[levels][];
         int[] level = picture;
         int side = size;
         while (side > tile) {
-            level = halve(level, side);
+            level = crisp ? crisp(level, side) : halve(level, side);
             side /= 2;
         }
         out[0] = cut(level, side);
         for (int i = 1; i < levels; i++) {
-            level = halve(level, side);
+            level = crisp ? crisp(level, side) : halve(level, side);
             side /= 2;
             out[i] = cut(level, side);
         }
@@ -70,9 +79,14 @@ public final class ImpostorPixels {
      * @param levels   how many levels
      */
     public static int[][] sheet(int[][] pictures, int render, int tile, int levels) {
+        return sheet(pictures, render, tile, levels, false);
+    }
+
+    /** The same, its colours {@code crisp} ({@link #mips(int[], int, int, int, boolean)}). */
+    public static int[][] sheet(int[][] pictures, int render, int tile, int levels, boolean crisp) {
         int views = pictures.length;
         int[][][] mips = new int[views][][];
-        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels);
+        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels, crisp);
         int[][] out = new int[levels][];
         for (int level = 0; level < levels; level++) {
             int side = tile >> level;
@@ -466,6 +480,42 @@ public final class ImpostorPixels {
                 int a = pixels[2 * y * side + 2 * x], b = pixels[2 * y * side + 2 * x + 1];
                 int c = pixels[(2 * y + 1) * side + 2 * x], d = pixels[(2 * y + 1) * side + 2 * x + 1];
                 out[y * half + x] = average(a, b, c, d);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Half the side, crisp: each pixel's alpha the average of the four it stands for, its colour
+     * the one most of their opaque pixels have (the first of them on a tie), never a blend. A texel's
+     * edge stays an edge, as when the game draws the model: averaged, every edge of every texel
+     * became a half tone, and a picture looked blurred next to the model. See-through all four:
+     * averaged, for {@link #bleed}.
+     */
+    static int[] crisp(int[] pixels, int side) {
+        int half = side / 2;
+        int[] out = new int[half * half];
+        int[] four = new int[4];
+        for (int y = 0; y < half; y++) {
+            for (int x = 0; x < half; x++) {
+                four[0] = pixels[2 * y * side + 2 * x];
+                four[1] = pixels[2 * y * side + 2 * x + 1];
+                four[2] = pixels[(2 * y + 1) * side + 2 * x];
+                four[3] = pixels[(2 * y + 1) * side + 2 * x + 1];
+                int averaged = average(four);
+                int colour = -1, most = 0;
+                for (int i = 0; i < 4; i++) {
+                    if (four[i] >>> 24 < 128) continue;
+                    int count = 0;
+                    for (int j = 0; j < 4; j++) {
+                        if (four[j] >>> 24 >= 128 && (four[j] & 0xFFFFFF) == (four[i] & 0xFFFFFF)) count++;
+                    }
+                    if (count > most) {
+                        most = count;
+                        colour = four[i] & 0xFFFFFF;
+                    }
+                }
+                out[y * half + x] = colour < 0 ? averaged : averaged & 0xFF000000 | colour;
             }
         }
         return out;

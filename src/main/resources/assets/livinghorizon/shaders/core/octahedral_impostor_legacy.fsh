@@ -60,6 +60,10 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     mat3 basis = octaFrameBasis(frame, gridTall.x, yaw);
     float size = middleSize.w;
     vec2 uv = octaFrameUv(worldPos, middleSize.xyz, basis, size);
+    // The level from the frame's plane, whose point moves smoothly from pixel to pixel; the surface's
+    // jumps at every step of the depth. Worked out before any pixel leaves, while all are here.
+    vec2 plane = octaAtlas(frame, uv, sheetV, gridTall.y);
+    vec2 dx = dFdx(plane), dy = dFdy(plane);
     if (normals && (Variant & 2) != 0) {
         // Read where the surface is, not where the frame's plane is: one step, from the depth there.
         float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
@@ -69,13 +73,13 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
         if (abs(along) > 1e-3) uv += out_ / along * vec2(dot(v, basis[0]), -dot(v, basis[1])) / size;
     }
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return;
-    vec2 at = octaAtlas(frame, uv, sheetV, gridTall.y);
-    vec4 c = texture(Sampler0, at);
+    ivec3 texel = octaTexel(octaAtlas(frame, uv, sheetV, gridTall.y), textureSize(Sampler0, 0), dx, dy);
+    vec4 c = texelFetch(Sampler0, texel.xy, texel.z);
     float share = weight * c.a;
     covered += weight * coverage(c.a);
     colour += vec4(c.rgb * share, share);
     if (normals) {
-        vec2 xy = texture(Sampler1, at).rg * 2.0 - 1.0;
+        vec2 xy = texelFetch(Sampler1, texel.xy, texel.z).rg * 2.0 - 1.0;
         vec3 n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
         normal += vec4(basis * n * share, share);
     }

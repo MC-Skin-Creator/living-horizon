@@ -1796,7 +1796,9 @@ public final class ImpostorAtlas {
         // Octahedral: its frames laid a tile each, eight tiles a row, rows stacked.
         int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
         int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
-        int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
+        // An octahedral sheet's colours crisp, as a model's texels: its frames are read where the line of
+        // sight meets them, often magnified, and an averaged texel edge showed as a blur.
+        int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS, request.octahedral()),
                 ImpostorViews.TILE, tall);
         if (!normalMaps) return levels;
         // The octahedral shader's normal maps hold the depth too, for the parallax; a pack's are leant for Iris.
