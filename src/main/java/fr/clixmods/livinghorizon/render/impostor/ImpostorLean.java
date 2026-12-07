@@ -14,13 +14,20 @@ package fr.clixmods.livinghorizon.render.impostor;
 public final class ImpostorLean {
     /** Degrees the plane leans back from facing the camera at most: past it, its corners run far along their lines of sight. */
     static final double MAX_TILT = 50.0;
+    /** The cosine of the angle from straight up under which the plane is not leant at all. */
+    private static final double FLAT = Math.cos(1e-4);
+    /** The cosine of the angle from straight up past which the tilt is held at {@link #MAX_TILT}. */
+    private static final double STEEP = Math.cos(Math.toRadians(2 * MAX_TILT));
+    private static final double COS_MAX = Math.cos(Math.toRadians(MAX_TILT)), SIN_MAX = Math.sin(Math.toRadians(MAX_TILT));
 
     private ImpostorLean() {
     }
 
     /**
      * The normal of the plane the corners are moved onto: the camera's way back from the
-     * figure, turned half way towards straight up, by {@link #MAX_TILT} at most.
+     * figure, turned half way towards straight up, by {@link #MAX_TILT} at most. The cosine and
+     * sine of that half angle come from the cosine of the whole one by the half-angle formulas:
+     * an arc cosine, a cosine and a sine for every picture of every frame were most of the lean.
      *
      * @param cx where the plane goes through, from the camera
      */
@@ -28,14 +35,15 @@ public final class ImpostorLean {
         double length = Math.sqrt(cx * cx + cy * cy + cz * cz);
         // Towards the camera.
         double bx = -cx / length, by = -cy / length, bz = -cz / length;
-        double angle = Math.acos(Math.max(-1.0, Math.min(1.0, by)));
-        if (angle < 1e-4) return new double[]{0, 1, 0};
-        double tilt = Math.min(angle / 2, Math.toRadians(MAX_TILT));
+        // The cosine of the angle between the way back and straight up.
+        double c = Math.max(-1.0, Math.min(1.0, by));
+        if (c > FLAT) return new double[]{0, 1, 0};
         // Up, without its part along the way back: the direction to turn towards.
         double ux = -bx * by, uy = 1 - by * by, uz = -bz * by;
         double u = Math.sqrt(ux * ux + uy * uy + uz * uz);
         if (u < 1e-9) return new double[]{bx, by, bz};
-        double cos = Math.cos(tilt), sin = Math.sin(tilt) / u;
+        boolean held = c <= STEEP;
+        double cos = held ? COS_MAX : Math.sqrt((1 + c) / 2), sin = (held ? SIN_MAX : Math.sqrt((1 - c) / 2)) / u;
         return new double[]{bx * cos + ux * sin, by * cos + uy * sin, bz * cos + uz * sin};
     }
 

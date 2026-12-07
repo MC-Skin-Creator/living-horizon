@@ -74,4 +74,31 @@ class ImpostorLeanTest {
         double[] n = ImpostorLean.normal(0, -100, 0);
         assertEquals(1, n[1], 1e-9);
     }
+
+    /** The half-angle formulas give the normal the angle itself gave, from every height and distance. */
+    @Test
+    void halfAnglesMatchTheAngle() {
+        java.util.Random random = new java.util.Random(448);
+        for (int i = 0; i < 200_000; i++) {
+            double scale = Math.pow(10, random.nextDouble() * 8 - 2);
+            double x = random.nextGaussian() * scale, y = random.nextGaussian() * scale, z = random.nextGaussian() * scale;
+            if (i % 10 == 0) x = z = random.nextGaussian() * scale * 1e-5;
+            double[] n = ImpostorLean.normal(x, y, z), expected = byAngle(x, y, z);
+            for (int k = 0; k < 3; k++) assertEquals(expected[k], n[k], 1e-12);
+        }
+    }
+
+    /** {@link ImpostorLean#normal} as it was, from the angle and its half. */
+    private static double[] byAngle(double cx, double cy, double cz) {
+        double length = Math.sqrt(cx * cx + cy * cy + cz * cz);
+        double bx = -cx / length, by = -cy / length, bz = -cz / length;
+        double angle = Math.acos(Math.max(-1.0, Math.min(1.0, by)));
+        if (angle < 1e-4) return new double[]{0, 1, 0};
+        double tilt = Math.min(angle / 2, Math.toRadians(ImpostorLean.MAX_TILT));
+        double ux = -bx * by, uy = 1 - by * by, uz = -bz * by;
+        double u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        if (u < 1e-9) return new double[]{bx, by, bz};
+        double cos = Math.cos(tilt), sin = Math.sin(tilt) / u;
+        return new double[]{bx * cos + ux * sin, by * cos + uy * sin, bz * cos + uz * sin};
+    }
 }
