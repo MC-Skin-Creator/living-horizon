@@ -8,6 +8,19 @@ const float OCTA_INSET = 1.0 / 16.0;
 // Mip levels of a page (ImpostorAtlas.MIPS).
 const int OCTA_LEVELS = 4;
 
+// The alpha the pages store for half coverage, where the game's cut-out shader cuts a picture
+// (ImpostorPixels.CUT, 26 of 255): their alpha is a steep ramp through it.
+const float OCTA_CUTOUT = 0.1;
+
+// How much of a pixel a frame covers, from the alpha it stores: half at the cut, none at 0, all at 1.
+// The frames' coverages are blended, and the figure kept where they cover half: one frame alone is
+// cut where the game cuts a classic picture, and a frame weighing little shows no fringe round the
+// others. Cut at 0.5 on the alpha itself, every edge lost part of a pixel at each mip level, and a
+// mob seen front on far away shrank to a sliver.
+float octaCoverage(float alpha) {
+    return alpha < OCTA_CUTOUT ? 0.5 * alpha / OCTA_CUTOUT : 0.5 + 0.5 * (alpha - OCTA_CUTOUT) / (1.0 - OCTA_CUTOUT);
+}
+
 // A direction from the figure, given by its angle round in the game's yaw (0 south, 90 west).
 vec3 octaYawDirection(float angle, float across, float up) {
     return vec3(-sin(angle) * across, up, cos(angle) * across);

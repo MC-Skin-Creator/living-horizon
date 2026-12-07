@@ -165,6 +165,15 @@ public final class OctaFrontScenario implements Scenario {
         Scene.command(world, "kill @e[type=!player]");
     }
 
+    /** The columns of the screen mob {@code i} stands in, left included, right not: its share of the row. */
+    private static int[] columns(Pass pass, BufferedImage shot, int i) {
+        int width = shot.getWidth();
+        double perBlock = pass.perBlock(shot.getHeight());
+        int middle = (int) Math.round(width / 2.0 + offset(pass, i) * perBlock);
+        int half = (int) (pass.spacing * perBlock / 2) - 2;
+        return new int[]{Math.max(0, middle - half), Math.min(width, middle + half)};
+    }
+
     /** Blocks across from the middle of mob {@code i}. */
     private static double offset(Pass pass, int i) {
         return (i - (MOBS.length - 1) / 2.0) * pass.spacing;
@@ -177,12 +186,9 @@ public final class OctaFrontScenario implements Scenario {
      * {@code failures}, an octahedral picture too far from its model is added to them.
      */
     private static void compare(Pass pass, String view, BufferedImage empty, BufferedImage[] shots, List<String> failures) {
-        int width = empty.getWidth(), height = empty.getHeight();
-        double perBlock = pass.perBlock(height);
         for (int i = 0; i < MOBS.length; i++) {
-            int middle = (int) Math.round(width / 2.0 + offset(pass, i) * perBlock);
-            int half = (int) (pass.spacing * perBlock / 2) - 2;
-            int left = Math.max(0, middle - half), right = Math.min(width, middle + half);
+            int[] columns = columns(pass, empty, i);
+            int left = columns[0], right = columns[1];
             boolean[][] masks = new boolean[shots.length][];
             for (int m = 0; m < shots.length; m++) masks[m] = mask(empty, shots[m], left, right);
             for (int m = 1; m < shots.length; m++) {
@@ -217,13 +223,10 @@ public final class OctaFrontScenario implements Scenario {
      * octahedral picture less sharp than {@link #MIN_SHARPNESS} of its model is added to {@code failures}.
      */
     private static void sharpness(Pass pass, String view, BufferedImage empty, BufferedImage[] shots, List<String> failures) {
-        int width = empty.getWidth();
-        double perBlock = pass.perBlock(empty.getHeight());
         double[] steps = new double[shots.length];
         for (int i = 0; i < MOBS.length; i++) {
-            int middle = (int) Math.round(width / 2.0 + offset(pass, i) * perBlock);
-            int half = (int) (pass.spacing * perBlock / 2) - 2;
-            int left = Math.max(0, middle - half), right = Math.min(width, middle + half), band = right - left;
+            int[] columns = columns(pass, empty, i);
+            int left = columns[0], right = columns[1], band = right - left;
             for (int m = 0; m < shots.length; m++) {
                 boolean[] mask = mask(empty, shots[m], left, right);
                 long sum = 0;

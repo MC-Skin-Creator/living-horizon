@@ -20,15 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * sliver (issue #459).
  */
 class OctahedralCutoutTest {
-    private static final Path SHADERS = Path.of("..", "..", "src", "main", "resources", "assets", "livinghorizon", "shaders", "core");
-    private static final Pattern CUTOUT = Pattern.compile("const float CUTOUT = ([0-9.]+);");
+    private static final Path SHADERS = Path.of("..", "..", "src", "main", "resources", "assets", "livinghorizon", "shaders");
+    private static final Pattern CUTOUT = Pattern.compile("const float OCTA_CUTOUT = ([0-9.]+);");
 
     @Test
-    void everyOctahedralShaderCutsWhereThePagesRampDoes() throws IOException {
+    void theOctahedralShadersCutWhereThePagesRampDoes() throws IOException {
+        Matcher matcher = CUTOUT.matcher(read("include/octahedral_impostor.glsl"));
+        assertTrue(matcher.find(), "the include has no OCTA_CUTOUT");
+        assertEquals(ImpostorPixels.CUT / 255.0, Double.parseDouble(matcher.group(1)), 1.0 / 255);
+        // Each shader blends the frames' coverages, worked out from that cut.
         for (String shader : List.of("octahedral_impostor.fsh", "octahedral_impostor_legacy.fsh", "octahedral_impostor_renderpearl.fsh")) {
-            Matcher matcher = CUTOUT.matcher(Files.readString(SHADERS.resolve(shader), StandardCharsets.UTF_8));
-            assertTrue(matcher.find(), shader + " has no CUTOUT");
-            assertEquals(ImpostorPixels.CUT / 255.0, Double.parseDouble(matcher.group(1)), 1.0 / 255, shader);
+            assertTrue(read("core/" + shader).contains("octaCoverage("), shader);
         }
+    }
+
+    private static String read(String file) throws IOException {
+        return Files.readString(SHADERS.resolve(file), StandardCharsets.UTF_8);
     }
 }
