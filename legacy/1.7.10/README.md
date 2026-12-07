@@ -46,7 +46,7 @@ never written here.
   `LHTEST` lines in the log and screenshots in `build/game-test/lh-<name>-*.png`. `mobs` checks
   the distant mobs and the settings screen, `players` the shared players (test players offered
   to the integrated server's publisher), `impostors` the simplified images (models and pictures
-  side by side, and the atlas saved as `lh-impostors-atlas.png`).
+  side by side, and the atlas saved as `lh-impostors-atlas.png`), `birds` a flock crossing.
 
 ## What it does so far
 
@@ -86,6 +86,11 @@ never written here.
   hide them (`DepthMerge`, a GLSL 1.20 pass; `DhDepthMath` holds the arithmetic). Written from
   its API and checked with `javap`, not yet in a game with it (see the far-terrain-mod skill's
   `support.md`).
+
+- **Birds** (`client/Birds`): now and then a flock crosses the sky, in a V or a loose cloud,
+  wings beating, on this client alone; within where the game's fog starts. *Show Birds*, *Bird
+  Density*, *Bird Distance*. A first part of the newer versions' birds: one kind of flock, no
+  species, no perching, no bats.
 
 ## Layout
 
