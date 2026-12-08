@@ -1414,7 +1414,11 @@ public final class ImpostorAtlas {
      * for {@link #REFUSED_FOR}, rather than baked again every second for nothing.
      */
     private static int room(Request request) {
-        int index = ALLOCATOR.allocate(request.key);
+        // A packed sheet is set aside the rows it takes once trimmed, about half its frames' (3 to 5
+        // of 8 for the game's mobs), and moved once its size is known (finish): set aside whole,
+        // pages were opened as large as before trimming.
+        int tall = tall(request.key);
+        int index = ALLOCATOR.allocate(request.key, layout(request.key) == PACKED ? (tall + 1) / 2 : tall);
         if (index >= 0) return index;
         QUEUED.remove(request.key);
         refuse(request.key);
@@ -1968,9 +1972,9 @@ public final class ImpostorAtlas {
                 BAKING.add(index);
             }
             // Trimmed, a packed sheet takes the first run as tall as it now is, often a gap another
-            // left: kept where its untrimmed rows were set aside, those gaps were too short for the
-            // next sheet's, and pages were opened for them, as large as before trimming.
-            if (done.levels != null && rows(done.levels) < ALLOCATOR.run(index)) {
+            // left: kept where its rows were set aside, those gaps were too short for the next
+            // sheet's, and pages were opened for them, as large as before trimming.
+            if (done.levels != null && rows(done.levels) != ALLOCATOR.run(index)) {
                 BAKING.remove(index);
                 ALLOCATOR.free(index);
                 index = ALLOCATOR.allocate(key, rows(done.levels));
