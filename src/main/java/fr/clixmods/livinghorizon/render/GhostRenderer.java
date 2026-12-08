@@ -34,7 +34,6 @@ import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.track.RestingPlayers;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
-import fr.clixmods.livinghorizon.track.SeedDraws;
 import fr.clixmods.livinghorizon.track.SharedPositions;
 import fr.clixmods.livinghorizon.track.Underground;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -789,7 +788,7 @@ public final class GhostRenderer {
             if (overVoid(minecraft, eye, mob.id(), mob.cull, puppet, config)) continue;
             // Its own box is its key: the GPU's answer is kept on it, no lookup by id.
             if (occluded(mob.cull, puppet, config, mob.cull)) continue;
-            Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
+            Mark copy = mob.guessed() ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
             mob.drawn(frameNanos);
             // Held by easter egg 15, its head turned apart from its body: a model, which shows it.

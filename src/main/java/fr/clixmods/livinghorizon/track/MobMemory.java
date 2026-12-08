@@ -201,6 +201,16 @@ public final class MobMemory {
 
         /** Said by the renderer each frame it draws this copy, with the frame's clock. */
         public void drawn(long now) { drawnAt = now; }
+        /** {@link SeedDraws#foreseen} of its id: 0 not worked out yet, 1 guessed, 2 not. */
+        private transient byte guessed;
+        /**
+         * Guessed from the seed rather than met ({@link SeedDraws#foreseen}), worked out once: its id
+         * is not read again for each frame it is drawn.
+         */
+        public boolean guessed() {
+            if (guessed == 0) guessed = SeedDraws.foreseen(id) ? (byte) 1 : (byte) 2;
+            return guessed == 1;
+        }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
