@@ -538,6 +538,7 @@
   "livinghorizon.debug.hud.hidden": "ブロックの裏：%s",
   "livinghorizon.debug.f3.polygons": "%sポリゴン（%s三角形）- 完全なモデル%s、%sポリゴン、インポスター%s",
   "livinghorizon.debug.f3.impostors": "インポスター：%sシートをベイク済み、%s待機中",
+  "livinghorizon.debug.f3.impostorMemory": "インポスターのビデオメモリ：%s MB - Mob %s/%s MB、プレイヤー %s/%s MB、プレビュー %s MB、ベイク %s MB",
   "livinghorizon.debug.f3.birds": "鳥：%s羽を描画 - モデル%s、インポスター%s",
   "livinghorizon.debug.f3.impostorsFailed": "インポスター：ベイクに失敗したため、完全なモデルを使用します（ログを参照）",
   "livinghorizon.debug.f3.title.mobs": "Living Horizon：画面上のモブ",

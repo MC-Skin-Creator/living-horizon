@@ -538,6 +538,7 @@
   "livinghorizon.debug.hud.hidden": "Blokların arkasında: %s",
   "livinghorizon.debug.f3.polygons": "%s çokgen (%s üçgen) - %s tam model, %s çokgen; %s taklit",
   "livinghorizon.debug.f3.impostors": "Taklitler: %s sayfa oluşturuldu, %s bekliyor",
+  "livinghorizon.debug.f3.impostorMemory": "Taklitlerin video belleği: %s MB - canlılar %s/%s MB, oyuncular %s/%s MB, önizlemeler %s MB, oluşturma %s MB",
   "livinghorizon.debug.f3.birds": "Kuşlar: %s çizildi - %s model, %s taklit",
   "livinghorizon.debug.f3.impostorsFailed": "Taklitler: oluşturma başarısız oldu, tam modeller kullanılıyor (günlüğe bakın)",
   "livinghorizon.debug.f3.title.mobs": "Living Horizon: ekrandaki yaratıklar",

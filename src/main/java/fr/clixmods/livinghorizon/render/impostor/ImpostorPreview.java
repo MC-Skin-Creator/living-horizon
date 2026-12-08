@@ -28,6 +28,8 @@ public final class ImpostorPreview {
     private static final class Page {
         /** Null until read. */
         @Nullable AbstractTexture texture;
+        /** Bytes of video memory {@link #texture} takes. */
+        long bytes;
         /** Its colours as read, for the sheets' own previews. */
         int @Nullable [] colours;
         int width;
@@ -40,11 +42,14 @@ public final class ImpostorPreview {
     private static final class Sheet {
         final AbstractTexture texture;
         final int version;
+        /** Bytes of video memory {@link #texture} takes. */
+        final long bytes;
         long used;
 
-        Sheet(AbstractTexture texture, int version) {
+        Sheet(AbstractTexture texture, int version, long bytes) {
             this.texture = texture;
             this.version = version;
+            this.bytes = bytes;
         }
     }
 
@@ -103,7 +108,7 @@ public final class ImpostorPreview {
                     ImpostorViews.TILE * tall, 1);
             backend.write(texture, 0, 0, 0, wide, ImpostorViews.TILE * tall, pixels);
             Minecraft.getInstance().getTextureManager().register(sheetId(sheet.index()), texture);
-            SHEETS.put(sheet.index(), shown = new Sheet(texture, page.version));
+            SHEETS.put(sheet.index(), shown = new Sheet(texture, page.version, (long) pixels.length * ImpostorAtlas.PIXEL_BYTES));
         }
         shown.used = System.currentTimeMillis();
         return sheetId(sheet.index());
@@ -124,6 +129,17 @@ public final class ImpostorPreview {
             if (entry.getValue().version != VERSIONS.getOrDefault(entry.getKey(), 0)) return false;
         }
         return true;
+    }
+
+    /**
+     * Bytes of video memory the previews shown lately take: a level of each page read back, each
+     * sheet laid out again. Kept {@link #KEEP} once no screen asks for them.
+     */
+    static long bytes() {
+        long bytes = 0;
+        for (Page page : PAGES.values()) if (page.texture != null) bytes += page.bytes;
+        for (Sheet sheet : SHEETS.values()) bytes += sheet.bytes;
+        return bytes;
     }
 
     /** A sheet was placed in page {@code number}: its previews are read again when next asked for. */
@@ -183,6 +199,7 @@ public final class ImpostorPreview {
             int[] pixels = packed ? decode(both[0], both[1], width, height) : both[0];
             if (preview.texture == null) {
                 preview.texture = backend.create("living horizon impostor preview " + number, width, height, 1);
+                preview.bytes = (long) width * height * ImpostorAtlas.PIXEL_BYTES;
                 Minecraft.getInstance().getTextureManager().register(id(number), preview.texture);
             }
             backend.write(preview.texture, 0, 0, 0, width, height, pixels);

@@ -538,6 +538,7 @@
   "livinghorizon.debug.hud.hidden": "Hinter Blöcken: %s",
   "livinghorizon.debug.f3.polygons": "%s Polygone (%s Dreiecke) - %s volle Modelle, %s Polygone; %s Impostoren",
   "livinghorizon.debug.f3.impostors": "Impostoren: %s Bögen gebacken, %s wartend",
+  "livinghorizon.debug.f3.impostorMemory": "Grafikspeicher der Impostoren: %s MB - Kreaturen %s/%s MB, Spieler %s/%s MB, Vorschauen %s MB, Backen %s MB",
   "livinghorizon.debug.f3.birds": "Vögel: %s gezeichnet - %s Modelle, %s Impostoren",
   "livinghorizon.debug.f3.impostorsFailed": "Impostoren: Backen fehlgeschlagen, volle Modelle werden verwendet (siehe Protokoll)",
   "livinghorizon.debug.f3.title.mobs": "Living Horizon: Kreaturen auf dem Bildschirm",
