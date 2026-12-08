@@ -124,10 +124,13 @@ vec3 octaCorner(vec3 middle, int corner, int first, int strips, int left, int ri
 // texture. dx, dy: how far the point moves across the page from one pixel to the next. Read whole
 // (texelFetch), never blended with the texels round it nor with another level: blended, a picture was
 // blurred next to its model, whose low resolution texels the game draws as hard squares.
-int octaLevel(vec2 dx, vec2 dy, ivec2 size) {
+float octaLod(vec2 dx, vec2 dy, ivec2 size) {
     vec2 x = dx * vec2(size), y = dy * vec2(size);
-    float lod = 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
-    return clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
+    return 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
+}
+
+int octaLevel(vec2 dx, vec2 dy, ivec2 size) {
+    return clamp(int(floor(octaLod(dx, dy, size))), 0, OCTA_LEVELS - 1);
 }
 
 ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
@@ -203,12 +206,24 @@ float octaTrimmedDepthAt(sampler2D page, ivec2 t, int level, ivec4 rect, ivec2 a
 }
 
 // The depth of a trimmed frame at a point of its tile (p, pixels), at a level, blended between the
-// four texels round it as the page's filter blended them before the frames were trimmed.
-float octaTrimmedDepth(sampler2D page, vec2 p, int level, ivec4 rect, ivec2 at, int top) {
+// four texels round it.
+float octaTrimmedDepthLinear(sampler2D page, vec2 p, int level, ivec4 rect, ivec2 at, int top) {
     vec2 q = p / float(1 << level) - 0.5;
     ivec2 i = ivec2(floor(q));
     vec2 f = q - floor(q);
     float d00 = octaTrimmedDepthAt(page, i, level, rect, at, top), d10 = octaTrimmedDepthAt(page, i + ivec2(1, 0), level, rect, at, top);
     float d01 = octaTrimmedDepthAt(page, i + ivec2(0, 1), level, rect, at, top), d11 = octaTrimmedDepthAt(page, i + ivec2(1, 1), level, rect, at, top);
     return mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y);
+}
+
+// The depth of a trimmed frame at a point of its tile (p, pixels), read as the page's sampler read it
+// before the frames were trimmed: the nearest texel magnified, blended between two levels farther
+// (lod: octaLod). Read at one level only, a texel here and there moved across the figure.
+float octaTrimmedDepth(sampler2D page, vec2 p, float lod, ivec4 rect, ivec2 at, int top) {
+    if (lod <= 0.0) return octaTrimmedDepthAt(page, ivec2(floor(p)), 0, rect, at, top);
+    float l = min(lod, float(OCTA_LEVELS - 1));
+    int level = int(floor(l));
+    float depth = octaTrimmedDepthLinear(page, p, level, rect, at, top);
+    if (level < OCTA_LEVELS - 1) depth = mix(depth, octaTrimmedDepthLinear(page, p, level + 1, rect, at, top), l - float(level));
+    return depth;
 }

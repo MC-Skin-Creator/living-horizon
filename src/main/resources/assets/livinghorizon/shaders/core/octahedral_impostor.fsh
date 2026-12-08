@@ -43,7 +43,8 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 #ifdef PACKED
     // Trimmed (TrimmedFrames): the frame's rectangle, read texel by texel at the plane's level.
     ivec2 pageSize = textureSize(Sampler0, 0);
-    int row = octaPaletteRow(sheetV, gridTall.y), level = octaLevel(dx, dy, pageSize);
+    float lod = octaLod(dx, dy, pageSize);
+    int row = octaPaletteRow(sheetV, gridTall.y), level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
     int top = int(sheetV.x * float(pageSize.y) + 0.5);
     ivec2 at;
     ivec4 rect = octaRect(texelFetch(Sampler1, ivec2(OCTA_COLOURS + frame, row), 0), at);
@@ -53,7 +54,7 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     // Read where the surface is, not where the frame's plane is: one step, from the depth there,
     // filtered as the page's sampler filters it.
 #ifdef PACKED
-    float depth = octaTrimmedDepth(Sampler0, octaFramePoint(uv), level, rect, at, top);
+    float depth = octaTrimmedDepth(Sampler0, octaFramePoint(uv), lod, rect, at, top);
 #else
     float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
 #endif

@@ -54,7 +54,8 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     vec2 dx = dFdx(plane), dy = dFdy(plane);
     // Packed, trimmed (TrimmedFrames): the frame's rectangle, read texel by texel at the plane's level.
     ivec2 pageSize = textureSize(Sampler0, 0), at = ivec2(0);
-    int row = octaPaletteRow(sheetV, gridTall.y), level = octaLevel(dx, dy, pageSize);
+    float lod = octaLod(dx, dy, pageSize);
+    int row = octaPaletteRow(sheetV, gridTall.y), level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
     int top = int(sheetV.x * float(pageSize.y) + 0.5);
     ivec4 rect = ivec4(0);
     if (packed) {
@@ -63,7 +64,7 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     }
     if (normals && (Variant & 2) != 0) {
         // Read where the surface is, not where the frame's plane is: one step, from the depth there.
-        float depth = packed ? octaTrimmedDepth(Sampler0, octaFramePoint(uv), level, rect, at, top)
+        float depth = packed ? octaTrimmedDepth(Sampler0, octaFramePoint(uv), lod, rect, at, top)
                 : texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
         float out_ = (1.0 - 2.0 * depth) * size * 0.5;
         vec3 v = normalize(worldPos);

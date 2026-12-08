@@ -1099,10 +1099,14 @@ camera, folds the way to the camera onto the grid and picks the frames:
   instead of 8. Each frame's rectangle is a texel of the palette row after the 256 colours (where it
   starts in its tile, its size, where it went), read by the shader (`octaRect`), which reads a texel
   only inside it (`octaTrimmedTexel`) and blends the parallax's depth by hand between the four texels
-  round the point (`octaTrimmedDepth`): kept in the rectangle within 3 texels, the depth the tile's
-  bled border held, and the frame's plane farther. The run set aside for the bake is cut once the
-  sheet is trimmed (`SheetAllocator.shrink`), and a sheet read back from disk takes the rows it was
-  saved with. The bands are read in the rectangles (`TrimmedFrames.bands`).
+  round the point (`octaTrimmedDepth`), as the page's sampler read it before: the nearest texel
+  magnified, two levels blended farther (read at one level only, a texel here and there moved across
+  the figure); kept in the rectangle within 3 texels, the depth the tile's bled border held, and the
+  frame's plane farther. The run set aside for the bake is given back once the sheet is trimmed, and
+  the sheet takes the first run it fits, often a gap another left (kept where its untrimmed rows were,
+  those gaps were too short for the next bake and pages were opened as large as before); a sheet read
+  back from disk takes the rows it was saved with. The bands are read in the rectangles
+  (`TrimmedFrames.bands`).
 - *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
   kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
   CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes
