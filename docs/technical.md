@@ -1083,12 +1083,13 @@ camera, folds the way to the camera onto the grid and picks the frames:
   exact), alpha the depth. The palette, 256 colours, then the frames' rectangles (`TrimmedFrames`),
   is a row beside each of the sheet's tile rows in a texture of the page's own (`PALETTES`), which
   the shader reads by the normal map's name. Half the memory of the colours and a normal map. A
-  frame's colours are those of the figure's textures (crisp levels), 3 to 116 for the game's mobs;
-  a look of more (see-through layers blended over others, a skin of many shades) is not packed
-  (`MANY_COLOURS`): its row is given back once its pixels are worked out and it is placed on a page
-  with normal maps. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages of its own, and the
-  variant of the shader follows the page, never the options alone. Sheets saved before are packed as
-  they are read (`ImpostorDisk.packed`). The screens cannot show a packed page as it is:
+  frame's colours are those of the figure's textures (crisp levels), 3 to 116 for most of the game's
+  mobs; a look of more (see-through layers blended over others, a skin of many shades: the creeper's
+  576) is not packed (`MANY_COLOURS`): its row is given back once its pixels are worked out and it
+  is placed on a page with normal maps. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages
+  of its own, and the variant of the shader follows the page, never the options alone. Sheets saved
+  before are packed as they are read (`ImpostorDisk.packed`). The screens cannot show a packed page
+  as it is:
   `ImpostorPreview` reads it back with its palettes when one asks, and shows its colours, each sheet
   laid out again untrimmed for the impostor screen.
   Measured with the `octafront` and `octahard` scenarios: the pictures change by less than a level
