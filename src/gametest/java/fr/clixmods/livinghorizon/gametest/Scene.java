@@ -293,7 +293,12 @@ public final class Scene {
                     line = 0;
                 }
                 var page = ImpostorAtlas.shownId(number);
-                if (page == null) continue;
+                if (page == null) {
+                    // Laid out all the same, as atlasRect counts it.
+                    x += wide / 2 + 8;
+                    line = Math.max(line, tall / 2);
+                    continue;
+                }
                 //? if >=1.21.6 {
                 graphics.blit(page, x, y, x + wide / 2, y + tall / 2, 0f, 1f, 0f, 1f);
                 //?} else {

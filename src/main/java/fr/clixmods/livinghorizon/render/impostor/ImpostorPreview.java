@@ -81,8 +81,14 @@ public final class ImpostorPreview {
     static @Nullable Identifier shown(ImpostorAtlas.Sheet sheet) {
         int number = sheet.page();
         Page page = page(number);
-        if (page.colours == null || page.palettes == null) return null;
         Sheet shown = SHEETS.get(sheet.index());
+        // Built only from a read as new as the page: an older one may hold another sheet in its rows.
+        boolean current = page.colours != null && page.palettes != null && page.version == VERSIONS.getOrDefault(number, 0);
+        if (!current) {
+            if (shown == null) return null;
+            shown.used = System.currentTimeMillis();
+            return sheetId(sheet.index());
+        }
         if (shown == null || shown.version != page.version) {
             if (shown != null) Minecraft.getInstance().getTextureManager().release(sheetId(sheet.index()));
             int tall = ImpostorViews.tall(sheet.grid()), wide = ImpostorViews.TILE * ImpostorViews.VIEWS;
@@ -106,7 +112,8 @@ public final class ImpostorPreview {
         Page page = PAGES.computeIfAbsent(number, n -> new Page());
         page.used = System.currentTimeMillis();
         int version = VERSIONS.getOrDefault(number, 0);
-        if (page.version != version && page.reading != version) read(number, page, version);
+        // One read at a time: started again for every sheet placed meanwhile, none would end.
+        if (page.version != version && page.reading < 0) read(number, page, version);
         return page;
     }
 
@@ -161,22 +168,36 @@ public final class ImpostorPreview {
         preview.reading = version;
         BakeBackend backend = ImpostorAtlas.backend();
         int rows = height / ImpostorViews.TILE;
-        backend.read(page, 0, width, height, texels -> backend.read(palettes, 0, TrimmedFrames.ROW, rows, colours -> {
-            // Thrown away meanwhile, or a newer one asked for.
+        // Both read now, while both textures are open; joined once both are back, frames later from 1.21.5.
+        int[][] both = new int[2][];
+        boolean[] back = new boolean[2];
+        Runnable join = () -> {
+            if (!back[0] || !back[1]) return;
+            // Thrown away meanwhile.
             if (PAGES.get(number) != preview || preview.reading != version) return;
             preview.reading = -1;
-            if (texels == null || colours == null) return;
-            int[] pixels = decode(texels, colours, width, height);
+            if (both[0] == null || both[1] == null) return;
+            int[] pixels = decode(both[0], both[1], width, height);
             if (preview.texture == null) {
                 preview.texture = backend.create("living horizon impostor preview " + number, width, height, 1);
                 Minecraft.getInstance().getTextureManager().register(id(number), preview.texture);
             }
             backend.write(preview.texture, 0, 0, 0, width, height, pixels);
             preview.colours = pixels;
-            preview.palettes = colours;
+            preview.palettes = both[1];
             preview.width = width;
             preview.version = version;
-        }));
+        };
+        backend.read(page, 0, width, height, texels -> {
+            both[0] = texels;
+            back[0] = true;
+            join.run();
+        });
+        backend.read(palettes, 0, TrimmedFrames.ROW, rows, colours -> {
+            both[1] = colours;
+            back[1] = true;
+            join.run();
+        });
     }
 
     /**

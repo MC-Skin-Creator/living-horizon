@@ -139,6 +139,18 @@ class SheetAllocatorTest {
     }
 
     @Test
+    void anEmptyPageOfAnotherLayoutGivesItsRoomBack() {
+        // Its sheets forgotten (Normal Map turned off, a shader pack turned on): no kind holds it any more.
+        mobTiles = 2 * FIRST;
+        for (int look = 0; look < FIRST; look++) assertTrue(place(new Key(COW, look, 1, 1)) >= 0);
+        allocator.removeIf(key -> true);
+        int pig = place(new Key(PIG, 0));
+        assertTrue(pig >= 0);
+        assertTrue(opened.getFirst().released);
+        assertEquals(0, allocator.layout(pig / STRIDE));
+    }
+
+    @Test
     void aPageOfAnotherLayoutStaysWhileASheetOnItIsInUse() {
         mobTiles = 2 * FIRST;
         for (int look = 0; look < FIRST; look++) assertTrue(place(new Key(COW, look, 1, 1)) >= 0);

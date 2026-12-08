@@ -1097,6 +1097,8 @@ public final class ImpostorAtlas {
     /** A sheet thrown away: the figures sharing it, and its pixels, go with it. */
     private static void forget(ImpostorKey key) {
         ImpostorKey.forget(key);
+        // Baked again, it is packed if it fits a palette then: a player's skin may have changed.
+        MANY_COLOURS.remove(key);
         ORIGINS.remove(key);
         WALKERS.remove(key);
         BAKED_FROM.remove(key);
