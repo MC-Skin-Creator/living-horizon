@@ -15,8 +15,9 @@ import java.util.Arrays;
  *
  * <p>The colours are those of the figure's own textures: the octahedral levels are crisp (each
  * pixel one of the colours below it, {@link ImpostorPixels#crisp}), so a figure has as many as its
- * textures, 3 to 116 for the game's mobs, and a palette of 256 holds them exactly. A figure with more
- * (see-through layers blended over others, a skin of many shades) is not packed: {@link #palette}
+ * textures, 3 to 116 for most of the game's mobs, and a palette of 256 holds them exactly. A figure
+ * with more (see-through layers blended over others, a skin of many shades: the creeper's 576) is not
+ * packed: {@link #palette}
  * gives none, and its sheet keeps its colours and its normal map.
  */
 public final class PackedTexels {
