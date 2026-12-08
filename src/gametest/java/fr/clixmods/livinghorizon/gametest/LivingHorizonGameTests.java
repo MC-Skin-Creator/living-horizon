@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkWorldScenario;
@@ -139,6 +140,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ThreadAdaptersScenario(),
             new OctaOptionsScenario(),
             new OctaFullScenario(),
+            new VideoMemoryScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),

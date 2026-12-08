@@ -336,6 +336,9 @@ class SheetAllocatorTest {
         // The mobs are full; the players still have all of theirs, on pages of their own.
         int player = place(new Key(SheetAllocator.PLAYER, 0));
         assertEquals(1, player / STRIDE);
+        assertTrue(allocator.players(1));
+        assertFalse(allocator.players(0));
+        assertFalse(allocator.players(2));
         assertEquals(FIRST, allocator.taken(true));
         assertEquals(-1, allocator.allocate(new Key(PIG, 0)));
     }
