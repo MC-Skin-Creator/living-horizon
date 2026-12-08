@@ -130,8 +130,10 @@ public final class MannequinsScenario implements Scenario {
             int[] rect = context.computeOnClient(minecraft -> Scene.atlasRect(caped[0]));
             if (rect == null) throw new AssertionError("the caped mannequin copy has no impostor sheet");
             // Kai is blond, so a few gold pixels show from the front too: the back views must hold
-            // many more, the cape seen whole.
-            int[] gold = goldPixels(atlas, rect);
+            // many more, the cape seen whole. An octahedral sheet's frames are trimmed: each counted
+            // in the column its tile had.
+            int[][] frames = context.computeOnClient(minecraft -> Scene.atlasFrames(caped[0]));
+            int[] gold = frames == null ? goldPixels(atlas, rect) : goldPixels(atlas, frames);
             int back = gold[3] + gold[4] + gold[5], front = gold[7] + gold[0] + gold[1];
             Scene.log("mannequins cape pixels in the sheet: " + back + " from behind, " + front + " from the front, by view "
                     + java.util.Arrays.toString(gold));
@@ -169,6 +171,17 @@ public final class MannequinsScenario implements Scenario {
                     gold[Math.min(ImpostorViews.VIEWS - 1, (x - rect[0]) * ImpostorViews.VIEWS / rect[2])]++;
                 }
             }
+        }
+        return gold;
+    }
+
+    /** The same for a trimmed sheet: each frame's rectangle counted in its tile's column ({@link ImpostorViews#frameX}). */
+    private static int[] goldPixels(Path screenshot, int[][] frames) {
+        int[] gold = new int[ImpostorViews.VIEWS];
+        for (int frame = 0; frame < frames.length; frame++) {
+            if (frames[frame] == null) continue;
+            int[] counted = goldPixels(screenshot, frames[frame]);
+            for (int count : counted) gold[frame % ImpostorViews.VIEWS] += count;
         }
         return gold;
     }

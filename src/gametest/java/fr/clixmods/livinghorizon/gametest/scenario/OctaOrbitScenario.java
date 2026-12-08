@@ -29,6 +29,11 @@ public final class OctaOrbitScenario implements Scenario {
     private static final int[] DISTANCES = {8, 24, 64};
     /** Degrees between two screenshots round a mob. */
     private static final int STEP = 15;
+    /**
+     * A shorter round with {@code -Dlh.orbit=quick}, for a slow run (a shader pack on llvmpipe): two
+     * mobs, one distance, every 45 degrees, and no frame rate.
+     */
+    private static final boolean QUICK = "quick".equals(System.getProperty("lh.orbit"));
     /** A dozen mobs of fixed looks, for the video memory. */
     private static final String[][] SET = {
             {"villager", ",VillagerData:{profession:\"minecraft:farmer\",level:2,type:\"minecraft:plains\"}"},
@@ -55,7 +60,7 @@ public final class OctaOrbitScenario implements Scenario {
             Scene.command(world, "time set noon");
             Scene.command(world, "weather clear");
             double ground = context.computeOnClient(minecraft -> minecraft.player.getY());
-            for (String[] mob : MOBS) {
+            for (String[] mob : QUICK ? java.util.Arrays.copyOf(MOBS, 2) : MOBS) {
                 clear(world);
                 context.waitTicks(10);
                 Scene.command(world, String.format(Locale.ROOT, "summon %s 0.5 %.2f 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,"
@@ -67,8 +72,8 @@ public final class OctaOrbitScenario implements Scenario {
                     // The pictures baked before the first one is taken, from the front.
                     orbit(world, 0, 0, ground, middle);
                     context.waitTicks(pictured ? 200 : 40);
-                    for (int distance : DISTANCES) {
-                        for (int angle = 0; angle < 360; angle += STEP) {
+                    for (int distance : QUICK ? new int[]{24} : DISTANCES) {
+                        for (int angle = 0; angle < 360; angle += QUICK ? 45 : STEP) {
                             orbit(world, distance, angle, ground, middle);
                             context.waitTicks(3);
                             Scene.screenshot(context, this, String.format(Locale.ROOT, "%s-%d-%03d-%s", mob[0], distance, angle,
@@ -78,7 +83,7 @@ public final class OctaOrbitScenario implements Scenario {
                 }
             }
             memory(context, world, ground);
-            frameRate(context, world, ground);
+            if (!QUICK) frameRate(context, world, ground);
             context.runOnClient(minecraft -> hideGui(minecraft, false));
         }
     }
@@ -154,7 +159,9 @@ public final class OctaOrbitScenario implements Scenario {
         } catch (ReflectiveOperationException e) {
             row = 256;
         }
-        for (int number : pagesOf("PALETTES")) bytes += 4L * row * (ImpostorAtlas.pageHeight(number) / 64);
+        for (String tables : new String[]{"TABLES", "PALETTES"}) {
+            for (int number : pagesOf(tables)) bytes += 4L * row * (ImpostorAtlas.pageHeight(number) / 64);
+        }
         return bytes;
     }
 
