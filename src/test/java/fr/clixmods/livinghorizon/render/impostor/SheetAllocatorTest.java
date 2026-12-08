@@ -139,6 +139,30 @@ class SheetAllocatorTest {
     }
 
     @Test
+    void aPageOfAnotherLayoutSharedByKindsGivesItsRoomBack() {
+        // Normal Map turned off with the pages full: cows and pigs share the only page, of the old layout.
+        mobTiles = 2 * FIRST;
+        for (int look = 0; look < FIRST; look++) assertTrue(place(new Key(look % 2 == 0 ? COW : PIG, look, 1, 1)) >= 0);
+        now += SheetAllocator.IN_USE + 1;
+        int index = place(new Key(COW, 100, 1, 0));
+        assertTrue(index >= 0);
+        assertTrue(opened.getFirst().released);
+        assertEquals(0, allocator.layout(index / STRIDE));
+        assertEquals(FIRST, dropped.size());
+        assertTrue(dropped.stream().anyMatch(key -> key.type().equals(PIG)));
+    }
+
+    @Test
+    void aTallerSheetTakesTheRowsOfUnusedKinds() {
+        // The grid made larger with the pages full: the cows' rows alone are never side by side.
+        mobTiles = FIRST;
+        for (int look = 0; look < FIRST; look++) assertTrue(place(new Key(look % 2 == 0 ? COW : PIG, look)) >= 0);
+        now += SheetAllocator.IN_USE + 1;
+        assertEquals(0, place(new Key(COW, 100, 4)));
+        assertEquals(List.of(new Key(COW, 0), new Key(PIG, 1), new Key(COW, 2), new Key(PIG, 3)), dropped);
+    }
+
+    @Test
     void anEmptyPageOfAnotherLayoutGivesItsRoomBack() {
         // Its sheets forgotten (Normal Map turned off, a shader pack turned on): no kind holds it any more.
         mobTiles = 2 * FIRST;
@@ -248,12 +272,14 @@ class SheetAllocatorTest {
     @Test
     void nothingGivesWayWhenNoRunCanBeMade() {
         mobTiles = FIRST;
-        // Rows taken in turn by the cow and the pig: freeing every cow leaves no two rows together.
+        // Rows taken in turn by the cow and the pig, the pigs still drawn: freeing every cow leaves no
+        // two rows together.
         for (int look = 0; look < FIRST / 2; look++) {
             place(new Key(COW, look));
             place(new Key(PIG, look));
         }
         now += SheetAllocator.IN_USE + 1;
+        for (int look = 0; look < FIRST / 2; look++) allocator.touch(new Key(PIG, look));
         assertEquals(-1, allocator.allocate(new Key(COW, 99, 2)));
         assertTrue(dropped.isEmpty());
         assertEquals(FIRST, allocator.size());
@@ -274,11 +300,20 @@ class SheetAllocatorTest {
     }
 
     @Test
-    void anotherKindIsNeverThrownOutForRoom() {
+    void anUnusedKindGivesWayToAnother() {
         mobTiles = FIRST;
         for (int look = 0; look < FIRST; look++) place(new Key(COW, look));
         now += SheetAllocator.IN_USE + 1;
-        // No room, and the cows unused do not give theirs to the pig.
+        // No room: the cow unused for longest gives its row to the pig.
+        assertEquals(0, place(new Key(PIG, 0)));
+        assertEquals(List.of(new Key(COW, 0)), dropped);
+    }
+
+    @Test
+    void anotherKindInUseIsNeverThrownOutForRoom() {
+        mobTiles = FIRST;
+        for (int look = 0; look < FIRST; look++) place(new Key(COW, look));
+        // The cows were just drawn: the pig waits.
         assertEquals(-1, allocator.allocate(new Key(PIG, 0)));
         assertTrue(dropped.isEmpty());
     }
