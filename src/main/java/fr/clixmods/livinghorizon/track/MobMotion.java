@@ -356,7 +356,6 @@ final class MobMotion {
         // Each one at its own point of its flight.
         double t = clock + Math.floorMod(seed >> 17, 4000L);
         flight.at(seed, t, flyNow);
-        flight.at(seed, t + 1, flyNext);
         double tx = mob.x + flyNow[0], ty = mob.y + flyNow[1], tz = mob.z + flyNow[2];
         if (home > 0) {
             // Close to the hand-over: back towards the spot where the real one was last seen.
@@ -384,6 +383,7 @@ final class MobMotion {
             tiltTo = 0f;
         } else {
             // Hanging where its flight has it: the way its flight goes on.
+            flight.at(seed, t + 1, flyNext);
             double nx = flyNext[0] - flyNow[0], nz = flyNext[2] - flyNow[2];
             turnTo = len(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
             tiltTo = 0f;
