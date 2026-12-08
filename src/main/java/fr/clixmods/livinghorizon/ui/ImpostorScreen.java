@@ -248,14 +248,21 @@ public final class ImpostorScreen extends Screen {
         walks(rows);
         rows.removeIf(row -> tabOf(row.key()) != tab || ImpostorKey.walk(ImpostorKey.classic(row.key())) != null);
         boolean players = tab == Tab.PLAYERS;
-        boolean over = ImpostorAtlas.memory(players) > ImpostorAtlas.memoryLimit(players);
+        boolean over = ImpostorAtlas.loaded(players) > ImpostorAtlas.memoryLimit(players);
         graphics.drawCenteredString(font, status(rows.size()), width / 2, 44, over ? OVER : DIM);
         if (!rows.isEmpty()) {
             Component line = origins(rows);
             long animated = rows.stream().filter(row -> walks.containsKey(row.key())).count();
             if (animated > 0) {
                 // How many walk, and what their walks take: Animated Pictures costs video memory.
-                long bytes = animated * ImpostorWalk.FRAMES * ImpostorAtlas.sheetBytes();
+                // Each step's rows once: two looks may share a step's pixels.
+                long bytes = 0;
+                java.util.Set<Integer> counted = new java.util.HashSet<>();
+                for (ImpostorAtlas.Baked row : rows) {
+                    ImpostorAtlas.Sheet[] steps = walks.get(row.key());
+                    if (steps == null) continue;
+                    for (ImpostorAtlas.Sheet step : steps) if (counted.add(step.index())) bytes += ImpostorAtlas.bytes(step);
+                }
                 line = line.copy().append("  ·  ").append(Component.translatable(KEY + "animatedCount", animated,
                         megabytes(bytes)).withStyle(style -> style.withColor(ANIMATED_COLOR & 0xFFFFFF)));
             }
@@ -596,7 +603,7 @@ public final class ImpostorScreen extends Screen {
         if (!config.anyImpostors()) return Component.translatable(KEY + "off");
         if (ImpostorAtlas.failed()) return Component.translatable("livinghorizon.debug.f3.impostorsFailed");
         boolean players = tab == Tab.PLAYERS;
-        return Component.translatable(KEY + "memory", megabytes(ImpostorAtlas.memory(players)),
+        return Component.translatable(KEY + "memory", megabytes(ImpostorAtlas.loaded(players)),
                 megabytes(ImpostorAtlas.memoryLimit(players)), pictures, ImpostorAtlas.waiting());
     }
 

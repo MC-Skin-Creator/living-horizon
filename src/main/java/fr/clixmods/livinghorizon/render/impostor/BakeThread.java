@@ -363,6 +363,22 @@ public final class BakeThread {
 
     private static int program, vertexArray, vertexBuffer, sampler, framebuffer, colour, depthTexture;
     private static int fbWidth, fbHeight, projection, light0, light1, lit, cutout;
+    /** Bytes the vertex buffer was last given. */
+    private static long vertexBytes;
+    /** Bytes of video memory the thread's target and vertex buffer take, read on the render thread. */
+    private static volatile long held;
+
+    /**
+     * Bytes of video memory the thread holds: its target (a colour and a depth texture, the size
+     * of the last job) and its vertex buffer, with Vulkan its read-back buffer too. Kept once made:
+     * the thread never gives them back.
+     */
+    static long memory() {
+        //? if >=26.2 {
+        /*return held + VulkanBake.memory();
+        *///?} else
+        return held;
+    }
 
     private static void run() {
         try {
@@ -506,6 +522,7 @@ public final class BakeThread {
         }
         fbWidth = width;
         fbHeight = height;
+        held = (long) width * height * 2 * ImpostorAtlas.PIXEL_BYTES + vertexBytes;
     }
 
     private static void draw(Job job) {
@@ -550,6 +567,8 @@ public final class BakeThread {
             FloatBuffer data = vertices(piece.mesh, job.moves);
             try {
                 GL33C.glBufferData(GL33C.GL_ARRAY_BUFFER, data, GL33C.GL_STREAM_DRAW);
+                vertexBytes = (long) data.limit() * Float.BYTES;
+                held = (long) fbWidth * fbHeight * 2 * ImpostorAtlas.PIXEL_BYTES + vertexBytes;
                 GL33C.glDrawArrays(GL33C.GL_TRIANGLES, 0, data.limit() / FLOATS);
             } finally {
                 MemoryUtil.memFree(data);

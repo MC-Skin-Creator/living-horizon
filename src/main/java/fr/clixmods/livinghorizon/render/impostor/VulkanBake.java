@@ -116,6 +116,20 @@ final class VulkanBake {
     private static long colour, colourMemory, colourView, depth, depthMemory, depthView, framebuffer;
     private static long readBuffer, readMemory, readBytes;
     private static long vertexBuffer, vertexMemory, vertexBytes;
+    /^* Bytes of video memory the images and buffers above take, read on the render thread. ^/
+    private static volatile long held;
+
+    /^*
+     * Bytes of video memory the thread holds: its colour and depth images, the size of the last
+     * job, its read-back buffer and its vertex buffer, as asked for (the driver may round them up).
+     ^/
+    static long memory() {
+        return held;
+    }
+
+    private static void note() {
+        held = (long) width * height * 2 * 4 + readBytes + vertexBytes;
+    }
     private static ByteBuffer readMapped, vertexMapped;
 
     /^* Image views at most a figure's pieces bind; more and the figure stays on the game's thread. ^/
@@ -466,6 +480,7 @@ final class VulkanBake {
         readMapped = map(readMemory, readBytes);
         width = w;
         height = h;
+        note();
     }
 
     /^* The vertex buffer, grown to hold at least {@code bytes}. ^/
@@ -478,6 +493,7 @@ final class VulkanBake {
         vertexMemory = made[1];
         vertexMapped = map(vertexMemory, size);
         vertexBytes = size;
+        note();
     }
 
     private static void draw(BakeThread.Job job) throws InterruptedException {

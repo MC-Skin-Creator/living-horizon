@@ -356,6 +356,12 @@ final class SheetAllocator<K, T> {
         return page == null ? 0 : page.tiles * ImpostorViews.TILE;
     }
 
+    /** Whether a page holds the players' sheets rather than the mobs'; false for a number not in use. */
+    boolean players(int number) {
+        Page page = page(number);
+        return page != null && page.players;
+    }
+
     /** The layout of a page, -1 for a number not in use. */
     int layout(int number) {
         Page page = page(number);

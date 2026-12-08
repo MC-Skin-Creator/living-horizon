@@ -133,6 +133,16 @@ final class OverrideBake implements BakeBackend {
      */
     private final java.util.Map<Long, Target> targets = new java.util.HashMap<>();
     private @Nullable Lighting lighting;
+    /** The read-back buffers not closed yet, for {@link #memory}. */
+    private final LiveBuffers buffers = new LiveBuffers();
+
+    @Override
+    public long memory() {
+        long bytes = buffers.bytes();
+        // A colour and a depth texture of one level each, 4 bytes a pixel.
+        for (long key : targets.keySet()) bytes += (key >>> 32) * (key & 0xFFFFFFFFL) * 2 * ImpostorAtlas.PIXEL_BYTES;
+        return bytes;
+    }
 
     @Override
     public AbstractTexture create(String label, int width, int height, int mips) {
@@ -141,8 +151,8 @@ final class OverrideBake implements BakeBackend {
 
     @Override
     public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
-        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES);
+        GpuBuffer buffer = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES));
         RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, () -> {
             int[] pixels = null;
             //? if >=26.2 {
@@ -255,16 +265,16 @@ final class OverrideBake implements BakeBackend {
         GpuDevice device = RenderSystem.getDevice();
         batch.bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
         int views = batch.views = request.views();
-        batch.buffer = device.createBuffer(() -> "living horizon impostor read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.bytes * views);
+        batch.buffer = buffers.add(device.createBuffer(() -> "living horizon impostor read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.bytes * views));
         // The depth, one float a pixel, for the normal maps.
         batch.depthBytes = render * render * Float.BYTES;
         // Octahedral frames read their depth straight from OpenGL too: the game's copy of a depth
         // texture reads from a framebuffer without colour, which some drivers (Mesa) refuse. With
         // Vulkan (from 26.2) there is no OpenGL to read from, and the game's copy works.
         boolean directDepth = DepthFar.openGl() && (DIRECT_DEPTH || request.octahedral() && DIRECT_DEPTH_READS);
-        batch.depths = !ImpostorAtlas.normalMaps(request) || directDepth ? null : device.createBuffer(() -> "living horizon impostor depth read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.depthBytes * views);
+        batch.depths = !ImpostorAtlas.normalMaps(request) || directDepth ? null : buffers.add(device.createBuffer(() -> "living horizon impostor depth read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.depthBytes * views));
         // Read straight from OpenGL, view by view (DIRECT_DEPTH).
         batch.direct = ImpostorAtlas.normalMaps(request) && directDepth ? new float[views][] : null;
         return batch;
@@ -458,8 +468,8 @@ final class OverrideBake implements BakeBackend {
             batch.depths.close();
             batch.depths = null;
         }
-        GpuBuffer whole = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES);
+        GpuBuffer whole = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES));
         // The buffer started for one view after another is not needed: the cells are read from this one.
         batch.buffer.close();
         ReadBack readBack = batch.readBack;

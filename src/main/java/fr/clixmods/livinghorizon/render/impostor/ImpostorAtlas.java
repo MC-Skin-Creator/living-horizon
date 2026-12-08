@@ -207,7 +207,10 @@ public final class ImpostorAtlas {
         return TrimmedFrames.layout(levels);
     }
 
-    /** Bytes of video memory one sheet takes now, its normal map's included. */
+    /**
+     * Bytes of video memory a tile row counts against the budget now, its normal map's included: a
+     * classic sheet's, an octahedral one taking several ({@link #bytes(Sheet)} for a sheet's own).
+     */
     public static long sheetBytes() {
         return rowBytesNow();
     }
@@ -228,6 +231,53 @@ public final class ImpostorAtlas {
     /** Bytes of video memory the pages of the players, or of the mobs, may take at most. */
     public static long memoryLimit(boolean players) {
         return budget(players);
+    }
+
+    /**
+     * The video memory the simplified images take now, in bytes: the pages of the mobs and of the
+     * players with their normal maps and tables ({@link #loaded}), the previews the screens showed
+     * lately, and what is kept to draw and read back views (the targets, the read-back buffers not
+     * closed yet, the picture thread's). Worked out from the textures and buffers that exist, never
+     * from the settings: what {@link #memory} counts against the budget may differ (a page's normal
+     * map counted before it is made), and the budget leaves out the previews and the baking.
+     */
+    public record VideoMemory(long mobs, long players, long previews, long baking) {
+        public long total() {
+            return mobs + players + previews + baking;
+        }
+    }
+
+    /** What the simplified images take in video memory now. On the render thread. */
+    public static VideoMemory videoMemory() {
+        return new VideoMemory(loaded(false), loaded(true), ImpostorPreview.bytes(), BACKEND.memory() + BakeThread.memory());
+    }
+
+    /**
+     * Bytes of video memory the pages of the players, or of the mobs, take now: each page made,
+     * with its normal map once made and its table. On the render thread.
+     */
+    public static long loaded(boolean players) {
+        long bytes = 0;
+        for (int number = 0; number < ALLOCATOR.pages(); number++) {
+            int width = ALLOCATOR.pageWidth(number), height = ALLOCATOR.pageHeight(number);
+            if (width == 0 || ALLOCATOR.players(number) != players) continue;
+            bytes += textureBytes(width, height, MIPS);
+            if (NORMALS.containsKey(number)) bytes += textureBytes(width, height, MIPS);
+            if (TABLES.containsKey(number)) bytes += textureBytes(TrimmedFrames.ROW, height / ImpostorViews.TILE, 1);
+        }
+        return bytes;
+    }
+
+    /**
+     * Bytes of video memory a sheet's rows take on its page: its colours, and its normal map's and
+     * table's rows when its page has them.
+     */
+    public static long bytes(Sheet sheet) {
+        int number = sheet.page(), rows = ALLOCATOR.run(sheet.index());
+        long bytes = rows * ROW_BYTES;
+        if (NORMALS.containsKey(number)) bytes += rows * ROW_BYTES;
+        if (TABLES.containsKey(number)) bytes += rows * TABLE_ROW_BYTES;
+        return bytes;
     }
 
     /** Whether a sheet is filed with the players' (players, riders with what they ride), not the mobs'. */
@@ -1453,8 +1503,13 @@ public final class ImpostorAtlas {
     private static int refusedSinceLog;
 
     private static long rowBytes() {
+        return textureBytes(PAGE_WIDTH, ImpostorViews.TILE, MIPS);
+    }
+
+    /** Bytes of video memory a texture of 4-byte texels takes, with {@code levels} mip levels. */
+    static long textureBytes(int width, int height, int levels) {
         long bytes = 0;
-        for (int level = 0; level < MIPS; level++) bytes += (long) (PAGE_WIDTH >> level) * (ImpostorViews.TILE >> level) * PIXEL_BYTES;
+        for (int level = 0; level < levels; level++) bytes += (long) Math.max(1, width >> level) * Math.max(1, height >> level) * PIXEL_BYTES;
         return bytes;
     }
 

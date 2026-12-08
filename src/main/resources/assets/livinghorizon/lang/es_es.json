@@ -534,6 +534,7 @@
   "livinghorizon.debug.hud.hidden": "Detrás de bloques: %s",
   "livinghorizon.debug.f3.polygons": "Living Horizon: %s polígonos (%s triángulos) - %s modelos completos, %s polígonos; %s impostores",
   "livinghorizon.debug.f3.impostors": "Impostores de Living Horizon: %s hojas generadas, %s en espera",
+  "livinghorizon.debug.f3.impostorMemory": "Memoria de vídeo de los impostores de Living Horizon (MB): %s - criaturas %s de %s, jugadores %s de %s, vistas previas %s, generación %s",
   "livinghorizon.debug.f3.birds": "Aves de Living Horizon: %s dibujadas - %s modelos, %s impostores",
   "livinghorizon.debug.f3.impostorsFailed": "Impostores de Living Horizon: la generación ha fallado, se usan los modelos completos (consulta el registro)",
   "livinghorizon.bake.progress": "Preparando imágenes simplificadas: %s / %s",

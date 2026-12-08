@@ -114,6 +114,15 @@ interface BakeBackend {
     /** Writes a strip of pixels into one level of a page, top row first. */
     void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels);
 
+    /**
+     * Bytes of video memory this backend holds now to draw and read back views: the targets they
+     * are drawn in (kept, one per size) and the read-back buffers the game has not closed yet. Not
+     * the pages, which {@link ImpostorAtlas} counts. On the render thread.
+     */
+    default long memory() {
+        return 0;
+    }
+
     /** The backend of this game version. */
     static BakeBackend of() {
         //? if >=1.21.6 {

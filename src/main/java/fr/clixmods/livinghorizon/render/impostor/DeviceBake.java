@@ -55,6 +55,16 @@ final class DeviceBake implements BakeBackend {
 
     /^* The targets views are drawn in, one per size of view (classic or octahedral). ^/
     private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
+    /^* The read-back buffers not closed yet, for {@link #memory}. ^/
+    private final LiveBuffers buffers = new LiveBuffers();
+
+    @Override
+    public long memory() {
+        long bytes = buffers.bytes();
+        // A colour and a depth texture of one level each, 4 bytes a pixel.
+        for (int side : targets.keySet()) bytes += (long) side * side * 2 * ImpostorAtlas.PIXEL_BYTES;
+        return bytes;
+    }
 
     @Override
     public AbstractTexture create(String label, int width, int height, int mips) {
@@ -63,8 +73,8 @@ final class DeviceBake implements BakeBackend {
 
     @Override
     public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
-        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
-                BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, width * height * ImpostorAtlas.PIXEL_BYTES);
+        GpuBuffer buffer = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
+                BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, width * height * ImpostorAtlas.PIXEL_BYTES));
         RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, () -> {
             int[] pixels = null;
             try (GpuBuffer.ReadView mapped = RenderSystem.getDevice().createCommandEncoder().readBuffer(buffer)) {
@@ -127,8 +137,8 @@ final class DeviceBake implements BakeBackend {
         batch.bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
         batch.views = request.views();
         if (ImpostorAtlas.normalMaps(request)) batch.depths = new float[batch.views][];
-        batch.buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
-                BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, batch.bytes * batch.views);
+        batch.buffer = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
+                BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, batch.bytes * batch.views));
         return batch;
     }
 

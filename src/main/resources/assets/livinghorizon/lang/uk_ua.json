@@ -534,6 +534,7 @@
   "livinghorizon.debug.hud.hidden": "За блоками: %s",
   "livinghorizon.debug.f3.polygons": "Living Horizon: полігонів %s (трикутників %s) - повних моделей %s, полігонів %s; імпосторів %s",
   "livinghorizon.debug.f3.impostors": "Імпостори Living Horizon: аркушів запечено %s, очікує %s",
+  "livinghorizon.debug.f3.impostorMemory": "Відеопам'ять імпосторів Living Horizon (МБ): %s - моби %s з %s, гравці %s з %s, попередній перегляд %s, запікання %s",
   "livinghorizon.debug.f3.birds": "Птахи Living Horizon: намальовано %s - моделей %s, імпосторів %s",
   "livinghorizon.debug.f3.impostorsFailed": "Імпостори Living Horizon: запікання не вдалося, використовуються повні моделі (див. журнал)",
   "livinghorizon.bake.progress": "Підготовка спрощених зображень: %s / %s",

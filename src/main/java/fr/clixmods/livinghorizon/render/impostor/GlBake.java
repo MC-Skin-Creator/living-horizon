@@ -75,6 +75,15 @@ final class GlBake implements BakeBackend {
     private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
+    public long memory() {
+        // A colour and a depth texture of one level each, 4 bytes a pixel; the views are read back
+        // into the CPU's memory, with no buffer of the GPU's.
+        long bytes = 0;
+        for (int side : targets.keySet()) bytes += (long) side * side * 2 * ImpostorAtlas.PIXEL_BYTES;
+        return bytes;
+    }
+
+    @Override
     public AbstractTexture create(String label, int width, int height, int mips) {
         return new PageTexture(label, width, height, mips);
     }

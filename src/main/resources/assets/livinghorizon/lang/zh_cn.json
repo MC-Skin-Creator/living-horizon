@@ -534,6 +534,7 @@
   "livinghorizon.debug.hud.hidden": "在方块后面：%s",
   "livinghorizon.debug.f3.polygons": "Living Horizon：%s个多边形（%s个三角形）- %s个完整模型，%s个多边形；%s个简化图片",
   "livinghorizon.debug.f3.impostors": "Living Horizon简化图片：已烘焙%s张图集，等待中%s",
+  "livinghorizon.debug.f3.impostorMemory": "Living Horizon简化图片显存（MB）：%s - 生物 %s / %s，玩家 %s / %s，预览 %s，烘焙 %s",
   "livinghorizon.debug.f3.birds": "Living Horizon鸟类：绘制%s只 - 模型%s，简化图片%s",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon简化图片：烘焙失败，改用完整模型（请查看日志）",
   "livinghorizon.bake.progress": "正在准备简化图像：%s / %s",

@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The F3 screen's line for the mod's own entities: how many polygons the distant players
- * and mobs cost, and how many of them are impostors; and how many birds are drawn, as models
- * or as pictures. The game's own entities are not in it.
+ * and mobs cost, and how many of them are impostors; how many birds are drawn, as models
+ * or as pictures; and the video memory the impostors take now. The game's own entities are not in it.
  */
 public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "fake_entities");
@@ -38,6 +38,7 @@ public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
         if (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) {
             displayer.addLine(I18n.get(ImpostorAtlas.failed() ? "livinghorizon.debug.f3.impostorsFailed"
                     : "livinghorizon.debug.f3.impostors", ImpostorAtlas.sheets(), ImpostorAtlas.waiting()));
+            displayer.addLine(DebugHud.memoryLine());
         }
     }
 
