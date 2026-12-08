@@ -32,7 +32,7 @@ public final class OctaFullScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> {
             minecraft.options.fov().set(70);
-            hideGui(minecraft, true);
+            Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, config -> {
             defaults(config);
@@ -82,7 +82,7 @@ public final class OctaFullScenario implements Scenario {
         } finally {
             context.runOnClient(minecraft -> {
                 ImpostorAtlas.limitMobRows(0);
-                hideGui(minecraft, false);
+                Scene.hideGui(minecraft, false);
             });
             Scene.configure(context, OctaFullScenario::defaults);
         }
@@ -97,13 +97,6 @@ public final class OctaFullScenario implements Scenario {
             if (pictured == MOBS.length && context.computeOnClient(minecraft -> ImpostorAtlas.waiting()) == 0) break;
         }
         return pictured;
-    }
-
-    private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hide) {
-        //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
-        *///?} else
-        minecraft.options.hideGui = hide;
     }
 
     private static void defaults(FarConfig config) {

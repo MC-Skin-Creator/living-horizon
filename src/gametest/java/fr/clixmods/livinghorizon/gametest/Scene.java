@@ -32,6 +32,14 @@ public final class Scene {
         System.out.println(LOG + line);
     }
 
+    /** The interface hidden (F1) or shown, for screenshots of the world alone. From 26.2 the HUD holds it, and only toggles. */
+    public static void hideGui(Minecraft minecraft, boolean hide) {
+        //? if >=26.2 {
+        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
+        *///?} else
+        minecraft.options.hideGui = hide;
+    }
+
     /**
      * Turns on the shader pack named by {@code -Plh.shaderpack=<folder>} (run.sh's
      * {@code --shaders}), when Iris is loaded: copied into Iris's folder, chosen and loaded.

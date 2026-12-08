@@ -136,7 +136,7 @@ public final class OctaFrontScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> {
             minecraft.options.entityDistanceScaling().set(0.5);
-            hideGui(minecraft, true);
+            Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, OctaFrontScenario::defaults);
         List<String> failures = new ArrayList<>();
@@ -190,7 +190,7 @@ public final class OctaFrontScenario implements Scenario {
                     }
                 }
             }
-            context.runOnClient(minecraft -> hideGui(minecraft, false));
+            context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         }
         if (!failures.isEmpty()) {
             throw new AssertionError("Octahedral pictures seen from the front differ from their models: " + String.join("; ", failures));
@@ -369,13 +369,6 @@ public final class OctaFrontScenario implements Scenario {
             return ImpostorAtlas.failed();
         });
         if (failed) throw new AssertionError("The pictures were not baked, see the log");
-    }
-
-    private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hide) {
-        //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
-        *///?} else
-        minecraft.options.hideGui = hide;
     }
 
     private static void defaults(FarConfig config) {
