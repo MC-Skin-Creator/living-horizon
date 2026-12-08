@@ -124,7 +124,8 @@ public final class OctaWalkScenario implements Scenario {
                     mob.setYHeadRot(-90f);
                 }
             });
-            Scene.command(world, String.format(Locale.ROOT, "tp @p ~%.2f ~ ~", PACE));
+            // From the player's own place: a bare ~ is the server's, at the world's spawn.
+            Scene.command(world, String.format(Locale.ROOT, "execute as @p at @s run tp @s ~%.2f ~ ~", PACE));
             context.waitTick();
         }
     }
