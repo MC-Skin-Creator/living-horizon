@@ -540,6 +540,11 @@ public final class ImpostorAtlas {
     private static int grid = 8;
     /** Frames along a side of the octahedral sheets of a walk's steps, at most. */
     static final int WALK_GRID = 4;
+
+    /** Frames along a side of the octahedral sheets of a walk's steps, beside resting ones of {@code grid}. */
+    public static int walkGrid(int grid) {
+        return Math.min(grid, WALK_GRID);
+    }
     /** The mod's own figures (birds): never octahedral, one tile tall. */
     private static final Set<ImpostorKey> FIGURES = new HashSet<>();
 
@@ -624,7 +629,7 @@ public final class ImpostorAtlas {
         boolean shader = octahedralShader;
         // The steps of a walk are seen for a moment, far away: a coarser grid, a quarter of the
         // views of a 8×8 sheet, since baked from every side they made most of the waiting.
-        int frames = ImpostorKey.walk(key) != null ? Math.min(grid, WALK_GRID) : grid;
+        int frames = ImpostorKey.walk(key) != null ? walkGrid(grid) : grid;
         return ImpostorKey.octahedral(key, frames, shader, shader ? octahedralNormals : relief);
     }
 
