@@ -74,6 +74,13 @@ public final class VideoMemoryScenario implements Scenario {
             context.runOnClient(minecraft -> showF3(minecraft, true));
             context.waitTicks(10);
             Scene.screenshot(context, this, "f3");
+            //? if >=1.21.9 {
+            // The mod's F3 line is on from the start, a first game with no file of F3's lines too.
+            if (!context.computeOnClient(minecraft -> minecraft.debugEntries.isCurrentlyEnabled(
+                    fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID))) {
+                throw new AssertionError("The mod's F3 line is not shown by default");
+            }
+            //?}
             context.runOnClient(minecraft -> showF3(minecraft, false));
         } finally {
             Scene.configure(context, VideoMemoryScenario::defaults);
