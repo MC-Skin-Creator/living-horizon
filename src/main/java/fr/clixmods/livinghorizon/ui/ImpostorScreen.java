@@ -417,7 +417,7 @@ public final class ImpostorScreen extends Screen {
             boolean whole = true;
             for (int frame = 1; frame <= ImpostorWalk.FRAMES && whole; frame++) {
                 ImpostorKey key = ImpostorKey.frameKey(classic, frame);
-                if (octa != null) key = ImpostorKey.octahedral(key, octa.grid(), octa.shader(), octa.normals());
+                if (octa != null) key = ImpostorKey.octahedral(key, ImpostorAtlas.walkGrid(octa.grid()), octa.shader(), octa.normals());
                 ImpostorKey shared = ImpostorAtlas.aliasOf(key);
                 steps[frame - 1] = sheets.get(shared != null ? shared : key);
                 whole = steps[frame - 1] != null;
