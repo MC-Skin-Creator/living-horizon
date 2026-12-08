@@ -737,6 +737,11 @@ come back, add it here in the same pull request: this file is what the next sess
   `frameY`) must go through `TrimmedFrames.untrim` or `Sheet.rects`. Nothing but the palette may
   depend on a sheet's colours fitting one: with a resource pack of many shades (Default HD 128x) most
   mobs do not, and a sheet that lost its trimming with its palette took four times v0.20.0's memory.
+- **The mod's lines missing from F3 on 26.x** (polygons, impostors, their video memory; there from
+  1.21.9 to 1.21.11): from 26.1 the game loads F3's lines in `DebugScreenEntryList.load`, which returns
+  early when it has no file of them (a first game) and builds the list shown before it returns.
+  `DebugScreenEntryListMixin` adds the mod's entry at every return (`RETURN`, never `TAIL`) and builds
+  the list again. The `videomemory` scenario checks the entry is on.
 - **Video memory of the impostors in F3 wrong** (the line *impostor video memory* against what a
   GPU tool shows): it counts the textures and buffers that exist, never the settings
   (`ImpostorAtlas.videoMemory`): the pages with their normal maps and tables (`loaded`), the impostor

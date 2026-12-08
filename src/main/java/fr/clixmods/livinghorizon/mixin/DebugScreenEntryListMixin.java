@@ -34,12 +34,18 @@ abstract class DebugScreenEntryListMixin {
     }
 
     //? if >=26.1 {
-    /*@Inject(method = "load", at = @At("TAIL"))
+    /*// Every return: without a file of F3's lines (a first game), load returns early, which TAIL
+    // never reaches; and it built the list shown already, which is built again with the line.
+    @Inject(method = "load", at = @At("RETURN"))
+    private void livinghorizon$defaultProfile(CallbackInfo ci) {
+        allStatuses.putIfAbsent(FakeEntitiesDebugEntry.ID, DebugScreenEntryStatus.IN_OVERLAY);
+        rebuildCurrentList();
+    }
     *///?} else {
     @Inject(method = "loadDefaultProfile", at = @At("TAIL"))
-    //?}
     private void livinghorizon$defaultProfile(CallbackInfo ci) {
         allStatuses.putIfAbsent(FakeEntitiesDebugEntry.ID, DebugScreenEntryStatus.IN_OVERLAY);
     }
+    //?}
 }
 //?}
