@@ -38,7 +38,8 @@ public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
         if (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) {
             displayer.addLine(I18n.get(ImpostorAtlas.failed() ? "livinghorizon.debug.f3.impostorsFailed"
                     : "livinghorizon.debug.f3.impostors", ImpostorAtlas.sheets(), ImpostorAtlas.waiting()));
-            displayer.addLine(DebugHud.memoryLine());
+            // Once: the panel's lines carry it when they are in F3 too.
+            if (!DebugHud.entryEnabled()) displayer.addLine(DebugHud.memoryLine());
         }
     }
 
