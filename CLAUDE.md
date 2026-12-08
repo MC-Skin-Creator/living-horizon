@@ -992,7 +992,10 @@ come back, add it here in the same pull request: this file is what the next sess
   a row sometimes not), with no error of the mod's in the log: run the scenario again, alone. What
   helped: the server's messages go out from the head of `tickServer`, flushed with that tick, and
   the host's game hands its test players over through a field the publisher reads
-  (`offerTestPlayers`), never a task in the server's queue.
+  (`offerTestPlayers`), never a task in the server's queue. A scenario that moves entities from
+  the server every tick (`octawalk`) trips it every run, the log saying "Detected interfacing with
+  packets at a lower level": run it with `-Dfabric.client.gametest.disableNetworkSynchronizer=true`
+  in `JAVA_TOOL_OPTIONS`.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
