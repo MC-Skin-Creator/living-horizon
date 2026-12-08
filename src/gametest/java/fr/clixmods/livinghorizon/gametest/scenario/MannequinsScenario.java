@@ -131,7 +131,7 @@ public final class MannequinsScenario implements Scenario {
             if (rect == null) throw new AssertionError("the caped mannequin copy has no impostor sheet");
             // Kai is blond, so a few gold pixels show from the front too: the back views must hold
             // many more, the cape seen whole. An octahedral sheet's frames are trimmed: each counted
-            // in the column its tile had.
+            // in the classic view its camera stands nearest.
             int[][] frames = context.computeOnClient(minecraft -> Scene.atlasFrames(caped[0]));
             int[] gold = frames == null ? goldPixels(atlas, rect) : goldPixels(atlas, frames);
             int back = gold[3] + gold[4] + gold[5], front = gold[7] + gold[0] + gold[1];
@@ -175,13 +175,20 @@ public final class MannequinsScenario implements Scenario {
         return gold;
     }
 
-    /** The same for a trimmed sheet: each frame's rectangle counted in its tile's column ({@link ImpostorViews#frameX}). */
+    /**
+     * The same for a trimmed octahedral sheet: each frame's rectangle counted in the classic view
+     * nearest the way its camera looks round the figure ({@link ImpostorViews#frameAround}), the
+     * frames seen from high above left out (they show the back and the front at once). A frame's
+     * place in the sheet says nothing of the side it is seen from.
+     */
     private static int[] goldPixels(Path screenshot, int[][] frames) {
         int[] gold = new int[ImpostorViews.VIEWS];
+        int grid = (int) Math.round(Math.sqrt(frames.length));
         for (int frame = 0; frame < frames.length; frame++) {
-            if (frames[frame] == null) continue;
-            int[] counted = goldPixels(screenshot, frames[frame]);
-            for (int count : counted) gold[frame % ImpostorViews.VIEWS] += count;
+            if (frames[frame] == null || ImpostorViews.frameElevation(frame, grid) > 50) continue;
+            int view = Math.floorMod((int) Math.floor((ImpostorViews.frameAround(frame, grid) + 180.0 / ImpostorViews.VIEWS)
+                    / (360.0 / ImpostorViews.VIEWS)), ImpostorViews.VIEWS);
+            for (int count : goldPixels(screenshot, frames[frame])) gold[view] += count;
         }
         return gold;
     }
