@@ -11,31 +11,32 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * What the screens show of a packed page ({@link ImpostorAtlas#PACKED}): its texels hold a colour's
- * place in a palette, and its frames are trimmed and packed together ({@link TrimmedFrames}), which
- * no screen can draw as it is. Asked for, the page and its palettes are read back from the graphics
- * card and their colours worked out on the CPU, into a texture of one level laid out as the page (the
- * atlas of the game tests), and each sheet asked for into one of its own, its frames a tile each again
- * (the impostor screen). Read again once a sheet was placed in the page since; dropped when no screen
- * asked for them for {@link #KEEP} milliseconds, or with their page. On the render thread.
+ * What the screens show of a trimmed sheet ({@link TrimmedFrames}), its frames packed together, and
+ * of a packed page ({@link ImpostorAtlas#PACKED}), whose texels hold a colour's place in a palette:
+ * no screen can draw either as it is. Asked for, the page is read back from the graphics card, a
+ * packed one with its tables and its colours worked out on the CPU, into a texture of one level laid
+ * out as the page (the atlas of the game tests), and each sheet asked for into one of its own, its
+ * frames a tile each again from the rectangles its {@link ImpostorAtlas.Sheet} keeps (the impostor
+ * screen). Read again once a sheet was placed in the page since; dropped when no screen asked for
+ * them for {@link #KEEP} milliseconds, or with their page. On the render thread.
  */
 public final class ImpostorPreview {
     /** Milliseconds a preview is kept once no screen asks for it. */
     static final long KEEP = 5_000L;
 
-    /** A packed page read back and its colours worked out. */
+    /** A page read back and, packed, its colours worked out. */
     private static final class Page {
         /** Null until read. */
         @Nullable AbstractTexture texture;
-        /** Its colours and palette rows as read, for the sheets' own previews. */
-        int @Nullable [] colours, palettes;
+        /** Its colours as read, for the sheets' own previews. */
+        int @Nullable [] colours;
         int width;
         /** The page's {@link #VERSIONS} it was read at, and the one being read, -1 for none. */
         int version = -1, reading = -1;
         long used;
     }
 
-    /** A sheet of a packed page laid out again as baked, its frames a tile each. */
+    /** A trimmed sheet laid out again as baked, its frames a tile each. */
     private static final class Sheet {
         final AbstractTexture texture;
         final int version;
@@ -75,7 +76,7 @@ public final class ImpostorPreview {
     }
 
     /**
-     * The preview of a packed sheet, its frames a tile each ({@link ImpostorViews#tall} tile rows of
+     * The preview of a trimmed sheet, its frames a tile each ({@link ImpostorViews#tall} tile rows of
      * its grid); null while its page is read back.
      */
     static @Nullable Identifier shown(ImpostorAtlas.Sheet sheet) {
@@ -83,7 +84,7 @@ public final class ImpostorPreview {
         Page page = page(number);
         Sheet shown = SHEETS.get(sheet.index());
         // Built only from a read as new as the page: an older one may hold another sheet in its rows.
-        boolean current = page.colours != null && page.palettes != null && page.version == VERSIONS.getOrDefault(number, 0);
+        boolean current = page.colours != null && sheet.rects() != null && page.version == VERSIONS.getOrDefault(number, 0);
         if (!current) {
             if (shown == null) return null;
             shown.used = System.currentTimeMillis();
@@ -93,7 +94,7 @@ public final class ImpostorPreview {
             if (shown != null) Minecraft.getInstance().getTextureManager().release(sheetId(sheet.index()));
             int tall = ImpostorViews.tall(sheet.grid()), wide = ImpostorViews.TILE * ImpostorViews.VIEWS;
             int[] row = new int[TrimmedFrames.ROW];
-            System.arraycopy(page.palettes, sheet.row() * TrimmedFrames.ROW, row, 0, TrimmedFrames.ROW);
+            System.arraycopy(sheet.rects(), 0, row, PackedTexels.COLOURS, sheet.rects().length);
             int[] strip = new int[wide * ImpostorViews.TILE * sheet.tall()];
             System.arraycopy(page.colours, sheet.row() * ImpostorViews.TILE * wide, strip, 0, strip.length);
             int[] pixels = TrimmedFrames.untrim(strip, row, ImpostorViews.frames(sheet.grid()), tall, 0);
@@ -117,7 +118,7 @@ public final class ImpostorPreview {
         return page;
     }
 
-    /** Whether every packed page asked for since a while has a preview up to date: for the game tests. */
+    /** Whether every page asked for since a while has a preview up to date: for the game tests. */
     public static boolean ready() {
         for (Map.Entry<Integer, Page> entry : PAGES.entrySet()) {
             if (entry.getValue().version != VERSIONS.getOrDefault(entry.getKey(), 0)) return false;
@@ -162,29 +163,30 @@ public final class ImpostorPreview {
     }
 
     private static void read(int number, Page preview, int version) {
-        AbstractTexture page = ImpostorAtlas.page(number), palettes = ImpostorAtlas.palettes(number);
+        boolean packed = ImpostorAtlas.pageLayout(number) == ImpostorAtlas.PACKED;
+        AbstractTexture page = ImpostorAtlas.page(number), tables = packed ? ImpostorAtlas.tables(number) : null;
         int width = ImpostorAtlas.pageWidth(number), height = ImpostorAtlas.pageHeight(number);
-        if (page == null || palettes == null || width == 0) return;
+        if (page == null || packed && tables == null || width == 0) return;
         preview.reading = version;
         BakeBackend backend = ImpostorAtlas.backend();
         int rows = height / ImpostorViews.TILE;
         // Both read now, while both textures are open; joined once both are back, frames later from 1.21.5.
+        // A page of plain colours is read alone: its texels are its colours.
         int[][] both = new int[2][];
-        boolean[] back = new boolean[2];
+        boolean[] back = {false, !packed};
         Runnable join = () -> {
             if (!back[0] || !back[1]) return;
             // Thrown away meanwhile.
             if (PAGES.get(number) != preview || preview.reading != version) return;
             preview.reading = -1;
-            if (both[0] == null || both[1] == null) return;
-            int[] pixels = decode(both[0], both[1], width, height);
+            if (both[0] == null || packed && both[1] == null) return;
+            int[] pixels = packed ? decode(both[0], both[1], width, height) : both[0];
             if (preview.texture == null) {
                 preview.texture = backend.create("living horizon impostor preview " + number, width, height, 1);
                 Minecraft.getInstance().getTextureManager().register(id(number), preview.texture);
             }
             backend.write(preview.texture, 0, 0, 0, width, height, pixels);
             preview.colours = pixels;
-            preview.palettes = both[1];
             preview.width = width;
             preview.version = version;
         };
@@ -193,11 +195,13 @@ public final class ImpostorPreview {
             back[0] = true;
             join.run();
         });
-        backend.read(palettes, 0, TrimmedFrames.ROW, rows, colours -> {
-            both[1] = colours;
-            back[1] = true;
-            join.run();
-        });
+        if (packed) {
+            backend.read(tables, 0, TrimmedFrames.ROW, rows, colours -> {
+                both[1] = colours;
+                back[1] = true;
+                join.run();
+            });
+        }
     }
 
     /**

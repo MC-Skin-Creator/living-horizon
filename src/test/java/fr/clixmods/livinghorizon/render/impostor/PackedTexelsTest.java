@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** One RGBA8 texel holding a palette place, a normal, an alpha and a depth, and its palette. */
@@ -132,10 +131,18 @@ class PackedTexelsTest {
     }
 
     @Test
-    void aSheetOfTooManyColoursIsLeftAsItIs() {
+    void aSheetOfTooManyColoursIsTrimmedWithItsNormalMap() {
+        int mips = ImpostorAtlas.MIPS;
         int[][] levels = sheet();
-        for (int i = 0; i < levels[0].length; i++) levels[0][i] = 0xFF000000 | i;
-        assertSame(levels, PackedTexels.sheet(levels, ImpostorViews.VIEWS));
+        for (int i = 0; i < levels[0].length; i++) levels[0][i] = i % 7 == 0 ? 0 : 0xFF000000 | i;
+        int[][] trimmed = PackedTexels.sheet(levels, ImpostorViews.VIEWS);
+        // Its colours and normal map apart, as baked, and its table last: the palette does not stop the trimming.
+        assertEquals(2 * mips + 1, trimmed.length);
+        assertEquals(ImpostorAtlas.NORMAL_MAPPED, TrimmedFrames.layout(trimmed));
+        int[] colours = TrimmedFrames.untrim(trimmed[0], trimmed[2 * mips], ImpostorViews.VIEWS, 1, 0);
+        for (int i = 0; i < colours.length; i++) {
+            if (levels[0][i] >>> 24 > 0) assertEquals(levels[0][i], colours[i], "colour at " + i);
+        }
     }
 
     @Test

@@ -312,15 +312,19 @@ final class SheetAllocator<K, T> {
 
     /** The sheet of a figure, written into its rows: null when its page was given back meanwhile. */
     ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet) {
-        return put(key, index, worldSize, feet, 0);
+        return put(key, index, worldSize, feet, 0, null, false);
     }
 
-    /** The same, for an octahedral sheet of {@code grid} frames a side, or a classic one (0). */
-    ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet, int grid) {
+    /**
+     * The same, for an octahedral sheet of {@code grid} frames a side, where its frames went once
+     * trimmed and whether it was baked for the octahedral shader, or a classic one (0, null, false).
+     */
+    ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet, int grid, int @Nullable [] rects,
+                                      boolean forShader) {
         Page page = page(index / STRIDE);
         if (page == null) return null;
         ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.tiles, worldSize, feet, grid,
-                Math.max(1, page.runs[index % STRIDE]), page.layout);
+                Math.max(1, page.runs[index % STRIDE]), page.layout, rects, forShader);
         // Baked again into rows of its own: the rows it had are given back.
         ImpostorAtlas.Sheet old = sheets.put(key, sheet);
         if (old != null && old.index() != index) free(old.index());

@@ -62,9 +62,11 @@ public final class ImpostorDisk {
      * origin is, which a figure pictured round its middle may have moved; one of 3 has it where
      * the kind of figure puts it. 5 keeps a glow layer apart, after the other levels: a file of 4
      * that has one after them does not fit its sheet, and the sheet is baked again. 6 may hold a
-     * packed sheet, its palette a level of its own ({@link PackedTexels}); an older game reads none of 6.
+     * packed sheet, its palette a level of its own ({@link PackedTexels}); an older game reads none
+     * of 6. 7 may hold any octahedral sheet trimmed ({@link TrimmedFrames}), its table a level of its
+     * own after its colours and normal map: a sheet of 6 or older is trimmed as it is read.
      */
-    private static final int FORMAT = 6;
+    private static final int FORMAT = 7;
     private static final int MAGIC = 0x4C484953;
     /** Sheet files kept per fingerprint: the ones read or written longest ago go first. */
     private static final int KEEP = 4096;
@@ -170,7 +172,7 @@ public final class ImpostorDisk {
                 Stored stored = decode(in);
                 // Read again: kept over the ones not met for longer.
                 if (stored != null) file.toFile().setLastModified(System.currentTimeMillis());
-                return stored == null ? null : packed(key, stored);
+                return stored == null ? null : trimmed(key, stored);
             } catch (IOException | RuntimeException e) {
                 LivingHorizonClient.LOGGER.warn("Could not read the impostor {}, baking it again", file, e);
                 return null;
@@ -179,18 +181,18 @@ public final class ImpostorDisk {
     }
 
     /**
-     * An octahedral sheet for the mod's shader with normal maps saved before they were packed
-     * ({@link PackedTexels}), its colours and normal map apart: packed now, as baked today, unless
-     * its colours do not fit a palette or it has a glow layer.
+     * An octahedral sheet saved before its frames were trimmed ({@link TrimmedFrames}): trimmed now,
+     * as baked today, and packed for the mod's shader with normal maps when its colours fit a palette
+     * and it has no glow layer.
      */
-    private static Stored packed(ImpostorKey key, Stored stored) {
+    private static Stored trimmed(ImpostorKey key, Stored stored) {
         ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
-        if (octa == null || !octa.shader() || !octa.normals() || stored.levels().length != 2 * ImpostorAtlas.MIPS
-                || stored.glow() != null) {
+        int count = stored.levels().length;
+        if (octa == null || TrimmedFrames.trimmed(stored.levels()) || count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
             return stored;
         }
-        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels(), ImpostorViews.frames(octa.grid())), null,
-                stored.bakedAt(), stored.world(), stored.feet());
+        return new Stored(stored.worldSize(), TrimmedFrames.sheet(octa, stored.levels(), octa.normals() && stored.glow() == null),
+                stored.glow(), stored.bakedAt(), stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -280,20 +282,21 @@ public final class ImpostorDisk {
         int scale = in.readInt();
         if (scale != SCALE) throw new IOException("tiles " + scale + " times larger");
         int count = in.readInt();
-        // With their normal maps, twice as many (ImpostorAtlas.relief); packed, one more: the palette.
+        // With their normal maps, twice as many (ImpostorAtlas.relief); trimmed, one more: the table.
         // A file of 4 may hold a glow layer after them, three times as many.
         int mips = ImpostorAtlas.MIPS;
-        if (count != mips && count != mips + 1 && count != 2 * mips && (format > 4 || count != 3 * mips)) {
+        if (count != mips && count != mips + 1 && count != 2 * mips && count != 2 * mips + 1 && (format > 4 || count != 3 * mips)) {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
+        boolean table = count == mips + 1 || count == 2 * mips + 1;
         int[][] levels = new int[count][];
         // Tiles down the sheet: one, or several for an octahedral one, as its first level says.
         int[] tall = {1};
         for (int level = 0; level < count; level++) {
-            if (count == mips + 1 && level == mips) {
-                // A packed sheet's palette.
+            if (table && level == count - 1) {
+                // A trimmed sheet's table: its palette's colours, then its frames' rectangles.
                 int length = in.readInt();
-                if (length != TrimmedFrames.ROW) throw new IOException("a palette row of " + length + " texels");
+                if (length != TrimmedFrames.ROW) throw new IOException("a table of " + length + " texels");
                 levels[level] = new int[length];
                 for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
                 continue;
