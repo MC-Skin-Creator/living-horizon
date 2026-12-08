@@ -17,8 +17,9 @@ import java.util.Set;
 final class LiveBuffers {
     private final Set<GpuBuffer> buffers = Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /** {@code buffer}, noted. */
+    /** {@code buffer}, noted; those closed meanwhile dropped, or they would pile up while nothing counts them. */
     <B extends GpuBuffer> B add(B buffer) {
+        buffers.removeIf(GpuBuffer::isClosed);
         buffers.add(buffer);
         return buffer;
     }
