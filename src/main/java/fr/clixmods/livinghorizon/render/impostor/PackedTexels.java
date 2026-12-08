@@ -193,14 +193,16 @@ public final class PackedTexels {
     /**
      * An octahedral sheet's colour levels and their normal maps ({@link ImpostorAtlas#MIPS} each,
      * {@code frames} frames a tile each) packed and trimmed ({@link TrimmedFrames}): its levels, then
-     * its palette row. Left as they are when the colours do not fit a palette.
+     * its palette row. When the colours do not fit a palette, trimmed all the same, its colours and
+     * normal map apart ({@code 2 * MIPS} levels, then a row without colours): a resource pack of many
+     * shades loses the palette, never the trimming.
      */
     public static int[][] sheet(int[][] levels, int frames) {
         int mips = ImpostorAtlas.MIPS;
         int[][] colours = Arrays.copyOf(levels, mips), normals = Arrays.copyOfRange(levels, mips, 2 * mips);
         int[] palette = palette(colours);
-        if (palette == null) return levels;
-        return TrimmedFrames.trim(pack(colours, normals, palette), palette, frames);
+        if (palette == null) return TrimmedFrames.trim(levels, new int[]{0, ImpostorPixels.FRAME_FLAT}, null, frames, 0);
+        return TrimmedFrames.trim(pack(colours, normals, palette), new int[]{EMPTY}, palette, frames, 0);
     }
 
     private static int nearest(int colour, int[] palette) {
@@ -217,6 +219,9 @@ public final class PackedTexels {
         }
         return best;
     }
+
+    /** A packed texel where nothing shows: no colour, no alpha, the depth of the frame's plane. */
+    static final int EMPTY = 128 << 24;
 
     /** A packed texel's alpha, 0 to 255, as the shaders read it: for the bands and the impostor screen. */
     public static int alphaOfTexel(int texel) {

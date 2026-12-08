@@ -348,7 +348,7 @@ class SheetAllocatorTest {
     void aSheetKnowsItsRowsAndItsPage() {
         place(new Key(COW, 0, 3));
         Key pig = new Key(PIG, 0, 8);
-        ImpostorAtlas.Sheet sheet = allocator.put(pig, allocator.allocate(pig), 2.0, ImpostorAtlas.FEET, 8);
+        ImpostorAtlas.Sheet sheet = allocator.put(pig, allocator.allocate(pig), 2.0, ImpostorAtlas.FEET, 8, null, true);
         assertNotNull(sheet);
         assertEquals(3, sheet.row());
         assertEquals(8, sheet.tall());

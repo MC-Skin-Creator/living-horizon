@@ -57,8 +57,9 @@ public final class ImpostorRenderer {
         @Override
         public void draw(PoseStack.Pose at, VertexConsumer out) {
             for (Billboard board : boards) {
+                if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
                 if (board.sheet.octahedral() && ImpostorAtlas.octahedralShader()) octahedral(at, out, board);
-                else if (!board.sheet.packed()) quad(at, out, board);
+                else quad(at, out, board);
             }
         }
     }
@@ -158,8 +159,9 @@ public final class ImpostorRenderer {
             Billboard board = FRAME.get(i);
             double across = Math.sqrt(board.x * board.x + board.z * board.z);
             if (across < 1e-3) continue;
-            // Packed texels only mean something to the octahedral shader: left out the frame a shader pack came on.
-            if (board.sheet.packed() && !shaded(board.sheet)) continue;
+            // A sheet baked for the octahedral shader (packed texels, frames trimmed to the texel) or for a
+            // shader pack's sampler: left out the frame the other one took over.
+            if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
             // The camera's right along the ground: forward is (x, z), and right is forward x up.
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
@@ -234,25 +236,53 @@ public final class ImpostorRenderer {
     private static void quad(PoseStack.Pose at, VertexConsumer out, Billboard board) {
         float rightX = board.rightX, rightZ = board.rightZ;
         float[] up = board.up;
-        float half = (float) board.size * (0.5f - INSET);
-        float feet = board.sheet.feet();
-        float bottom = -(1 - feet - INSET) * (float) board.size;
-        float top = (feet - INSET) * (float) board.size;
+        ImpostorAtlas.Sheet sheet = board.sheet;
+        float size = (float) board.size;
+        float feet = sheet.feet();
+        // The whole tile's edges, INSET in: the lean is worked out from them.
+        float bottom = -(1 - feet - INSET) * size;
+        float top = (feet - INSET) * size;
+        float left = -(0.5f - INSET) * size, right = (0.5f - INSET) * size, low = bottom, high = top;
         // A tile of the page, the top of the picture at the top.
-        float uSpan = board.sheet.uSpan(), vSpan = board.sheet.vSpan(), uLeft = board.sheet.u(board.view), vUp = board.sheet.v();
-        if (board.sheet.octahedral()) {
-            // Under a shader pack: the frame nearest the camera, picked here, as the shader would pick it.
-            int frame = ImpostorViews.pick(board.sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS)[0];
-            uLeft = board.sheet.frameU(frame);
-            vUp = board.sheet.frameV(frame);
-            uSpan = board.sheet.frameUSpan();
-            vSpan = board.sheet.frameVSpan();
-        }
+        float uSpan = sheet.uSpan(), vSpan = sheet.vSpan(), uLeft = sheet.u(board.view), vUp = sheet.v();
         float u0 = uLeft + INSET * uSpan, u1 = u0 + (1f - 2 * INSET) * uSpan;
         float vTop = vUp + INSET * vSpan, vBottom = vUp + (1f - INSET) * vSpan;
-        float lx = -rightX * half, lz = -rightZ * half, rx = rightX * half, rz = rightZ * half;
-        float bx = up[0] * bottom, by = up[1] * bottom, bz = up[2] * bottom;
-        float tx = up[0] * top, ty = up[1] * top, tz = up[2] * top;
+        if (sheet.octahedral()) {
+            // Under a shader pack: the frame nearest the camera, picked here, as the shader would pick it.
+            int frame = ImpostorViews.pick(sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS)[0];
+            int[] rects = sheet.rects();
+            if (rects == null) {
+                uSpan = sheet.frameUSpan();
+                vSpan = sheet.frameVSpan();
+                u0 = sheet.frameU(frame) + INSET * uSpan;
+                u1 = u0 + (1f - 2 * INSET) * uSpan;
+                vTop = sheet.frameV(frame) + INSET * vSpan;
+                vBottom = sheet.frameV(frame) + (1f - INSET) * vSpan;
+            } else {
+                // Its frame trimmed (TrimmedFrames): the quad covers its rectangle, INSET in, and reads
+                // it where it went; the margin round the figure keeps the sampler inside it.
+                int texel = rects[frame];
+                if ((texel & TrimmedFrames.EMPTY) != 0) return;
+                float tile = ImpostorViews.TILE, step = TrimmedFrames.STEP;
+                float x0 = (texel & 7) * step, y0 = (texel >> 3 & 7) * step;
+                float w = ((texel >> 6 & 7) + 1) * step, h = ((texel >> 9 & 7) + 1) * step;
+                float dx = (texel >> 12 & 63) * step, dy = (texel >> 18 & 255) * step;
+                float a0 = x0 / tile + INSET, a1 = (x0 + w) / tile - INSET, b0 = y0 / tile + INSET, b1 = (y0 + h) / tile - INSET;
+                if (a1 <= a0 || b1 <= b0) return;
+                left = (a0 - 0.5f) * size;
+                right = (a1 - 0.5f) * size;
+                high = (feet - b0) * size;
+                low = (feet - b1) * size;
+                float pageWidth = sheet.pageWidth(), pageHeight = sheet.pageHeight();
+                u0 = (dx + a0 * tile - x0) / pageWidth;
+                u1 = (dx + a1 * tile - x0) / pageWidth;
+                vTop = sheet.v() + (dy + b0 * tile - y0) / pageHeight;
+                vBottom = sheet.v() + (dy + b1 * tile - y0) / pageHeight;
+            }
+        }
+        float lx = rightX * left, lz = rightZ * left, rx = rightX * right, rz = rightZ * right;
+        float bx = up[0] * low, by = up[1] * low, bz = up[2] * low;
+        float tx = up[0] * high, ty = up[1] * high, tz = up[2] * high;
         float[] corners = CORNERS;
         corners[0] = lx + bx;
         corners[1] = by;

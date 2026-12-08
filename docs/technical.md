@@ -1081,30 +1081,43 @@ camera, folds the way to the camera onto the grid and picks the frames:
   and blue the normal's five bits across and down (hemi-octahedral, 31 steps, a face seen straight
   on exact) with three of the alpha's six bits over each (the values the ramp stores, the cut
   exact), alpha the depth. The palette, 256 colours, then the frames' rectangles (`TrimmedFrames`),
-  is a row beside each of the sheet's tile rows in a texture of the page's own (`PALETTES`), which
+  is a row beside each of the sheet's tile rows in a texture of the page's own (`TABLES`), which
   the shader reads by the normal map's name. Half the memory of the colours and a normal map. A
   frame's colours are those of the figure's textures (crisp levels), 3 to 116 for most of the game's
   mobs; a look of more (see-through layers blended over others, a skin of many shades: the creeper's
-  576) is not packed (`MANY_COLOURS`): its row is given back once its pixels are worked out and it
-  is placed on a page with normal maps. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages
+  576; most mobs of a painted resource pack, Default HD 128x's pig 5 885) is not packed
+  (`MANY_COLOURS`): its row is given back once its pixels are worked out and it is placed on a page
+  with normal maps, trimmed all the same. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages
   of its own, and the variant of the shader follows the page, never the options alone. Sheets saved
-  before are packed as they are read (`ImpostorDisk.packed`). The screens cannot show a packed page
-  as it is:
-  `ImpostorPreview` reads it back with its palettes when one asks, and shows its colours, each sheet
-  laid out again untrimmed for the impostor screen.
+  before are trimmed, and packed where they may be, as they are read (`ImpostorDisk.trimmed`). The
+  screens cannot show a packed page as it is, nor any trimmed sheet: `ImpostorPreview` reads the page
+  back when one asks, a packed one with its tables, and shows its colours, each sheet laid out again
+  untrimmed for the impostor screen from the rectangles its `Sheet` keeps.
   Measured with the `octafront` and `octahard` scenarios: the pictures change by less than a level
   on average. A byte of normal (15 steps) changed them as little; four bits of alpha moved the
   outlines by a pixel here and there, so the alpha keeps the ramp's own values (6 bits).
-- **Trimmed** (`TrimmedFrames`): a packed sheet's frames keep only the rectangle of their tile where
-  some alpha shows at any level, its edges on multiples of 8 pixels (a texel of every level), packed
-  in shelves, the tallest first, across the sheet's 512 pixels: a grid of 8 takes 3 to 5 tile rows
-  instead of 8. Each frame's rectangle is a texel of the palette row after the 256 colours (where it
-  starts in its tile, its size, where it went), read by the shader (`octaRect`), which reads a texel
-  only inside it (`octaTrimmedTexel`) and blends the parallax's depth by hand between the four texels
-  round the point (`octaTrimmedDepth`), as the page's sampler read it before: the nearest texel
-  magnified, two levels blended farther (read at one level only, a texel here and there moved across
-  the figure); kept in the rectangle within 3 texels, the depth the tile's bled border held, and the
-  frame's plane farther. A packed sheet's bake sets aside half its frames' rows (`room`), and once
+- **Trimmed** (`TrimmedFrames`): every octahedral sheet's frames, whatever its layout, keep only the
+  rectangle of their tile where some alpha shows at any level, its edges on multiples of 8 pixels (a
+  texel of every level), packed in shelves, the tallest first, across the sheet's 512 pixels: a grid
+  of 8 takes 3 to 6 tile rows instead of 8. A sheet's colours and its normal map are cut by the same
+  rectangles. Each frame's rectangle is one value (where it starts in its tile, its size, where it
+  went): a texel of the sheet's table after the palette's 256 colours, empty without a palette, on a
+  plain or packed page (`TABLES`, the shader's `Sampler1`); beside a normal map, which leaves no room
+  for a table and is `Sampler1` itself, its four bytes in the alpha of the normal map's first texels
+  (`TrimmedFrames.inAlpha`, `octaNormalMapRect`; the shader reads no other alpha there). The shader
+  reads its rectangle (`octaRect`), a texel only inside it (`octaTrimmedTexel`), and blends the
+  parallax's depth by hand between the four texels round the point (`octaTrimmedDepth`, from the
+  packed page's alpha or the normal map's blue), as the page's sampler read it before: the nearest
+  texel magnified, two levels blended farther (read at one level only, a texel here and there moved
+  across the figure); kept in the rectangle within 3 texels, the depth the tile's bled border held,
+  and the frame's plane farther. Under a shader pack, which draws the nearest frame through the
+  game's sampler (`ImpostorRenderer.quad`), the quad covers the frame's rectangle, `INSET` in, from
+  the rectangles kept on the CPU (`Sheet.rects`); those sheets keep `TrimmedFrames.MARGIN` round the
+  figure, so that the sampler never reaches the next rectangle, and a sheet baked for the other path
+  is left out the frame a pack comes on or goes (`Sheet.forShader`). A palette was the only thing
+  that trimmed a sheet before: a resource pack of many shades, *Normal Map* off or a shader pack lost
+  the trimming, and with frames a whole tile each a sheet took four times v0.20.0's. An octahedral
+  sheet's bake sets aside half its frames' rows (`room`), and once
   trimmed the sheet takes the first run it fits, often a gap another left: set aside whole and kept
   there, the gaps were too short for the next bake and pages were opened as large as before (seven
   mobs took 13 MB instead of 8). A sheet read back from disk takes the rows it was saved with. The bands are read in the rectangles
@@ -1448,8 +1461,8 @@ video memory the walks take as well as which mobs walk.
   of rows (`tall`), every tile 64 pixels. A new sheet takes the first run free that is tall enough;
   the pages grow two by two, 16 rows, 16, 32, 32, then 64 each, so that the last one opened is never
   far from full. A row takes 170 KB of video memory (512 by 64 pixels and three smaller levels),
-  twice that with a normal map beside it, and 172 KB packed, its palette and the frames' rectangles
-  included. A page per kind, opened whole for several sheets, left three quarters of the memory
+  twice that with a normal map beside it, and 172 KB plain or packed, the table of the palette and
+  the frames' rectangles included. A page per kind, opened whole for several sheets, left three quarters of the memory
   unused.
 - **Large figures.** A figure larger than its box (a horse's muzzle) is drawn smaller in its
   tile rather than cut off: at a hundred blocks a figure is a dozen pixels tall. Its picture
@@ -1482,9 +1495,10 @@ that a mob met in an earlier game is read back rather than baked.
   which lines changed when an older folder is thrown away ("the saved mob pictures of ... are
   thrown away").
 - Each file holds when and in which world or server its sheet was baked, and how far down its
-  tiles the figure's origin stands (file `FORMAT` 5, which may hold a packed sheet, its palette row
-  a level of its own, read by no older game; a file of 4 still reads, one of 3 too, its origin where
-  its kind puts it, and one of 2, its date unknown). The impostor screen shows it under each name, with
+  tiles the figure's origin stands (file `FORMAT` 6, which may hold any octahedral sheet trimmed,
+  its table a level of its own after its colours and normal map, read by no older game; a file of 5
+  still reads, its packed sheets as they are and its others trimmed as they are read, one of 4 too,
+  one of 3, its origin where its kind puts it, and one of 2, its date unknown). The impostor screen shows it under each name, with
   where the pictures come from (`ImpostorAtlas.Origin`): *Shared*, read back from disk; *New*,
   baked in this game and saved; *Not saved* (players, riders).
 - A sheet read back is checked against the size of a sheet (`ImpostorDisk.decode`) before

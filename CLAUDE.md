@@ -728,11 +728,15 @@ come back, add it here in the same pull request: this file is what the next sess
   (`Sheet.layout`), never from the options of the moment: drawn by the classic render type, the
   palette's place read as red and the depth as alpha. The screens show a packed page through
   `ImpostorPreview`, which reads it back (the pages are created as copy sources from 1.21.6) with its
-  palettes; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours is
-  not packed (`MANY_COLOURS`) and keeps its normal map apart. A packed sheet's frames are trimmed
-  and packed together (`TrimmedFrames`): a frame cut short at an edge, or haloed, is its rectangle
-  (`octaRect`, `octaTrimmedTexel`, `octaTrimmedDepth`); anything that reads a packed page's frames at
-  their tile's place (`frameX`, `frameY`) must go through `TrimmedFrames.untrim`.
+  tables; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours is
+  not packed (`MANY_COLOURS`) and keeps its normal map apart. Every octahedral sheet's frames are
+  trimmed and packed together (`TrimmedFrames`), packed or not, under a shader pack too: a frame cut
+  short at an edge, or haloed, is its rectangle (`octaRect`, `octaTrimmedTexel`, `octaTrimmedDepth`;
+  beside a normal map, in its alpha: `octaNormalMapRect`; under a pack, `ImpostorRenderer.quad` and
+  `TrimmedFrames.MARGIN`); anything that reads a sheet's frames at their tile's place (`frameX`,
+  `frameY`) must go through `TrimmedFrames.untrim` or `Sheet.rects`. Nothing but the palette may
+  depend on a sheet's colours fitting one: with a resource pack of many shades (Default HD 128x) most
+  mobs do not, and a sheet that lost its trimming with its palette took four times v0.20.0's memory.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the

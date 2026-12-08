@@ -128,17 +128,16 @@ public final class ImpostorPixels {
     }
 
     /**
-     * The same for a packed sheet ({@link PackedTexels}): {@link ImpostorAtlas#MIPS} levels as a
-     * sheet's colours, its frames trimmed into 1 to {@code tall} tile rows ({@link TrimmedFrames}),
-     * then its palette row, {@code palette} texels.
+     * The same for a trimmed octahedral sheet ({@link TrimmedFrames}): {@code count} levels (its
+     * colours, packed or not, then its normal map's if any), its frames trimmed into 1 to {@code tall}
+     * tile rows, then its row, {@code row} texels.
      */
-    public static boolean fitsPacked(int[][] levels, int tall, int palette) {
-        int mips = ImpostorAtlas.MIPS;
-        if (levels.length != mips + 1 || levels[mips] == null || levels[mips].length != palette || levels[0] == null) return false;
+    public static boolean fitsTrimmed(int[][] levels, int count, int tall, int row) {
+        if (levels.length != count + 1 || levels[count] == null || levels[count].length != row || levels[0] == null) return false;
         int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE, rows = levels[0].length / base;
         if (rows < 1 || rows > tall || levels[0].length != rows * base) return false;
-        for (int level = 0; level < mips; level++) {
-            int tile = ImpostorViews.TILE >> level;
+        for (int level = 0; level < count; level++) {
+            int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
             if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
         }
         return true;
@@ -282,7 +281,7 @@ public final class ImpostorPixels {
                 int alpha = picture[i] >>> 24;
                 float h = height[i];
                 if (alpha == 0 || Float.isNaN(h)) {
-                    out[i] = alpha << 24 | 128 << 16 | 128 << 8 | 128;
+                    out[i] = alpha << 24 | FRAME_FLAT;
                     continue;
                 }
                 double dx = slope(height, h, x > 0 ? i - 1 : -1, x < side - 1 ? i + 1 : -1);
@@ -387,7 +386,14 @@ public final class ImpostorPixels {
     }
 
     /** A normal straight out of the quad, without alpha. */
-    private static final int FLAT = 0xFF << 16 | 128 << 8 | 128;
+    /** A normal for a shader pack facing the camera, where nothing shows (its alpha 0). */
+    static final int FLAT = 0xFF << 16 | 128 << 8 | 128;
+
+    /**
+     * A texel of {@link #frameNormals} where nothing shows: the normal facing the camera, the depth
+     * of the frame's plane, alpha 0.
+     */
+    static final int FRAME_FLAT = 128 << 16 | 128 << 8 | 128;
 
     /** The slope of the depth through a pixel, from its neighbours {@code before} and {@code after} (-1 for none). */
     private static double slope(float[] height, float h, int before, int after) {
