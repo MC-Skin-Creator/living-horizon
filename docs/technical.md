@@ -1472,8 +1472,10 @@ video memory the walks take as well as which mobs walk.
   (`EntityNbt.load`): mods that size their mobs in the tick (Ice and Fire's dragons, by age)
   left a copy, which never ticks, with a newborn's box.
 - **Mobs** keep their sheets, up to `impostorMobMemory` (1 GB) in all, taken only as looks are
-  met (50 sheets take about 11 MB, of one kind or of fifty). Past that, an unused sheet of the same kind gives
-  way, or the figure stays a model for 30 seconds.
+  met (50 sheets take about 11 MB, of one kind or of fifty). Past that, the sheets unused for longest
+  give way, whatever their kind, or the figure stays a model for 30 seconds. Any kind, since the
+  kinds share the pages: after Normal Map or a shader pack was switched, or the grid made larger,
+  no kind alone could empty a page of the old layout or free a taller run.
 - **Players** (riders with what they ride included) have `impostorPlayerMemory` (512 MB) of
   their own, some three thousand sheets, thrown away after a minute unused. They never take
   the mobs' room, nor the mobs theirs.

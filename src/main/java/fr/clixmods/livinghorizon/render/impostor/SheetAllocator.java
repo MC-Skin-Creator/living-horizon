@@ -187,10 +187,12 @@ final class SheetAllocator<K, T> {
     /**
      * Rows for the figure's sheet, as an index: the first run free on the pages of its budget and
      * layout, else on a new page (as tall as the budget still allows, if less).
-     * When the budget is spent, the sheets of the same kind unused for longest give way, as few as
-     * make a run free (or, on pages of another layout, empty pages enough to open one of this
+     * When the budget is spent, the sheets unused for longest give way, of any kind of the budget, as
+     * few as make a run free (or, on pages of another layout, empty pages enough to open one of this
      * layout), unless one of them is still in use ({@link #IN_USE}) or giving them all would not
-     * make one: then -1, and the figure waits, drawn as a model. Another kind's sheets never give way.
+     * make one: then -1, and the figure waits, drawn as a model. The kinds share the pages: a page of
+     * a layout no longer asked for (Normal Map turned off, a shader pack turned on) holds several, and
+     * a taller sheet (a larger grid) needs rows side by side that no kind holds alone.
      */
     int allocate(K key) {
         return allocate(key, tallOf.apply(key));
@@ -219,22 +221,21 @@ final class SheetAllocator<K, T> {
             int number = open(players, layout, tiles);
             return take(number, pages.get(number), 0, tall);
         }
-        return makeRoom(type, players, layout, tall, count);
+        return makeRoom(players, layout, tall, count);
     }
 
     /**
-     * Throws out the fewest sheets of {@code type} unused for longest that free a run of {@code tall}
+     * Throws out the fewest sheets of the budget unused for longest that free a run of {@code tall}
      * rows on one page of {@code layout}, or that empty pages of another layout enough to open one of
      * {@code layout} in their place, and takes it; -1 when none can, nothing thrown out then. Only the
      * sheets of the page that makes the room give way: a sheet tried on another page stays.
      */
-    private int makeRoom(String type, boolean players, int layout, int tall, int count) {
+    private int makeRoom(boolean players, int layout, int tall, int count) {
         Map<Integer, BitSet> freed = new HashMap<>();
         Map<Integer, List<Map.Entry<K, ImpostorAtlas.Sheet>>> given = new HashMap<>();
         List<Integer> emptied = new ArrayList<>();
         long cost = tileCost.applyAsLong(layout), left = budget.of(players) - taken(players);
         for (Map.Entry<K, ImpostorAtlas.Sheet> entry : sheets.entrySet()) {
-            if (!kind.apply(entry.getKey()).equals(type)) continue;
             int number = entry.getValue().index() / STRIDE;
             Page page = page(number);
             if (page == null || page.players != players) continue;
