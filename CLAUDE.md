@@ -1093,7 +1093,8 @@ come back, add it here in the same pull request: this file is what the next sess
   hash) costs more than the arithmetic, so mark copies with a round number, never a set. Read the
   frame's clock (`GhostRenderer.frameNanos`), never `System.nanoTime` for each copy: it waits for
   the loads in flight, about 100 ns a call there. A copy's answer from the GPU is kept on its box
-  (`CullBox.Kept`, its key in `OcclusionQueries`), never looked up by its id.
+  (`CullBox.Kept`, its key in `OcclusionQueries`), never looked up by its id, and its decision on
+  the ground under it is written into `DrawnGround`'s table only when it changes.
   On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob

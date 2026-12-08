@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.render.CullBox;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -157,7 +158,7 @@ public final class DrawnGround {
      * it seen from {@code eye}, or its chunk has no answer yet and it was drawn the last time.
      * Asks the far world when needed; {@link #ask()} sends the questions.
      */
-    public static boolean shown(ClientLevel level, Vec3 eye, Object key, double x, double z) {
+    public static boolean shown(ClientLevel level, Vec3 eye, Object key, CullBox.@Nullable Kept kept, double x, double z) {
         long now = frameNanos;
         if (revisit && (revisitedAt == Long.MIN_VALUE || now - revisitedAt >= REVISIT_NANOS)) {
             revisit = false;
@@ -166,7 +167,7 @@ public final class DrawnGround {
                 if (!chunk.ground) chunk.next = now;
             }
         }
-        return DECISIONS.decide(key, answer(level, eye, x, z), now);
+        return DECISIONS.decide(key, kept, answer(level, eye, x, z), now);
     }
 
     /** The camera's chunk, as last asked from: the chunks kept are those nearest it. */
@@ -177,8 +178,8 @@ public final class DrawnGround {
      * drawn, and kept so while its chunk has no answer. The chunk itself is not taken as terrain:
      * an island between the camera and the mob's feet hides them as well.
      */
-    public static void seen(Object key) {
-        DECISIONS.decide(key, Answer.TERRAIN, frameNanos);
+    public static void seen(Object key, CullBox.@Nullable Kept kept) {
+        DECISIONS.decide(key, kept, Answer.TERRAIN, frameNanos);
     }
 
     /**
@@ -363,13 +364,25 @@ public final class DrawnGround {
 
         private Map<Object, Boolean> recent = new HashMap<>(), older = new HashMap<>();
         private long turnedAt = Long.MIN_VALUE;
+        /** Turns of the two maps, and changes made by mobs without a kept box: a copy whose own last write still holds skips its own. */
+        private int turn, foreign;
 
         boolean decide(Object key, Answer answer, long now) {
+            return decide(key, null, answer, now);
+        }
+
+        /**
+         * The decision about {@code key}; {@code kept}, a remembered copy's box, remembers the last
+         * one written for it, so that the same decision frame after frame is not written again: a
+         * write into the map, the id's hash, for each of a thousand copies a frame cost.
+         */
+        boolean decide(Object key, CullBox.@Nullable Kept kept, Answer answer, long now) {
             if (turnedAt == Long.MIN_VALUE) turnedAt = now;
             if (now - turnedAt > FORGET_NANOS) {
                 older = recent;
                 recent = new HashMap<>();
                 turnedAt = now;
+                turn++;
             }
             boolean shown = switch (answer) {
                 case TERRAIN -> true;
@@ -380,7 +393,16 @@ public final class DrawnGround {
                     yield last != null && last;
                 }
             };
-            recent.put(key, shown);
+            if (kept == null) {
+                Boolean was = recent.put(key, shown);
+                if (was == null || was != shown) foreign++;
+            } else if (kept.groundTurn != turn || kept.groundShown != shown || kept.groundForeign != foreign) {
+                // The map holds it already otherwise: written into this turn's map, the same, nothing changed since.
+                recent.put(key, shown);
+                kept.groundShown = shown;
+                kept.groundTurn = turn;
+                kept.groundForeign = foreign;
+            }
             return shown;
         }
 
@@ -388,6 +410,7 @@ public final class DrawnGround {
             recent.clear();
             older.clear();
             turnedAt = Long.MIN_VALUE;
+            turn++;
         }
     }
 }

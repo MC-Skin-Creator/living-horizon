@@ -786,7 +786,7 @@ public final class GhostRenderer {
             // Out of view first: the far world is asked about the ground under those in view
             // only, so that thousands of guessed mobs elsewhere never keep them waiting.
             if (skipped(puppet, true, mob.cull)) continue;
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
+            if (overVoid(minecraft, eye, mob.id(), mob.cull, puppet, config)) continue;
             // Its own box is its key: the GPU's answer is kept on it, no lookup by id.
             if (occluded(mob.cull, puppet, config, mob.cull)) continue;
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
@@ -869,7 +869,8 @@ public final class GhostRenderer {
      * No terrain drawn under it, neither the game's nor the far terrain, so not drawn this frame
      * ({@link FarConfig#onlyOverTerrain}): it would stand in the void.
      */
-    private static boolean overVoid(Minecraft minecraft, Vec3 eye, Object key, Entity entity, FarConfig config) {
+    private static boolean overVoid(Minecraft minecraft, Vec3 eye, Object key, CullBox.@Nullable Kept kept, Entity entity,
+                                    FarConfig config) {
         if (!config.onlyOverTerrain || minecraft.level == null) return false;
         // Terrain drawn right under its feet, the GPU says: no need to ask the far world. Only within
         // the far plane, which reaches it from the next frame: past it, the box is pressed onto the
@@ -881,10 +882,10 @@ public final class GhostRenderer {
         if (distance < DepthFar.of(minecraft) * 0.95
                 && (Occlusion.lookWhereKnown || !DrawnGround.known(minecraft.level, eye, entity.getX(), entity.getZ()))
                 && Occlusion.groundSeen(key, feetX, feetY, feetZ)) {
-            DrawnGround.seen(key);
+            DrawnGround.seen(key, kept);
             return false;
         }
-        if (DrawnGround.shown(minecraft.level, eye, key, entity.getX(), entity.getZ())) return false;
+        if (DrawnGround.shown(minecraft.level, eye, key, kept, entity.getX(), entity.getZ())) return false;
         if (debug) DebugMarks.mark(entity, Mark.VOID);
         return true;
     }
@@ -945,7 +946,7 @@ public final class GhostRenderer {
                 if (debug) DebugMarks.mark(entity, Mark.UNDERGROUND);
                 continue;
             }
-            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
+            if (overVoid(minecraft, eye, entity.getUUID(), null, entity, config)) continue;
             if (skipped(entity, true)) continue;
             if (occluded(entity.getUUID(), entity, config, null)) continue;
             EntityCulling.drawn(entity);

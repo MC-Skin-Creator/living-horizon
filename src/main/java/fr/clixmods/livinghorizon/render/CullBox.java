@@ -99,6 +99,13 @@ public final class CullBox {
          */
         public boolean occlusionVisible;
         public long occlusionFrame = Long.MIN_VALUE;
+        /**
+         * The copy's last decision written into {@code DrawnGround}'s table, the turn of the table
+         * then, and its count of other mobs' changes then: the same decision frame after frame is
+         * not written again.
+         */
+        public boolean groundShown;
+        public int groundTurn = Integer.MIN_VALUE, groundForeign;
     }
 
     /** The kept boxes, on the render thread only, as the figures are extracted. */
