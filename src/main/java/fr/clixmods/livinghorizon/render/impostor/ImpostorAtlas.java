@@ -1965,8 +1965,19 @@ public final class ImpostorAtlas {
                 }
                 BAKING.add(index);
             }
-            // Trimmed, a packed sheet gives back the rows it no longer needs.
-            if (done.levels != null) ALLOCATOR.shrink(index, rows(done.levels));
+            // Trimmed, a packed sheet takes the first run as tall as it now is, often a gap another
+            // left: kept where its untrimmed rows were set aside, those gaps were too short for the
+            // next sheet's, and pages were opened for them, as large as before trimming.
+            if (done.levels != null && rows(done.levels) < ALLOCATOR.run(index)) {
+                BAKING.remove(index);
+                ALLOCATOR.free(index);
+                index = ALLOCATOR.allocate(key, rows(done.levels));
+                if (index < 0) {
+                    refuse(key);
+                    return;
+                }
+                BAKING.add(index);
+            }
             if (done.levels == null || !place(key, index, done.size, request.feet(), done.levels, request.grid())) return;
             placed++;
             BAKING.remove(index);

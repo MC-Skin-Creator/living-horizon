@@ -150,14 +150,17 @@ class SheetAllocatorTest {
     }
 
     @Test
-    void aTrimmedSheetGivesBackTheRowsItNoLongerNeeds() {
+    void aTrimmedSheetMovesToTheFirstGapItFits() {
+        // Two sheets set aside untrimmed, the first trimmed to three rows in the gap a pig left.
+        assertEquals(0, place(new Key(PIG, 0, 2)));
         Key cow = new Key(COW, 0, 8);
         int index = allocator.allocate(cow);
-        allocator.shrink(index, 3);
-        assertEquals(3, allocator.put(cow, index, 2.0, ImpostorAtlas.FEET).tall());
-        // The five rows after it are free again: a sheet of five goes there.
-        assertEquals(3, place(new Key(PIG, 0, 5)));
-        assertEquals(1, opened.size());
+        assertEquals(2, index);
+        allocator.removeIf(key -> key.type().equals(PIG));
+        allocator.free(index);
+        assertEquals(0, allocator.allocate(cow, 2));
+        assertEquals(2, allocator.run(0));
+        assertEquals(0, allocator.run(index));
     }
 
     @Test

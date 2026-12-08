@@ -280,17 +280,10 @@ final class SheetAllocator<K, T> {
         return number * STRIDE + start;
     }
 
-    /**
-     * Cuts the run at {@code index} down to {@code tall} tile rows, the others given back: a sheet
-     * whose frames were trimmed once baked takes fewer than were set aside for it.
-     */
-    void shrink(int index, int tall) {
+    /** Tile rows of the run at {@code index}, 0 for none. */
+    int run(int index) {
         Page page = page(index / STRIDE);
-        if (page == null) return;
-        int start = index % STRIDE, run = page.runs[start];
-        if (tall < 1 || tall >= run) return;
-        page.taken.clear(start + tall, start + run);
-        page.runs[start] = tall;
+        return page == null ? 0 : page.runs[index % STRIDE];
     }
 
     /** A run back to its page, its sheet not placed, thrown away or shared with another. */
