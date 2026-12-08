@@ -424,7 +424,6 @@ final class OverrideBake implements BakeBackend {
         ImpostorAtlas.Request request = batch.request;
         int render = batch.render, views = batch.views, columns = columns(views), rows = (views + columns - 1) / columns;
         int width = columns * render, height = rows * render;
-        Target all = target(width, height);
         org.joml.Matrix4f fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
         org.joml.Matrix4f[] moves = new org.joml.Matrix4f[views];
         for (int view = 0; view < views; view++) {
@@ -454,6 +453,8 @@ final class OverrideBake implements BakeBackend {
             batch.readBack.done(null, null, null);
             return;
         }
+        // Made only now: the thread draws in a target of its own, and a target is kept once made.
+        Target all = target(width, height);
         draw(minecraft, encoder, all, width, height, out -> {
             Sink sink = new Sink(out);
             for (org.joml.Matrix4f move : moves) BakeReplay.replay(meshes, move, sink);
