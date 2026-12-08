@@ -151,9 +151,11 @@ public final class ImpostorSharingScenario implements Scenario {
         }
     }
 
+    /** Where the sheet shown for {@code key} comes from: in the Octahedral mode, its octahedral one's. */
     private static ImpostorAtlas.@Nullable Origin origin(ImpostorKey key) {
+        ImpostorKey shown = ImpostorAtlas.shown(key);
         for (ImpostorAtlas.Baked baked : ImpostorAtlas.baked()) {
-            if (baked.key().equals(key)) return baked.origin();
+            if (baked.key().equals(shown)) return baked.origin();
         }
         return null;
     }
