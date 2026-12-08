@@ -190,17 +190,16 @@ public final class PackedTexels {
     }
 
     /**
-     * A sheet's colour levels and their normal maps ({@link ImpostorAtlas#MIPS} each) packed: its
-     * packed levels, then its palette. Left as they are when the colours do not fit a palette.
+     * An octahedral sheet's colour levels and their normal maps ({@link ImpostorAtlas#MIPS} each,
+     * {@code frames} frames a tile each) packed and trimmed ({@link TrimmedFrames}): its levels, then
+     * its palette row. Left as they are when the colours do not fit a palette.
      */
-    public static int[][] sheet(int[][] levels) {
+    public static int[][] sheet(int[][] levels, int frames) {
         int mips = ImpostorAtlas.MIPS;
         int[][] colours = Arrays.copyOf(levels, mips), normals = Arrays.copyOfRange(levels, mips, 2 * mips);
         int[] palette = palette(colours);
         if (palette == null) return levels;
-        int[][] packed = Arrays.copyOf(pack(colours, normals, palette), mips + 1);
-        packed[mips] = palette;
-        return packed;
+        return TrimmedFrames.trim(pack(colours, normals, palette), palette, frames);
     }
 
     private static int nearest(int colour, int[] palette) {

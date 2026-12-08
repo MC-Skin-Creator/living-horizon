@@ -150,6 +150,24 @@ class SheetAllocatorTest {
     }
 
     @Test
+    void aTrimmedSheetGivesBackTheRowsItNoLongerNeeds() {
+        Key cow = new Key(COW, 0, 8);
+        int index = allocator.allocate(cow);
+        allocator.shrink(index, 3);
+        assertEquals(3, allocator.put(cow, index, 2.0, ImpostorAtlas.FEET).tall());
+        // The five rows after it are free again: a sheet of five goes there.
+        assertEquals(3, place(new Key(PIG, 0, 5)));
+        assertEquals(1, opened.size());
+    }
+
+    @Test
+    void aSheetReadBackTrimmedTakesTheRowsItWasSavedWith() {
+        int index = allocator.allocate(new Key(COW, 0, 8), 3);
+        assertNotNull(allocator.put(new Key(COW, 0, 8), index, 2.0, ImpostorAtlas.FEET));
+        assertEquals(3, place(new Key(PIG, 0, 1)));
+    }
+
+    @Test
     void aSheetTakesARunOfRowsAndASmallerOneFillsAGap() {
         int first = place(new Key(COW, 0, 8));
         int second = place(new Key(PIG, 0, 8));

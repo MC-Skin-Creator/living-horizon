@@ -41,11 +41,20 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     // jumps at every step of the depth. Worked out before any pixel leaves, while all are here.
     vec2 plane = octaAtlas(frame, uv, sheetV, gridTall.y);
     vec2 dx = dFdx(plane), dy = dFdy(plane);
+#ifdef PACKED
+    // Trimmed (TrimmedFrames): the frame's rectangle, read texel by texel at the plane's level.
+    ivec2 pageSize = textureSize(Sampler0, 0);
+    int row = octaPaletteRow(sheetV, gridTall.y), level = octaLevel(dx, dy, pageSize);
+    int top = int(sheetV.x * float(pageSize.y) + 0.5);
+    ivec2 at;
+    ivec4 rect = octaRect(texelFetch(Sampler1, ivec2(OCTA_COLOURS + frame, row), 0), at);
+    if (rect.z == 0) return;
+#endif
 #if defined(NORMALS) && defined(PARALLAX)
     // Read where the surface is, not where the frame's plane is: one step, from the depth there,
     // filtered as the page's sampler filters it.
 #ifdef PACKED
-    float depth = texture(Sampler0, octaAtlas(frame, uv, sheetV, gridTall.y)).a;
+    float depth = octaTrimmedDepth(Sampler0, octaFramePoint(uv), level, rect, at, top);
 #else
     float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
 #endif
@@ -55,11 +64,13 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     if (abs(along) > 1e-3) uv += out_ / along * vec2(dot(v, basis[0]), -dot(v, basis[1])) / size;
 #endif
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return;
-    ivec3 texel = octaTexel(octaAtlas(frame, uv, sheetV, gridTall.y), textureSize(Sampler0, 0), dx, dy);
 #ifdef PACKED
-    ivec4 bytes = octaBytes(texelFetch(Sampler0, texel.xy, texel.z));
-    vec4 c = vec4(texelFetch(Sampler1, ivec2(bytes.r, octaPaletteRow(sheetV, gridTall.y)), 0).rgb, octaPackedAlpha(bytes));
+    ivec2 texel;
+    if (!octaTrimmedTexel(octaFramePoint(uv), level, rect, at, top, texel)) return;
+    ivec4 bytes = octaBytes(texelFetch(Sampler0, texel, level));
+    vec4 c = vec4(texelFetch(Sampler1, ivec2(bytes.r, row), 0).rgb, octaPackedAlpha(bytes));
 #else
+    ivec3 texel = octaTexel(octaAtlas(frame, uv, sheetV, gridTall.y), textureSize(Sampler0, 0), dx, dy);
     vec4 c = texelFetch(Sampler0, texel.xy, texel.z);
 #endif
     float share = weight * c.a;

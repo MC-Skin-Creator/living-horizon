@@ -129,12 +129,19 @@ public final class ImpostorPixels {
 
     /**
      * The same for a packed sheet ({@link PackedTexels}): {@link ImpostorAtlas#MIPS} levels as a
-     * sheet's colours, then its palette, {@code palette} texels.
+     * sheet's colours, its frames trimmed into 1 to {@code tall} tile rows ({@link TrimmedFrames}),
+     * then its palette row, {@code palette} texels.
      */
     public static boolean fitsPacked(int[][] levels, int tall, int palette) {
         int mips = ImpostorAtlas.MIPS;
-        return levels.length == mips + 1 && levels[mips] != null && levels[mips].length == palette
-                && fits(java.util.Arrays.copyOf(levels, mips), mips, tall);
+        if (levels.length != mips + 1 || levels[mips] == null || levels[mips].length != palette || levels[0] == null) return false;
+        int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE, rows = levels[0].length / base;
+        if (rows < 1 || rows > tall || levels[0].length != rows * base) return false;
+        for (int level = 0; level < mips; level++) {
+            int tile = ImpostorViews.TILE >> level;
+            if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
+        }
+        return true;
     }
 
     /** A hash of a picture's pixels: two looks drawn the same have the same. */

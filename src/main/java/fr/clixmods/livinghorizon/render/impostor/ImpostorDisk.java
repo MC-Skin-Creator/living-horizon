@@ -184,7 +184,8 @@ public final class ImpostorDisk {
     private static Stored packed(ImpostorKey key, Stored stored) {
         ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
         if (octa == null || !octa.shader() || !octa.normals() || stored.levels().length != 2 * ImpostorAtlas.MIPS) return stored;
-        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels()), stored.bakedAt(), stored.world(), stored.feet());
+        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels(), ImpostorViews.frames(octa.grid())), stored.bakedAt(),
+                stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -273,7 +274,7 @@ public final class ImpostorDisk {
             int length = in.readInt();
             if (count == ImpostorAtlas.MIPS + 1 && level == ImpostorAtlas.MIPS) {
                 // A packed sheet's palette.
-                if (length != PackedTexels.COLOURS) throw new IOException("a palette of " + length + " colours");
+                if (length != TrimmedFrames.ROW) throw new IOException("a palette row of " + length + " texels");
                 levels[level] = new int[length];
                 for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
                 continue;

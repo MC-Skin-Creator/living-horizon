@@ -1088,9 +1088,21 @@ camera, folds the way to the camera onto the grid and picks the frames:
   with normal maps. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages of its own, and the
   variant of the shader follows the page, never the options alone. Sheets saved before are packed as
   they are read (`ImpostorDisk.packed`). The screens cannot show a packed page as it is:
-  `ImpostorPreview` reads it back with its palettes when one asks, and shows its colours.
-  Measured with the `octafront` and `octahard` scenarios: the normal in twelve bits and the alpha in
-  four change no pixel by more than a few levels.
+  `ImpostorPreview` reads it back with its palettes when one asks, and shows its colours, each sheet
+  laid out again untrimmed for the impostor screen.
+  Measured with the `octafront` and `octahard` scenarios: the pictures change by less than a level
+  on average. A byte of normal (15 steps) changed them as little; four bits of alpha moved the
+  outlines by a pixel here and there, so the alpha keeps the ramp's own values (6 bits).
+- **Trimmed** (`TrimmedFrames`): a packed sheet's frames keep only the rectangle of their tile where
+  some alpha shows at any level, its edges on multiples of 8 pixels (a texel of every level), packed
+  in shelves, the tallest first, across the sheet's 512 pixels: a grid of 8 takes 3 to 5 tile rows
+  instead of 8. Each frame's rectangle is a texel of the palette row after the 256 colours (where it
+  starts in its tile, its size, where it went), read by the shader (`octaRect`), which reads a texel
+  only inside it (`octaTrimmedTexel`) and blends the parallax's depth by hand between the four texels
+  round the point (`octaTrimmedDepth`): kept in the rectangle within 3 texels, the depth the tile's
+  bled border held, and the frame's plane farther. The run set aside for the bake is cut once the
+  sheet is trimmed (`SheetAllocator.shrink`), and a sheet read back from disk takes the rows it was
+  saved with. The bands are read in the rectangles (`TrimmedFrames.bands`).
 - *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
   kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
   CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes

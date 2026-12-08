@@ -124,10 +124,14 @@ vec3 octaCorner(vec3 middle, int corner, int first, int strips, int left, int ri
 // texture. dx, dy: how far the point moves across the page from one pixel to the next. Read whole
 // (texelFetch), never blended with the texels round it nor with another level: blended, a picture was
 // blurred next to its model, whose low resolution texels the game draws as hard squares.
-ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
+int octaLevel(vec2 dx, vec2 dy, ivec2 size) {
     vec2 x = dx * vec2(size), y = dy * vec2(size);
     float lod = 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
-    int level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
+    return clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
+}
+
+ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
+    int level = octaLevel(dx, dy, size);
     ivec2 levelSize = max(size / (1 << level), ivec2(1));
     return ivec3(clamp(ivec2(at * vec2(levelSize)), ivec2(0), levelSize - 1), level);
 }
@@ -156,4 +160,55 @@ vec3 octaPackedNormal(ivec4 bytes) {
 // height, as fractions of the page's, and tall its tile rows.
 int octaPaletteRow(vec2 sheetV, int tall) {
     return int(sheetV.x / sheetV.y * float(tall) + 0.5);
+}
+
+// A packed sheet's frames are trimmed (TrimmedFrames, which mirrors this): each frame keeps the
+// rectangle of its tile where it shows, its edges on texels of every level (multiples of 8 pixels),
+// packed with the others into the sheet's rows. Its rectangle is a texel of the palette's row, after
+// the colours.
+const int OCTA_COLOURS = 256;
+// Pixels across a frame (ImpostorViews.FRAME).
+const float OCTA_FRAME = 64.0;
+
+// A point of a frame, in its tile's pixels, kept off the strip of it never read (OCTA_INSET).
+vec2 octaFramePoint(vec2 uv) {
+    return clamp(uv, OCTA_INSET, 1.0 - OCTA_INSET) * OCTA_FRAME;
+}
+
+// A frame's rectangle in its tile, in pixels: where it starts (xy) and its size (zw), 0 wide for a
+// frame that shows nothing; at: where it starts in the sheet.
+ivec4 octaRect(vec4 texel, out ivec2 at) {
+    ivec4 b = octaBytes(texel);
+    int code = b.r | (b.g << 8) | (b.b << 16) | (b.a << 24);
+    at = ivec2(code >> 12 & 63, code >> 18 & 255) * 8;
+    if ((code & (1 << 26)) != 0) return ivec4(0);
+    return ivec4(code & 7, code >> 3 & 7, (code >> 6 & 7) + 1, (code >> 9 & 7) + 1) * 8;
+}
+
+// The texel of a trimmed frame at a point of its tile (p, pixels) at a level, top the sheet's first
+// row down the page in pixels; false outside its rectangle, where the frame shows nothing.
+bool octaTrimmedTexel(vec2 p, int level, ivec4 rect, ivec2 at, int top, out ivec2 texel) {
+    ivec2 local = (ivec2(floor(p)) >> level) - (rect.xy >> level);
+    texel = (at >> level) + local + ivec2(0, top >> level);
+    return all(greaterThanEqual(local, ivec2(0))) && all(lessThan(local, rect.zw >> level));
+}
+
+// One texel's depth in a trimmed frame: kept in its rectangle, the edge standing for the depth its
+// tile held round the figure (3 texels at each level); farther, the frame's plane.
+float octaTrimmedDepthAt(sampler2D page, ivec2 t, int level, ivec4 rect, ivec2 at, int top) {
+    ivec2 lo = rect.xy >> level, hi = ((rect.xy + rect.zw) >> level) - 1;
+    ivec2 c = clamp(t, lo, hi);
+    if (any(greaterThan(abs(t - c), ivec2(3)))) return 0.5;
+    return texelFetch(page, (at >> level) + c - lo + ivec2(0, top >> level), level).a;
+}
+
+// The depth of a trimmed frame at a point of its tile (p, pixels), at a level, blended between the
+// four texels round it as the page's filter blended them before the frames were trimmed.
+float octaTrimmedDepth(sampler2D page, vec2 p, int level, ivec4 rect, ivec2 at, int top) {
+    vec2 q = p / float(1 << level) - 0.5;
+    ivec2 i = ivec2(floor(q));
+    vec2 f = q - floor(q);
+    float d00 = octaTrimmedDepthAt(page, i, level, rect, at, top), d10 = octaTrimmedDepthAt(page, i + ivec2(1, 0), level, rect, at, top);
+    float d01 = octaTrimmedDepthAt(page, i + ivec2(0, 1), level, rect, at, top), d11 = octaTrimmedDepthAt(page, i + ivec2(1, 1), level, rect, at, top);
+    return mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y);
 }

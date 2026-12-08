@@ -729,7 +729,10 @@ come back, add it here in the same pull request: this file is what the next sess
   palette's place read as red and the depth as alpha. The screens show a packed page through
   `ImpostorPreview`, which reads it back (the pages are created as copy sources from 1.21.6) with its
   palettes; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours is
-  not packed (`MANY_COLOURS`) and keeps its normal map apart.
+  not packed (`MANY_COLOURS`) and keeps its normal map apart. A packed sheet's frames are trimmed
+  and packed together (`TrimmedFrames`): a frame cut short at an edge, or haloed, is its rectangle
+  (`octaRect`, `octaTrimmedTexel`, `octaTrimmedDepth`); anything that reads a packed page's frames at
+  their tile's place (`frameX`, `frameY`) must go through `TrimmedFrames.untrim`.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
