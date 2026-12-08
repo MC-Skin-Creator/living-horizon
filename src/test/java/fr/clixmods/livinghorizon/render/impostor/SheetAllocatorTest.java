@@ -3,9 +3,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,33 +13,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Rows are handed out, given way and given back as the settings and the clock say, with no game running. */
 class SheetAllocatorTest {
-    private record Key(String type, int look) {
+    /** A look of a kind, its sheet {@code tall} tile rows, stored in {@code layout}. */
+    private record Key(String type, int look, int tall, int layout) {
+        Key(String type, int look) {
+            this(type, look, 1, 0);
+        }
+
+        Key(String type, int look, int tall) {
+            this(type, look, tall, 0);
+        }
     }
 
     private static final String COW = "minecraft:cow", PIG = "minecraft:pig";
+    private static final int STRIDE = SheetAllocator.STRIDE, FIRST = SheetAllocator.FIRST_TILES;
 
-    /** A page texture: its number and height, and whether it was given back. */
+    /** A page texture: its number, layout and height, and whether it was given back. */
     private static final class Page {
-        final int number, height;
+        final int number, layout, height;
         boolean released;
 
-        Page(int number, int height) {
+        Page(int number, int layout, int height) {
             this.number = number;
+            this.layout = layout;
             this.height = height;
+        }
+
+        int tiles() {
+            return height / ImpostorViews.TILE;
         }
     }
 
     private long now = 1_000_000L;
-    private int mobRows = 1000, playerRows = 1000;
+    /** Tile rows the mobs and the players may have: a tile row of layout 0 costs 1, of layout 1 costs 2. */
+    private long mobTiles = 100_000, playerTiles = 100_000;
     private final List<Page> opened = new ArrayList<>();
     private final List<Key> dropped = new ArrayList<>();
     private final SheetAllocator<Key, Page> allocator = new SheetAllocator<>(() -> now, Key::type,
-            players -> players ? playerRows : mobRows,
+            players -> players ? playerTiles : mobTiles,
             new SheetAllocator.Textures<>() {
                 @Override
-                public Page open(int number, int width, int height) {
+                public Page open(int number, int layout, int width, int height) {
                     assertEquals(ImpostorViews.TILE * ImpostorViews.VIEWS, width);
-                    Page page = new Page(number, height);
+                    Page page = new Page(number, layout, height);
                     opened.add(page);
                     return page;
                 }
@@ -52,7 +65,7 @@ class SheetAllocatorTest {
                     texture.released = true;
                 }
             },
-            dropped::add);
+            dropped::add, Key::tall, Key::layout, layout -> layout + 1);
 
     /** Places a sheet for {@code key}: its index. */
     private int place(Key key) {
@@ -62,46 +75,113 @@ class SheetAllocatorTest {
     }
 
     @Test
-    void eachKindHasPagesOfItsOwn() {
+    void everyKindSharesThePagesRowAfterRow() {
         int cow = place(new Key(COW, 0));
         int pig = place(new Key(PIG, 0));
-        assertEquals(0, cow / SheetAllocator.ROWS);
-        assertEquals(1, pig / SheetAllocator.ROWS);
-        // The cow's second look goes on the cow's page.
-        assertEquals(0, place(new Key(COW, 1)) / SheetAllocator.ROWS);
-        assertEquals(2, opened.size());
+        int cow2 = place(new Key(COW, 1));
+        assertEquals(0, cow);
+        assertEquals(1, pig);
+        assertEquals(2, cow2);
+        assertEquals(1, opened.size());
+        assertEquals(FIRST, opened.getFirst().tiles());
     }
 
     @Test
-    void pagesDoubleUpToTheLargest() {
-        Map<Integer, Integer> rowsByPage = new HashMap<>();
-        for (int look = 0; look < 4 + 8 + 16 + 32 + 32; look++) {
-            int index = place(new Key(COW, look));
-            assertTrue(index >= 0);
+    void aKindWithOneLookWastesNoPage() {
+        // Seven kinds, one octahedral look each, eight rows tall: they fill most of what is opened.
+        for (int kind = 0; kind < 7; kind++) assertTrue(place(new Key("kind" + kind, 0, 8)) >= 0);
+        int tiles = opened.stream().mapToInt(Page::tiles).sum();
+        assertEquals(56, allocator.filled(0) + allocator.filled(1) + allocator.filled(2));
+        assertTrue(tiles <= 64, "opened " + tiles + " tile rows for 56");
+    }
+
+    @Test
+    void pagesGrowTwoByTwoUpToTheLargest() {
+        int sheets = 0;
+        while (opened.size() < 7) {
+            assertTrue(place(new Key(COW, sheets++)) >= 0);
         }
-        for (Page page : opened) rowsByPage.put(page.number, page.height / ImpostorViews.TILE);
-        assertEquals(Map.of(0, SheetAllocator.FIRST_ROWS, 1, 8, 2, 16, 3, SheetAllocator.ROWS, 4, SheetAllocator.ROWS),
-                rowsByPage);
-        assertEquals(SheetAllocator.FIRST_ROWS << SheetAllocator.DOUBLINGS, SheetAllocator.ROWS);
+        List<Integer> tiles = opened.stream().map(Page::tiles).toList();
+        assertEquals(List.of(FIRST, FIRST, 2 * FIRST, 2 * FIRST, SheetAllocator.LARGEST, SheetAllocator.LARGEST,
+                SheetAllocator.LARGEST), tiles);
+        assertEquals(4 * FIRST, SheetAllocator.LARGEST);
+    }
+
+    @Test
+    void aSheetTakesARunOfRowsAndASmallerOneFillsAGap() {
+        int first = place(new Key(COW, 0, 8));
+        int second = place(new Key(PIG, 0, 8));
+        assertEquals(0, first);
+        assertEquals(8, second);
+        allocator.removeIf(key -> key.look() == 0 && key.type().equals(COW));
+        // Eight one-row sheets go into the eight rows the cow gave back, before any new page.
+        for (int look = 1; look <= 8; look++) assertTrue(place(new Key(COW, look)) < 8);
+        assertEquals(1, opened.size());
+        // The ninth finds no row left: a new page.
+        assertEquals(STRIDE, place(new Key(COW, 9)));
+    }
+
+    @Test
+    void aSheetThatFitsNowhereOpensAPageTallEnough() {
+        assertEquals(0, place(new Key(COW, 0, 40)));
+        assertEquals(40, opened.getFirst().tiles());
+    }
+
+    @Test
+    void layoutsNeverShareAPage() {
+        int plain = place(new Key(COW, 0, 1, 0));
+        int packed = place(new Key(COW, 1, 1, 1));
+        assertEquals(0, plain / STRIDE);
+        assertEquals(1, packed / STRIDE);
+        assertEquals(List.of(0, 1), opened.stream().map(page -> page.layout).toList());
+        // A tile row of layout 1 counts twice.
+        assertEquals(FIRST + 2 * FIRST, allocator.taken(false));
     }
 
     @Test
     void theOldestSheetGivesWayOnlyOnceUnused() {
-        mobRows = SheetAllocator.FIRST_ROWS;
+        mobTiles = FIRST;
         Key first = new Key(COW, 0);
-        for (int look = 0; look < SheetAllocator.FIRST_ROWS; look++) place(new Key(COW, look));
+        for (int look = 0; look < FIRST; look++) place(new Key(COW, look));
         // Full, and every sheet was used just now: the next one waits.
         assertEquals(-1, allocator.allocate(new Key(COW, 99)));
         assertTrue(dropped.isEmpty());
 
         now += SheetAllocator.IN_USE + 1;
         // The others drawn again: the first one is the oldest, and unused.
-        for (int look = 1; look < SheetAllocator.FIRST_ROWS; look++) assertNotNull(allocator.get(new Key(COW, look)));
+        for (int look = 1; look < FIRST; look++) assertNotNull(allocator.get(new Key(COW, look)));
         int index = allocator.allocate(new Key(COW, 99));
-        assertTrue(index >= 0);
+        assertEquals(0, index);
         assertEquals(List.of(first), dropped);
         assertFalse(allocator.contains(first));
-        assertEquals(SheetAllocator.FIRST_ROWS - 1, allocator.size());
+        assertEquals(FIRST - 1, allocator.size());
+    }
+
+    @Test
+    void asFewSheetsAsMakeARunGiveWay() {
+        mobTiles = FIRST;
+        // One-row cows, then an eight-row cow wants room: the eight oldest that are next to each
+        // other give way, no more.
+        for (int look = 0; look < FIRST; look++) place(new Key(COW, look));
+        now += SheetAllocator.IN_USE + 1;
+        int index = allocator.allocate(new Key(COW, 99, 8));
+        assertEquals(0, index);
+        assertEquals(8, dropped.size());
+        assertEquals(FIRST - 8, allocator.size());
+    }
+
+    @Test
+    void nothingGivesWayWhenNoRunCanBeMade() {
+        mobTiles = FIRST;
+        // Rows taken in turn by the cow and the pig: freeing every cow leaves no two rows together.
+        for (int look = 0; look < FIRST / 2; look++) {
+            place(new Key(COW, look));
+            place(new Key(PIG, look));
+        }
+        now += SheetAllocator.IN_USE + 1;
+        assertEquals(-1, allocator.allocate(new Key(COW, 99, 2)));
+        assertTrue(dropped.isEmpty());
+        assertEquals(FIRST, allocator.size());
     }
 
     @Test
@@ -120,24 +200,33 @@ class SheetAllocatorTest {
 
     @Test
     void anotherKindIsNeverThrownOutForRoom() {
-        mobRows = SheetAllocator.FIRST_ROWS;
-        for (int look = 0; look < SheetAllocator.FIRST_ROWS; look++) place(new Key(COW, look));
+        mobTiles = FIRST;
+        for (int look = 0; look < FIRST; look++) place(new Key(COW, look));
         now += SheetAllocator.IN_USE + 1;
-        // The pig has no page and no room for one; the cows unused do not give theirs.
+        // No room, and the cows unused do not give theirs to the pig.
         assertEquals(-1, allocator.allocate(new Key(PIG, 0)));
         assertTrue(dropped.isEmpty());
     }
 
     @Test
+    void aNewKindTakesTheRowsLeftOnAPage() {
+        mobTiles = FIRST;
+        place(new Key(COW, 0));
+        // The budget allows no second page, but the first has rows left for the pig.
+        assertEquals(1, place(new Key(PIG, 0)));
+    }
+
+    @Test
     void playersAndMobsNeverTakeEachOthersRoom() {
-        mobRows = SheetAllocator.FIRST_ROWS;
-        playerRows = SheetAllocator.FIRST_ROWS;
-        for (int look = 0; look < SheetAllocator.FIRST_ROWS; look++) place(new Key(COW, look));
-        assertEquals(SheetAllocator.FIRST_ROWS, allocator.taken(false));
+        mobTiles = FIRST;
+        playerTiles = FIRST;
+        for (int look = 0; look < FIRST; look++) place(new Key(COW, look));
+        assertEquals(FIRST, allocator.taken(false));
         assertEquals(0, allocator.taken(true));
-        // The mobs are full; the players still have all of theirs.
-        assertTrue(place(new Key(SheetAllocator.PLAYER, 0)) >= 0);
-        assertEquals(SheetAllocator.FIRST_ROWS, allocator.taken(true));
+        // The mobs are full; the players still have all of theirs, on pages of their own.
+        int player = place(new Key(SheetAllocator.PLAYER, 0));
+        assertEquals(1, player / STRIDE);
+        assertEquals(FIRST, allocator.taken(true));
         assertEquals(-1, allocator.allocate(new Key(PIG, 0)));
     }
 
@@ -160,7 +249,7 @@ class SheetAllocatorTest {
         assertEquals(0, allocator.taken(true));
 
         // The page number given back is taken again first.
-        assertEquals(0, place(new Key(SheetAllocator.PLAYER, 1)) / SheetAllocator.ROWS);
+        assertEquals(0, place(new Key(SheetAllocator.PLAYER, 1)) / STRIDE);
     }
 
     @Test
@@ -175,9 +264,23 @@ class SheetAllocatorTest {
 
     @Test
     void aRowGivenBackIsHandedOutAgain() {
-        int index = allocator.allocate(new Key(COW, 0));
+        int index = allocator.allocate(new Key(COW, 0, 8));
         allocator.free(index);
-        assertEquals(index, allocator.allocate(new Key(COW, 1)));
+        assertEquals(index, allocator.allocate(new Key(COW, 1, 8)));
+    }
+
+    @Test
+    void aSheetKnowsItsRowsAndItsPage() {
+        place(new Key(COW, 0, 3));
+        Key pig = new Key(PIG, 0, 8);
+        ImpostorAtlas.Sheet sheet = allocator.put(pig, allocator.allocate(pig), 2.0, ImpostorAtlas.FEET, 8);
+        assertNotNull(sheet);
+        assertEquals(3, sheet.row());
+        assertEquals(8, sheet.tall());
+        assertEquals(FIRST, sheet.tiles());
+        assertEquals(3f / FIRST, sheet.v(), 1e-6);
+        // The last frame of a grid-8 sheet ends on the sheet's last row.
+        assertEquals((3 + 8) / (float) FIRST, sheet.frameV(63) + sheet.frameVSpan(), 1e-6);
     }
 
     @Test
@@ -191,27 +294,14 @@ class SheetAllocatorTest {
     }
 
     @Test
-    void pagesOfTallSheetsStayWithinWhatEveryCardTakes() {
+    void pagesStayWithinWhatEveryCardTakes() {
         for (int grid : new int[]{4, 8, 16}) {
             int tall = ImpostorViews.tall(grid);
-            List<Page> pages = new ArrayList<>();
-            SheetAllocator<Key, Page> octahedral = new SheetAllocator<>(() -> now, Key::type, players -> 100_000,
-                    new SheetAllocator.Textures<>() {
-                        @Override
-                        public Page open(int number, int width, int height) {
-                            Page page = new Page(number, height);
-                            pages.add(page);
-                            return page;
-                        }
-
-                        @Override
-                        public void release(int number, Page texture) {
-                        }
-                    }, key -> { }, key -> tall);
-            for (int look = 0; look < 200; look++) assertTrue(octahedral.allocate(new Key(COW, look)) >= 0);
-            for (Page page : pages) {
-                assertTrue(page.height <= SheetAllocator.MOST_TILES * ImpostorViews.TILE, "grid " + grid + ": " + page.height);
-            }
+            for (int look = 0; look < 200; look++) assertTrue(place(new Key("grid" + grid, look, tall)) >= 0);
+        }
+        for (Page page : opened) {
+            assertTrue(page.tiles() <= SheetAllocator.LARGEST, page.tiles() + " tile rows");
+            assertTrue(page.height <= 16384);
         }
     }
 }

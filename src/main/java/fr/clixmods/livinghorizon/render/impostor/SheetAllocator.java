@@ -2,9 +2,8 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -13,32 +12,39 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntToLongFunction;
 import java.util.function.LongSupplier;
 
 /**
- * Where the sheets go: the pages of each kind of figure, their rows, and which sheet gives way
- * when the pages hold all the settings allow. It asks the game nothing: the clock, the budgets
+ * Where the sheets go: the pages, the tile rows each sheet takes on them, and which sheet gives
+ * way when the pages hold all the settings allow. It asks the game nothing: the clock, the budgets
  * and the page textures are handed in, so that the unit tests run it alone.
  *
- * <p>A row is named by an index, {@code page * ROWS + row}. A row is one tile tall, or several
- * for an octahedral sheet ({@code tall}, the same for every sheet of a kind): its page's rows
- * are as tall, and count as many against the budget. Each kind of figure has
- * pages of its own, each new one twice as tall as its last up to {@link #ROWS}. The mobs and
- * the players each have a budget of rows ({@link Budget}): neither takes the other's room.
+ * <p>A page is a column of tile rows, {@link ImpostorViews#VIEWS} tiles across. A sheet takes a
+ * run of rows on it, as many as it is tall ({@code tallOf}: one for a classic sheet, several for an
+ * octahedral one), and is named by an index, {@code page * STRIDE + its first row}. Every kind of
+ * figure shares the pages of its budget (the players' or the mobs') and of its layout
+ * ({@code layoutOf}: how its texels are stored, which decides what textures a page has), and a new
+ * sheet takes the first run free that is tall enough. The pages of a budget and layout grow two by
+ * two: {@link #FIRST_TILES} tile rows, as many again, then twice as many, up to {@link #LARGEST}; the
+ * last one opened is never far from full. A page per kind, opened whole for several sheets, left three
+ * quarters of the memory unused: a kind with one look held a page of four sheets.
+ *
+ * <p>The mobs and the players each have a budget ({@link Budget}), in the units {@code tileCost}
+ * gives a tile row of each layout (bytes, in the game): neither takes the other's room.
  *
  * @param <K> a figure's key
  * @param <T> a page's texture
  */
 final class SheetAllocator<K, T> {
-    /** Sheets down a kind of figure's first page, and down its largest. */
-    static final int FIRST_ROWS = 4, ROWS = 32;
-    /** How many times a kind's pages double, from {@link #FIRST_ROWS} to {@link #ROWS}: 4, 8, 16, 32. */
-    static final int DOUBLINGS = 3;
+    /** Tile rows down the first page of a budget and layout, and down the largest (4096 pixels). */
+    static final int FIRST_TILES = 16, LARGEST = 64;
+
     /**
-     * Tiles down a page at most: 16384 pixels, the tallest texture every graphics card takes. A
-     * kind of octahedral sheet many tiles tall gets pages of fewer rows (grid 16: 32 tiles a sheet, 8 rows).
+     * What the page number is multiplied by in an index, the first row added: more rows than a
+     * page ever has, and a power of two, so that the shaders read it with integers.
      */
-    static final int MOST_TILES = 256;
+    static final int STRIDE = 256;
 
     /**
      * Milliseconds a sheet is kept after it was last drawn or asked for, however full the
@@ -57,31 +63,44 @@ final class SheetAllocator<K, T> {
 
     /** Makes and gives back the textures of the pages. */
     interface Textures<T> {
-        /** A new, empty page texture, filed under its number. */
-        T open(int number, int width, int height);
+        /** A new, empty page texture of {@code layout}, filed under its number. */
+        T open(int number, int layout, int width, int height);
 
         /** A page given back: its texture goes. */
         void release(int number, T texture);
     }
 
-    /** Rows the pages of the players, or of the mobs, may hold in all. */
+    /** What the pages of the players, or of the mobs, may take in all, in the units of {@code tileCost}. */
     interface Budget {
-        int rows(boolean players);
+        long of(boolean players);
     }
 
-    /** The pages of one kind of figure, each with the rows not yet taken. */
+    /** A page: whose budget, which layout, its rows, and which of them are taken. */
     private final class Page {
-        final String type;
-        final int rows, tall;
+        final boolean players;
+        final int layout, tiles;
         final T texture;
-        final Deque<Integer> free = new ArrayDeque<>();
+        final BitSet taken = new BitSet();
+        /** The rows each sheet takes, by its first row; 0 elsewhere. */
+        final int[] runs;
 
-        Page(String type, int rows, int tall, T texture) {
-            this.type = type;
-            this.rows = rows;
-            this.tall = tall;
+        Page(boolean players, int layout, int tiles, T texture) {
+            this.players = players;
+            this.layout = layout;
+            this.tiles = tiles;
             this.texture = texture;
-            for (int row = 0; row < rows; row++) free.add(row);
+            this.runs = new int[tiles];
+        }
+
+        /** The first row of the first run of {@code tall} free rows in {@code taken}, or -1. */
+        static int fit(BitSet taken, int tiles, int tall) {
+            int start = taken.nextClearBit(0);
+            while (start + tall <= tiles) {
+                int next = taken.nextSetBit(start);
+                if (next < 0 || next >= start + tall) return start;
+                start = taken.nextClearBit(next);
+            }
+            return -1;
         }
     }
 
@@ -91,6 +110,8 @@ final class SheetAllocator<K, T> {
     private final Textures<T> textures;
     private final Consumer<K> dropped;
     private final Function<K, Integer> tallOf;
+    private final Function<K, Integer> layoutOf;
+    private final IntToLongFunction tileCost;
 
     /** Least recently drawn or asked for first. */
     private final Map<K, ImpostorAtlas.Sheet> sheets = new LinkedHashMap<>(64, 0.75f, true);
@@ -101,25 +122,33 @@ final class SheetAllocator<K, T> {
     private long lastSweep;
 
     /**
-     * @param clock    milliseconds, for how long a sheet has gone unused
-     * @param kind     the kind of figure a key names
-     * @param budget   the rows the settings allow
-     * @param textures makes and gives back the pages' textures
-     * @param dropped  told of every sheet thrown away to make room, or unused
+     * Sheets one tile tall, of one layout, each tile row counting one against the budget: the unit
+     * tests' allocator.
      */
     SheetAllocator(LongSupplier clock, Function<K, String> kind, Budget budget, Textures<T> textures, Consumer<K> dropped) {
-        this(clock, kind, budget, textures, dropped, key -> 1);
+        this(clock, kind, budget, textures, dropped, key -> 1, key -> 0, layout -> 1);
     }
 
-    /** The same, with the tiles each sheet takes down its page ({@code tallOf}): 1, or more for an octahedral sheet. */
+    /**
+     * @param clock    milliseconds, for how long a sheet has gone unused
+     * @param kind     the kind of figure a key names
+     * @param budget   what the settings allow
+     * @param textures makes and gives back the pages' textures
+     * @param dropped  told of every sheet thrown away to make room, or unused
+     * @param tallOf   the tile rows a key's sheet takes
+     * @param layoutOf how a key's sheet stores its texels: sheets of one layout only share pages
+     * @param tileCost what a tile row of a page of each layout counts against the budget
+     */
     SheetAllocator(LongSupplier clock, Function<K, String> kind, Budget budget, Textures<T> textures, Consumer<K> dropped,
-                   Function<K, Integer> tallOf) {
-        this.tallOf = tallOf;
+                   Function<K, Integer> tallOf, Function<K, Integer> layoutOf, IntToLongFunction tileCost) {
         this.clock = clock;
         this.kind = kind;
         this.budget = budget;
         this.textures = textures;
         this.dropped = dropped;
+        this.tallOf = tallOf;
+        this.layoutOf = layoutOf;
+        this.tileCost = tileCost;
     }
 
     /** Whether a kind of figure is filed with the players'. */
@@ -155,71 +184,101 @@ final class SheetAllocator<K, T> {
     }
 
     /**
-     * A free row on a page of the figure's kind, as an index: a new page when its pages are
-     * full, twice as tall as its last. When the pages of the mobs or of the players hold all
-     * they may, the sheet of the same kind unused for longest gives way, unless it is still in use ({@link #IN_USE}): then -1, and
-     * the figure waits, drawn as a model.
+     * Rows for the figure's sheet, as an index: the first run free on the pages of its budget and
+     * layout, else on a new page (as tall as the budget still allows, if less).
+     * When the budget is spent, the sheets of the same kind unused for longest give way, as few as
+     * make a run free, unless one of them is still in use ({@link #IN_USE}) or giving them all
+     * would not make one: then -1, and the figure waits, drawn as a model. Another kind's sheets
+     * never give way.
      */
     int allocate(K key) {
         String type = kind.apply(key);
-        int tall = Math.max(1, tallOf.apply(key));
-        int pagesOfType = 0;
+        boolean players = player(type);
+        int tall = Math.max(1, tallOf.apply(key)), layout = layoutOf.apply(key);
+        int count = 0;
         for (int number = 0; number < pages.size(); number++) {
             Page page = pages.get(number);
-            if (page == null || !page.type.equals(type) || page.tall != tall) continue;
-            pagesOfType++;
-            if (!page.free.isEmpty()) return number * ROWS + page.free.pop();
+            if (page == null || page.players != players || page.layout != layout) continue;
+            count++;
+            int start = Page.fit(page.taken, page.tiles, tall);
+            if (start >= 0) return take(number, page, start, tall);
         }
-        int rows = Math.min(rows(tall), FIRST_ROWS << Math.min(pagesOfType, DOUBLINGS));
-        boolean player = player(type);
-        if (taken(player) + rows * tall <= budget.rows(player)) {
-            int number = open(type, rows, tall);
-            return number * ROWS + pages.get(number).free.pop();
+        long cost = tileCost.applyAsLong(layout), left = budget.of(players) - taken(players);
+        int tiles = Math.max(tall, Math.min(LARGEST, FIRST_TILES << Math.min(count / 2, 2)));
+        if (tiles * cost > left) tiles = (int) Math.min(tiles, left / Math.max(1, cost));
+        if (tiles >= tall) {
+            int number = open(players, layout, tiles);
+            return take(number, pages.get(number), 0, tall);
         }
-        Iterator<Map.Entry<K, ImpostorAtlas.Sheet>> oldest = sheets.entrySet().iterator();
-        while (oldest.hasNext()) {
-            Map.Entry<K, ImpostorAtlas.Sheet> entry = oldest.next();
-            if (!kind.apply(entry.getKey()).equals(type) || Math.max(1, tallOf.apply(entry.getKey())) != tall) continue;
+        return makeRoom(type, players, layout, tall);
+    }
+
+    /**
+     * Throws out the fewest sheets of {@code type} unused for longest that free a run of {@code tall}
+     * rows on one page, and takes it; -1 when none can, nothing thrown out then.
+     */
+    private int makeRoom(String type, boolean players, int layout, int tall) {
+        Map<Integer, BitSet> freed = new HashMap<>();
+        List<Map.Entry<K, ImpostorAtlas.Sheet>> given = new ArrayList<>();
+        for (Map.Entry<K, ImpostorAtlas.Sheet> entry : sheets.entrySet()) {
+            if (!kind.apply(entry.getKey()).equals(type) || layoutOf.apply(entry.getKey()) != layout) continue;
             // Least recently used first: the ones after it are in use too.
             if (inUse(entry.getKey(), IN_USE)) return -1;
-            oldest.remove();
-            drop(entry.getKey());
-            return entry.getValue().index();
+            int number = entry.getValue().index() / STRIDE;
+            Page page = page(number);
+            if (page == null || page.players != players) continue;
+            given.add(entry);
+            BitSet taken = freed.computeIfAbsent(number, n -> (BitSet) page.taken.clone());
+            int start = entry.getValue().index() % STRIDE;
+            taken.clear(start, start + page.runs[start]);
+            int fit = Page.fit(taken, page.tiles, tall);
+            if (fit < 0) continue;
+            for (Map.Entry<K, ImpostorAtlas.Sheet> out : given) {
+                sheets.remove(out.getKey());
+                drop(out.getKey());
+                free(out.getValue().index());
+            }
+            return take(number, page, fit, tall);
         }
         return -1;
     }
 
-    /** Rows down the largest page of sheets {@code tall} tiles tall. */
-    static int rows(int tall) {
-        return Math.max(1, Math.min(ROWS, MOST_TILES / tall));
+    private int take(int number, Page page, int start, int tall) {
+        page.taken.set(start, start + tall);
+        page.runs[start] = tall;
+        return number * STRIDE + start;
     }
 
-    /** A row back to its page, its sheet not placed, thrown away or shared with another. */
+    /** A run back to its page, its sheet not placed, thrown away or shared with another. */
     void free(int index) {
-        Page page = pages.get(index / ROWS);
-        if (page != null) page.free.push(index % ROWS);
+        Page page = page(index / STRIDE);
+        if (page == null) return;
+        int start = index % STRIDE;
+        page.taken.clear(start, start + page.runs[start]);
+        page.runs[start] = 0;
     }
 
-    /** The sheet of a figure, written into its row: null when its page was given back meanwhile. */
+    /** The sheet of a figure, written into its rows: null when its page was given back meanwhile. */
     ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet) {
         return put(key, index, worldSize, feet, 0);
     }
 
     /** The same, for an octahedral sheet of {@code grid} frames a side, or a classic one (0). */
     ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet, int grid) {
-        Page page = page(index / ROWS);
+        Page page = page(index / STRIDE);
         if (page == null) return null;
-        ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.rows, worldSize, feet, grid, page.tall);
-        // Baked again into a row of its own: the row it had is given back.
+        ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.tiles, worldSize, feet, grid,
+                Math.max(1, page.runs[index % STRIDE]));
+        // Baked again into rows of its own: the rows it had are given back.
         ImpostorAtlas.Sheet old = sheets.put(key, sheet);
         if (old != null && old.index() != index) free(old.index());
         touch(key);
         return sheet;
     }
 
-    /** The texture of the page a row is on, null when it was given back. */
+    /** The texture of the page an index is on, null when it was given back. */
     @Nullable T texture(int index) {
-        Page page = page(index / ROWS);
+        Page page = page(index / STRIDE);
         return page == null ? null : page.texture;
     }
 
@@ -237,16 +296,28 @@ final class SheetAllocator<K, T> {
     /** Pixels down a page, 0 for a number not in use. */
     int pageHeight(int number) {
         Page page = page(number);
-        return page == null ? 0 : page.rows * page.tall * ImpostorViews.TILE;
+        return page == null ? 0 : page.tiles * ImpostorViews.TILE;
     }
 
-    /** Rows of the pages of the players, or of the mobs. */
-    int taken(boolean players) {
-        int rows = 0;
+    /** The layout of a page, -1 for a number not in use. */
+    int layout(int number) {
+        Page page = page(number);
+        return page == null ? -1 : page.layout;
+    }
+
+    /** Tile rows of a page that sheets take, 0 for a number not in use. */
+    int filled(int number) {
+        Page page = page(number);
+        return page == null ? 0 : page.taken.cardinality();
+    }
+
+    /** What the pages of the players, or of the mobs, count against their budget. */
+    long taken(boolean players) {
+        long taken = 0;
         for (Page page : pages) {
-            if (page != null && player(page.type) == players) rows += page.rows * page.tall;
+            if (page != null && page.players == players) taken += page.tiles * tileCost.applyAsLong(page.layout);
         }
-        return rows;
+        return taken;
     }
 
     /**
@@ -267,7 +338,7 @@ final class SheetAllocator<K, T> {
         }
         for (int number = 0; number < pages.size(); number++) {
             Page page = pages.get(number);
-            if (page == null || !player(page.type) || page.free.size() < page.rows) continue;
+            if (page == null || !page.players || !page.taken.isEmpty()) continue;
             textures.release(number, page.texture);
             pages.set(number, null);
         }
@@ -310,15 +381,15 @@ final class SheetAllocator<K, T> {
         dropped.accept(key);
     }
 
-    /** A new page for a kind of figure, in the first number given back or after the last. */
-    private int open(String type, int rows, int tall) {
+    /** A new page, in the first number given back or after the last. */
+    private int open(boolean players, int layout, int tiles) {
         int number = pages.indexOf(null);
         if (number < 0) {
             number = pages.size();
             pages.add(null);
         }
         int tile = ImpostorViews.TILE;
-        pages.set(number, new Page(type, rows, tall, textures.open(number, tile * ImpostorViews.VIEWS, rows * tall * tile)));
+        pages.set(number, new Page(players, layout, tiles, textures.open(number, layout, tile * ImpostorViews.VIEWS, tiles * tile)));
         return number;
     }
 }
