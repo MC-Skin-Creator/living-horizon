@@ -549,7 +549,7 @@ public final class FarConfig {
     public boolean optCullBoxCache = true;
     /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */
     public boolean optOcclusionHalf = true;
-    /** The far world (Voxy, Distant Horizons, Lodistance or Far View) is read on several threads at once rather than one. */
+    /** The far world (Voxy, Distant Horizons, Lodistance, Farfield or Far View) is read on several threads at once rather than one. */
     @SerializedName(value = "optParallelRead", alternate = "optParallelVoxy")
     public boolean optParallelRead = true;
     /** Ground already read in the far world is kept for two minutes. */

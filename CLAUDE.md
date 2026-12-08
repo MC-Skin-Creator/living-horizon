@@ -431,6 +431,18 @@ come back, add it here in the same pull request: this file is what the next sess
   fog, which the game still gave the entities; `LodistanceTerrain`'s fog gives them its ramp alone.
   The `lodistance` scenario checks it (its jar in `build/game-test-mods/26.3-with/lodistance/`,
   `--with lodistance`, with and without `--sodium`).
+- **Distant mobs through Farfield's terrain** (its hills drawn, the mobs past the render distance
+  seen through them; the depth view without its terrain): Farfield draws before the game's
+  terrain, then clears its depth. `FarfieldTerrain` merges the copy its client API shares
+  (`requestLodDepth` once, `lodFrame()` each frame: this frame's from where it draws until the next
+  starts), through the inverse view-projection it gives. Never `requestGameDepth`: that has Farfield
+  write into the game's depth for every mod. Under a shader pack its API shares none (`lodFrame()`
+  inactive): `FarfieldLink.packFrame` reads the depth texture it fills for the pack instead
+  (`IrisLod.opaqueDepthTexture`, `dhProjection`); a rename there turns it off, said in the lod line.
+  Headless with a pack it is too slow to check (Farfield's server ingests a few chunks). Its world has no API: `FarfieldSource` reads its internal classes
+  by reflection (`LodWorldProvider.current`, `LodWorld.read`, `LodKey.pack`, its preview tiles);
+  "its world is not the version this mod knows" in the log is one renamed. Its source is public
+  (LGPL-3: read it, never copy it). Its fog needs nothing: it moves the game's, the entities' too.
 - **Distant mobs painted over by Ecstatic's terrain behind them** (NeoForge 1.21.1, single
   player): Ecstatic draws after the entities, tested against the game's depth, with a far plane
   of its own; the game's projection must take the same one (`EcstaticLink.farPlane`, read from

@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
+| `compat/` | Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarfieldSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -713,7 +713,7 @@ off, then run or jump to it once it was sent again.
 
 Once its copy is drawn, the blocks within 8 blocks of a mob (a square of 17 by 17 columns,
 `track/MobPaths`) are read, a few mobs per tick, from loaded chunks or from the far world
-(Voxy, Distant Horizons, Lodistance, Far View or Ecstatic): the loaded sections are copied on the game's thread
+(Voxy, Distant Horizons, Lodistance, Farfield, Far View or Ecstatic): the loaded sections are copied on the game's thread
 (`track/BlockCopy`) and the ground and animation worked out on `track/GroundWork`'s threads,
 so the answer comes a tick or so later. They are read again when the mob moves, and later and later while
 columns are missing; a ground read whole is saved with the mob and used at once next time.
@@ -723,8 +723,8 @@ below), and other flyers and swimmers get a flat disc at their own height.
 - **The ground**: in each column, the floor nearest the mob's height with room above it.
   Grass, flowers, crops and snow layers count as air; a path dug with a shovel counts as
   ground; water, leaves, fences and walls are not ground. Voxy gives every block of the
-  column, Distant Horizons only its top one, Lodistance up to three runs of blocks, Far View its
-  top one and, under trees, the ground and where the leaves start, Ecstatic only the height of
+  column, Distant Horizons only its top one, Lodistance up to three runs of blocks, Farfield its
+  top one, Far View its top one and, under trees, the ground and where the leaves start, Ecstatic only the height of
   its ground.
 - **Choosing an animation**: every animation is laid on that ground, turned eight ways and
   mirrored. It fits when it never leaves the ground and never climbs or drops more than a
@@ -1547,14 +1547,15 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 | Distant Horizons | `FarDepth`, from Distant Horizons' own depth texture (`compat/DhDepth`) |
 | Lodistance with Sodium | Lodistance, at twice its terrain's distance: `FarDepth` moves it to its real depth, around the entities only |
 | Lodistance without Sodium | `FarDepth`, from Lodistance's own depth texture, the same way as Distant Horizons' |
+| Farfield | `FarDepth`, from the copy of its depth its client API shares, the same way as Distant Horizons' ([Farfield](#farfield)) |
 | Far View | Far View itself, with the game's projection: nothing to do (not with its *Seamless* option, see [Far View](#far-view)) |
 | Ecstatic | Nobody: it draws after the entities, tested against their depth ([Ecstatic](#ecstatic)) |
 
-### Links to Voxy, Distant Horizons, Lodistance, Far View, Ecstatic and Iris
+### Links to Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic and Iris
 
-None of the six has an API for what the mod needs, or not all of it: they are reached by
+None of the seven has an API for what the mod needs, or not all of it: they are reached by
 reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth` and `DhSource` share),
-`LodistanceLink`, `FarViewLink`, `EcstaticLink` and `IrisLink`. A rename on their side is
+`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisLink`. A rename on their side is
 followed there and nowhere else. What an older or newer version lacks and the mod can do
 without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
 that part off for the session. `/livinghorizon lod` has one line per link: linked, not
@@ -1580,7 +1581,7 @@ worked on, the spheres handed over), `DepthCopies` (the copies of the depth and 
 and the interfaces below name no mod either.
 
 A far-terrain mod is an adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerrain`,
-`LodistanceTerrain`, `FarViewTerrain`, `EcstaticTerrain`), held in order in `FarTerrainMods`. The
+`LodistanceTerrain`, `FarfieldTerrain`, `FarViewTerrain`, `EcstaticTerrain`), held in order in `FarTerrainMods`. The
 interface is small: `name()`, `status()` (its line in `/livinghorizon lod`, `Links.report`),
 `source()` (its world, for `LodWorld`), `whyNot()`, and what the mod can do, each a capability
 it has or not:
@@ -1693,6 +1694,42 @@ per column, the block at the top of each, water over them; no biomes) without it
 `LodWorld.drawnDistance` its distance setting. Not done yet: Vulkan (the GPU device path, where
 the merge could not be taken back and would change how its terrain looks against clouds and
 particles) and shader packs, where it is left alone (`LodistanceTerrain.merge` says why).
+
+### Farfield
+
+Farfield (Fabric 1.20.1 to 26.3, NeoForge 1.21.1 to 26.3, Forge 1.20.1; LGPL-3, its source on
+GitHub) draws its terrain into the game's main target after the sky and before the game's
+terrain, with near and far planes of its own, then clears that depth for the game's terrain:
+none of it is in the game's depth when the entities are drawn, and they would show through its
+hills. It turns itself off beside Voxy or Distant Horizons.
+
+Its client API (`io.lakio.farfield.api.client`, API version 1, Farfield 1.2.0 and later) shares
+that depth: asked once (`requestLodDepth`, which `FarfieldLink` calls the first time it links),
+Farfield copies it each frame just before its clear, and `lodFrame()` hands out the copy, the
+inverse of the view-projection it was drawn with (to a position from the camera, view bobbing
+included) and the farthest of its terrain drawn. The copy is this frame's from the moment it
+draws until the next frame starts, so the solid and the translucent steps both read it.
+`FarfieldTerrain.merge` writes it into the game's depth through that inverse, as Distant
+Horizons' (`ForeignDepth`); the restore gives the game's depth back. Its other request,
+`requestGameDepth`, which has Farfield write its terrain into the game's depth for every mod
+after the level, is never made. The copy costs Farfield one screen-sized depth copy a frame.
+
+Under a shader pack Farfield draws through the pack's Voxy or Distant Horizons contract, into
+the pack's own buffers, and its API shares no depth (`lodFrame()` inactive). It still draws its
+terrain before the entities, into a depth texture of its own that it hands the pack
+(`vxDepthTexOpaque` / `dhDepthTex`), cleared at the next frame: `FarfieldLink.packFrame` reads it
+from its internal `IrisLod` (`opaqueDepthTexture`, `dhProjection`, by reflection, only read) and
+it is merged the same way. Not checked in game yet: under Complementary on llvmpipe the game is
+too slow for the `farfield` scenario. Its fog needs nothing: it moves the game's fog out to its
+own distance (from six tenths of it), the entities' with it, and fogs its terrain with that fog.
+
+Its world has no API: `FarfieldSource` reads its internal classes by reflection (read, never
+copied): the world of the player's dimension (`LodWorldProvider.current`, asked on the game's
+thread twice a second), whose sections of 32³ voxels at 16 levels of detail are decoded from
+its store on every read, a copy of their own, safe on any thread. A column is read at the finest
+level that holds it, down to voxels of 16 blocks, the top block and the water over it; where
+no section was built, its preview of the terrain from the seed (tiles of 512 blocks) answers.
+No biome is read yet. Its drawn distance is the farthest of its terrain drawn, from its API.
 
 ### Far View
 

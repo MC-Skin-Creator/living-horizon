@@ -147,6 +147,12 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   Fabric Loader 0.19.5, so set `deps.fabric_loader` to it in `stonecutter.properties.toml` for
   the run, and put it back; 3.3.4 needs the same. The game may hang as it closes with it: kill
   `KnotClient` once the scenario says `done`. The `dhfog` scenario checks its fog on the mobs.
+- **Farfield runs with Mesa told to say 4.6**: it asks for an OpenGL 4.6 context as the window
+  opens, llvmpipe has 4.5, and the game's boot error box then waits forever (the log stops at
+  "Backend library"). `MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460` before
+  `run.sh` lets it draw. It is on CurseForge only: its Fabric jar for the node at
+  `build/game-test-mods/<version>-with/farfield/farfield.jar`, then `--with farfield`; the
+  `farfield` scenario checks it.
 - **Lodistance runs on 26.3** (Fabric Loader 0.19.5, as for Distant Horizons): it is on
   CurseForge only, so put its client jar (not `lodistance-server`) at
   `build/game-test-mods/26.3-with/lodistance/lodistance.jar` and pass `--with lodistance`. With
