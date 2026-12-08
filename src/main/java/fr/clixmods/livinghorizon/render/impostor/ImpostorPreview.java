@@ -14,8 +14,8 @@ import java.util.Map;
  * What the screens show of a trimmed sheet ({@link TrimmedFrames}), its frames packed together, and
  * of a packed page ({@link ImpostorAtlas#PACKED}), whose texels hold a colour's place in a palette:
  * no screen can draw either as it is. Asked for, the page is read back from the graphics card, a
- * packed one with its tables and its colours worked out on the CPU, into a texture of one level laid
- * out as the page (the atlas of the game tests), and each sheet asked for into one of its own, its
+ * packed one with its tables and its colours worked out on the CPU into a texture of one level laid
+ * out as the page (the atlas of the game tests; another page is shown as itself), and each sheet asked for into one of its own, its
  * frames a tile each again from the rectangles its {@link ImpostorAtlas.Sheet} keeps (the impostor
  * screen). Read again once a sheet was placed in the page since; dropped when no screen asked for
  * them for {@link #KEEP} milliseconds, or with their page. On the render thread.
@@ -197,12 +197,16 @@ public final class ImpostorPreview {
             preview.reading = -1;
             if (both[0] == null || packed && both[1] == null) return;
             int[] pixels = packed ? decode(both[0], both[1], width, height) : both[0];
-            if (preview.texture == null) {
-                preview.texture = backend.create("living horizon impostor preview " + number, width, height, 1);
-                preview.bytes = (long) width * height * ImpostorAtlas.PIXEL_BYTES;
-                Minecraft.getInstance().getTextureManager().register(id(number), preview.texture);
+            // A texture only for a packed page: any other is shown as itself (ImpostorAtlas.shownId), and
+            // read only for its sheets' previews.
+            if (packed) {
+                if (preview.texture == null) {
+                    preview.texture = backend.create("living horizon impostor preview " + number, width, height, 1);
+                    preview.bytes = (long) width * height * ImpostorAtlas.PIXEL_BYTES;
+                    Minecraft.getInstance().getTextureManager().register(id(number), preview.texture);
+                }
+                backend.write(preview.texture, 0, 0, 0, width, height, pixels);
             }
-            backend.write(preview.texture, 0, 0, 0, width, height, pixels);
             preview.colours = pixels;
             preview.width = width;
             preview.version = version;
