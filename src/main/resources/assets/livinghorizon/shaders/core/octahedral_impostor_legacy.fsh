@@ -14,7 +14,8 @@ uniform int Variant;
 #moj_import <fog.glsl>
 #moj_import <livinghorizon:octahedral_impostor.glsl>
 
-// The page's colours, and its normal map with the depth in blue: the same layout.
+// The page's colours, and its normal map with the depth in blue: the same layout. Packed (Variant 8), the
+// page holds a colour's place, the normal, the alpha and the depth, and Sampler1 the palettes.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 
@@ -40,13 +41,13 @@ flat in float yaw;
 
 out vec4 fragColor;
 
-// The page's glow layer (Variant & 8) is drawn over the figure, whose eyes are often less than a pixel.
+// The page's glow layer (Variant & 16) is drawn over the figure, whose eyes are often less than a pixel.
 const float GLOW_CUTOUT = 0.2;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
     if (weight <= 0.0) return;
-    bool normals = (Variant & 4) != 0;
+    bool normals = (Variant & 4) != 0, packed = (Variant & 8) != 0;
     mat3 basis = octaFrameBasis(frame, gridTall.x, yaw);
     float size = middleSize.w;
     vec2 uv = octaFrameUv(worldPos, middleSize.xyz, basis, size);
@@ -56,7 +57,8 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     vec2 dx = dFdx(plane), dy = dFdy(plane);
     if (normals && (Variant & 2) != 0) {
         // Read where the surface is, not where the frame's plane is: one step, from the depth there.
-        float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
+        vec2 at = octaAtlas(frame, uv, sheetV, gridTall.y);
+        float depth = packed ? texture(Sampler0, at).a : texture(Sampler1, at).b;
         float out_ = (1.0 - 2.0 * depth) * size * 0.5;
         vec3 v = normalize(worldPos);
         float along = dot(v, basis[2]);
@@ -65,12 +67,19 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return;
     ivec3 texel = octaTexel(octaAtlas(frame, uv, sheetV, gridTall.y), textureSize(Sampler0, 0), dx, dy);
     vec4 c = texelFetch(Sampler0, texel.xy, texel.z);
+    ivec4 bytes = octaBytes(c);
+    if (packed) c = vec4(texelFetch(Sampler1, ivec2(bytes.r, octaPaletteRow(sheetV, gridTall.y)), 0).rgb, octaPackedAlpha(bytes));
     float share = weight * c.a;
     covered += weight * octaCoverage(c.a);
     colour += vec4(c.rgb * share, share);
     if (normals) {
-        vec2 xy = texelFetch(Sampler1, texel.xy, texel.z).rg * 2.0 - 1.0;
-        vec3 n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        vec3 n;
+        if (packed) {
+            n = octaPackedNormal(bytes);
+        } else {
+            vec2 xy = texelFetch(Sampler1, texel.xy, texel.z).rg * 2.0 - 1.0;
+            n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        }
         normal += vec4(basis * n * share, share);
     }
 }
@@ -82,7 +91,7 @@ void main() {
     sampleFrame(frames.y, weights.y, colour, normal, covered);
     sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
-    if ((Variant & 8) != 0) {
+    if ((Variant & 16) != 0) {
         // What glows on the figure: at full light, dimmer where only part of a pixel does.
         float lit = colour.a / total;
         if (lit < GLOW_CUTOUT) {

@@ -61,9 +61,10 @@ public final class ImpostorDisk {
      * a file of 2 is still read, its date unknown. 4 added how far down its tiles the figure's
      * origin is, which a figure pictured round its middle may have moved; one of 3 has it where
      * the kind of figure puts it. 5 keeps a glow layer apart, after the other levels: a file of 4
-     * that has one after them does not fit its sheet, and the sheet is baked again.
+     * that has one after them does not fit its sheet, and the sheet is baked again. 6 may hold a
+     * packed sheet, its palette a level of its own ({@link PackedTexels}); an older game reads none of 6.
      */
-    private static final int FORMAT = 5;
+    private static final int FORMAT = 6;
     private static final int MAGIC = 0x4C484953;
     /** Sheet files kept per fingerprint: the ones read or written longest ago go first. */
     private static final int KEEP = 4096;
@@ -169,12 +170,27 @@ public final class ImpostorDisk {
                 Stored stored = decode(in);
                 // Read again: kept over the ones not met for longer.
                 if (stored != null) file.toFile().setLastModified(System.currentTimeMillis());
-                return stored;
+                return stored == null ? null : packed(key, stored);
             } catch (IOException | RuntimeException e) {
                 LivingHorizonClient.LOGGER.warn("Could not read the impostor {}, baking it again", file, e);
                 return null;
             }
         }, IO);
+    }
+
+    /**
+     * An octahedral sheet for the mod's shader with normal maps saved before they were packed
+     * ({@link PackedTexels}), its colours and normal map apart: packed now, as baked today, unless
+     * its colours do not fit a palette or it has a glow layer.
+     */
+    private static Stored packed(ImpostorKey key, Stored stored) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        if (octa == null || !octa.shader() || !octa.normals() || stored.levels().length != 2 * ImpostorAtlas.MIPS
+                || stored.glow() != null) {
+            return stored;
+        }
+        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels()), null, stored.bakedAt(), stored.world(),
+                stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -264,16 +280,26 @@ public final class ImpostorDisk {
         int scale = in.readInt();
         if (scale != SCALE) throw new IOException("tiles " + scale + " times larger");
         int count = in.readInt();
-        // With their normal maps, twice as many (ImpostorAtlas.relief); a file of 4 may hold a glow
-        // layer after them, three times as many.
+        // With their normal maps, twice as many (ImpostorAtlas.relief); packed, one more: the palette.
+        // A file of 4 may hold a glow layer after them, three times as many.
         int mips = ImpostorAtlas.MIPS;
-        if (count != mips && count != 2 * mips && (format > 4 || count != 3 * mips)) {
+        if (count != mips && count != mips + 1 && count != 2 * mips && (format > 4 || count != 3 * mips)) {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
         int[][] levels = new int[count][];
         // Tiles down the sheet: one, or several for an octahedral one, as its first level says.
         int[] tall = {1};
-        for (int level = 0; level < count; level++) levels[level] = level(in, level, tall);
+        for (int level = 0; level < count; level++) {
+            if (count == mips + 1 && level == mips) {
+                // A packed sheet's palette.
+                int length = in.readInt();
+                if (length != PackedTexels.COLOURS) throw new IOException("a palette of " + length + " colours");
+                levels[level] = new int[length];
+                for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
+                continue;
+            }
+            levels[level] = level(in, level, tall);
+        }
         int glowing = format >= 5 ? in.readInt() : 0;
         if (glowing != 0 && glowing != mips) throw new IOException("a glow layer of " + glowing + " levels");
         int[][] glow = glowing == 0 ? null : new int[glowing][];

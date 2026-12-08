@@ -60,23 +60,29 @@ import net.minecraft.client.renderer.rendertype.RenderType;
  * the nearest ({@link ImpostorAtlas#octahedralShader()}).
  */
 public final class OctahedralImpostors {
-    /** The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax}, the normal maps. */
-    static final int BLEND = 1, PARALLAX = 2, NORMALS = 4;
+    /**
+     * The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax},
+     * the normal maps, and whether they are packed with the colours ({@link ImpostorAtlas#PACKED}).
+     */
+    static final int BLEND = 1, PARALLAX = 2, NORMALS = 4, PACKED = 8;
     /**
      * Added to the variant for the glow layer of a page ({@link ImpostorAtlas#glows}): the same frames
-     * at the same places, at full light whatever the normals say, over the figure.
+     * at the same places, at full light whatever the normals say, over the figure. A sheet with a glow
+     * layer is never packed: its shader reads the depth and normals beside the glow's colours.
      */
-    static final int GLOW = 8;
-    private static final int VARIANTS = 16;
+    static final int GLOW = 16;
 
-    /** The render type of a page's octahedral sheets, for the options set now: one per page and variant. */
-    public static RenderType type(int page) {
-        return type(page, variant());
+    /** Variants in all. */
+    private static final int VARIANTS = 32;
+
+    /** The render type of a page's octahedral sheets, for the options set now and its layout: one per page and variant. */
+    public static RenderType type(int page, int layout) {
+        return typeOf(page, variant(layout));
     }
 
     /** The same for the page's glow layer, drawn over its figures. */
-    public static RenderType glowType(int page) {
-        return type(page, variant() | GLOW);
+    public static RenderType glowType(int page, int layout) {
+        return typeOf(page, variant(layout) | GLOW);
     }
 
     /** The colours a variant draws: the page, or its glow layer. */
@@ -85,14 +91,16 @@ public final class OctahedralImpostors {
     }
 
     /**
-     * The variant for the options set now. The parallax reads the depth from the normal maps, so
-     * it needs them; the normal maps are there only if the sheets were baked with them.
+     * The variant for the options set now and the layout of the page drawn: the normal maps are
+     * there only if its sheets were baked with them, and the parallax reads the depth beside them.
+     * Taken from the page, never from the options alone: a packed page read as plain colours showed
+     * its palette places as red squares.
      */
-    static int variant() {
+    static int variant(int layout) {
         FarConfig config = FarConfig.get();
-        boolean normals = ImpostorAtlas.octahedralNormals();
+        boolean normals = layout != ImpostorAtlas.PLAIN;
         return (config.impostorOctaBlend ? BLEND : 0) | (normals && config.impostorOctaParallax ? PARALLAX : 0)
-                | (normals ? NORMALS : 0);
+                | (normals ? NORMALS : 0) | (layout == ImpostorAtlas.PACKED ? PACKED : 0);
     }
 
     //? if >=26.3 {
@@ -143,12 +151,13 @@ public final class OctahedralImpostors {
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
         if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS").withBindGroupLayout(BindGroupLayouts.SAMPLER1);
+        if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
         return PIPELINES[variant] = builder.build();
     }
 
     private static RenderType[][] types = new RenderType[VARIANTS][16];
 
-    private static RenderType type(int page, int variant) {
+    private static RenderType typeOf(int page, int variant) {
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -187,6 +196,7 @@ public final class OctahedralImpostors {
         if ((variant & GLOW) != 0) builder.withShaderDefine("GLOW");
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
+        if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
         if ((variant & NORMALS) != 0) {
             builder.withShaderDefine("NORMALS");
             //? if >=26.2 {
@@ -207,7 +217,7 @@ public final class OctahedralImpostors {
 
     private static RenderType[][] types = new RenderType[VARIANTS][16];
 
-    private static RenderType type(int page, int variant) {
+    private static RenderType typeOf(int page, int variant) {
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -257,7 +267,7 @@ public final class OctahedralImpostors {
 
     private static RenderType[][] types = new RenderType[VARIANTS][16];
 
-    private static RenderType type(int page, int variant) {
+    private static RenderType typeOf(int page, int variant) {
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -290,7 +300,7 @@ public final class OctahedralImpostors {
 
     private static RenderType[][] types = new RenderType[VARIANTS][16];
 
-    private static RenderType type(int page, int variant) {
+    private static RenderType typeOf(int page, int variant) {
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];

@@ -293,7 +293,7 @@ final class SheetAllocator<K, T> {
         Page page = page(index / STRIDE);
         if (page == null) return null;
         ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.tiles, worldSize, feet, grid,
-                Math.max(1, page.runs[index % STRIDE]));
+                Math.max(1, page.runs[index % STRIDE]), page.layout);
         // Baked again into rows of its own: the rows it had are given back.
         ImpostorAtlas.Sheet old = sheets.put(key, sheet);
         if (old != null && old.index() != index) free(old.index());

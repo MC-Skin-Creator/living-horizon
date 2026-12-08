@@ -74,7 +74,7 @@ public final class ImpostorRenderer {
             for (Billboard board : boards) {
                 if (glow && !ImpostorAtlas.glows(board.sheet)) continue;
                 if (shaded(board.sheet)) octahedral(at, out, board, glow);
-                else quad(at, out, board, glow);
+                else if (!board.sheet.packed()) quad(at, out, board, glow);
             }
         }
 
@@ -192,6 +192,8 @@ public final class ImpostorRenderer {
             Billboard board = FRAME.get(i);
             double across = Math.sqrt(board.x * board.x + board.z * board.z);
             if (across < 1e-3) continue;
+            // Packed texels only mean something to the octahedral shader: left out the frame a shader pack came on.
+            if (board.sheet.packed() && !shaded(board.sheet)) continue;
             // The camera's right along the ground: forward is (x, z), and right is forward x up.
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
@@ -222,9 +224,12 @@ public final class ImpostorRenderer {
             byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
             boolean shaded = shaded(sheet);
             int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
-            collector.draw(pose, shaded ? OctahedralImpostors.type(page) : ImpostorAtlas.type(page), batch);
+            collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
             IrisEntity.end(before);
-            if (batch.glows) collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page) : ImpostorAtlas.glowType(page), batch.glow);
+            if (batch.glows) {
+                collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page, sheet.layout()) : ImpostorAtlas.glowType(page),
+                        batch.glow);
+            }
         }
     }
 
