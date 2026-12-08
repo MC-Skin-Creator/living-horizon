@@ -193,9 +193,15 @@ final class SheetAllocator<K, T> {
      * make one: then -1, and the figure waits, drawn as a model. Another kind's sheets never give way.
      */
     int allocate(K key) {
+        return allocate(key, tallOf.apply(key));
+    }
+
+    /** The same, for a sheet {@code tall} tile rows tall: one read back from disk, trimmed. */
+    int allocate(K key, int tall) {
         String type = kind.apply(key);
         boolean players = player(type);
-        int tall = Math.max(1, tallOf.apply(key)), layout = layoutOf.apply(key);
+        int layout = layoutOf.apply(key);
+        tall = Math.max(1, tall);
         int count = 0;
         for (int number = 0; number < pages.size(); number++) {
             Page page = pages.get(number);
@@ -272,6 +278,19 @@ final class SheetAllocator<K, T> {
         page.taken.set(start, start + tall);
         page.runs[start] = tall;
         return number * STRIDE + start;
+    }
+
+    /**
+     * Cuts the run at {@code index} down to {@code tall} tile rows, the others given back: a sheet
+     * whose frames were trimmed once baked takes fewer than were set aside for it.
+     */
+    void shrink(int index, int tall) {
+        Page page = page(index / STRIDE);
+        if (page == null) return;
+        int start = index % STRIDE, run = page.runs[start];
+        if (tall < 1 || tall >= run) return;
+        page.taken.clear(start + tall, start + run);
+        page.runs[start] = tall;
     }
 
     /** A run back to its page, its sheet not placed, thrown away or shared with another. */

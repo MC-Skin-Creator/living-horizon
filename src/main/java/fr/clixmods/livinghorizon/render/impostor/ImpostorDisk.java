@@ -189,8 +189,8 @@ public final class ImpostorDisk {
                 || stored.glow() != null) {
             return stored;
         }
-        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels()), null, stored.bakedAt(), stored.world(),
-                stored.feet());
+        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels(), ImpostorViews.frames(octa.grid())), null,
+                stored.bakedAt(), stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -293,7 +293,7 @@ public final class ImpostorDisk {
             if (count == mips + 1 && level == mips) {
                 // A packed sheet's palette.
                 int length = in.readInt();
-                if (length != PackedTexels.COLOURS) throw new IOException("a palette of " + length + " colours");
+                if (length != TrimmedFrames.ROW) throw new IOException("a palette row of " + length + " texels");
                 levels[level] = new int[length];
                 for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
                 continue;

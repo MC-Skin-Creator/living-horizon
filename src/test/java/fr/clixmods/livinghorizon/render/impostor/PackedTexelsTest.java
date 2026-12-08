@@ -115,17 +115,19 @@ class PackedTexelsTest {
     @Test
     void aSheetPackedIsShownAgainAsItsColoursOnScreen() {
         int mips = ImpostorAtlas.MIPS;
-        int[][] levels = sheet(), packed = PackedTexels.sheet(levels);
+        int[][] levels = sheet(), packed = PackedTexels.sheet(levels, ImpostorViews.VIEWS);
         assertEquals(mips + 1, packed.length);
-        assertEquals(PackedTexels.COLOURS, packed[mips].length);
-        // The palette beside its row, as the atlas writes it.
+        assertEquals(TrimmedFrames.ROW, packed[mips].length);
+        // The palette beside its row, as the atlas writes it, and the frames laid out again a tile each.
         int width = ImpostorViews.TILE * ImpostorViews.VIEWS;
-        int[] shown = ImpostorPreview.decode(packed[0], packed[mips], width, ImpostorViews.TILE);
+        int[] shown = TrimmedFrames.untrim(ImpostorPreview.decode(packed[0], packed[mips], width, ImpostorViews.TILE),
+                packed[mips], ImpostorViews.VIEWS, 1, 0);
+        int[] texels = TrimmedFrames.untrim(packed[0], packed[mips], ImpostorViews.VIEWS, 1, 128 << 24);
         for (int i = 0; i < shown.length; i++) {
             int alpha = levels[0][i] >>> 24;
             assertEquals(PackedTexels.alphaOf(PackedTexels.alpha(alpha)), shown[i] >>> 24, "alpha at " + i);
             if (alpha > 0) assertEquals(levels[0][i] & 0xFFFFFF, shown[i] & 0xFFFFFF, "colour at " + i);
-            assertEquals(levels[mips][i] >> 16 & 255, packed[0][i] >>> 24, "depth at " + i);
+            assertEquals(levels[mips][i] >> 16 & 255, texels[i] >>> 24, "depth at " + i);
         }
     }
 
@@ -133,7 +135,7 @@ class PackedTexelsTest {
     void aSheetOfTooManyColoursIsLeftAsItIs() {
         int[][] levels = sheet();
         for (int i = 0; i < levels[0].length; i++) levels[0][i] = 0xFF000000 | i;
-        assertSame(levels, PackedTexels.sheet(levels));
+        assertSame(levels, PackedTexels.sheet(levels, ImpostorViews.VIEWS));
     }
 
     @Test
