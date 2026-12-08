@@ -71,23 +71,24 @@ public final class VideoMemoryScenario implements Scenario {
             waitForPictures(context);
             compare(context, "normal map off");
 
-            context.runOnClient(minecraft -> {
-                //? if >=1.21.9 {
-                minecraft.debugEntries.setOverlayVisible(true);
-                //?} else
-                /*FarConfig.get().debugHud = true;*/
-            });
+            context.runOnClient(minecraft -> showF3(minecraft, true));
             context.waitTicks(10);
             Scene.screenshot(context, this, "f3");
-            context.runOnClient(minecraft -> {
-                //? if >=1.21.9 {
-                minecraft.debugEntries.setOverlayVisible(false);
-                //?} else
-                /*FarConfig.get().debugHud = false;*/
-            });
+            context.runOnClient(minecraft -> showF3(minecraft, false));
         } finally {
             Scene.configure(context, VideoMemoryScenario::defaults);
         }
+    }
+
+    /** F3 shown or hidden; before 1.21.9, the mod's panel, which F3 does not show. */
+    private static void showF3(Minecraft minecraft, boolean shown) {
+        //? if >=1.21.11 {
+        minecraft.debugEntries.setOverlayVisible(shown);
+        //?} elif >=1.21.9 {
+        /*minecraft.debugEntries.setF3Visible(shown);
+        *///?} else {
+        /*FarConfig.get().debugHud = shown;
+        *///?}
     }
 
     /** Waits until every mob is drawn as a picture and nothing waits, at most 30 s. */
@@ -149,7 +150,7 @@ public final class VideoMemoryScenario implements Scenario {
         if (targets instanceof Map<?, ?> map) {
             for (Object target : map.values()) {
                 for (String part : new String[]{"color", "depth"}) {
-                    int id = glIdOf(field(target.getClass(), target, part));
+                    int id = glIdOf(targetPart(target, part));
                     if (id != 0 && seen.add(id)) baking += textureBytes(id);
                 }
             }
@@ -227,8 +228,27 @@ public final class VideoMemoryScenario implements Scenario {
         }
     }
 
+    /**
+     * A target's colour or depth texture: the field of OverrideBake's from 1.21.6, else the game's
+     * render target's getter (a GPU texture on 1.21.5, an OpenGL name before).
+     */
+    private static Object targetPart(Object target, String part) {
+        Object texture = field(target.getClass(), target, part);
+        if (texture != null) return texture;
+        String getter = part.equals("color") ? "getColorTexture" : "getDepthTexture";
+        for (String name : new String[]{getter, getter + "Id"}) {
+            try {
+                return target.getClass().getMethod(name).invoke(target);
+            } catch (ReflectiveOperationException e) {
+                // Another version's name.
+            }
+        }
+        return null;
+    }
+
     private static int glIdOf(Object texture) {
         if (texture == null) return 0;
+        if (texture instanceof Integer name) return name;
         try {
             return (int) texture.getClass().getMethod("glId").invoke(texture);
         } catch (ReflectiveOperationException e) {
