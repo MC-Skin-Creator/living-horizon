@@ -110,7 +110,8 @@ public final class FarFog {
                 || environmentalEnd - environmentalStart <= 1) return game("its own fog is on");
         float[] far = limited(environmentalStart, environmentalEnd, voxyLimit());
         if (far == null) return game("neither Voxy's nor Distant Horizons' fog");
-        source = "Voxy's, stopping at " + Math.round(far[0]) + " blocks";
+        voxyStop = far[0];
+        source = VOXY;
         return new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
     }
 
@@ -129,7 +130,9 @@ public final class FarFog {
         if (!LodistanceLink.linked() || LodistanceLink.drawing() != null || !LodistanceLink.extendsFog()) return null;
         float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
         if (environmentalEnd <= view || !(renderDistanceEnd > renderDistanceStart)) return null;
-        source = "Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks";
+        lodistanceStart = renderDistanceStart;
+        lodistanceEnd = renderDistanceEnd;
+        source = LODISTANCE;
         return new DhFog.Ramps(NO_FOG, NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
     }
 
@@ -137,7 +140,8 @@ public final class FarFog {
     private static final float NO_FOG = 1e9f;
 
     private static <T> @Nullable T game(String why) {
-        source = "the game's: " + why;
+        gameWhy = why;
+        source = GAME;
         return null;
     }
 
@@ -150,6 +154,13 @@ public final class FarFog {
      * fog update, its settings formatted each time were a cost of every frame with it.
      */
     private static final String DH_FOG = "Distant Horizons'", DH_NONE = "the game's: none, Distant Horizons' fog unread or off";
+    /**
+     * {@link #source} for the game's fog, Voxy's and Lodistance's, the same way: under a shader
+     * pack the game's reason was joined to its words on every fog update. Compared by reference.
+     */
+    private static final String GAME = "the game's", VOXY = "Voxy's", LODISTANCE = "Lodistance's";
+    private static volatile String gameWhy = "";
+    private static volatile float voxyStop, lodistanceStart, lodistanceEnd;
     /** The ramps ({@link DhFog.Ramps} or {@link DhFog.Smooth}) the figures got last; null for the game's. */
     private static volatile @Nullable Object written;
     /** Frames ours was bound, and frames it was not though written, and why the last one. */
@@ -160,7 +171,11 @@ public final class FarFog {
     public static String status() {
         String from = source;
         StringBuilder text = new StringBuilder(from);
-        if (from == DH_FOG) text.append(" (").append(DhFog.describe()).append(')');
+        if (from == GAME) text.append(": ").append(gameWhy);
+        else if (from == VOXY) text.append(", stopping at ").append(Math.round(voxyStop)).append(" blocks");
+        else if (from == LODISTANCE) {
+            text.append(", ").append(Math.round(lodistanceStart)).append("..").append(Math.round(lodistanceEnd)).append(" blocks");
+        } else if (from == DH_FOG) text.append(" (").append(DhFog.describe()).append(')');
         else if (from == DH_NONE) text.append(" (").append(DhFog.why()).append(')');
         Object ramps = written;
         if (ramps instanceof DhFog.Ramps r) {
