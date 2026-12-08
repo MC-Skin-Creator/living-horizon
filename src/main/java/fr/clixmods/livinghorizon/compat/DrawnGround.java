@@ -99,9 +99,10 @@ public final class DrawnGround {
     /**
      * The chunks last looked up, by a few bits of their key: the same few chunks are asked about
      * for each of a thousand mobs a frame, and a lookup of the map (a boxed key) each time cost.
-     * Emptied whenever a chunk leaves the map.
+     * Several hundred chunks a frame when guessed mobs spread far: 1024 places made them push
+     * each other out. Emptied whenever a chunk leaves the map.
      */
-    private static final Chunk[] RECENT = new Chunk[1024];
+    private static final Chunk[] RECENT = new Chunk[8192];
 
     /** What every mob of a frame asks: read once a frame ({@link #frame}), not once a mob. */
     private static boolean fresh;
