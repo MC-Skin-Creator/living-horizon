@@ -47,7 +47,10 @@ public final class ImpostorViews {
     public static int view(double figureYaw, double dx, double dz, int previous) {
         double relative = relative(figureYaw, dx, dz);
         if (previous >= 0 && previous < VIEWS) {
-            double off = Math.abs(Math.IEEEremainder(relative - previous * (360.0 / VIEWS), 360.0));
+            // relative is in [0, 360) and the previous picture's middle in [0, 315]: folding the gap
+            // once gives Math.IEEEremainder's value exactly, without its slow StrictMath path.
+            double off = Math.abs(relative - previous * (360.0 / VIEWS));
+            if (off > 180.0) off = 360.0 - off;
             if (off <= 180.0 / VIEWS + STICK) return previous;
         }
         return (int) Math.floor((relative + 180.0 / VIEWS) / (360.0 / VIEWS)) % VIEWS;

@@ -148,6 +148,19 @@ class ImpostorViewsTest {
         }
     }
 
+    /** Keeping the last picture: the gap folded once is the remainder it was, to the last bit. */
+    @Test
+    void keptPictureIsTheOneTheRemainderKept() {
+        for (int previous = 0; previous < ImpostorViews.VIEWS; previous++) {
+            for (int k = 0; k < 360_000; k++) {
+                double relative = k / 1000.0, gap = relative - previous * (360.0 / ImpostorViews.VIEWS);
+                double off = Math.abs(gap);
+                if (off > 180.0) off = 360.0 - off;
+                assertEquals(Math.abs(Math.IEEEremainder(gap, 360.0)), off, 0.0, previous + " " + relative);
+            }
+        }
+    }
+
     /** The nearest frame without the weights is pick's, from any side, height and distance. */
     @Test
     void nearestIsPicksFirst() {
