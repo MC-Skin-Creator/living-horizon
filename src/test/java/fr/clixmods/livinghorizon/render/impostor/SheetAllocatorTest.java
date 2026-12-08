@@ -108,6 +108,48 @@ class SheetAllocatorTest {
     }
 
     @Test
+    void onlyThePageThatMakesRoomGivesWay() {
+        mobTiles = 2 * FIRST;
+        for (int look = 0; look < 2 * FIRST; look++) assertTrue(place(new Key(COW, look)) >= 0);
+        assertEquals(2, opened.size());
+        // Used last in turns, one on each page: the oldest are page 0's first row, page 1's, page 0's second.
+        for (int row = 0; row < FIRST; row++) {
+            now++;
+            allocator.touch(new Key(COW, row));
+            now++;
+            allocator.touch(new Key(COW, FIRST + row));
+        }
+        now += SheetAllocator.IN_USE + 1;
+        assertEquals(0, place(new Key(COW, 100, 2)));
+        // Page 1's first row was tried, but page 0 made the room: it stays.
+        assertEquals(List.of(new Key(COW, 0), new Key(COW, 1)), dropped);
+    }
+
+    @Test
+    void aPageOfAnotherLayoutEmptiedGivesItsRoomBack() {
+        // A row of layout 1 costs 2: its first page takes all the mobs have.
+        mobTiles = 2 * FIRST;
+        for (int look = 0; look < FIRST; look++) assertTrue(place(new Key(COW, look, 1, 1)) >= 0);
+        now += SheetAllocator.IN_USE + 1;
+        int index = place(new Key(COW, 100, 1, 0));
+        assertTrue(index >= 0);
+        assertTrue(opened.getFirst().released);
+        assertEquals(0, allocator.layout(index / STRIDE));
+        assertEquals(FIRST, dropped.size());
+    }
+
+    @Test
+    void aPageOfAnotherLayoutStaysWhileASheetOnItIsInUse() {
+        mobTiles = 2 * FIRST;
+        for (int look = 0; look < FIRST; look++) assertTrue(place(new Key(COW, look, 1, 1)) >= 0);
+        now += SheetAllocator.IN_USE + 1;
+        allocator.touch(new Key(COW, FIRST - 1, 1, 1));
+        assertEquals(-1, place(new Key(COW, 100, 1, 0)));
+        assertFalse(opened.getFirst().released);
+        assertTrue(dropped.isEmpty());
+    }
+
+    @Test
     void aSheetTakesARunOfRowsAndASmallerOneFillsAGap() {
         int first = place(new Key(COW, 0, 8));
         int second = place(new Key(PIG, 0, 8));

@@ -511,7 +511,8 @@ public final class ImpostorScreen extends Screen {
                 "livinghorizon.options.impostorOctaGrid.value", sheet.grid()));
         graphics.drawCenteredString(font, caption, width / 2, TOP, NAME_COLOR);
         graphics.fill(x, y, x + w, y + h, SKY);
-        blitRegion(graphics, sheet, 0f, sheet.v(), 1f, sheet.vSpan(), x, y, w, h);
+        // Every tile row it takes: an octahedral sheet's eight.
+        blitRegion(graphics, sheet, 0f, sheet.v(), 1f, sheet.vSpan() * sheet.tall(), x, y, w, h);
         graphics.drawCenteredString(font, Component.translatable(KEY + "back"), width / 2, y + h + 6, DIM);
     }
 

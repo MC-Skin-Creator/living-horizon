@@ -263,7 +263,7 @@ public final class Scene {
             }
             if (number == sheet.page()) {
                 int rowHeight = sheet.tile();
-                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight / 2};
+                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight * sheet.tall() / 2};
             }
             x += wide / 2 + 8;
             line = Math.max(line, tall / 2);
