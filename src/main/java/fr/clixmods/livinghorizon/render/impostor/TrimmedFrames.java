@@ -136,7 +136,8 @@ public final class TrimmedFrames {
         Arrays.fill(out, fill);
         for (int frame = 0; frame < frames; frame++) {
             int[] r = rect(row[PackedTexels.COLOURS + frame]);
-            if (r == null) continue;
+            // A rectangle past the strip read belongs to no sheet of it.
+            if (r == null || (r[5] + r[3]) * wide > level0.length) continue;
             int tx = ImpostorViews.frameX(frame) + r[0], ty = ImpostorViews.frameY(frame) + r[1];
             for (int y = 0; y < r[3]; y++) System.arraycopy(level0, (r[5] + y) * wide + r[4], out, (ty + y) * wide + tx, r[2]);
         }

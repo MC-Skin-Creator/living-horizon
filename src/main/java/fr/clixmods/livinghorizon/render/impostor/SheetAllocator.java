@@ -212,6 +212,8 @@ final class SheetAllocator<K, T> {
         }
         long cost = tileCost.applyAsLong(layout), left = budget.of(players) - taken(players);
         int tiles = Math.max(tall, Math.min(LARGEST, FIRST_TILES << Math.min(count / 2, 2)));
+        // Pages left empty (another layout no longer asked for, or too short) give their room back first.
+        if (tiles * cost > left && releaseEmpty(players)) left = budget.of(players) - taken(players);
         if (tiles * cost > left) tiles = (int) Math.min(tiles, left / Math.max(1, cost));
         if (tiles >= tall) {
             int number = open(players, layout, tiles);
@@ -263,6 +265,19 @@ final class SheetAllocator<K, T> {
             return take(opened, pages.get(opened), 0, tall);
         }
         return -1;
+    }
+
+    /** Gives back the pages of a budget no sheet nor bake holds; whether there was any. */
+    private boolean releaseEmpty(boolean players) {
+        boolean any = false;
+        for (int number = 0; number < pages.size(); number++) {
+            Page page = pages.get(number);
+            if (page == null || page.players != players || !page.taken.isEmpty()) continue;
+            textures.release(number, page.texture);
+            pages.set(number, null);
+            any = true;
+        }
+        return any;
     }
 
     /** The sheets that give way for room: forgotten, their rows given back. */

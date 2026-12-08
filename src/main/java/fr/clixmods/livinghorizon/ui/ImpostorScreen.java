@@ -557,14 +557,13 @@ public final class ImpostorScreen extends Screen {
         ImpostorAtlas.Shown shown = ImpostorAtlas.shown(sheet);
         if (shown == null) return;
         Identifier page = shown.id();
+        //? if >=1.21.6 {
         float u = px / (float) shown.width(), v = (shown.top() + py) / (float) shown.height();
         float uSpan = pw / (float) shown.width(), vSpan = ph / (float) shown.height();
-        //? if >=1.21.6 {
         graphics.blit(page, x, y, x + w, y + h, u, u + uSpan, v, v + vSpan);
         //?} else {
-        /*// In pixels of the page before 1.21.6.
-        int wide = shown.width(), tall = shown.height();
-        int pu = Math.round(u * wide), pv = Math.round(v * tall), pw = Math.round(uSpan * wide), ph = Math.round(vSpan * tall);
+        /*// In pixels of the texture before 1.21.6.
+        int wide = shown.width(), tall = shown.height(), pu = px, pv = shown.top() + py;
         //? if >=1.21.2 {
         graphics.blit(RenderTypes::guiTextured, page, x, y, pu, pv, w, h, pw, ph, wide, tall);
         //?} else {
