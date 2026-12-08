@@ -128,6 +128,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OptionsButtonScenario(),
             new OctahedralScenario(),
             new OctaFrontScenario(),
+            OctaFrontScenario.hard(),
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
