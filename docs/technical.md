@@ -1103,10 +1103,10 @@ camera, folds the way to the camera onto the grid and picks the frames:
   round the point (`octaTrimmedDepth`), as the page's sampler read it before: the nearest texel
   magnified, two levels blended farther (read at one level only, a texel here and there moved across
   the figure); kept in the rectangle within 3 texels, the depth the tile's bled border held, and the
-  frame's plane farther. The run set aside for the bake is given back once the sheet is trimmed, and
-  the sheet takes the first run it fits, often a gap another left (kept where its untrimmed rows were,
-  those gaps were too short for the next bake and pages were opened as large as before); a sheet read
-  back from disk takes the rows it was saved with. The bands are read in the rectangles
+  frame's plane farther. A packed sheet's bake sets aside half its frames' rows (`room`), and once
+  trimmed the sheet takes the first run it fits, often a gap another left: set aside whole and kept
+  there, the gaps were too short for the next bake and pages were opened as large as before (seven
+  mobs took 13 MB instead of 8). A sheet read back from disk takes the rows it was saved with. The bands are read in the rectangles
   (`TrimmedFrames.bands`).
 - *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
   kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
