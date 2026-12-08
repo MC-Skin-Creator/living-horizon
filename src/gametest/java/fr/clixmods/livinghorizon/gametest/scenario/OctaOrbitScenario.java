@@ -53,7 +53,7 @@ public final class OctaOrbitScenario implements Scenario {
         context.runOnClient(minecraft -> {
             minecraft.options.fov().set(70);
             minecraft.options.entityDistanceScaling().set(5.0);
-            hideGui(minecraft, true);
+            Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, OctaOrbitScenario::pictures);
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
@@ -84,7 +84,7 @@ public final class OctaOrbitScenario implements Scenario {
             }
             memory(context, world, ground);
             if (!QUICK) frameRate(context, world, ground);
-            context.runOnClient(minecraft -> hideGui(minecraft, false));
+            context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         }
     }
 
@@ -185,13 +185,6 @@ public final class OctaOrbitScenario implements Scenario {
     private static void clear(TestSingleplayerContext world) {
         Scene.command(world, "tp @e[type=!player] 0 -200 0");
         Scene.command(world, "kill @e[type=!player]");
-    }
-
-    private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hide) {
-        //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
-        *///?} else
-        minecraft.options.hideGui = hide;
     }
 
     private static void common(FarConfig config) {
