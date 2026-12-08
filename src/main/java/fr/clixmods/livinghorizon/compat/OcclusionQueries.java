@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import fr.clixmods.livinghorizon.render.CullBox;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
@@ -108,8 +109,15 @@ public final class OcclusionQueries {
     /** Query names given back by the GPU, to use again. */
     private static int[] pool = new int[64];
     private static int pooled;
+    /**
+     * The answers about live mobs, players and boxes under the feet. A remembered copy's is kept
+     * with its box ({@link CullBox.Kept}), its key: a lookup by id for each of a thousand copies
+     * a frame cost more than the rest of the test.
+     */
     private static final Map<Object, Answer> ANSWERS = new HashMap<>();
     private static long frame;
+    /** The frame of the last {@link #clear}: the copies' answers asked before it are of another world. */
+    private static long clearedIn = Long.MIN_VALUE;
     private static int culled, asked;
 
     private OcclusionQueries() {
@@ -182,12 +190,21 @@ public final class OcclusionQueries {
 
     /** An answer from the game's device about a box asked in {@code askedIn}. */
     public static void answer(Object key, boolean visible, long askedIn) {
+        if (key instanceof CullBox.Kept kept) {
+            if (kept.occlusionFrame <= askedIn) remember(key, visible, askedIn);
+            return;
+        }
         Answer old = ANSWERS.get(key);
         if (old == null || old.frame <= askedIn) remember(key, visible, askedIn);
     }
 
     /** Remembers an answer, in the place of the last one about the same mob. */
     private static void remember(Object key, boolean visible, long askedIn) {
+        if (key instanceof CullBox.Kept kept) {
+            kept.occlusionVisible = visible;
+            kept.occlusionFrame = askedIn;
+            return;
+        }
         Answer answer = ANSWERS.get(key);
         if (answer == null) ANSWERS.put(key, answer = new Answer());
         answer.visible = visible;
@@ -203,6 +220,7 @@ public final class OcclusionQueries {
     /** Another world: what was seen is of no use. */
     public static void clear() {
         ANSWERS.clear();
+        clearedIn = frame;
     }
 
     // --- The test -----------------------------------------------------------------------------
@@ -219,10 +237,21 @@ public final class OcclusionQueries {
             askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
             askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
         }
-        Answer answer = ANSWERS.get(key);
+        boolean answered, visible;
+        long answeredIn;
+        if (key instanceof CullBox.Kept kept) {
+            answeredIn = kept.occlusionFrame;
+            answered = answeredIn > clearedIn;
+            visible = kept.occlusionVisible;
+        } else {
+            Answer answer = ANSWERS.get(key);
+            answered = answer != null;
+            visible = answered && answer.visible;
+            answeredIn = answered ? answer.frame : 0;
+        }
         // Asked every other frame, by turns, once it has an answer: half the boxes for the GPU, and
         // an answer stays good a few frames longer (MAX_AGE).
-        if (answer == null || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
+        if (!answered || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
             int at = 6 * askedSize;
             askedKeys[askedSize++] = key;
             askedBoxes[at] = (float) (x - half);
@@ -232,7 +261,7 @@ public final class OcclusionQueries {
             askedBoxes[at + 4] = (float) (y + height + MARGIN);
             askedBoxes[at + 5] = (float) (z + half);
         }
-        if (answer == null || answer.visible || frame - answer.frame > MAX_AGE) return false;
+        if (!answered || visible || frame - answeredIn > MAX_AGE) return false;
         culled++;
         return true;
     }

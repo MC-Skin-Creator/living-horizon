@@ -787,7 +787,8 @@ public final class GhostRenderer {
             // only, so that thousands of guessed mobs elsewhere never keep them waiting.
             if (skipped(puppet, true, mob.cull)) continue;
             if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
-            if (occluded(mob.id(), puppet, config, mob.cull)) continue;
+            // Its own box is its key: the GPU's answer is kept on it, no lookup by id.
+            if (occluded(mob.cull, puppet, config, mob.cull)) continue;
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
             mob.drawn(frameNanos);

@@ -92,6 +92,13 @@ public final class CullBox {
         /** Found outside the view: stays so until the view's drift passes this, for a few frames from then. */
         double outsideUntil = Double.NEGATIVE_INFINITY;
         long outsideFrame;
+        /**
+         * The GPU's last answer about a remembered copy, kept with its box ({@code OcclusionQueries},
+         * which takes this box as the copy's key): a pixel of it showed, asked in that frame;
+         * {@link Long#MIN_VALUE} before any. Read with the box, never looked up by id.
+         */
+        public boolean occlusionVisible;
+        public long occlusionFrame = Long.MIN_VALUE;
     }
 
     /** The kept boxes, on the render thread only, as the figures are extracted. */

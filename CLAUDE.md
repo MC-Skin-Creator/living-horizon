@@ -1092,7 +1092,8 @@ come back, add it here in the same pull request: this file is what the next sess
   most. With thousands of copies the loops are memory-bound: a map lookup per copy (a UUID's
   hash) costs more than the arithmetic, so mark copies with a round number, never a set. Read the
   frame's clock (`GhostRenderer.frameNanos`), never `System.nanoTime` for each copy: it waits for
-  the loads in flight, about 100 ns a call there.
+  the loads in flight, about 100 ns a call there. A copy's answer from the GPU is kept on its box
+  (`CullBox.Kept`, its key in `OcclusionQueries`), never looked up by its id.
   On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
