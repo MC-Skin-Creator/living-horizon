@@ -274,6 +274,23 @@ public final class Scene {
         return null;
     }
 
+    /**
+     * Where each frame of a trimmed sheet went in the atlas screenshot ({@link #atlasRect}): left,
+     * top, width and height in its pixels, null for a frame that shows nothing; null for a sheet that
+     * is not baked or not trimmed.
+     */
+    public static int @Nullable [][] atlasFrames(ImpostorKey key) {
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        int[] strip = atlasRect(key);
+        if (sheet == null || strip == null || sheet.rects() == null) return null;
+        int[][] frames = new int[sheet.rects().length][];
+        for (int frame = 0; frame < frames.length; frame++) {
+            int[] rect = fr.clixmods.livinghorizon.render.impostor.TrimmedFrames.rect(sheet.rects()[frame]);
+            if (rect != null) frames[frame] = new int[]{strip[0] + rect[4] / 2, strip[1] + rect[5] / 2, rect[2] / 2, rect[3] / 2};
+        }
+        return frames;
+    }
+
     /** The impostor pages, for {@link #screenshotAtlas}. */
     private static final class AtlasScreen extends Screen {
         AtlasScreen() {
