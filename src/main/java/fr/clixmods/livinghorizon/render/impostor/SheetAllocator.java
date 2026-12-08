@@ -167,8 +167,9 @@ final class SheetAllocator<K, T> {
         return sheets.containsKey(key);
     }
 
-    /** The sheet of {@code key} is drawn or asked for now. */
+    /** The sheet of {@code key} is drawn or asked for now: last to give way, as {@link #get} makes it. */
     void touch(K key) {
+        sheets.get(key);
         long[] when = used.get(key);
         if (when == null) used.put(key, when = new long[1]);
         when[0] = clock.getAsLong();
@@ -187,9 +188,9 @@ final class SheetAllocator<K, T> {
      * Rows for the figure's sheet, as an index: the first run free on the pages of its budget and
      * layout, else on a new page (as tall as the budget still allows, if less).
      * When the budget is spent, the sheets of the same kind unused for longest give way, as few as
-     * make a run free, unless one of them is still in use ({@link #IN_USE}) or giving them all
-     * would not make one: then -1, and the figure waits, drawn as a model. Another kind's sheets
-     * never give way.
+     * make a run free (or, on pages of another layout, empty pages enough to open one of this
+     * layout), unless one of them is still in use ({@link #IN_USE}) or giving them all would not
+     * make one: then -1, and the figure waits, drawn as a model. Another kind's sheets never give way.
      */
     int allocate(K key) {
         String type = kind.apply(key);
@@ -210,37 +211,61 @@ final class SheetAllocator<K, T> {
             int number = open(players, layout, tiles);
             return take(number, pages.get(number), 0, tall);
         }
-        return makeRoom(type, players, layout, tall);
+        return makeRoom(type, players, layout, tall, count);
     }
 
     /**
      * Throws out the fewest sheets of {@code type} unused for longest that free a run of {@code tall}
-     * rows on one page, and takes it; -1 when none can, nothing thrown out then.
+     * rows on one page of {@code layout}, or that empty pages of another layout enough to open one of
+     * {@code layout} in their place, and takes it; -1 when none can, nothing thrown out then. Only the
+     * sheets of the page that makes the room give way: a sheet tried on another page stays.
      */
-    private int makeRoom(String type, boolean players, int layout, int tall) {
+    private int makeRoom(String type, boolean players, int layout, int tall, int count) {
         Map<Integer, BitSet> freed = new HashMap<>();
-        List<Map.Entry<K, ImpostorAtlas.Sheet>> given = new ArrayList<>();
+        Map<Integer, List<Map.Entry<K, ImpostorAtlas.Sheet>>> given = new HashMap<>();
+        List<Integer> emptied = new ArrayList<>();
+        long cost = tileCost.applyAsLong(layout), left = budget.of(players) - taken(players);
         for (Map.Entry<K, ImpostorAtlas.Sheet> entry : sheets.entrySet()) {
-            if (!kind.apply(entry.getKey()).equals(type) || layoutOf.apply(entry.getKey()) != layout) continue;
-            // Least recently used first: the ones after it are in use too.
-            if (inUse(entry.getKey(), IN_USE)) return -1;
+            if (!kind.apply(entry.getKey()).equals(type)) continue;
             int number = entry.getValue().index() / STRIDE;
             Page page = page(number);
             if (page == null || page.players != players) continue;
-            given.add(entry);
+            // Least recently used first: the ones after it are in use too.
+            if (inUse(entry.getKey(), IN_USE)) return -1;
+            given.computeIfAbsent(number, n -> new ArrayList<>()).add(entry);
             BitSet taken = freed.computeIfAbsent(number, n -> (BitSet) page.taken.clone());
             int start = entry.getValue().index() % STRIDE;
             taken.clear(start, start + page.runs[start]);
-            int fit = Page.fit(taken, page.tiles, tall);
-            if (fit < 0) continue;
-            for (Map.Entry<K, ImpostorAtlas.Sheet> out : given) {
-                sheets.remove(out.getKey());
-                drop(out.getKey());
-                free(out.getValue().index());
+            if (page.layout == layout) {
+                int fit = Page.fit(taken, page.tiles, tall);
+                if (fit < 0) continue;
+                giveWay(given.get(number));
+                return take(number, page, fit, tall);
             }
-            return take(number, page, fit, tall);
+            // A page of another layout gives room only once empty, given back whole.
+            if (!taken.isEmpty()) continue;
+            emptied.add(number);
+            left += page.tiles * tileCost.applyAsLong(page.layout);
+            if (left < tall * cost) continue;
+            for (int out : emptied) {
+                giveWay(given.get(out));
+                textures.release(out, pages.get(out).texture);
+                pages.set(out, null);
+            }
+            int tiles = (int) Math.max(tall, Math.min(Math.min(LARGEST, FIRST_TILES << Math.min(count / 2, 2)), left / Math.max(1, cost)));
+            int opened = open(players, layout, tiles);
+            return take(opened, pages.get(opened), 0, tall);
         }
         return -1;
+    }
+
+    /** The sheets that give way for room: forgotten, their rows given back. */
+    private void giveWay(List<Map.Entry<K, ImpostorAtlas.Sheet>> out) {
+        for (Map.Entry<K, ImpostorAtlas.Sheet> entry : out) {
+            sheets.remove(entry.getKey());
+            drop(entry.getKey());
+            free(entry.getValue().index());
+        }
     }
 
     private int take(int number, Page page, int start, int tall) {
