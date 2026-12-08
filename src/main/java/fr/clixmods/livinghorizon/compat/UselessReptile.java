@@ -31,7 +31,7 @@ public final class UselessReptile {
         @Override
         protected Method computeValue(Class<?> type) {
             try {
-                return type.getMethod("tickAnimations");
+                return accessible(type.getMethod("tickAnimations"));
             } catch (NoSuchMethodException error) {
                 throw new IllegalStateException(type.getName() + " has no tickAnimations", error);
             }
@@ -73,10 +73,10 @@ public final class UselessReptile {
             Class<?> brController = Class.forName("nordmods.biscuit_roll.common.animation.controller.BRAnimationController");
             try {
                 Class<?> controllers = Class.forName("nordmods.uselessreptile.common.entity.base.URDragonEntity$AnimationController");
-                controller = type.getMethod("getAnimationController", controllers);
-                setMoving = type.getMethod("setMoving", boolean.class);
-                play = brController.getMethod("playAnimation", String.class);
-                playing = brController.getMethod("getPlayingAnimations");
+                controller = accessible(type.getMethod("getAnimationController", controllers));
+                setMoving = accessible(type.getMethod("setMoving", boolean.class));
+                play = accessible(brController.getMethod("playAnimation", String.class));
+                playing = accessible(brController.getMethod("getPlayingAnimations"));
                 main = enumConstant(controllers, "MAIN");
                 blink = enumConstant(controllers, "BLINK");
             } catch (ClassNotFoundException | NoSuchMethodException clientChooses) {
@@ -89,6 +89,19 @@ public final class UselessReptile {
         } catch (RuntimeException | LinkageError error) {
             LivingHorizonClient.LOGGER.warn("Useless Reptile found, but not the version this mod knows", error);
         }
+    }
+
+    /**
+     * {@code method}, its access no longer checked at each call: a few calls a dragon every tick.
+     * Where the module layer refuses, it is checked as before.
+     */
+    private static Method accessible(Method method) {
+        try {
+            method.setAccessible(true);
+        } catch (RuntimeException checkedEachCall) {
+            // InaccessibleObjectException or SecurityException: invoked as it is.
+        }
+        return method;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
