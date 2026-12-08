@@ -51,6 +51,9 @@ public final class GroundMemory {
     private static @Nullable Path file;
     private static volatile boolean dirty;
     private static int clock;
+    /** What {@link #at} was last told, to tell another apart without making its file's name every tick. */
+    private static long atWorld;
+    private static @Nullable String atDimension, atMod;
 
     private GroundMemory() {
     }
@@ -66,6 +69,7 @@ public final class GroundMemory {
         save();
         folder = null;
         file = null;
+        atDimension = null;
         known = ConcurrentHashMap.newKeySet();
     }
 
@@ -76,7 +80,11 @@ public final class GroundMemory {
     public static void at(long world, String dimension) {
         if (folder == null) return;
         if (++clock % SAVE_EVERY == 0) save();
-        String mod = LodWorld.present() ? LodWorld.status().name() : "";
+        String mod = LodWorld.sourceName();
+        if (world == atWorld && dimension.equals(atDimension) && mod.equals(atMod)) return;
+        atWorld = world;
+        atDimension = dimension;
+        atMod = mod;
         Path wanted = mod.isEmpty() ? null : folder.resolve(Long.toHexString(world) + "-"
                 + (dimension + "-" + mod).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_") + ".bin");
         if (wanted == null ? file == null : wanted.equals(file)) return;
@@ -126,9 +134,11 @@ public final class GroundMemory {
         Path to = file;
         if (!dirty || to == null) return;
         dirty = false;
-        long[] chunks = known.stream().mapToLong(hashed -> ChunkKey.packed(hashed)).toArray();
+        // Turned into an array on the files' thread: a million chunks boxed took the game's frame.
+        Set<Long> from = known;
         FILES.execute(() -> {
             try {
+                long[] chunks = from.stream().mapToLong(hashed -> ChunkKey.packed(hashed)).toArray();
                 Files.createDirectories(to.getParent());
                 Path temporary = to.resolveSibling(to.getFileName() + ".tmp");
                 try (OutputStream out = Files.newOutputStream(temporary)) {

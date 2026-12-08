@@ -196,6 +196,12 @@ public final class LodWorld {
         return source() != null;
     }
 
+    /** The name of the mod answering, {@link Status#name}; empty when none is. Every tick, without a {@link Status}. */
+    static String sourceName() {
+        LodSource source = source();
+        return source == null ? "" : source.name();
+    }
+
     /**
      * Blocks across to which the far world's terrain is drawn at all, fog or not, on the game's
      * thread; 0 without Voxy, Distant Horizons or Lodistance, or when it cannot say.
