@@ -57,7 +57,7 @@ public final class OctaFrontScenario implements Scenario {
             {"parrot", ",Variant:0"}, {"mooshroom", ""}, {"sheep", ",Color:14b"}, {"axolotl", ",Variant:3"},
             {"iron_golem", ""}, {"snow_golem", ""}, {"creeper", ",powered:1b"},
             {"villager", ",VillagerData:{profession:\"minecraft:librarian\",level:2,type:\"minecraft:desert\"}"},
-            {"zombie_villager", ""}, {"vex", ""}, {"fox", ""}, {"panda", ""}, {"horse", ",Variant:513"}, {"witch", ""},
+            {"pillager", ""}, {"vex", ""}, {"fox", ""}, {"panda", ""}, {"horse", ",Variant:513"}, {"witch", ""},
     };
 
     private final String name;
