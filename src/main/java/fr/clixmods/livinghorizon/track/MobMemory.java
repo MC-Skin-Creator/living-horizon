@@ -199,8 +199,8 @@ public final class MobMemory {
         transient int undergroundAskedAt;
         transient volatile boolean undergroundAsking;
 
-        /** Said by the renderer each frame it draws this copy. */
-        public void drawn() { drawnAt = System.nanoTime(); }
+        /** Said by the renderer each frame it draws this copy, with the frame's clock. */
+        public void drawn(long now) { drawnAt = now; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }

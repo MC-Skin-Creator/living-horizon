@@ -1090,7 +1090,9 @@ come back, add it here in the same pull request: this file is what the next sess
   at its own moment; worked out for the whole crowd in one frame, or the cache cleared whole
   past 4096 figures, it was a spike. `GhostRenderer.prewarm` looks at 1024 copies a second at
   most. With thousands of copies the loops are memory-bound: a map lookup per copy (a UUID's
-  hash) costs more than the arithmetic, so mark copies with a round number, never a set.
+  hash) costs more than the arithmetic, so mark copies with a round number, never a set. Read the
+  frame's clock (`GhostRenderer.frameNanos`), never `System.nanoTime` for each copy: it waits for
+  the loads in flight, about 100 ns a call there.
   On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob

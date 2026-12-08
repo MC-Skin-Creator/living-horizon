@@ -107,9 +107,16 @@ public final class DrawnGround {
     private static int renderDistance;
     private static boolean installed, present;
 
-    /** A frame starts: what the mobs ask is read again at the first of them. */
-    public static void frame() {
+    /**
+     * The frame's clock: System.nanoTime for each of a thousand mobs, in a loop waiting on
+     * memory, cost about 100 ns a call.
+     */
+    private static long frameNanos;
+
+    /** A frame starts, at {@code nanos}: what the mobs ask is read again at the first of them. */
+    public static void frame(long nanos) {
         fresh = false;
+        frameNanos = nanos;
     }
 
     private static void refresh() {
@@ -151,7 +158,7 @@ public final class DrawnGround {
      * Asks the far world when needed; {@link #ask()} sends the questions.
      */
     public static boolean shown(ClientLevel level, Vec3 eye, Object key, double x, double z) {
-        long now = System.nanoTime();
+        long now = frameNanos;
         if (revisit && (revisitedAt == Long.MIN_VALUE || now - revisitedAt >= REVISIT_NANOS)) {
             revisit = false;
             revisitedAt = now;
@@ -171,7 +178,7 @@ public final class DrawnGround {
      * an island between the camera and the mob's feet hides them as well.
      */
     public static void seen(Object key) {
-        DECISIONS.decide(key, Answer.TERRAIN, System.nanoTime());
+        DECISIONS.decide(key, Answer.TERRAIN, frameNanos);
     }
 
     /**
@@ -236,7 +243,7 @@ public final class DrawnGround {
         }
         // Its file read since this chunk was first asked about.
         if (!chunk.ground && GroundMemory.has(chunk.key)) chunk.ground = true;
-        if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && System.nanoTime() >= chunk.next) {
+        if (!chunk.ground && !chunk.asking && ASKED.size() < BATCH && frameNanos >= chunk.next) {
             chunk.asking = true;
             int i = ASKED.size();
             if (i == askedX.length) {
@@ -339,10 +346,9 @@ public final class DrawnGround {
 
     /** {@link LodWorld#drawnDistance}, read again once a second: the settings it reads seldom change. */
     private static double farDrawn() {
-        long now = System.nanoTime();
-        if (farDrawnAt == Long.MIN_VALUE || now - farDrawnAt > 1_000_000_000L) {
+        if (farDrawnAt == Long.MIN_VALUE || frameNanos - farDrawnAt > 1_000_000_000L) {
             farDrawn = LodWorld.drawnDistance();
-            farDrawnAt = now;
+            farDrawnAt = frameNanos;
         }
         return farDrawn;
     }

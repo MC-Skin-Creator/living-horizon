@@ -366,9 +366,10 @@ public final class GhostRenderer {
     }
 
     public static void beginFrame() {
+        frameNanos = System.nanoTime();
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
-        DrawnGround.frame();
+        DrawnGround.frame(frameNanos);
         EXTRACTED.clear();
         TRANSFORMS.clear();
         transforms = 0;
@@ -789,7 +790,7 @@ public final class GhostRenderer {
             if (occluded(mob.id(), puppet, config, mob.cull)) continue;
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
-            mob.drawn();
+            mob.drawn(frameNanos);
             // Held by easter egg 15, its head turned apart from its body: a model, which shows it.
             // A copy resting untouched has legs that were not caught up: shown at rest, which it is.
             if (!Herd.holds(puppet)) {
@@ -1139,13 +1140,18 @@ public final class GhostRenderer {
     private static final long LIGHT_KEPT_NANOS = 500_000_000L;
     private static @Nullable ClientLevel lightLevel;
     private static long lightSince;
+    /**
+     * The frame's clock, read once at its start ({@link #beginFrame}): System.nanoTime for each
+     * of a thousand copies, in a loop waiting on memory, cost about 100 ns a call.
+     */
+    private static long frameNanos;
 
     static {
         LIGHT.defaultReturnValue(-1);
     }
 
     private static int light(@Nullable ClientLevel level, double x, double y, double z) {
-        long now = System.nanoTime();
+        long now = frameNanos;
         if (level != lightLevel || now - lightSince > LIGHT_KEPT_NANOS) {
             LIGHT.clear();
             lightLevel = level;
