@@ -1040,9 +1040,8 @@ figure's middle. A frame is a whole 64-pixel tile, baked at the size a classic v
 tiles a row, the rows stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`,
 `frameY`): a sheet of grid 8 is eight rows of tiles tall, of grid 16 thirty-two. At 32 pixels, four
 frames to a tile, a face (a villager's eyes and nose, a pig's snout) was lost in a blur.
-`SheetAllocator` gives such a kind pages whose rows are that tall (`tall`), counted as many rows
-against the budget, never more than 256 tiles down a page (`MOST_TILES`, 16384 pixels: grid 16 gets
-pages of 8 rows), and the files on disk hold them as they are. The disk's fingerprint says how they
+Such a sheet takes a run of tile rows that tall (`tall`) on the pages every kind shares, counted
+as many rows against the budget, and the files on disk hold them as they are. The disk's fingerprint says how they
 were baked (the `octahedral` line, with the frame's side: sheets of an older layout are baked again).
 An octahedral sheet has a key of its own (`ImpostorKey.octahedral`: the classic key, the grid,
 for the shader or a pack, with normal maps or not), so classic and octahedral sheets live side by
@@ -1410,9 +1409,12 @@ video memory the walks take as well as which mobs walk.
 
 ### Video memory
 
-- **Layout.** Each kind of figure has pages of its own, one sheet per row (512 pixels wide):
-  4 rows, then 8, 16, then 32, every tile 64 pixels. A sheet takes 170 KB of video memory
-  (512 by 64 pixels and three smaller levels).
+- **Layout.** Every kind of figure shares the pages of its budget and of its layout (how its
+  texels are stored), a classic sheet one row of 8 tiles (512 pixels wide), an octahedral one a run
+  of rows (`tall`), every tile 64 pixels. A new sheet takes the first run free that is tall enough;
+  the pages grow two by two, 16 rows, 16, 32, 32, then 64 each, so that the last one opened is never
+  far from full. A row takes 170 KB of video memory (512 by 64 pixels and three smaller levels). A
+  page per kind, opened whole for several sheets, left three quarters of the memory unused.
 - **Large figures.** A figure larger than its box (a horse's muzzle) is drawn smaller in its
   tile rather than cut off: at a hundred blocks a figure is a dozen pixels tall. Its picture
   covers up to five times its box (an Ice and Fire dragon's tail needs nearly four); one still
@@ -1421,8 +1423,7 @@ video memory the walks take as well as which mobs walk.
   (`EntityNbt.load`): mods that size their mobs in the tick (Ice and Fire's dragons, by age)
   left a copy, which never ticks, with a newborn's box.
 - **Mobs** keep their sheets, up to `impostorMobMemory` (1 GB) in all, taken only as looks are
-  met (pages are taken 4 rows at a time and more: 50 looks of one kind take about 10 MB, 50
-  kinds of one look each about 35 MB). Past that, an unused sheet of the same kind gives
+  met (50 sheets take about 11 MB, of one kind or of fifty). Past that, an unused sheet of the same kind gives
   way, or the figure stays a model for 30 seconds.
 - **Players** (riders with what they ride included) have `impostorPlayerMemory` (512 MB) of
   their own, some three thousand sheets, thrown away after a minute unused. They never take

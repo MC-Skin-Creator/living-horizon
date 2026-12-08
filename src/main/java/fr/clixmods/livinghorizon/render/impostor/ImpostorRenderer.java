@@ -293,7 +293,9 @@ public final class ImpostorRenderer {
         ImpostorAtlas.Sheet sheet = board.sheet;
         float x = (float) board.x, y = (float) board.y, z = (float) board.z;
         int yaw = (int) Math.round(Math.floorMod(Math.round(board.yaw * 1000.0), 360_000L) / 360_000.0 * 65536.0) & 0xFFFF;
-        float code = sheet.row() + 64 * (sheet.rows() + 64 * sheet.tall());
+        // Where its rows are on the page: its first row, the page's rows less one, and its own rows,
+        // 8 bits, 8 bits, the rest (at most 2.2 million: whole in a float).
+        float code = sheet.row() + 256 * (sheet.tiles() - 1) + 65536 * sheet.tall();
         long[] bands = FarConfig.get().impostorOctaBands ? ImpostorAtlas.bands(sheet) : null;
         if (bands == null) {
             octahedralRect(at, out, board, x, y, z, yaw, code, 0, ImpostorPixels.BANDS, 0, ImpostorPixels.BAND_COLUMNS - 1);

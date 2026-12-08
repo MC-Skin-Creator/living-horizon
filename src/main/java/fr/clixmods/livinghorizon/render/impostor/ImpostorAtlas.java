@@ -71,9 +71,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * on the render thread. Resource reloads throw the sheets away; they are read back from disk
  * when the packs are the same, baked again from the figures at hand otherwise.
  *
- * <p>Each kind of figure has pages of its own, one sheet per row, sized to the looks it
- * has: a cow with two looks takes a small page, villagers a few larger ones
- * ({@link SheetAllocator}). The mobs keep their sheets, from one world to the next, and on disk
+ * <p>Every kind of figure shares the pages, a sheet a run of tile rows, the first run free
+ * that is tall enough ({@link SheetAllocator}). The mobs keep their sheets, from one world to the next, and on disk
  * from one game to the next ({@link ImpostorDisk}); the players' are thrown away once unused.
  *
  * <p>Besides entities, the mod's own figures are baked the same way ({@link ImpostorFigure}:
@@ -134,13 +133,13 @@ public final class ImpostorAtlas {
     /** Bytes of video memory a row takes: a strip of 512 by 64 pixels and its mip levels. */
     private static final long ROW_BYTES = rowBytes();
     /**
-     * Rows the pages of the mobs may hold, set by the game tests in place of what the settings
+     * Tile rows the pages of the mobs may hold, set by the game tests in place of what the settings
      * allow; 0 for the settings.
      */
     private static int mobRowsForTests;
 
     /**
-     * Rows the pages of the mobs, or of the players, may hold in all: the video memory the
+     * Bytes of video memory the pages of the mobs, or of the players, may take in all: what the
      * settings allow each
      * ({@link FarConfig#impostorMobMemory}, 1 GB, and {@link FarConfig#impostorPlayerMemory},
      * 512 MB), taken only as pages are needed. Each has its own: the players never take the mobs'
@@ -150,16 +149,21 @@ public final class ImpostorAtlas {
      * or when their pages are full. Every player has a look of its own, and a rider one more with
      * what it rides: a crowded server, or hundreds of players who logged off, need them all.
      */
-    private static int rows(boolean players) {
-        if (!players && mobRowsForTests > 0) return mobRowsForTests;
+    private static long budget(boolean players) {
+        if (!players && mobRowsForTests > 0) return mobRowsForTests * rowBytesNow();
         FarConfig config = FarConfig.get();
         long megabytes = players ? config.impostorPlayerMemory : config.impostorMobMemory;
-        return (int) Math.max(1, (megabytes << 20) / rowBytesNow());
+        return Math.max(1, megabytes << 20);
     }
 
     /** Bytes of video memory a row takes, with its normal map's while {@link #relief}. */
     private static long rowBytesNow() {
         return normalMaps() ? 2 * ROW_BYTES : ROW_BYTES;
+    }
+
+    /** Bytes of video memory a tile row of a page of {@code layout} takes. */
+    private static long tileBytes(int layout) {
+        return rowBytesNow();
     }
 
     /** Bytes of video memory one sheet takes now, its normal map's included. */
@@ -177,12 +181,12 @@ public final class ImpostorAtlas {
 
     /** Bytes of video memory the pages of the players, or of the mobs, take now. */
     public static long memory(boolean players) {
-        return (long) ALLOCATOR.taken(players) * rowBytesNow();
+        return ALLOCATOR.taken(players);
     }
 
     /** Bytes of video memory the pages of the players, or of the mobs, may take at most. */
     public static long memoryLimit(boolean players) {
-        return (long) rows(players) * rowBytesNow();
+        return budget(players);
     }
 
     /** Whether a sheet is filed with the players' (players, riders with what they ride), not the mobs'. */
@@ -221,14 +225,15 @@ public final class ImpostorAtlas {
     static final Vector3f EVEN_0 = new Vector3f(1000f, 1700f, 1300f), EVEN_1 = new Vector3f(EVEN_0).negate();
 
     /**
-     * Where a figure's pictures are: which page and row of it, how many rows the page has,
-     * how big a tile is in blocks, and how far down a tile the figure's origin is ({@link #FEET}
-     * for an entity's feet).
+     * Where a figure's pictures are: which page and first tile row of it ({@code index}, see
+     * {@link SheetAllocator}), how many tile rows the page has, how big a tile is in blocks, how
+     * far down a tile the figure's origin is ({@link #FEET} for an entity's feet), the grid of an
+     * octahedral sheet (0 for a classic one) and how many tile rows the sheet takes.
      */
-    public record Sheet(int index, int rows, double worldSize, float feet, int grid, int tall) {
+    public record Sheet(int index, int tiles, double worldSize, float feet, int grid, int tall) {
         /** A classic sheet: one row of {@link ImpostorViews#VIEWS} views. */
-        public Sheet(int index, int rows, double worldSize, float feet) {
-            this(index, rows, worldSize, feet, 0, 1);
+        public Sheet(int index, int tiles, double worldSize, float feet) {
+            this(index, tiles, worldSize, feet, 0, 1);
         }
 
         /** Whether it is octahedral: {@code grid * grid} frames over the half sphere above the figure. */
@@ -243,7 +248,7 @@ public final class ImpostorAtlas {
 
         /** The top edge of an octahedral frame, as a fraction of the page's height. */
         public float frameV(int frame) {
-            return v() + ImpostorViews.frameY(frame) / (float) (ImpostorViews.TILE * tall) * vSpan();
+            return v() + ImpostorViews.frameY(frame) / (float) pageHeight();
         }
 
         /** An octahedral frame's width, as a fraction of the page's. */
@@ -253,14 +258,17 @@ public final class ImpostorAtlas {
 
         /** An octahedral frame's height, as a fraction of the page's. */
         public float frameVSpan() {
-            return ImpostorViews.FRAME / (float) (ImpostorViews.TILE * tall) * vSpan();
-        }
-        public int page() {
-            return index / SheetAllocator.ROWS;
+            return ImpostorViews.FRAME / (float) pageHeight();
         }
 
+        /** The number of its page. */
+        public int page() {
+            return index / SheetAllocator.STRIDE;
+        }
+
+        /** Its first tile row on its page. */
         public int row() {
-            return index % SheetAllocator.ROWS;
+            return index % SheetAllocator.STRIDE;
         }
 
         /** Pixels along a side of one of its pictures: a classic view's or an octahedral frame's, a tile each. */
@@ -275,7 +283,7 @@ public final class ImpostorAtlas {
 
         /** The top edge of its tiles, as a fraction of the page's height. */
         public float v() {
-            return row() / (float) rows;
+            return row() / (float) tiles;
         }
 
         /** A tile's width, as a fraction of the page's. */
@@ -285,7 +293,7 @@ public final class ImpostorAtlas {
 
         /** A tile's height, as a fraction of the page's. */
         public float vSpan() {
-            return 1f / rows;
+            return 1f / tiles;
         }
 
         /** Pixels across its page. */
@@ -295,7 +303,7 @@ public final class ImpostorAtlas {
 
         /** Pixels down its page. */
         public int pageHeight() {
-            return rows * tall * ImpostorViews.TILE;
+            return tiles * ImpostorViews.TILE;
         }
     }
 
@@ -585,7 +593,7 @@ public final class ImpostorAtlas {
     public static @Nullable AbstractTexture normalsOf(Object page) {
         if (!relief) return null;
         for (Map.Entry<Integer, AbstractTexture> normals : NORMALS.entrySet()) {
-            AbstractTexture texture = ALLOCATOR.texture(normals.getKey() * SheetAllocator.ROWS);
+            AbstractTexture texture = ALLOCATOR.texture(normals.getKey() * SheetAllocator.STRIDE);
             if (texture == page) return BACKEND.borrowed(normals.getValue());
         }
         return null;
@@ -593,10 +601,10 @@ public final class ImpostorAtlas {
 
     /** The pages and their rows, each a texture of the game's, filed under {@link #id}. */
     private static final SheetAllocator<ImpostorKey, AbstractTexture> ALLOCATOR = new SheetAllocator<>(
-            System::currentTimeMillis, ImpostorKey::type, ImpostorAtlas::rows,
+            System::currentTimeMillis, ImpostorKey::type, ImpostorAtlas::budget,
             new SheetAllocator.Textures<>() {
                 @Override
-                public AbstractTexture open(int number, int width, int height) {
+                public AbstractTexture open(int number, int layout, int width, int height) {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
                     Minecraft.getInstance().getTextureManager().register(id(number), texture);
                     pageClass = texture.getClass();
@@ -613,7 +621,7 @@ public final class ImpostorAtlas {
                     if (normals != null) normals.close();
                 }
             },
-            ImpostorAtlas::forget, ImpostorAtlas::tall);
+            ImpostorAtlas::forget, ImpostorAtlas::tall, key -> 0, ImpostorAtlas::tileBytes);
 
     private static final Deque<Request> QUEUE = new ArrayDeque<>();
     /**
@@ -1310,7 +1318,7 @@ public final class ImpostorAtlas {
         if (now - refusedLogged < REFUSED_FOR) return;
         refusedLogged = now;
         LivingHorizonClient.LOGGER.info("Impostors: {} figures found no room in the pages ({} sheets, {} MB of pages);"
-                + " drawn as models for {} s", refusedSinceLog, sheets(), (ALLOCATOR.taken(false) * rowBytesNow()) >> 20,
+                + " drawn as models for {} s", refusedSinceLog, sheets(), ALLOCATOR.taken(false) >> 20,
                 REFUSED_FOR / 1000);
         refusedSinceLog = 0;
     }
@@ -1325,8 +1333,8 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * Rows the pages of the mobs may hold, in place of what the settings allow, 0 for that again:
-     * for the game tests, which fill them with a few hundred figures.
+     * Tile rows the pages of the mobs may hold, in place of what the settings allow, 0 for that
+     * again: for the game tests, which fill them with a few hundred figures.
      */
     public static void limitMobRows(int rows) {
         mobRowsForTests = Math.max(0, rows);
@@ -1869,18 +1877,18 @@ public final class ImpostorAtlas {
         ALIASES.remove(key);
         LOOKS.values().removeIf(key::equals);
         LOOKS.put(look, key);
-        int row = index % SheetAllocator.ROWS;
+        int row = index % SheetAllocator.STRIDE;
         // Tiles down its row: several for an octahedral sheet.
         int tall = Math.max(1, levels[0].length / (ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE));
         for (int level = 0; level < MIPS; level++) {
             int tile = ImpostorViews.TILE >> level;
-            BACKEND.write(page, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
+            BACKEND.write(page, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
         }
-        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(index / SheetAllocator.ROWS, page) : null;
+        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(index / SheetAllocator.STRIDE, page) : null;
         if (normals != null) {
             for (int level = 0; level < MIPS; level++) {
                 int tile = ImpostorViews.TILE >> level;
-                BACKEND.write(normals, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
+                BACKEND.write(normals, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
             }
         }
         AWAITED.remove(key);

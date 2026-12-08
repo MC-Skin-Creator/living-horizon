@@ -18,7 +18,7 @@ uniform int Variant;
 in vec3 Position;
 // Red and green: the figure's yaw, 16 bits, in the game's degrees (0 south, 90 west); blue: frames along a side.
 in vec4 Color;
-// x: blocks along a side of a frame; y: the sheet's row + 64 * (rows of the page + 64 * tiles down a row).
+// x: blocks along a side of a frame; y: the sheet's first tile row + 256 * (tile rows of the page - 1) + 65536 * its own.
 in vec2 UV0;
 // x: the corner (0 to 3) + 4 * the band's first strip; y: its left column, its right one * 16, its strips * 256.
 in ivec2 UV1;
@@ -57,8 +57,8 @@ void main() {
 #endif
     float size = UV0.x;
     int code = int(UV0.y + 0.5);
-    int rows = code / 64 % 64, tall = code / 4096;
-    sheetV = vec2(float(code % 64) / float(rows), 1.0 / float(rows));
+    int tiles = code / 256 % 256 + 1, tall = code / 65536;
+    sheetV = vec2(float(code % 256) / float(tiles), float(tall) / float(tiles));
     int grid = int(Color.b * 255.0 + 0.5);
     gridTall = ivec2(grid, tall);
     yaw = radians((floor(Color.r * 255.0 + 0.5) * 256.0 + floor(Color.g * 255.0 + 0.5)) / 65536.0 * 360.0);
