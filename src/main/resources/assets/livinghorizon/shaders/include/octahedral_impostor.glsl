@@ -131,3 +131,29 @@ ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
     ivec2 levelSize = max(size / (1 << level), ivec2(1));
     return ivec3(clamp(ivec2(at * vec2(levelSize)), ivec2(0), levelSize - 1), level);
 }
+
+// A packed texel (ImpostorAtlas.PACKED; mirrored in Java by PackedTexels: a change here goes there
+// too), its four bytes as read: red the colour's place in the sheet's palette, green and blue the
+// normal's five bits across and down with three of the alpha's six bits above each, alpha the depth.
+ivec4 octaBytes(vec4 texel) {
+    return ivec4(texel * 255.0 + 0.5);
+}
+
+// The packed alpha, 0 to 1: the code'th value the ramp stores (OCTA_CUTOUT exact), 63 whole.
+float octaPackedAlpha(ivec4 bytes) {
+    int code = (bytes.g >> 5) | ((bytes.b >> 5) << 3);
+    return code == 0 ? 0.0 : code == 63 ? 1.0 : float(4 * code - 2) / 255.0;
+}
+
+// The packed normal, as the frame's camera saw it: its hemi-octahedral place, 31 steps each way.
+vec3 octaPackedNormal(ivec4 bytes) {
+    vec2 ab = vec2(float(min(bytes.g & 31, 30)), float(min(bytes.b & 31, 30))) / 30.0 * 2.0 - 1.0;
+    vec2 uv = vec2(ab.x + ab.y, ab.x - ab.y) * 0.5;
+    return normalize(vec3(uv, 1.0 - abs(uv.x) - abs(uv.y)));
+}
+
+// The row of the palettes beside a sheet's first tile row: sheetV is that row's top and the sheet's
+// height, as fractions of the page's, and tall its tile rows.
+int octaPaletteRow(vec2 sheetV, int tall) {
+    return int(sheetV.x / sheetV.y * float(tall) + 0.5);
+}

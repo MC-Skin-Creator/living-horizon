@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "Paralaxe",
   "livinghorizon.options.impostorOctaParallax.tooltip": "Cada imagem é lida onde sua superfície realmente está, para que as imagens misturadas fiquem nítidas: patas e cabeças não se duplicam mais. Requer Mapa de normais.",
   "livinghorizon.options.impostorOctaNormals": "Mapa de normais",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "As imagens simplificadas mantêm a forma do modelo e são iluminadas pelo sol e pelo céu como ele. NÃO: as imagens levam o próprio sombreamento, metade da memória de vídeo, sem Paralaxe.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "As imagens simplificadas mantêm a forma do modelo e são iluminadas pelo sol e pelo céu como ele. NÃO: as imagens levam o próprio sombreamento, sem Paralaxe.",
   "livinghorizon.options.impostorOctaBands": "Faixas de contorno",
   "livinghorizon.options.impostorOctaBands.tooltip": "Cada imagem simplificada é desenhada como oito faixas ajustadas ao contorno em vez de um quadrado, para que a placa de vídeo pule os pixels vazios ao redor. Dá mais trabalho ao processador: só vale para figuras grandes na tela.",
   "livinghorizon.options.impostorMobMemory": "Memória de imagens de criaturas",

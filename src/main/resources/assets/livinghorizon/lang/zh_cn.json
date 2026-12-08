@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "视差",
   "livinghorizon.options.impostorOctaParallax.tooltip": "按表面的真实位置读取每张图像，混合后的图像保持清晰：腿和头不再出现重影。需要开启法线贴图。",
   "livinghorizon.options.impostorOctaNormals": "法线贴图",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "简化图像保留模型的形状，并像模型一样受阳光和天空照亮。关：图像自带阴影，显存减半，没有视差。",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "简化图像保留模型的形状，并像模型一样受阳光和天空照亮。关：图像自带阴影，没有视差。",
   "livinghorizon.options.impostorOctaBands": "轮廓条带",
   "livinghorizon.options.impostorOctaBands.tooltip": "每个简化图像用贴合轮廓的八个条带代替一个方块绘制，显卡可跳过周围的空白像素。处理器负担更重：只适合屏幕上较大的形体。",
   "livinghorizon.options.impostorMobMemory": "生物图片显存",

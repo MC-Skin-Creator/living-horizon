@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "Parallax",
   "livinghorizon.options.impostorOctaParallax.tooltip": "Each picture is read where its surface really is, so blended images stay sharp: legs and heads no longer double. Needs Normal Map.",
   "livinghorizon.options.impostorOctaNormals": "Normal Map",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "Simplified images keep the shape of their model and are lit by the sun and the sky like it. OFF: pictures carry their own shading, half the video memory, no Parallax.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "Simplified images keep the shape of their model and are lit by the sun and the sky like it. OFF: pictures carry their own shading, no Parallax.",
   "livinghorizon.options.impostorOctaBands": "Outline Strips",
   "livinghorizon.options.impostorOctaBands.tooltip": "Each simplified image is drawn as eight strips fitted to its outline instead of one square, so the graphics card skips the empty pixels around it. Costs more work for the processor: worth it only for large figures on screen.",
   "livinghorizon.options.impostorMobMemory": "Mob Picture Memory",

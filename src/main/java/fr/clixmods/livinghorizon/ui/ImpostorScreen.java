@@ -548,7 +548,9 @@ public final class ImpostorScreen extends Screen {
     /** Part of a sheet's page, from ({@code u}, {@code v}) as fractions of the page, drawn {@code w} by {@code h}. */
     private static void blitRegion(GuiGraphics graphics, ImpostorAtlas.Sheet sheet, float u, float v, float uSpan, float vSpan,
                                    int x, int y, int w, int h) {
-        Identifier page = ImpostorAtlas.id(sheet.page());
+        // A packed page is shown as its colours, once read back: nothing for the first frames.
+        Identifier page = ImpostorAtlas.shownId(sheet.page());
+        if (page == null) return;
         //? if >=1.21.6 {
         graphics.blit(page, x, y, x + w, y + h, u, u + uSpan, v, v + vSpan);
         //?} else {

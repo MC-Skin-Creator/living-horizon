@@ -1060,8 +1060,9 @@ camera, folds the way to the camera onto the grid and picks the frames:
   their weights; off, the nearest of the cell's four corners by angle.
 - The fragment shader reads each frame where the line of sight meets its plane. *Parallax*
   (`impostorOctaParallax`, `PARALLAX`) moves that point, in one step, to where the frame's depth
-  puts the surface. The depth is the blue of the normal map: 0 at the front of the frame's sphere,
-  1 at its back. The normal's part towards the camera is worked out from red and green.
+  puts the surface. The depth is the blue of the normal map, or the alpha of a packed page (below):
+  0 at the front of the frame's sphere, 1 at its back, read filtered as the page's sampler filters it.
+  The normal's part towards the camera is worked out from red and green.
 - The frames' coverages are blended, each read back from the alpha the page stores (a steep ramp
   through `ImpostorPixels.CUT`, 0.1, at half coverage: none at 0, all at 1), and the figure is kept
   where they cover half: one frame alone is cut where the game cuts a classic picture, and a frame
@@ -1074,7 +1075,22 @@ camera, folds the way to the camera onto the grid and picks the frames:
   as sharp as its model far away, a villager's eyes and a pig's snout a blur.
 - *Normal Map* (`impostorOctaNormals`, `NORMALS`): frames baked lit evenly, their normals turned
   into the world's and lit with the game's two lights; off, baked with the game's shading and no
-  normal map (half the memory, and no parallax, whose depth it holds).
+  normal map (no parallax, whose depth it holds).
+- **Packed** (`ImpostorAtlas.PACKED`, `PACKED`): with normal maps, a sheet's colours, normals, alpha
+  and depth share one texel (`PackedTexels`): red the colour's place in the sheet's palette, green
+  and blue the normal's six bits across and down (hemi-octahedral, 63 steps, a face seen straight
+  on exact) with two of the alpha's four bits over each, alpha the depth. The palette, 256 colours,
+  is a row beside each of the sheet's tile rows in a texture of the page's own (`PALETTES`), which
+  the shader reads by the normal map's name. Half the memory of the colours and a normal map. A
+  frame's colours are those of the figure's textures (crisp levels), 3 to 116 for the game's mobs;
+  a look of more (see-through layers blended over others, a skin of many shades) is not packed
+  (`MANY_COLOURS`): its row is given back once its pixels are worked out and it is placed on a page
+  with normal maps. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages of its own, and the
+  variant of the shader follows the page, never the options alone. Sheets saved before are packed as
+  they are read (`ImpostorDisk.packed`). The screens cannot show a packed page as it is:
+  `ImpostorPreview` reads it back with its palettes when one asks, and shows its colours.
+  Measured with the `octafront` and `octahard` scenarios: the normal in twelve bits and the alpha in
+  four change no pixel by more than a few levels.
 - *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
   kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
   CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes
@@ -1413,8 +1429,9 @@ video memory the walks take as well as which mobs walk.
   texels are stored), a classic sheet one row of 8 tiles (512 pixels wide), an octahedral one a run
   of rows (`tall`), every tile 64 pixels. A new sheet takes the first run free that is tall enough;
   the pages grow two by two, 16 rows, 16, 32, 32, then 64 each, so that the last one opened is never
-  far from full. A row takes 170 KB of video memory (512 by 64 pixels and three smaller levels). A
-  page per kind, opened whole for several sheets, left three quarters of the memory unused.
+  far from full. A row takes 170 KB of video memory (512 by 64 pixels and three smaller levels),
+  twice that with a normal map beside it, and 171 KB packed, its palette included. A page per kind,
+  opened whole for several sheets, left three quarters of the memory unused.
 - **Large figures.** A figure larger than its box (a horse's muzzle) is drawn smaller in its
   tile rather than cut off: at a hundred blocks a figure is a dozen pixels tall. Its picture
   covers up to five times its box (an Ice and Fire dragon's tail needs nearly four); one still

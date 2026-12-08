@@ -28,7 +28,7 @@ public final class ImpostorPixels {
     /** The alpha below which the game's cut-out shader drops a pixel, out of 255. */
     static final int CUT = 26;
     /** How steep the stored alpha ramp is round half coverage. */
-    private static final int STEEP = 4;
+    static final int STEEP = 4;
 
     /** Passes of {@link #bleed} on each level: enough for the filter's reach at the next one. */
     private static final int BLEED_PASSES = 3;
@@ -125,6 +125,16 @@ public final class ImpostorPixels {
             if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
         }
         return true;
+    }
+
+    /**
+     * The same for a packed sheet ({@link PackedTexels}): {@link ImpostorAtlas#MIPS} levels as a
+     * sheet's colours, then its palette, {@code palette} texels.
+     */
+    public static boolean fitsPacked(int[][] levels, int tall, int palette) {
+        int mips = ImpostorAtlas.MIPS;
+        return levels.length == mips + 1 && levels[mips] != null && levels[mips].length == palette
+                && fits(java.util.Arrays.copyOf(levels, mips), mips, tall);
     }
 
     /** A hash of a picture's pixels: two looks drawn the same have the same. */
@@ -328,6 +338,11 @@ public final class ImpostorPixels {
      * filter and rounded outwards. An empty strip has its left past its right.
      */
     public static long[] bands(int[] level0, int grid) {
+        return bands(level0, grid, false);
+    }
+
+    /** The same, from a level of packed texels ({@link PackedTexels}) when {@code fromPacked}. */
+    public static long[] bands(int[] level0, int grid, boolean fromPacked) {
         int frames = ImpostorViews.frames(grid), wide = ImpostorViews.TILE * ImpostorViews.VIEWS, side = ImpostorViews.FRAME;
         int rows = side / BANDS, columns = side / BAND_COLUMNS;
         long[] out = new long[frames];
@@ -340,7 +355,7 @@ public final class ImpostorPixels {
                     int at = (y0 + y) * wide + x0;
                     if (at + side > level0.length) continue;
                     for (int x = 0; x < side; x++) {
-                        if (level0[at + x] >>> 24 == 0) continue;
+                        if ((fromPacked ? PackedTexels.alphaOfTexel(level0[at + x]) : level0[at + x] >>> 24) == 0) continue;
                         left = Math.min(left, x);
                         right = Math.max(right, x);
                     }

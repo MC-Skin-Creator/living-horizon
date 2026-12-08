@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "Параллакс",
   "livinghorizon.options.impostorOctaParallax.tooltip": "Каждый снимок читается там, где на самом деле его поверхность, и смешанные изображения остаются чёткими: лапы и головы больше не двоятся. Нужна Карта нормалей.",
   "livinghorizon.options.impostorOctaNormals": "Карта нормалей",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "Упрощённые изображения сохраняют форму модели и освещаются солнцем и небом, как она. ВЫКЛ: снимки несут своё затенение, вдвое меньше видеопамяти, без Параллакса.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "Упрощённые изображения сохраняют форму модели и освещаются солнцем и небом, как она. ВЫКЛ: снимки несут своё затенение, без Параллакса.",
   "livinghorizon.options.impostorOctaBands": "Полосы контура",
   "livinghorizon.options.impostorOctaBands.tooltip": "Каждое упрощённое изображение рисуется восемью полосами по контуру вместо квадрата, и видеокарта пропускает пустые пиксели вокруг. Больше работы для процессора: имеет смысл только для крупных фигур на экране.",
   "livinghorizon.options.impostorMobMemory": "Память картинок мобов",

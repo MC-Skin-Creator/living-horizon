@@ -36,15 +36,15 @@ final class DeviceBake implements BakeBackend {
     private static final TextureFormat COLOR = TextureFormat.RGBA8;
 
     private static final class PageTexture extends AbstractTexture {
-        PageTexture(String label, int width, int height) {
+        PageTexture(String label, int width, int height, int mips) {
             GpuDevice device = RenderSystem.getDevice();
-            texture = device.createTexture(label, COLOR, width, height, ImpostorAtlas.MIPS);
+            texture = device.createTexture(label, COLOR, width, height, mips);
             // Smooth from far, but the pixels of the model when a figure is larger than its tile.
             texture.setAddressMode(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE);
             texture.setTextureFilter(FilterMode.LINEAR, FilterMode.NEAREST, true);
             CommandEncoder encoder = device.createCommandEncoder();
             // Nothing in it yet, at every level: the filter reads a little past each tile.
-            for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
+            for (int level = 0; level < mips; level++) {
                 int wide = width >> level, tall = height >> level;
                 try (NativeImage empty = new NativeImage(wide, tall, true)) {
                     encoder.writeToTexture(texture, empty, level, 0, 0, wide, tall, 0, 0);
@@ -57,8 +57,26 @@ final class DeviceBake implements BakeBackend {
     private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
-    public AbstractTexture create(String label, int width, int height) {
-        return new PageTexture(label, width, height);
+    public AbstractTexture create(String label, int width, int height, int mips) {
+        return new PageTexture(label, width, height, mips);
+    }
+
+    @Override
+    public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
+        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
+                BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, width * height * ImpostorAtlas.PIXEL_BYTES);
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, () -> {
+            int[] pixels = null;
+            try (GpuBuffer.ReadView mapped = RenderSystem.getDevice().createCommandEncoder().readBuffer(buffer)) {
+                pixels = new int[width * height];
+                mapped.data().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(pixels);
+            } catch (RuntimeException error) {
+                pixels = null;
+            } finally {
+                buffer.close();
+            }
+            done.accept(pixels);
+        }, level);
     }
 
     /^* The depth of each view is read back with it, for the octahedral sheets' normal maps. ^/

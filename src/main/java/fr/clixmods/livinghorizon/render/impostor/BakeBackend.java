@@ -64,7 +64,22 @@ interface BakeBackend {
     }
 
     /** A new page texture with {@link ImpostorAtlas#MIPS} levels, empty at each. */
-    AbstractTexture create(String label, int width, int height);
+    default AbstractTexture create(String label, int width, int height) {
+        return create(label, width, height, ImpostorAtlas.MIPS);
+    }
+
+    /**
+     * A new texture laid out as a page, with {@code mips} levels, empty at each: a packed page's
+     * palettes and the impostor screen's pictures have one.
+     */
+    AbstractTexture create(String label, int width, int height, int mips);
+
+    /**
+     * What a texture made by {@link #create} holds at {@code level}, {@code width} by
+     * {@code height} texels, rows as {@link #write} writes them, handed to {@code done} on the render
+     * thread, now or frames later; null when it could not be read. For the impostor screen.
+     */
+    void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done);
 
     /**
      * Draws a figure's {@link ImpostorViews#VIEWS} views, each {@code request.render()} pixels

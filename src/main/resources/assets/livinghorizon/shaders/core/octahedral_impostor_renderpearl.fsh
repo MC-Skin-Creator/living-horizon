@@ -11,7 +11,8 @@
 #include <minecraft:dynamictransforms.glsl>
 #include <livinghorizon:octahedral_impostor.glsl>
 
-// The page's colours, and its normal map with the depth in blue: the same layout.
+// The page's colours, and its normal map with the depth in blue: the same layout. Packed (PACKED), the
+// page holds a colour's place, the normal, the alpha and the depth, and Sampler1 the palettes.
 uniform sampler2D Sampler0;
 #ifdef NORMALS
 uniform sampler2D Sampler1;
@@ -41,8 +42,13 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     vec2 plane = octaAtlas(frame, uv, sheetV, gridTall.y);
     vec2 dx = dFdx(plane), dy = dFdy(plane);
 #if defined(NORMALS) && defined(PARALLAX)
-    // Read where the surface is, not where the frame's plane is: one step, from the depth there.
+    // Read where the surface is, not where the frame's plane is: one step, from the depth there,
+    // filtered as the page's sampler filters it.
+#ifdef PACKED
+    float depth = texture(Sampler0, octaAtlas(frame, uv, sheetV, gridTall.y)).a;
+#else
     float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
+#endif
     float out_ = (1.0 - 2.0 * depth) * size * 0.5;
     vec3 v = normalize(worldPos);
     float along = dot(v, basis[2]);
@@ -50,13 +56,22 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 #endif
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return;
     ivec3 texel = octaTexel(octaAtlas(frame, uv, sheetV, gridTall.y), textureSize(Sampler0, 0), dx, dy);
+#ifdef PACKED
+    ivec4 bytes = octaBytes(texelFetch(Sampler0, texel.xy, texel.z));
+    vec4 c = vec4(texelFetch(Sampler1, ivec2(bytes.r, octaPaletteRow(sheetV, gridTall.y)), 0).rgb, octaPackedAlpha(bytes));
+#else
     vec4 c = texelFetch(Sampler0, texel.xy, texel.z);
+#endif
     float share = weight * c.a;
     covered += weight * octaCoverage(c.a);
     colour += vec4(c.rgb * share, share);
 #ifdef NORMALS
+#ifdef PACKED
+    vec3 n = octaPackedNormal(bytes);
+#else
     vec2 xy = texelFetch(Sampler1, texel.xy, texel.z).rg * 2.0 - 1.0;
     vec3 n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+#endif
     normal += vec4(basis * n * share, share);
 #endif
 }

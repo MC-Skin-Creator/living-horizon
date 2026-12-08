@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "시차",
   "livinghorizon.options.impostorOctaParallax.tooltip": "각 이미지를 표면이 실제로 있는 곳에서 읽어, 섞인 이미지도 선명합니다: 다리와 머리가 더 이상 겹쳐 보이지 않습니다. 노멀 맵이 필요합니다.",
   "livinghorizon.options.impostorOctaNormals": "노멀 맵",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "간소화된 이미지가 모델의 형태를 유지하고 모델처럼 해와 하늘의 빛을 받습니다. 끔: 이미지에 그림자가 담기고, 비디오 메모리는 절반, 시차 없음.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "간소화된 이미지가 모델의 형태를 유지하고 모델처럼 해와 하늘의 빛을 받습니다. 끔: 이미지에 그림자가 담기고, 시차 없음.",
   "livinghorizon.options.impostorOctaBands": "윤곽 띠",
   "livinghorizon.options.impostorOctaBands.tooltip": "각 간소화된 이미지를 정사각형 하나 대신 윤곽에 맞춘 띠 여덟 개로 그려, 그래픽 카드가 주변의 빈 픽셀을 건너뜁니다. 프로세서 부담이 커서, 화면에 큰 형체에만 쓸모가 있습니다.",
   "livinghorizon.options.impostorMobMemory": "몹 그림 메모리",

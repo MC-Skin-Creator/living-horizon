@@ -60,18 +60,26 @@ import net.minecraft.client.renderer.rendertype.RenderType;
  * the nearest ({@link ImpostorAtlas#octahedralShader()}).
  */
 public final class OctahedralImpostors {
-    /** The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax}, the normal maps. */
-    static final int BLEND = 1, PARALLAX = 2, NORMALS = 4;
+    /**
+     * The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax},
+     * the normal maps, and whether they are packed with the colours ({@link ImpostorAtlas#PACKED}).
+     */
+    static final int BLEND = 1, PARALLAX = 2, NORMALS = 4, PACKED = 8;
+
+    /** Variants in all. */
+    private static final int VARIANTS = 16;
 
     /**
-     * The variant for the options set now. The parallax reads the depth from the normal maps, so
-     * it needs them; the normal maps are there only if the sheets were baked with them.
+     * The variant for the options set now and the layout of the page drawn: the normal maps are
+     * there only if its sheets were baked with them, and the parallax reads the depth beside them.
+     * Taken from the page, never from the options alone: a packed page read as plain colours showed
+     * its palette places as red squares.
      */
-    static int variant() {
+    static int variant(int layout) {
         FarConfig config = FarConfig.get();
-        boolean normals = ImpostorAtlas.octahedralNormals();
+        boolean normals = layout != ImpostorAtlas.PLAIN;
         return (config.impostorOctaBlend ? BLEND : 0) | (normals && config.impostorOctaParallax ? PARALLAX : 0)
-                | (normals ? NORMALS : 0);
+                | (normals ? NORMALS : 0) | (layout == ImpostorAtlas.PACKED ? PACKED : 0);
     }
 
     //? if >=26.3 {
@@ -88,7 +96,7 @@ public final class OctahedralImpostors {
     }
 
     /^* The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. ^/
-    private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
+    private static final RenderPipeline[] PIPELINES = new RenderPipeline[VARIANTS];
 
     private static RenderPipeline pipeline(int variant) {
         RenderPipeline made = PIPELINES[variant];
@@ -102,14 +110,15 @@ public final class OctahedralImpostors {
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
         if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS").withBindGroupLayout(BindGroupLayouts.SAMPLER1);
+        if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
         return PIPELINES[variant] = builder.build();
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -134,7 +143,7 @@ public final class OctahedralImpostors {
     }
 
     /** The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. */
-    private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
+    private static final RenderPipeline[] PIPELINES = new RenderPipeline[VARIANTS];
 
     private static RenderPipeline pipeline(int variant) {
         RenderPipeline made = PIPELINES[variant];
@@ -147,6 +156,7 @@ public final class OctahedralImpostors {
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"));
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
+        if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
         if ((variant & NORMALS) != 0) {
             builder.withShaderDefine("NORMALS");
             //? if >=26.2 {
@@ -165,11 +175,11 @@ public final class OctahedralImpostors {
         return PIPELINES[variant] = builder.build();
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /** The render type of a page's octahedral sheets, for the options set now: one per page and variant. */
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -203,7 +213,7 @@ public final class OctahedralImpostors {
     }
 
     /^* The shader program of each variant, by {@link #variant}: the game makes it the first time it is drawn. ^/
-    private static final ShaderProgram[] PROGRAMS = new ShaderProgram[8];
+    private static final ShaderProgram[] PROGRAMS = new ShaderProgram[VARIANTS];
 
     private static RenderStateShard.ShaderStateShard shader(int variant) {
         ShaderProgram program = PROGRAMS[variant];
@@ -217,11 +227,11 @@ public final class OctahedralImpostors {
         return new RenderStateShard.ShaderStateShard(program);
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -252,11 +262,11 @@ public final class OctahedralImpostors {
         return shader != null;
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];

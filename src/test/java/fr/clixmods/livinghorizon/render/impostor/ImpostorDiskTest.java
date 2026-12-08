@@ -110,6 +110,24 @@ class ImpostorDiskTest {
     }
 
     @Test
+    void aPackedSheetRoundTripsWithItsPalette() throws IOException {
+        int[][] levels = Arrays.copyOf(sheet(), ImpostorAtlas.MIPS + 1);
+        levels[ImpostorAtlas.MIPS] = new int[PackedTexels.COLOURS];
+        Arrays.setAll(levels[ImpostorAtlas.MIPS], i -> 0xFF000000 | i * 0x10203);
+        ImpostorDisk.Stored stored = decoded(encoded(2.5, ImpostorDisk.SCALE, levels));
+        assertNotNull(stored);
+        assertEquals(levels.length, stored.levels().length);
+        for (int level = 0; level < levels.length; level++) assertArrayEquals(levels[level], stored.levels()[level]);
+    }
+
+    @Test
+    void refusesAPaletteOfAnotherWidth() {
+        int[][] levels = Arrays.copyOf(sheet(), ImpostorAtlas.MIPS + 1);
+        levels[ImpostorAtlas.MIPS] = new int[PackedTexels.COLOURS - 1];
+        assertThrows(IOException.class, () -> decoded(encoded(2.5, ImpostorDisk.SCALE, levels)));
+    }
+
+    @Test
     void readsTheFormatBeforeWithItsOriginWhereItsKindPutsIt() throws IOException {
         int[][] levels = sheet();
         ImpostorDisk.Stored stored = decoded(encodedThree(2.5, 1, levels));

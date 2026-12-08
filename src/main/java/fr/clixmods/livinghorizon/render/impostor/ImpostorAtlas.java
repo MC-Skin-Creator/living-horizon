@@ -161,9 +161,44 @@ public final class ImpostorAtlas {
         return normalMaps() ? 2 * ROW_BYTES : ROW_BYTES;
     }
 
-    /** Bytes of video memory a tile row of a page of {@code layout} takes. */
+    /** Bytes of video memory a tile row of a page of {@code layout} takes, its normal map's or palette's included. */
     private static long tileBytes(int layout) {
-        return rowBytesNow();
+        return switch (layout) {
+            case NORMAL_MAPPED -> 2 * ROW_BYTES;
+            case PACKED -> ROW_BYTES + PALETTE_ROW_BYTES;
+            default -> ROW_BYTES;
+        };
+    }
+
+    /**
+     * How a page stores its texels: the colours alone; the colours and a normal map beside them, as
+     * large ({@link #normalsPage}); or one texel holding a colour's place in a palette, a normal, an
+     * alpha and a depth ({@link PackedTexels}), the palette beside each of the sheet's tile rows
+     * ({@link #PALETTES}): half the memory of the colours and a normal map. Each layout has pages of
+     * its own ({@link SheetAllocator}).
+     */
+    public static final int PLAIN = 0, NORMAL_MAPPED = 1, PACKED = 2;
+
+    /** Bytes of video memory a palette row takes, one beside each tile row of a packed page. */
+    private static final long PALETTE_ROW_BYTES = (long) PackedTexels.COLOURS * PIXEL_BYTES;
+
+    /**
+     * Octahedral looks for the mod's shader whose colours do not fit a palette ({@link PackedTexels#palette}:
+     * a see-through layer blended over others, a skin of many shades): their colours and normal map
+     * are kept apart, exact.
+     */
+    private static final Set<ImpostorKey> MANY_COLOURS = new HashSet<>();
+
+    /** How the sheet of {@code key} stores its texels. */
+    static int layout(ImpostorKey key) {
+        if (!normalMaps(key)) return PLAIN;
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        return octa != null && octa.shader() && !MANY_COLOURS.contains(key) ? PACKED : NORMAL_MAPPED;
+    }
+
+    /** How levels worked out or read from disk are laid out, by how many there are. */
+    static int layout(int[][] levels) {
+        return levels.length == MIPS + 1 ? PACKED : levels.length == 2 * MIPS ? NORMAL_MAPPED : PLAIN;
     }
 
     /** Bytes of video memory one sheet takes now, its normal map's included. */
@@ -228,12 +263,21 @@ public final class ImpostorAtlas {
      * Where a figure's pictures are: which page and first tile row of it ({@code index}, see
      * {@link SheetAllocator}), how many tile rows the page has, how big a tile is in blocks, how
      * far down a tile the figure's origin is ({@link #FEET} for an entity's feet), the grid of an
-     * octahedral sheet (0 for a classic one) and how many tile rows the sheet takes.
+     * octahedral sheet (0 for a classic one), how many tile rows the sheet takes and how its page
+     * stores its texels ({@link #PLAIN}, {@link #NORMAL_MAPPED}, {@link #PACKED}).
      */
-    public record Sheet(int index, int tiles, double worldSize, float feet, int grid, int tall) {
+    public record Sheet(int index, int tiles, double worldSize, float feet, int grid, int tall, int layout) {
         /** A classic sheet: one row of {@link ImpostorViews#VIEWS} views. */
         public Sheet(int index, int tiles, double worldSize, float feet) {
-            this(index, tiles, worldSize, feet, 0, 1);
+            this(index, tiles, worldSize, feet, 0, 1, PLAIN);
+        }
+
+        /**
+         * Whether its texels are packed ({@link PackedTexels}): only the octahedral shader with normal
+         * maps reads them, never a classic picture's render type, whatever the options say this frame.
+         */
+        public boolean packed() {
+            return layout == PACKED;
         }
 
         /** Whether it is octahedral: {@code grid * grid} frames over the half sphere above the figure. */
@@ -579,14 +623,18 @@ public final class ImpostorAtlas {
     private static boolean octahedralMobsWanted, octahedralEntitiesWanted, octahedralPlayersWanted;
     private static int gridWanted = 8;
 
-    /** How many levels a sheet has: its colours, then its normal map's while {@link #normalMaps}. */
-    static int levels() {
-        return normalMaps() ? 2 * MIPS : MIPS;
-    }
-
-    /** How many levels the sheet of {@code key} has. */
-    static int levels(ImpostorKey key) {
-        return normalMaps(key) ? 2 * MIPS : MIPS;
+    /**
+     * Whether levels read from disk can stand for the sheet of {@code key}: laid out as its layout
+     * says, or, for a look of many colours, with its normal map apart rather than packed.
+     */
+    private static boolean fits(ImpostorKey key, int[][] levels) {
+        int layout = layout(key), tall = tall(key);
+        if (layout == PACKED && layout(levels) == NORMAL_MAPPED) layout = NORMAL_MAPPED;
+        return switch (layout) {
+            case PACKED -> ImpostorPixels.fitsPacked(levels, tall, PackedTexels.COLOURS);
+            case NORMAL_MAPPED -> ImpostorPixels.fits(levels, 2 * MIPS, tall);
+            default -> ImpostorPixels.fits(levels, MIPS, tall);
+        };
     }
 
     /** The texture Iris is handed as the normal map of {@code page}, or null for none. */
@@ -609,19 +657,38 @@ public final class ImpostorAtlas {
                     Minecraft.getInstance().getTextureManager().register(id(number), texture);
                     pageClass = texture.getClass();
                     if (relief) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
-                    // The normal map comes with the first sheet that has one (place).
+                    // A packed page's palettes come with it, under the name its shader reads a normal map by;
+                    // a normal map comes with the first sheet that has one (place).
+                    if (layout == PACKED) {
+                        AbstractTexture palettes = BACKEND.create("living horizon impostor palettes " + number,
+                                PackedTexels.COLOURS, height / ImpostorViews.TILE, 1);
+                        PALETTES.put(number, palettes);
+                        Minecraft.getInstance().getTextureManager().register(normalsId(number), palettes);
+                    }
                     return texture;
                 }
 
                 @Override
                 public void release(int number, AbstractTexture texture) {
                     Minecraft.getInstance().getTextureManager().release(id(number));
-                    if (NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
+                    if (NORMALS.containsKey(number) || PALETTES.containsKey(number)) {
+                        Minecraft.getInstance().getTextureManager().release(normalsId(number));
+                    }
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
+                    // Closed by the texture manager with its name, as the page is.
+                    PALETTES.remove(number);
+                    ImpostorPreview.drop(number);
                 }
             },
-            ImpostorAtlas::forget, ImpostorAtlas::tall, key -> 0, ImpostorAtlas::tileBytes);
+            ImpostorAtlas::forget, ImpostorAtlas::tall, ImpostorAtlas::layout, ImpostorAtlas::tileBytes);
+
+    /**
+     * The palettes of each packed page, by its number: a row of {@link PackedTexels#COLOURS} beside each
+     * tile row, the sheet's palette in each of its rows. Kept out of {@link #NORMALS}: Iris is never
+     * handed one, and the octahedral shader is never on with a shader pack.
+     */
+    private static final Map<Integer, AbstractTexture> PALETTES = new HashMap<>();
 
     private static final Deque<Request> QUEUE = new ArrayDeque<>();
     /**
@@ -1090,6 +1157,24 @@ public final class ImpostorAtlas {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page);
     }
 
+    /** The texture a screen shows for page {@code number}: itself, or what a packed one holds; null while it is read. */
+    public static @Nullable Identifier shownId(int number) {
+        return ALLOCATOR.layout(number) == PACKED ? ImpostorPreview.shown(number) : id(number);
+    }
+
+    /** A page's texture, its palettes (a packed page's, null otherwise) and the backend, for {@link ImpostorPreview}. */
+    static @Nullable AbstractTexture page(int number) {
+        return ALLOCATOR.pageWidth(number) == 0 ? null : ALLOCATOR.texture(number * SheetAllocator.STRIDE);
+    }
+
+    static @Nullable AbstractTexture palettes(int number) {
+        return PALETTES.get(number);
+    }
+
+    static BakeBackend backend() {
+        return BACKEND;
+    }
+
     /** The normal map of one atlas page, by name, while {@link #octahedral()}. */
     public static Identifier normalsId(int page) {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page + "_normals");
@@ -1120,6 +1205,7 @@ public final class ImpostorAtlas {
         // Every page was released just now: the pictures to come are baked the new way.
         relief = wanted;
         BANDS.clear();
+        MANY_COLOURS.clear();
         ORIGINS.clear();
         ALIASES.clear();
         LOOKS.clear();
@@ -1186,6 +1272,7 @@ public final class ImpostorAtlas {
         // What the picture thread has drawn is placed first.
         BakeThread.drain();
         settle();
+        ImpostorPreview.sweep();
         finishPictured();
         if (!usable()) {
             for (Request request : QUEUE) QUEUED.remove(request.key);
@@ -1225,13 +1312,15 @@ public final class ImpostorAtlas {
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
-            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(loaded.key), tall(loaded.key))) {
+            if (loaded.stored == null || !fits(loaded.key, loaded.stored.levels())) {
                 ImpostorDisk.forget(loaded.key);
                 queue(loaded.bake());
                 continue;
             }
             QUEUED.remove(loaded.key);
             if (baked(loaded.key)) continue;
+            // Saved with its normal map apart: a look of many colours.
+            if (layout(loaded.key) == PACKED && layout(loaded.stored.levels()) == NORMAL_MAPPED) MANY_COLOURS.add(loaded.key);
             int index = ALLOCATOR.allocate(loaded.key);
             if (index < 0) {
                 refuse(loaded.key);
@@ -1758,7 +1847,7 @@ public final class ImpostorAtlas {
             }
             // The pixels are worked out on a thread of their own, then placed on the render thread
             // (finish): a sheet of 64 frames took 14 ms of the frame it was read back in.
-            boolean normals = normalMaps(request), reliefNow = relief;
+            boolean normals = normalMaps(request), reliefNow = relief, packed = ALLOCATOR.layout(index / SheetAllocator.STRIDE) == PACKED;
             ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
             deferred = true;
             PIXELS.execute(() -> {
@@ -1766,6 +1855,7 @@ public final class ImpostorAtlas {
                 Throwable failure = null;
                 try {
                     levels = levels(request, pictures, depths, normals, reliefNow, octa);
+                    if (packed && levels.length == 2 * MIPS) levels = PackedTexels.sheet(levels);
                 } catch (RuntimeException | LinkageError error) {
                     failure = error;
                 }
@@ -1840,6 +1930,18 @@ public final class ImpostorAtlas {
                 fail(done.failure);
                 return;
             }
+            if (done.levels != null && layout(done.levels) != ALLOCATOR.layout(index / SheetAllocator.STRIDE)) {
+                // Its colours did not fit a palette: its colours and normal map apart, on a page that has both.
+                if (layout(done.levels) == NORMAL_MAPPED) MANY_COLOURS.add(key);
+                BAKING.remove(index);
+                ALLOCATOR.free(index);
+                index = ALLOCATOR.allocate(key);
+                if (index < 0) {
+                    refuse(key);
+                    return;
+                }
+                BAKING.add(index);
+            }
             if (done.levels == null || !place(key, index, done.size, request.feet(), done.levels, request.grid())) return;
             placed++;
             BAKING.remove(index);
@@ -1884,17 +1986,27 @@ public final class ImpostorAtlas {
             int tile = ImpostorViews.TILE >> level;
             BACKEND.write(page, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
         }
-        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(index / SheetAllocator.STRIDE, page) : null;
+        int number = index / SheetAllocator.STRIDE;
+        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(number, page) : null;
         if (normals != null) {
             for (int level = 0; level < MIPS; level++) {
                 int tile = ImpostorViews.TILE >> level;
                 BACKEND.write(normals, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
             }
         }
+        boolean packed = layout(levels) == PACKED;
+        AbstractTexture palettes = packed ? PALETTES.get(number) : null;
+        if (palettes != null) {
+            // The palette beside each of its rows: a row of the page is read alone, by the impostor screen too.
+            int[] rows = new int[PackedTexels.COLOURS * tall];
+            for (int r = 0; r < tall; r++) System.arraycopy(levels[MIPS], 0, rows, r * PackedTexels.COLOURS, PackedTexels.COLOURS);
+            BACKEND.write(palettes, 0, 0, row, PackedTexels.COLOURS, tall, rows);
+        }
+        ImpostorPreview.changed(number);
         AWAITED.remove(key);
         Sheet placed = ALLOCATOR.put(key, index, size, feet, grid);
         // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).
-        if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid));
+        if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid, packed));
         return true;
     }
 

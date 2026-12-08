@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "Parallaxe",
   "livinghorizon.options.impostorOctaParallax.tooltip": "Jedes Bild wird dort gelesen, wo seine Oberfläche wirklich ist, damit gemischte Bilder scharf bleiben: Beine und Köpfe verdoppeln sich nicht mehr. Benötigt Normal-Map.",
   "livinghorizon.options.impostorOctaNormals": "Normal-Map",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "Vereinfachte Bilder behalten die Form ihres Modells und werden wie dieses von Sonne und Himmel beleuchtet. AUS: die Bilder tragen ihre eigene Schattierung, halber Grafikspeicher, keine Parallaxe.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "Vereinfachte Bilder behalten die Form ihres Modells und werden wie dieses von Sonne und Himmel beleuchtet. AUS: die Bilder tragen ihre eigene Schattierung, keine Parallaxe.",
   "livinghorizon.options.impostorOctaBands": "Umrissstreifen",
   "livinghorizon.options.impostorOctaBands.tooltip": "Jedes vereinfachte Bild wird als acht an seinen Umriss angepasste Streifen statt als ein Quadrat gezeichnet, damit die Grafikkarte die leeren Pixel drumherum überspringt. Mehr Arbeit für den Prozessor: lohnt sich nur bei großen Figuren auf dem Bildschirm.",
   "livinghorizon.options.impostorMobMemory": "Speicher für Kreaturenbilder",

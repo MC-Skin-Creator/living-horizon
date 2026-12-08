@@ -408,7 +408,7 @@
   "livinghorizon.options.impostorOctaParallax": "Parallaxe",
   "livinghorizon.options.impostorOctaParallax.tooltip": "Chaque photo est lue là où sa surface se trouve vraiment, pour que les images mélangées restent nettes : pattes et têtes ne se dédoublent plus. Nécessite Normal map.",
   "livinghorizon.options.impostorOctaNormals": "Normal map",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "Les images simplifiées gardent la forme de leur modèle et sont éclairées par le soleil et le ciel comme lui. NON : les photos portent leur propre ombrage, deux fois moins de mémoire vidéo, pas de Parallaxe.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "Les images simplifiées gardent la forme de leur modèle et sont éclairées par le soleil et le ciel comme lui. NON : les photos portent leur propre ombrage, pas de Parallaxe.",
   "livinghorizon.options.impostorOctaBands": "Découpe en bandes",
   "livinghorizon.options.impostorOctaBands.tooltip": "Chaque image simplifiée est dessinée en huit bandes ajustées à sa silhouette au lieu d'un carré, pour que la carte graphique saute les pixels vides autour. Demande plus de travail au processeur : utile seulement pour les grandes figures à l'écran.",
   "livinghorizon.options.impostorMobMemory": "Mémoire des images de créatures",

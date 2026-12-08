@@ -58,7 +58,7 @@ public final class ImpostorRenderer {
         public void draw(PoseStack.Pose at, VertexConsumer out) {
             for (Billboard board : boards) {
                 if (board.sheet.octahedral() && ImpostorAtlas.octahedralShader()) octahedral(at, out, board);
-                else quad(at, out, board);
+                else if (!board.sheet.packed()) quad(at, out, board);
             }
         }
     }
@@ -158,6 +158,8 @@ public final class ImpostorRenderer {
             Billboard board = FRAME.get(i);
             double across = Math.sqrt(board.x * board.x + board.z * board.z);
             if (across < 1e-3) continue;
+            // Packed texels only mean something to the octahedral shader: left out the frame a shader pack came on.
+            if (board.sheet.packed() && !shaded(board.sheet)) continue;
             // The camera's right along the ground: forward is (x, z), and right is forward x up.
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
@@ -184,7 +186,7 @@ public final class ImpostorRenderer {
             ImpostorAtlas.Sheet sheet = batch.boards.get(0).sheet;
             int page = sheet.page();
             byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
-            collector.draw(pose, shaded(sheet) ? OctahedralImpostors.type(page) : ImpostorAtlas.type(page), batch);
+            collector.draw(pose, shaded(sheet) ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
         }
     }
 

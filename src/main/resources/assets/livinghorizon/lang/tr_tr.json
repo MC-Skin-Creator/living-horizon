@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "Paralaks",
   "livinghorizon.options.impostorOctaParallax.tooltip": "Her resim yüzeyinin gerçekte olduğu yerden okunur, böylece harmanlanmış resimler net kalır: bacaklar ve kafalar artık ikilenmez. Normal Haritası gerektirir.",
   "livinghorizon.options.impostorOctaNormals": "Normal Haritası",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "Basit resimler modelinin şeklini korur ve onun gibi güneş ve gökyüzüyle aydınlanır. KAPALI: resimler kendi gölgelendirmesini taşır, yarı video belleği, Paralaks yok.",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "Basit resimler modelinin şeklini korur ve onun gibi güneş ve gökyüzüyle aydınlanır. KAPALI: resimler kendi gölgelendirmesini taşır, Paralaks yok.",
   "livinghorizon.options.impostorOctaBands": "Kontur Şeritleri",
   "livinghorizon.options.impostorOctaBands.tooltip": "Her basit resim bir kare yerine konturuna uyan sekiz şerit olarak çizilir, böylece ekran kartı etrafındaki boş pikselleri atlar. İşlemciye daha çok iş düşer: yalnızca ekranda büyük figürler için değer.",
   "livinghorizon.options.impostorMobMemory": "Canlı Resimleri Belleği",

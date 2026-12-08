@@ -60,9 +60,10 @@ public final class ImpostorDisk {
      * Bumped whenever the file holds something else. 3 added when and where a sheet was baked;
      * a file of 2 is still read, its date unknown. 4 added how far down its tiles the figure's
      * origin is, which a figure pictured round its middle may have moved; one of 3 has it where
-     * the kind of figure puts it.
+     * the kind of figure puts it. 5 may hold a packed sheet, its palette a level of its own
+     * ({@link PackedTexels}); an older game reads none of 5.
      */
-    private static final int FORMAT = 4;
+    private static final int FORMAT = 5;
     private static final int MAGIC = 0x4C484953;
     /** Sheet files kept per fingerprint: the ones read or written longest ago go first. */
     private static final int KEEP = 4096;
@@ -167,12 +168,23 @@ public final class ImpostorDisk {
                 Stored stored = decode(in);
                 // Read again: kept over the ones not met for longer.
                 if (stored != null) file.toFile().setLastModified(System.currentTimeMillis());
-                return stored;
+                return stored == null ? null : packed(key, stored);
             } catch (IOException | RuntimeException e) {
                 LivingHorizonClient.LOGGER.warn("Could not read the impostor {}, baking it again", file, e);
                 return null;
             }
         }, IO);
+    }
+
+    /**
+     * An octahedral sheet for the mod's shader with normal maps saved before they were packed
+     * ({@link PackedTexels}), its colours and normal map apart: packed now, as baked today, unless
+     * its colours do not fit a palette.
+     */
+    private static Stored packed(ImpostorKey key, Stored stored) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        if (octa == null || !octa.shader() || !octa.normals() || stored.levels().length != 2 * ImpostorAtlas.MIPS) return stored;
+        return new Stored(stored.worldSize(), PackedTexels.sheet(stored.levels()), stored.bakedAt(), stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -249,8 +261,8 @@ public final class ImpostorDisk {
         int scale = in.readInt();
         if (scale != SCALE) throw new IOException("tiles " + scale + " times larger");
         int count = in.readInt();
-        // With their normal maps, twice as many (ImpostorAtlas.relief).
-        if (count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
+        // With their normal maps, twice as many (ImpostorAtlas.relief); packed, one more: the palette.
+        if (count != ImpostorAtlas.MIPS && count != ImpostorAtlas.MIPS + 1 && count != 2 * ImpostorAtlas.MIPS) {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
         int[][] levels = new int[count][];
@@ -259,6 +271,13 @@ public final class ImpostorDisk {
         for (int level = 0; level < count; level++) {
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
             int length = in.readInt();
+            if (count == ImpostorAtlas.MIPS + 1 && level == ImpostorAtlas.MIPS) {
+                // A packed sheet's palette.
+                if (length != PackedTexels.COLOURS) throw new IOException("a palette of " + length + " colours");
+                levels[level] = new int[length];
+                for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
+                continue;
+            }
             int base = tile * ImpostorViews.VIEWS * tile;
             if (level == 0 && length > base && length % base == 0 && length / base <= ImpostorViews.tall(FarConfig.MAX_OCTA_GRID)) {
                 tall = length / base;

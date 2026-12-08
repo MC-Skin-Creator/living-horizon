@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "視差",
   "livinghorizon.options.impostorOctaParallax.tooltip": "依表面的真實位置讀取每張圖像，混合後的圖像保持清晰：腿和頭不再出現重影。需要開啟法線貼圖。",
   "livinghorizon.options.impostorOctaNormals": "法線貼圖",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "簡化圖像保留模型的形狀，並像模型一樣受陽光和天空照亮。關：圖像自帶陰影，顯示記憶體減半，沒有視差。",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "簡化圖像保留模型的形狀，並像模型一樣受陽光和天空照亮。關：圖像自帶陰影，沒有視差。",
   "livinghorizon.options.impostorOctaBands": "輪廓條帶",
   "livinghorizon.options.impostorOctaBands.tooltip": "每個簡化圖像以貼合輪廓的八個條帶代替一個方塊繪製，顯示卡可略過周圍的空白像素。處理器負擔更重：只適合畫面上較大的形體。",
   "livinghorizon.options.impostorMobMemory": "生物圖片顯示記憶體",

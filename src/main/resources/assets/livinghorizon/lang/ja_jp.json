@@ -410,7 +410,7 @@
   "livinghorizon.options.impostorOctaParallax": "視差",
   "livinghorizon.options.impostorOctaParallax.tooltip": "各画像を表面が実際にある位置で読むので、混ぜた画像もくっきりし、脚や頭が二重になりません。法線マップが必要です。",
   "livinghorizon.options.impostorOctaNormals": "法線マップ",
-  "livinghorizon.options.impostorOctaNormals.tooltip": "簡略化画像はモデルの形を保ち、モデルと同じように太陽と空に照らされます。オフ：画像に陰影が焼き込まれ、ビデオメモリは半分、視差なし。",
+  "livinghorizon.options.impostorOctaNormals.tooltip": "簡略化画像はモデルの形を保ち、モデルと同じように太陽と空に照らされます。オフ：画像に陰影が焼き込まれ、視差なし。",
   "livinghorizon.options.impostorOctaBands": "輪郭ストリップ",
   "livinghorizon.options.impostorOctaBands.tooltip": "各簡略化画像を正方形1枚ではなく輪郭に合わせた8本の帯で描き、周りの空白ピクセルをグラフィックカードが飛ばします。プロセッサーの負担が増えるので、画面上で大きなフィギュアにだけ有効です。",
   "livinghorizon.options.impostorMobMemory": "Mob画像のメモリ",

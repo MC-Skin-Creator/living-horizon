@@ -721,6 +721,15 @@ come back, add it here in the same pull request: this file is what the next sess
   whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
   sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
   says what they were baked for.
+- **Octahedral pictures as squares of flat colour, or missing from the impostor screen** (with
+  *Normal Map* on, the mod's shader): their pages are packed (`ImpostorAtlas.PACKED`, `PackedTexels`),
+  a texel holding a colour's place in a palette, the normal, the alpha and the depth. Only the
+  `PACKED` variant of the octahedral shader reads them, chosen from the sheet's page
+  (`Sheet.layout`), never from the options of the moment: drawn by the classic render type, the
+  palette's place read as red and the depth as alpha. The screens show a packed page through
+  `ImpostorPreview`, which reads it back (the pages are created as copy sources from 1.21.6) with its
+  palettes; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours is
+  not packed (`MANY_COLOURS`) and keeps its normal map apart.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the

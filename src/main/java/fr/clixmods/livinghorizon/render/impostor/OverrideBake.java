@@ -98,10 +98,11 @@ final class OverrideBake implements BakeBackend {
     }
 
     private static final class PageTexture extends AbstractTexture {
-        PageTexture(String label, int width, int height) {
+        PageTexture(String label, int width, int height, int mips) {
             GpuDevice device = RenderSystem.getDevice();
-            texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    COLOR, width, height, 1, ImpostorAtlas.MIPS);
+            // A source of copies too: the impostor screen reads a packed page back to show it.
+            texture = device.createTexture(label, GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    COLOR, width, height, 1, mips);
             textureView = device.createTextureView(texture);
             // Smooth from far, but the pixels of the model when a figure is larger than its tile.
             //? if >=1.21.11 {
@@ -113,7 +114,7 @@ final class OverrideBake implements BakeBackend {
             *///?}
             CommandEncoder encoder = device.createCommandEncoder();
             // Nothing in it yet, at every level: the filter reads a little past each tile.
-            for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
+            for (int level = 0; level < mips; level++) {
                 int wide = width >> level, tall = height >> level;
                 try (NativeImage empty = new NativeImage(wide, tall, true)) {
                     //? if >=26.2 {
@@ -134,8 +135,30 @@ final class OverrideBake implements BakeBackend {
     private @Nullable Lighting lighting;
 
     @Override
-    public AbstractTexture create(String label, int width, int height) {
-        return new PageTexture(label, width, height);
+    public AbstractTexture create(String label, int width, int height, int mips) {
+        return new PageTexture(label, width, height, mips);
+    }
+
+    @Override
+    public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
+        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES);
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, () -> {
+            int[] pixels = null;
+            //? if >=26.2 {
+            /*try (GpuBufferSlice.MappedView mapped = buffer.map(true, false)) {
+            *///?} else {
+            try (GpuBuffer.MappedView mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, true, false)) {
+            //?}
+                pixels = new int[width * height];
+                mapped.data().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(pixels);
+            } catch (RuntimeException error) {
+                pixels = null;
+            } finally {
+                buffer.close();
+            }
+            done.accept(pixels);
+        }, level);
     }
 
     private Target target(int render) {

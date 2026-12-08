@@ -239,6 +239,9 @@ public final class Scene {
     /** The impostor pages as they are in memory, at half size, side by side; where it was saved. */
     public static java.nio.file.Path screenshotAtlas(ClientGameTestContext context, Scenario scenario) {
         context.setScreen(AtlasScreen::new);
+        // A packed page is drawn once read back from the graphics card, frames later from 1.21.5.
+        context.waitTicks(1);
+        context.waitFor(client -> fr.clixmods.livinghorizon.render.impostor.ImpostorPreview.ready(), 200);
         java.nio.file.Path path = screenshot(context, scenario, "atlas");
         context.setScreen(() -> null);
         return path;
@@ -289,7 +292,8 @@ public final class Scene {
                     y += line + 8;
                     line = 0;
                 }
-                var page = ImpostorAtlas.id(number);
+                var page = ImpostorAtlas.shownId(number);
+                if (page == null) continue;
                 //? if >=1.21.6 {
                 graphics.blit(page, x, y, x + wide / 2, y + tall / 2, 0f, 1f, 0f, 1f);
                 //?} else {
