@@ -160,4 +160,111 @@ class ImpostorKeyTest {
                 new ImpostorKey(ImpostorKey.PLAYER, 42, ImpostorKey.SEATED));
         assertEquals(standing, new ImpostorKey(ImpostorKey.PLAYER, 42, ImpostorKey.STANDING));
     }
+
+    private enum Colour { RED, GREEN }
+
+    private record Part(int size, String name, Colour colour) {
+    }
+
+    /** A record's values, ids in any order: the key the sorted stream and the record's parts gave, kept on disk. */
+    @Test
+    void hashIsTheOneKeptOnDisk() {
+        java.util.Random random = new java.util.Random(448);
+        for (int round = 0; round < 2000; round++) {
+            Map<Integer, Object> values = new HashMap<>();
+            Map<Integer, Long> restless = new HashMap<>();
+            for (int i = random.nextInt(12); i > 0; i--) {
+                int id = random.nextInt(40);
+                values.put(id, switch (random.nextInt(5)) {
+                    case 0 -> random.nextInt(4);
+                    case 1 -> random.nextBoolean();
+                    case 2 -> "name" + random.nextInt(3);
+                    case 3 -> new Part(random.nextInt(3), "part" + random.nextInt(2), Colour.values()[random.nextInt(2)]);
+                    default -> java.util.Optional.of(Colour.values()[random.nextInt(2)]);
+                });
+                if (random.nextInt(4) == 0) restless.put(id, random.nextBoolean() ? -1L : 1L);
+            }
+            assertEquals(hashAsItWas(17, values, restless), ImpostorKey.hash(17, values, restless), values.toString());
+        }
+    }
+
+    /** Learning value by value gives what the union of both maps' ids gave. */
+    @Test
+    void learnIsAsItWas() {
+        java.util.Random random = new java.util.Random(448);
+        Map<String, Map<Integer, Long>> restless = new HashMap<>(), expected = new HashMap<>();
+        Map<Integer, ImpostorKey.Change> changes = new HashMap<>(), expectedChanges = new HashMap<>();
+        Map<Integer, Object> before = new HashMap<>();
+        for (int round = 0; round < 2000; round++) {
+            Map<Integer, Object> after = new HashMap<>();
+            for (int i = random.nextInt(8); i > 0; i--) {
+                int id = random.nextInt(16);
+                after.put(id, random.nextInt(3) == 0 ? "text" + random.nextInt(2) : random.nextInt(8));
+            }
+            long now = round * 7000L;
+            assertEquals(learnAsItWas(expected, COW, before, after, expectedChanges, now),
+                    ImpostorKey.learn(restless, COW, before, after, changes, now));
+            assertEquals(expected, restless);
+            assertEquals(expectedChanges, changes);
+            before = after;
+        }
+    }
+
+    private static long hashAsItWas(long hash, Map<Integer, Object> values, Map<Integer, Long> restless) {
+        for (int id : values.keySet().stream().sorted().toList()) {
+            Object data = values.get(id);
+            long mask = restless.getOrDefault(id, 0L);
+            Long bits = ImpostorKey.bits(data);
+            long seen;
+            if (bits != null) {
+                seen = bits & ~mask;
+                if (seen == 0) continue;
+            } else {
+                if (mask != 0) continue;
+                seen = stableAsItWas(data);
+            }
+            hash = hash * 31 + id;
+            hash = hash * 31 + seen;
+        }
+        return hash;
+    }
+
+    private static long stableAsItWas(Object value) {
+        if (value instanceof Number || value instanceof Boolean || value instanceof String) return value.hashCode();
+        if (value instanceof Enum<?> constant) return constant.name().hashCode();
+        if (value instanceof java.util.Optional<?> optional) return optional.isPresent() ? 31 + stableAsItWas(optional.get()) : 0;
+        try {
+            long hash = 7;
+            for (java.lang.reflect.RecordComponent part : value.getClass().getRecordComponents()) {
+                hash = hash * 31 + stableAsItWas(part.getAccessor().invoke(value));
+            }
+            return hash;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static boolean learnAsItWas(Map<String, Map<Integer, Long>> restless, String type, Map<Integer, Object> before,
+                                        Map<Integer, Object> after, Map<Integer, ImpostorKey.Change> changes, long now) {
+        boolean any = false;
+        java.util.Set<Integer> ids = new java.util.HashSet<>(before.keySet());
+        ids.addAll(after.keySet());
+        for (int id : ids) {
+            Object was = before.get(id), is = after.get(id);
+            if (java.util.Objects.equals(was, is)) continue;
+            Long a = ImpostorKey.bits(was), b = ImpostorKey.bits(is);
+            long changed = a != null && b != null ? a ^ b : -1L;
+            ImpostorKey.Change last = changes.get(id);
+            if (last != null && now - last.when() < 60_000) {
+                Map<Integer, Long> masks = restless.computeIfAbsent(type, ignoredType -> new HashMap<>());
+                long mask = masks.getOrDefault(id, 0L), more = mask | changed | last.bits();
+                if (more != mask) {
+                    masks.put(id, more);
+                    any = true;
+                }
+            }
+            changes.put(id, new ImpostorKey.Change(now, changed));
+        }
+        return any;
+    }
 }

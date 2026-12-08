@@ -37,9 +37,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -408,24 +409,33 @@ public record ImpostorKey(String type, long appearance, int posture) {
     static boolean learn(Map<String, Map<Integer, Long>> restless, String type, Map<Integer, Object> before,
                          Map<Integer, Object> after, Map<Integer, Change> changes, long now) {
         boolean any = false;
-        Set<Integer> ids = new HashSet<>(before.keySet());
-        ids.addAll(after.keySet());
-        for (int id : ids) {
-            Object was = before.get(id), is = after.get(id);
-            if (Objects.equals(was, is)) continue;
-            Long a = bits(was), b = bits(is);
-            long changed = a != null && b != null ? a ^ b : -1L;
-            Change last = changes.get(id);
-            if (last != null && now - last.when < RESTLESS_WITHIN) {
-                Map<Integer, Long> masks = restless.computeIfAbsent(type, ignoredType -> new HashMap<>());
-                long mask = masks.getOrDefault(id, 0L), more = mask | changed | last.bits;
-                if (more != mask) {
-                    masks.put(id, more);
-                    any = true;
-                }
-            }
-            changes.put(id, new Change(now, changed));
+        // Every id of either, once: each touches only its own entries, in any order.
+        for (Map.Entry<Integer, Object> value : before.entrySet()) {
+            any |= learn(restless, type, value.getKey(), value.getValue(), after.get(value.getKey()), changes, now);
         }
+        for (Map.Entry<Integer, Object> value : after.entrySet()) {
+            if (!before.containsKey(value.getKey())) any |= learn(restless, type, value.getKey(), null, value.getValue(), changes, now);
+        }
+        return any;
+    }
+
+    /** {@link #learn} for one value, {@code was} then {@code is}. */
+    private static boolean learn(Map<String, Map<Integer, Long>> restless, String type, int id, @Nullable Object was,
+                                 @Nullable Object is, Map<Integer, Change> changes, long now) {
+        if (Objects.equals(was, is)) return false;
+        boolean any = false;
+        Long a = bits(was), b = bits(is);
+        long changed = a != null && b != null ? a ^ b : -1L;
+        Change last = changes.get(id);
+        if (last != null && now - last.when < RESTLESS_WITHIN) {
+            Map<Integer, Long> masks = restless.computeIfAbsent(type, ignoredType -> new HashMap<>());
+            long mask = masks.getOrDefault(id, 0L), more = mask | changed | last.bits;
+            if (more != mask) {
+                masks.put(id, more);
+                any = true;
+            }
+        }
+        changes.put(id, new Change(now, changed));
         return any;
     }
 
@@ -522,7 +532,12 @@ public record ImpostorKey(String type, long appearance, int posture) {
      */
     static long hash(long hash, Map<Integer, Object> values, Map<Integer, Long> restless) {
         // In the order of the ids: the same values always give the same key.
-        for (int id : values.keySet().stream().sorted().toList()) {
+        int[] ids = new int[values.size()];
+        int count = 0;
+        for (int id : values.keySet()) ids[count++] = id;
+        Arrays.sort(ids, 0, count);
+        for (int i = 0; i < count; i++) {
+            int id = ids[i];
             Object data = values.get(id);
             long mask = restless.getOrDefault(id, 0L);
             Long bits = bits(data);
@@ -562,9 +577,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         if (value instanceof Record record) {
             try {
                 long hash = 7;
-                for (RecordComponent part : record.getClass().getRecordComponents()) {
-                    hash = hash * 31 + stable(part.getAccessor().invoke(record));
-                }
+                for (Method accessor : ACCESSORS.get(record.getClass())) hash = hash * 31 + stable(accessor.invoke(record));
                 return hash;
             } catch (ReflectiveOperationException | RuntimeException ignored) {
                 // Not readable from here: its text then.
@@ -572,6 +585,20 @@ public record ImpostorKey(String type, long appearance, int posture) {
         }
         return text(value);
     }
+
+    /**
+     * Each kind of record's accessors, in the order of its parts, looked up once: asked of the
+     * class each time, they were new objects, whose way of being called was worked out again.
+     */
+    private static final ClassValue<Method[]> ACCESSORS = new ClassValue<>() {
+        @Override
+        protected Method[] computeValue(Class<?> type) {
+            RecordComponent[] parts = type.getRecordComponents();
+            Method[] accessors = new Method[parts.length];
+            for (int i = 0; i < parts.length; i++) accessors[i] = parts[i].getAccessor();
+            return accessors;
+        }
+    };
 
     private static long text(Object value) {
         return IDENTITY.matcher(String.valueOf(value)).replaceAll("").hashCode();
