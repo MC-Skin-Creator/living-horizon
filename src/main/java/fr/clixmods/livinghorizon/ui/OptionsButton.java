@@ -81,9 +81,9 @@ public final class OptionsButton {
         List<AbstractWidget> others = new ArrayList<>();
         for (AbstractWidget widget : widgets) {
             // The title is a line of text, not a row of buttons.
-            if (widget != ours && widget.visible && widget.getHeight() >= height) others.add(widget);
+            if (widget != ours && visible(widget) && widget.getHeight() >= height) others.add(widget);
         }
-        ours.visible = true;
+        show(ours, true);
         int below = telemetry.getY() + telemetry.getHeight() + GAP;
         if (free(others, telemetry.getX(), telemetry.getX() + telemetry.getWidth(), below - GAP, below + height + GAP)) {
             move(ours, telemetry.getX(), below, telemetry.getWidth());
@@ -108,7 +108,23 @@ public final class OptionsButton {
             move(ours, left, best + (bestRoom - height) / 2, right - left);
             return;
         }
-        ours.visible = false;
+        show(ours, false);
+    }
+
+    // A widget's visibility is behind accessors from 26.4.
+
+    private static boolean visible(AbstractWidget widget) {
+        //? if >=26.4 {
+        /*return widget.isVisible();
+        *///?} else
+        return widget.visible;
+    }
+
+    private static void show(AbstractWidget widget, boolean shown) {
+        //? if >=26.4 {
+        /*widget.setVisible(shown);
+        *///?} else
+        widget.visible = shown;
     }
 
     /** Whether no widget meets the rectangle. */

@@ -75,8 +75,14 @@ final class VulkanBake {
 
     /^* The game's texture view of a texture, by its location; null for none. ^/
     static Object view(Identifier location) {
+        // From 26.4 the texture manager hands out a texture's view and sampler alone.
+        //? if >=26.4 {
+        /^var texture = Minecraft.getInstance().getTextureManager().getTexture(location);
+        return texture.textureView() instanceof VulkanGpuTextureView view ? view : null;
+        ^///?} else {
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
         return texture.getTextureView() instanceof VulkanGpuTextureView view ? view : null;
+        //?}
     }
 
     static long imageView(Object view) {

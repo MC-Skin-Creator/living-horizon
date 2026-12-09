@@ -228,6 +228,13 @@ stonecutter parameters {
         replace("\\bimport net\\.minecraft\\.client\\.renderer\\.texture\\.AbstractTexture;",
                 "// AbstractTexture is ImpostorTexture from 26.4.", "LH_NEVER_A", "LH_NEVER_B")
         replace("(?<!texture\\.)\\bAbstractTexture\\b", "ImpostorTexture", "LH_NEVER_A", "LH_NEVER_B")
+        // The pipelines went back to blaze3d, the game's list of them to a package of its own, and a
+        // render setup of one pipeline for every stage is a builder of its own.
+        replace("\\bcom\\.mojang\\.renderpearl\\.api\\.pipeline\\.RenderPipeline\\b", "com.mojang.blaze3d.pipeline.RenderPipeline",
+                "LH_NEVER_A", "LH_NEVER_B")
+        replace("\\bnet\\.minecraft\\.client\\.renderer\\.RenderPipelines\\b", "net.minecraft.client.renderer.pipeline.RenderPipelines",
+                "\\bnet\\.minecraft\\.client\\.renderer\\.pipeline\\.RenderPipelines\\b", "net.minecraft.client.renderer.RenderPipelines")
+        replace("\\bRenderSetup\\.builder\\(", "RenderSetup.nonOitBuilder(", "\\bRenderSetup\\.nonOitBuilder\\(", "RenderSetup.builder(")
         // The full-screen vertex shader is a triangle by name too.
         replace("\"core/screenquad\"", "\"core/screentriangle\"", "\"core/screentriangle\"", "\"core/screenquad\"")
     }

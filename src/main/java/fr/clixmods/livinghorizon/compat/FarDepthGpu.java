@@ -17,15 +17,12 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-//? if >=26.4 {
-/^import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
-import net.minecraft.client.renderer.RenderPassLayouts;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-^///?} else {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//? if >=26.4 {
+/^import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import net.minecraft.client.renderer.RenderPassLayouts;
+^///?}
 import net.minecraft.client.renderer.RenderPipelines;
-//?}
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;

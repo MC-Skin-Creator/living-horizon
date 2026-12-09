@@ -87,13 +87,32 @@ public final class OctahedralImpostors {
     public static void register() {
     }
 
+    // The entities' snippet: 26.4 builds their pipelines from variants and keeps none, so the
+    // one 26.3 had is put together here, the same bind groups and states.
+    //? if >=26.4 {
+    /^private static final RenderPipeline.Snippet ENTITY = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withBindGroupLayout(BindGroupLayouts.FOG)
+            .withVertexShader("core/entity")
+            .withFragmentShader("core/entity")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.ENTITY)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .withDepthStencilState(com.mojang.renderpearl.api.pipeline.DepthStencilState.DEFAULT)
+            .withBindGroupLayout(BindGroupLayouts.LIGHTING)
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
+            .buildSnippet();
+    ^///?} else
+    private static final RenderPipeline.Snippet ENTITY = RenderPipelines.ENTITY_SNIPPET;
+
     /^* The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. ^/
     private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
 
     private static RenderPipeline pipeline(int variant) {
         RenderPipeline made = PIPELINES[variant];
         if (made != null) return made;
-        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+        RenderPipeline.Builder builder = RenderPipeline.builder(ENTITY)
                 .withLocation(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "pipeline/octahedral_impostor_" + variant))
                 .withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_renderpearl"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_renderpearl"))
