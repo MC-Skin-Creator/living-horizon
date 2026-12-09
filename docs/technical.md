@@ -864,6 +864,12 @@ entitytexturefeatures,entity-model-features --pack fresh-animations`). What they
 - **In water**: EMF's animations ask the entity, not the render state, whether it is in water.
   A copy is in no world and never ticks, so a fish's copy is put in water once, when it is made
   (`Puppets.inWater`), or Fresh Animations lays it on its side, flapping.
+- **Seated**: a pack's `is_riding` reads the entity too (`EMFMath.isRiding`), and a figure the mod
+  draws seated (a player who logged off, sitting on the ground or on its mount; before 1.21.2 any
+  figure in the riding pose, a far rider too) rides nothing the game knows of. `EmfMathMixin`
+  answers true for it (`CreatureCompats.animatesSeated`, `EmfLink.animatesSeated`,
+  `Posture.drawnSeated`). The entity itself never says it rides: other mods walk a passenger's
+  vehicles (`getRootVehicle`), found none and crashed (Hybrid Aquatic, NeoForge 1.21.1).
 - **Before 1.21.9**, ETF and EMF only act inside the game's own draw of an entity, which tells
   ETF which entity it draws; the mod draws through the renderer, and tells ETF itself
   (`EtfLink.drawing`), as that draw does.
@@ -932,7 +938,7 @@ causes that come back, how to write one and how well each is supported.
 | Cobblemon | `Cobblemon` | copy: `saved`, `loaded` (a Pokémon's species and aspects, which its client-side load throws away) |
 | Useless Reptile | `UselessReptile` | copy: `animate` |
 | Entity Texture Features | `EtfLink` | texture: `wornTexture`; draw: `drawing` (before 1.21.9) |
-| Entity Model Features | `EmfLink` | look: `modelVariant`, `reloaded` |
+| Entity Model Features | `EmfLink` | look: `modelVariant`, `reloaded`; draw: `animatesSeated` |
 | Minecraft Comes Alive | `Mca` | look: `lookHash`; offline look: `seenLook`, `dressOffline`, `leftServer` |
 | Epic Fight | `EpicFight` | puppet tick: `beforePuppetTick`, `afterPuppetTick` |
 

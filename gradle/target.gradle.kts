@@ -181,6 +181,8 @@ extra["lhMixins"] = buildList {
     }
     // Distant Horizons' fade, which would paint its terrain over the distant figures.
     add("DhClientApiMixin")
+    // Entity Model Features' is_riding: true for the figures the mod draws seated on nothing.
+    add("EmfMathMixin")
     add("EntityMixin")
     add("EntityRenderDispatcherMixin")
     // The light of the figures the mod extracts, where the client has none.

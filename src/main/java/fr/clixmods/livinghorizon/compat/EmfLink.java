@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import fr.clixmods.livinghorizon.render.Posture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.Entity;
@@ -17,12 +18,19 @@ import org.jspecify.annotations.Nullable;
  * mob from its id and the pack's rules, as Entity Texture Features picks textures. Which one a
  * mob wears goes into its impostor's key ({@link #modelVariant}): left out, two sheep of one look but
  * two models shared a picture, and a picture of a walk baked from the other one showed horns on a
- * sheep without as it walked. Reached through the public parts of EMF and ETF.
+ * sheep without as it walked.
+ *
+ * <p>A pack's {@code is_riding} reads the entity, never its render state: a player who logged off
+ * and sits, drawn seated by the mod on nothing the game knows of, would stand up on the cushion.
+ * {@code EmfMathMixin} asks {@link #animatesSeated} instead; the entity never says it rides.
+ * Reached through the public parts of EMF and ETF.
  */
-final class EmfLink extends ReflectiveCompat implements LookCompat {
+final class EmfLink extends ReflectiveCompat implements LookCompat, DrawCompat {
     private static final String ROOT = "traben.entity_model_features.";
 
     private @Nullable MethodHandle rootOf, tester, suffix;
+    /** EMF's state of the entity it is animating now, and that state's entity; null if not found. */
+    private volatile @Nullable MethodHandle animated, animatedEntity;
     private @Nullable Class<?> emfModel;
     /** Each renderer's model's picker of variants, or {@link #NONE} for one without. */
     private final Map<Object, Object> testers = new IdentityHashMap<>();
@@ -52,7 +60,33 @@ final class EmfLink extends ReflectiveCompat implements LookCompat {
         rootOf = lookup.findVirtual(emfModel, "emf$getEMFRootModel", MethodType.methodType(root));
         tester = lookup.findGetter(root, "variantTester", picker);
         suffix = lookup.findVirtual(picker, "getSuffixForEntity", MethodType.methodType(int.class, Entity.class));
+        try {
+            Class<?> state = Class.forName(ROOT + "models.animation.state.EMFEntityRenderState");
+            animated = lookup.findStatic(Class.forName(ROOT + "models.animation.state.EMFState"), "state",
+                    MethodType.methodType(state));
+            animatedEntity = lookup.findVirtual(state, "emfEntity",
+                    MethodType.methodType(Class.forName(ROOT + "utils.EMFEntity")));
+        } catch (ReflectiveOperationException renamed) {
+            // Its models' variants still read: seated figures only stand up.
+            warn(renamed);
+        }
         return true;
+    }
+
+    /** Whether the entity EMF is animating now is one the mod draws seated, riding nothing. */
+    @Override
+    public boolean animatesSeated() {
+        MethodHandle now = animated, entityOf = animatedEntity;
+        if (now == null || entityOf == null || !ready()) return false;
+        try {
+            Object state = now.invoke();
+            // EMF's entity is the entity itself, which its mixin gives EMF's interface.
+            return state != null && entityOf.invoke(state) instanceof Entity entity && Posture.drawnSeated(entity);
+        } catch (Throwable error) {
+            animated = null;
+            warn(error);
+            return false;
+        }
     }
 
     /**

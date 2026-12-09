@@ -764,6 +764,12 @@ come back, add it here in the same pull request: this file is what the next sess
   synched value shows (Quark: the mob's UUID), so mobs of one look shared a sheet.
   `ImpostorKey.own` notes the texture each look is drawn in; once one look is seen in two, its
   kind is marked (`TEXTURE_PER_MOB` in `RESTLESS`, kept on disk) and its texture goes into the key.
+- **A crash in `getRootVehicle` or another walk of a passenger's vehicles** (`entity` is null, under
+  `GhostRenderer.drawState`; Hybrid Aquatic's `PlayerRenderer` hook, NeoForge 1.21.1): an entity
+  said it was a passenger while it had no vehicle. A figure drawn seated rides nothing the game
+  knows of, and never says otherwise (no `isPassenger` override, no mixin into it): the render
+  state carries the pose (`Posture.seat`, and `LivingEntityRendererMixin` before 1.21.2), and an
+  Entity Model Features pack, which asks the entity, is told by `EmfMathMixin` (`Posture.drawnSeated`).
 - **GeckoLib mobs on 1.21.2 to 1.21.8** (a crash under `GhostRenderer.state`, every distant one
   drawn as the same mob, or the eight views of its picture all facing one way): GeckoLib's
   `createRenderState()` returns null (4 and 5), and GeckoLib 4's `render` draws the entity it
