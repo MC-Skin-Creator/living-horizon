@@ -341,22 +341,14 @@ public final class RestingPuppet extends RemotePlayer {
     }
 
     /**
-     * Seated or riding counts as a passenger for whatever reads the entity rather than its render state
-     * (Entity Model Features' Fresh Animations players): otherwise they stand up on the cushion and sink.
+     * Drawn seated, on the ground or on its mount: what only its render state says, since it rides
+     * nothing the game knows of. For an animation that asks the entity instead (an Entity Model
+     * Features pack: Fresh Animations' players), which would stand it up on the cushion.
      */
-    @Override
-    public boolean isPassenger() {
-        if (super.isPassenger()) return true;
+    public boolean drawnSeated() {
         if (activity == null) return false;
         Look look = look();
         return look == Look.SIT || look == Look.RIDE;
-    }
-
-    /** Vanilla walks getVehicle() while isPassenger() is true, which is null for a seated puppet. */
-    @Override
-    public Entity getRootVehicle() {
-        Entity vehicle = getVehicle();
-        return vehicle == null ? this : vehicle.getRootVehicle();
     }
 
     /** How it is drawn this tick. */
