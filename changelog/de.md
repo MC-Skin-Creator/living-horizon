@@ -2,6 +2,73 @@
 
 ## Nächste Version
 
+## 0.20.0 — 2026-12-06
+
+### Client
+
+#### Neu
+- **Endermen auf den fernen Inseln des Endes** — Mit aktivierten *Erratene Kreaturen* haben die fernen Inseln des Endes jetzt Endermen, statt leer zu bleiben. Die Endermen des Endes kommen und gehen mit den Spielern, daher setzt Living Horizon zufällig einige auf jede Insel: eine Vermutung, nicht ihr tatsächlicher Ort.
+- **Alle Wasserkreaturen auf einmal ausblenden** — Eine neue Schaltfläche *Filter* in *Ferne Kreaturen & Objekte* listet nur die Kreaturen einer Kategorie auf: feindliche, freundliche, Wasser- oder andere. *Alle verbergen* blendet sie dann mit einem Klick alle aus, auch Fische und Tintenfische anderer Mods.
+- **Oktaeder-Modus für vereinfachte Bilder** — Ein neuer Schalter *Oktaeder-Modus*, standardmäßig an, bildet entfernte Kreaturen und Objekte von rundherum und von oben ab und blendet diese Bilder beim Umrunden weich über, beleuchtet wie ihr Modell. Vereinfachte Bilder springen nicht mehr von einem Winkel zum nächsten und stimmen auch von einem Hügel oder Turm aus. *Oktaeder-Einstellungen...* legt die Zahl der Bilder fest und schaltet Mischen, Parallaxe, Normal-Maps und Umrissstreifen ein oder aus. Mit einem Shaderpaket wird das nächste Bild gezeigt und vom Paket beleuchtet. Dieser Modus ist experimentell und braucht mehr Grafikspeicher.
+- **Entfernte Spieler in jeder Haltung** — Ein neuer Schalter *Spielerhaltungen*, standardmäßig an, bereitet die vereinfachten Bilder entfernter Spieler geduckt, schwimmend, sitzend und liegend sowie stehend vor, sodass ein ferner Spieler, der sich duckt oder schwimmt, die richtige Form behält, statt zu einem stehenden Bild zu werden. Schalte ihn aus, um Grafikspeicher zu sparen. (Minecraft 1.21.2 und neuer.)
+
+#### Verbessert
+- **Sanftere Vorbereitung vereinfachter Bilder** — Wenn die vereinfachten Bilder entfernter Kreaturen zum allerersten Mal vorbereitet werden, warnt eine Nachricht im Chat, dass das Spiel einige Sekunden ruckeln kann. Die Vorbereitung verteilt sich außerdem auf mehr Bilder, für kürzere Ruckler.
+- **Weniger Ruckler bei großen Mengen entfernter Kreaturen** — Die Auswahl der zu zeichnenden entfernten Kreaturen geschieht jetzt neben dem Spiel, statt es jede Sekunde für einige Millisekunden anzuhalten.
+- **Schonender für die Bildrate bei Tausenden entfernter Kreaturen** — Jede entfernte Kreatur kostet pro Bild weniger Vorbereitung, und die Prüfung, die Kreaturen hinter Hügeln verbirgt, belastet die Grafikkarte weniger, sodass große Herden am Horizont die Bildrate weniger drücken.
+- **Schnellere Vorbereitung vereinfachter Bilder** — Die vereinfachten Bilder von Kreaturen und Spielern werden jetzt schneller vorbereitet, vor allem die klassischen, sodass entfernte Kreaturen nach dem Betreten einer Welt, einem Paketwechsel oder bei neuen Kreaturen früher richtig aussehen, mit kürzeren Rucklern. Die sichtbaren und nächsten werden zuerst vorbereitet. (Minecraft 1.21.11 und neuer.)
+- **Weniger Ruckeln, während vereinfachte Bilder vorbereitet werden** — Während das vereinfachte Bild einer Kreatur vorbereitet wird, wird sie in der Zwischenzeit nicht mehr als vollständiges Modell gezeichnet, was das Spiel ruckeln ließ, wenn viele warteten. Sie erscheint, sobald ihr Bild fertig ist. Vereinfachte Bilder werden außerdem alle auf einmal und so schnell wie möglich vorbereitet und erscheinen viel früher; das Spiel kann dabei kurz stocken.
+- **Offline‐Spieler kosten weniger** — Offline‐Spieler, die um dich herum ihr Leben leben, beanspruchen etwa halb so viel Zeit des Spiels wie zuvor, für eine stabilere Bildrate dort, wo viele von ihnen ruhen.
+- **Das Vorbereiten vereinfachter Bilder bremst das Spiel nicht mehr** — Der Großteil der Vorbereitung vereinfachter Bilder läuft jetzt neben dem Spiel statt in seinen Bildern, sodass viele Kreaturen gleichzeitig ihre Bilder bekommen können, ohne dass die Bildrate sinkt.
+- **Voreinstellungen mit Oktaeder-Modus** — Jede Voreinstellung schaltet jetzt den *Oktaeder-Modus* ein und vereinfacht Kreaturen ab 24 Blöcken (Kartoffel) bis zu 64 Blöcken (Ultra). Jenseits der *Vereinfachungsweite* werden jetzt auch die Kreaturen und Objekte (Boote, Fahrzeuge), die das Spiel in Ihrer Nähe selbst zeichnet, zu vereinfachten Bildern, statt volle Modelle zu bleiben. Einstellungen auf einer Voreinstellung übernehmen deren neue Werte; eigene Einstellungen bleiben, wie sie sind.
+- **Raten oder Scannen verfolgen und stoppen** — *Kreaturen erraten* und *Nahe Kreaturen scannen* öffnen jetzt einen eigenen Bildschirm, statt das Menü zu schließen: Ein grüner Zaun in der Welt zeigt die bereits erledigten Chunks und rückt bis zum orangen Zaun des Umkreises vor, und *Stoppen* beendet es jederzeit. *Starten* ist ausgegraut, wenn alle Chunks im Umkreis bereits erraten sind, und erneutes Raten überspringt die schon erratenen Chunks.
+- **Übersichtlichere Vorschau der vereinfachten Bilder** — *Bildvorschau* heißt jetzt *Vereinfachte Bilder*: Jede Kreatur und jedes Objekt dreht sich auf einer eigenen Karte, zeigt, ob seine Bilder oktaedrisch oder klassisch sind, und ein Klick zeigt alle für sie gemachten Bilder, um ein fehlerhaftes zu finden.
+- **Vollständige Modelle durch das Fernrohr** — Durch ein Fernrohr gesehen behalten entfernte Kreaturen und Objekte ihr vollständiges Modell, solange sie auf dem Bildschirm groß wirken, statt wegen ihrer Entfernung zu vereinfachten Bildern zu werden. Nur sehr kleine werden noch vereinfacht.
+- **Rauchwolke jetzt optional** — Entfernte Kreaturen, die nicht mehr da sind, werden jetzt einfach nicht mehr angezeigt, ohne Rauchwolke. Schalte *Verschwinden im Rauch* in den *Erweiterten* Einstellungen der Kreaturen ein, um den Rauch zurückzubekommen.
+
+#### Behoben
+- **Vögel stehen richtig auf Stufen** — Vögel, die auf Stufen und Treppen landen, stehen jetzt auf deren Oberfläche, statt einen halben Block darüber zu schweben, als wären es volle Blöcke.
+- **Entfernte Kreaturen auf dem fernen Gelände von Distant Horizons angezeigt** — Mit *Nur über Gelände* werden weit entfernte Kreaturen auf dem Gelände von Distant Horizons nicht mehr versteckt, als stünden sie über der Leere, wo es dieses Land mit geringerem Detail speichert.
+- **Living Horizon funktioniert wieder mit Forge** — Das Spiel hält beim Start nicht mehr mit einer Warnung zu Living Horizon an, die Menüs der Mod zeigen ihre Texte statt roher Schlüssel, und ab Minecraft 1.21.6 zeigt die Mod ferne Kreaturen und Spieler wieder an, statt nichts zu tun. (Forge, Minecraft 1.20.4 und neuer.)
+- **Erratene Kreaturen erscheinen sofort** — Erratene Kreaturen werden jetzt angezeigt, sobald du sie ansiehst, auch durch das Fernrohr, statt lange unsichtbar zu bleiben, während du mit Voxy oder Distant Horizons neues Land erkundest. Wo Voxy oder Distant Horizons einmal Gelände angezeigt hat, erscheinen Kreaturen jetzt sofort, auch in späteren Sitzungen.
+- **Flüssigere Bildrate mit vielen entfernten Kreaturen auf neueren Grafikkarten** — *Verdeckte auslassen* weicht nicht mehr auf einen viel langsameren Weg aus, um vom Gelände verdeckte Kreaturen zu finden, wenn das Spiel mit einer älteren OpenGL-Version läuft, als die Karte bietet, wie NVIDIA-Karten mit Minecraft 26.3. Mit Hunderten entfernter Kreaturen konnte das viele Bilder pro Sekunde kosten.
+- **Vereinfachte Bilder für jede Kreatur in der Nähe vorbereitet** — Die Kreaturen, die das Spiel selbst um dich herum zeichnet, bekommen ihre vereinfachten Bilder jetzt auch vorbereitet, während du woanders hinschaust, statt nur die auf dem Bildschirm, sodass sie beim Umdrehen nicht mehr warten.
+- **Große Kreaturen folgen Ihren Vereinfachungseinstellungen** — Riesen, Pferde und andere große Kreaturen werden jetzt wie die anderen jenseits der *Vereinfachungsweite* zu vereinfachten Bildern, statt aus der Nähe oder mit erhöhter *Mindestgröße* wieder zu vollen Modellen zu werden.
+- **Kreaturen an der Leine bleiben aus der Ferne sichtbar** — Händlerlamas und andere Kreaturen an der Leine werden jetzt korrekt in der Ferne angezeigt, statt jenseits der Sichtweite zu verschwinden, wenn dein Spiel nicht mehr weiß, wer ihre Leine hält. (Minecraft 1.21.5 und neuer.)
+- **Kreaturen-Schalter wechseln in der richtigen Reihenfolge** — In *Ferne Kreaturen & Objekte* blendet ein Klick auf eine Kreatur mit *Reglos* sie jetzt aus, statt sie wieder auf *Wandernd* zu setzen. (Minecraft 1.21.10 und älter.)
+- **Reiter der Kreaturenliste vollständig dargestellt** — Die Reiter *Kreaturen* und *Objekte* in *Ferne Kreaturen & Objekte* erscheinen jetzt als Schaltflächen statt nur als Text. (Minecraft 1.20.1.)
+- **Living-Horizon-Schaltfläche immer an ihrem Platz** — Die Schaltfläche *Living Horizon …* im *Optionen*-Bildschirm des Spiels steht jetzt unter *Telemetriedaten …* oder, wenn der Bildschirm zu klein ist, über den Menüs, und überlappt *Fertig* nicht mehr, wenn du aus einem der Menüs dieses Bildschirms zurückkehrst. (Forge und NeoForge.)
+
+## 0.19.0 — 2026-11-28
+
+### Server
+
+#### Neu
+- **Offline‐Spieler in der Spielerliste, nach deiner Wahl** — Spieler mit der Mod sehen in ihrer Spielerliste (Tab), wer sich abgemeldet hat. Serverbetreiber können die Liste mit `offlineInTabList` in `config/livinghorizon-server.json` auf Online‐Spieler beschränken. Spieler mit einer älteren Version der Mod führen sie immer auf.
+
+### Client
+
+#### Neu
+- **Vereinfachte Bilder bleiben in Bewegung** — Ferne Kreaturen, Spieler und Objekte, die als vereinfachte Bilder gezeichnet werden, bewegen sich jetzt weiter: Sie laufen, reiten mit sich bewegenden Beinen ihres Reittiers und rudern in ihren Booten, statt erstarrt in einer einzigen Haltung dahinzugleiten. Das braucht mehr Videospeicher: Jedes, das sich bewegt, braucht dreimal so viel für seine Bilder. *Weite animierter Bilder* legt fest, wie weit sie sich bewegen, *Animierte Bilder* schaltet es aus, und *Bildvorschau …* zeigt, welche animiert sind.
+- **Offline‐Spieler in der Spielerliste** — Abgemeldete Spieler erscheinen jetzt in der Spielerliste (Tab), nach den Online‐Spielern, mit ihrem Kopf und ihrem Namen in Grau, die zuletzt gegangenen zuerst: Du siehst auf einen Blick, wer auf dem Server spielt. Abschalten lässt es sich mit *Offline in Spielerliste*. Auch allein in einer Welt öffnet sich die Liste jetzt, wenn sie Offline‐Spieler zu zeigen hat.
+- **Voreinstellung Kartoffel** — Die neue Voreinstellung *Kartoffel* stellt alles für die schwächsten Rechner auf das Minimum. Fast alle fernen Kreaturen werden dann als vereinfachte Bilder gezeichnet, die weiterhin laufen, statt als vollständige Modelle.
+
+#### Verbessert
+- **Übersichtlichere Einstellungen** — Selten geänderte Einstellungen liegen jetzt hinter einer Schaltfläche *Erweitert …* in jedem Abschnitt, auf dem Bildschirm der Mod und auf ihrer Seite in Sodiums Grafikeinstellungen. Die *Debug‐Optionen* behalten nur die Werkzeuge, um zu sehen, was die Mod tut. Keine Einstellung ändert ihren Wert.
+- **Alle Builds leichter zu finden** — Alle Minecraft-Versionen und Loader werden jetzt als Beta veröffentlicht. Sie erscheinen damit auf CurseForge und in Launchern, die Alpha-Versionen ausblenden.
+- **Kreaturen aus GeckoLib-Mods in der Ferne** — Kreaturen aus Mods, die GeckoLib verwenden, etwa Naturalist, werden jetzt in der Ferne und als vereinfachte Bilder (*Vereinfachte Kreaturen*) angezeigt, statt jenseits der Sichtweite zu verschwinden. (Minecraft 1.21.2 bis 1.21.8.)
+- **Offline‐Zusatz nach Wahl** — Das (offline) nach dem Namen über abgemeldeten Spielern lässt sich jetzt mit *Offline‐Zusatz* ausblenden, sodass nur ihr Name bleibt.
+- **Sanfterer Wechsel zu vereinfachten Bildern** — Ferne Spieler, die online sind, drehen sich jetzt wie Kreaturen sanft in den Winkel, in dem ihr vereinfachtes Bild sie zeigt, statt sich auf einen Schlag zu drehen, wenn das Bild übernimmt. Jede Figur braucht jetzt dieselben wenigen Blöcke für die Drehung, unabhängig von der *Vereinfachungsweite*. (Minecraft 1.21.2 und neuer für Spieler, die online sind.)
+- **Ferne Kreaturen verschwinden in einer Rauchwolke** — Wenn eine ferne Kreatur, die du siehst, gar nicht mehr da ist (sie ist gestorben oder weitergezogen, während du weg warst), verschwindet sie jetzt in derselben Rauchwolke wie eine sterbende Kreatur im Spiel, statt einfach auszublenden. Sie richtet sich nach der Einstellung *Partikel* des Spiels. Endermen teleportieren sich stattdessen weg.
+
+#### Behoben
+- **Vereinfachte Kreaturen stehen mit Fresh Animations richtig** — Mit Fresh Animations zeigen die vereinfachten Bilder ferner Kreaturen sie jetzt aufrecht, von jeder Seite gleich, statt geneigt, mit gesenktem Kopf oder von Blickwinkel zu Blickwinkel in einer anderen Haltung. Eine Kreatur behält auch ihr eigenes Aussehen aus dem Paket, Hörner inklusive, statt manchmal das einer anderen zu tragen.
+- **Ferne GeckoLib-Kreaturen laufen natürlich** — Ferne Kreaturen aus Mods, die GeckoLib verwenden, spielen jetzt ihre Laufanimation ab, wenn sie sich bewegen, statt in ihrer Ruhehaltung dahinzugleiten. (Minecraft 1.20.1 bis 1.21.4.)
+- **Riesige Kreaturen bleiben aus der Ferne sichtbar** — Kreaturen anderer Mods, deren Modell weit größer als ihre Hitbox ist, etwa riesige Bosse, werden jetzt in der Ferne angezeigt, sobald ein Teil von ihnen zu sehen ist. Sie verschwinden nicht mehr, sobald ihre Mitte den Bildschirm verlässt oder ein Hügel ihre Füße verdeckt.
+- **Die Vögel aus The Graveyard fliegen in der Ferne** — Ferne Krähen, Raben und Elstern aus The Graveyard fliegen jetzt mit schlagenden Flügeln, statt am Boden zu laufen.
+- **Ferne Kreaturen blitzen nicht mehr am Himmel auf** — Kreaturen, die in der Ferne auftauchen, erscheinen nicht mehr kurz in der Luft, um dann an ihren Platz zu springen. Sie erscheinen dort, wo sie stehen.
+- **Drachen aus Useless Reptile in der Ferne animiert** — Ferne Drachen aus Useless Reptile spielen jetzt ihre Animationen ab, statt mit ausgebreiteten Flügeln und Gliedern starr dazustehen. (Minecraft 1.21.11 und neuer.)
+
 ## 0.18.1 — 2026-11-24
 
 ### Client

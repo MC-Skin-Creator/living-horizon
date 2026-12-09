@@ -29,7 +29,7 @@ class MobKindsTest {
             "minecraft:oak_chest_boat", "minecraft:spruce_chest_boat", "minecraft:birch_chest_boat",
             "minecraft:jungle_chest_boat", "minecraft:acacia_chest_boat", "minecraft:cherry_chest_boat",
             "minecraft:dark_oak_chest_boat", "minecraft:pale_oak_chest_boat", "minecraft:mangrove_chest_boat",
-            "minecraft:bamboo_chest_raft");
+            "minecraft:bamboo_chest_raft", "minecraft:enderman");
 
     @Test
     void neverRenumbers() {

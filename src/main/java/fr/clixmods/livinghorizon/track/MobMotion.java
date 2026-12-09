@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -10,6 +11,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -111,19 +113,30 @@ final class MobMotion {
      * back. The ticks it rested untouched are made up all at once, before anything reads it
      * ({@code MobMemory.catchUp}): it stands where it stood, so only its clocks move.
      */
-    void rest(LivingEntity puppet, int ticks) {
-        if (ticks <= 0) return;
-        held += ticks;
-        puppet.setOldPosAndRot();
-        puppet.yBodyRotO = puppet.yBodyRot;
-        puppet.yHeadRotO = puppet.yHeadRot;
+    /**
+     * How fast its legs swing for a stride: three times for a baby. Read once per copy: asked every
+     * tick of thousands of copies, the synched age behind {@code isBaby} was a tenth of their tick.
+     */
+    private float legScale(LivingEntity puppet) {
         if (puppet.getId() != restedId) {
             restedId = puppet.getId();
             restedScale = puppet.isBaby() ? 3f : 1f;
         }
+        return restedScale;
+    }
+
+    void rest(LivingEntity puppet, int ticks) {
+        if (ticks <= 0) return;
+        held += ticks;
+        puppet.setOldPosAndRot();
+        puppet.setDeltaMovement(Vec3.ZERO);
+        puppet.yBodyRotO = puppet.yBodyRot;
+        puppet.yHeadRotO = puppet.yHeadRot;
+        float scale = legScale(puppet);
         // The legs slow down by 0.6 a tick: past a few dozen ticks they stand still for good.
-        for (int i = Math.min(ticks, 64); i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, restedScale);
+        for (int i = Math.min(ticks, 64); i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
         puppet.tickCount += ticks;
+        CreatureCompats.animate(puppet, false);
     }
 
     double x() {
@@ -151,6 +164,7 @@ final class MobMotion {
         lift = 0;
         apply(puppet, 0);
         puppet.setOldPosAndRot();
+        puppet.setDeltaMovement(Vec3.ZERO);
         puppet.yBodyRotO = body + backwards;
         puppet.yHeadRotO = head + backwards;
         MobGait.moved(puppet);
@@ -477,13 +491,18 @@ final class MobMotion {
         puppet.yHeadRotO = puppet.yHeadRot;
         // Where it already stands, the game would only make it the same box again.
         if (puppet.getX() != x || puppet.getY() != y + lift || puppet.getZ() != z) puppet.setPos(x, y + lift, z);
+        // The step just taken as its motion, as a mob the server moves has: GeckoLib 4 plays a
+        // mob's walk only when it moves, read there, and a copy walking with none slid in its idle.
+        puppet.setDeltaMovement(puppet.getX() - puppet.xo, puppet.getY() - puppet.yo, puppet.getZ() - puppet.zo);
+        // A mod that chooses its animations in the tick, which a copy never runs.
+        CreatureCompats.animate(puppet, moved > 0.01);
         puppet.setYRot(body + backwards);
         puppet.setXRot(pitch);
         puppet.yBodyRot = body + backwards;
         puppet.yHeadRot = head + backwards;
         // Legs as it moves, even still: moved by the server or walking back to its spot, a mob
         // with its legs at rest slides. Standing, they are at rest anyway.
-        Puppets.walk(puppet, (float) Math.min(moved * 4.0, 1.0), 0.4f, puppet.isBaby() ? 3f : 1f);
+        Puppets.walk(puppet, (float) Math.min(moved * 4.0, 1.0), 0.4f, legScale(puppet));
         // Every tick, still or not: the game plays idle movements at tickCount plus the frame's
         // part of a tick, and with tickCount stopped they ran a tick's worth and snapped back,
         // twenty times a second.

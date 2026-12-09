@@ -9,8 +9,8 @@
 #   fix: / perf:               -> patch
 #   anything else              -> no release
 #
-# With --min-patch, a patch bump is produced even when nothing earns a release.
-# Kept for builds that must always carry a version, even with nothing release-worthy.
+# With --min-patch, a patch bump is produced even when nothing earns a release: a
+# pre-release of develop for the testers always previews a version above the last one.
 #
 # The Minecraft version is deliberately absent: game compatibility is carried by
 # the artifact name, never by the mod version.

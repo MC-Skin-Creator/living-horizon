@@ -4,16 +4,13 @@ package fr.clixmods.livinghorizon.ui;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.QualityPreset;
-import fr.clixmods.livinghorizon.track.FarPlayerTracker;
-import fr.clixmods.livinghorizon.track.Foresight;
-import fr.clixmods.livinghorizon.track.MobScan;
+import fr.clixmods.livinghorizon.Simplification;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigState;
 import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
 import net.caffeinemc.mods.sodium.api.config.option.ControlValueFormatter;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.OptionBuilder;
-import net.caffeinemc.mods.sodium.api.config.structure.OptionGroupBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.OptionPageBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -88,17 +85,27 @@ public final class SodiumOptions implements ConfigEntryPoint {
     private OptionPageBuilder impostors(ConfigBuilder b, FarConfig d) {
         return b.createOptionPage().setName(Component.translatable(KEY + "impostorsSection"))
                 .addOptionGroup(b.createOptionGroup()
-                        .addOption(bool(b, "impostors", d.impostors, v -> FarConfig.get().impostors = v,
+                        .addOption(mode(b, "impostors", d.impostors, v -> FarConfig.get().impostors = v,
                                 () -> FarConfig.get().impostors))
-                        .addOption(bool(b, "impostorEntities", d.impostorEntities, v -> FarConfig.get().impostorEntities = v,
+                        .addOption(mode(b, "impostorEntities", d.impostorEntities, v -> FarConfig.get().impostorEntities = v,
                                 () -> FarConfig.get().impostorEntities))
-                        .addOption(bool(b, "impostorPlayers", d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
+                        .addOption(mode(b, "impostorPlayers", d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
                                 () -> FarConfig.get().impostorPlayers))
-                        .addOption(bool(b, "impostorBirds", d.impostorBirds, v -> FarConfig.get().impostorBirds = v,
-                                () -> FarConfig.get().impostorBirds))
-                        .addOption(bool(b, "impostorShading", d.impostorShading, v -> FarConfig.get().impostorShading = v,
-                                () -> FarConfig.get().impostorShading)
+                        .addOption(impact(b.createEnumOption(id("impostorBirds"), BirdPictures.class)
+                                .setName(Component.translatable(KEY + "impostorBirds"))
+                                .setTooltip(FarConfigScreen.modeTooltip("impostorBirds", Simplification.FLAT))
+                                .setElementNameProvider(p -> FarConfigScreen.modeName(p.mode))
+                                .setDefaultValue(BirdPictures.of(d.impostorBirds))
+                                .setStorageHandler(storage)
+                                .setBinding(p -> FarConfig.get().impostorBirds = p.mode,
+                                        () -> BirdPictures.of(FarConfig.get().impostorBirds)), "impostorBirds"))
+                        .addOption(bool(b, "impostorAnimation", d.impostorAnimation,
+                                v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(bool(b, "impostorPlayerPostures", d.impostorPlayerPostures,
+                                v -> FarConfig.get().impostorPlayerPostures = v, () -> FarConfig.get().impostorPlayerPostures)
+                                .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers")))
+                        .addOption(opens(b, "impostorOctaSettings", OctahedralScreen::new))
                         .addOption(blocks(b, "impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE, d.impostorDistance,
                                 v -> FarConfig.get().impostorDistance = v, () -> FarConfig.get().impostorDistance)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
@@ -106,6 +113,12 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().impostorPixels = v, () -> FarConfig.get().impostorPixels,
                                 unit("impostorPixels", "pixels", 0))
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                        .addOption(blocks(b, "impostorAnimationDistance", FarConfig.MIN_ANIMATION_DISTANCE,
+                                FarConfig.MAX_ANIMATION_DISTANCE, d.impostorAnimationDistance,
+                                v -> FarConfig.get().impostorAnimationDistance = v,
+                                () -> FarConfig.get().impostorAnimationDistance)
+                                .setEnabledProvider(state -> any(PICTURED).apply(state)
+                                        && state.readBooleanOption(id("impostorAnimation")), ids(ANIMATED)))
                         .addOption(integer(b, "impostorMobMemory", FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY,
                                 d.impostorMobMemory, v -> FarConfig.get().impostorMobMemory = v,
                                 () -> FarConfig.get().impostorMobMemory,
@@ -115,9 +128,9 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 d.impostorPlayerMemory, v -> FarConfig.get().impostorPlayerMemory = v,
                                 () -> FarConfig.get().impostorPlayerMemory,
                                 unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY))
-                                .setEnabledProvider(on("impostorPlayers"), id("impostorPlayers"))))
+                                .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers"))))
                 .addOptionGroup(b.createOptionGroup()
-                        .addOption(opens(b, "impostorPreview", ImpostorScreen::new)));
+                        .addOption(opens(b, "simplificationAdvanced", SimplificationAdvancedScreen::new)));
     }
 
     private OptionPageBuilder players(ConfigBuilder b, FarConfig d) {
@@ -125,11 +138,9 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(bool(b, "enabled", d.enabled, v -> FarConfig.get().enabled = v,
                                 () -> FarConfig.get().enabled))
-                        .addOption(bool(b, "showVehicles", d.showVehicles, v -> FarConfig.get().showVehicles = v,
-                                () -> FarConfig.get().showVehicles))
                         .addOption(reach(b, "playerMaxDistance", d.playerMaxDistance,
                                 v -> FarConfig.get().playerMaxDistance = v, () -> FarConfig.get().playerMaxDistance)))
-                .addOptionGroup(b.createOptionGroup()
+                .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "players.offline"))
                         .addOption(bool(b, "offlinePlayers", d.offlinePlayers, v -> FarConfig.get().offlinePlayers = v,
                                 () -> FarConfig.get().offlinePlayers))
                         .addOption(count(b, "maxOfflinePlayers", FarConfig.MAX_OFFLINE, FarConfig.UNLIMITED_OFFLINE, d.maxOfflinePlayers,
@@ -142,20 +153,15 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 () -> FarConfig.get().offlineRoam)
                                 .setEnabledProvider(s -> s.readBooleanOption(id("offlinePlayers"))
                                         && s.readBooleanOption(id("offlineLife")), id("offlinePlayers"), id("offlineLife")))
-                        .addOption(bool(b, "offlineNames", d.offlineNames, v -> FarConfig.get().offlineNames = v,
-                                () -> FarConfig.get().offlineNames)
-                                .setEnabledProvider(on("offlinePlayers"), id("offlinePlayers")))
-                        .addOption(button(b, "forgetSleepers", parent -> confirm(parent, "forgetSleepers",
-                                () -> FarPlayerTracker.get().resting().forgetAll()))));
+                        .addOption(opens(b, "playersAdvanced", PlayersAdvancedScreen::new)));
     }
 
     private OptionPageBuilder mobs(ConfigBuilder b, FarConfig d) {
         // In three parts, as on the mod's own screen: what goes for both, the mobs, the other entities.
         return b.createOptionPage().setName(Component.translatable(KEY + "mobs"))
-                .addOptionGroup(scan(b, d, b.createOptionGroup().setName(Component.translatable(KEY + "mobs.general"))
+                .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "mobs.general"))
                         .addOption(opens(b, "chooseMobs", MobTypesScreen::new))
-                        .addOption(button(b, "forgetMobs", parent -> confirm(parent, "forgetMobs",
-                                () -> FarPlayerTracker.get().mobs().forgetAll())))))
+                        .addOption(opens(b, "mobsAdvanced", MobsAdvancedScreen::new)))
                 .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "mobs.creatures"))
                         .addOption(bool(b, "distantMobs", d.distantMobs, v -> FarConfig.get().distantMobs = v,
                                 () -> FarConfig.get().distantMobs))
@@ -163,10 +169,6 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().seedMobs = v, () -> FarConfig.get().seedMobs))
                         .addOption(count(b, "maxDistantMobs", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantMobs,
                                 v -> FarConfig.get().maxDistantMobs = v, () -> FarConfig.get().maxDistantMobs))
-                        .addOption(bool(b, "rememberNamedMobs", d.rememberNamedMobs,
-                                v -> FarConfig.get().rememberNamedMobs = v, () -> FarConfig.get().rememberNamedMobs))
-                        .addOption(bool(b, "hideUndergroundMobs", d.hideUndergroundMobs,
-                                v -> FarConfig.get().hideUndergroundMobs = v, () -> FarConfig.get().hideUndergroundMobs))
                         .addOption(reach(b, "mobMaxDistance", d.mobMaxDistance,
                                 v -> FarConfig.get().mobMaxDistance = v, () -> FarConfig.get().mobMaxDistance))
                         .addOption(integer(b, "animationMinPixels", 0, 40, d.animationMinPixels,
@@ -183,57 +185,6 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)));
     }
 
-    /** "Scan the chunks around": only in a single player world, read again whenever the screen is built. */
-    /** The scan's two settings, added to {@code group}. */
-    private OptionGroupBuilder scan(ConfigBuilder b, FarConfig d, OptionGroupBuilder group) {
-        return group
-                .addOption(b.createIntegerOption(id("scanRadius"))
-                        .setName(Component.translatable(KEY + "scanRadius"))
-                        .setTooltip(tooltip("scanRadius"))
-                        .setRange(MobScan.MIN_RADIUS, MobScan.MAX_RADIUS, 1)
-                        .setValueFormatter(v -> Component.translatable(KEY + "scanRadius.value", v))
-                        .setDefaultValue(d.scanRadius)
-                        .setStorageHandler(storage)
-                        .setBinding(v -> FarConfig.get().scanRadius = v,
-                                () -> Math.clamp(FarConfig.get().scanRadius, MobScan.MIN_RADIUS, MobScan.MAX_RADIUS)))
-                .addOption(b.createExternalButtonOption(id("scanMobs"))
-                        .setName(Component.translatable(KEY + "scanMobs"))
-                        .setTooltip(Component.translatable(KEY + "scanMobs.tooltip"))
-                        .setEnabledProvider(s -> MobScan.available(Minecraft.getInstance()), ConfigState.UPDATE_ON_REBUILD)
-                        .setScreenConsumer(parent -> {
-                            Minecraft minecraft = Minecraft.getInstance();
-                            if (!MobScan.available(minecraft)) return;
-                            FarConfig.save();
-                            minecraft.setScreen(null);
-                            MobScan.start(minecraft, FarConfig.get().scanRadius);
-                        }))
-                .addOption(b.createIntegerOption(id("foreseeRadius"))
-                        .setName(Component.translatable(KEY + "foreseeRadius"))
-                        .setTooltip(tooltip("foreseeRadius"))
-                        .setRange(Foresight.MIN_RADIUS, Foresight.MAX_RADIUS, 1)
-                        .setValueFormatter(v -> Component.translatable(KEY + "foreseeRadius.value", v))
-                        .setDefaultValue(d.foreseeRadius)
-                        .setStorageHandler(storage)
-                        .setBinding(v -> FarConfig.get().foreseeRadius = v,
-                                () -> Math.clamp(FarConfig.get().foreseeRadius, Foresight.MIN_RADIUS, Foresight.MAX_RADIUS)))
-                .addOption(b.createExternalButtonOption(id("foreseeMobs"))
-                        .setName(Component.translatable(KEY + "foreseeMobs"))
-                        .setTooltip(Component.translatable(KEY + "foreseeMobs.tooltip"))
-                        .setEnabledProvider(s -> foreseeable(), ConfigState.UPDATE_ON_REBUILD)
-                        .setScreenConsumer(parent -> {
-                            Minecraft minecraft = Minecraft.getInstance();
-                            if (!foreseeable()) return;
-                            FarConfig.save();
-                            minecraft.setScreen(null);
-                            FarPlayerTracker.get().mobs().foresight().start(minecraft, FarConfig.get().foreseeRadius);
-                        }));
-    }
-
-    /** Whether <i>Guess Nearby Mobs</i> can run here: a world played here, or a server sharing its seed. */
-    private static boolean foreseeable() {
-        return FarPlayerTracker.get().mobs().foresight().available(Minecraft.getInstance());
-    }
-
     private OptionPageBuilder birds(ConfigBuilder b, FarConfig d) {
         Function<ConfigState, Boolean> birds = on("skyBirds");
         return b.createOptionPage().setName(Component.translatable(KEY + "birds"))
@@ -246,15 +197,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 .setEnabledProvider(birds, id("skyBirds")))
                         .addOption(blocks(b, "birdMaxDistance", 100, 3000, d.birdMaxDistance,
                                 v -> FarConfig.get().birdMaxDistance = v, () -> FarConfig.get().birdMaxDistance)
-                                .setEnabledProvider(birds, id("skyBirds")))
-                        .addOption(blocks(b, "birdMinHeight", 0, 200, d.birdMinHeight,
-                                v -> FarConfig.get().birdMinHeight = v, () -> FarConfig.get().birdMinHeight)
                                 .setEnabledProvider(birds, id("skyBirds"))))
                 .addOptionGroup(b.createOptionGroup()
-                        .addOption(integer(b, "birdSize", 1, 6, d.birdSize,
-                                v -> FarConfig.get().birdSize = v, () -> FarConfig.get().birdSize,
-                                unit("birdSize", "multiplier", 1))
-                                .setEnabledProvider(birds, id("skyBirds")))
                         .addOption(b.createEnumOption(id("birdStyle"), BirdStyle.class)
                                 .setName(Component.translatable(KEY + "birdStyle"))
                                 .setTooltip(tooltip("birdStyle"))
@@ -263,7 +207,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 .setStorageHandler(storage)
                                 .setBinding(s -> FarConfig.get().birdStyle = s.id, () -> BirdStyle.of(FarConfig.get().birdStyle))
                                 .setEnabledProvider(birds, id("skyBirds")))
-                        .addOption(opens(b, "chooseBirds", BirdTypesScreen::new)));
+                        .addOption(opens(b, "chooseBirds", BirdTypesScreen::new))
+                        .addOption(opens(b, "birdsAdvanced", BirdsAdvancedScreen::new)));
     }
 
     /** Once Sodium has saved the changed options: the preset on top of them, then the file. */
@@ -329,26 +274,38 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     private OptionBuilder bool(ConfigBuilder b, String name, boolean fallback, Consumer<Boolean> set,
                                java.util.function.Supplier<Boolean> get) {
-        return b.createBooleanOption(id(name))
+        return impact(b.createBooleanOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setDefaultValue(fallback)
                 .setStorageHandler(storage)
-                .setBinding(set, get);
+                .setBinding(set, get), name);
+    }
+
+    /** How a kind is simplified, every mode offered: named and explained as on the mod's own screen. */
+    private OptionBuilder mode(ConfigBuilder b, String name, Simplification fallback, Consumer<Simplification> set,
+                               java.util.function.Supplier<Simplification> get) {
+        return impact(b.createEnumOption(id(name), Simplification.class)
+                .setName(Component.translatable(KEY + name))
+                .setTooltip(FarConfigScreen.modeTooltip(name, Simplification.ALL))
+                .setElementNameProvider(FarConfigScreen::modeName)
+                .setDefaultValue(fallback)
+                .setStorageHandler(storage)
+                .setBinding(set, get), name);
     }
 
     private OptionBuilder integer(ConfigBuilder b, String name, int min, int max, int fallback, IntConsumer set,
                                   IntSupplier get, ControlValueFormatter format) {
         // A value out of range in the file would read as the default: shown at the nearest end instead.
         IntSupplier shown = () -> Math.clamp(get.getAsInt(), min, max);
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(min, max, 1)
                 .setValueFormatter(format)
                 .setDefaultValue(Math.clamp(fallback, min, max))
                 .setStorageHandler(storage)
-                .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt);
+                .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt), name);
     }
 
     /**
@@ -363,7 +320,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
             int value = get.getAsInt();
             return value >= unlimited ? top : Math.clamp(value, 0, last);
         };
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(0, top, 1)
@@ -373,7 +330,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .setDefaultValue(fallback >= unlimited ? top : Math.clamp(fallback, 0, last))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(last, unlimited, v -> set.accept(v >= top ? unlimited : v), get), shown)::accept,
-                        shown::getAsInt);
+                        shown::getAsInt), name);
     }
 
     /**
@@ -410,7 +367,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
             int value = get.getAsInt();
             return value <= 0 ? top : Math.clamp(value, 1, FarConfig.MAX_DISTANCE);
         };
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(1, top, 1)
@@ -419,7 +376,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .setDefaultValue(fallback <= 0 ? top : Math.clamp(fallback, 1, FarConfig.MAX_DISTANCE))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(FarConfig.MAX_DISTANCE, Integer.MAX_VALUE,
-                        v -> set.accept(v >= top ? 0 : v), get), shown)::accept, shown::getAsInt);
+                        v -> set.accept(v >= top ? 0 : v), get), shown)::accept, shown::getAsInt), name);
     }
 
     /** A number in a unit, as {@link FarConfigScreen} writes it ("30s", "6px", "100%"); the zero of a range from 0 as its text. */
@@ -505,15 +462,28 @@ public final class SodiumOptions implements ConfigEntryPoint {
         return state -> state.readBooleanOption(id(name));
     }
 
-    /** The switches of the flat pictures: what the pictures' distance and size follow, and the mobs' memory. */
+    /** Whether a kind is pictured, in any mode, as the page has it now. */
+    private static boolean pictured(ConfigState state, String name) {
+        return "impostorBirds".equals(name) ? state.readEnumOption(id(name), BirdPictures.class) != BirdPictures.OFF
+                : state.readEnumOption(id(name), Simplification.class).on();
+    }
+
+    private static Function<ConfigState, Boolean> pictured(String name) {
+        return state -> pictured(state, name);
+    }
+
+    /** The kinds' modes: what the pictures' distance and size follow, and the mobs' memory. */
     private static final String[] PICTURED = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds"};
     private static final String[] NOT_PLAYERS = {"impostors", "impostorEntities", "impostorBirds"};
+    /** What animated pictures follow: any figure as a picture, and their movement. */
+    private static final String[] ANIMATED = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds",
+            "impostorAnimation"};
 
-    /** On while any of these switches is on. */
+    /** On while any of these kinds is pictured. */
     private static Function<ConfigState, Boolean> any(String[] names) {
         return state -> {
             for (String name : names) {
-                if (state.readBooleanOption(id(name))) return true;
+                if (pictured(state, name)) return true;
             }
             return false;
         };
@@ -523,6 +493,22 @@ public final class SodiumOptions implements ConfigEntryPoint {
         Identifier[] ids = new Identifier[names.length];
         for (int i = 0; i < names.length; i++) ids[i] = id(names[i]);
         return ids;
+    }
+
+    /**
+     * The row's impact on the frame rate ({@link Impact}), which Sodium says under its tooltip. Left
+     * out on a Sodium 0.8 release without it: the row is shown all the same.
+     */
+    private static <B extends net.caffeinemc.mods.sodium.api.config.structure.StatefulOptionBuilder<?>> B impact(B builder,
+                                                                                                            String name) {
+        Impact impact = Impact.of(name);
+        if (impact == null) return builder;
+        try {
+            builder.setImpact(net.caffeinemc.mods.sodium.api.config.option.OptionImpact.valueOf(impact.name()));
+        } catch (LinkageError | IllegalArgumentException e) {
+            LivingHorizonClient.LOGGER.debug("Sodium shows no impact for {}", name, e);
+        }
+        return builder;
     }
 
     private static Component tooltip(String name) {
@@ -535,7 +521,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     /** {@link QualityPreset}, and the settings that match none of them. */
     public enum Preset {
-        LOW(QualityPreset.LOW), NORMAL(QualityPreset.NORMAL), HIGH(QualityPreset.HIGH), ULTRA(QualityPreset.ULTRA),
+        POTATO(QualityPreset.POTATO), LOW(QualityPreset.LOW), NORMAL(QualityPreset.NORMAL), HIGH(QualityPreset.HIGH), ULTRA(QualityPreset.ULTRA),
         CUSTOM(null);
 
         final @Nullable QualityPreset preset;
@@ -552,6 +538,24 @@ public final class SodiumOptions implements ConfigEntryPoint {
             QualityPreset current = QualityPreset.of(config);
             for (Preset p : values()) if (p.preset == current) return p;
             return CUSTOM;
+        }
+    }
+
+    /**
+     * {@link FarConfig#impostorBirds}: the modes birds have, classic pictures only. An enum of its own
+     * rather than allowed values, which older Sodium 0.8 releases may not offer.
+     */
+    public enum BirdPictures {
+        OFF(Simplification.OFF), CLASSIC(Simplification.CLASSIC);
+
+        final Simplification mode;
+
+        BirdPictures(Simplification mode) {
+            this.mode = mode;
+        }
+
+        static BirdPictures of(Simplification mode) {
+            return mode.on() ? CLASSIC : OFF;
         }
     }
 

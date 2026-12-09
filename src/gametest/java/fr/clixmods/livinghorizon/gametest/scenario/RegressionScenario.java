@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.debug.Benchmark;
@@ -143,14 +144,14 @@ public final class RegressionScenario implements Scenario {
         });
         context.waitTicks(200);
         for (boolean impostors : new boolean[]{false, true}) {
-            Scene.configure(context, config -> config.impostors = impostors);
+            Scene.configure(context, config -> config.impostors = impostors ? Simplification.OCTAHEDRAL : Simplification.OFF);
             if (impostors) context.waitFor(minecraft -> ImpostorAtlas.sheets() > 0 || ImpostorAtlas.failed(), 2000);
             String mode = impostors ? "impostors" : "models";
             pair(context, view + "-" + mode, false);
             numbers(context, view + "." + mode);
         }
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.debugBoxes = true;
         });
         pair(context, view + "-boxes", true);

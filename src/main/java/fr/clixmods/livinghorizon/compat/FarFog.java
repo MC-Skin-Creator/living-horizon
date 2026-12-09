@@ -5,50 +5,33 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
 //?}
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
-import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-
 /**
- * Voxy's fog on the world's entities, without a shader pack (Lodistance's too: see
- * {@link #lodistance}). Voxy fogs its terrain the way the
- * game fogs the world (the environmental fog: none at its start, full at its end, 1024 blocks in
- * a clear overworld), but stops it growing past a distance of its own: the render distance, at
- * least 320 blocks, times the square root of 3 (1.5 render distances before 0.2.6). The game's
- * fog on entities keeps growing: a mob past that distance was paler than the hill it stood on,
- * down to a flat patch of fog colour near the fog's end.
+ * The far-terrain mods' fog on the world's entities, without a shader pack: each mod's
+ * {@link TerrainFog}, asked in the order of {@link FarTerrainMods}, those that take the
+ * game's fog away and fog their terrain themselves before those that cap the game's. The first
+ * that answers gives the entities its fog; none, and they keep the game's.
  *
- * <p>The game's shaders mix an entity's colour with the fog colour by the fog times that
- * colour's alpha, the fog going linearly from its start to its end. Ending it at Voxy's
- * distance and scaling the alpha by the fog Voxy reaches there gives Voxy's curve exactly: the
- * same fog up to that distance, all the way from the camera, and Voxy's from there on. The
- * game writes that fog next to its own ({@code FogRendererMixin}), and it is bound while the
- * world's entities are drawn, nowhere else: the sky, the clouds and the terrain keep the game's.
- * Only the enchantment glint and lightning, which read the fog without its alpha, fade a little
- * sooner.
- *
- * <p>Before 1.21.6 the game's fog is one value, set for whatever is drawn next ({@link GameFog}):
- * Distant Horizons' is set while the world's entities are drawn ({@link DhFog#fitSmooth}), and
- * the game's put back after. Voxy is not there before 1.21.6.
+ * <p>From 1.21.6 the game writes that fog next to its own ({@code FogRendererMixin}), and it is
+ * bound while the world's entities are drawn, nowhere else: the sky, the clouds and the terrain
+ * keep the game's. Before 1.21.6 the game's fog is one value, set for whatever is drawn next
+ * ({@link GameFog}): the mod's is set while the world's entities are drawn, and the game's put
+ * back after.
  */
 public final class FarFog {
     /** Where our fog sits in the game's fog buffer, after its own: a multiple of any uniform offset alignment. */
     public static final int OFFSET = 256;
-    /** A render distance fog starting past this is off: Voxy moves it to a billion blocks. */
-    private static final float NO_RENDER_DISTANCE_FOG = 1e8f;
+    /** A fog starting past this is off: a far-terrain mod moved it out, to a billion blocks or more. */
+    static final float NO_RENDER_DISTANCE_FOG = 1e8f;
 
     private FarFog() {
     }
 
     /**
-     * The fog the entities get, from the game's this frame: Voxy's changes in it, or Distant
-     * Horizons' fog where it took the game's away ({@link DhFog}). Null where it is the game's:
-     * switched off ({@code optVoxyFog}, {@code optDhFog}), neither mod's fog, a shader pack, the
-     * game's render distance fog on, or Voxy's limit past the fog's end.
+     * The fog the entities get, from the game's this frame: a far-terrain mod's, which caps the
+     * game's or takes its place. Null where it is the game's: no mod's fog, its fix switched off,
+     * a shader pack, or the mod's fog changing nothing.
      */
     public static DhFog.@Nullable Ramps capped(float environmentalStart, float environmentalEnd,
                                               float renderDistanceStart, float renderDistanceEnd) {
@@ -60,8 +43,8 @@ public final class FarFog {
     }
 
     /**
-     * The fog the entities get before 1.21.6, from the game's start this frame: Distant
-     * Horizons' where it took the game's away. Null where it is the game's.
+     * The fog the entities get before 1.21.6, from the game's start this frame: a far-terrain
+     * mod's where it took the game's away. Null where it is the game's.
      */
     static DhFog.@Nullable Smooth cappedSmooth(float start) {
         DhFog.Smooth fog = chooseSmooth(start);
@@ -74,18 +57,9 @@ public final class FarFog {
         FarConfig config = FarConfig.get();
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (IrisLink.shaderPackOn()) return game("a shader pack fogs them");
-        DhFog.Smooth ecstatic = EcstaticLink.fog(start);
-        if (ecstatic != null) {
-            source = "Ecstatic's";
-            return ecstatic;
-        }
-        // A fog that ends close (water, lava, blindness), or Distant Horizons not drawing.
-        if (start < NO_RENDER_DISTANCE_FOG) return game("its own fog is on");
-        if (!config.optDhFog) return game("DH Fog Fix off, no fog at all");
-        DhFog.Smooth fog = DhFog.nowSmooth();
-        source = fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                : "Distant Horizons' (" + DhFog.describe() + ")";
-        return fog;
+        DhFog.Smooth smooth = askSmooth(FarTerrainMods.all(), start, NOTE);
+        // A fog that ends close (water, lava, blindness), or no mod's.
+        return smooth != TerrainFog.PASS_SMOOTH ? smooth : game("its own fog is on");
     }
 
     private static DhFog.@Nullable Ramps choose(float environmentalStart, float environmentalEnd,
@@ -99,57 +73,67 @@ public final class FarFog {
         }
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (IrisLink.shaderPackOn()) return game("a shader pack fogs them");
-        // Distant Horizons takes the game's fog away altogether, both ramps; Voxy only the render distance's.
-        if (environmentalStart >= NO_RENDER_DISTANCE_FOG && renderDistanceStart >= NO_RENDER_DISTANCE_FOG) {
-            if (!config.optDhFog) return game("DH Fog Fix off, no fog at all");
-            DhFog.Ramps ramps = DhFog.now();
-            source = ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                    : "Distant Horizons' (" + DhFog.describe() + ")";
-            return ramps;
-        }
-        DhFog.Ramps lodistance = lodistance(environmentalEnd, renderDistanceStart, renderDistanceEnd);
-        if (lodistance != null) return lodistance;
-        // A fog that ends close (water, lava, blindness) is left alone, as Voxy leaves it.
-        if (!config.optVoxyFog) return game("Voxy Fog Fix off");
-        if (renderDistanceStart < NO_RENDER_DISTANCE_FOG || environmentalEnd < 10
-                || environmentalEnd - environmentalStart <= 1) return game("its own fog is on");
-        float[] far = limited(environmentalStart, environmentalEnd, voxyLimit());
-        if (far == null) return game("neither Voxy's nor Distant Horizons' fog");
-        source = "Voxy's, stopping at " + Math.round(far[0]) + " blocks";
-        return new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
+        DhFog.Ramps ramps = ask(FarTerrainMods.all(), environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, NOTE);
+        return ramps != TerrainFog.PASS ? ramps : game("no far-terrain mod's fog");
     }
 
     /**
-     * Lodistance's fog on the entities. It pushes the game's render distance fog out to where its
-     * own terrain's fog runs, but leaves the game's other ramp, the atmospheric fog (1024 blocks in
-     * a clear overworld), which its terrain does not have: a mob a thousand blocks away was a flat
-     * patch of fog colour on clear hills. The entities get its ramp alone. Within the game's own
-     * render distance they are then a little clearer than the game's terrain behind them, at most
-     * by what that fog reaches at the render distance: the far ones matter more. Where the
-     * atmospheric fog ends before the render distance (the Nether, thick weather, water), and with
-     * Lodistance not drawing or not extending the fog, the game's is left. Null then.
+     * Asks the mods' fogs in order, those that take the game's fog away first, then those that cap
+     * it: the first answer that is not {@link TerrainFog#PASS} is the entities' fog. {@code PASS}
+     * when none answers. No game in it: the tests give it mods of their own.
      */
-    private static DhFog.@Nullable Ramps lodistance(float environmentalEnd, float renderDistanceStart,
-                                                   float renderDistanceEnd) {
-        if (!LodistanceLink.linked() || LodistanceLink.drawing() != null || !LodistanceLink.extendsFog()) return null;
-        float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
-        if (environmentalEnd <= view || !(renderDistanceEnd > renderDistanceStart)) return null;
-        source = "Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks";
-        return new DhFog.Ramps(NO_FOG, NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
+    static DhFog.@Nullable Ramps ask(FarTerrainMod[] mods, float environmentalStart, float environmentalEnd,
+                                    float renderDistanceStart, float renderDistanceEnd, TerrainFog.Note note) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (FarTerrainMod mod : mods) {
+                TerrainFog fog = mod.fog();
+                if (fog == null || fog.replaces() != (pass == 0)) continue;
+                DhFog.Ramps ramps = fog.ramps(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, note);
+                if (ramps != TerrainFog.PASS) return ramps;
+            }
+        }
+        return TerrainFog.PASS;
+    }
+
+    /** {@link #ask}, before 1.21.6: {@link TerrainFog#PASS_SMOOTH} when none answers. */
+    static DhFog.@Nullable Smooth askSmooth(FarTerrainMod[] mods, float start, TerrainFog.Note note) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (FarTerrainMod mod : mods) {
+                TerrainFog fog = mod.fog();
+                if (fog == null || fog.replaces() != (pass == 0)) continue;
+                DhFog.Smooth smooth = fog.smooth(start, note);
+                if (smooth != TerrainFog.PASS_SMOOTH) return smooth;
+            }
+        }
+        return TerrainFog.PASS_SMOOTH;
     }
 
     /** A ramp that never starts: the shaders' fog is 0 short of its start. */
-    private static final float NO_FOG = 1e9f;
+    static final float NO_FOG = 1e9f;
 
     private static <T> @Nullable T game(String why) {
         source = "the game's: " + why;
         return null;
     }
 
+    /** Where the mods' fogs say whose fog the entities get. */
+    private static final TerrainFog.Note NOTE = new TerrainFog.Note() {
+        @Override
+        public void source(String whose) {
+            source = whose;
+        }
+
+        @Override
+        public <T> @Nullable T game(String why) {
+            return FarFog.game(why);
+        }
+    };
+
     // --- What /livinghorizon lod says --------------------------------------------------------
 
     /** Whose fog the figures got last, and why. */
     private static volatile String source = "not written yet";
+
     /** The ramps the figures got last, in words. */
     private static volatile String written = "";
     /** Frames ours was bound, and frames it was not though written, and why the last one. */
@@ -174,76 +158,15 @@ public final class FarFog {
         return new float[]{Math.max(limit, start + 1), reached};
     }
 
-    /** A limit in place of Voxy's, NaN for none. */
+    /** A limit in place of the capping mod's, NaN for none. */
     private static float limitForTests = Float.NaN;
 
     /**
-     * Makes the fog stop growing at {@code blocks}, as Voxy's does, with or without Voxy; NaN
-     * for Voxy's again. For the client game tests, where Voxy cannot run.
+     * Makes the fog stop growing at {@code blocks}, as a mod's that caps it does, with or without
+     * that mod; NaN for the mods' again. For the client game tests, where no far-terrain mod runs.
      */
     public static void limitForTests(float blocks) {
         limitForTests = blocks;
-    }
-
-    // --- Voxy's settings ----------------------------------------------------------------------
-
-    private static boolean linked, broken;
-    private static @Nullable Field config, environmentalFog, hasFog;
-    private static @Nullable Method renderingEnabled, fogMode;
-    /** A Voxy before 0.2.6, which stops its fog at 1.5 render distances. */
-    private static boolean early;
-
-    /** Blocks past which Voxy's fog stops growing, or NaN where Voxy draws no fog. */
-    private static float voxyLimit() {
-        if (!linked) link();
-        if (broken || config == null) return Float.NaN;
-        try {
-            Object settings = config.get(null);
-            if (settings == null) return Float.NaN;
-            if (renderingEnabled != null && !(boolean) renderingEnabled.invoke(settings)) return Float.NaN;
-            boolean fog = fogMode != null && hasFog != null
-                    ? hasFog.getBoolean(fogMode.invoke(settings))
-                    : environmentalFog != null && environmentalFog.getBoolean(settings);
-            if (!fog) return Float.NaN;
-            float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
-            return early ? view * 1.5f : Math.max(view, 320f) * (float) Math.sqrt(3);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            broken = true;
-            LivingHorizonClient.LOGGER.warn("Voxy's fog settings could not be read: distant mobs keep the game's fog", e);
-            return Float.NaN;
-        }
-    }
-
-    private static void link() {
-        linked = true;
-        if (!Platform.isModLoaded("voxy")) return;
-        try {
-            Class<?> type = Class.forName("me.cortex.voxy.client.config.VoxyConfig");
-            config = type.getField("CONFIG");
-            try {
-                renderingEnabled = type.getMethod("isRenderingEnabled");
-            } catch (NoSuchMethodException e) {
-                renderingEnabled = null;
-            }
-            try {
-                // From 0.2.19: fog, fade, both or neither.
-                fogMode = type.getMethod("getFogMode");
-                hasFog = Class.forName("me.cortex.voxy.client.core.NormalRenderPipeline$FogMode").getField("hasFog");
-            } catch (NoSuchMethodException | ClassNotFoundException | NoSuchFieldException e) {
-                fogMode = null;
-                hasFog = null;
-                environmentalFog = type.getField("useEnvironmentalFog");
-            }
-            try {
-                type.getField("renderVanillaFog");
-                early = true;
-            } catch (NoSuchFieldException e) {
-                early = false;
-            }
-        } catch (ReflectiveOperationException | LinkageError e) {
-            broken = true;
-            LivingHorizonClient.LOGGER.warn("Voxy found, but not its fog settings: distant mobs keep the game's fog", e);
-        }
     }
 
     // --- While the entities are drawn ---------------------------------------------------------
@@ -321,10 +244,10 @@ public final class FarFog {
         return end();
     }
     //?} else {
-    /*// Before 1.21.6: the game's fog, put back after the entities while Distant Horizons' is set.
+    /*// Before 1.21.6: the game's fog, put back after the entities while a mod's is set.
     private static float @Nullable [] saved;
 
-    // Just before the world's entities are drawn: Distant Horizons' fog is set in place of the game's.
+    // Just before the world's entities are drawn: a mod's fog is set in place of the game's.
     public static void begin(@Nullable Object by) {
         if (!armed) return;
         armed = false;

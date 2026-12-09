@@ -9,10 +9,12 @@ import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Herd;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.LodWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
@@ -140,6 +142,10 @@ public final class MobMemory {
         volatile @Nullable Boolean underground;
 
         transient @Nullable Entity puppet;
+        /** Its culling box, kept with it for the frame's extraction ({@code CullBox.of}). */
+        public final transient fr.clixmods.livinghorizon.render.CullBox.Kept cull = new fr.clixmods.livinghorizon.render.CullBox.Kept();
+        /** Whether it is a mob as the list files it: 0 not known yet, 1 a mob, 2 another entity. */
+        private transient byte creature;
         /** The animation it plays, chosen from the blocks around where it is remembered; null until read. */
         transient volatile MobPaths.@Nullable Choice choice;
         transient volatile boolean planning;
@@ -172,6 +178,8 @@ public final class MobMemory {
         transient boolean still;
         /** The last choice that drew it ({@code MobMemory.choose}). */
         transient int chosenIn;
+        /** The choice copy it was last part of ({@code MobMemory.prepare}). */
+        transient int snapshotIn;
         /** The last round of guessed mobs that still wanted it ({@code MobMemory.foreseen}). */
         transient int wantedIn;
         /** Its {@link MobMotion} is settled: read by every tick without going to it, thousands of times. */
@@ -195,7 +203,14 @@ public final class MobMemory {
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
+        /** {@code MobKinds.creature} of its copy, worked out once: asked of thousands of copies every frame. */
+        public boolean creature(Entity copy) {
+            if (creature == 0) creature = MobKinds.creature(copy.getType()) ? (byte) 1 : (byte) 2;
+            return creature == 1;
+        }
         public boolean waiting() { return !gone && puppet == null && !failed; }
+        /** Resting untouched, its legs not caught up since ({@code MobMemory.catchUp}): still, whatever they say. */
+        public boolean resting() { return settled || owed > 0; }
         /** The dimension it was seen in, by id ({@code minecraft:overworld}). */
         public String dimension() { return dimension; }
         public double x() { return x; }
@@ -486,6 +501,7 @@ public final class MobMemory {
         if (entity == null) return null;
         try {
             EntityNbt.load(entity, level, tag);
+            CreatureCompats.loaded(entity, tag);
         } catch (RuntimeException e) {
             return null;
         }
@@ -503,6 +519,8 @@ public final class MobMemory {
         file = Platform.configDir()
                 .resolve("livinghorizon").resolve("mobs").resolve(RestingPlayers.safe(server) + ".json");
         foresight.open(Platform.configDir().resolve("livinghorizon").resolve("foreseen").resolve(RestingPlayers.safe(server)));
+        fr.clixmods.livinghorizon.compat.GroundMemory.open(
+                Platform.configDir().resolve("livinghorizon").resolve("ground").resolve(RestingPlayers.safe(server)));
         // No file yet: the mod has never been in this world.
         firstVisit = !Files.exists(file);
         if (firstVisit) return;
@@ -595,6 +613,7 @@ public final class MobMemory {
         forgottenWhileReading.clear();
         told.clear();
         foresight.close();
+        fr.clixmods.livinghorizon.compat.GroundMemory.close();
         firstVisit = false;
         mobs.clear();
         live.clear();
@@ -729,6 +748,61 @@ public final class MobMemory {
         dirty = true;
         chooseSoon = true;
     }
+
+    /**
+     * Forgotten because the mob is not there any more (died, despawned, never was): a copy the
+     * player was looking at goes in the puff of smoke the game shows as a mob dies, rather than
+     * blinking out.
+     */
+    private void vanish(UUID id) {
+        Remembered mob = mobs.get(id);
+        if (mob != null) poof(mob);
+        forget(id);
+    }
+
+    /**
+     * The game's puff of smoke where a copy drawn a moment ago stands, as {@code LivingEntity.makePoofParticles}
+     * makes it, and as the game's Particles setting allows. An enderman leaves the specks of its teleport.
+     */
+    private static void poof(Remembered mob) {
+        if (!FarConfig.get().vanishPuff) return;
+        Entity puppet = mob.puppet;
+        if (mob.gone || puppet == null || System.nanoTime() - mob.drawnAt > POOF_DRAWN) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = minecraft.level;
+        if (level == null || puppet.level() != level || minecraft.player == null
+                || puppet.distanceToSqr(minecraft.player) > POOF_RANGE * POOF_RANGE) return;
+        // The game's Particles setting, as for its own smoke: Decreased drops a third, Minimal all of it.
+        // Its order (All, Decreased, Minimal) is the same on every version; its class moved in 1.21.2.
+        int particles = minecraft.options.particles().get().ordinal();
+        if (particles >= 2) return;
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        if (puppet.getType() == EntityType.ENDERMAN) {
+            // An enderman teleports away instead: the purple specks the game scatters over its body as it goes.
+            for (int i = 0; i < 128; i++) {
+                if (particles == 1 && random.nextInt(3) == 0) continue;
+                level.addAlwaysVisibleParticle(ParticleTypes.PORTAL, true,
+                        puppet.getX() + (random.nextDouble() - 0.5) * puppet.getBbWidth() * 2.0,
+                        puppet.getY() + random.nextDouble() * puppet.getBbHeight(),
+                        puppet.getZ() + (random.nextDouble() - 0.5) * puppet.getBbWidth() * 2.0,
+                        (random.nextFloat() - 0.5f) * 0.2f, (random.nextFloat() - 0.5f) * 0.2f,
+                        (random.nextFloat() - 0.5f) * 0.2f);
+            }
+            return;
+        }
+        for (int i = 0; i < 20; i++) {
+            if (particles == 1 && random.nextInt(3) == 0) continue;
+            // Past the game's 32 blocks for particles too: the copies are mostly farther than that.
+            level.addAlwaysVisibleParticle(ParticleTypes.POOF, true, puppet.getRandomX(1.0), puppet.getRandomY(),
+                    puppet.getRandomZ(1.0), random.nextGaussian() * 0.02, random.nextGaussian() * 0.02,
+                    random.nextGaussian() * 0.02);
+        }
+    }
+
+    /** How long ago a copy may have been drawn to vanish in smoke: on screen, not one long out of view. */
+    private static final long POOF_DRAWN = 250_000_000L;
+    /** Blocks within which a vanishing copy leaves a puff: farther, it is a speck on screen. */
+    private static final double POOF_RANGE = 160;
 
     /**
      * A mount a far player got off, where its copy under them was: it stays there, rather than
@@ -922,15 +996,16 @@ public final class MobMemory {
 
     /**
      * Mobs, boats - a parked boat vanishes from far away just like an animal - other vehicles,
-     * other mods' aircraft and cars among them ({@link Vehicles}), and mannequins, the skinned
-     * figures that Distant Friends stands far away as fake players.
+     * other mods' aircraft and cars among them ({@link Vehicles}), mannequins, the skinned
+     * figures that Distant Friends stands far away as fake players, and the body parts of
+     * another mod's chained mobs ({@link Segments}), which are not always mobs.
      */
     static boolean rememberable(Entity entity) {
         // Mannequins came in 1.21.9.
         //? if >=1.21.9 {
-        return entity instanceof Mob || boat(entity) || entity instanceof Mannequin || Vehicles.is(entity);
+        return entity instanceof Mob || boat(entity) || entity instanceof Mannequin || Vehicles.is(entity) || Segments.chained(entity);
         //?} else
-        /*return entity instanceof Mob || boat(entity) || Vehicles.is(entity);*/
+        /*return entity instanceof Mob || boat(entity) || Vehicles.is(entity) || Segments.chained(entity);*/
     }
 
     /** A boat or a raft, chest or not, other mods' boats built on the game's included. */
@@ -991,7 +1066,9 @@ public final class MobMemory {
     /** The mob as the game saves it: variants, colours, equipment, name, age. */
     private static @Nullable CompoundTag snapshot(Entity mob, ClientLevel level) {
         try {
-            return EntityNbt.save(mob, level);
+            CompoundTag tag = EntityNbt.save(mob, level);
+            CreatureCompats.saved(mob, tag);
+            return tag;
         } catch (RuntimeException e) {
             unkept(mob.getType(), "its save failed", e);
             return null;
@@ -1020,6 +1097,7 @@ public final class MobMemory {
             shownIn = level;
         }
         world = worldOf(level);
+        fr.clixmods.livinghorizon.compat.GroundMemory.at(world, SharedPositions.dimensionId(level.dimension()));
         selfX = self.getX();
         selfY = self.getY();
         selfZ = self.getZ();
@@ -1075,6 +1153,7 @@ public final class MobMemory {
             learnReach();
             reconcile(level, dimension, renderDistanceBlocks);
         }
+        applyPicked(dimension);
         if (clock % 20 == 0 || chooseSoon || foreseeNow) {
             long choosing = Profile.begin(Profile.Section.TICK_MOBS_CHOOSE);
             try {
@@ -1119,21 +1198,23 @@ public final class MobMemory {
         boolean background = config.optBackgroundBuild;
         long budget = System.nanoTime() + BUILD_BUDGET;
         int reads = 0;
-        // Those the player sees first, the nearest first, then the others: sorted out before the
-        // budget starts, which counts the building alone, however many wait.
+        // Those the spyglass looks at first, then those the player sees, the nearest first, then the
+        // others: sorted out before the budget starts, which counts the building alone, however many
+        // wait. Through the spyglass thousands may be in view: those it points at come first.
         int builds = 0, unbuilt = 0;
         if (background) {
             Vec3 sight = self.getViewVector(1f);
-            List<Remembered> seen = new ArrayList<>(), unseen = new ArrayList<>();
+            List<Remembered> scoped = new ArrayList<>(), seen = new ArrayList<>(), unseen = new ArrayList<>();
             for (Remembered mob : shown()) {
                 if (mob.gone || mob.handover != null || mob.puppet != null || mob.failed) continue;
-                (seen(mob, sight) ? seen : unseen).add(mob);
+                if (foresight.inScope(mob.x, mob.y + 1, mob.z)) scoped.add(mob);
+                else (seen(mob, sight) ? seen : unseen).add(mob);
             }
-            unbuilt = seen.size() + unseen.size();
+            unbuilt = scoped.size() + seen.size() + unseen.size();
             long started = System.nanoTime();
             budget = started + BUILD_BUDGET;
             building:
-            for (List<Remembered> group : List.of(seen, unseen)) {
+            for (List<Remembered> group : List.of(scoped, seen, unseen)) {
                 for (Remembered mob : group) {
                     if (System.nanoTime() >= budget) break building;
                     CompletableFuture<CompoundTag> parsed = reading(mob, true);
@@ -1199,8 +1280,10 @@ public final class MobMemory {
                     if (mob.simulated) mob.motion.jump(living, mob);
                     continue;
                 }
-                // A pet told to sit stays on its spot, as the real one does.
-                boolean roam = !still.contains(mob.type) && !sitting(living) && mob.vehicle == null;
+                // A pet told to sit stays on its spot, as the real one does; so does a chain of
+                // entities (an anaconda), whose links would each stroll their own way.
+                boolean roam = !still.contains(mob.type) && !sitting(living) && mob.vehicle == null
+                        && !Segments.chained(living);
                 // A phantom or a ghast flies its own way, on no ground: nothing to read for it.
                 boolean grounded = roam && MobFlight.of(mob.type) == null;
                 long grounding = System.nanoTime();
@@ -1444,7 +1527,7 @@ public final class MobMemory {
             if (mob.fromPack && isHere(mob) && !published.contains(mob.id) && !live.containsKey(mob.id)
                     && pack.covers(mob.dimension, mob.x, mob.z)) dead.add(mob.id);
         }
-        dead.forEach(this::forget);
+        dead.forEach(this::vanish);
     }
 
     /**
@@ -1551,7 +1634,11 @@ public final class MobMemory {
 
     /** A mob known only from the server, read off the game's thread when {@code background}. */
     private static CompletableFuture<CompoundTag> packTag(String type, SharedPositions.MobReport report, boolean background) {
-        return background
+        // A kind, a variant and an age are a few bytes: read at once, never queued behind the
+        // game's background executor, which world generation keeps busy (the copies of guessed
+        // mobs waited there for minutes, under the spyglass too). Only what a mob wears may be long.
+        String extra = report.extra();
+        return background && extra != null && extra.length() > READ_AT_ONCE
                 ? CompletableFuture.supplyAsync(() -> packTag(type, report), Util.backgroundExecutor())
                 : CompletableFuture.completedFuture(packTag(type, report));
     }
@@ -1611,7 +1698,7 @@ public final class MobMemory {
             for (UUID id : answer.gone()) {
                 if (live.containsKey(id)) continue;
                 // Died there: the positions the server shared before, read again, would bring its copy back.
-                forget(id);
+                vanish(id);
                 setAside(id);
             }
         }
@@ -1813,7 +1900,7 @@ public final class MobMemory {
         }
         for (Remembered mob : missing) {
             if (mob.fromPack) dismissed.put(mob.id, mob.x + mob.y * 31 + mob.z * 961);
-            forget(mob.id);
+            vanish(mob.id);
         }
     }
 
@@ -1934,36 +2021,135 @@ public final class MobMemory {
 
     /** The nearest few, in this dimension: the ones drawn until the next choice. */
     private void choose(String dimension, FarConfig config) {
+        if (!config.optChoiceThread || CHOOSER == null || chooserBroken) {
+            chooseSoon = false;
+            Choice choice = prepare(dimension, config);
+            apply(choice, pick(choice), dimension);
+            return;
+        }
+        // On a thread of its own: thousands of mobs filtered and sorted there, the result put in place
+        // at a later tick. Done here, it held the game a few milliseconds once a second. One still
+        // running: asked again at the next tick, never dropped (a mob just stopped being sent waits
+        // for it to be drawn as a copy).
+        if (pending != null) {
+            chooseSoon = true;
+            return;
+        }
         chooseSoon = false;
-        Set<String> wanted = new HashSet<>(config.mobTypes);
-        Map<String, Boolean> hidden = new HashMap<>();
-        // The mobs and the other entities, each shown or not and each limited on its own: a
-        // crowd of mobs never pushes an aircraft out.
-        List<Remembered> creatures = new ArrayList<>(), others = new ArrayList<>();
+        Choice choice = prepare(dimension, config);
+        pending = CompletableFuture.supplyAsync(() -> pick(choice), CHOOSER);
+    }
+
+    /** Puts the last choice made off the game's thread in place, once a tick: nothing while it runs. */
+    private void applyPicked(String dimension) {
+        CompletableFuture<Picked> done = pending;
+        if (done == null || !done.isDone()) return;
+        pending = null;
+        Picked picked;
+        try {
+            picked = done.join();
+        } catch (RuntimeException e) {
+            LivingHorizonClient.LOGGER.warn("Choosing the distant mobs failed: chosen on the game's thread from now on", e);
+            chooserBroken = true;
+            chooseSoon = true;
+            return;
+        }
+        apply(picked.choice, picked, dimension);
+    }
+
+    /**
+     * What the choice reads, taken on the game's thread: every remembered mob, which mobs the server
+     * sends and who rides what, the chunks the client holds round the player, and the settings.
+     */
+    private Choice prepare(String dimension, FarConfig config) {
+        int number = ++snapshots;
+        List<Remembered> all = new ArrayList<>(mobs.size());
         for (Remembered mob : mobs.values()) {
-            if (!mob.dimension.equals(dimension) || !isHere(mob)
-                    || (live.containsKey(mob.id) && mob.handover == null) || carried.contains(mob.id)) continue;
-            if (!wanted.contains(mob.type) && !(config.rememberNamedMobs && mob.named)) continue;
-            if (hidden.computeIfAbsent(mob.type, config::hidesMob)) continue;
-            if (hidingUnderground && mob.underground()) continue;
+            mob.snapshotIn = number;
+            all.add(mob);
+        }
+        // The few mobs the server sends, not the thousands remembered, are gone through.
+        Set<UUID> sent = new HashSet<>();
+        for (UUID id : live.keySet()) {
+            Remembered mob = mobs.get(id);
+            if (mob == null || mob.handover == null) sent.add(id);
+        }
+        // The chunks a guessed mob may stand in and the client holds: within the render distance only.
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet held = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        ClientLevel level = bound;
+        if (level != null && config.seedMobs) {
+            int cx = (int) Math.floor(selfX) >> 4, cz = (int) Math.floor(selfZ) >> 4, reach = (renderBlocks + 64 >> 4) + 1;
+            for (int x = cx - reach; x <= cx + reach; x++) {
+                for (int z = cz - reach; z <= cz + reach; z++) {
+                    if (level.getChunkSource().hasChunk(x, z)) held.add(chunkKey(x, z));
+                }
+            }
+        }
+        Set<String> hidden = new HashSet<>(config.hiddenMobs);
+        return new Choice(number, dimension, world, all, sent, new HashSet<>(carried), held, new HashSet<>(config.mobTypes),
+                hidden, config.rememberNamedMobs, config.seedMobs, config.distantMobs, config.distantEntities,
+                config.most(true, Integer.MAX_VALUE), config.most(false, Integer.MAX_VALUE), hidingUnderground, scoping,
+                selfX, selfY, selfZ, renderBlocks);
+    }
+
+    /** What one choice reads, copied on the game's thread so that another may choose from it. */
+    private record Choice(int number, String dimension, long world, List<Remembered> all, Set<UUID> sent, Set<UUID> carried,
+                          it.unimi.dsi.fastutil.longs.LongSet held, Set<String> wanted, Set<String> hidden, boolean named,
+                          boolean seedMobs, boolean showMobs, boolean showEntities, int mostMobs, int mostEntities,
+                          boolean underground, boolean scoping, double x, double y, double z, int renderBlocks) {
+    }
+
+    /** A chunk's two coordinates as one number, for the set of chunks held. */
+    private static long chunkKey(int x, int z) {
+        return (long) x << 32 | z & 0xFFFFFFFFL;
+    }
+
+    /** The mobs a choice picked, nearest first where there were more than allowed. */
+    private record Picked(Choice choice, List<Remembered> chosen) {
+    }
+
+    /** Picks from a {@link Choice}: any thread, the game's world never asked. */
+    private Picked pick(Choice c) {
+        List<Remembered> creatures = new ArrayList<>(), others = new ArrayList<>();
+        for (Remembered mob : c.all) {
+            if (!mob.dimension.equals(c.dimension) || mob.world == null || mob.world != c.world
+                    || c.sent.contains(mob.id) || c.carried.contains(mob.id)) continue;
+            // Named mobs are remembered whatever their kind; a hidden kind never shows.
+            if (!c.wanted.contains(mob.type) && !(c.named && mob.named)) continue;
+            if (!c.hidden.isEmpty() && (c.hidden.contains(mob.type) || c.hidden.contains(FarConfig.wholeMod(mob.type)))) continue;
+            if (c.underground && mob.underground()) continue;
             boolean creature = creature(mob);
-            if (!config.shows(creature)) continue;
-            mob.distance = distance(mob.x, mob.y, mob.z);
+            if (!(creature ? c.showMobs : c.showEntities)) continue;
+            double dx = mob.x - c.x, dy = mob.y - c.y, dz = mob.z - c.z;
+            mob.distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // Only a chunk within the render distance can be held: no lookup for those past it.
-            if (SeedDraws.foreseen(mob.id) && (!config.seedMobs
-                    || mob.distance < renderBlocks + 64 && generated(mob))) continue;
+            if (SeedDraws.foreseen(mob.id) && (!c.seedMobs || mob.distance < c.renderBlocks + 64
+                    && c.held.contains(chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4)))) {
+                continue;
+            }
             (creature ? creatures : others).add(mob);
         }
         List<Remembered> chosen = new ArrayList<>(creatures.size() + others.size());
         for (List<Remembered> here : List.of(creatures, others)) {
-            int most = config.most(here == creatures, here.size());
+            int most = Math.min(here == creatures ? c.mostMobs : c.mostEntities, here.size());
             // All of them drawn and no spyglass: no order to put them in. Otherwise the nearest,
             // where the spyglass looks first, however far: the player is looking for them there.
-            if (most < here.size() || scoping) {
+            if (most < here.size() || c.scoping) {
                 ByDistance.sort(here, mob -> foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? mob.distance : mob.distance + 1e9);
             }
             chosen.addAll(most < here.size() ? here.subList(0, most) : here);
         }
+        return new Picked(c, chosen);
+    }
+
+    /** Puts a choice in place, on the game's thread: mobs met since it was copied are kept, those forgotten left out. */
+    private void apply(Choice c, Picked picked, String dimension) {
+        // Another dimension or world since: of no use.
+        if (!c.dimension.equals(dimension) || c.world != world) return;
+        List<Remembered> chosen = new ArrayList<>(picked.chosen.size());
+        for (Remembered mob : picked.chosen) if (!mob.gone) chosen.add(mob);
+        // Met after the copy was taken, and so not in it: kept until the next choice.
+        for (Remembered mob : shown()) if (mob.snapshotIn != c.number && !mob.gone) chosen.add(mob);
         // Those no longer drawn let their copy go: marked by this choice's number, no set of thousands.
         int choice = ++choices;
         for (Remembered mob : chosen) mob.chosenIn = choice;
@@ -1971,6 +2157,25 @@ public final class MobMemory {
             if (mob.chosenIn != choice) mob.puppet = null;
         }
         shown = Collections.unmodifiableList(chosen);
+    }
+
+    /** The thread mobs are chosen on: one, never more, low priority. Null where it could not start. */
+    private static final java.util.concurrent.ExecutorService CHOOSER = chooser();
+    private @Nullable CompletableFuture<Picked> pending;
+    private boolean chooserBroken;
+    private int snapshots;
+
+    private static java.util.concurrent.@Nullable ExecutorService chooser() {
+        try {
+            return java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+                Thread thread = new Thread(task, "Living Horizon mob choice");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.NORM_PRIORITY - 1);
+                return thread;
+            });
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** A mob rather than another entity (a boat, a vehicle, a mannequin); one of a kind not known here is taken for a mob. */
@@ -2019,6 +2224,15 @@ public final class MobMemory {
         }
     }
 
+    /** The copy of a remembered mob by its id, built now if its saved data is read; null without one. */
+    private @Nullable Entity builtCopy(UUID id, ClientLevel level) {
+        Remembered mob = mobs.get(id);
+        if (mob == null || mob.failed) return null;
+        // Its saved data read now if it was not yet: the part is being built and waits for it.
+        if (mob.puppet == null && (mob.parsed == null || mob.parsed.isDone()) && tag(mob) != null) build(mob, level);
+        return mob.puppet;
+    }
+
     private void build(Remembered mob, ClientLevel level) {
         try {
             EntityType<?> type = type(mob);
@@ -2029,6 +2243,7 @@ public final class MobMemory {
                 return;
             }
             EntityNbt.load(entity, level, tag);
+            CreatureCompats.loaded(entity, tag);
             Puppets.inWater(entity);
             if (entity instanceof LivingEntity living) {
                 // A puppet never ticks, so a hit taken just before it was remembered would
@@ -2044,7 +2259,9 @@ public final class MobMemory {
                 living.yHeadRotO = living.yHeadRot;
             }
             // Another mod's bird: wings out, drawn as that mod draws one flying.
-            ModdedMobs.prepare(mob.type, entity);
+            CreatureCompats.prepareCopy(mob.type, entity);
+            // A body part of a chain: what its head hands it, and nobody saves (the anaconda's colour).
+            Segments.inherit(entity, id -> builtCopy(id, level));
             MobMotion motion = mob.motion;
             if (motion != null && motion.placed()) {
                 entity.setPos(motion.x(), motion.y(), motion.z());
@@ -2072,6 +2289,7 @@ public final class MobMemory {
             CompoundTag tag = parsed.join();
             if (tag == null || !(Puppets.create(type, level) instanceof LivingEntity twin)) return null;
             EntityNbt.load(twin, level, tag);
+            CreatureCompats.loaded(twin, tag);
             Puppets.inWater(twin);
             twin.setUUID(UUID.randomUUID());
             twin.setCustomName(null);
@@ -2095,6 +2313,7 @@ public final class MobMemory {
         reading = null;
         forgottenWhileReading.clear();
         foresight.forgetAll();
+        fr.clixmods.livinghorizon.compat.GroundMemory.forgetAll();
         for (Remembered mob : mobs.values()) mob.gone = true;
         mobs.clear();
         joining.clear();

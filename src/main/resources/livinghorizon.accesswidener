@@ -44,15 +44,36 @@ accessible method net/minecraft/world/entity/EntityFluidInteraction getOrCreateT
 accessible class net/minecraft/world/entity/EntityFluidInteraction$Tracker
 accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker height D
 
-# Before 1.21.2, with no render states: a figure is told it swims, stands still or walks
-# while it is drawn, and the faces of each cube of a model are counted as it is drawn.
-# @until 1.21.1
-accessible field net/minecraft/world/entity/Entity wasEyeInWater Z
+# A puppet's feet on the ground (Puppets.stand), set without setOnGround, which asks the world
+# for the block under them every call: more than half of the tick of the players who logged off.
+accessible field net/minecraft/world/entity/Entity onGround Z
+
+# A figure's own stride, set while it is baked (ImpostorAtlas.stride): before 1.21.2 there are no
+# render states, and on every version some renderers (Entity Model Features) read the entity's;
+# up to 1.21.8 also one that draws the entity rather than its state (ReusedStates, GeckoLib 4).
 accessible field net/minecraft/world/entity/WalkAnimationState position F
 accessible field net/minecraft/world/entity/WalkAnimationState speed F
 accessible field net/minecraft/world/entity/WalkAnimationState speedOld F
+
+# Before 1.21.2, with no render states: a figure is told it swims while it is drawn, and the
+# faces of each cube of a model are counted as it is drawn.
+# @until 1.21.1
+accessible field net/minecraft/world/entity/Entity wasEyeInWater Z
 accessible class net/minecraft/client/model/geom/ModelPart$Polygon
 accessible field net/minecraft/client/model/geom/ModelPart$Cube polygons [Lnet/minecraft/client/model/geom/ModelPart$Polygon;
+
+# The box the game culls an entity by, and whether it culls it at all (render/CullBox): a modded
+# giant's model reaches far past its hitbox. From 1.21.2 the renderer says it.
+# @since 1.21.2
+accessible method net/minecraft/client/renderer/entity/EntityRenderer affectedByCulling (Lnet/minecraft/world/entity/Entity;)Z
+
+# @since 1.21.2
+# @until 26.2
+accessible method net/minecraft/client/renderer/entity/EntityRenderer getBoundingBoxForCulling (Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/AABB;
+
+# The same, which takes the frame's part of a tick from 26.3.
+# @since 26.3
+accessible method net/minecraft/client/renderer/entity/EntityRenderer getBoundingBoxForCulling (Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/world/phys/AABB;
 
 # The view distance the server announced, which Bobby leaves out of the effective render distance.
 accessible field net/minecraft/client/Options serverRenderDistance I
@@ -127,6 +148,61 @@ accessible field net/minecraft/client/renderer/entity/EntityRenderDispatcher ren
 # option lists (ui/NumberSlider). Public from 26.2.
 # @until 26.1.2
 accessible class net/minecraft/client/OptionInstance$ValueSet
+
+# The octahedral impostors' render type (OctahedralImpostors.type): before 1.21.11 a render type
+# with a pipeline of its own is made from a composite state, which only the game's own code builds.
+# @since 1.21.5
+# @until 1.21.10
+accessible method net/minecraft/client/renderer/RenderType create (Ljava/lang/String;ILcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/renderer/RenderType$CompositeState;)Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;
+accessible class net/minecraft/client/renderer/RenderType$CompositeRenderType
+accessible method net/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder setTextureState (Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;)Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;
+accessible method net/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder setLightmapState (Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;)Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;
+accessible field net/minecraft/client/renderer/RenderStateShard LIGHTMAP Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;
+
+# The octahedral impostors' render type before 1.21.5 (OctahedralImpostors.type): a shader of the
+# mod's, its page and normal map, and the lightmap, in a composite state only the game's code builds.
+# @until 1.21.4
+accessible method net/minecraft/client/renderer/RenderType create (Ljava/lang/String;Lcom/mojang/blaze3d/vertex/VertexFormat;Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;ILnet/minecraft/client/renderer/RenderType$CompositeState;)Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;
+accessible class net/minecraft/client/renderer/RenderType$CompositeRenderType
+accessible class net/minecraft/client/renderer/RenderType$CompositeState
+accessible class net/minecraft/client/renderer/RenderStateShard$ShaderStateShard
+accessible class net/minecraft/client/renderer/RenderStateShard$TexturingStateShard
+accessible class net/minecraft/client/renderer/RenderStateShard$CullStateShard
+accessible field net/minecraft/client/renderer/RenderStateShard NO_CULL Lnet/minecraft/client/renderer/RenderStateShard$CullStateShard;
+accessible field net/minecraft/client/renderer/RenderStateShard LIGHTMAP Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;
+
+# The page and its normal map bound together, and the lightmap, for the octahedral impostors'
+# render type up to 1.21.5, where these are not public.
+# @until 1.21.5
+accessible class net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard
+accessible class net/minecraft/client/renderer/RenderStateShard$MultiTextureStateShard
+accessible class net/minecraft/client/renderer/RenderStateShard$LightmapStateShard
+
+# The entities' snippet of pipelines, private in 1.21.5 alone: the octahedral impostors' pipeline.
+# @since 1.21.5
+# @until 1.21.5
+accessible field net/minecraft/client/renderer/RenderPipelines ENTITY_SNIPPET Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;
+
+# The picture thread (BakeThread) finds the texture of a render type through its setup, which the
+# game keeps to itself; obfuscated before 26.1, so out of reflection's reach.
+# @since 1.21.11
+# @until 1.21.11
+accessible field net/minecraft/client/renderer/rendertype/RenderType state Lnet/minecraft/client/renderer/rendertype/RenderSetup;
+
+# The picture thread (BakeThread) before 1.21.11: a render type's first texture, in its composite state.
+# @until 1.21.10
+accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType state Lnet/minecraft/client/renderer/RenderType$CompositeState;
+accessible field net/minecraft/client/renderer/RenderType$CompositeState textureState Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;
+accessible class net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard
+
+# The picture thread (BakeThread) before 1.21.5: a render type's family, from its name.
+# @until 1.21.4
+accessible field net/minecraft/client/renderer/RenderStateShard name Ljava/lang/String;
+
+# The picture thread (BakeThread) from 1.21.5 to 1.21.8: a render type's pipeline, which says its family.
+# @since 1.21.5
+# @until 1.21.8
+accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType renderPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;
 
 # 26.4 made OpenGL's texture class package-private; the mod still reads a texture's OpenGL name.
 # @since 26.4

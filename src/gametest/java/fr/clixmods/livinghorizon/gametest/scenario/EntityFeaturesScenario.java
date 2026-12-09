@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -75,7 +76,7 @@ public final class EntityFeaturesScenario implements Scenario {
         });
         Scene.configure(context, config -> {
             config.hideOccludedMobs = false;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             for (String swimmer : SWIMMERS) {
                 if (!config.mobTypes.contains("minecraft:" + swimmer)) config.mobTypes.add("minecraft:" + swimmer);
             }
@@ -115,13 +116,22 @@ public final class EntityFeaturesScenario implements Scenario {
         Set<String> all = new HashSet<>();
         variants.values().forEach(all::addAll);
         Scene.log("entityfeatures cows: " + all.size() + " textures " + all + ", " + variants.size() + " impostor keys");
+        // Which of the pack's models each cow wears (Fresh Animations picks one from the block under it).
+        Set<Integer> worn = context.computeOnClient(minecraft -> {
+            Set<Integer> found = new HashSet<>();
+            for (Entity entity : minecraft.level.entitiesForRendering()) {
+                if (entity.getType() == EntityType.COW) found.add(fr.clixmods.livinghorizon.compat.CreatureCompats.modelVariant(entity));
+            }
+            return found;
+        });
+        Scene.log("entityfeatures cow models: " + worn);
         variants.forEach((key, textures) -> {
             if (textures.size() > 1) failures.add("Cows of " + textures.size() + " textures share one impostor key: " + textures);
         });
 
         Path models = Scene.screenshot(context, this, "cows-models");
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
         });
@@ -160,7 +170,7 @@ public final class EntityFeaturesScenario implements Scenario {
             }
         }
         forget(context, world);
-        Scene.configure(context, config -> config.impostors = false);
+        Scene.configure(context, config -> config.impostors = Simplification.OFF);
     }
 
     /**
@@ -206,7 +216,7 @@ public final class EntityFeaturesScenario implements Scenario {
         });
         Scene.screenshot(context, this, "remembered-models");
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 100;
             config.impostorPixels = 0;
         });

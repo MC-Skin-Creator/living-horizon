@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg10;
@@ -12,6 +13,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg17;
 import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg18;
 import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg19;
 import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg21;
+import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg22;
+import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg23;
 import fr.clixmods.livinghorizon.gametest.scenario.eggs.Egg9;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -59,16 +62,16 @@ public final class MoreEggsScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
             config.easterEggs = true;
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
         });
         String wanted = System.getProperty("livinghorizon.eggs", "").trim().toLowerCase(Locale.ROOT);
         Set<String> only = wanted.isEmpty() ? Set.of()
                 : Arrays.stream(wanted.split(",")).map(String::trim).collect(Collectors.toSet());
         // By number: 14 and 20 are no more.
-        int[] numbers = {9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 21};
+        int[] numbers = {9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 21, 22, 23};
         Part[] parts = {Egg9::run, Egg10::run, Egg11::run, Egg12::run, Egg13::run, Egg15::run,
-                Egg16::run, Egg17::run, Egg18::run, Egg19::run, Egg21::run};
+                Egg16::run, Egg17::run, Egg18::run, Egg19::run, Egg21::run, Egg22::run, Egg23::run};
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             context.runOnClient(minecraft -> {
                 minecraft.options.entityDistanceScaling().set(0.5);

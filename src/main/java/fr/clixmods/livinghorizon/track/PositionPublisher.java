@@ -87,7 +87,9 @@ public final class PositionPublisher {
     private static final Map<MinecraftServer, PositionPublisher> PUBLISHERS = new WeakHashMap<>();
 
     static {
-        for (int i = 0; i < MobKinds.TYPES.size(); i++) KINDS.put(MobKinds.TYPES.get(i), i + 1);
+        for (int i = 0; i < MobKinds.TYPES.size(); i++) {
+            if (MobKinds.shared(MobKinds.TYPES.get(i))) KINDS.put(MobKinds.TYPES.get(i), i + 1);
+        }
     }
 
     /** The publisher of a server, made the first time it is asked for. */
@@ -187,7 +189,7 @@ public final class PositionPublisher {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
-                        withLooks(rules.offline(offlinePlayers(), viewer), player));
+                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList);
                 byte[] around = PositionsMessage.mobs(
                         rules.mobs(viewer.dimension()) ? mobsAround(player, config) : noMobs(player));
                 sentBytes[0] += everyone.length + around.length;

@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -27,7 +28,7 @@ public final class ImpostorLongMobsScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
@@ -44,9 +45,9 @@ public final class ImpostorLongMobsScenario implements Scenario {
             });
             context.waitTicks(120);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
-            Scene.configure(context, config -> config.impostors = false);
+            Scene.configure(context, config -> config.impostors = Simplification.OFF);
             Scene.screenshot(context, this, "models-zoom");
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             Scene.screenshot(context, this, "impostors-zoom");
             context.runOnClient(minecraft -> minecraft.options.fov().set(70));
             context.setScreen(() -> new ImpostorScreen(null));

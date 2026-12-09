@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.debug;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.Stats;
@@ -335,8 +336,8 @@ public final class Benchmark {
         }));
         list.add(new Phase("mobs-no-impostors", "distant mobs, Simplified Entities off", config -> {
             mobsOnly(config);
-            config.impostors = false;
-            config.impostorEntities = false;
+            config.impostors = Simplification.OFF;
+            config.impostorEntities = Simplification.OFF;
         }));
         list.add(new Phase("mobs-no-occlusion", "distant mobs, Skip Hidden Mobs off", config -> {
             mobsOnly(config);

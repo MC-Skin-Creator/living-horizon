@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.track;
 
 import com.mojang.authlib.GameProfile;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.EpicFight;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.LodWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -332,9 +332,10 @@ public final class RestingPuppet extends RemotePlayer {
         return info;
     }
 
-    /** Its name, marked offline: what its name tag says. */
+    /** Its name, marked offline unless the player turned that off: what its name tag says. */
     @Override
     public Component getDisplayName() {
+        if (!FarConfig.get().offlineTag) return getName();
         return Component.empty().append(getName()).append(" ")
                 .append(Component.translatable("livinghorizon.offline.tag").withStyle(ChatFormatting.GRAY));
     }
@@ -464,14 +465,14 @@ public final class RestingPuppet extends RemotePlayer {
 
     void tick(ClientLevel level, FarConfig config, Around around, int[] work, @Nullable Entity you) {
         // Never in the level, so never ticked by it: Epic Fight's hooks around its own tick.
-        EpicFight.beforeTick(this);
+        CreatureCompats.beforePuppetTick(this);
         try {
             tickOwn(level, config, around, work, you);
         } finally {
             // It never moves through the game, which says whether it stands; animations ask
             // (Epic Fight, Entity Model Features packs). On its feet unless thrown or carried.
-            setOnGround(!riding && activity != Activity.FLY);
-            EpicFight.afterTick(this);
+            Puppets.stand(this, !riding && activity != Activity.FLY);
+            CreatureCompats.afterPuppetTick(this);
         }
     }
 

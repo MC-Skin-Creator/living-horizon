@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
@@ -7,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * How a remembered mob that flies keeps flying far away, where a walker plays one of the
  * {@link MobAnimations}: a phantom circles above the spot where it was last seen, a ghast
- * drifts about it, the ender dragon soars round it, a bird of another mod ({@link ModdedMobs})
+ * drifts about it, the ender dragon soars round it, a bird of another mod ({@link CreatureCompats})
  * wheels over it. Like an
  * animation, nothing is decided while it plays: where it is at a tick comes from its seed
  * and the clock alone, so each one flies its own way, and the same way every time. No
@@ -45,14 +46,14 @@ public enum MobFlight {
 
     /**
      * The flight of a remembered mob's type, null for one that walks or swims: the game's
-     * flyers here, other mods' in {@link ModdedMobs}.
+     * flyers here, other mods' in {@link CreatureCompats}.
      */
     public static @Nullable MobFlight of(String type) {
         return switch (type) {
             case "minecraft:phantom" -> CIRCLE;
             case "minecraft:ghast", "minecraft:happy_ghast" -> DRIFT;
             case "minecraft:ender_dragon" -> SOAR;
-            default -> ModdedMobs.flight(type);
+            default -> CreatureCompats.flight(type);
         };
     }
 
@@ -62,8 +63,15 @@ public enum MobFlight {
      */
     public static boolean pictured(Entity entity) {
         EntityType<?> type = entity.getType();
-        return of(EntityType.getKey(type).toString()) != null;
+        // By kind, worked out once: asked for every figure drawn every frame, its name was built
+        // as a string each time.
+        Boolean known = PICTURED.get(type);
+        if (known == null) PICTURED.put(type, known = of(EntityType.getKey(type).toString()) != null);
+        return known;
     }
+
+    /** {@link #pictured} by kind. Any thread: the bake asks it too. */
+    private static final java.util.Map<EntityType<?>, Boolean> PICTURED = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Where it is at tick {@code t} of its flight, from the spot it was last seen at, written

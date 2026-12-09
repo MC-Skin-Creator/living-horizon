@@ -105,6 +105,20 @@ class SheetAllocatorTest {
     }
 
     @Test
+    void removedSheetsGiveTheirRowsBack() {
+        int kept = place(new Key(COW, 0));
+        int removed = place(new Key(COW, 1));
+        allocator.removeIf(key -> key.equals(new Key(COW, 1)));
+        assertNull(allocator.get(new Key(COW, 1)));
+        assertNotNull(allocator.get(new Key(COW, 0)));
+        assertEquals(List.of(new Key(COW, 1)), dropped);
+        // Its row is the next one handed out; the page stays.
+        assertEquals(removed, allocator.allocate(new Key(COW, 2)));
+        assertEquals(1, opened.size());
+        assertTrue(kept != removed);
+    }
+
+    @Test
     void anotherKindIsNeverThrownOutForRoom() {
         mobRows = SheetAllocator.FIRST_ROWS;
         for (int look = 0; look < SheetAllocator.FIRST_ROWS; look++) place(new Key(COW, look));

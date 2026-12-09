@@ -5,6 +5,8 @@ import net.minecraft.world.entity.Entity;
 //? if >=1.21.2
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+//? if >=1.21.5
+import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.level.Level;
 //? if >=1.21.6 {
@@ -26,6 +28,24 @@ public final class EntityNbt {
     /** The entity as the game saves it, without its type. */
     public static CompoundTag save(Entity entity, Level level) {
         fitHold(entity, level);
+        //? if >=1.21.5 {
+        Leashable.LeashData leash = unsavableLeash(entity, level);
+        if (leash != null) {
+            ((Leashable) entity).setLeashData(null);
+        }
+        try {
+            return saveAsIs(entity, level);
+        } finally {
+            if (leash != null) {
+                ((Leashable) entity).setLeashData(leash);
+            }
+        }
+        //?} else {
+        /*return saveAsIs(entity, level);
+        *///?}
+    }
+
+    private static CompoundTag saveAsIs(Entity entity, Level level) {
         //? if >=1.21.6 {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         entity.saveWithoutId(output);
@@ -34,6 +54,26 @@ public final class EntityNbt {
         /*return entity.saveWithoutId(new CompoundTag());
         *///?}
     }
+
+    //? if >=1.21.5 {
+    /**
+     * A leash the game cannot save. The client learns who holds a leash by the holder's network
+     * id, and keeps that id alone until the holder is one of its entities: a trader llama whose
+     * wandering trader is gone, or not sent yet. From 1.21.5 the game saves a leash by its
+     * holder or the holder's saved place, and throws with neither ("Invalid LeashData had no
+     * attachment"): the llama was never remembered and vanished past the render distance. Its
+     * copy goes without the leash, which no one on this client holds anyway.
+     */
+    private static Leashable.LeashData unsavableLeash(Entity entity, Level level) {
+        if (level.isClientSide() && entity instanceof Leashable leashable) {
+            Leashable.LeashData leash = leashable.getLeashData();
+            if (leash != null && leash.leashHolder == null && leash.delayedLeashInfo == null) {
+                return leash;
+            }
+        }
+        return null;
+    }
+    //?}
 
     /**
      * A chest boat or minecart has the game's own hold, 27 slots, until it is loaded from a

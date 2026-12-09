@@ -8,8 +8,9 @@ import net.minecraft.client.renderer.state.CameraRenderState;
 //? if <1.21.6
 //import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
-import fr.clixmods.livinghorizon.compat.LycaniteMobs;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.compat.IrisNormals;
@@ -19,6 +20,8 @@ import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.track.Puppets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+//? if >=1.21.2
+import net.minecraft.client.renderer.entity.state.BoatRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -42,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
@@ -155,7 +159,20 @@ public final class ImpostorAtlas {
 
     /** Bytes of video memory a row takes, with its normal map's while {@link #relief}. */
     private static long rowBytesNow() {
-        return relief ? 2 * ROW_BYTES : ROW_BYTES;
+        return normalMaps() ? 2 * ROW_BYTES : ROW_BYTES;
+    }
+
+    /** Bytes of video memory one sheet takes now, its normal map's included. */
+    public static long sheetBytes() {
+        return rowBytesNow();
+    }
+
+    /**
+     * The figure whose sheet {@code key} shares, its pixels being the same, or null for none.
+     * Does not count as a use: for the impostor screen.
+     */
+    public static @Nullable ImpostorKey aliasOf(ImpostorKey key) {
+        return ALIASES.get(key);
     }
 
     /** Bytes of video memory the pages of the players, or of the mobs, take now. */
@@ -176,8 +193,16 @@ public final class ImpostorAtlas {
     /** Full block and sky light: the pictures carry their shading, the world adds its light. */
     private static final int FULL_BRIGHT = 15728880;
 
-    /** Nanoseconds a frame may spend baking. One sheet is always started. */
-    private static final long BUDGET = 3_000_000L;
+    /**
+     * Nanoseconds a frame may spend baking: no limit, every figure waiting is baked in the frame
+     * that finds it, so that the pictures are all there as soon as possible.
+     */
+    private static final long BUDGET = Long.MAX_VALUE;
+
+    /** When baking from {@code start} stops, never past the end of time. */
+    private static long until(long start) {
+        return start > Long.MAX_VALUE - BUDGET ? Long.MAX_VALUE : start + BUDGET;
+    }
 
     /**
      * The game's light in the world, as the picture is drawn: the drawing turns the figure
@@ -200,7 +225,36 @@ public final class ImpostorAtlas {
      * how big a tile is in blocks, and how far down a tile the figure's origin is ({@link #FEET}
      * for an entity's feet).
      */
-    public record Sheet(int index, int rows, double worldSize, float feet) {
+    public record Sheet(int index, int rows, double worldSize, float feet, int grid, int tall) {
+        /** A classic sheet: one row of {@link ImpostorViews#VIEWS} views. */
+        public Sheet(int index, int rows, double worldSize, float feet) {
+            this(index, rows, worldSize, feet, 0, 1);
+        }
+
+        /** Whether it is octahedral: {@code grid * grid} frames over the half sphere above the figure. */
+        public boolean octahedral() {
+            return grid > 0;
+        }
+
+        /** The left edge of an octahedral frame, as a fraction of the page's width. */
+        public float frameU(int frame) {
+            return ImpostorViews.frameX(frame) / (float) pageWidth();
+        }
+
+        /** The top edge of an octahedral frame, as a fraction of the page's height. */
+        public float frameV(int frame) {
+            return v() + ImpostorViews.frameY(frame) / (float) (ImpostorViews.TILE * tall) * vSpan();
+        }
+
+        /** An octahedral frame's width, as a fraction of the page's. */
+        public float frameUSpan() {
+            return ImpostorViews.FRAME / (float) pageWidth();
+        }
+
+        /** An octahedral frame's height, as a fraction of the page's. */
+        public float frameVSpan() {
+            return ImpostorViews.FRAME / (float) (ImpostorViews.TILE * tall) * vSpan();
+        }
         public int page() {
             return index / SheetAllocator.ROWS;
         }
@@ -209,9 +263,9 @@ public final class ImpostorAtlas {
             return index % SheetAllocator.ROWS;
         }
 
-        /** Pixels along a side of one of its tiles. */
+        /** Pixels along a side of one of its pictures: a frame's on an octahedral sheet. */
         public int tile() {
-            return ImpostorViews.TILE;
+            return octahedral() ? ImpostorViews.FRAME : ImpostorViews.TILE;
         }
 
         /** The left edge of a view's tile, as a fraction of the page's width. */
@@ -236,12 +290,12 @@ public final class ImpostorAtlas {
 
         /** Pixels across its page. */
         public int pageWidth() {
-            return tile() * ImpostorViews.VIEWS;
+            return ImpostorViews.TILE * ImpostorViews.VIEWS;
         }
 
         /** Pixels down its page. */
         public int pageHeight() {
-            return rows * tile();
+            return rows * tall * ImpostorViews.TILE;
         }
     }
 
@@ -257,7 +311,7 @@ public final class ImpostorAtlas {
                           ImpostorDisk.@Nullable Stored stored, int generation) {
         /** What to bake when the sheet could not be read back. */
         Request bake() {
-            return figure != null ? Request.of(key, figure) : Request.of(key, puppet, GROWN.getOrDefault(key, 1.0));
+            return figure != null ? Request.of(key, figure) : Request.of(key, puppet, grown(key));
         }
     }
 
@@ -268,36 +322,73 @@ public final class ImpostorAtlas {
      * {@code centred} down its tiles once moved there ({@link #CENTRED}), NaN until then.
      */
     record Request(ImpostorKey key, @Nullable Entity puppet, @Nullable ImpostorFigure figure, double grow,
-                   @Nullable Rider rider, float centred) {
+                   @Nullable Rider rider, float centred, int walk, boolean again, int grid) {
         static Request of(ImpostorKey key, Entity puppet, double grow) {
             return of(key, puppet, grow, null);
         }
 
         static Request of(ImpostorKey key, Entity puppet, double grow, @Nullable Rider rider) {
-            return new Request(key, puppet, null, grow, rider, CENTRED.getOrDefault(key, Float.NaN));
+            // A picture of a movement stands in its tiles where its resting picture was moved to.
+            // An octahedral key is the picture of a classic one, whose walk it shares.
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            ImpostorKey.Walk walk = ImpostorKey.walk(ImpostorKey.classic(key));
+            float centred = octa != null ? Float.NaN
+                    : CENTRED.getOrDefault(key, walk == null ? Float.NaN : CENTRED.getOrDefault(walk.rest(), Float.NaN));
+            return new Request(key, puppet, null, grow, rider, centred, walk == null ? 0 : walk.frame(), false,
+                    octa == null ? 0 : octa.grid());
         }
 
-        /** One of the mod's own figures: its tile is the size it asks for, never grown. */
+        /** One of the mod's own figures: its tile is the size it asks for, never grown, never octahedral. */
         static Request of(ImpostorKey key, ImpostorFigure figure) {
-            return new Request(key, null, figure, 1.0, null, Float.NaN);
+            return new Request(key, null, figure, 1.0, null, Float.NaN, 0, false, 0);
+        }
+
+        /** Whether it is baked into an octahedral sheet, {@code grid} frames a side. */
+        boolean octahedral() {
+            return grid > 0;
+        }
+
+        /** Views to draw: {@code grid * grid} frames for an octahedral sheet, {@link ImpostorViews#VIEWS} otherwise. */
+        int views() {
+            return octahedral() ? ImpostorViews.frames(grid) : ImpostorViews.VIEWS;
+        }
+
+        /** The yaw its body is turned to for view {@code view}, as {@link ImpostorViews#facing} gives it. */
+        float facing(int view) {
+            return octahedral() ? 180f - ImpostorViews.frameAround(view, grid) : ImpostorViews.facing(view);
+        }
+
+        /** Degrees the camera looks down on it from in view {@code view}. */
+        float elevation(int view) {
+            return octahedral() ? ImpostorViews.frameElevation(view, grid) : elevation();
         }
 
         /** The same figure, baked again with its picture covering {@code grow} times its box. */
         Request grown(double grow) {
-            return of(key, puppet, grow, rider);
+            Request grown = of(key, puppet, grow, rider);
+            return again ? grown.anew() : grown;
+        }
+
+        /** Baked again over the sheet it has: its picture is replaced once the new one is ready, never missing. */
+        Request anew() {
+            return new Request(key, puppet, figure, grow, rider, centred, walk, true, grid);
         }
 
         /** Blocks along a side of its tiles: a mount's, with its rider on top. */
         double size() {
             if (figure != null) return figure.worldSize();
+            double height = rider == null ? puppet.getBbHeight() : Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight());
+            double width = rider == null ? puppet.getBbWidth() : Math.max(puppet.getBbWidth(), rider.entity.getBbWidth());
+            // Seen from any side and from above, round its middle: as wide as its box is across.
+            if (octahedral()) return octahedralSize(height, width) * grow;
             if (rider == null) return ImpostorAtlas.size(puppet) * grow;
-            return ImpostorViews.worldSize(Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight()),
-                    Math.max(puppet.getBbWidth(), rider.entity.getBbWidth())) * grow;
+            return ImpostorViews.worldSize(height, width) * grow;
         }
 
         /** How far down a tile its origin is. */
         float feet() {
             if (figure != null) return figure.feet();
+            if (octahedral()) return MIDDLE;
             return Float.isNaN(centred) ? ImpostorAtlas.feet(key) : centred;
         }
 
@@ -310,7 +401,8 @@ public final class ImpostorAtlas {
 
         /** Pixels along a side of the target a view is drawn in. */
         int render() {
-            return RENDER;
+            // An octahedral frame is half a tile: drawn at half the size, it is still twice its pixels.
+            return octahedral() ? RENDER / 2 : RENDER;
         }
     }
 
@@ -329,6 +421,111 @@ public final class ImpostorAtlas {
 
     /** Whether the pages hold pictures for a shader pack, with their normal maps: see {@link #relief()}. */
     private static boolean relief;
+
+    /** Whether the sheets of mobs, of the other entities and of players are octahedral: see {@link #octahedral(ImpostorKey)}. */
+    private static boolean octahedralMobs, octahedralEntities, octahedralPlayers;
+    /** Whether the octahedral sheets are drawn by the mod's own shader: see {@link #octahedralShader()}. */
+    private static boolean octahedralShader;
+    /** Whether the octahedral sheets drawn by the mod's shader have normal maps ({@code impostorOctaNormals}). */
+    private static boolean octahedralNormals;
+    /** Frames along a side of the octahedral sheets ({@code impostorOctaGrid}). */
+    private static int grid = 8;
+    /** Frames along a side of the octahedral sheets of a walk's steps, at most. */
+    static final int WALK_GRID = 4;
+    /** The mod's own figures (birds): never octahedral, one tile tall. */
+    private static final Set<ImpostorKey> FIGURES = new HashSet<>();
+
+    /**
+     * Whether the figures of {@code key}'s kind (mobs, the other entities or players, each in its
+     * own {@link fr.clixmods.livinghorizon.Simplification mode}) are baked into octahedral sheets:
+     * seen from {@link ImpostorViews#FRAMES} directions round and above them, each with its normal
+     * map, which {@link OctahedralImpostors} blends three at a time on the graphics card and lights
+     * as the game lights a model; on every version, the shader only where it exists
+     * ({@link #octahedralShader()}). The mod's own figures (birds) never are.
+     */
+    public static boolean octahedral(ImpostorKey key) {
+        if (FIGURES.contains(key)) return false;
+        if (ImpostorKey.PLAYER.equals(key.type())) return octahedralPlayers;
+        return MobKinds.creature(key.type()) ? octahedralMobs : octahedralEntities;
+    }
+
+    /** Whether any kind is baked into octahedral sheets now. */
+    public static boolean octahedral() {
+        return octahedralMobs || octahedralEntities || octahedralPlayers;
+    }
+
+    /**
+     * Whether the octahedral sheets are drawn by the mod's own shader, which blends their frames.
+     * Under a shader pack, or on a version without that shader ({@link OctahedralImpostors#supported()}),
+     * they are not: a pack draws every entity with its own shaders, which know nothing of ours, so
+     * the frame nearest the camera is picked on the CPU
+     * ({@link ImpostorViews#pick}) and drawn as a classic picture, which the pack lights from its
+     * normal map as it lights the classic ones ({@link #relief()}).
+     */
+    public static boolean octahedralShader() {
+        return octahedral() && octahedralShader;
+    }
+
+    /** Whether the octahedral sheets drawn by the mod's shader have normal maps now (with the depth for the parallax). */
+    public static boolean octahedralNormals() {
+        return octahedralShader() && octahedralNormals;
+    }
+
+    /** Frames along a side of the octahedral sheets baked now. */
+    public static int grid() {
+        return grid;
+    }
+
+    /** Whether the sheets baked now may have normal maps: for a shader pack, or for the octahedral shader. */
+    static boolean normalMaps() {
+        return relief || octahedralShader() && octahedralNormals;
+    }
+
+    /**
+     * Whether the sheet of {@code key} has a normal map: an octahedral one as it was baked, a
+     * classic one for a shader pack ({@link #relief}).
+     */
+    static boolean normalMaps(ImpostorKey key) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        return octa != null ? octa.normals() : relief;
+    }
+
+    /** Whether the sheet {@code request} bakes has a normal map: its depth is read back for it. */
+    static boolean normalMaps(Request request) {
+        return normalMaps(request.key);
+    }
+
+    /** Whether a sheet baked for {@code request} is lit evenly, the light being worked out later from its normal map. */
+    static boolean evenLight(Request request) {
+        return normalMaps(request.key);
+    }
+
+    /** Tiles down its page the sheet of {@code key} takes: several for an octahedral one. */
+    private static int tall(ImpostorKey key) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        return octa != null ? ImpostorViews.tall(octa.grid()) : 1;
+    }
+
+    /**
+     * The key the pictures of {@code key} are baked and looked up under now: its octahedral key when
+     * its kind is pictured octahedral ({@link #octahedral(ImpostorKey)}), the key itself otherwise.
+     * Both kinds stay in the pages: switching the mode finds the other kind baked already.
+     */
+    public static ImpostorKey shown(ImpostorKey key) {
+        if (ImpostorKey.octahedral(key) != null || !octahedral(key)) return key;
+        boolean shader = octahedralShader;
+        // The steps of a walk are seen for a moment, far away: a coarser grid, a quarter of the
+        // views of a 8×8 sheet, since baked from every side they made most of the waiting.
+        int frames = ImpostorKey.walk(key) != null ? Math.min(grid, WALK_GRID) : grid;
+        return ImpostorKey.octahedral(key, frames, shader, shader ? octahedralNormals : relief);
+    }
+
+    /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */
+    static double octahedralSize(double height, double width) {
+        height = Math.max(0.3, height);
+        width = Math.max(0.3, width);
+        return Math.sqrt(height * height + 2 * width * width) * 1.1;
+    }
 
     /** The normal map of each page, by its number, while {@link #relief}. */
     private static final Map<Integer, AbstractTexture> NORMALS = new HashMap<>();
@@ -354,6 +551,16 @@ public final class ImpostorAtlas {
             reliefRead = true;
             reliefAsked = now;
             reliefWanted = FarConfig.get().impostorShading && BACKEND.reliefs() && IrisNormals.packReadsNormalMaps();
+            FarConfig config = FarConfig.get();
+            octahedralMobsWanted = config.impostors.octahedral();
+            octahedralEntitiesWanted = config.impostorEntities.octahedral();
+            octahedralPlayersWanted = config.impostorPlayers.octahedral();
+            // Where the mod's shader cannot run (a version without it, or a shader pack on), the
+            // nearest frame is drawn as a classic picture.
+            octahedralShaderWanted = OctahedralImpostors.supported() && !IrisNormals.shaderPackOn();
+            // Normal maps come from the depth of the views, which only some versions' bake reads back.
+            octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.readsDepth();
+            gridWanted = config.impostorOctaGrid;
         }
         return reliefWanted;
     }
@@ -361,11 +568,18 @@ public final class ImpostorAtlas {
     /** Nanoseconds between two readings of whether the pack lights the pictures with normal maps. */
     private static final long RELIEF_EVERY = 250_000_000L;
     private static long reliefAsked;
-    private static boolean reliefRead, reliefWanted;
+    private static boolean reliefRead, reliefWanted, octahedralShaderWanted, octahedralNormalsWanted;
+    private static boolean octahedralMobsWanted, octahedralEntitiesWanted, octahedralPlayersWanted;
+    private static int gridWanted = 8;
 
-    /** How many levels a sheet has: its colours, then its normal map's while {@link #relief}. */
+    /** How many levels a sheet has: its colours, then its normal map's while {@link #normalMaps}. */
     static int levels() {
-        return relief ? 2 * MIPS : MIPS;
+        return normalMaps() ? 2 * MIPS : MIPS;
+    }
+
+    /** How many levels the sheet of {@code key} has. */
+    static int levels(ImpostorKey key) {
+        return normalMaps(key) ? 2 * MIPS : MIPS;
     }
 
     /** The texture Iris is handed as the normal map of {@code page}, or null for none. */
@@ -385,32 +599,29 @@ public final class ImpostorAtlas {
                 @Override
                 public AbstractTexture open(int number, int width, int height) {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
-                    // From 26.4 the texture manager is handed a provider, which serves ours as it is.
-                    //? if >=26.4 {
-                    /*Minecraft.getInstance().getTextureManager().registerProvider(id(number),
-                            new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture, (name, path) -> { }));
-                    *///?} else
                     Minecraft.getInstance().getTextureManager().register(id(number), texture);
-                    if (relief) {
-                        IrisNormals.register(texture.getClass(), ImpostorAtlas::normalsOf);
-                        NORMALS.put(number, BACKEND.create("living horizon impostor normals " + number, width, height));
-                    }
+                    pageClass = texture.getClass();
+                    if (relief) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
+                    // The normal map comes with the first sheet that has one (place).
                     return texture;
                 }
 
                 @Override
                 public void release(int number, AbstractTexture texture) {
                     Minecraft.getInstance().getTextureManager().release(id(number));
-                    // Its provider does not close what it serves.
-                    //? if >=26.4
-                    /*texture.close();*/
+                    if (NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
                 }
             },
-            ImpostorAtlas::forget);
+            ImpostorAtlas::forget, ImpostorAtlas::tall);
 
     private static final Deque<Request> QUEUE = new ArrayDeque<>();
+    /**
+     * The pictures of walks ({@link ImpostorKey#frame}), baked once {@link #QUEUE} is empty: every
+     * figure gets its resting picture first, which also stands in while its walk is baked.
+     */
+    private static final Deque<Request> WALK_QUEUE = new ArrayDeque<>();
     /** Queued, or drawn and waiting for the read back. */
     private static final Set<ImpostorKey> QUEUED = new HashSet<>();
     /** Where each sheet's pictures come from, for the impostor screen. */
@@ -433,7 +644,31 @@ public final class ImpostorAtlas {
     /** The figure each picture was first baked for, by its kind and a hash of its pixels. */
     private static final Map<Look, ImpostorKey> LOOKS = new HashMap<>();
 
+    /**
+     * A picture's kind and a hash of its pixels, its normal map's with them: an octahedral sheet
+     * baked for the mod's shader and one baked for a shader pack have the same colours, both lit
+     * evenly, and only their normal maps differ. Shared on the colours alone, the pack drew the
+     * pictures with the normal map meant for the mod's shader, lit wrong until baked again.
+     */
     private record Look(String type, long pixels) {
+        static Look of(ImpostorKey key, int[][] levels) {
+            long pixels = ImpostorPixels.hash(levels[0]);
+            if (levels.length > MIPS) pixels = pixels * 31 + ImpostorPixels.hash(levels[MIPS]);
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            if (octa != null) pixels = pixels * 31 + (octa.shader() ? 1 : 0) + (octa.normals() ? 2 : 0);
+            return new Look(key.type(), pixels);
+        }
+    }
+
+    /**
+     * The bands of each octahedral sheet, by its index: per frame, eight strips down it, each a
+     * byte, its left column in the low four bits and its right one in the high four, of sixteen.
+     */
+    private static final Map<Integer, long[]> BANDS = new HashMap<>();
+
+    /** The bands of an octahedral sheet ({@link ImpostorPixels#bands}), null when it has none. */
+    public static long @Nullable [] bands(Sheet sheet) {
+        return BANDS.get(sheet.index());
     }
 
     /** How much larger each figure was last baked: asked for again, it starts there. */
@@ -468,6 +703,7 @@ public final class ImpostorAtlas {
     /** The game's textures were reloaded: every picture may be out of date. */
     public static void invalidate() {
         dirty = true;
+        CreatureCompats.reloaded();
     }
 
     /**
@@ -532,14 +768,50 @@ public final class ImpostorAtlas {
     /** The pictures of a figure, if baked. Counts as a use, so the sheets in use are kept. */
     public static @Nullable Sheet sheet(ImpostorKey key) {
         settle();
+        key = shown(key);
         return ALLOCATOR.get(ALIASES.getOrDefault(key, key));
     }
+
+    /**
+     * Whether a figure's picture is on its way: asked for, neither baked nor refused nor failed, for
+     * {@link #AWAIT_MOST} at most. Meanwhile the figure is drawn not at all rather than as its model,
+     * whose cost is what the pictures save: hundreds of models drawn while their pictures were baked
+     * made the game lag. Past that time, its model again, so that a stuck bake never hides it for good.
+     */
+    public static boolean awaited(ImpostorKey key) {
+        settle();
+        key = shown(key);
+        if (failed || !QUEUED.contains(key)) {
+            AWAITED.remove(key);
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        long since = AWAITED.computeIfAbsent(key, k -> now);
+        return now - since < AWAIT_MOST;
+    }
+
+    /** Milliseconds a figure is hidden while its picture is on its way, at most. */
+    private static final long AWAIT_MOST = 8_000L;
+    /** When each figure awaited was first found waiting. */
+    private static final Map<ImpostorKey, Long> AWAITED = new HashMap<>();
 
     /**
      * Asks for a figure's pictures to be baked, within the next few frames. Already baked,
      * it counts as a use: the figures on hand keep their sheets.
      */
     public static void request(ImpostorKey key, Entity puppet) {
+        settle();
+        key = shown(key);
+        ImpostorKey.Walk walk = ImpostorKey.walk(key);
+        if (walk != null) {
+            walking(walk.rest(), puppet);
+            return;
+        }
+        ask(key, puppet);
+    }
+
+    /** {@link #request}, for a resting picture or one step of a walk the walk's owner asks for. */
+    private static void ask(ImpostorKey key, Entity puppet) {
         if (failed || sheet(key) != null || UNDRAWABLE.contains(key) || refused(key) || !QUEUED.add(key)) return;
         if (!player(key)) {
             // Until the sheets on disk are listed, a mob waits, to be read back rather than baked again.
@@ -555,7 +827,115 @@ public final class ImpostorAtlas {
                 return;
             }
         }
-        QUEUE.add(Request.of(key, puppet, GROWN.getOrDefault(key, 1.0)));
+        queue(Request.of(key, puppet, grown(key)));
+    }
+
+    /**
+     * Whose walk each look's pictures of a walk are baked from, and since when: the first mob of
+     * that look seen walking, which every picture of it and its resting one are baked from. Two
+     * mobs of one look may differ in what no key reads (a pack's random parts, Fresh Animations'
+     * per-mob values, a texture of a second layer): from two of them, a far sheep had horns on
+     * one step of its walk and none on the next.
+     */
+    private record Walker(UUID id, long since) {
+    }
+
+    private static final Map<ImpostorKey, Walker> WALKERS = new HashMap<>();
+    /** The mob each resting picture was baked from; none for one read back from disk. */
+    private static final Map<ImpostorKey, UUID> BAKED_FROM = new HashMap<>();
+    /** The mob a look's walk is baked from, and the one its resting picture was: for the game tests. */
+    public static @Nullable UUID walker(ImpostorKey rest) {
+        Walker owner = WALKERS.get(rest);
+        return owner == null ? null : owner.id;
+    }
+
+    public static @Nullable UUID bakedFrom(ImpostorKey rest) {
+        return BAKED_FROM.get(rest);
+    }
+
+    /** Milliseconds a walk's owner has to get its pictures baked before another mob of the look takes over. */
+    private static final long WALKER_KEEP = 20_000L;
+
+    /**
+     * Asks for the whole walk of a look ({@link ImpostorKey#frame}), from {@code puppet}: every step,
+     * and its resting picture again when that one was baked from another mob, so that the look's
+     * pictures all show one mob. A walk another mob owns is left to it while it gets baked.
+     */
+    private static void walking(ImpostorKey rest, Entity puppet) {
+        UUID id = puppet.getUUID();
+        long now = System.currentTimeMillis();
+        Walker owner = WALKERS.get(rest);
+        boolean whole = true;
+        for (int frame = 1; frame <= ImpostorWalk.FRAMES; frame++) whole &= baked(ImpostorKey.frame(rest, frame));
+        if (owner != null && !owner.id.equals(id) && (whole || now - owner.since < WALKER_KEEP)) return;
+        if (owner == null || !owner.id.equals(id)) {
+            if (whole && owner == null) return;
+            WALKERS.put(rest, new Walker(id, now));
+        }
+        boolean fromDisk = true;
+        for (int frame = 1; frame <= ImpostorWalk.FRAMES; frame++) {
+            ImpostorKey step = ImpostorKey.frame(rest, frame);
+            fromDisk &= baked(step) || !player(step) && ImpostorDisk.ready() && ImpostorDisk.has(step);
+            ask(step, puppet);
+        }
+        // Its resting picture from the same mob, unless every picture comes from disk, saved together.
+        Origin origin = ORIGINS.get(rest);
+        boolean restFromDisk = origin != null && origin.source() == Source.DISK;
+        if (!(fromDisk && restFromDisk) && baked(rest) && !id.equals(BAKED_FROM.get(rest)) && QUEUED.add(rest)) {
+            BAKED_FROM.put(rest, id);
+            queue(Request.of(rest, puppet, grown(rest)).anew());
+        }
+    }
+
+    /**
+     * How much larger a figure was last baked. A picture of a walk starts as large as its resting
+     * picture: baked smaller, it would only be baked again.
+     */
+    private static double grown(ImpostorKey key) {
+        Double grown = GROWN.get(key);
+        if (grown != null) return grown;
+        ImpostorKey.Walk walk = ImpostorKey.walk(key);
+        return walk == null ? 1.0 : GROWN.getOrDefault(walk.rest(), 1.0);
+    }
+
+    /** Queues a bake: the pictures of a walk after every resting one. */
+    private static void queue(Request request) {
+        (request.walk > 0 ? WALK_QUEUE : QUEUE).add(request);
+    }
+
+    /** The next bake: a resting picture first, then a walk's. */
+    private static @Nullable Request next() {
+        Request request = nearest(QUEUE);
+        return request != null ? request : nearest(WALK_QUEUE);
+    }
+
+    /**
+     * Takes the request of {@code queue} to bake first: the figure nearest the camera, those behind
+     * it as if sixteen times farther. What the player looks at gets its picture first, the total
+     * time staying the same; a figure of the mod's own (a bird) comes before any.
+     */
+    private static @Nullable Request nearest(Deque<Request> queue) {
+        if (queue.size() < 2) return queue.poll();
+        net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Vec3 eye = camera.position();
+        org.joml.Vector3fc look = camera.forwardVector();
+        Request best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Request request : queue) {
+            double score = 0;
+            if (request.puppet != null) {
+                double dx = request.puppet.getX() - eye.x, dy = request.puppet.getY() - eye.y, dz = request.puppet.getZ() - eye.z;
+                score = dx * dx + dy * dy + dz * dz;
+                // Squared: 256 times the square is sixteen times the distance.
+                if (dx * look.x() + dy * look.y() + dz * look.z() < 0) score *= 256;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = request;
+            }
+        }
+        queue.remove(best);
+        return best;
     }
 
     /**
@@ -563,8 +943,10 @@ public final class ImpostorAtlas {
      * kept on disk: a rider is a player, whose skin may change.
      */
     public static void request(ImpostorKey key, Entity mount, Rider rider) {
+        settle();
+        key = shown(key);
         if (failed || sheet(key) != null || UNDRAWABLE.contains(key) || refused(key) || !QUEUED.add(key)) return;
-        QUEUE.add(Request.of(key, mount, GROWN.getOrDefault(key, 1.0), rider));
+        queue(Request.of(key, mount, grown(key), rider));
     }
 
     /**
@@ -572,6 +954,7 @@ public final class ImpostorAtlas {
      * from disk when an earlier game baked it, as a mob's sheet is.
      */
     public static void request(ImpostorKey key, ImpostorFigure figure) {
+        FIGURES.add(key);
         if (failed || sheet(key) != null || refused(key) || !QUEUED.add(key)) return;
         if (!ImpostorDisk.ready()) {
             UNLISTED_FIGURES.put(key, figure);
@@ -592,6 +975,26 @@ public final class ImpostorAtlas {
         if (System.currentTimeMillis() - when < REFUSED_FOR) return true;
         REFUSED.remove(key);
         return false;
+    }
+
+    /**
+     * Nanoseconds the render thread spent baking since the game started: drawing the views, reading
+     * them back, making the pictures; then how many sheets were drawn. For the game tests and the
+     * debug tools, to see what a bake costs.
+     */
+    static final long[] COSTS = new long[4];
+
+    /** {@link #COSTS}, a copy. */
+    public static long[] costs() {
+        return COSTS.clone();
+    }
+
+    /** Sheets baked and placed since the game started, read back from disk not counted. */
+    private static int placed;
+
+    /** Sheets ready since the game started: baked, or read back from disk. For the progress bar. */
+    public static int finished() {
+        return placed + loads;
     }
 
     /** Sheets read from disk rather than baked, since the game started. */
@@ -616,6 +1019,8 @@ public final class ImpostorAtlas {
     private static void forget(ImpostorKey key) {
         ImpostorKey.forget(key);
         ORIGINS.remove(key);
+        WALKERS.remove(key);
+        BAKED_FROM.remove(key);
         ALIASES.values().removeIf(key::equals);
         LOOKS.values().removeIf(key::equals);
     }
@@ -678,31 +1083,82 @@ public final class ImpostorAtlas {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page);
     }
 
+    /** The normal map of one atlas page, by name, while {@link #octahedral()}. */
+    public static Identifier normalsId(int page) {
+        return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page + "_normals");
+    }
+
     /** Drops what a reload or a switch-off made stale. */
     private static void settle() {
         boolean wanted = wantsRelief();
-        if (wanted != relief) dirty = true;
+        // The kinds' modes and the octahedral options only change which keys are asked for (shown):
+        // every sheet already baked, classic or octahedral, stays.
+        octahedralMobs = octahedralMobsWanted;
+        octahedralEntities = octahedralEntitiesWanted;
+        octahedralPlayers = octahedralPlayersWanted;
+        octahedralShader = octahedralShaderWanted;
+        octahedralNormals = octahedralNormalsWanted;
+        grid = gridWanted;
+        if (wanted != relief && !dirty) {
+            // A shader pack turned on or off: only the classic sheets were baked for the other one.
+            // An octahedral key says which it was baked for, and the other kind stays for coming back.
+            relief = wanted;
+            keepOctahedral();
+            return;
+        }
         if (!dirty) return;
         dirty = false;
         generation++;
         ALLOCATOR.clear();
         // Every page was released just now: the pictures to come are baked the new way.
         relief = wanted;
+        BANDS.clear();
         ORIGINS.clear();
         ALIASES.clear();
         LOOKS.clear();
         QUEUE.clear();
+        WALK_QUEUE.clear();
         QUEUED.clear();
         UNLISTED.clear();
         UNLISTED_FIGURES.clear();
         BAKING.clear();
+        AWAITED.clear();
         LOADED.clear();
         GROWN.clear();
+        WALKERS.clear();
+        BAKED_FROM.clear();
         CENTRED.clear();
         REFUSED.clear();
         UNDRAWABLE.clear();
         ImpostorKey.forgetAll();
         // The packs or the mods may have changed: the sheets on disk are looked for again.
+        ImpostorDisk.reset();
+    }
+
+    /** The class of the pages' textures, once one was made: Iris finds their normal maps by it. */
+    private static @Nullable Class<?> pageClass;
+
+    /** Forgets the classic sheets and everything under way, keeping the octahedral sheets. */
+    private static void keepOctahedral() {
+        // The pages kept, made before the pack, are told to Iris now.
+        if (relief && pageClass != null) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
+        java.util.function.Predicate<ImpostorKey> classic = key -> ImpostorKey.octahedral(key) == null;
+        generation++;
+        ALLOCATOR.removeIf(classic);
+        ORIGINS.keySet().removeIf(classic);
+        ALIASES.entrySet().removeIf(alias -> classic.test(alias.getKey()) || classic.test(alias.getValue()));
+        LOOKS.values().removeIf(classic);
+        // The rows of what is being baked go back: its results are of the old generation, thrown
+        // away when they come (and the figure drawn over several frames given up).
+        for (int index : BAKING) ALLOCATOR.free(index);
+        BAKING.clear();
+        QUEUE.clear();
+        WALK_QUEUE.clear();
+        QUEUED.clear();
+        UNLISTED.clear();
+        UNLISTED_FIGURES.clear();
+        LOADED.clear();
+        // The sheets on disk are kept per pack setting: looked for again.
         ImpostorDisk.reset();
     }
 
@@ -720,10 +1176,15 @@ public final class ImpostorAtlas {
     }
 
     private static void bakeQueued() {
+        // What the picture thread has drawn is placed first.
+        BakeThread.drain();
         settle();
+        finishPictured();
         if (!usable()) {
             for (Request request : QUEUE) QUEUED.remove(request.key);
+            for (Request request : WALK_QUEUE) QUEUED.remove(request.key);
             QUEUE.clear();
+            WALK_QUEUE.clear();
             for (Loaded loaded : LOADED) QUEUED.remove(loaded.key);
             LOADED.clear();
             QUEUED.removeAll(UNLISTED.keySet());
@@ -751,25 +1212,28 @@ public final class ImpostorAtlas {
                 request(figure.getKey(), figure.getValue());
             }
         }
-        long end = System.nanoTime() + BUDGET;
+        // A figure drawn over several frames is finished first.
+        if (!resumePending(minecraft)) return;
+        long end = until(System.nanoTime());
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
-            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels())) {
+            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(loaded.key), tall(loaded.key))) {
                 ImpostorDisk.forget(loaded.key);
-                QUEUE.add(loaded.bake());
+                queue(loaded.bake());
                 continue;
             }
             QUEUED.remove(loaded.key);
             if (baked(loaded.key)) continue;
             int index = ALLOCATOR.allocate(loaded.key);
             if (index < 0) {
-                REFUSED.put(loaded.key, System.currentTimeMillis());
+                refuse(loaded.key);
                 continue;
             }
             try {
                 float feet = Float.isNaN(loaded.stored.feet()) ? feet(loaded.key) : loaded.stored.feet();
-                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels());
+                ImpostorKey.Octahedral octa = ImpostorKey.octahedral(loaded.key);
+                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels(), octa == null ? 0 : octa.grid());
                 if (ALLOCATOR.contains(loaded.key)) {
                     ORIGINS.put(loaded.key, new Origin(Source.DISK, loaded.stored.bakedAt(), loaded.stored.world()));
                 }
@@ -780,18 +1244,15 @@ public final class ImpostorAtlas {
                 return;
             }
         }
-        while (!QUEUE.isEmpty()) {
-            Request request = QUEUE.poll();
+        Request request;
+        while ((request = next()) != null) {
             // Gliding since it was asked for: lying in the air, it is asked for again once it lands.
-            if (request.puppet != null && request.puppet.level() != minecraft.level || baked(request.key)
+            if (request.puppet != null && request.puppet.level() != minecraft.level || baked(request.key) && !request.again
                     || request.puppet instanceof LivingEntity glider && glider.isFallFlying()) {
                 QUEUED.remove(request.key);
                 continue;
             }
-            Runnable back = request.puppet != null ? Puppets.atRest(request.puppet) : () -> {
-            };
-            Runnable turnedBack = request.puppet != null ? facingBack(request.puppet) : () -> {
-            };
+            Runnable held = hold(request);
             try {
                 bake(minecraft, request);
             } catch (LeftOut leftOut) {
@@ -802,10 +1263,10 @@ public final class ImpostorAtlas {
                 fail(error);
                 return;
             } finally {
-                back.run();
-                turnedBack.run();
+                held.run();
             }
-            if (System.nanoTime() > end) return;
+            // A figure drawn over several frames: the next ones finish it before another starts.
+            if (PENDING != null || System.nanoTime() > end) return;
         }
     }
 
@@ -818,7 +1279,9 @@ public final class ImpostorAtlas {
 
     private static void fail(Throwable error) {
         failed = true;
+        AWAITED.clear();
         QUEUE.clear();
+        WALK_QUEUE.clear();
         QUEUED.clear();
         UNLISTED.clear();
         UNLISTED_FIGURES.clear();
@@ -833,9 +1296,28 @@ public final class ImpostorAtlas {
         int index = ALLOCATOR.allocate(request.key);
         if (index >= 0) return index;
         QUEUED.remove(request.key);
-        REFUSED.put(request.key, System.currentTimeMillis());
+        refuse(request.key);
         return -1;
     }
+
+    /**
+     * A figure without a row, not asked for again for {@link #REFUSED_FOR}: said in the log, at most
+     * every {@link #REFUSED_FOR}, since baking seems to stop meanwhile.
+     */
+    private static void refuse(ImpostorKey key) {
+        long now = System.currentTimeMillis();
+        REFUSED.put(key, now);
+        refusedSinceLog++;
+        if (now - refusedLogged < REFUSED_FOR) return;
+        refusedLogged = now;
+        LivingHorizonClient.LOGGER.info("Impostors: {} figures found no room in the pages ({} sheets, {} MB of pages);"
+                + " drawn as models for {} s", refusedSinceLog, sheets(), (ALLOCATOR.taken(false) * rowBytesNow()) >> 20,
+                REFUSED_FOR / 1000);
+        refusedSinceLog = 0;
+    }
+
+    private static long refusedLogged;
+    private static int refusedSinceLog;
 
     private static long rowBytes() {
         long bytes = 0;
@@ -868,8 +1350,9 @@ public final class ImpostorAtlas {
         bakes++;
         int baking = generation;
         boolean sent = false;
+        long drawing = System.nanoTime();
         try {
-            BACKEND.drawViews(minecraft, request, size, new BakeBackend.ReadBack() {
+            Object batch = BACKEND.start(minecraft, request, size, new BakeBackend.ReadBack() {
                 @Override
                 public boolean wanted() {
                     return baking == generation;
@@ -881,7 +1364,18 @@ public final class ImpostorAtlas {
                     store(request, index, size, pictures, depths, baking);
                 }
             });
+            // Many views (an octahedral sheet's 64): a few now, the rest in the next frames.
+            if (batch != null) {
+                try {
+                    if (!resumeWithin(minecraft, batch, until(drawing))) PENDING = new Pending(request, batch, index, baking);
+                } catch (RuntimeException | LinkageError error) {
+                    BACKEND.abandon(batch);
+                    throw error;
+                }
+            }
             sent = true;
+            COSTS[0] += System.nanoTime() - drawing;
+            COSTS[3]++;
         } finally {
             if (!sent) {
                 BAKING.remove(index);
@@ -891,22 +1385,108 @@ public final class ImpostorAtlas {
         }
     }
 
+    /** Views of a figure with many drawn at a time, as long as the frame's budget lasts. */
+    private static final int VIEWS_AT_ONCE = 2;
+
+    /**
+     * Draws views of a figure with many until they are all drawn (true) or the frame's budget is
+     * spent ({@code until}, nanoseconds): two at least, so that a slow computer still gets on.
+     */
+    private static boolean resumeWithin(Minecraft minecraft, Object batch, long until) {
+        boolean done;
+        do {
+            done = BACKEND.resume(minecraft, batch, VIEWS_AT_ONCE);
+        } while (!done && System.nanoTime() < until);
+        return done;
+    }
+
+    /** A figure whose views are being drawn over several frames, and the row it goes into. */
+    private record Pending(Request request, Object batch, int index, int generation) {
+    }
+
+    /** The figure being drawn over several frames, null for none: nothing else is drawn until it is done. */
+    private static @Nullable Pending PENDING;
+
+    /** Draws a few more views of the figure being drawn over several frames; false while some are left. */
+    private static boolean resumePending(Minecraft minecraft) {
+        Pending pending = PENDING;
+        if (pending == null) return true;
+        Request request = pending.request;
+        if (pending.generation != generation || request.puppet != null && request.puppet.level() != minecraft.level) {
+            // Thrown away meanwhile, or its figure left the world: its row back, asked for again later.
+            PENDING = null;
+            BACKEND.abandon(pending.batch);
+            if (pending.generation == generation) {
+                BAKING.remove(pending.index);
+                ALLOCATOR.free(pending.index);
+                QUEUED.remove(request.key);
+            }
+            return true;
+        }
+        Runnable held = hold(request);
+        long drawing = System.nanoTime();
+        try {
+            if (resumeWithin(minecraft, pending.batch, until(drawing))) PENDING = null;
+        } catch (LeftOut leftOut) {
+            PENDING = null;
+            BACKEND.abandon(pending.batch);
+            UNDRAWABLE.add(request.key);
+            BAKING.remove(pending.index);
+            ALLOCATOR.free(pending.index);
+            QUEUED.remove(request.key);
+        } catch (RuntimeException | LinkageError error) {
+            PENDING = null;
+            BACKEND.abandon(pending.batch);
+            fail(error);
+        } finally {
+            held.run();
+            COSTS[0] += System.nanoTime() - drawing;
+        }
+        return PENDING == null;
+    }
+
+    /** Stands a figure (and its rider) still for its views to be drawn; what puts it back as it was. */
+    private static Runnable hold(Request request) {
+        Runnable back = request.puppet != null ? Puppets.atRest(request.puppet) : () -> {
+        };
+        Runnable turnedBack = request.puppet != null ? facingBack(request.puppet) : () -> {
+        };
+        // Its clocks and legs held, as its rider's: see steady.
+        Runnable played = request.puppet != null ? steady(request.puppet) : () -> {
+        };
+        Runnable riderPlayed = request.rider != null ? steady(request.rider.entity()) : () -> {
+        };
+        return () -> {
+            back.run();
+            turnedBack.run();
+            played.run();
+            riderPlayed.run();
+        };
+    }
+
     /** A figure's state for one view, still and lit evenly; seated if its key says so. */
     private static EntityRenderState staged(Minecraft minecraft, Request request, int view) {
         Entity puppet = request.puppet;
+        float facing = request.facing(view);
         // A boat, a minecart: no body to turn in its state, the entity itself is turned
         // for each view, the way stage turns a mob's body. Put back after the bake.
-        if (!(puppet instanceof LivingEntity)) turn(puppet, ImpostorViews.facing(view));
+        // A boat, a minecart: no body to turn in its state, the entity itself is turned
+        // for each view, the way stage turns a mob's body. Put back after the bake. A mob is turned
+        // in its state only: Fresh Animations smooths a body turning, and a mob turned view by view
+        // was pictured from the side where its back should be.
+        if (!(puppet instanceof LivingEntity)) turn(puppet, facing);
+        if (puppet instanceof LivingEntity living) stride(living, request.walk);
         EntityRenderState state = GhostRenderer.extract(minecraft.getEntityRenderDispatcher(), puppet, 1.0f, FULL_BRIGHT);
         if (state == null) throw new LeftOut();
         if (puppet instanceof LivingEntity && !(state instanceof LivingEntityRenderState)) {
             // A mob drawn by another mod's renderer that reads its body from the mob itself
             // (Ambient Birds' birds): no body in its state either, the mob is turned as well.
-            turn(puppet, ImpostorViews.facing(view));
+            turn(puppet, facing);
             state = GhostRenderer.extract(minecraft.getEntityRenderDispatcher(), puppet, 1.0f, FULL_BRIGHT);
             if (state == null) throw new LeftOut();
         }
-        stage(state, view);
+        stage(state, facing);
+        if (request.walk > 0) moving(state, request.walk);
         Posture.baked(state, request.key.posture());
         // Water mobs were in water when last seen; a puppet is in no world.
         if (state instanceof LivingEntityRenderState living && GhostRenderer.livesInWater(puppet)) {
@@ -916,14 +1496,71 @@ public final class ImpostorAtlas {
     }
 
     /**
+     * Poses a figure at picture {@code frame} of its movement ({@link ImpostorWalk}): a mob's, a
+     * player's or a mannequin's legs where that step of the stride has them, a boat's oars where
+     * that step of a stroke has them (from 1.21.2: before, the game reads them from the boat itself).
+     */
+    private static void moving(EntityRenderState state, int frame) {
+        if (state instanceof LivingEntityRenderState walking) {
+            walking.walkAnimationPos = ImpostorWalk.position(frame);
+            walking.walkAnimationSpeed = ImpostorWalk.BAKED_SPEED;
+        }
+        //? if >=1.21.2 {
+        if (state instanceof BoatRenderState boat) {
+            boat.rowingTimeLeft = boat.rowingTimeRight = (float) (ImpostorWalk.cycle(frame) * 2 * Math.PI + OARS);
+        }
+        //?}
+    }
+
+    /**
+     * Radians a stroke of the oars is shifted by: {@code sin(-time)} swings them from end to end, so
+     * its quarters, not its start, are the two ends a picture of a stroke shows.
+     */
+    public static final double OARS = Math.PI / 2;
+
+    /**
      * Blocks a figure is raised by in its picture: lying down, but not riding ({@link Posture#BAKED_LIFT});
      * lowered by half its height when it is a flyer seen from a height, its middle where the tile turns.
      */
     private static double lift(Request request) {
+        // Octahedral: turned round its middle, which stands in the middle of its frames.
+        if (request.octahedral()) {
+            return (request.rider == null ? Posture.bakedLift(request.key.posture()) : 0)
+                    - middle(request.puppet, request.rider);
+        }
         if (request.puppet != null && !Float.isNaN(ImpostorKey.elevation(request.key))) {
             return -middle(request.puppet, request.rider);
         }
         return request.rider == null ? Posture.bakedLift(request.key.posture()) : 0;
+    }
+
+    /**
+     * Stands a figure on the ground, still, while it is baked; gives back what puts it back as it
+     * was. Some renderers read the entity rather than its state: Entity Model Features plays Fresh
+     * Animations on the entity's own stride and whether it is on the ground, and a copy in no world
+     * is not, so a mob was pictured as if it jumped, head down and hindquarters up, and the eight
+     * views of one picture, drawn one after the other, came out each in another pose. Its age is
+     * left alone: Fresh Animations lays a pig down, or sits a mob, on timers counted from it.
+     */
+    private static Runnable steady(Entity puppet) {
+        boolean grounded = puppet.onGround();
+        Puppets.stand(puppet, true);
+        Runnable back = () -> Puppets.stand(puppet, grounded);
+        if (!(puppet instanceof LivingEntity living)) return back;
+        float position = living.walkAnimation.position, speed = living.walkAnimation.speed,
+                speedOld = living.walkAnimation.speedOld;
+        return () -> {
+            back.run();
+            living.walkAnimation.position = position;
+            living.walkAnimation.speed = speed;
+            living.walkAnimation.speedOld = speedOld;
+        };
+    }
+
+    /** Sets a figure's own legs at picture {@code frame} of its walk, or at rest for 0, steady. */
+    private static void stride(LivingEntity living, int frame) {
+        living.walkAnimation.position = frame == 0 ? 0 : ImpostorWalk.position(frame);
+        living.walkAnimation.speed = living.walkAnimation.speedOld = frame == 0 ? 0 : ImpostorWalk.BAKED_SPEED;
     }
 
     /** Turns an entity itself to face {@code facing}, level, for the view being baked. */
@@ -963,18 +1600,18 @@ public final class ImpostorAtlas {
     }
 
     /** A rider's state for one view: on the mount, turned with it, in the riding pose. */
-    private static EntityRenderState stagedRider(Minecraft minecraft, Rider rider, int view) {
+    private static EntityRenderState stagedRider(Minecraft minecraft, Rider rider, float facing) {
+        if (rider.entity instanceof LivingEntity living) stride(living, 0);
         EntityRenderState state = GhostRenderer.extract(minecraft.getEntityRenderDispatcher(), rider.entity, 1.0f, FULL_BRIGHT);
         if (state == null) throw new LeftOut();
-        stage(state, view);
+        stage(state, facing);
         if (state instanceof LivingEntityRenderState living) living.bodyRot += rider.yaw;
         Posture.seat(state);
         return state;
     }
 
     /** Where a rider's feet are drawn in a view: its seat, turned with the mount. */
-    private static Vec3 seat(Rider rider, int view) {
-        float mount = ImpostorViews.facing(view);
+    private static Vec3 seat(Rider rider, float mount) {
         return rider.seat.yRot((float) -Math.toRadians(mount));
     }
 
@@ -982,16 +1619,44 @@ public final class ImpostorAtlas {
      * As the inventory does it: pixels for blocks, y down, so turned over to stand. A figure
      * of the mod's seen from above has its top tipped towards the camera, which looks along +z.
      */
-    static PoseStack pose(Request request, double size, int render) {
+    static PoseStack pose(Request request, double size, int render, int view) {
         PoseStack pose = new PoseStack();
         float scale = (float) (render / size);
         pose.translate(render / 2f, render * request.feet(), 0f);
         pose.scale(scale, scale, -scale);
         pose.mulPose(new Quaternionf().rotateZ((float) Math.PI));
-        if (request.elevation() != 0f) {
-            pose.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-request.elevation())));
+        float elevation = request.elevation(view);
+        if (elevation != 0f) {
+            pose.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-elevation)));
         }
         return pose;
+    }
+
+    /**
+     * Whether a figure's views can be replayed from its first ({@link BakeReplay}): a mob or a
+     * player, turned by its body alone, so that every view is the first one turned.
+     */
+    static boolean replayable(Request request) {
+        return BakeReplay.SUPPORTED && REPLAY && request.figure == null && request.puppet instanceof LivingEntity
+                && (request.rider == null || request.puppet instanceof LivingEntity);
+    }
+
+    /** Off with {@code -Dlh.bakeReplay=false}: every view drawn by the game, to compare. */
+    static boolean REPLAY = !"false".equals(System.getProperty("lh.bakeReplay"));
+
+    /** For the game tests: whether views are replayed from the first. */
+    public static void replay(boolean on) {
+        REPLAY = on;
+    }
+
+    /**
+     * Where a view has the figure's own frame, in the picture's pixels: its pose, the figure lifted
+     * as it is drawn, and turned by its body ({@code 180 - facing}, as a living renderer turns it).
+     */
+    static org.joml.Matrix4f placement(Request request, double size, int render, int view) {
+        return new org.joml.Matrix4f(pose(request, size, render, view).last().pose())
+                .translate(0f, (float) lift(request), 0f)
+                .rotateY((float) Math.toRadians(180f - request.facing(view)));
     }
 
     /**
@@ -1001,13 +1666,13 @@ public final class ImpostorAtlas {
     //? if >=1.21.9 {
     static void draw(Minecraft minecraft, Request request, int view, PoseStack pose, SubmitNodeStorage storage) {
         if (request.figure != null) {
-            request.figure.draw(pose, new Sink(storage), ImpostorViews.facing(view));
+            request.figure.draw(pose, new Sink(storage), request.facing(view));
         } else {
             minecraft.getEntityRenderDispatcher().submit(staged(minecraft, request, view), new CameraRenderState(),
                     0.0, lift(request), 0.0, pose, storage);
             if (request.rider != null) {
-                Vec3 seat = seat(request.rider, view);
-                minecraft.getEntityRenderDispatcher().submit(stagedRider(minecraft, request.rider, view),
+                Vec3 seat = seat(request.rider, request.facing(view));
+                minecraft.getEntityRenderDispatcher().submit(stagedRider(minecraft, request.rider, request.facing(view)),
                         new CameraRenderState(), seat.x, seat.y + lift(request), seat.z, pose, storage);
             }
         }
@@ -1015,16 +1680,16 @@ public final class ImpostorAtlas {
     //?} else {
     /*static void draw(Minecraft minecraft, Request request, int view, PoseStack pose, MultiBufferSource buffers) {
         if (request.figure != null) {
-            request.figure.draw(pose, new Sink(buffers), ImpostorViews.facing(view));
+            request.figure.draw(pose, new Sink(buffers), request.facing(view));
         } else {
             GhostRenderer.drawState(staged(minecraft, request, view), 0.0, lift(request), 0.0, pose, buffers, FULL_BRIGHT);
             if (request.rider != null) {
-                Vec3 seat = seat(request.rider, view);
-                GhostRenderer.drawState(stagedRider(minecraft, request.rider, view), seat.x, seat.y + lift(request), seat.z,
+                Vec3 seat = seat(request.rider, request.facing(view));
+                GhostRenderer.drawState(stagedRider(minecraft, request.rider, request.facing(view)), seat.x, seat.y + lift(request), seat.z,
                         pose, buffers, FULL_BRIGHT);
             }
             // Lycanites Mobs queues most of its models for later: drawn into this picture now.
-            LycaniteMobs.drawQueued();
+            CreatureCompats.drawDeferred();
         }
     }
     *///?}
@@ -1041,13 +1706,14 @@ public final class ImpostorAtlas {
             storeSheet(request, index, size, pictures, depths, generation);
         } finally {
             Profile.end(Profile.Section.BAKE_STORE, started);
+            COSTS[2] += System.nanoTime() - started;
         }
     }
 
     private static void storeSheet(Request request, int index, double size, int @Nullable [][] pictures,
                                    float @Nullable [][] depths, int generation) {
         ImpostorKey key = request.key;
-        boolean again = false;
+        boolean again = false, deferred = false;
         try {
             if (generation != ImpostorAtlas.generation || pictures == null) return;
             double growth = request.figure != null ? 1 : growth(pictures, request.render(), request.feet());
@@ -1060,7 +1726,7 @@ public final class ImpostorAtlas {
                     CENTRED.put(key, feet);
                     growth = fit.growth();
                     if (growth <= 1.01 || request.grow >= MAX_GROW) {
-                        QUEUE.add(request.grown(request.grow));
+                        queue(request.grown(request.grow));
                         again = true;
                         return;
                     }
@@ -1069,7 +1735,7 @@ public final class ImpostorAtlas {
             if (growth > 1.01 && request.grow < MAX_GROW) {
                 double grow = Math.min(MAX_GROW, request.grow * growth);
                 GROWN.put(key, grow);
-                QUEUE.add(request.grown(grow));
+                queue(request.grown(grow));
                 again = true;
                 return;
             }
@@ -1083,33 +1749,103 @@ public final class ImpostorAtlas {
                 }
                 return;
             }
-            int[][] levels = ImpostorPixels.sheet(pictures, request.render(), ImpostorViews.TILE, MIPS);
-            if (relief) {
-                // Baked for a pack that lights it: its normal map's levels after the colours'.
-                int[][] normals = new int[pictures.length][];
-                for (int view = 0; view < pictures.length; view++) {
-                    normals[view] = depths == null ? ImpostorPixels.flat(pictures[view])
-                            : ImpostorPixels.normals(pictures[view], depths[view], request.render());
+            // The pixels are worked out on a thread of their own, then placed on the render thread
+            // (finish): a sheet of 64 frames took 14 ms of the frame it was read back in.
+            boolean normals = normalMaps(request), reliefNow = relief;
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            deferred = true;
+            PIXELS.execute(() -> {
+                int[][] levels = null;
+                Throwable failure = null;
+                try {
+                    levels = levels(request, pictures, depths, normals, reliefNow, octa);
+                } catch (RuntimeException | LinkageError error) {
+                    failure = error;
                 }
-                int[][] both = Arrays.copyOf(levels, 2 * MIPS);
-                System.arraycopy(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS), 0, both, MIPS, MIPS);
-                levels = both;
+                PICTURED.add(new Pictured(request, index, size, levels, generation, failure));
+            });
+        } catch (RuntimeException | LinkageError error) {
+            if (generation == ImpostorAtlas.generation) fail(error);
+        } finally {
+            if (generation == ImpostorAtlas.generation && !deferred) {
+                if (!again) QUEUED.remove(key);
+                if (BAKING.remove(index)) ALLOCATOR.free(index);
             }
-            if (!place(key, index, size, request.feet(), levels)) return;
+        }
+    }
+
+    /** A sheet's levels worked out off the render thread ({@link #storeSheet}), to place on it ({@link #finish}). */
+    private record Pictured(Request request, int index, double size, int @Nullable [][] levels, int generation,
+                            @Nullable Throwable failure) {
+    }
+
+    private static final Queue<Pictured> PICTURED = new ConcurrentLinkedQueue<>();
+
+    /** The thread the pictures' pixels are worked out on: their mip levels, normal maps, frames laid out. */
+    private static final java.util.concurrent.ExecutorService PIXELS = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "Living Horizon pictures");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    /**
+     * The levels of a sheet from its views as read back: its colours, then its normal map's
+     * (lit by a shader pack or the octahedral shader). Asks the game nothing: any thread.
+     */
+    private static int[][] levels(Request request, int[][] pictures, float @Nullable [][] depths, boolean normalMaps,
+                                  boolean relief, ImpostorKey.@Nullable Octahedral octa) {
+        // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
+        int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
+        int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
+        int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
+                ImpostorViews.TILE, tall);
+        if (!normalMaps) return levels;
+        // The octahedral shader's normal maps hold the depth too, for the parallax; a pack's are leant for Iris.
+        boolean shaded = octa != null && octa.shader();
+        int[][] normals = new int[pictures.length][];
+        for (int view = 0; view < pictures.length; view++) {
+            normals[view] = depths == null || !request.octahedral() && !relief ? ImpostorPixels.flat(pictures[view])
+                    : shaded ? ImpostorPixels.frameNormals(pictures[view], depths[view], request.render())
+                    : ImpostorPixels.normals(pictures[view], depths[view], request.render());
+        }
+        if (request.octahedral()) normals = ImpostorPixels.octahedral(normals, request.render(), tall);
+        int[][] both = Arrays.copyOf(levels, 2 * MIPS);
+        System.arraycopy(ImpostorPixels.stack(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS),
+                ImpostorViews.TILE, tall), 0, both, MIPS, MIPS);
+        return both;
+    }
+
+    /** Places the sheets whose pixels are ready, on the render thread. */
+    private static void finishPictured() {
+        Pictured done;
+        while ((done = PICTURED.poll()) != null) finish(done);
+    }
+
+    private static void finish(Pictured done) {
+        if (done.generation != generation) return;
+        Request request = done.request;
+        ImpostorKey key = request.key;
+        int index = done.index;
+        try {
+            if (done.failure != null) {
+                fail(done.failure);
+                return;
+            }
+            if (done.levels == null || !place(key, index, done.size, request.feet(), done.levels, request.grid())) return;
+            placed++;
             BAKING.remove(index);
+            if (request.walk == 0 && request.puppet != null) BAKED_FROM.put(key, request.puppet.getUUID());
             // Mobs and the mod's own figures are kept; players come and go.
             boolean kept = !player(key);
             long now = System.currentTimeMillis();
             String world = world();
             if (ALLOCATOR.contains(key)) ORIGINS.put(key, new Origin(kept ? Source.SAVED : Source.TEMPORARY, now, world));
-            if (kept) ImpostorDisk.write(key, size, request.feet(), levels, now, world);
+            if (kept) ImpostorDisk.write(key, done.size, request.feet(), done.levels, now, world);
         } catch (RuntimeException | LinkageError error) {
-            if (generation == ImpostorAtlas.generation) fail(error);
+            fail(error);
         } finally {
-            if (generation == ImpostorAtlas.generation) {
-                if (!again) QUEUED.remove(key);
-                if (BAKING.remove(index)) ALLOCATOR.free(index);
-            }
+            QUEUED.remove(key);
+            if (BAKING.remove(index)) ALLOCATOR.free(index);
         }
     }
 
@@ -1117,10 +1853,10 @@ public final class ImpostorAtlas {
      * Writes a sheet's levels, its views side by side, into its row: it can be used. The same
      * pixels as a sheet of its kind already baked: it shares that one, and its row is freed.
      */
-    private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels) {
+    private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels, int grid) {
         AbstractTexture page = ALLOCATOR.texture(index);
         if (page == null) return false;
-        Look look = new Look(key.type(), ImpostorPixels.hash(levels[0]));
+        Look look = Look.of(key, levels);
         ImpostorKey same = LOOKS.get(look);
         if (same != null && !same.equals(key) && ALLOCATOR.contains(same)) {
             ALIASES.put(key, same);
@@ -1128,21 +1864,42 @@ public final class ImpostorAtlas {
             ALLOCATOR.free(index);
             return true;
         }
+        // Baked again (a walk's resting picture, from the mob the walk is baked from): its own pixels now.
+        ALIASES.remove(key);
+        LOOKS.values().removeIf(key::equals);
         LOOKS.put(look, key);
         int row = index % SheetAllocator.ROWS;
+        // Tiles down its row: several for an octahedral sheet.
+        int tall = Math.max(1, levels[0].length / (ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE));
         for (int level = 0; level < MIPS; level++) {
             int tile = ImpostorViews.TILE >> level;
-            BACKEND.write(page, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile, levels[level]);
+            BACKEND.write(page, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
         }
-        AbstractTexture normals = NORMALS.get(index / SheetAllocator.ROWS);
-        if (normals != null && levels.length == 2 * MIPS) {
+        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(index / SheetAllocator.ROWS, page) : null;
+        if (normals != null) {
             for (int level = 0; level < MIPS; level++) {
                 int tile = ImpostorViews.TILE >> level;
-                BACKEND.write(normals, level, 0, row * tile, tile * ImpostorViews.VIEWS, tile, levels[MIPS + level]);
+                BACKEND.write(normals, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
             }
         }
-        ALLOCATOR.put(key, index, size, feet);
+        AWAITED.remove(key);
+        Sheet placed = ALLOCATOR.put(key, index, size, feet, grid);
+        // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).
+        if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid));
         return true;
+    }
+
+    /**
+     * The normal map of a page, made with the first sheet placed in it that has one, as large as
+     * the page, and named for the octahedral shader, which reads it by name as it reads the colours.
+     */
+    private static AbstractTexture normalsPage(int number, AbstractTexture page) {
+        AbstractTexture normals = NORMALS.get(number);
+        if (normals != null) return normals;
+        normals = BACKEND.create("living horizon impostor normals " + number, ALLOCATOR.pageWidth(number), ALLOCATOR.pageHeight(number));
+        NORMALS.put(number, normals);
+        Minecraft.getInstance().getTextureManager().register(normalsId(number), BACKEND.borrowed(normals));
+        return normals;
     }
 
     /** Whether a figure is pictured round its middle, from a height: a flyer, a boat, a vehicle. */
@@ -1176,7 +1933,7 @@ public final class ImpostorAtlas {
      * a figure whose body faces 180 degrees, as in the inventory; a camera that sees it
      * from {@code r} degrees round its front sees the figure turned by minus {@code r}.
      */
-    private static void stage(EntityRenderState state, int view) {
+    private static void stage(EntityRenderState state, float facing) {
         // Before 1.21.9 the light is handed over when the figure is drawn, and no shadow or
         // outline is drawn along with it.
         //? if >=1.21.9 {
@@ -1189,7 +1946,7 @@ public final class ImpostorAtlas {
         state.ageInTicks = 0;
         state.displayFireAnimation = false;
         if (state instanceof LivingEntityRenderState living) {
-            living.bodyRot = ImpostorViews.facing(view);
+            living.bodyRot = facing;
             living.yRot = 0;
             living.xRot = 0;
             living.walkAnimationPos = 0;

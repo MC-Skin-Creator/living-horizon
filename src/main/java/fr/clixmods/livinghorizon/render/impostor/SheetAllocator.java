@@ -20,7 +20,9 @@ import java.util.function.LongSupplier;
  * when the pages hold all the settings allow. It asks the game nothing: the clock, the budgets
  * and the page textures are handed in, so that the unit tests run it alone.
  *
- * <p>A row is named by an index, {@code page * ROWS + row}. Each kind of figure has
+ * <p>A row is named by an index, {@code page * ROWS + row}. A row is one tile tall, or several
+ * for an octahedral sheet ({@code tall}, the same for every sheet of a kind): its page's rows
+ * are as tall, and count as many against the budget. Each kind of figure has
  * pages of its own, each new one twice as tall as its last up to {@link #ROWS}. The mobs and
  * the players each have a budget of rows ({@link Budget}): neither takes the other's room.
  *
@@ -65,13 +67,14 @@ final class SheetAllocator<K, T> {
     /** The pages of one kind of figure, each with the rows not yet taken. */
     private final class Page {
         final String type;
-        final int rows;
+        final int rows, tall;
         final T texture;
         final Deque<Integer> free = new ArrayDeque<>();
 
-        Page(String type, int rows, T texture) {
+        Page(String type, int rows, int tall, T texture) {
             this.type = type;
             this.rows = rows;
+            this.tall = tall;
             this.texture = texture;
             for (int row = 0; row < rows; row++) free.add(row);
         }
@@ -82,6 +85,7 @@ final class SheetAllocator<K, T> {
     private final Budget budget;
     private final Textures<T> textures;
     private final Consumer<K> dropped;
+    private final Function<K, Integer> tallOf;
 
     /** Least recently drawn or asked for first. */
     private final Map<K, ImpostorAtlas.Sheet> sheets = new LinkedHashMap<>(64, 0.75f, true);
@@ -99,6 +103,13 @@ final class SheetAllocator<K, T> {
      * @param dropped  told of every sheet thrown away to make room, or unused
      */
     SheetAllocator(LongSupplier clock, Function<K, String> kind, Budget budget, Textures<T> textures, Consumer<K> dropped) {
+        this(clock, kind, budget, textures, dropped, key -> 1);
+    }
+
+    /** The same, with the tiles each sheet takes down its page ({@code tallOf}): 1, or more for an octahedral sheet. */
+    SheetAllocator(LongSupplier clock, Function<K, String> kind, Budget budget, Textures<T> textures, Consumer<K> dropped,
+                   Function<K, Integer> tallOf) {
+        this.tallOf = tallOf;
         this.clock = clock;
         this.kind = kind;
         this.budget = budget;
@@ -146,23 +157,24 @@ final class SheetAllocator<K, T> {
      */
     int allocate(K key) {
         String type = kind.apply(key);
+        int tall = Math.max(1, tallOf.apply(key));
         int pagesOfType = 0;
         for (int number = 0; number < pages.size(); number++) {
             Page page = pages.get(number);
-            if (page == null || !page.type.equals(type)) continue;
+            if (page == null || !page.type.equals(type) || page.tall != tall) continue;
             pagesOfType++;
             if (!page.free.isEmpty()) return number * ROWS + page.free.pop();
         }
         int rows = Math.min(ROWS, FIRST_ROWS << Math.min(pagesOfType, DOUBLINGS));
         boolean player = player(type);
-        if (taken(player) + rows <= budget.rows(player)) {
-            int number = open(type, rows);
+        if (taken(player) + rows * tall <= budget.rows(player)) {
+            int number = open(type, rows, tall);
             return number * ROWS + pages.get(number).free.pop();
         }
         Iterator<Map.Entry<K, ImpostorAtlas.Sheet>> oldest = sheets.entrySet().iterator();
         while (oldest.hasNext()) {
             Map.Entry<K, ImpostorAtlas.Sheet> entry = oldest.next();
-            if (!kind.apply(entry.getKey()).equals(type)) continue;
+            if (!kind.apply(entry.getKey()).equals(type) || Math.max(1, tallOf.apply(entry.getKey())) != tall) continue;
             // Least recently used first: the ones after it are in use too.
             if (inUse(entry.getKey(), IN_USE)) return -1;
             oldest.remove();
@@ -180,10 +192,17 @@ final class SheetAllocator<K, T> {
 
     /** The sheet of a figure, written into its row: null when its page was given back meanwhile. */
     ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet) {
+        return put(key, index, worldSize, feet, 0);
+    }
+
+    /** The same, for an octahedral sheet of {@code grid} frames a side, or a classic one (0). */
+    ImpostorAtlas.@Nullable Sheet put(K key, int index, double worldSize, float feet, int grid) {
         Page page = page(index / ROWS);
         if (page == null) return null;
-        ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.rows, worldSize, feet);
-        sheets.put(key, sheet);
+        ImpostorAtlas.Sheet sheet = new ImpostorAtlas.Sheet(index, page.rows, worldSize, feet, grid, page.tall);
+        // Baked again into a row of its own: the row it had is given back.
+        ImpostorAtlas.Sheet old = sheets.put(key, sheet);
+        if (old != null && old.index() != index) free(old.index());
         touch(key);
         return sheet;
     }
@@ -208,14 +227,14 @@ final class SheetAllocator<K, T> {
     /** Pixels down a page, 0 for a number not in use. */
     int pageHeight(int number) {
         Page page = page(number);
-        return page == null ? 0 : page.rows * ImpostorViews.TILE;
+        return page == null ? 0 : page.rows * page.tall * ImpostorViews.TILE;
     }
 
     /** Rows of the pages of the players, or of the mobs. */
     int taken(boolean players) {
         int rows = 0;
         for (Page page : pages) {
-            if (page != null && player(page.type) == players) rows += page.rows;
+            if (page != null && player(page.type) == players) rows += page.rows * page.tall;
         }
         return rows;
     }
@@ -241,6 +260,18 @@ final class SheetAllocator<K, T> {
             if (page == null || !player(page.type) || page.free.size() < page.rows) continue;
             textures.release(number, page.texture);
             pages.set(number, null);
+        }
+    }
+
+    /** Forgets the sheets {@code test} picks, their rows given back; their pages stay. */
+    void removeIf(java.util.function.Predicate<K> test) {
+        Iterator<Map.Entry<K, ImpostorAtlas.Sheet>> all = sheets.entrySet().iterator();
+        while (all.hasNext()) {
+            Map.Entry<K, ImpostorAtlas.Sheet> entry = all.next();
+            if (!test.test(entry.getKey())) continue;
+            all.remove();
+            drop(entry.getKey());
+            free(entry.getValue().index());
         }
     }
 
@@ -270,14 +301,14 @@ final class SheetAllocator<K, T> {
     }
 
     /** A new page for a kind of figure, in the first number given back or after the last. */
-    private int open(String type, int rows) {
+    private int open(String type, int rows, int tall) {
         int number = pages.indexOf(null);
         if (number < 0) {
             number = pages.size();
             pages.add(null);
         }
         int tile = ImpostorViews.TILE;
-        pages.set(number, new Page(type, rows, textures.open(number, tile * ImpostorViews.VIEWS, rows * tile)));
+        pages.set(number, new Page(type, rows, tall, textures.open(number, tile * ImpostorViews.VIEWS, rows * tall * tile)));
         return number;
     }
 }

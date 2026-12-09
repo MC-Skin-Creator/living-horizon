@@ -37,6 +37,11 @@ It takes 1 to 3 minutes per scenario. The script:
 - runs `xvfb-run ./gradlew runClientGameTest -Plh.scenario=<names>`;
 - prints the scenario's `LHTEST` log lines, any assertion or crash, and the screenshots.
 
+`LH_GRAPHICS=vulkan` starts the game with Vulkan (26.2 and later), on Mesa's software lavapipe
+(`apt-get install mesa-vulkan-drivers`); `LH_VK_VALIDATION=1` adds Vulkan's validation layers
+(`apt-get install vulkan-validationlayers`), whose messages go to the game's log. The leaks they
+report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages.
+
 Give it `LH_NODE=1.21.11` even for the active version: without it Gradle configures every
 node and downloads the libraries of all of them. When Maven Central keeps answering 429
 all the same, point Gradle at its Google mirror for the session with an init script in
@@ -142,6 +147,12 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   Fabric Loader 0.19.5, so set `deps.fabric_loader` to it in `stonecutter.properties.toml` for
   the run, and put it back; 3.3.4 needs the same. The game may hang as it closes with it: kill
   `KnotClient` once the scenario says `done`. The `dhfog` scenario checks its fog on the mobs.
+- **Farfield runs with Mesa told to say 4.6**: it asks for an OpenGL 4.6 context as the window
+  opens, llvmpipe has 4.5, and the game's boot error box then waits forever (the log stops at
+  "Backend library"). `MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460` before
+  `run.sh` lets it draw. It is on CurseForge only: its Fabric jar for the node at
+  `build/game-test-mods/<version>-with/farfield/farfield.jar`, then `--with farfield`; the
+  `farfield` scenario checks it.
 - **Lodistance runs on 26.3** (Fabric Loader 0.19.5, as for Distant Horizons): it is on
   CurseForge only, so put its client jar (not `lodistance-server`) at
   `build/game-test-mods/26.3-with/lodistance/lodistance.jar` and pass `--with lodistance`. With
@@ -164,6 +175,10 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   Fabric jar for the node's game version, in a folder of its own, loaded by that run only. Its
   own dependencies are not fetched; the Fabric API is there already. The `vehicles` scenario
   checks Immersive Aircraft's aircraft with `--with immersive-aircraft`, the minecart without.
+- Another mod's mobs in general: the `modmobs` scenario summons three of each of its living kinds
+  past the entity distance and checks they are drawn far away, pictured, kept apart by texture,
+  remembered and walking (`run.sh modmobs --with friends-and-foes,resourceful-lib`; `LH_MODMOBS=a,b`
+  keeps those namespaces only). The mod's own dependencies go in `--with` too.
 
 ## Never
 

@@ -131,10 +131,20 @@ public final class Puppets {
      * for falling, and it floats above the ground, sinks, or moves like a bot.
      */
     public static void ground(Entity entity, boolean airborne) {
-        entity.setOnGround(!airborne);
+        stand(entity, !airborne);
         if (!airborne) {
             entity.setDeltaMovement(entity.getX() - entity.xo, 0, entity.getZ() - entity.zo);
         }
+    }
+
+    /**
+     * Feet on the ground or not, for what asks a puppet. Never through {@code setOnGround}, which
+     * looks for the block under them in the world's collisions each call: a puppet never moves
+     * through the game, so that block serves nothing, and it was more than half of the tick of
+     * the players who logged off.
+     */
+    public static void stand(Entity entity, boolean onGround) {
+        entity.onGround = onGround;
     }
 
     /**

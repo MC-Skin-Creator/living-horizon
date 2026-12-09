@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.ambient.BirdFigure;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
 import fr.clixmods.livinghorizon.track.LastSeen;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -30,32 +31,61 @@ import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * What the impostors look like: every figure baked so far, one row each, its eight views
- * at full size and the front one at the sizes it has far away, in real screen pixels.
- * Beside the name, where the pictures come from: shared, read back from what an earlier game
- * saved; new, baked in this game and saved for the worlds and games to come; or not saved at
- * all (players, riders, birds). Then when and in which world they were baked. Three tabs, the
- * mobs', the other entities' (boats, vehicles, mannequins) and the players' (riders with what
- * they ride included), each with the video memory its pictures take and the most the settings
- * let them take; mobs and entities share theirs. A button throws
- * every picture away and bakes them again. Opened from the settings, or
+ * The simplified images, as cards side by side in a row that scrolls across: each figure baked so
+ * far turning round on itself (and walking, when its pictures walk), drawn the way it is drawn far
+ * away, and under it its name, whether its pictures are octahedral or classic, whether they walk,
+ * and where they come from (shared from disk, new and saved, not saved), when and in which world.
+ * A click on a card shows the whole sheet baked for it, every view or frame as the atlas holds
+ * them, to see what went wrong in a picture; a second click goes back. Three tabs, the mobs', the
+ * other entities' (boats, vehicles, mannequins) and the players' (riders with what they ride
+ * included), each with the video memory its pictures take and the most the settings let them
+ * take. A button throws every picture away and bakes them again. Opened from the settings, or
  * {@code /livinghorizon impostors}.
  */
 public final class ImpostorScreen extends Screen {
     private static final String KEY = "livinghorizon.impostors.";
 
-    /** Screen pixels of the front view drawn small: a figure 250, 500 and 1000 blocks away. */
-    private static final int[] FAR = {32, 16, 8};
-    private static final int TOP = 70, NAME = 140, GAP = 2, LINE = 10;
+    private static final int TOP = 70, GAP = 6, LINE = 10, CARD = 104, FIGURE = 64;
     /** A sky behind the pictures, as they are seen in the world. */
     private static final int SKY = 0xFF9DB8E8, NAME_COLOR = 0xFFFFFFFF, DIM = 0xFFA0A0A0, OVER = 0xFFFF6060;
     /** Where the pictures come from: shared from disk, new and saved, not saved. */
     private static final int SHARED_COLOR = 0xFF60E060, SAVED_COLOR = 0xFFFFE060;
+    /** A figure whose pictures walk, and one standing still. */
+    private static final int ANIMATED_COLOR = 0xFF70C8FF;
+    /** Octahedral pictures. */
+    private static final int OCTAHEDRAL_COLOR = 0xFFE0A0FF;
+    /** Milliseconds each step of a walk is shown for: a stride about as long as a strolling mob's. */
+    private static final long STEP = 240;
+    /** Milliseconds a figure takes to turn once round on its card. */
+    private static final long TURN = 4000;
+    /** For the game tests: every figure standing still, facing the front, so two screenshots compare. */
+    private static boolean still;
+
+    /** Stops, or lets go again, every figure turning and walking on its card: for the game tests. */
+    public static void still(boolean on) {
+        still = on;
+    }
+
+    /** The key whose whole sheet is shown, null for the cards: for the game tests. */
+    public @Nullable ImpostorKey opened() {
+        return opened;
+    }
+
+    /** Pixels the cards are scrolled across: for the game tests. */
+    public double scrolled() {
+        return scroll;
+    }
+
+    /** Shows the whole sheet of {@code key}, or the cards again (null): for the game tests. */
+    public void open(@Nullable ImpostorKey key) {
+        opened = key;
+    }
 
     /** The pictures a tab shows. */
     public enum Tab { MOBS, ENTITIES, PLAYERS }
@@ -66,15 +96,24 @@ public final class ImpostorScreen extends Screen {
 
     private final @Nullable Screen parent;
     private List<ImpostorAtlas.Baked> rows = List.of();
+    /**
+     * The pictures of each figure's walk, by its resting key, 1 to {@link ImpostorWalk#FRAMES}; a
+     * figure missing from it stands still. Its pictures are not cards of their own.
+     */
+    private final Map<ImpostorKey, ImpostorAtlas.Sheet[]> walks = new HashMap<>();
+    /** Pixels the row is scrolled across. */
     private double scroll;
     private boolean dragging;
-    private static final int BAR_WIDTH = 6;
+    private static final int BAR_HEIGHT = 6;
+    /** The figure whose whole sheet is shown, by its key; null for the row of cards. */
+    private @Nullable ImpostorKey opened;
     /**
      * By name, then by key: the atlas hands its figures out in order of last use, which the
-     * world changes every frame, so two figures with one name would swap rows every frame.
+     * world changes every frame, so two figures with one name would swap places every frame.
      */
     private static final Comparator<ImpostorAtlas.Baked> ORDER = Comparator
             .comparing((ImpostorAtlas.Baked row) -> name(row).getString().toLowerCase(Locale.ROOT))
+            .thenComparing(row -> ImpostorKey.octahedral(row.key()) != null)
             .thenComparing(row -> row.key().type())
             .thenComparingLong(row -> row.key().appearance());
 
@@ -97,6 +136,7 @@ public final class ImpostorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable(KEY + "regenerate"), b -> {
                     ImpostorAtlas.regenerate();
                     scroll = 0;
+                    opened = null;
                 })
                 .tooltip(Tooltip.create(Component.translatable(KEY + "regenerate.tooltip")))
                 .bounds(width / 2 - 154, y, 150, 20).build());
@@ -106,7 +146,10 @@ public final class ImpostorScreen extends Screen {
 
     /** Shows one tab, its button pressed down. */
     private void show(Tab shown) {
-        if (tab != shown) scroll = 0;
+        if (tab != shown) {
+            scroll = 0;
+            opened = null;
+        }
         tab = shown;
         tabs.forEach((each, button) -> button.active = each != shown);
     }
@@ -132,6 +175,11 @@ public final class ImpostorScreen extends Screen {
     //? if >=1.21.9 {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        // Escape over a sheet goes back to the cards.
+        if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && opened != null) {
+            opened = null;
+            return true;
+        }
         if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && SodiumReturn.below(parent)) {
             closeOnRelease = true;
             return true;
@@ -151,6 +199,10 @@ public final class ImpostorScreen extends Screen {
     //?} else {
     /*@Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && opened != null) {
+            opened = null;
+            return true;
+        }
         if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE && SodiumReturn.below(parent)) {
             closeOnRelease = true;
             return true;
@@ -169,25 +221,18 @@ public final class ImpostorScreen extends Screen {
     }
     *///?}
 
-    /** Pixels of a view in a row: as large as fits, never larger than the picture itself. */
-    private int tile() {
-        int room = width - 20 - NAME - farWidth() - 8;
-        return Mth.clamp(room / ImpostorViews.VIEWS - GAP, 16, ImpostorViews.TILE);
+    /** Where the cards are: their top, and the top of the scroll bar under them. */
+    private int cardTop() {
+        return TOP + 4;
     }
 
-    private int farWidth() {
-        int sum = 0;
-        for (int size : FAR) sum += Mth.ceil(size / (float) minecraft.getWindow().getGuiScale()) + GAP;
-        return sum;
+    private int cardHeight() {
+        return FIGURE + 6 * LINE + 8;
     }
 
-    /** As tall as a view, or as the four lines beside it: name, origin, date, world. */
-    private int rowHeight() {
-        return Math.max(tile(), 4 * LINE) + 6;
-    }
-
-    private int bottom() {
-        return height - 32;
+    /** Where the scroll bar is, from the top of the screen: for the game tests too. */
+    public int barY() {
+        return cardTop() + cardHeight() + 4;
     }
 
     @Override
@@ -200,11 +245,22 @@ public final class ImpostorScreen extends Screen {
 
         // A copy to sort: before 1.21.9 the atlas hands out List.of(), which refuses sort.
         rows = new ArrayList<>(ImpostorAtlas.baked());
-        rows.removeIf(row -> tabOf(row.key()) != tab);
+        walks(rows);
+        rows.removeIf(row -> tabOf(row.key()) != tab || ImpostorKey.walk(ImpostorKey.classic(row.key())) != null);
         boolean players = tab == Tab.PLAYERS;
         boolean over = ImpostorAtlas.memory(players) > ImpostorAtlas.memoryLimit(players);
         graphics.drawCenteredString(font, status(rows.size()), width / 2, 44, over ? OVER : DIM);
-        if (!rows.isEmpty()) graphics.drawCenteredString(font, origins(rows), width / 2, 56, DIM);
+        if (!rows.isEmpty()) {
+            Component line = origins(rows);
+            long animated = rows.stream().filter(row -> walks.containsKey(row.key())).count();
+            if (animated > 0) {
+                // How many walk, and what their walks take: Animated Pictures costs video memory.
+                long bytes = animated * ImpostorWalk.FRAMES * ImpostorAtlas.sheetBytes();
+                line = line.copy().append("  ·  ").append(Component.translatable(KEY + "animatedCount", animated,
+                        megabytes(bytes)).withStyle(style -> style.withColor(ANIMATED_COLOR & 0xFFFFFF)));
+            }
+            graphics.drawCenteredString(font, line, width / 2, 56, DIM);
+        }
         rows.sort(ORDER);
         scroll = Mth.clamp(scroll, 0, maxScroll());
 
@@ -212,64 +268,98 @@ public final class ImpostorScreen extends Screen {
             graphics.drawCenteredString(font, Component.translatable(KEY + "empty"), width / 2, TOP + 20, DIM);
             return;
         }
-        int tile = tile(), left = 10, scale = (int) minecraft.getWindow().getGuiScale();
-        graphics.enableScissor(0, TOP, width, bottom());
-        int y = TOP - (int) scroll;
+        ImpostorAtlas.Baked open = opened == null ? null : rows.stream().filter(row -> row.key().equals(opened)).findFirst().orElse(null);
+        if (open != null) {
+            drawSheet(graphics, open);
+            return;
+        }
+        opened = null;
+        graphics.enableScissor(0, cardTop(), width, barY());
+        int x = 10 - (int) scroll;
         for (ImpostorAtlas.Baked row : rows) {
-            if (y + rowHeight() > TOP && y < bottom()) drawRow(graphics, row, left, y, tile, scale);
-            y += rowHeight();
+            if (x + CARD > 0 && x < width) drawCard(graphics, row, x, cardTop(), mouseX, mouseY);
+            x += CARD + GAP;
         }
         graphics.disableScissor();
         drawScrollBar(graphics);
+        graphics.drawCenteredString(font, Component.translatable(KEY + "hint"), width / 2, barY() + BAR_HEIGHT + 6, DIM);
     }
 
     private int maxScroll() {
-        return Math.max(0, rows.size() * rowHeight() - (bottom() - TOP));
+        return Math.max(0, rows.size() * (CARD + GAP) + 20 - width);
     }
 
-    private int barHeight() {
-        int track = bottom() - TOP;
-        return Mth.clamp(track * track / Math.max(track, rows.size() * rowHeight()), 20, track);
+    private int barWidth() {
+        int track = width - 20;
+        return Mth.clamp(track * width / Math.max(width, rows.size() * (CARD + GAP) + 20), 20, track);
     }
 
-    private int barTop() {
-        int free = bottom() - TOP - barHeight();
-        return TOP + (maxScroll() == 0 ? 0 : (int) (free * scroll / maxScroll()));
+    private int barLeft() {
+        int free = width - 20 - barWidth();
+        return 10 + (maxScroll() == 0 ? 0 : (int) (free * scroll / maxScroll()));
     }
 
     private void drawScrollBar(GuiGraphics graphics) {
         if (maxScroll() == 0) return;
-        int x = width - BAR_WIDTH - 2;
-        graphics.fill(x, TOP, x + BAR_WIDTH, bottom(), 0x80000000);
-        graphics.fill(x, barTop(), x + BAR_WIDTH, barTop() + barHeight(), dragging ? 0xFFFFFFFF : 0xFFA0A0A0);
+        int y = barY();
+        graphics.fill(10, y, width - 10, y + BAR_HEIGHT, 0x80000000);
+        graphics.fill(barLeft(), y, barLeft() + barWidth(), y + BAR_HEIGHT, dragging ? 0xFFFFFFFF : 0xFFA0A0A0);
     }
 
     /** Puts the bar's middle at the pointer, so that a click on the track jumps there and a drag follows. */
-    private void scrollTo(double mouseY) {
-        int free = bottom() - TOP - barHeight();
+    private void scrollTo(double mouseX) {
+        int free = width - 20 - barWidth();
         if (free <= 0) return;
-        scroll = Mth.clamp((mouseY - TOP - barHeight() / 2.0) / free, 0, 1) * maxScroll();
+        scroll = Mth.clamp((mouseX - 10 - barWidth() / 2.0) / free, 0, 1) * maxScroll();
     }
 
     private boolean onBar(double mouseX, double mouseY) {
-        return maxScroll() > 0 && mouseX >= width - BAR_WIDTH - 4 && mouseY >= TOP && mouseY < bottom();
+        return maxScroll() > 0 && opened == null && mouseY >= barY() - 2 && mouseY < barY() + BAR_HEIGHT + 2;
+    }
+
+    /** The card under the pointer, null for none. */
+    private ImpostorAtlas.@Nullable Baked cardAt(double mouseX, double mouseY) {
+        if (mouseY < cardTop() || mouseY >= cardTop() + cardHeight()) return null;
+        double along = mouseX - 10 + scroll;
+        int index = (int) Math.floor(along / (CARD + GAP));
+        if (index < 0 || index >= rows.size() || along - index * (CARD + GAP) > CARD) return null;
+        return rows.get(index);
+    }
+
+    /** A click: the scroll bar, a card to open, or anywhere to close the sheet shown. */
+    private boolean clicked(double mouseX, double mouseY, int button) {
+        if (button != 0) return false;
+        if (opened != null) {
+            if (mouseY < height - 30) {
+                opened = null;
+                return true;
+            }
+            return false;
+        }
+        if (onBar(mouseX, mouseY)) {
+            dragging = true;
+            scrollTo(mouseX);
+            return true;
+        }
+        ImpostorAtlas.Baked card = cardAt(mouseX, mouseY);
+        if (card != null) {
+            opened = card.key();
+            return true;
+        }
+        return false;
     }
 
     //? if >=1.21.9 {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && onBar(event.x(), event.y())) {
-            dragging = true;
-            scrollTo(event.y());
-            return true;
-        }
+        if (clicked(event.x(), event.y(), event.button())) return true;
         return super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (dragging) {
-            scrollTo(event.y());
+            scrollTo(event.x());
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -283,18 +373,14 @@ public final class ImpostorScreen extends Screen {
     //?} else {
     /*@Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && onBar(mouseX, mouseY)) {
-            dragging = true;
-            scrollTo(mouseY);
-            return true;
-        }
+        if (clicked(mouseX, mouseY, button)) return true;
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (dragging) {
-            scrollTo(mouseY);
+            scrollTo(mouseX);
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -307,57 +393,126 @@ public final class ImpostorScreen extends Screen {
     }
     *///?}
 
-    private void drawRow(GuiGraphics graphics, ImpostorAtlas.Baked row, int x, int y, int tile, int scale) {
-        drawLabel(graphics, row, x, y, tile);
-        x += NAME;
-        ImpostorAtlas.Sheet sheet = row.sheet();
-        Identifier page = ImpostorAtlas.id(sheet.page());
-        for (int view = 0; view < ImpostorViews.VIEWS; view++) {
-            graphics.fill(x, y, x + tile, y + tile, SKY);
-            blitView(graphics, page, sheet, view, x, y, tile);
-            x += tile + GAP;
-        }
-        x += 8;
-        // Real screen pixels, whatever the GUI scale: drawn scaled down from GUI units.
-        for (int size : FAR) {
-            int room = Mth.ceil(size / (float) scale);
-            graphics.fill(x, y, x + room, y + room, SKY);
-            // The GUI's pose is a 2D one from 1.21.6.
-            //? if >=1.21.6 {
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(x, y);
-            graphics.pose().scale(1f / scale);
-            blitView(graphics, page, sheet, 0, 0, 0, size);
-            graphics.pose().popMatrix();
-            //?} else {
-            /*graphics.pose().pushPose();
-            graphics.pose().translate(x, y, 0f);
-            graphics.pose().scale(1f / scale, 1f / scale, 1f);
-            blitView(graphics, page, sheet, 0, 0, 0, size);
-            graphics.pose().popPose();
-            *///?}
-            x += room + GAP;
+    /**
+     * Gathers the pictures of each figure's walk, from every picture baked: one shared with
+     * another's (the same pixels) is that one's sheet. Only a walk with every picture counts. An
+     * octahedral figure's walk is the octahedral pictures of its classic walk.
+     */
+    private void walks(List<ImpostorAtlas.Baked> all) {
+        walks.clear();
+        Map<ImpostorKey, ImpostorAtlas.Sheet> sheets = new HashMap<>();
+        for (ImpostorAtlas.Baked row : all) sheets.put(row.key(), row.sheet());
+        for (ImpostorAtlas.Baked row : all) {
+            ImpostorKey classic = ImpostorKey.classic(row.key());
+            if (ImpostorKey.walk(classic) != null) continue;
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(row.key());
+            ImpostorAtlas.Sheet[] steps = new ImpostorAtlas.Sheet[ImpostorWalk.FRAMES];
+            boolean whole = true;
+            for (int frame = 1; frame <= ImpostorWalk.FRAMES && whole; frame++) {
+                ImpostorKey key = ImpostorKey.frameKey(classic, frame);
+                if (octa != null) key = ImpostorKey.octahedral(key, octa.grid(), octa.shader(), octa.normals());
+                ImpostorKey shared = ImpostorAtlas.aliasOf(key);
+                steps[frame - 1] = sheets.get(shared != null ? shared : key);
+                whole = steps[frame - 1] != null;
+            }
+            if (whole) walks.put(row.key(), steps);
         }
     }
 
-    /** The name, and where, when and in which world its pictures were made, beside its views. */
-    private void drawLabel(GuiGraphics graphics, ImpostorAtlas.Baked row, int x, int y, int tile) {
+    /** The sheet a card shows now: its resting one, or the step its walk is at. */
+    private ImpostorAtlas.Sheet shown(ImpostorAtlas.Baked row) {
+        ImpostorAtlas.Sheet[] steps = walks.get(row.key());
+        if (steps == null || still) return row.sheet();
+        int frame = ImpostorWalk.frame((int) (System.currentTimeMillis() / STEP % ImpostorWalk.PHASES));
+        return frame == 0 ? row.sheet() : steps[frame - 1];
+    }
+
+    /**
+     * The picture a figure turning round on its card shows now: one of the eight views of a classic
+     * sheet, or one of the frames on the horizon of an octahedral one, in the order they go round.
+     */
+    private static int turning(ImpostorAtlas.Sheet sheet) {
+        double share = still ? 0 : System.currentTimeMillis() % TURN / (double) TURN;
+        if (!sheet.octahedral()) return (int) (share * ImpostorViews.VIEWS) % ImpostorViews.VIEWS;
+        int[] ring = ring(sheet.grid());
+        return ring[(int) (share * ring.length) % ring.length];
+    }
+
+    /** The frames on the horizon of an octahedral grid, in the order a camera going round meets them. */
+    private static final Map<Integer, int[]> RINGS = new HashMap<>();
+
+    private static int[] ring(int grid) {
+        return RINGS.computeIfAbsent(grid, size -> {
+            List<Integer> frames = new ArrayList<>();
+            for (int frame = 0; frame < ImpostorViews.frames(size); frame++) {
+                if (Math.abs(ImpostorViews.frameElevation(frame, size)) < 1e-3) frames.add(frame);
+            }
+            frames.sort(Comparator.comparingDouble(frame -> Math.floorMod((int) Math.round(ImpostorViews.frameAround(frame, size) * 100), 36000)));
+            return frames.stream().mapToInt(Integer::intValue).toArray();
+        });
+    }
+
+    /** A card: the figure turning round, then its name and what its pictures are. */
+    private void drawCard(GuiGraphics graphics, ImpostorAtlas.Baked row, int x, int y, int mouseX, int mouseY) {
+        boolean hovered = mouseX >= x && mouseX < x + CARD && mouseY >= y && mouseY < y + cardHeight();
+        graphics.fill(x, y, x + CARD, y + cardHeight(), hovered ? 0x60FFFFFF : 0x40000000);
+        int figureX = x + (CARD - FIGURE) / 2, figureY = y + 4;
+        graphics.fill(figureX, figureY, figureX + FIGURE, figureY + FIGURE, SKY);
+        ImpostorAtlas.Sheet sheet = shown(row);
+        blitPicture(graphics, sheet, turning(sheet), figureX, figureY, FIGURE);
+
         ImpostorAtlas.Origin origin = row.origin();
-        List<Component> lines = new ArrayList<>(4);
+        List<Component> lines = new ArrayList<>(6);
+        List<Integer> colors = new ArrayList<>(6);
         lines.add(name(row));
+        colors.add(NAME_COLOR);
+        lines.add(Component.translatable(KEY + (row.sheet().octahedral() ? "mode.octahedral" : "mode.classic")));
+        colors.add(row.sheet().octahedral() ? OCTAHEDRAL_COLOR : DIM);
+        if (!row.key().type().startsWith(BirdFigure.KEY)) {
+            // Moving pictures, or one standing still: the setting off, past its distance, or not baked yet.
+            // The 3D birds beat their wings from one picture to the next, a card each.
+            boolean animated = walks.containsKey(row.key());
+            lines.add(Component.translatable(KEY + (animated ? "animated" : "still")));
+            colors.add(animated ? ANIMATED_COLOR : DIM);
+        }
         if (origin != null) {
             lines.add(Component.translatable(KEY + "origin." + origin.source().name().toLowerCase(Locale.ROOT)));
+            colors.add(color(origin.source()));
             String date = LastSeen.format(origin.bakedAt(), minecraft.getLanguageManager().getSelected(),
                     ZoneId.systemDefault(), FormatStyle.SHORT);
             lines.add(date == null ? Component.translatable(KEY + "baked.unknown") : Component.literal(date));
-            if (!origin.world().isEmpty()) lines.add(Component.literal(origin.world()));
+            colors.add(DIM);
+            if (!origin.world().isEmpty()) {
+                lines.add(Component.literal(origin.world()));
+                colors.add(DIM);
+            }
         }
-        int top = y + Math.max(0, (tile - lines.size() * LINE) / 2);
+        int top = figureY + FIGURE + 4;
         for (int i = 0; i < lines.size(); i++) {
-            int color = i == 0 ? NAME_COLOR : i == 1 ? color(origin.source()) : DIM;
-            String text = font.plainSubstrByWidth(lines.get(i).getString(), NAME - 6);
-            graphics.drawString(font, text, x, top + i * LINE, color);
+            String text = font.plainSubstrByWidth(lines.get(i).getString(), CARD - 6);
+            graphics.drawCenteredString(font, text, x + CARD / 2, top + i * LINE, colors.get(i));
         }
+    }
+
+    /**
+     * The whole sheet baked for a figure, as the atlas holds it: the eight views of a classic one
+     * side by side, the frames of an octahedral one four to a tile, the tiles eight a row.
+     */
+    private void drawSheet(GuiGraphics graphics, ImpostorAtlas.Baked row) {
+        ImpostorAtlas.Sheet sheet = shown(row);
+        int wide = ImpostorViews.TILE * ImpostorViews.VIEWS, tall = ImpostorViews.TILE * sheet.tall();
+        int room = width - 20, roomTall = height - 32 - TOP - 3 * LINE;
+        float scale = Math.min(1f, Math.min(room / (float) wide, roomTall / (float) tall));
+        int w = Math.round(wide * scale), h = Math.round(tall * scale);
+        int x = (width - w) / 2, y = TOP + 2 * LINE;
+        Component caption = name(row).copy().append("  ·  ").append(Component.translatable(KEY
+                + (sheet.octahedral() ? "mode.octahedral" : "mode.classic")));
+        if (sheet.octahedral()) caption = caption.copy().append("  ·  ").append(Component.translatable(
+                "livinghorizon.options.impostorOctaGrid.value", sheet.grid()));
+        graphics.drawCenteredString(font, caption, width / 2, TOP, NAME_COLOR);
+        graphics.fill(x, y, x + w, y + h, SKY);
+        blitRegion(graphics, sheet, 0f, sheet.v(), 1f, sheet.vSpan(), x, y, w, h);
+        graphics.drawCenteredString(font, Component.translatable(KEY + "back"), width / 2, y + h + 6, DIM);
     }
 
     private static int color(ImpostorAtlas.Source source) {
@@ -379,22 +534,33 @@ public final class ImpostorScreen extends Screen {
                 counts.get(ImpostorAtlas.Source.SAVED), counts.get(ImpostorAtlas.Source.TEMPORARY));
     }
 
-    private static void blitView(GuiGraphics graphics, Identifier page, ImpostorAtlas.Sheet sheet, int view, int x, int y,
-                                 int size) {
+    /** One view of a classic sheet, or one frame of an octahedral one, {@code size} pixels square. */
+    private static void blitPicture(GuiGraphics graphics, ImpostorAtlas.Sheet sheet, int view, int x, int y, int size) {
+        if (sheet.octahedral()) {
+            blitRegion(graphics, sheet, sheet.frameU(view), sheet.frameV(view), sheet.frameUSpan(), sheet.frameVSpan(),
+                    x, y, size, size);
+        } else {
+            blitRegion(graphics, sheet, sheet.u(view), sheet.v(), sheet.uSpan(), sheet.vSpan(), x, y, size, size);
+        }
+    }
+
+    /** Part of a sheet's page, from ({@code u}, {@code v}) as fractions of the page, drawn {@code w} by {@code h}. */
+    private static void blitRegion(GuiGraphics graphics, ImpostorAtlas.Sheet sheet, float u, float v, float uSpan, float vSpan,
+                                   int x, int y, int w, int h) {
+        Identifier page = ImpostorAtlas.id(sheet.page());
         //? if >=1.21.6 {
-        float u0 = sheet.u(view), v0 = sheet.v();
-        graphics.blit(page, x, y, x + size, y + size, u0, u0 + sheet.uSpan(), v0, v0 + sheet.vSpan());
+        graphics.blit(page, x, y, x + w, y + h, u, u + uSpan, v, v + vSpan);
         //?} else {
         /*// In pixels of the page before 1.21.6.
-        int tile = sheet.tile(), wide = sheet.pageWidth(), tall = sheet.pageHeight();
-        int u = view * tile, v = sheet.row() * tile;
+        int wide = sheet.pageWidth(), tall = sheet.pageHeight();
+        int pu = Math.round(u * wide), pv = Math.round(v * tall), pw = Math.round(uSpan * wide), ph = Math.round(vSpan * tall);
         //? if >=1.21.2 {
-        graphics.blit(RenderTypes::guiTextured, page, x, y, u, v, size, size, tile, tile, wide, tall);
+        graphics.blit(RenderTypes::guiTextured, page, x, y, pu, pv, w, h, pw, ph, wide, tall);
         //?} else {
         /^// Blended, as the newer versions draw it: the pictures' edges are see-through.
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        graphics.blit(page, x, y, size, size, u, v, tile, tile, wide, tall);
+        graphics.blit(page, x, y, w, h, pu, pv, pw, ph, wide, tall);
         RenderSystem.disableBlend();
         ^///?}
         *///?}
@@ -436,7 +602,7 @@ public final class ImpostorScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
     //?} else
     /*public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {*/
-        scroll -= scrollY * rowHeight();
+        scroll -= scrollY * (CARD + GAP);
         return true;
     }
 }

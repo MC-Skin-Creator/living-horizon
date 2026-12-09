@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -170,6 +171,7 @@ final class RestingMount {
             if (entity == null) return null;
             CompoundTag tag = TagParser.parseCompoundFully(mount.nbt());
             EntityNbt.load(entity, level, tag);
+            CreatureCompats.loaded(entity, tag);
             applyData(entity, mount.data());
             if (entity instanceof LivingEntity living) {
                 // A copy never ticks: a hit taken just before would leave it red for good.

@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.ambient.Ambience.Species;
 import fr.clixmods.livinghorizon.ambient.BirdFigure;
@@ -133,7 +134,7 @@ public final class BirdsScenario implements Scenario {
         clear();
         Scene.configure(context, config -> {
             config.birdStyle = "3d";
-            config.impostorBirds = false;
+            config.impostorBirds = Simplification.OFF;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
         });
@@ -148,7 +149,7 @@ public final class BirdsScenario implements Scenario {
         look(4f);
         context.runOnClient(minecraft -> minecraft.options.fov().set(40));
         Scene.screenshot(context, this, "3d-far-models");
-        Scene.configure(context, config -> config.impostorBirds = true);
+        Scene.configure(context, config -> config.impostorBirds = Simplification.CLASSIC);
         // Every sheet of every species, perched and flying: other scenarios may have left
         // sheets of their own in the atlas, so the birds' are counted.
         int wanted = SPECIES.length * (BirdFigure.all(Species.GULL, false).size() + BirdFigure.all(Species.GULL, true).size());
@@ -169,9 +170,9 @@ public final class BirdsScenario implements Scenario {
             config.enabled = false;
             config.distantMobs = false;
             config.distantEntities = false;
-            config.impostors = false;
-            config.impostorEntities = false;
-            config.impostorPlayers = false;
+            config.impostors = Simplification.OFF;
+            config.impostorEntities = Simplification.OFF;
+            config.impostorPlayers = Simplification.OFF;
         });
         Scene.screenshot(context, this, "3d-far-impostors-alone");
         context.runOnClient(minecraft -> Scene.log("birds alone drawn=" + AmbientRenderer.drawn() + " models="
@@ -209,9 +210,9 @@ public final class BirdsScenario implements Scenario {
             config.enabled = true;
             config.distantMobs = true;
             config.distantEntities = true;
-            config.impostors = true;
-            config.impostorEntities = true;
-            config.impostorPlayers = true;
+            config.impostors = Simplification.OCTAHEDRAL;
+            config.impostorEntities = Simplification.OCTAHEDRAL;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
         });
         context.runOnClient(minecraft -> minecraft.options.fov().set(70));
         // The sky up close, every bird past the distance.

@@ -2,6 +2,73 @@
 
 ## Sonraki sürüm
 
+## 0.20.0 — 2026-12-06
+
+### İstemci
+
+#### Yenilikler
+- **End'in uzak adalarında Enderman'ler** — *Tahmini Canlılar* açıkken End'in uzak adalarında artık boş kalmak yerine Enderman'ler var. End'in Enderman'leri oyuncularla birlikte gelip gider, bu yüzden Living Horizon her adaya rastgele birkaç tane yerleştirir: gerçek konumları değil, bir tahmin.
+- **Tüm su canlılarını tek seferde gizleyin** — *Uzaktaki Canlılar ve Varlıklar* içindeki yeni *Filtre* düğmesi yalnızca bir kategorinin canlılarını listeler: düşman, dost, su ya da diğer. *Tümünü gizle* o zaman diğer modların balıkları ve mürekkep balıkları dahil hepsini tek tıkla gizler.
+- **Basit resimler için Oktahedral Mod** — Varsayılan olarak açık yeni bir *Oktahedral Mod* anahtarı, uzaktaki canlıları ve varlıkları her yönden ve yukarıdan resmeder, etraflarında dolaştıkça bu resimleri yumuşakça harmanlar ve modelleri gibi aydınlatır. Basit resimler artık bir açıdan diğerine atlamaz ve bir tepeden ya da kuleden bakınca da doğru görünür. *Oktahedral Ayarlar...* kaç resim alınacağını belirler ve harmanlamayı, paralaksı, normal haritalarını ve kontur şeritlerini açıp kapatır. Gölgelendirici paketiyle en yakın resim gösterilir ve paket tarafından aydınlatılır. Bu mod deneyseldir ve daha fazla video belleği kullanır.
+- **Uzaktaki oyuncular her duruşta** — Varsayılan olarak açık yeni *Oyuncu Duruşları* anahtarı, uzaktaki oyuncuların basit resimlerini ayakta olduğu kadar çömelmiş, yüzerken, otururken ve yatarken de hazırlıyor; böylece çömelen ya da yüzen uzak bir oyuncu ayakta duran bir resme dönüşmek yerine doğru şeklini koruyor. Video belleğinden tasarruf etmek için kapatın. (Minecraft 1.21.2 ve sonrası.)
+
+#### İyileştirmeler
+- **Basit resimlerin daha yumuşak hazırlanması** — Uzaktaki canlıların basit resimleri ilk kez hazırlanırken sohbetteki bir mesaj oyunun birkaç saniye takılabileceği konusunda uyarıyor. Hazırlık ayrıca daha fazla kareye yayılıyor, böylece takılmalar daha kısa sürüyor.
+- **Büyük uzak canlı kalabalıklarında daha az takılma** — Çizilecek uzak canlıların seçimi artık oyunu her saniye birkaç milisaniye durdurmak yerine oyunun yanında yapılıyor.
+- **Binlerce uzak canlıyla FPS için daha hafif** — Her uzak canlıyı her karede hazırlamak daha az maliyetli ve canlıları tepelerin ardında gizleyen kontrol ekran kartını daha az yoruyor; ufuktaki büyük kalabalıklar FPS'nize daha az yük bindiriyor.
+- **Basit resimler daha hızlı hazırlanıyor** — Canlıların ve oyuncuların basit resimleri artık daha hızlı hazırlanıyor, özellikle klasik olanlar; böylece bir dünyaya girdiğinizde, paket değiştirdiğinizde ya da yeni canlılarla karşılaştığınızda uzaktaki canlılar daha erken doğru görünür ve takılmalar kısalır. Görüş alanındaki ve en yakın olanlar önce hazırlanır. (Minecraft 1.21.11 ve sonrası.)
+- **Basit resimler hazırlanırken daha az takılma** — Bir canlının basit resmi hazırlanırken canlı bu arada artık tam model olarak çizilmiyor; çok sayıda bekleyen olduğunda bu oyunu takıltıyordu. Resmi hazır olur olmaz görünür. Basit resimler ayrıca hepsi bir arada, olabildiğince hızlı hazırlanıyor ve çok daha erken görünüyor; bu sırada oyun bir an duraklayabilir.
+- **Çevrim dışı oyuncular daha az yük getiriyor** — Etrafınızda hayatlarını sürdüren çevrim dışı oyuncular artık oyunun zamanının eskisine göre yaklaşık yarısını alıyor; böylece birçoğunun dinlendiği yerlerde kare hızı daha istikrarlı.
+- **Basit resimleri hazırlamak artık oyunu yavaşlatmıyor** — Basit resimlerin hazırlanmasının büyük kısmı artık oyunun karelerinin içinde değil, oyunun yanında yapılıyor; böylece birçok canlı FPS düşmeden aynı anda resmini alabiliyor.
+- **Oktahedral Mod'lu hazır ayarlar** — Her hazır ayar artık *Oktahedral Mod*'u açıyor ve canlıları 24 bloktan (Patates) 64 bloğa (Ultra) kadar basitleştiriyor. *Basitleştirme Mesafesi*'nin ötesinde, oyunun yakınınızda kendisinin çizdiği canlılar ve varlıklar (tekneler, araçlar) da tam model olarak kalmak yerine artık basit resme dönüşüyor. Bir hazır ayardaki ayarlar onun yeni değerlerine geçer; özel ayarlar kendi değerlerini korur.
+- **Tahmini veya taramayı izleyin ve durdurun** — *Canlıları Tahmin Et* ve *Yakın Canlıları Tara* artık menüyü kapatmak yerine kendi ekranlarını açıyor: dünyadaki yeşil bir çit tamamlanan chunk'ları gösterir ve yarıçapın turuncu çitine kadar ilerler, *Durdur* ise işlemi istediğiniz an bitirir. Yarıçaptaki tüm chunk'lar zaten tahmin edildiyse *Başlat* gri olur ve yeni bir tahmin önceden tahmin edilen chunk'ları atlar.
+- **Basit resimlerin daha anlaşılır önizlemesi** — *Resim Önizleme*'nin adı artık *Basit Resimler*: her canlı ve varlık kendi kartında döner, resimlerinin oktahedral mi klasik mi olduğunu gösterir ve bir tıklama, yanlış görüneni bulmak için onun için alınan tüm resimleri gösterir.
+- **Dürbünle tam modeller** — Dürbünle bakıldığında uzaktaki canlılar ve varlıklar, ekranda büyük göründükleri sürece uzaklıkları yüzünden basit resimlere dönüşmek yerine tam modellerini korur. Yalnızca çok küçük kalanlar hâlâ basitleştirilir.
+- **Kaybolurken duman artık isteğe bağlı** — Artık orada olmayan uzak canlılar şimdi duman bulutu olmadan yalnızca gösterilmez oluyor. Dumanı geri getirmek için canlıların *Gelişmiş* ayarlarında *Kaybolurken Duman* seçeneğini açın.
+
+#### Düzeltmeler
+- **Kuşlar basamaklara düzgün konuyor** — Basamaklara ve merdivenlere konan kuşlar artık tam blokmuş gibi yarım blok yukarıda havada durmak yerine yüzeylerinde duruyor.
+- **Uzak canlılar Distant Horizons'ın uzak arazisinde görünüyor** — *Yalnızca Arazi Üstünde* açıkken Distant Horizons arazisindeki uzak canlılar, o toprakları daha az ayrıntıyla sakladığı yerlerde artık boşluğun üzerindeymiş gibi gizlenmiyor.
+- **Living Horizon Forge'da yeniden çalışıyor** — Oyun açılırken artık Living Horizon hakkında bir uyarıda durmuyor, modun menüleri ham anahtarlar yerine metinlerini gösteriyor ve Minecraft 1.21.6'dan itibaren mod hiçbir şey yapmamak yerine uzaktaki canlıları ve oyuncuları yeniden gösteriyor. (Forge, Minecraft 1.20.4 ve sonrası.)
+- **Tahmini canlılar anında görünüyor** — Tahmini canlılar artık Voxy veya Distant Horizons ile yeni topraklar keşfederken uzun süre görünmez kalmak yerine, dürbünle de olsa onlara baktığınız anda görünüyor. Voxy veya Distant Horizons'ın bir kez arazi gösterdiği yerlerde canlılar artık sonraki oturumlarda da hemen görünüyor.
+- **Yeni ekran kartlarında çok sayıda uzak canlıyla daha akıcı kare hızı** — *Gizli Canlıları Atla*, oyun kartın sunduğundan daha eski bir OpenGL sürümüyle çalıştığında (Minecraft 26.3 ile NVIDIA kartlarında olduğu gibi) arazinin gizlediği canlıları bulmak için artık çok daha yavaş bir yönteme geçmiyor. Yüzlerce uzak canlıyla bu çok fazla kareye mal olabiliyordu.
+- **Yakındaki her canlı için basit resimler hazırlanıyor** — Oyunun etrafınızda kendisinin çizdiği canlıların basit resimleri artık yalnızca ekrandakiler değil, başka yere baktığınızda da hazırlanıyor; arkanızı döndüğünüzde artık beklemiyorlar.
+- **Büyük canlılar basitleştirme ayarlarınıza uyar** — Devler, atlar ve diğer büyük canlılar artık diğerleri gibi *Basitleştirme Mesafesi*'nin ötesinde basit resme dönüşüyor; yakındayken ya da *En Az Boyut* artırıldığında yeniden tam modele dönmüyor.
+- **Kayışlı canlılar uzaktan görünmeye devam ediyor** — Tüccar lamaları ve kayışla bağlı diğer canlılar artık, oyununuz kayışlarını kimin tuttuğunu bilmediğinde görüş mesafesinin ötesinde kaybolmak yerine uzakta doğru şekilde gösteriliyor. (Minecraft 1.21.5 ve sonrası.)
+- **Canlı düğmeleri doğru sırayla değişiyor** — *Uzaktaki Canlılar ve Varlıklar* içinde *Durağan* ayarlı bir canlıya tıklamak artık onu gizliyor, yeniden *Dolaşan* yapmıyor. (Minecraft 1.21.10 ve öncesi.)
+- **Canlı listesinin sekmeleri tam gösteriliyor** — *Uzaktaki Canlılar ve Varlıklar* içindeki *Canlılar* ve *Varlıklar* sekmeleri artık yalnızca metin olarak değil, düğme olarak görünüyor. (Minecraft 1.20.1.)
+- **Living Horizon düğmesi her zaman yerinde** — Oyunun *Ayarlar* ekranındaki *Living Horizon...* düğmesi artık *Ölçüm Verileri...* altında, ekran çok küçükse menülerin üstünde yer alıyor ve bu ekranın menülerinden birinden döndüğünüzde artık *Bitti* ile üst üste binmiyor. (Forge ve NeoForge.)
+
+## 0.19.0 — 2026-11-28
+
+### Sunucu
+
+#### Yenilikler
+- **Oyuncu listesinde çevrim dışı oyuncular, senin seçimin** — Modu olan oyuncular, oyundan kimlerin çıktığını oyuncu listelerinde (Tab) görür. Sunucu sahipleri `config/livinghorizon-server.json` içindeki `offlineInTabList` ile listeyi yalnızca çevrim içi olanlara ayırabilir. Modun eski bir sürümünü kullanan oyuncular onları her zaman listeler.
+
+### İstemci
+
+#### Yenilikler
+- **Basit görüntüler hareket etmeye devam ediyor** — Basit görüntüler olarak çizilen uzaktaki canlılar, oyuncular ve varlıklar artık tek bir duruşta donmuş halde kaymak yerine hareket etmeye devam ediyor: yürüyor, bineklerinin bacakları hareket ederken biniyor ve teknelerinde kürek çekiyorlar. Bu daha fazla video belleği kullanır: hareket eden her biri resimleri için üç kat yer kaplar. *Hareketli Resim Mesafesi* ne kadar uzağa kadar hareket edeceklerini belirler, *Hareketli Resimler* bunu kapatır ve *Resim Önizleme...* hangilerinin hareketli olduğunu gösterir.
+- **Oyuncu listesinde çevrim dışı oyuncular** — Oyundan çıkan oyuncular artık oyuncu listesinde (Tab), çevrim içi olanlardan sonra, kafaları ve gri adlarıyla, en son çıkan en başta görünür: sunucuda kimlerin oynadığını bir bakışta görürsün. *Listede Çevrim Dışı* ile kapatabilirsin. Bir dünyada tek başınayken bile, gösterecek çevrim dışı oyuncu varsa liste artık açılır.
+- **Patates ön ayarı** — Yeni *Patates* ön ayarı en zayıf bilgisayarlar için her şeyi en düşüğe ayarlar. Uzaktaki canlıların neredeyse hepsi o zaman tam modeller yerine hâlâ yürüyen basit görüntüler olarak çizilir.
+
+#### İyileştirmeler
+- **Daha sade ayar ekranları** — Nadiren değiştirilen ayarlar artık her bölümdeki *Gelişmiş...* düğmesinin arkasında, hem modun ekranında hem de Sodium'un görüntü ayarlarındaki sayfasında. *Hata Ayıklama Seçenekleri* yalnızca modun ne yaptığını görme araçlarını tutuyor. Hiçbir ayarın değeri değişmiyor.
+- **Tüm sürümler daha kolay bulunuyor** — Tüm Minecraft sürümleri ve yükleyiciler artık beta olarak yayımlanıyor. Böylece CurseForge'da ve alfa sürümleri gizleyen launcher'larda görünüyorlar.
+- **GeckoLib modlarının canlıları uzakta** — Naturalist gibi GeckoLib kullanan modların canlıları artık uzakta ve basitleştirilmiş görüntüler olarak (*Basit Canlılar*) gösteriliyor; görüş mesafesinin ötesinde kaybolmuyor. (Minecraft 1.21.2 ile 1.21.8 arası.)
+- **Çevrim dışı işareti senin seçimin** — Oyundan çıkan oyuncuların üstündeki adın ardındaki (çevrim dışı) artık *Çevrim Dışı İşareti* ile gizlenebilir; yalnızca adları kalır.
+- **Basit görüntülere daha yumuşak geçiş** — Uzaktaki çevrimiçi oyuncular artık görüntü devreye girerken bir anda dönmek yerine, canlılar gibi, basit görüntülerinin onları gösterdiği açıya yumuşakça dönüyor. Her figür artık *Basitleştirme Mesafesi* ne olursa olsun dönmek için aynı birkaç bloğu kullanıyor. (Çevrimiçi oyuncular için Minecraft 1.21.2 ve sonrası.)
+- **Uzaktaki canlılar bir duman bulutunda kayboluyor** — Gördüğün uzaktaki bir canlı aslında artık orada değilse (sen yokken öldüyse ya da uzaklaştıysa), artık bir anda silinmek yerine oyunda ölen bir canlının çıkardığı duman bulutuyla kayboluyor. Oyunun *Parçacıklar* ayarına uyar. Endermanlar ise ışınlanarak gidiyor.
+
+#### Düzeltmeler
+- **Basit canlılar Fresh Animations ile düzgün duruyor** — Fresh Animations ile uzaktaki canlıların basit görüntüleri artık eğik, başları aşağıda ya da her açıdan farklı bir duruşta olmak yerine onları her yönden aynı şekilde dimdik gösteriyor. Bir canlı ayrıca bazen başka bir canlının görünümünü almak yerine paketin ona verdiği kendi görünümünü, boynuzları dahil, koruyor.
+- **Uzaktaki GeckoLib canlıları doğal yürüyor** — GeckoLib kullanan modların uzaktaki canlıları artık hareket ederken yürüme animasyonlarını oynatıyor; durma pozlarında kayarak ilerlemiyor. (Minecraft 1.20.1 ile 1.21.4 arası.)
+- **Dev canlılar uzaktan görünür kalıyor** — Modeli hitbox'ından çok daha büyük olan diğer modlardan canlılar, örneğin dev boss'lar, artık bir kısmı görüş alanına girer girmez uzakta gösteriliyor. Ortaları ekrandan çıkar çıkmaz ya da bir tepe ayaklarını gizler gizlemez artık kaybolmuyorlar.
+- **The Graveyard kuşları uzakta uçuyor** — The Graveyard'ın uzaktaki kargaları, kuzgunları ve saksağanları artık yerde yürümek yerine kanat çırparak uçuyor.
+- **Uzaktaki canlılar artık gökyüzünde belirip kaybolmuyor** — Uzakta görünen canlılar artık bir anlığına havada belirip sonra yerlerine sıçramıyor. Durdukları yerde beliriyorlar.
+- **Useless Reptile ejderhaları uzakta hareketli** — Useless Reptile'ın uzaktaki ejderhaları artık kanatları ve bacakları açık hâlde kaskatı durmak yerine animasyonlarını oynatıyor. (Minecraft 1.21.11 ve sonrası.)
+
 ## 0.18.1 — 2026-11-24
 
 ### İstemci

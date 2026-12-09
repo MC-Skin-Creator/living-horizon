@@ -1,0 +1,96 @@
+#version 150
+
+// Living Horizon: one octahedral impostor (render/impostor/OctahedralImpostors), Minecraft 1.20.1 to
+// 1.21.5. The same as octahedral_impostor.fsh, with the game's plain uniforms of those versions; see
+// octahedral_impostor_legacy.vsh for VARIANT and CAMERA_RELATIVE.
+
+#ifdef VARIANT
+const int Variant = VARIANT;
+#else
+uniform int Variant;
+#endif
+
+#moj_import <light.glsl>
+#moj_import <fog.glsl>
+#moj_import <livinghorizon:octahedral_impostor.glsl>
+
+// The page's colours, and its normal map with the depth in blue: the same layout.
+uniform sampler2D Sampler0;
+uniform sampler2D Sampler1;
+
+uniform vec4 ColorModulator;
+uniform float FogStart;
+uniform float FogEnd;
+uniform vec4 FogColor;
+uniform vec3 Light0_Direction;
+uniform vec3 Light1_Direction;
+#ifndef CAMERA_RELATIVE
+uniform mat3 IViewRotMat;
+#endif
+
+in float vertexDistance;
+in vec4 lightMapColor;
+in vec3 worldPos;
+flat in vec4 middleSize;
+flat in ivec3 frames;
+flat in vec3 weights;
+flat in vec2 sheetV;
+flat in ivec2 gridTall;
+flat in float yaw;
+
+out vec4 fragColor;
+
+// Below this, the blended picture is see-through.
+const float CUTOUT = 0.5;
+
+// One frame's colour, and its normal in the world, both weighted by how opaque it is.
+void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal) {
+    if (weight <= 0.0) return;
+    bool normals = (Variant & 4) != 0;
+    mat3 basis = octaFrameBasis(frame, gridTall.x, yaw);
+    float size = middleSize.w;
+    vec2 uv = octaFrameUv(worldPos, middleSize.xyz, basis, size);
+    if (normals && (Variant & 2) != 0) {
+        // Read where the surface is, not where the frame's plane is: one step, from the depth there.
+        float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
+        float out_ = (1.0 - 2.0 * depth) * size * 0.5;
+        vec3 v = normalize(worldPos);
+        float along = dot(v, basis[2]);
+        if (abs(along) > 1e-3) uv += out_ / along * vec2(dot(v, basis[0]), -dot(v, basis[1])) / size;
+    }
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return;
+    vec2 at = octaAtlas(frame, uv, sheetV, gridTall.y);
+    vec4 c = texture(Sampler0, at);
+    float share = weight * c.a;
+    colour += vec4(c.rgb * share, share);
+    if (normals) {
+        vec2 xy = texture(Sampler1, at).rg * 2.0 - 1.0;
+        vec3 n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        normal += vec4(basis * n * share, share);
+    }
+}
+
+void main() {
+    vec4 colour = vec4(0.0), normal = vec4(0.0);
+    sampleFrame(frames.x, weights.x, colour, normal);
+    sampleFrame(frames.y, weights.y, colour, normal);
+    sampleFrame(frames.z, weights.z, colour, normal);
+    float total = weights.x + weights.y + weights.z;
+    if (colour.a < CUTOUT * total) {
+        discard;
+    }
+    vec4 color = vec4(colour.rgb / colour.a, 1.0);
+    if ((Variant & 4) != 0) {
+        vec3 n = length(normal.xyz) < 1e-4 ? vec3(0.0, 1.0, 0.0) : normalize(normal.xyz);
+#ifndef CAMERA_RELATIVE
+        // The lights of these versions are turned with the camera, as their models' normals are.
+        n = transpose(IViewRotMat) * n;
+#endif
+        // Baked lit evenly: shaded here as a model is, from its own normals.
+        color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+    }
+    // Without normal maps the frames carry the game's shading already.
+    color *= ColorModulator;
+    color *= lightMapColor;
+    fragColor = linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);
+}

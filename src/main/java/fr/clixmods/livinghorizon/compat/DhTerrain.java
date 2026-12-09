@@ -1,0 +1,171 @@
+package fr.clixmods.livinghorizon.compat;
+
+import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.platform.Platform;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Distant Horizons: its depth texture converted from its projection to the game's and written
+ * where nearer ({@link DhDepth}; with Vulkan, or over its Blaze3D renderer, {@code FarDepthGpu}),
+ * the figures kept out of its fade, its fog on the entities ({@link DhFog}) and its world
+ * ({@link DhSource}).
+ */
+final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDepth {
+    private final DhSource source = new DhSource();
+
+    @Override
+    public String name() {
+        return "Distant Horizons";
+    }
+
+    @Override
+    public String status() {
+        return DhLink.status();
+    }
+
+    @Override
+    public DepthMerge depth() {
+        return this;
+    }
+
+    @Override
+    public TerrainFade fade() {
+        return this;
+    }
+
+    @Override
+    public GpuDepth gpu() {
+        return this;
+    }
+
+    @Override
+    public boolean usable() {
+        return DhDepth.available();
+    }
+
+    /** Why Distant Horizons is of no use (too old, most often), not what an earlier frame said. */
+    @Override
+    public @Nullable String whyNot() {
+        return Platform.isModLoaded("distanthorizons") ? DhDepth.reason() : null;
+    }
+
+    /**
+     * Distant Horizons draws its terrain into a framebuffer of its own and never writes its
+     * depth into the game's, so the entities would show through it. Its depth texture is
+     * converted from its projection to the game's, and written wherever it is nearer than
+     * what is there: the same merge as Voxy's, undone the same way.
+     */
+    @Override
+    public boolean merge(MergeFrame frame, boolean late) throws ReflectiveOperationException {
+        DhFrame dh = DhDepth.read();
+        if (dh == null) return frame.skip(DhDepth.reason());
+        // Our own framebuffer, the main depth texture attached to it just now, and no colour.
+        if (!frame.useTarget(frame.ownTarget())) return false;
+        int w = frame.targetWidth(), h = frame.targetHeight();
+        int dhWidth = GlCache.width(dh.texture()), dhHeight = GlCache.height(dh.texture());
+        if (dhWidth <= 0 || dhHeight <= 0) return frame.skip("Distant Horizons has no depth yet");
+        frame.begin(late, w, h);
+        ForeignDepth.prepare();
+        // No colour attached: blending and the colour masks are left alone.
+        GlState gl = GlState.save(glSave());
+        try {
+            ForeignDepth.setUp(frame, w, h);
+            ForeignDepth.draw(frame, w, h, dh.texture(), dhWidth, dhHeight,
+                    dh.a(), dh.b(), dh.signedFlag(), dh.nothing(), dh.inverse());
+        } finally {
+            gl.restore();
+        }
+        return frame.written(late);
+    }
+
+    /**
+     * Without a shader pack, unless it draws with OpenGL itself (as it does when Iris is
+     * installed) and has no depth the game's device can read.
+     */
+    @Override
+    public boolean preferred() {
+        return !DhDepth.shaderPackOn() && !DhDepth.drawsWithOpenGl();
+    }
+
+    /** Without a shader pack: Iris draws its terrain otherwise. */
+    @Override
+    public boolean ready() {
+        return DhDepth.available() && !DhDepth.shaderPackOn();
+    }
+
+    @Override
+    public @Nullable DhFrame read() {
+        return DhDepth.readView();
+    }
+
+    @Override
+    public String why() {
+        return DhDepth.reason();
+    }
+
+    @Override
+    public void hooked() {
+        DhLink.fadeHooked();
+    }
+
+    @Override
+    public boolean started() {
+        return DhDepth.started();
+    }
+
+    @Override
+    public void compile() {
+        ForeignDepth.compile();
+    }
+
+    /** Without a shader pack: under one, the pack composites its terrain. */
+    @Override
+    public boolean active() {
+        return DhDepth.available() && !DhDepth.shaderPackOn();
+    }
+
+    @Override
+    public LodSource source() {
+        return source;
+    }
+
+    // --- Its fog --------------------------------------------------------------------------------
+
+    private static final TerrainFog FOG = new TerrainFog() {
+        @Override
+        public boolean replaces() {
+            return true;
+        }
+
+        /** Distant Horizons takes the game's fog away altogether, both ramps; Voxy only the render distance's. */
+        @Override
+        public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
+                                          float renderDistanceStart, float renderDistanceEnd, Note note) {
+            if (environmentalStart < FarFog.NO_RENDER_DISTANCE_FOG || renderDistanceStart < FarFog.NO_RENDER_DISTANCE_FOG) {
+                return PASS;
+            }
+            if (!FarConfig.get().optDhFog) return note.game("DH Fog Fix off, no fog at all");
+            DhFog.Ramps ramps = DhFog.now();
+            note.source(ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
+                    : "Distant Horizons' (" + DhFog.describe() + ")");
+            return ramps;
+        }
+
+        @Override
+        public DhFog.@Nullable Smooth smooth(float start, Note note) {
+            // A fog that ends close (water, lava, blindness), or Distant Horizons not drawing.
+            if (start < FarFog.NO_RENDER_DISTANCE_FOG) return PASS_SMOOTH;
+            if (!FarConfig.get().optDhFog) return note.game("DH Fog Fix off, no fog at all");
+            DhFog.Smooth fog = DhFog.nowSmooth();
+            note.source(fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
+                    : "Distant Horizons' (" + DhFog.describe() + ")");
+            return fog;
+        }
+    };
+
+    /** Its far fog, through the game's two ramps ({@link DhFog}): asked whatever is installed, once the game's fog is gone. */
+    @Override
+    public TerrainFog fog() {
+        return FOG;
+    }
+}

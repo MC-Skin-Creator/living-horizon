@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.gametest.Scenario;
@@ -34,7 +35,7 @@ public final class PhotonVoxyScenario implements Scenario {
             minecraft.options.renderDistance().set(12);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.impostorDistance = 100;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
@@ -65,7 +66,7 @@ public final class PhotonVoxyScenario implements Scenario {
             for (String time : new String[]{"noon", "2000", "10000"}) {
                 Scene.command(world, "time set " + time);
                 for (boolean impostors : new boolean[]{false, true}) {
-                    Scene.configure(context, config -> config.impostors = impostors);
+                    Scene.configure(context, config -> config.impostors = impostors ? Simplification.OCTAHEDRAL : Simplification.OFF);
                     if (impostors) {
                         context.waitFor(minecraft -> ImpostorAtlas.sheets() >= MOBS.length || ImpostorAtlas.failed(), 2000);
                     }

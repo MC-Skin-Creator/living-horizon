@@ -2,6 +2,73 @@
 
 ## Próxima versión
 
+## 0.20.0 — 2026-12-06
+
+### Cliente
+
+#### Novedades
+- **Endermans en las islas lejanas del End** — Con *Criaturas adivinadas* activado, las islas lejanas del End ahora tienen endermans, en lugar de estar vacías. Los endermans del End aparecen y desaparecen con los jugadores, así que Living Horizon coloca algunos al azar en cada isla: una suposición, no su posición real.
+- **Oculta todas las criaturas acuáticas de una vez** — Un nuevo botón *Filtro* en *Criaturas y entidades lejanas* muestra solo las criaturas de una categoría: hostiles, amistosas, acuáticas u otras. *Ocultar todo* las oculta entonces todas con un clic, incluidos los peces y calamares de otros mods.
+- **Modo octaédrico para las imágenes simplificadas** — Un nuevo interruptor *Modo octaédrico*, activado por defecto, retrata las criaturas y entidades lejanas desde todo alrededor y desde arriba, y funde esas imágenes con suavidad al rodearlas, iluminadas como su modelo. Las imágenes simplificadas ya no saltan de un ángulo a otro y se ven bien desde una colina o una torre. *Ajustes octaédricos...* fija cuántas imágenes se toman y activa o desactiva la mezcla, el paralaje, los mapas de normales y las franjas de contorno. Con un paquete de shaders se muestra la imagen más cercana, iluminada por el paquete. Este modo es experimental y usa más memoria de vídeo.
+- **Jugadores lejanos en todas las posturas** — Un nuevo interruptor *Posturas de jugadores*, activado por defecto, prepara las imágenes simplificadas de los jugadores lejanos agachados, nadando, sentados y tumbados además de de pie, así que un jugador lejano que se agacha o nada conserva la forma correcta en lugar de volverse una imagen de pie. Desactívalo para ahorrar memoria de vídeo. (Minecraft 1.21.2 y posteriores.)
+
+#### Mejoras
+- **Preparación más fluida de las imágenes simplificadas** — La primera vez que se preparan las imágenes simplificadas de las criaturas lejanas, un mensaje en el chat avisa de que el juego puede ir a tirones unos segundos. Su preparación también se reparte entre más fotogramas, para tirones más cortos.
+- **Menos tirones con grandes multitudes de criaturas lejanas** — La elección de las criaturas lejanas que se dibujan se hace ahora aparte del juego, en vez de detenerlo unos milisegundos cada segundo.
+- **Más ligero para los FPS con miles de criaturas lejanas** — Cada criatura lejana cuesta menos de preparar en cada fotograma, y la comprobación que oculta las criaturas tras las colinas exige menos a la tarjeta gráfica, así que las grandes multitudes en el horizonte pesan menos en tus FPS.
+- **Preparación más rápida de las imágenes simplificadas** — Las imágenes simplificadas de criaturas y jugadores se preparan ahora más rápido, sobre todo las clásicas, así que las criaturas lejanas se ven bien antes al entrar en un mundo, cambiar de paquete o encontrar criaturas nuevas, con tirones más cortos. Las que están a la vista y más cerca se preparan primero. (Minecraft 1.21.11 y posteriores.)
+- **Menos tirones mientras se preparan las imágenes simplificadas** — Mientras se prepara la imagen simplificada de una criatura, ya no se dibuja como modelo completo mientras tanto, lo que hacía ir a tirones el juego cuando muchas esperaban. Aparece en cuanto su imagen está lista. Las imágenes simplificadas también se preparan de una vez, lo más rápido posible, y aparecen mucho antes; el juego puede detenerse un instante mientras tanto.
+- **Los jugadores desconectados cuestan menos** — Los jugadores desconectados que hacen su vida a tu alrededor ocupan aproximadamente la mitad del tiempo del juego que antes, para unos FPS más estables donde descansan muchos de ellos.
+- **Preparar las imágenes simplificadas ya no ralentiza el juego** — La mayor parte de la preparación de las imágenes simplificadas se hace ahora junto al juego en lugar de dentro de sus fotogramas, así que muchas criaturas pueden tener su imagen a la vez sin que bajen los FPS.
+- **Plantillas con el Modo octaédrico** — Cada plantilla ahora activa el *Modo octaédrico* y simplifica las criaturas desde 24 bloques (Patata) hasta 64 bloques (Ultra). Más allá de la *Distancia de simplificación*, las criaturas y entidades (botes, vehículos) que el propio juego dibuja cerca de ti ahora también pasan a imágenes simplificadas, en vez de seguir como modelos completos. Los ajustes en una plantilla pasan a sus nuevos valores; unos ajustes personalizados conservan los suyos.
+- **Sigue y detén una adivinanza o un escaneo** — *Adivinar criaturas* y *Escanear criaturas* ahora abren su propia pantalla en lugar de cerrar el menú: una valla verde en el mundo muestra los chunks ya hechos y avanza hasta la valla naranja del radio, y *Detener* lo interrumpe en cualquier momento. *Iniciar* aparece en gris cuando todos los chunks del radio ya están adivinados, y una nueva adivinanza se salta los chunks adivinados antes.
+- **Vista previa más clara de las imágenes simplificadas** — *Vista previa de imágenes* ahora se llama *Imágenes simplificadas*: cada criatura y entidad gira en su propia tarjeta, indica si sus imágenes son octaédricas o clásicas, y un clic muestra todas las imágenes tomadas para ella, para localizar una que se vea mal.
+- **Modelos completos con el catalejo** — Vistas con un catalejo, las criaturas y entidades lejanas conservan su modelo completo mientras se vean grandes en pantalla, en lugar de convertirse en imágenes simplificadas por su distancia. Solo las que siguen siendo muy pequeñas se simplifican.
+- **El humo al desaparecer ahora es opcional** — Las criaturas lejanas que ya no están ahora simplemente dejan de mostrarse, sin nube de humo. Activa *Humo al desaparecer* en los ajustes *Avanzados* de las criaturas para recuperarlo.
+
+#### Correcciones
+- **Los pájaros se posan correctamente en las losas** — Los pájaros que se posan en losas y escaleras ahora se quedan sobre su superficie, en lugar de flotar medio bloque por encima como si fueran bloques completos.
+- **Criaturas lejanas visibles en el terreno lejano de Distant Horizons** — Con *Solo sobre terreno*, las criaturas lejanas sobre el terreno de Distant Horizons ya no se ocultan como si estuvieran sobre el vacío donde guarda esas tierras con menos detalle.
+- **Living Horizon vuelve a funcionar en Forge** — El juego ya no se detiene en una advertencia sobre Living Horizon al iniciarse, los menús del mod muestran sus textos en lugar de claves sin traducir y, desde Minecraft 1.21.6, el mod vuelve a mostrar criaturas y jugadores lejanos en lugar de no hacer nada. (Forge, Minecraft 1.20.4 y posteriores.)
+- **Las criaturas adivinadas aparecen al instante** — Las criaturas adivinadas ahora se muestran en cuanto las miras, también con el catalejo, en lugar de quedar mucho tiempo invisibles mientras exploras tierras nuevas con Voxy o Distant Horizons. Donde Voxy o Distant Horizons ya ha mostrado terreno, las criaturas aparecen ahora al instante, también en sesiones posteriores.
+- **Fotogramas más fluidos con muchas criaturas lejanas en tarjetas gráficas recientes** — *Omitir criaturas ocultas* ya no pasa a un método mucho más lento para encontrar las criaturas ocultas por el terreno cuando el juego funciona con una versión de OpenGL más antigua que la de la tarjeta, como las tarjetas NVIDIA con Minecraft 26.3. Con cientos de criaturas lejanas, esto podía costar muchos fotogramas.
+- **Imágenes simplificadas preparadas para cada criatura cercana** — Las criaturas que el propio juego dibuja a tu alrededor ahora tienen sus imágenes simplificadas preparadas aunque mires a otro lado, en lugar de solo las que están en pantalla, así que al darte la vuelta ya no están esperando.
+- **Las criaturas grandes siguen tus ajustes de simplificación** — Los gigantes, los caballos y otras criaturas grandes ahora pasan a imagen simplificada más allá de la *Distancia de simplificación* como las demás, en vez de volver a modelos completos de cerca o con un *Tamaño mínimo* aumentado.
+- **Las criaturas con rienda siguen visibles a lo lejos** — Las llamas ambulantes y las demás criaturas atadas con una rienda ahora se muestran correctamente a lo lejos, en lugar de desaparecer más allá de la distancia de renderizado cuando tu juego ya no sabe quién sujeta su rienda. (Minecraft 1.21.5 y posteriores.)
+- **Los botones de criaturas cambian en el orden correcto** — En *Criaturas y entidades lejanas*, pulsar una criatura en *Quieto* ahora la oculta, en lugar de volver a ponerla en *Errante*. (Minecraft 1.21.10 y anteriores.)
+- **Pestañas de la lista de criaturas mostradas completas** — Las pestañas *Criaturas* y *Entidades* de *Criaturas y entidades lejanas* ahora se ven como botones, en lugar de solo su texto. (Minecraft 1.20.1.)
+- **El botón de Living Horizon siempre en su sitio** — El botón *Living Horizon...* de la pantalla de *Opciones* del juego ahora se sitúa bajo *Telemetría...*, o encima de los menús cuando la pantalla es demasiado pequeña, y ya no se superpone a *Hecho* al volver de uno de los menús de esa pantalla. (Forge y NeoForge.)
+
+## 0.19.0 — 2026-11-28
+
+### Servidor
+
+#### Novedades
+- **Jugadores desconectados en la lista de jugadores, a tu elección** — Los jugadores con el mod ven quién se desconectó en su lista de jugadores (Tab). Los dueños de servidores pueden limitarla a los conectados con `offlineInTabList` en `config/livinghorizon-server.json`. Los jugadores con una versión anterior del mod siempre los muestran.
+
+### Cliente
+
+#### Novedades
+- **Las imágenes simplificadas siguen en movimiento** — Las criaturas, jugadores y entidades lejanos dibujados como imágenes simplificadas ahora siguen moviéndose: caminan, cabalgan con las patas de su montura en movimiento y reman en sus botes, en lugar de deslizarse congelados en una sola postura. Esto usa más memoria de vídeo: cada uno que se mueve ocupa el triple para sus imágenes. *Distancia de imágenes animadas* ajusta hasta dónde siguen moviéndose, *Imágenes animadas* lo desactiva y *Vista previa de imágenes...* muestra cuáles están animados.
+- **Jugadores desconectados en la lista de jugadores** — Los jugadores que se desconectaron aparecen ahora en la lista de jugadores (Tab), tras los conectados, con su cabeza y su nombre en gris, los últimos en irse primero: ves de un vistazo quién juega en el servidor. Desactívalo con *Desconectados en la lista*. Incluso solo en un mundo, la lista se abre ahora cuando tiene jugadores desconectados que mostrar.
+- **Preajuste Patata** — El nuevo preajuste *Patata* pone todo al mínimo para los ordenadores más modestos. Casi todas las criaturas lejanas se dibujan entonces como imágenes simplificadas, que siguen caminando, en lugar de modelos completos.
+
+#### Mejoras
+- **Pantallas de ajustes más ligeras** — Los ajustes que se cambian poco están ahora tras un botón *Avanzado...* en cada sección, en la pantalla del mod y en su página de los ajustes de vídeo de Sodium. Las *Opciones de depuración* solo conservan las herramientas para ver lo que hace el mod. Ningún ajuste cambia de valor.
+- **Todas las versiones más fáciles de encontrar** — Todas las versiones de Minecraft y todos los cargadores se publican ahora como beta. Así aparecen en CurseForge y en los lanzadores que ocultan las versiones alfa.
+- **Criaturas de mods con GeckoLib a lo lejos** — Las criaturas de los mods que usan GeckoLib, como Naturalist, ahora se muestran a lo lejos y como imágenes simplificadas (*Criaturas simplificadas*), en lugar de desaparecer más allá de la distancia de renderizado. (Minecraft 1.21.2 a 1.21.8.)
+- **Marca sin conexión a tu elección** — El (sin conexión) tras el nombre encima de los jugadores desconectados ahora puede ocultarse con *Marca sin conexión*, dejando solo su nombre.
+- **Paso más suave a las imágenes simplificadas** — Los jugadores conectados a lo lejos ahora giran con suavidad hacia el ángulo en que los muestra su imagen simplificada, como las criaturas, en lugar de girar de golpe cuando la imagen toma el relevo. Cada figura tarda ahora los mismos pocos bloques en girar, sea cual sea la *Distancia de simplificación*. (Minecraft 1.21.2 y posteriores para los jugadores conectados.)
+- **Las criaturas lejanas desaparecen en una nube de humo** — Cuando una criatura lejana que ves ya no está (murió o se marchó mientras no estabas), ahora desaparece en la misma nube de humo que una criatura que muere en el juego, en lugar de esfumarse de golpe. Sigue el ajuste *Partículas* del juego. Los Endermen, en cambio, se teletransportan.
+
+#### Correcciones
+- **Las criaturas simplificadas se mantienen rectas con Fresh Animations** — Con Fresh Animations, las imágenes simplificadas de las criaturas lejanas ahora las muestran bien rectas, igual desde todos los lados, en lugar de inclinadas, con la cabeza baja o en una postura distinta de un ángulo a otro. Una criatura también conserva su propio aspecto del paquete, cuernos incluidos, en lugar de llevar a veces el de otra.
+- **Las criaturas lejanas de GeckoLib caminan con naturalidad** — Las criaturas lejanas de los mods que usan GeckoLib ahora reproducen su animación de caminar al moverse, en lugar de deslizarse en su pose de reposo. (Minecraft 1.20.1 a 1.21.4.)
+- **Las criaturas gigantes siguen visibles a lo lejos** — Las criaturas de otros mods cuyo modelo es mucho más grande que su hitbox, como los jefes gigantes, ahora se muestran a lo lejos en cuanto una parte de ellas está a la vista. Ya no desaparecen en cuanto su centro sale de la pantalla o una colina oculta sus pies.
+- **Las aves de The Graveyard vuelan a lo lejos** — Las cornejas, cuervos y urracas lejanos de The Graveyard ahora vuelan batiendo las alas, en lugar de caminar por el suelo.
+- **Las criaturas lejanas ya no aparecen un instante en el cielo** — Las criaturas que aparecen a lo lejos ya no se ven un momento en el aire para luego saltar a su sitio. Aparecen donde están.
+- **Dragones de Useless Reptile animados a lo lejos** — Los dragones lejanos de Useless Reptile ahora reproducen sus animaciones, en lugar de quedarse rígidos con las alas y las patas extendidas. (Minecraft 1.21.11 y posteriores.)
+
 ## 0.18.1 — 2026-11-24
 
 ### Cliente

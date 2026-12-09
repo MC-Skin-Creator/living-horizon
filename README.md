@@ -57,9 +57,10 @@ through them, they cannot block or push you, and mobs ignore them.
 ### Simplified Entities
 
 Many games draw far objects as **impostors**: a flat picture instead of a 3D model. Living
-Horizon does the same for far mobs, vehicles, players and birds, each with its own switch:
+Horizon does the same for far mobs, vehicles, players and birds, each with its own setting:
 *Simplified Mobs*, *Simplified Entities*, *Simplified Players* and *Simplified Birds*. It costs much less to draw,
-so you can show many more entities.
+so you can show many more entities. Each can be *Classic*, a picture from eight sides, or *Octahedral*, pictured
+from all round and from above. Birds are *Classic* only.
 
 Keep *Simplified Mobs* on if you raise *Mob Render Distance* or *Max Mobs*. A *Preset*
 (*Low*, *Normal*, *High*, *Ultra*) sets everything at once.
@@ -105,6 +106,7 @@ choose what it shares. Changes apply after a few seconds, without a restart.
 | `hiddenPlayers` | `[]` | Names never shared, such as `["Steve"]` |
 | `hiddenDimensions` | `[]` | Dimensions where nothing is shared, such as `["minecraft:the_nether"]` |
 | `shareOfflinePlayers` | `true` | Shares players who logged off where they left |
+| `offlineInTabList` | `true` | Lets players with the mod list those who logged off in their player list (Tab) |
 | `shareMobs` | `true` | Shares the remembered mobs past the view distance |
 | `seedMobs` | `true` | Shares the mobs of land nobody has explored yet, guessed from the seed |
 | `seedMobRange` | `512` | How far from a player those mobs are shared, in blocks, up to `2048` |
@@ -167,9 +169,11 @@ page, one file per game version and loader:
 | [Photon](https://modrinth.com/shader/photon-shader) | Shader pack. Checked: it works. |
 | [Complementary Unbound](https://modrinth.com/shader/complementary-unbound) | Shader pack. Checked: it works. |
 | [Sodium](https://modrinth.com/mod/sodium) | From 0.8, the settings are also in Sodium's *Video Settings*. |
-| GeckoLib | Works. From 1.21.2 to 1.21.8 its mobs are not drawn far away yet ([#67](https://github.com/MC-Skin-Creator/living-horizon/issues/67)). |
+| [GeckoLib](https://modrinth.com/mod/geckolib) | Its mobs are shown far away, animated, and as simplified pictures. |
 | [Immersive Aircraft](https://modrinth.com/mod/immersive-aircraft) | Its aircraft stay visible far away, where you left them. |
 | [Ambient Birds](https://modrinth.com/mod/ambient-birds) | Its birds keep flying far away. |
+| [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) | Its crows, ravens and magpies keep flying far away. |
+| [Useless Reptile](https://modrinth.com/mod/useless-reptile) | Its dragons stay animated far away. |
 
 Mobs from other mods should work. Mods not tested yet are listed under the
 [`mod compatibility`](https://github.com/MC-Skin-Creator/living-horizon/labels/mod%20compatibility)
@@ -407,7 +411,7 @@ describe how the project works.
 - Build: `./gradlew :1.21.11:build` for one target, `./gradlew buildAndCollect` for every jar.
 - License: source-available under the [Living Horizon License](LICENSE), copyright 2026
   clixmods. The unchanged jar may be redistributed with credit; forks are not allowed.
-- Credits: made by clixmods. Contributors: JonesJugHead, deanxbox, KIRILLAND78. Testers: ISessen, largitalian. Full list in [CREDITS.md](CREDITS.md).
+- Credits: made by clixmods. Contributors: ISessen, JonesJugHead, deanxbox, KIRILLAND78. Testers: largitalian. Full list in [CREDITS.md](CREDITS.md).
 - Contributing: pull requests to this repository only, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Minecraft is a trademark of Mojang Studios. This project is not affiliated with or

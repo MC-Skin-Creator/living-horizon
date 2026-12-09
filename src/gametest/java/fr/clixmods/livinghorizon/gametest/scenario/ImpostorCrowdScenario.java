@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -26,7 +27,7 @@ public final class ImpostorCrowdScenario implements Scenario {
 
     @Override
     public void run(ClientGameTestContext context) {
-        Scene.configure(context, config -> config.impostors = true);
+        Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
         // The pages may take 1 GB: a few hundred horses fill them only with less.
         context.runOnClient(minecraft -> ImpostorAtlas.limitMobRows(1024));
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {

@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -39,7 +40,7 @@ public final class FlyersScenario implements Scenario {
         Scene.configure(context, config -> {
             config.mobTypes.add("minecraft:phantom");
             config.mobTypes.add("minecraft:ghast");
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.animationMinPixels = 0;
         });
@@ -94,7 +95,7 @@ public final class FlyersScenario implements Scenario {
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
             Scene.screenshot(context, this, "models");
             Scene.configure(context, config -> {
-                config.impostors = true;
+                config.impostors = Simplification.OCTAHEDRAL;
                 config.impostorDistance = 32;
                 config.impostorPixels = 0;
             });

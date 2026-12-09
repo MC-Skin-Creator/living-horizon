@@ -27,7 +27,7 @@ class FarConfigTest {
         FarConfig fresh = new FarConfig();
         fresh.version = migrated.version;
         assertEquals(GSON.toJson(fresh), GSON.toJson(migrated));
-        assertEquals(14, migrated.version);
+        assertEquals(17, migrated.version);
     }
 
     @Test
@@ -41,7 +41,7 @@ class FarConfigTest {
         assertFalse(config.depthOcclusion);
         assertEquals(200, config.maxDistantMobs);
         assertEquals(0, config.mobMaxDistance);
-        assertFalse(config.impostors);
+        assertEquals(Simplification.OFF, config.impostors);
         assertFalse(config.easterEggs);
         assertEquals(java.util.List.of("minecraft:cow"), config.mobTypes);
         assertEquals(java.util.List.of(), config.stillMobTypes);
@@ -92,14 +92,14 @@ class FarConfigTest {
         FarConfig config = migrated("{\"version\": 6, " + old);
         assertEquals(512, config.maxDistantMobs);
         assertEquals(512, config.mobMaxDistance);
-        assertEquals(128, config.impostorDistance);
-        assertTrue(config.impostors);
+        assertEquals(new FarConfig().impostorDistance, config.impostorDistance);
+        assertEquals(Simplification.OCTAHEDRAL, config.impostors);
         FarConfig chosen = migrated("{\"version\": 6, \"maxDistantMobs\": 300, \"mobMaxDistance\": 100}");
         assertEquals(300, chosen.maxDistantMobs);
         assertEquals(100, chosen.mobMaxDistance);
         FarConfig kept = migrated("{\"version\": 7, " + old);
         assertEquals(200, kept.maxDistantMobs);
-        assertFalse(kept.impostors);
+        assertEquals(Simplification.OFF, kept.impostors);
     }
 
     @Test
@@ -115,6 +115,54 @@ class FarConfigTest {
         // A number typed past the slider is a limit, not no limit.
         FarConfig typed = migrated("{\"version\": 13, \"maxDistantMobs\": 6000}");
         assertEquals(6000, typed.most(true, 9000));
+    }
+
+    @Test
+    void version15KeepsSettingsOnTheirPreset() {
+        // Saved on High before the presets set Animated Picture Distance: still on High.
+        FarConfig high = migrated("{\"version\": 14, \"impostorDistance\": 256, \"maxDistantMobs\": 1500,"
+                + " \"mobMaxDistance\": 1024, \"birdDensity\": 200, \"birdMaxDistance\": 1500}");
+        assertEquals(QualityPreset.HIGH, QualityPreset.of(high));
+        assertEquals(QualityPreset.NORMAL, QualityPreset.of(migrated("{\"version\": 14}")));
+        // A custom setup keeps the default distance, and a distance written out of range is brought back.
+        FarConfig custom = migrated("{\"version\": 14, \"impostorDistance\": 100}");
+        assertEquals(new FarConfig().impostorAnimationDistance, custom.impostorAnimationDistance);
+        assertEquals(FarConfig.MIN_ANIMATION_DISTANCE,
+                migrated("{\"version\": 15, \"impostorAnimationDistance\": 1}").impostorAnimationDistance);
+    }
+
+    @Test
+    void version16MovesPresetsToOctahedralPictures() {
+        // On Normal and on High before the presets turned Octahedral Mode on: on them still, with it.
+        FarConfig normal = migrated("{\"version\": 15, \"impostorDistance\": 128}");
+        assertEquals(QualityPreset.NORMAL, QualityPreset.of(normal));
+        assertEquals(Simplification.OCTAHEDRAL, normal.impostors);
+        assertEquals(new FarConfig().impostorDistance, normal.impostorDistance);
+        FarConfig high = migrated("{\"version\": 15, \"impostorDistance\": 256, \"maxDistantMobs\": 1500,"
+                + " \"mobMaxDistance\": 1024, \"birdDensity\": 200, \"birdMaxDistance\": 1500,"
+                + " \"impostorAnimationDistance\": 512}");
+        assertEquals(QualityPreset.HIGH, QualityPreset.of(high));
+        assertEquals(Simplification.OCTAHEDRAL, high.impostors);
+        // A custom setup keeps its distance, and the mode off as it was.
+        FarConfig custom = migrated("{\"version\": 15, \"impostorDistance\": 100}");
+        assertEquals(100, custom.impostorDistance);
+        assertEquals(Simplification.CLASSIC, custom.impostors);
+        assertEquals(Simplification.CLASSIC, custom.impostorPlayers);
+    }
+
+    @Test
+    void potatoIsTheLowest() {
+        FarConfig potato = new FarConfig();
+        QualityPreset.POTATO.apply(potato);
+        FarConfig low = new FarConfig();
+        QualityPreset.LOW.apply(low);
+        assertEquals(QualityPreset.POTATO, QualityPreset.of(potato));
+        assertTrue(potato.impostorDistance <= low.impostorDistance && potato.maxDistantMobs <= low.maxDistantMobs
+                && potato.mobMaxDistance <= low.mobMaxDistance && potato.birdDensity <= low.birdDensity);
+        // The cycle starts from it again after Ultra.
+        FarConfig ultra = new FarConfig();
+        QualityPreset.ULTRA.apply(ultra);
+        assertEquals(QualityPreset.POTATO, QualityPreset.next(ultra));
     }
 
     @Test
@@ -180,9 +228,64 @@ class FarConfigTest {
     @Test
     void version12SplitsTheSimplifiedFigures() {
         // The one switch off stays off for mobs and for the other entities alike.
-        assertFalse(migrated("{\"version\": 11, \"impostors\": false}").impostorEntities);
-        assertTrue(migrated("{\"version\": 11, \"impostors\": true}").impostorEntities);
-        assertTrue(migrated("{\"version\": 12, \"impostors\": false}").impostorEntities);
+        assertEquals(Simplification.OFF, migrated("{\"version\": 11, \"impostors\": false}").impostorEntities);
+        assertTrue(migrated("{\"version\": 11, \"impostors\": true}").impostorEntities.on());
+        assertTrue(migrated("{\"version\": 12, \"impostors\": false}").impostorEntities.on());
+    }
+
+    @Test
+    void version17GivesEachKindTheOldOctahedralMode() {
+        // Classic pictures for every kind that was on, when Octahedral Mode was off; off stays off.
+        FarConfig classic = migrated("{\"version\": 16, \"impostors\": true, \"impostorEntities\": false,"
+                + " \"impostorPlayers\": true, \"impostorBirds\": true, \"impostorOctahedral\": false}");
+        assertEquals(Simplification.CLASSIC, classic.impostors);
+        assertEquals(Simplification.OFF, classic.impostorEntities);
+        assertEquals(Simplification.CLASSIC, classic.impostorPlayers);
+        assertEquals(Simplification.CLASSIC, classic.impostorBirds);
+        // Octahedral for them when it was on, or left out (on by default); birds have classic pictures only.
+        for (String octahedral : new String[]{", \"impostorOctahedral\": true", ""}) {
+            FarConfig octa = migrated("{\"version\": 16, \"impostors\": true, \"impostorEntities\": false,"
+                    + " \"impostorPlayers\": true, \"impostorBirds\": false" + octahedral + "}");
+            assertEquals(Simplification.OCTAHEDRAL, octa.impostors);
+            assertEquals(Simplification.OFF, octa.impostorEntities);
+            assertEquals(Simplification.OCTAHEDRAL, octa.impostorPlayers);
+            assertEquals(Simplification.OFF, octa.impostorBirds);
+        }
+        // Written back by mode, without the old switch, and read again the same.
+        String written = GSON.toJson(classic);
+        assertTrue(written.contains("\"impostors\":\"classic\""), written);
+        assertFalse(written.contains("impostorOctahedral"), written);
+        FarConfig again = migrated(written);
+        assertEquals(Simplification.CLASSIC, again.impostors);
+        assertEquals(Simplification.OFF, again.impostorEntities);
+    }
+
+    @Test
+    void version17KeepsPresetsOnThemWhateverTheOldMode() {
+        // On High with Octahedral Mode on: on High still. With it off, a custom setup, as it was.
+        String high = "\"impostorDistance\": 52, \"maxDistantMobs\": 1500, \"mobMaxDistance\": 1024,"
+                + " \"birdDensity\": 200, \"birdMaxDistance\": 1500, \"impostorAnimationDistance\": 512";
+        assertEquals(QualityPreset.HIGH, QualityPreset.of(migrated("{\"version\": 16, " + high + "}")));
+        FarConfig custom = migrated("{\"version\": 16, \"impostorOctahedral\": false, " + high + "}");
+        assertEquals(null, QualityPreset.of(custom));
+        // A preset pictures every kind that is pictured octahedral, and leaves a kind off as it is.
+        custom.impostorPlayers = Simplification.OFF;
+        QualityPreset.HIGH.apply(custom);
+        assertEquals(QualityPreset.HIGH, QualityPreset.of(custom));
+        assertEquals(Simplification.OCTAHEDRAL, custom.impostors);
+        assertEquals(Simplification.OFF, custom.impostorPlayers);
+    }
+
+    @Test
+    void aModeWrittenWrongTakesItsDefault() {
+        FarConfig config = migrated("{\"version\": 17, \"impostors\": \"sideways\", \"impostorEntities\": 3,"
+                + " \"impostorPlayers\": \"Classic\", \"impostorBirds\": \"octahedral\"}");
+        FarConfig defaults = new FarConfig();
+        assertEquals(defaults.impostors, config.impostors);
+        assertEquals(defaults.impostorEntities, config.impostorEntities);
+        assertEquals(Simplification.CLASSIC, config.impostorPlayers);
+        // Birds are never octahedral.
+        assertEquals(Simplification.CLASSIC, config.impostorBirds);
     }
 
     @Test

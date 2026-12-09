@@ -45,8 +45,9 @@ import java.util.Optional;
 
 /^*
  * What {@link FarDepth} does with OpenGL, done through the game's own GPU device (26.3): with
- * Vulkan, and with OpenGL over Distant Horizons (see {@link FarDepth#gpuPath()}). Distant
- * Horizons' depth merged before the entities, the distant figures kept out of its fade, and
+ * Vulkan, and with OpenGL where the merged mod prefers it (see {@link FarDepth#gpuPath()}). The
+ * depth of the first far-terrain mod the device can read ({@link GpuDepth}; Distant Horizons
+ * today, whose depth layout its shaders read, {@code DhFrame}) merged before the entities, the distant figures kept out of its fade, and
  * which distant mobs the depth hides, in place of OpenGL's occlusion queries.
  *
  * <p>Nothing may be copied in the middle of the world's render pass there, so neither step
@@ -196,11 +197,12 @@ public final class FarDepthGpu {
         preparedUniforms = null;
         preparedDepth = null;
         FarDepth.gpuAvailable();
-        if (broken || !FarDepth.gpuPath() || !DhDepth.available() || DhDepth.shaderPackOn()) return;
+        GpuDepth gpu = FarTerrainMods.gpuReady();
+        if (broken || !FarDepth.gpuPath() || gpu == null) return;
         try {
-            DhFrame dh = DhDepth.readView();
+            DhFrame dh = gpu.read();
             if (dh == null || !(dh.view() instanceof GpuTextureView dhView)) {
-                preparedReason = DhDepth.reason();
+                preparedReason = gpu.why();
                 return;
             }
             float[] game = DepthFar.terms(Minecraft.getInstance());
@@ -476,7 +478,7 @@ public final class FarDepthGpu {
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(1f - 0.4f - margin, 8f / Math.max(1, main.height), 0.4f, 0.4f)
-                        .putVec4(terms[0], terms[1], planes[0], FarDepth.VIEW_FAR)
+                        .putVec4(terms[0], terms[1], planes[0], DepthView.VIEW_FAR)
                         .putVec4(DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, 0f, 0f);
             }
             try (RenderPass pass = colourPass(RenderSystem.getDevice().createCommandEncoder(), "Living Horizon: depth view", color)) {

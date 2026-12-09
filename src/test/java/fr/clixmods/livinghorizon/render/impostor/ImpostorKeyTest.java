@@ -28,6 +28,27 @@ class ImpostorKeyTest {
     }
 
     @Test
+    void picturesOfAWalkHaveKeysOfTheirOwn() {
+        ImpostorKey rest = new ImpostorKey(COW, 1234L);
+        assertEquals(rest, ImpostorKey.frame(rest, 0));
+        assertNull(ImpostorKey.walk(rest));
+        ImpostorKey first = ImpostorKey.frame(rest, 1), second = ImpostorKey.frame(rest, 2);
+        assertNotEquals(rest, first);
+        assertNotEquals(first, second);
+        assertEquals(COW, first.type());
+        // The same in every game, as the resting key is: kept on disk.
+        assertEquals(first, ImpostorKey.frame(new ImpostorKey(COW, 1234L), 1));
+        assertEquals(new ImpostorKey.Walk(rest, 2), ImpostorKey.walk(second));
+        // Never the key of a picture seen from a height.
+        for (int height = 0; height < ImpostorViews.HEIGHTS.length; height++) {
+            assertNotEquals(first, ImpostorKey.seenFrom(rest, height));
+            assertNotEquals(second, ImpostorKey.seenFrom(rest, height));
+        }
+        ImpostorKey.forget(first);
+        assertNull(ImpostorKey.walk(first));
+    }
+
+    @Test
     void numbersAndFlagsAreBits() {
         assertEquals(0L, ImpostorKey.bits(null));
         assertEquals(1L, ImpostorKey.bits(true));
@@ -138,5 +159,25 @@ class ImpostorKeyTest {
         assertNotEquals(new ImpostorKey(ImpostorKey.PLAYER, 42, ImpostorKey.LYING),
                 new ImpostorKey(ImpostorKey.PLAYER, 42, ImpostorKey.SEATED));
         assertEquals(standing, new ImpostorKey(ImpostorKey.PLAYER, 42, ImpostorKey.STANDING));
+    }
+
+    @Test
+    void aKindDrawnInTexturesOfItsOwnIsLearnt() {
+        Map<String, Map<Integer, Long>> restless = new HashMap<>();
+        Map<ImpostorKey, String> first = new HashMap<>();
+        // Two cows of one look in the same texture: nothing learnt, the texture stays out of the key.
+        assertFalse(ImpostorKey.learnTexture(restless, first, COW, 42, "quark:cow/1"));
+        assertFalse(ImpostorKey.learnTexture(restless, first, COW, 42, "quark:cow/1"));
+        assertEquals(0, ImpostorKey.textureHash(restless, COW, "quark:cow/1"));
+        // Another look in another texture says nothing either: its look may be what dresses it.
+        assertFalse(ImpostorKey.learnTexture(restless, first, COW, 43, "quark:cow/2"));
+        assertEquals(0, ImpostorKey.textureHash(restless, COW, "quark:cow/2"));
+        // One look in two textures: picked from something the key does not see, learnt once.
+        assertTrue(ImpostorKey.learnTexture(restless, first, COW, 42, "quark:cow/3"));
+        assertFalse(ImpostorKey.learnTexture(restless, first, COW, 42, "quark:cow/4"));
+        assertNotEquals(ImpostorKey.textureHash(restless, COW, "quark:cow/1"), ImpostorKey.textureHash(restless, COW, "quark:cow/3"));
+        assertNotEquals(0, ImpostorKey.textureHash(restless, COW, "quark:cow/1"));
+        // Other kinds are left as they were.
+        assertEquals(0, ImpostorKey.textureHash(restless, "minecraft:pig", "quark:pig/1"));
     }
 }

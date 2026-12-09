@@ -1,8 +1,7 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-import fr.clixmods.livinghorizon.compat.EtfLink;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
-import fr.clixmods.livinghorizon.compat.Mca;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.ChatFormatting;
@@ -71,7 +70,9 @@ public record ImpostorKey(String type, long appearance, int posture) {
     public static final String PLAYER = "minecraft:player";
 
     /** Postures a figure's picture is baked in: standing, as most are, seated, or lying down. */
-    public static final int STANDING = 0, SEATED = 1, LYING = 2;
+    public static final int STANDING = 0, SEATED = 1, LYING = 2, CROUCHING = 3, SWIMMING = 4;
+    /** Every posture a player may be pictured in, with {@code impostorPlayerPostures}. */
+    public static final int[] PLAYER_POSTURES = {STANDING, CROUCHING, SWIMMING, SEATED, LYING};
 
     /** A figure standing: every mob, the mod's own figures, the sheets kept on disk. */
     public ImpostorKey(String type, long appearance) {
@@ -158,11 +159,51 @@ public record ImpostorKey(String type, long appearance, int posture) {
     }
 
     /**
+     * The picture of its walk each key of a walking figure ({@link #frame}) is baked in, 1 to
+     * {@link ImpostorWalk#FRAMES}, and the key of its resting picture. {@link #frame} puts a key
+     * back each time it is asked for.
+     */
+    private static final Map<ImpostorKey, Walk> WALKS = new HashMap<>();
+    /** Mixed into the key of a picture of a walk, so that it never meets the figure at rest. */
+    private static final long WALK_SALT = 0x3A1C57E9L;
+
+    /** A picture of a walk: the figure's resting key, and which picture of its walk. */
+    public record Walk(ImpostorKey rest, int frame) {
+    }
+
+    /**
+     * The key of picture {@code frame} of a walking figure's walk ({@link ImpostorWalk}): its own
+     * key for 0, the resting picture it already has. The same in every game, as the figure's own
+     * is, so the pictures of a walk are kept on disk as any mob's are.
+     */
+    public static ImpostorKey frame(ImpostorKey key, int frame) {
+        ImpostorKey walking = frameKey(key, frame);
+        if (frame != 0) WALKS.putIfAbsent(walking, new Walk(key, frame));
+        return walking;
+    }
+
+    /** The key {@link #frame} gives, without noting what it is a picture of: to look a picture up, not to bake it. */
+    public static ImpostorKey frameKey(ImpostorKey key, int frame) {
+        if (frame == 0) return key;
+        return new ImpostorKey(key.type, key.appearance * 31 + WALK_SALT * (frame + 1), key.posture);
+    }
+
+    /** The walk this key is a picture of, null for a figure at rest. */
+    public static @Nullable Walk walk(ImpostorKey key) {
+        return WALKS.get(key);
+    }
+
+    /**
      * Degrees the camera looks down on this key's figure from, as it is baked: NaN for a
      * figure pictured standing, the way most are, level with it and from its feet.
      */
     public static float elevation(ImpostorKey key) {
         Integer height = HEIGHTS.get(key);
+        if (height == null) {
+            // A picture of a movement is seen from the height its resting picture is.
+            Walk walk = WALKS.get(key);
+            if (walk != null) height = HEIGHTS.get(walk.rest());
+        }
         return height == null ? Float.NaN : ImpostorViews.HEIGHTS[height];
     }
 
@@ -191,14 +232,33 @@ public record ImpostorKey(String type, long appearance, int posture) {
         return new ImpostorKey(PLAYER, hash * 31 + type(mount).hashCode());
     }
 
-    /** A player who logged off: sitting on the ground or in a bed; standing otherwise. */
+    /**
+     * A player who logged off: sitting on the ground or in a bed. A player online, with
+     * {@code impostorPlayerPostures} (from 1.21.2, where the states carry it): asleep, swimming or
+     * crouching as they are. Standing otherwise.
+     */
     public static int posture(Entity entity) {
-        if (!(entity instanceof RestingPuppet puppet)) return STANDING;
+        if (!(entity instanceof RestingPuppet puppet)) {
+            //? if >=1.21.2 {
+            if (entity instanceof net.minecraft.world.entity.player.Player player
+                    && fr.clixmods.livinghorizon.FarConfig.get().impostorPlayerPostures && !player.isFallFlying()) {
+                if (player.getPose() == net.minecraft.world.entity.Pose.SLEEPING) return LYING;
+                if (player.isVisuallySwimming()) return SWIMMING;
+                if (player.isCrouching()) return CROUCHING;
+            }
+            //?}
+            return STANDING;
+        }
         return switch (puppet.look()) {
             case SIT -> SEATED;
             case BED -> LYING;
             default -> STANDING;
         };
+    }
+
+    /** The same figure baked in another posture. */
+    public static ImpostorKey inPosture(ImpostorKey key, int posture) {
+        return key.posture == posture ? key : new ImpostorKey(key.type, key.appearance, posture);
     }
 
     private static ImpostorKey look(Entity entity) {
@@ -219,15 +279,56 @@ public record ImpostorKey(String type, long appearance, int posture) {
         return key;
     }
 
-    /** A sheet thrown away: the height its key is pictured from goes with it. */
+    /** A sheet thrown away: the height its key is pictured from, or the walk it shows, goes with it. */
     public static void forget(ImpostorKey key) {
         HEIGHTS.remove(key);
+        WALKS.remove(key);
+        OCTAHEDRAL.remove(key);
+    }
+
+    /** Mixed into the key of an octahedral picture, so that it never meets the classic one. */
+    private static final long OCTA_SALT = 0x0C7A4ED5L;
+
+    /**
+     * What an octahedral key ({@link #octahedral(ImpostorKey, int, boolean, boolean)}) is the
+     * picture of: the classic key it stands for, its grid, whether for the mod's shader or a
+     * shader pack, and whether with normal maps.
+     */
+    public record Octahedral(ImpostorKey classic, int grid, boolean shader, boolean normals) {
+    }
+
+    private static final Map<ImpostorKey, Octahedral> OCTAHEDRAL = new HashMap<>();
+
+    /**
+     * The key of the octahedral pictures of {@code key}, baked this way: a key of its own, so that
+     * a figure's classic and octahedral sheets live side by side, in the pages and on disk, and
+     * switching Octahedral Mode, its grid or its normal maps bakes nothing already baked.
+     */
+    public static ImpostorKey octahedral(ImpostorKey key, int grid, boolean shader, boolean normals) {
+        int variant = grid | (shader ? 1 << 8 : 0) | (normals ? 1 << 9 : 0);
+        ImpostorKey octa = new ImpostorKey(key.type, key.appearance * 31 + OCTA_SALT * (variant + 1), key.posture);
+        OCTAHEDRAL.putIfAbsent(octa, new Octahedral(key, grid, shader, normals));
+        return octa;
+    }
+
+    /** What an octahedral key stands for, null for a classic one. */
+    public static @Nullable Octahedral octahedral(ImpostorKey key) {
+        return OCTAHEDRAL.get(key);
+    }
+
+    /** The classic key an octahedral one stands for; the key itself for a classic one. */
+    public static ImpostorKey classic(ImpostorKey key) {
+        Octahedral octa = OCTAHEDRAL.get(key);
+        return octa == null ? key : octa.classic();
     }
 
     public static void forgetAll() {
         KNOWN.clear();
         HEIGHTS.clear();
         TEXTURES.clear();
+        FIRST_TEXTURES.clear();
+        WALKS.clear();
+        OCTAHEDRAL.clear();
     }
 
     /** What has been learnt to leave out, a copy: by kind of mob, then by synched value. */
@@ -351,7 +452,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         *///?} else
         /*if (entity instanceof AbstractClientPlayer player) hash = hash * 31 + player.getSkinTextureLocation().hashCode();*/
         // A player Minecraft Comes Alive draws as a villager: its look, which MCA keeps apart.
-        int mca = Mca.lookHash(entity);
+        int mca = CreatureCompats.lookHash(entity);
         if (mca != 0) hash = hash * 31 + mca;
         hash = hash(hash, values, restless);
         // Its size, to about 6%: some mods' mobs take it from a value that keeps changing and
@@ -362,8 +463,11 @@ public record ImpostorKey(String type, long appearance, int posture) {
         if (entity instanceof LivingEntity living) {
             for (EquipmentSlot slot : EquipmentSlot.values()) hash = hash * 31 + item(living.getItemBySlot(slot));
         }
-        long worn = worn(entity, type, hash);
-        return new ImpostorKey(type, worn == 0 ? hash : hash * 31 + worn);
+        long worn = CreatureCompats.dressesTextures(entity) ? worn(entity, type, hash) : own(entity, type, hash);
+        if (worn != 0) hash = hash * 31 + worn;
+        // Which of a pack's models it wears, through Entity Model Features: a ram with horns or not.
+        int model = CreatureCompats.modelVariant(entity);
+        return new ImpostorKey(type, model == 0 ? hash : hash * 31 + 0x6D0DE1L * model);
     }
 
     /**
@@ -380,13 +484,54 @@ public record ImpostorKey(String type, long appearance, int posture) {
      * the same in every game, so that the sheet is found again on disk.
      */
     private static long worn(Entity entity, String type, long look) {
-        if (!(entity instanceof LivingEntity) || !EtfLink.present()) return 0;
+        if (!(entity instanceof LivingEntity) || !CreatureCompats.dressesTextures(entity)) return 0;
         if (TEXTURES.size() > 4096) TEXTURES.clear();
         Identifier texture = TEXTURES.computeIfAbsent(new ImpostorKey(type, look), ignored -> Optional.ofNullable(texture(entity)))
                 .orElse(null);
         if (texture == null) return 0;
-        Identifier worn = EtfLink.worn(entity, texture);
+        Identifier worn = CreatureCompats.wornTexture(entity, texture);
         return worn.equals(texture) ? 0 : worn.toString().hashCode();
+    }
+
+    /**
+     * The id under {@link #RESTLESS} that marks a kind whose mobs of one look are drawn in
+     * textures of their own, picked from what no synched value shows: Quark dresses a cow, a pig
+     * or a chicken by its id. No synched value has a negative id; kept on disk with the rest.
+     */
+    static final int TEXTURE_PER_MOB = -1;
+
+    /** The texture first seen for each look, when no mod is known to dress it: to learn {@link #TEXTURE_PER_MOB}. */
+    private static final Map<ImpostorKey, String> FIRST_TEXTURES = new HashMap<>();
+
+    /**
+     * When no mod is known to dress it (Entity Texture Features): a hash of the texture a mob is
+     * drawn in, once two mobs of its kind and look have been seen drawn in different ones; 0
+     * otherwise. Left out, every far cow of Quark's was pictured in the texture of the first one baked.
+     */
+    private static long own(Entity entity, String type, long look) {
+        if (!(entity instanceof LivingEntity)) return 0;
+        Identifier texture = texture(entity);
+        if (texture == null) return 0;
+        if (FIRST_TEXTURES.size() > 4096) FIRST_TEXTURES.clear();
+        if (learnTexture(RESTLESS, FIRST_TEXTURES, type, look, texture.toString())) learnt++;
+        return textureHash(RESTLESS, type, texture.toString());
+    }
+
+    /**
+     * Notes the texture a mob of this kind and look is drawn in; true when it is the first sign
+     * that its kind is drawn in textures of its own, which is then marked in {@code restless}.
+     */
+    static boolean learnTexture(Map<String, Map<Integer, Long>> restless, Map<ImpostorKey, String> first,
+                                String type, long look, String texture) {
+        String seen = first.putIfAbsent(new ImpostorKey(type, look), texture);
+        if (seen == null || seen.equals(texture)) return false;
+        Map<Integer, Long> masks = restless.computeIfAbsent(type, ignoredType -> new HashMap<>());
+        return masks.put(TEXTURE_PER_MOB, 1L) == null;
+    }
+
+    /** The texture's part of the key: its name's hash for a kind drawn in textures of their own, else 0. */
+    static long textureHash(Map<String, Map<Integer, Long>> restless, String type, String texture) {
+        return restless.getOrDefault(type, Map.of()).containsKey(TEXTURE_PER_MOB) ? texture.hashCode() : 0;
     }
 
     /** The texture a mob's renderer draws it with; null for one that is not drawn that way. */
