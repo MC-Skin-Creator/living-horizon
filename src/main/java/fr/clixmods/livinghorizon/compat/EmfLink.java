@@ -20,8 +20,9 @@ import org.jspecify.annotations.Nullable;
  * two models shared a picture, and a picture of a walk baked from the other one showed horns on a
  * sheep without as it walked.
  *
- * <p>A pack's {@code is_riding} reads the entity, never its render state: a player who logged off
- * and sits, drawn seated by the mod on nothing the game knows of, would stand up on the cushion.
+ * <p>A pack's {@code is_riding} reads the entity, never its render state: a figure drawn seated by
+ * the mod on nothing the game knows of (a far player on its mount, a player who logged off sitting)
+ * would stand up.
  * {@code EmfMathMixin} asks {@link #animatesSeated} instead; the entity never says it rides.
  * Reached through the public parts of EMF and ETF.
  */
