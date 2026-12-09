@@ -1,9 +1,11 @@
 package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
+import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 
 /**
@@ -30,6 +32,19 @@ public final class Posture {
         if (!(state instanceof HumanoidRenderState humanoid)) return false;
         humanoid.isPassenger = true;
         return true;
+    }
+
+    /**
+     * Whether this figure is being drawn seated, which its render state says and the entity does not:
+     * it rides nothing the game knows of, and must never say it does (other mods walk a passenger's
+     * vehicles). For an animation that asks the entity rather than the state (Entity Model Features).
+     */
+    public static boolean drawnSeated(Entity entity) {
+        if (entity instanceof RestingPuppet puppet && puppet.drawnSeated()) return true;
+        //? if <1.21.2 {
+        /*if (entity instanceof net.minecraft.world.entity.LivingEntity living && HumanoidRenderState.seated(living)) return true;
+        *///?}
+        return false;
     }
 
     /**
