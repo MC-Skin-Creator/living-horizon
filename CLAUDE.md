@@ -1234,7 +1234,9 @@ come back, add it here in the same pull request: this file is what the next sess
   is compiled for a subpass (`FarDepthGpu.compiled`), the entities' pipelines are made from
   variants with no snippet left (`OctahedralImpostors.ENTITY` puts 26.3's together), a render
   type's pipeline is private (`nonOitPipeline`), and a copy to a buffer is followed by
-  `RenderSystem.queueFencedTask` instead of a callback.
+  `RenderSystem.queueFencedTask` instead of a callback. On NeoForge, any loading warning (such as
+  the deprecated `logoFile`, `iconFile` from 26.4) opens its warnings screen, which its first
+  26.4 betas crash on at once: check `runClient` reaches the title screen.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.
