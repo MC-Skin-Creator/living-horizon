@@ -133,8 +133,8 @@ and later) or `/livinghorizon config`.
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3.
-- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.
+- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, Fabric and NeoForge only for now.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
 
@@ -155,6 +155,7 @@ page, one file per game version and loader:
 | 1.21.11 | ✓ | ✓ | ✓ |
 | 26.1 to 26.1.2 | ✓ | ✓ | 26.1.2 |
 | 26.2, 26.3 | ✓ | ✓ | ✓ |
+| 26.4 | Fabric | ✓ | |
 
 ## Compatibility
 
