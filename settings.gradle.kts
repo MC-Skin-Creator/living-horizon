@@ -50,7 +50,6 @@ stonecutter {
             "26.1.x" to "26.1.2",
             "26.2.x" to "26.2",
             "26.3.x" to "26.3",
-            // Built on a pre-release until 26.4 ships (deps.minecraft in its tables).
             "26.4.x" to "26.4",
         )
 
@@ -59,21 +58,26 @@ stonecutter {
 
         // Quilt targets: the same game versions, the same sources, another build script.
         // The -quilt suffix is what stonecutter.gradle.kts reads the loader from.
-        for ((name, minecraft) in targets) version("$name-quilt", minecraft).buildscript("build.quilt.gradle.kts")
+        // None yet where the Fabric API asks for a Fabric Loader newer than the one Quilt
+        // Loader stands in for: 26.4's wants 0.20, Quilt Loader 0.30 and 0.31 say 0.19.5.
+        val noQuiltYet = setOf("26.4.x")
+        for ((name, minecraft) in targets.filter { it.first !in noQuiltYet }) {
+            version("$name-quilt", minecraft).buildscript("build.quilt.gradle.kts")
+        }
 
         // NeoForge targets, built by ModDevGradle: the -neoforge suffix is read the same way.
         // None before 1.20.6: 1.20.1's NeoForge is Forge 47 under another name, and 1.20.2
         // and 1.20.4 had one with the older metadata format.
-        // Nor on a game version NeoForge or Forge has no build for yet (a pre-release).
-        val notYetForge = setOf("26.4.x")
-        val noNeoForge = setOf("1.20.1", "1.20.2", "1.20.4") + notYetForge
+        val noNeoForge = setOf("1.20.1", "1.20.2", "1.20.4")
         for ((name, minecraft) in targets.filter { it.first !in noNeoForge }) {
             version("$name-neoforge", minecraft).buildscript("build.neoforge.gradle.kts")
         }
 
         // Forge targets, built by ForgeGradle. "-neoforge" does not end in "-forge", so the
-        // two suffixes never answer to each other's name.
-        for ((name, minecraft) in targets.filter { it.first !in notYetForge }) {
+        // two suffixes never answer to each other's name. None on a game version Forge has
+        // no build for yet.
+        val noForgeYet = setOf("26.4.x")
+        for ((name, minecraft) in targets.filter { it.first !in noForgeYet }) {
             version("$name-forge", minecraft).buildscript("build.forge.gradle.kts")
         }
 
