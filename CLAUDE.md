@@ -1213,6 +1213,11 @@ come back, add it here in the same pull request: this file is what the next sess
   replaces `Gui.render` without calling it, so `GuiMixin` never runs there. `Events.hud` draws
   them from Forge's `RenderGuiEvent.Post` instead; from 1.20.6 Forge keeps the game's `Gui`.
   Anything else hooked into `Gui.render` needs the same.
+- **NeoForge or Forge failing to prepare Minecraft** (`createMinecraftArtifacts`, "attempting to
+  assign weaker access privileges; was public"): NeoForge and Forge recompile the game with the
+  access transformer, and a protected method made public there breaks every subclass that
+  overrides it as protected. Fabric's access widener does not mind. Such a method is reached
+  through a mixin `@Invoker` instead (`EntityRendererCullingInvoker`, `TextureStateAccessor`).
 - **26.4** (Fabric and NeoForge; no Forge build yet, and no Quilt node: Quilt Loader 0.30 and
   0.31 say they are Fabric Loader 0.19.5, and 26.4's Fabric API wants 0.20, set for the node).
   Loom 1.17 reads the game's LWJGL version as numbers and 26.4's is `3.4.3-mojang`: the node sets
