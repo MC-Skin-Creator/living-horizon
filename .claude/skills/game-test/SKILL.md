@@ -40,7 +40,10 @@ It takes 1 to 3 minutes per scenario. The script:
 `LH_GRAPHICS=vulkan` starts the game with Vulkan (26.2 and later), on Mesa's software lavapipe
 (`apt-get install mesa-vulkan-drivers`); `LH_VK_VALIDATION=1` adds Vulkan's validation layers
 (`apt-get install vulkan-validationlayers`), whose messages go to the game's log. The leaks they
-report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages.
+report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages. From
+26.4 the game passes over a CPU device unless `renderpearl.vulkan.allowcpudevice` is set, which
+the build sets with `LH_GRAPHICS=vulkan`: "Skipping CPU device" then "Using graphics backend
+OpenGL" in the log means the run fell back to OpenGL.
 
 Give it `LH_NODE=1.21.11` even for the active version: without it Gradle configures every
 node and downloads the libraries of all of them. When Maven Central keeps answering 429

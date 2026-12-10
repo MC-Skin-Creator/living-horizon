@@ -110,6 +110,8 @@ loom {
         if (findProperty("lh.vulkanValidation") == "true") programArgs("--vulkanValidation")
     }
 }
+        // From 26.4 the game passes over a software Vulkan device (Mesa's lavapipe) unless told not to.
+        if (findProperty("lh.graphics") == "vulkan") property("renderpearl.vulkan.allowcpudevice", "true")
 
 java {
     withSourcesJar()

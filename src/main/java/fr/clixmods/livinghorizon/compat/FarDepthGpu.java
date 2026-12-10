@@ -550,13 +550,13 @@ public final class FarDepthGpu {
     }
 
     /^*
-     * Compiles the four pipelines here, through the game's own shader loader, and throws at the
+     * Compiles the pipelines here, through the game's own shader loader, and throws at the
      * first that does not: for the game tests, which run without Distant Horizons.
      ^/
     public static void compileAll() {
-        for (RenderPipeline pipeline : new RenderPipeline[]{MERGE, FADE_MASK, VIEW, VISIBILITY}) {
+        for (RenderPipeline pipeline : new RenderPipeline[]{MERGE, FADE_MASK, VIEW, VISIBILITY, BLIT}) {
             //? if >=26.4 {
-            /^RenderPassLayout layout = pipeline == FADE_MASK ? RenderPassLayouts.DEPTH_ONLY
+            /^RenderPassLayout layout = pipeline == FADE_MASK || pipeline == BLIT ? RenderPassLayouts.DEPTH_ONLY
                     : pipeline == MERGE ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY;
             if (RenderSystem.getCompiledPipelineNullable(pipeline, layout.subpass(0)) == null) {
             ^///?} else
