@@ -114,6 +114,7 @@ public final class FarPlayerTracker {
             level = null;
             if (server != null) {
                 LodWorld.suspend();
+                fr.clixmods.livinghorizon.render.FramePlan.forget();
                 resting.close();
                 mobs.close();
                 ambience.calendar().close();
@@ -127,6 +128,7 @@ public final class FarPlayerTracker {
             lastCarried = Map.of();
             resting.forgetPuppets();
             mobs.forgetPuppets(current);
+            fr.clixmods.livinghorizon.render.FramePlan.forget();
             LodWorld.clear();
             Underground.clear();
             level = current;
