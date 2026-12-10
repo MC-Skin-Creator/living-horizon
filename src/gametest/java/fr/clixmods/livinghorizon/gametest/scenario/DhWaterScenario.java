@@ -68,7 +68,9 @@ public final class DhWaterScenario implements Scenario {
             Scene.command(world, "tp @a 0.5 " + (GROUND + 15) + " 0.5 0 8");
             context.waitTicks(200);
             context.runOnClient(minecraft -> minecraft.options.renderDistance().set(5));
-            context.waitTicks(400);
+            // Distant Horizons builds the lake into its own terrain slowly here: it should be done
+            // changing before frames are compared.
+            context.waitTicks(1200);
 
             Shot with = measure(context, "mod", config -> { });
             Scene.log("dhwater path: " + context.computeOnClient(minecraft -> FarDepth.gpuPath() ? "GPU device" : "OpenGL"));
