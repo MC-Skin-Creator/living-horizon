@@ -852,6 +852,52 @@ below), and other flyers and swimmers get a flat disc at their own height.
   second (out of view, hidden, too small) is not ticked at all until it is drawn again: no
   animation, no ground read, only moved where the server says it is.
 
+### Tested on threads of their own
+
+Every frame, every copy shown is first tested: whether its kind is shown, whether it is past its
+distance and out of the spyglass's scope, whether it is outside the view or smaller than half a
+pixel. Most copies stop there, behind the camera or specks far off, and with hundreds or thousands
+of them those tests were the largest part of the mod's own time in a frame (the profile of the
+`perf` scenario: a third of the mod's time on the render thread went to the copies, two thirds of
+that to these tests). With `optCopyThreads` (*Copy Threads*, in *Debug Options...*, on) they run on one
+to three threads of their own, "Living Horizon copies N" (the cores less two; none under four
+cores), while the game prepares its frame (`render/FramePlan`):
+
+- **Start.** As soon as the frame's camera is set: from the head of `LevelRenderer.renderLevel` up
+  to 1.21.11, of `LevelRenderer.update` on 26.1 (where the frame is extracted before `renderLevel`)
+  and of `LevelExtractor.extract` from 26.2; and at the head of the game's entity extraction
+  (`GhostRenderer.beginFrame`) when no plan was started earlier in that frame. The copies are cut
+  into parts of 128, which the threads take one by one (`render/Parts`).
+- **Meanwhile.** The game culls its terrain and extracts its own entities. None of that touches a
+  copy: the copies are not in the level, and only the tick, the server's packets and the render
+  thread's own drawing of the copies change them, all outside that window. The threads read a copy
+  and never write it: a copy not yet known as a mob or another entity, or whose culling box is due
+  to be asked of its renderer again (only the render thread may ask it, `CullBox.fresh`), is left
+  to the render thread. The view is worked out the same way on both sides (`render/Sight`, which
+  asks the game nothing).
+- **Join.** Where the copies are drawn (`GhostRenderer.mobs`, after the other figures, before
+  anything touches a copy), the render thread does the parts no thread took, waits up to 50 µs for
+  those still taken, and never reads a part still not done: its copies are tested on the render
+  thread, as without the threads. The start and the wait count in the frame's cost
+  (`Stats.extract`, the debug panel's), and the `perf` report gives the threads' own time apart. Each part lists the copies left to the render thread, in order (those in
+  view, those left to it), so the render thread goes through those alone, and counts the others as
+  left out. With the debug marks on, it reads every copy's answer instead, to mark each.
+- **Same answers.** A plan made for another view, frame (`FramePlan.newFrame`, the top of the
+  game's loop), tick or culling frame is dropped, and every copy is tested on the render thread. A
+  thread still on a part after the join writes only that plan's arrays, which no later plan takes
+  over until no thread is on it. Any failure turns the threads off for the session, said in the log
+  ("Distant figures are tested on the game's thread"). No plan is made without kept culling boxes
+  (`optCullBoxCache`), where every copy would be left to the render thread. The `copythreads` scenario tests every
+  answer the threads gave again on the render thread (`FramePlan.checking`), over a field of 500
+  copies with the camera turned round, and compares the figures drawn and left out with the switch
+  on and off (on llvmpipe: none differ, the threads take 80 % of the copies).
+
+What cannot move to another thread: anything that draws into the game's frame (OpenGL calls on
+the game's context, the far depth and the occlusion boxes), the game's renderers (extracting a
+model's state, building its vertices, which shader packs intercept), making a copy, the pictures'
+state (`ImpostorAtlas`, `ImpostorKey`) and the light engine. The pictures themselves are drawn on
+a thread of their own already (see [Baking the pictures](#baking-the-pictures)).
+
 ### Entity Model Features, Entity Texture Features and Fresh Animations
 
 The figures are drawn by the game's own renderers, so a mod that changes those changes the
@@ -1994,7 +2040,7 @@ debug options. `/livinghorizon debug` turns the panel and the boxes on or off to
 
 | Tool | Switch | What it shows |
 |---|---|---|
-| Panel | `debugHud` | Top left: cost per tick and frame, what became of every distant mob in the last frame, far terrain reads and depth, how far this server sends mobs, which optimisations are on |
+| Panel | `debugHud` | Top left: cost per tick and frame, what became of every distant mob in the last frame, far terrain reads and depth, the copy threads (how many, the share of the copies they tested, the frames planned and dropped), how far this server sends mobs, which optimisations are on |
 | Cost per section | `debugHud` | A second column of the panel, and `/livinghorizon`: for each part of the mod the last time, a smoothed average and the worst of the last 5 seconds, which an average alone hides (a save of 100 ms once a minute). A time is that of one call: choosing runs once a second (guessed mobs included, nested in it), so its time is spread over twenty ticks, while the other parts of the tick run every tick and those of the frame every frame. Sections: the client tick (following the server's mobs, choosing, building copies, reading the ground, motion, the copies resting between two looks included, resting players, birds, hidden mobs), the frame (extraction, each step of the far terrain's depth, the occlusion queries, baking and storing the flat pictures, submitting birds and flat pictures), the saves with their size in bytes, and the server's publication. Over 2 ms shows yellow, over 8 ms red. With OpenGL the GPU's time is shown too for the depth steps, the occlusion boxes and the baking (`GL_TIME_ELAPSED` queries read a few frames later, never waited for), and so is what the game's thread allocates per tick; both are measured only while the panel or the command was asked for in the last 10 seconds. Each section is named `livinghorizon:<section>` in the game's profiler (F3 pie chart, spark). Code: `Profile`, `debug/ProfileHook`, `debug/GpuTimer` |
 | Panel in F3 | `living_horizon` in the game's debug options (F3 + F6, from 1.21.9) | The panel's lines in the F3 screen. `/livinghorizon debug` turns it on too |
 | Polygons in F3 | `fake_entities` in the game's debug options (F3 + F6, from 1.21.9) | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; and a line of impostor sheets baked and waiting |
@@ -2349,6 +2395,7 @@ Every one is on by default except `optFreezeHidden`. Switch one off to see what 
 | `optLazyDepth` | Lazy Far Depth | The far terrain's depth is merged only on frames that draw something past the render distance |
 | `optDepthRegion` | Local Far Depth | The far terrain's depth is merged, and put back, only in the screen rectangle round the distant figures (see [Far terrain depth](#far-terrain-depth)) |
 | `optParallelRead` | Parallel Reads | The far world is read on several threads at once rather than one |
+| `optCopyThreads` | Copy Threads | The copies are tested (shown, in view, large enough) on threads of their own while the game prepares its frame (see [Tested on threads of their own](#tested-on-threads-of-their-own)) |
 | `optColumnCache` | Remember Far Ground | Ground already read in the far world is kept for two minutes |
 | `hideOccludedMobs` | Skip Hidden Mobs | Distant mobs the terrain hides entirely are not drawn (see [Skipping hidden mobs](#skipping-hidden-mobs)) |
 | `optOcclusionQueries` | Hide Mobs by Depth | How `hideOccludedMobs` decides: occlusion queries on the GPU; off, lines of sight in the far terrain's world |
