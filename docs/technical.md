@@ -892,6 +892,12 @@ cores), while the game prepares its frame (`render/FramePlan`):
   copies with the camera turned round, and compares the figures drawn and left out with the switch
   on and off (on llvmpipe: none differ, the threads take 80 % of the copies).
 
+Measured headless (llvmpipe, 4 cores, so 2 threads beside llvmpipe's own): with 500 copies the
+render thread's samples in `GhostRenderer.mobs` fell by 30 %, too little for the `perf` table's
+timer to tell from its noise; with 35 000 to 51 000 guessed mobs (the `seedcrowd` scene, Mob Render
+Distance at 4000 blocks) its time preparing the figures fell from 16 to 22 ms a frame to 7 to 10,
+the threads spending about as much again of their own on other cores.
+
 What cannot move to another thread: anything that draws into the game's frame (OpenGL calls on
 the game's context, the far depth and the occlusion boxes), the game's renderers (extracting a
 model's state, building its vertices, which shader packs intercept), making a copy, the pictures'
