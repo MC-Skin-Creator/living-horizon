@@ -485,7 +485,7 @@
   "livinghorizon.options.optChoiceThread.tooltip": "Далекі моби для малювання вибираються в окремому потоці, а не в такті гри. Вимк.: у такті, раз на секунду.",
   "livinghorizon.options.optCopyThreads": "Потоки копій",
   "livinghorizon.options.optCopyThreads.tooltip": "Копії далеких мобів спершу перевіряються (показані, у полі зору, досить великі) в окремих потоках, поки гра готує кадр. Вимкнено, для порівняння: перевіряються в кадрі гри.",
-  "livinghorizon.options.optCullBoxCache": "Зберігати рамки виду",
+  "livinghorizon.options.optCullBoxCache": "Зберігати рамки",
   "livinghorizon.options.optCullBoxCache.tooltip": "Рамка виду кожного далекого моба запитується у гри приблизно раз на секунду, а не щокадру. Вимк.: щокадру.",
   "livinghorizon.options.optOcclusionHalf": "Тести через кадр",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Кожен далекий моб перевіряється на прихованість через кадр, по черзі, а не щокадру. Вимк.: щокадру.",

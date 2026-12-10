@@ -487,7 +487,7 @@
   "livinghorizon.options.optCopyThreads.tooltip": "As cópias das criaturas distantes são testadas primeiro (mostradas, à vista, grandes o bastante) em threads próprias, enquanto o jogo prepara o quadro. Desativado, para comparar: testadas no quadro do jogo.",
   "livinghorizon.options.optCullBoxCache": "Caixas de visão mantidas",
   "livinghorizon.options.optCullBoxCache.tooltip": "A caixa de visão de cada criatura distante é pedida ao jogo mais ou menos uma vez por segundo, não a cada quadro. Desativado: a cada quadro.",
-  "livinghorizon.options.optOcclusionHalf": "Testes ocultos alternados",
+  "livinghorizon.options.optOcclusionHalf": "Testes alternados",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Cada criatura distante é testada como escondida a cada dois quadros, alternadamente, em vez de a cada quadro. Desativado: a cada quadro.",
   "livinghorizon.options.optParallelRead": "Leituras paralelas",
   "livinghorizon.options.optParallelRead.tooltip": "O mundo distante (Voxy, Distant Horizons, Farfield, Lodistance, Far View ou Ecstatic) é lido em várias threads ao mesmo tempo. Não: uma thread.",
