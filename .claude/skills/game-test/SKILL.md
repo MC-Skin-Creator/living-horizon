@@ -97,6 +97,14 @@ reports. llvmpipe draws on the CPU: the frame times say nothing of a graphics ca
 the settings marked `*` (Voxy's and Distant Horizons' terrain) cannot change anything
 here. It takes about 8 minutes.
 
+## The room of the settings' labels
+
+The `options` scenario opens every settings screen in every language and fails on a button whose
+text is wider than it. On 1.21.11 it also writes, for each label, the room its button leaves it
+into `src/test/resources/button-room.json`, which `ButtonRoomTest` reads in the CI to check every
+translation without the game. After changing a settings screen's layout (a button moved, widened,
+a new setting), run `LH_NODE=1.21.11 run.sh options` and commit that file.
+
 ## Write a scenario
 
 The scenarios are in `src/gametest/java/fr/clixmods/livinghorizon/gametest/`:

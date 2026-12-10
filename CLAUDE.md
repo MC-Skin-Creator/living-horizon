@@ -17,7 +17,10 @@ The mod ships in English, French, German, Spanish, Italian, Brazilian Portuguese
 Turkish, Russian, Ukrainian, Simplified and Traditional Chinese, Japanese and Korean. A new or
 changed string goes into **every** file of `lang/`, in the words vanilla Minecraft uses in that
 language (its own lang file is the glossary); `LangTest` fails on a missing key or a different
-set of `%s`, and the `options` game test on a settings button whose text is wider than it.
+set of `%s`, and `ButtonRoomTest` (run by the CI) on a settings label wider than the room its
+button leaves it, measured with the game's own font. That room is measured in the game by the
+`options` game test, which writes it into `src/test/resources/button-room.json` on 1.21.11: run it
+again there after a change to a settings screen's layout, and commit the file.
 
 Commit subjects follow **conventional commits**: `type(scope): summary`, short,
 imperative and in English.

@@ -46,6 +46,8 @@ run {
     val missing = types.filter { type -> since(type)?.let { !atLeast(it) } ?: false }
     tasks.withType<Test>().configureEach {
         systemProperty("livinghorizon.missingTypes", missing.joinToString(","))
+        // The game version a test runs on: ButtonRoomTest measures labels on the one it was recorded on.
+        systemProperty("livinghorizon.gameVersion", game)
     }
 }
 
