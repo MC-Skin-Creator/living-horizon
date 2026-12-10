@@ -23,6 +23,8 @@ final class Parts {
     final int count, size, parts;
     private final AtomicIntegerArray state;
     private final AtomicInteger cursor = new AtomicInteger();
+    /** Items done by {@link #take}, counted before each part is said done. */
+    private final AtomicInteger taken = new AtomicInteger();
     /** Which parts were done when {@link #finish} returned: only those may be read. */
     private final boolean[] settled;
 
@@ -36,15 +38,27 @@ final class Parts {
 
     /** On a thread: every part no one has taken yet. How many items it did. */
     int take(Job job) {
+        return run(job, true);
+    }
+
+    /** Every part no one has taken yet, its items counted in {@link #taken()} when {@code counted}. */
+    private int run(Job job, boolean counted) {
         int done = 0;
         for (int part = cursor.getAndIncrement(); part < parts; part = cursor.getAndIncrement()) {
             if (!state.compareAndSet(part, FREE, TAKEN)) continue;
             int first = part * size, end = Math.min(count, first + size);
             job.run(first, end);
+            // Counted before the part is said done: whoever sees it done sees it counted.
+            if (counted) taken.addAndGet(end - first);
             state.set(part, DONE);
             done += end - first;
         }
         return done;
+    }
+
+    /** The items the threads did ({@link #take}), every settled part's included once {@link #finish} returned. */
+    int taken() {
+        return taken.get();
     }
 
     /**
@@ -54,7 +68,7 @@ final class Parts {
      * may be read.
      */
     int finish(Job job, long waitNanos) {
-        int done = take(job);
+        int done = run(job, false);
         long until = System.nanoTime() + waitNanos;
         for (int part = 0; part < parts; part++) {
             while (state.get(part) != DONE && System.nanoTime() < until) Thread.onSpinWait();

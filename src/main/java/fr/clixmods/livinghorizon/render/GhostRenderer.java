@@ -589,12 +589,12 @@ public final class GhostRenderer {
         Minecraft minecraft = Minecraft.getInstance();
         EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
         Vec3 eye = camera.position();
-        // The time of everything here, the copy threads' start and the wait for them included.
-        long started = System.nanoTime() - FramePlan.startNanos();
         frameTick = partialTick;
         CullBox.frame();
         view(camera, minecraft, config);
         prewarm(config);
+        // The copy threads' start and the wait for them are counted with the rest.
+        long started = System.nanoTime() - FramePlan.startNanos();
         drawn = 0;
         skipped = 0;
         strode = striding;
@@ -764,6 +764,7 @@ public final class GhostRenderer {
             }
             if (plan != null && FramePlan.checking && plan.covers(shown)) FramePlan.compareLists(plan);
         }
+        FramePlan.release(plan);
         DrawnGround.ask();
         if (debug && DebugMarks.drawing() && minecraft.level != null) {
             // The ones remembered but past the most shown at once, or underground.

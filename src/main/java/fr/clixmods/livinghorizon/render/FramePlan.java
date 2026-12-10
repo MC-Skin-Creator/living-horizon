@@ -69,8 +69,11 @@ public final class FramePlan {
     private static @Nullable Plan current;
     /** Whether {@link #current} was started at the head of the frame's drawing, before the entities. */
     private static boolean startedEarly;
-    /** The last plan joined, whose arrays the next one may take over once no thread is on it. */
-    private static @Nullable Plan last;
+    /**
+     * The arrays of a plan the render thread is done with, emptied, for the next plan: none are made
+     * each frame. Never a plan itself, which holds the copies, and through them the level.
+     */
+    private static @Nullable Slots spare;
     /** The client ticks counted so far: a plan made before a tick is of copies that moved since. */
     private static int ticks;
     /** The frames counted so far, from the top of the game's loop: a plan is used in the frame it was made in. */
@@ -150,6 +153,15 @@ public final class FramePlan {
         return spent;
     }
 
+    /**
+     * The world or the dimension is left: the plan not taken is given up, and nothing of the copies
+     * is held any more.
+     */
+    public static void forget() {
+        drop();
+        spare = null;
+    }
+
     /** The plan not taken, if any, given up: its threads take no more of it. */
     private static void drop() {
         Plan unused = current;
@@ -173,7 +185,7 @@ public final class FramePlan {
         List<MobMemory.Remembered> mobs = memory.shown(minecraft.level);
         if (mobs.size() < MIN_COPIES) return false;
         Plan plan = new Plan(GhostRenderer.sight(camera, minecraft, config), CullBox.frameNumber() + 1, ticks, frames,
-                config, mobs, memory.foresight(), reusable());
+                config, mobs, memory.foresight(), slots(mobs.size()));
         try {
             int threads = Math.min(THREADS, plan.parts.parts);
             for (int i = 0; i < threads; i++) {
@@ -188,16 +200,21 @@ public final class FramePlan {
         return true;
     }
 
+    /** Arrays for {@code count} copies: those of the last plan if they are large enough. */
+    private static Slots slots(int count) {
+        Slots kept = spare;
+        spare = null;
+        return kept != null && kept.verdicts.length >= count ? kept : new Slots(count + count / 2);
+    }
+
     /**
-     * The arrays of the last plan joined, when no thread is on it any more: none are made each frame.
-     * Taken once: a plan dropped before its join (the level drawn twice in a frame) may still have
-     * threads writing into what it took, which no later plan gets.
+     * The render thread is done with this frame's answers: the plan's arrays are emptied and kept for
+     * the next one, unless a thread is still on a part, when they go with the plan.
      */
-    private static @Nullable Plan reusable() {
-        Plan previous = last;
-        if (previous == null || previous.pending.get() != 0) return null;
-        last = null;
-        return previous;
+    static void release(@Nullable Plan plan) {
+        if (plan == null || plan.pending.get() != 0) return;
+        java.util.Arrays.fill(plan.judged, 0, plan.count, null);
+        spare = plan.slots;
     }
 
     /**
@@ -213,7 +230,6 @@ public final class FramePlan {
         current = null;
         startedEarly = false;
         if (plan == null) return null;
-        last = plan;
         try {
             plan.finish();
         } catch (RuntimeException | LinkageError e) {
@@ -227,6 +243,7 @@ public final class FramePlan {
         }
         if (!plan.sight.equals(sight) || plan.cullFrame != cullFrame || plan.ticks != ticks || plan.frame != frames) {
             dropped++;
+            release(plan);
             return null;
         }
         plans++;
@@ -311,6 +328,19 @@ public final class FramePlan {
         return new long[]{compared, differed};
     }
 
+    /** The arrays a plan writes its answers into, taken over from one plan to the next. */
+    static final class Slots {
+        final byte[] verdicts;
+        final @Nullable Entity[] judged;
+        final int[] todo;
+
+        Slots(int size) {
+            verdicts = new byte[size];
+            judged = new Entity[size];
+            todo = new int[size];
+        }
+    }
+
     /**
      * One frame's tests. Its inputs are set before any thread sees it (handed over through the pool),
      * each part of the copies is taken by one thread ({@link Parts}), and the render thread reads the
@@ -326,6 +356,7 @@ public final class FramePlan {
         final Foresight foresight;
         final int count;
         final Parts parts;
+        final Slots slots;
         final byte[] verdicts;
         final @Nullable Entity[] judged;
         /**
@@ -338,11 +369,10 @@ public final class FramePlan {
         final int[] wanted, unseen;
         /** Tasks handed to the pool that have not ended: the arrays are not taken over until none is left. */
         final AtomicInteger pending = new AtomicInteger();
-        final AtomicInteger byThreads = new AtomicInteger();
         volatile @Nullable Throwable failure;
 
         Plan(Sight sight, long cullFrame, int ticks, int frame, FarConfig config, List<MobMemory.Remembered> mobs,
-             Foresight foresight, @Nullable Plan reuse) {
+             Foresight foresight, Slots slots) {
             this.sight = sight;
             this.cullFrame = cullFrame;
             this.ticks = ticks;
@@ -356,9 +386,10 @@ public final class FramePlan {
             this.foresight = foresight;
             this.count = mobs.size();
             this.parts = new Parts(count, CHUNK);
-            this.verdicts = reuse != null && reuse.verdicts.length >= count ? reuse.verdicts : new byte[count + count / 2];
-            this.judged = reuse != null && reuse.judged.length >= count ? reuse.judged : new Entity[count + count / 2];
-            this.todo = reuse != null && reuse.todo.length >= count ? reuse.todo : new int[count + count / 2];
+            this.slots = slots;
+            this.verdicts = slots.verdicts;
+            this.judged = slots.judged;
+            this.todo = slots.todo;
             this.wanted = new int[parts.parts];
             this.unseen = new int[parts.parts];
         }
@@ -366,7 +397,7 @@ public final class FramePlan {
         /** On a thread of the pool: every part no one has taken. */
         void work() {
             try {
-                byThreads.addAndGet(parts.take(this::test));
+                parts.take(this::test);
             } catch (Throwable e) {
                 failure = e;
             } finally {
@@ -382,7 +413,7 @@ public final class FramePlan {
          */
         void finish() {
             FramePlan.byRenderThread += parts.finish(this::test, WAIT_NANOS);
-            FramePlan.byThreads += byThreads.getAndSet(0);
+            FramePlan.byThreads += parts.taken();
         }
 
         /** The copies from {@code first} to {@code end}, excluded: one part. */
