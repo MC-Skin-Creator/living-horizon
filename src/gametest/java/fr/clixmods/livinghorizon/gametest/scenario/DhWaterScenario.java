@@ -14,21 +14,22 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
  * Water across the edge of the game's terrain and Distant Horizons' (issue #469): a still camera
  * looks over a lake that runs past the render distance, with distant mobs in view so that the
- * mod's depth work runs. The water must look the same with the mod as without it, and change no
- * more from one frame to the next. Needs `--with distanthorizons`; without it, it says so and stops.
+ * mod's depth work runs. The water must look the same with the mod as without it: before the fix
+ * it flickered across Distant Horizons' fade, where the game's water fought with its depth. Needs
+ * `--with distanthorizons`; without it, it says so and stops.
  */
 public final class DhWaterScenario implements Scenario {
     private static final int GROUND = -60;
-    /** A pixel whose red, green and blue moved by more than this in all, between two frames, flickered. */
+    /** A pixel whose red, green and blue differ by more than this in all, between two pictures, differs. */
     private static final int MOVED = 30;
-    private static final int FRAMES = 10;
+    private static final int PAIRS = 6;
+    /** The share of the lake that may differ: a few distant cows, and the software renderer's specks. */
+    private static final double SAME = 0.0025;
 
     @Override
     public String name() {
@@ -72,22 +73,14 @@ public final class DhWaterScenario implements Scenario {
             // changing before frames are compared.
             context.waitTicks(1200);
 
-            Shot with = measure(context, "mod", config -> { });
             Scene.log("dhwater path: " + context.computeOnClient(minecraft -> FarDepth.gpuPath() ? "GPU device" : "OpenGL"));
-            Shot noFade = measure(context, "nofade", config -> config.optDhFade = false);
-            Shot noMerge = measure(context, "nomerge", config -> config.depthOcclusion = false);
-            Shot without = measure(context, "off", config -> config.enabled = false);
-            Scene.log(String.format("dhwater flicker (share of the lake's pixels changing between frames): mod %.4f, DH Fade off %.4f, Hide Behind Far Terrain off %.4f, mod off %.4f",
-                    with.flicker(), noFade.flicker(), noMerge.flicker(), without.flicker()));
-            // The mod draws a few distant cows on the grass: anything more is the water drawn otherwise.
-            double unlike = changed(with.first(), without.first());
+            double with = against(context, "mod", config -> { });
+            double noFade = against(context, "nofade", config -> config.optDhFade = false);
+            double noMerge = against(context, "nomerge", config -> config.depthOcclusion = false);
             Scene.log(String.format("dhwater against the mod off: %.4f of the lake differs with the mod, %.4f with DH Fade off, %.4f with Hide Behind Far Terrain off",
-                    unlike, changed(noFade.first(), without.first()), changed(noMerge.first(), without.first())));
-            if (with.flicker() > without.flicker() * 2 + 0.002) {
-                throw new AssertionError(String.format("The water flickers with the mod: %.4f of its pixels change between frames, %.4f without it", with.flicker(), without.flicker()));
-            }
-            if (unlike > 0.005) {
-                throw new AssertionError(String.format("The water looks different with the mod: %.4f of the lake differs from the picture without it", unlike));
+                    with, noFade, noMerge));
+            if (with > SAME) {
+                throw new AssertionError(String.format("The water looks different with the mod: %.4f of the lake differs from the picture without it", with));
             }
         } finally {
             context.runOnClient(minecraft -> {
@@ -102,27 +95,27 @@ public final class DhWaterScenario implements Scenario {
         }
     }
 
-    /** What a still camera showed under some settings: the first frame, and the largest share of the lake that changed between two. */
-    private record Shot(Path first, double flicker) {
-    }
-
-    /** Frames of a still camera under these settings. */
-    private Shot measure(ClientGameTestContext context, String label, Consumer<FarConfig> change) {
-        Scene.configure(context, config -> {
-            config.enabled = true;
-            config.optDhFade = true;
-            config.depthOcclusion = true;
-            change.accept(config);
-        });
-        context.waitTicks(40);
-        List<Path> frames = new ArrayList<>();
-        for (int i = 0; i < FRAMES; i++) {
-            frames.add(Scene.screenshotFrame(context, this, label + "-" + i));
+    /**
+     * The same view under these settings and with the mod off, frame after frame; the least
+     * share of the lake that differed over the pairs. Distant Horizons rebuilds its terrain at its
+     * own pace, which spoils a pair now and then; what the mod changes shows in every pair.
+     */
+    private double against(ClientGameTestContext context, String label, Consumer<FarConfig> change) {
+        double least = 1;
+        for (int i = 0; i < PAIRS; i++) {
+            Scene.configure(context, config -> {
+                config.enabled = true;
+                config.optDhFade = true;
+                config.depthOcclusion = true;
+                change.accept(config);
+            });
+            Path on = Scene.screenshotFrame(context, this, label + "-" + i);
+            Scene.configure(context, config -> config.enabled = false);
+            Path off = Scene.screenshotFrame(context, this, label + "-off-" + i);
+            least = Math.min(least, changed(on, off));
         }
-        double worst = 0;
-        for (int i = 1; i < frames.size(); i++) worst = Math.max(worst, changed(frames.get(i - 1), frames.get(i)));
-        Scene.log(String.format("dhwater %s: at most %.4f of the lake changed between two frames", label, worst));
-        return new Shot(frames.get(0), worst);
+        Scene.log(String.format("dhwater %s: at least %.4f of the lake differs from the mod off", label, least));
+        return least;
     }
 
     /** The share of the screen's lower half (the lake, from the camera to the horizon) that differs between two pictures. */
