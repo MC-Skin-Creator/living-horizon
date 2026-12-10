@@ -1,7 +1,8 @@
 package fr.clixmods.livinghorizon.mixin;
 
 //? if >=26.2 {
-/*import fr.clixmods.livinghorizon.render.GhostRenderer;
+/*import fr.clixmods.livinghorizon.render.FramePlan;
+import fr.clixmods.livinghorizon.render.GhostRenderer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -21,6 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  ^/
 @Mixin(LevelExtractor.class)
 abstract class LevelExtractorMixin {
+    /^* The frame's camera is set: the copy threads start on the copies while the game culls its terrain. ^/
+    @Inject(method = "extract", at = @At("HEAD"))
+    private void livinghorizon$planFrame(CallbackInfo ci) {
+        FramePlan.frameStart();
+    }
+
     @Inject(method = "extractVisibleEntities", at = @At("HEAD"))
     private void livinghorizon$beginFrame(Camera camera, Frustum frustum, DeltaTracker deltaTracker,
                                          LevelRenderState frame, CallbackInfo ci) {

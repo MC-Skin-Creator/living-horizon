@@ -200,6 +200,11 @@ public final class MobMemory {
 
         /** Said by the renderer each frame it draws this copy. */
         public void drawn() { drawnAt = System.nanoTime(); }
+        /**
+         * {@link #creature} as known now, never worked out here: 0 not yet, 1 a mob, 2 another entity.
+         * For the copy threads ({@code FramePlan}), which read a copy and never write it.
+         */
+        public byte creatureKnown() { return creature; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }

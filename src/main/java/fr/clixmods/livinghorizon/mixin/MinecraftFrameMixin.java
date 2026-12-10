@@ -7,11 +7,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Once a frame, at the top of the game's loop: the frame times {@link Benchmark} measures. */
+/** Once a frame, at the top of the game's loop: the frame times {@link Benchmark} measures, and the copy threads' frame count. */
 @Mixin(Minecraft.class)
 abstract class MinecraftFrameMixin {
     @Inject(method = "runTick", at = @At("HEAD"))
     private void livinghorizon$frame(boolean advanceGameTime, CallbackInfo ci) {
+        fr.clixmods.livinghorizon.render.FramePlan.newFrame();
         Benchmark.frame((Minecraft) (Object) this);
     }
 }

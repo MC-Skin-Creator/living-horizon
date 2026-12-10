@@ -35,7 +35,7 @@ public final class CullBox {
         // Asked again now and then, each at a moment of its own: a box changes as the mob grows or
         // changes its gear, rarely. Asked every frame, for thousands of copies, it was most of the
         // extraction (the head item read for each, on 26.3).
-        if (kept == null || frame - kept.asked > AGAIN + (System.identityHashCode(entity) & SPREAD)) {
+        if (kept == null || !fresh(entity, kept, frame, true)) {
             AABB box = asked(entity, partialTick);
             if (kept == null) {
                 if (holder != null) kept = holder;
@@ -55,6 +55,15 @@ public final class CullBox {
         }
         kept.used = frame;
         return kept.none ? null : new AABB(x + kept.minX, y + kept.minY, z + kept.minZ, x + kept.maxX, y + kept.maxY, z + kept.maxZ);
+    }
+
+    /**
+     * Whether {@link #of} would take a remembered mob's kept box as it is in frame {@code frame},
+     * without asking its renderer: the cache on, a box known, not due to be asked again. For the
+     * figure threads ({@link FramePlan}), which read the box and leave the asking to the render thread.
+     */
+    static boolean fresh(Entity entity, Kept kept, long frame, boolean cache) {
+        return cache && kept.known && frame - kept.asked <= AGAIN + (System.identityHashCode(entity) & SPREAD);
     }
 
     /** Frames a kept box is used before it is asked again, and the spread round that. */
@@ -77,6 +86,11 @@ public final class CullBox {
     /** The kept boxes, on the render thread only, as the figures are extracted. */
     private static final java.util.Map<Entity, Kept> KEPT = new java.util.IdentityHashMap<>();
     private static long frame;
+
+    /** The frame the boxes are asked in: one more each frame ({@link #frame}). */
+    static long frameNumber() {
+        return frame;
+    }
 
     /** A frame starts: the boxes of entities no longer asked about are let go now and then. */
     public static void frame() {

@@ -21,7 +21,7 @@ public final class DebugPages {
     static final String KEY = "livinghorizon.debug.";
     /** The optimisations listed on their page, by the end of their key in {@code livinghorizon.debug.opt.}. */
     public static final String[] OPTIONS = {"view", "tiny", "depth", "lazy", "region", "parallel", "cache", "occluded",
-            "queries", "fade", "shadows", "fog", "dhfog", "background", "animation", "freeze"};
+            "queries", "fade", "shadows", "fog", "dhfog", "background", "threads", "animation", "freeze"};
     /** The spikes the panel lists at most. */
     public static final int SPIKES_SHOWN = 8;
 
