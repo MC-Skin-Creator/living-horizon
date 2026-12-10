@@ -545,6 +545,11 @@ public final class FarConfig {
     public boolean optDepthRegion = true;
     /** The distant mobs are chosen on a thread of their own, the result put in place a tick later. */
     public boolean optChoiceThread = true;
+    /**
+     * The remembered mobs' copies are tested (shown, in view, large enough) on threads of their own
+     * while the game prepares its frame, not by the render thread ({@code FramePlan}).
+     */
+    public boolean optCopyThreads = true;
     /** A figure's culling box is asked of its renderer once in 32 to 64 frames, not every frame. */
     public boolean optCullBoxCache = true;
     /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */

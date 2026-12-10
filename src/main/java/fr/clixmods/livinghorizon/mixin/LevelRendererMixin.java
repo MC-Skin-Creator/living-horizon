@@ -10,6 +10,7 @@ import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarFog;
 import fr.clixmods.livinghorizon.render.DistancePreview;
+import fr.clixmods.livinghorizon.render.FramePlan;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
@@ -63,6 +64,13 @@ abstract class LevelRendererMixin {
                                        ChunkSectionsToRender chunks, CallbackInfo ci) {
         FarDepth.noteView(new Matrix4f(modelView), camera.projectionMatrix);
     }
+
+    // On 26.1 the frame is extracted before renderLevel: the copy threads start once the camera is
+    // set, while the game culls its terrain and before it extracts the entities.
+    @Inject(method = "update", at = @At("HEAD"))
+    private void livinghorizon$planFrame(CallbackInfo ci) {
+        FramePlan.frameStart();
+    }
     *///?} else {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void livinghorizon$noteView(GraphicsResourceAllocator allocator, DeltaTracker deltaTracker,
@@ -70,6 +78,8 @@ abstract class LevelRendererMixin {
                                        Matrix4f projection, Matrix4f cullingProjection, GpuBufferSlice fog,
                                        Vector4f fogColor, boolean renderSky, CallbackInfo ci) {
         FarDepth.noteView(modelView, projection);
+        // The camera is set: the copy threads start on the copies while the game sets up its frame.
+        FramePlan.frameStart();
     }
     //?}
 
@@ -181,6 +191,7 @@ import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarFog;
 import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.render.DistancePreview;
+import fr.clixmods.livinghorizon.render.FramePlan;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
@@ -213,6 +224,7 @@ abstract class LevelRendererMixin {
     private void livinghorizon$noteView(CallbackInfo ci, @Local(argsOnly = true, ordinal = 0) Matrix4f modelView,
                                        @Local(argsOnly = true, ordinal = 1) Matrix4f projection) {
         FarDepth.noteView(modelView, projection);
+        FramePlan.frameStart();
     }
 
     /^* The world is drawn, a far terrain drawn after the entities (Ecstatic) included: the depth view's last picture. ^/
@@ -268,6 +280,7 @@ import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarFog;
 import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.render.DistancePreview;
+import fr.clixmods.livinghorizon.render.FramePlan;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
@@ -295,12 +308,14 @@ abstract class LevelRendererMixin {
     private void livinghorizon$noteView(CallbackInfo ci, @Local(argsOnly = true, ordinal = 0) Matrix4f modelView,
                                        @Local(argsOnly = true, ordinal = 1) Matrix4f projection) {
         FarDepth.noteView(modelView, projection);
+        FramePlan.frameStart();
     }
     //?} else {
     /^// Before 1.20.5 the camera's turn is in the pose stack the level is drawn with.
     private void livinghorizon$noteView(CallbackInfo ci, @Local(argsOnly = true) PoseStack pose,
                                        @Local(argsOnly = true) Matrix4f projection) {
         FarDepth.noteView(pose.last().pose(), projection);
+        FramePlan.frameStart();
     }
     ^///?}
 

@@ -172,7 +172,8 @@ public final class Foresight {
     private int clock;
     private @Nullable CompletableFuture<?> asking, scoping;
     private @Nullable Scan scan, lastScan;
-    private @Nullable Scope scope;
+    /** Where the spyglass looks: read by the copy threads too ({@code FramePlan}), replaced whole. */
+    private volatile @Nullable Scope scope;
     private @Nullable String sharedKey;
     private SeedDraws.@Nullable Source shared;
     private @Nullable CompletableFuture<SeedDraws.@Nullable Source> building;

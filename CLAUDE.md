@@ -1046,6 +1046,16 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+- **Distant mobs missing, or drawn while out of view, only with *Copy Threads* on** (`optCopyThreads`;
+  the `copythreads` scenario failing with answers that differ): the copy threads (`render/FramePlan`)
+  test the copies while the game prepares its frame, on the promise that nothing writes a copy, its
+  culling box (`CullBox.Kept`), `Remembered.creature` or the shown list between `FramePlan.frameStart`
+  and `FramePlan.join`, and that the threads only read. Something new that writes them there (a hook
+  that extracts or moves a copy during the game's terrain or entity setup, a bake moved into the frame,
+  a version whose hooks come in another order, as 26.1 extracts before `renderLevel`) breaks it: move
+  it after the join, or start the plan later on that version. The debug panel's copy threads line
+  counts the frames planned and dropped: many dropped means the start runs in another frame or view
+  than the join.
 - **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
   them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
   call, and was more than half of it. A puppet never moves through the game: its feet are set with

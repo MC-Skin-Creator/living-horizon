@@ -68,6 +68,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.OutlinesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OverVoidScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PerchersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PerfScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.CopyThreadsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdCostScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PlayerPosturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PlayerSizeScenario;
@@ -220,6 +221,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ComebackScenario(),
             new PopInScenario(),
             new PerfScenario(),
+            new CopyThreadsScenario(),
             new ViewCrowdScenario(),
             new BenchmarkScenario(),
             new BenchmarkWorldScenario(),
