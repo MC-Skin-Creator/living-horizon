@@ -28,6 +28,7 @@ public final class DhWaterScenario implements Scenario {
     /** A pixel whose red, green and blue differ by more than this in all, between two pictures, differs. */
     private static final int MOVED = 30;
     private static final int PAIRS = 6;
+    private static final int PAN_STEPS = 20;
     /**
      * The share of the lake that may differ. Measured with Distant Horizons 3.3.4: 0.21 % before
      * the fix, in every pair, none after it, 0.04 % with Hide Behind Far Terrain off.
@@ -82,6 +83,7 @@ public final class DhWaterScenario implements Scenario {
             double noMerge = against(context, "nomerge", config -> config.depthOcclusion = false);
             Scene.log(String.format("dhwater against the mod off: %.4f of the lake differs with the mod, %.4f with DH Fade off, %.4f with Hide Behind Far Terrain off",
                     with, noFade, noMerge));
+            pan(context);
             if (with > SAME) {
                 throw new AssertionError(String.format("The water looks different with the mod: %.4f of the lake differs from the picture without it", with));
             }
@@ -119,6 +121,28 @@ public final class DhWaterScenario implements Scenario {
         }
         Scene.log(String.format("dhwater %s: at least %.4f of the lake differs from the mod off", label, least));
         return least;
+    }
+
+    /**
+     * The camera turned slowly across the lake, each step shot with the mod and without it, for
+     * the eye: the flicker shows as the view moves (`pan-mod-N`, `pan-off-N`).
+     */
+    private void pan(ClientGameTestContext context) {
+        for (int i = 0; i < PAN_STEPS; i++) {
+            float yaw = -12f + i * 1.2f;
+            context.runOnClient(minecraft -> {
+                minecraft.player.setYRot(yaw);
+                minecraft.player.yRotO = yaw;
+                minecraft.player.setYHeadRot(yaw);
+                minecraft.player.setXRot(8f);
+                minecraft.player.xRotO = 8f;
+            });
+            Scene.configure(context, config -> config.enabled = true);
+            Scene.screenshotFrame(context, this, "pan-mod-" + i);
+            Scene.configure(context, config -> config.enabled = false);
+            Scene.screenshotFrame(context, this, "pan-off-" + i);
+        }
+        Scene.configure(context, config -> config.enabled = true);
     }
 
     /** The share of the screen's lower half (the lake, from the camera to the horizon) that differs between two pictures. */
