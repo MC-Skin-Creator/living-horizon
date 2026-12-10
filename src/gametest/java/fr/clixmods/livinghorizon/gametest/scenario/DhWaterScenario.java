@@ -55,14 +55,17 @@ public final class DhWaterScenario implements Scenario {
             // drawn by the game: Distant Horizons draws the far part of it.
             context.runOnClient(minecraft -> minecraft.options.renderDistance().set(12));
             context.waitTicks(200);
+            // Within the chunks loaded at 12 chunks: a fill reaching past them does nothing.
             for (int x = -64; x < 64; x += 64) {
-                Scene.command(world, "fill " + x + " " + (GROUND - 1) + " 24 " + (x + 63) + " " + (GROUND - 1) + " 279 water");
+                Scene.command(world, "fill " + x + " " + (GROUND - 1) + " 24 " + (x + 63) + " " + (GROUND - 1) + " 183 water");
             }
             // Mobs on the grass past the render distance, beside the lake.
             for (int i = 0; i < 4; i++) {
                 Scene.command(world, "summon cow " + (72 + i * 3) + " " + GROUND + " " + (120 + i * 8) + " {NoAI:1b}");
             }
-            Scene.command(world, "tp @a 0 " + (GROUND + 15) + " 0 0 8");
+            // On a pillar 15 blocks up, looking a little down over the lake.
+            Scene.command(world, "fill 0 " + GROUND + " 0 0 " + (GROUND + 14) + " 0 glass");
+            Scene.command(world, "tp @a 0.5 " + (GROUND + 15) + " 0.5 0 8");
             context.waitTicks(200);
             context.runOnClient(minecraft -> minecraft.options.renderDistance().set(5));
             context.waitTicks(400);
