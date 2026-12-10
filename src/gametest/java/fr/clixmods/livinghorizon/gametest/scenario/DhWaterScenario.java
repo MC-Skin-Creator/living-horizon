@@ -28,8 +28,11 @@ public final class DhWaterScenario implements Scenario {
     /** A pixel whose red, green and blue differ by more than this in all, between two pictures, differs. */
     private static final int MOVED = 30;
     private static final int PAIRS = 6;
-    /** The share of the lake that may differ: a few distant cows, and the software renderer's specks. */
-    private static final double SAME = 0.0025;
+    /**
+     * The share of the lake that may differ. Measured with Distant Horizons 3.3.4: 0.21 % before
+     * the fix, in every pair, none after it, 0.04 % with Hide Behind Far Terrain off.
+     */
+    private static final double SAME = 0.001;
 
     @Override
     public String name() {
