@@ -48,6 +48,8 @@ class PartsTest {
             int total = byWaiter;
             for (int t : took) total += t;
             assertEquals(count, total);
+            // What the threads did is counted apart from the waiter's own: the debug panel's share.
+            assertEquals(count - byWaiter, parts.taken());
             for (int part = 0; part < parts.parts; part++) assertTrue(parts.settled(part), "part " + part);
             for (int i = 0; i < count; i++) assertEquals(1, seen.get(i), "item " + i);
         }
