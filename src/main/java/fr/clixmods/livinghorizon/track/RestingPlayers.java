@@ -456,13 +456,7 @@ public final class RestingPlayers {
         Set<String> kept = new HashSet<>();
         for (String name : listed) kept.add(key(name));
         for (String name : List.copyOf(fromHost)) {
-            if (kept.contains(name)) continue;
-            fromHost.remove(name);
-            fakes.remove(name);
-            Spot gone = spots.remove(name);
-            shownStale = rechoose = true;
-            if (gone != null) puppets.remove(gone);
-            if (lookedAt != null && key(lookedAt.name()).equals(name)) lookedAt = null;
+            if (!kept.contains(name)) forget(name);
         }
     }
 
@@ -487,15 +481,22 @@ public final class RestingPlayers {
      * who was resting changes who is drawn, or the choice would be made again every tick.
      */
     void wake(String name) {
-        String key = key(name);
+        if (forget(key(name)) != null) dirty = true;
+    }
+
+    /**
+     * Takes a player's spot away, with its puppet, by their lower-case name; the spot, or null
+     * when they were not resting, which changes nothing of who is drawn.
+     */
+    private @Nullable Spot forget(String key) {
         fromHost.remove(key);
         fakes.remove(key);
         Spot gone = spots.remove(key);
-        if (gone == null) return;
+        if (gone == null) return null;
         shownStale = rechoose = true;
         puppets.remove(gone);
         if (lookedAt != null && key(lookedAt.name()).equals(key)) lookedAt = null;
-        dirty = true;
+        return gone;
     }
 
     /** Whether who is drawn is chosen again at the next tick, wherever the camera is: what the unit tests read. */
@@ -649,14 +650,7 @@ public final class RestingPlayers {
         int count = 0;
         for (String name : List.copyOf(fakes)) {
             if (fromHost.contains(name) || !which.test(name)) continue;
-            Spot gone = spots.remove(name);
-            shownStale = rechoose = true;
-            if (gone != null) {
-                count++;
-                puppets.remove(gone);
-            }
-            if (lookedAt != null && key(lookedAt.name()).equals(name)) lookedAt = null;
-            fakes.remove(name);
+            if (forget(name) != null) count++;
         }
         return count;
     }
