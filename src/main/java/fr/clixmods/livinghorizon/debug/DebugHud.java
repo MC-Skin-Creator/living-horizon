@@ -6,6 +6,7 @@ import fr.clixmods.livinghorizon.Stats;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.render.FramePlan;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.Occlusion;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -154,6 +155,9 @@ public final class DebugHud {
                 I18n.get(FarDepth.mergedLastFrame() ? "livinghorizon.debug.yes" : "livinghorizon.debug.no")), GREY));
         lines.add(new Line(I18n.get("livinghorizon.debug.hud.reads", LodWorld.threads(), LodWorld.pending(),
                 LodWorld.columnsKnown()), GREY));
+        long[] copies = FramePlan.counts();
+        lines.add(new Line(I18n.get("livinghorizon.debug.hud.copies", FramePlan.running() ? FramePlan.THREADS : 0,
+                FramePlan.share(), copies[2], copies[3]), GREY));
         if (config.hideOccludedMobs) {
             lines.add(new Line(I18n.get("livinghorizon.debug.hud.hidden", Occlusion.hiddenCount()), GREY));
             lines.add(new Line(I18n.get("livinghorizon.debug.hud.queries", OcclusionQueries.state()), GREY));
@@ -166,10 +170,11 @@ public final class DebugHud {
         lines.add(new Line(I18n.get("livinghorizon.debug.hud.reach", reach.isEmpty() ? "?" : reach), GREY));
         lines.add(new Line(I18n.get("livinghorizon.debug.hud.opts"), GREY));
         String[] names = {"view", "tiny", "depth", "lazy", "region", "parallel", "cache", "occluded", "queries", "fade", "shadows", "fog", "dhfog", "background",
-                "animation", "freeze"};
+                "threads", "animation", "freeze"};
         boolean[] values = {config.optViewCulling, config.optTinyCulling, config.depthOcclusion, config.optLazyDepth,
                 config.optDepthRegion, config.optParallelRead, config.optColumnCache, config.hideOccludedMobs, config.optOcclusionQueries,
-                config.optDhFade, config.optVoxyShadows, config.optVoxyFog, config.optDhFog, config.optBackgroundBuild, config.optStillTiny, config.optFreezeHidden};
+                config.optDhFade, config.optVoxyShadows, config.optVoxyFog, config.optDhFog, config.optBackgroundBuild, config.optCopyThreads,
+                config.optStillTiny, config.optFreezeHidden};
         for (int i = 0; i < names.length; i++) {
             lines.add(new Line("  " + (values[i] ? "✔ " : "✘ ") + I18n.get("livinghorizon.debug.opt." + names[i]),
                     values[i] ? ON : OFF));

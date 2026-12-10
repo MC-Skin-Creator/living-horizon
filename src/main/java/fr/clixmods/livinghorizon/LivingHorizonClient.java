@@ -189,6 +189,7 @@ public final class LivingHorizonClient {
     }
 
     private static void tick(Minecraft minecraft) {
+        fr.clixmods.livinghorizon.render.FramePlan.ticked();
         while (toggle.consumeClick()) {
             FarConfig config = FarConfig.get();
             config.enabled = !config.enabled;
