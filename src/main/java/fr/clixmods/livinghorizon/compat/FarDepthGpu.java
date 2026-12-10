@@ -121,7 +121,8 @@ public final class FarDepthGpu {
     private static final int READBACKS = 4;
 
     private static final int VIEW_SIZE = new Std140SizeCalculator().putVec4().putVec4().putVec4().get();
-    private static final int MERGE_SIZE = new Std140SizeCalculator().putVec4().putVec4().putMat4f().putVec4().get();
+    private static final int MERGE_SIZE = new Std140SizeCalculator().putVec4().putVec4().putMat4f().putVec4()
+            .putMat4f().putVec4().get();
     private static final int FADE_SIZE = new Std140SizeCalculator().putMat4f().putVec4().putVec4().putVec4().putVec4()
             .putMat4f().putVec4().get();
     /^* Frames a uniform buffer is kept before it is written again: the GPU may still be reading it. ^/
@@ -185,12 +186,19 @@ public final class FarDepthGpu {
                 mergeUniforms = new MappableRingBuffer(() -> "Living Horizon far depth", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, MERGE_SIZE);
             }
             GpuBuffer uniforms = next(mergeUniforms);
+            Minecraft minecraft = Minecraft.getInstance();
+            Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+            int chunks = minecraft.options.getEffectiveRenderDistance();
+            int chunkX = Math.floorDiv((int) Math.floor(camera.x), 16), chunkZ = Math.floorDiv((int) Math.floor(camera.z), 16);
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(dh.a(), dh.b(), dh.signedFlag(), dh.nothing())
                         .putVec4(game[0], game[1], DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f)
                         .putMat4f(PREPARED_INVERSE)
-                        .putVec4(preparedExact ? 1f : 0f, 0f, 0f, 0f);
+                        .putVec4(preparedExact ? 1f : 0f, 0f, 0f, 0f)
+                        .putMat4f(new Matrix4f(FarDepth.viewProjection()).invert())
+                        .putVec4((float) ((chunkX - chunks) * 16 - camera.x), (float) ((chunkZ - chunks) * 16 - camera.z),
+                                (float) ((chunkX + chunks + 1) * 16 - camera.x), (float) ((chunkZ + chunks + 1) * 16 - camera.z));
             }
             preparedUniforms = uniforms;
             preparedDepth = dhView;
