@@ -272,7 +272,9 @@ on this client: nothing is sent to the server, they block nobody, and nothing ca
   `net.conczin.mca` after.
 - `offlinePlayers` off turns all of it off: nobody is shown or remembered.
 - `maxOfflinePlayers` of them are drawn at once (256; up to 1000 on the slider, then no limit): the nearest the
-  camera in its dimension, chosen again every tick (`RestingPlayers.shown`). The others stay
+  camera in its dimension (`RestingPlayers.shown`), chosen again as the camera moves a block, a
+  spot is added, changed or gone, or a second passes (`RestingPlayers.choose`). Every player online
+  is reported to `wake` each tick, which changes nothing unless they were resting. The others stay
   remembered and lose their puppet until they are among the nearest again.
 - Each puppet is dressed and given its mount from saved data, so they are made a few a frame
   (a millisecond, one at least; `GhostRenderer.rest`), the nearest in view first, then those
