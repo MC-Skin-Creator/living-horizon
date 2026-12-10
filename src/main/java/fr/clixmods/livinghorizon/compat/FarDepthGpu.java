@@ -26,6 +26,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.DepthFar;
+import fr.clixmods.livinghorizon.render.DepthMath;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -186,10 +187,7 @@ public final class FarDepthGpu {
                 mergeUniforms = new MappableRingBuffer(() -> "Living Horizon far depth", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, MERGE_SIZE);
             }
             GpuBuffer uniforms = next(mergeUniforms);
-            Minecraft minecraft = Minecraft.getInstance();
-            Vec3 camera = minecraft.gameRenderer.mainCamera().position();
-            int chunks = minecraft.options.getEffectiveRenderDistance();
-            int chunkX = Math.floorDiv((int) Math.floor(camera.x), 16), chunkZ = Math.floorDiv((int) Math.floor(camera.z), 16);
+            float[] chunks = chunks();
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(dh.a(), dh.b(), dh.signedFlag(), dh.nothing())
@@ -197,8 +195,7 @@ public final class FarDepthGpu {
                         .putMat4f(PREPARED_INVERSE)
                         .putVec4(preparedExact ? 1f : 0f, 0f, 0f, 0f)
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()).invert())
-                        .putVec4((float) ((chunkX - chunks) * 16 - camera.x), (float) ((chunkZ - chunks) * 16 - camera.z),
-                                (float) ((chunkX + chunks + 1) * 16 - camera.x), (float) ((chunkZ + chunks + 1) * 16 - camera.z));
+                        .putVec4(chunks[0], chunks[1], chunks[2], chunks[3]);
             }
             preparedUniforms = uniforms;
             preparedDepth = dhView;
@@ -211,6 +208,13 @@ public final class FarDepthGpu {
         } catch (Throwable e) {
             fail(e);
         }
+    }
+
+    /^* The game's chunks round the camera, relative to it: see {@link DepthMath#chunks}. ^/
+    private static float[] chunks() {
+        Minecraft minecraft = Minecraft.getInstance();
+        Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+        return DepthMath.chunks(camera.x, camera.z, minecraft.options.getEffectiveRenderDistance());
     }
 
     /^* In the world's pass, before the entities are drawn: Distant Horizons' terrain into the depth. ^/
@@ -255,14 +259,11 @@ public final class FarDepthGpu {
                 fadeUniforms = new MappableRingBuffer(() -> "Living Horizon fade mask", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, FADE_SIZE);
             }
             GpuBuffer uniforms = next(fadeUniforms);
-            Vec3 camera = minecraft.gameRenderer.mainCamera().position();
-            int chunks = minecraft.options.getEffectiveRenderDistance();
-            int chunkX = Math.floorDiv((int) Math.floor(camera.x), 16), chunkZ = Math.floorDiv((int) Math.floor(camera.z), 16);
+            float[] chunks = chunks();
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder.intoBuffer(view.data())
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()).invert())
-                        .putVec4((float) ((chunkX - chunks) * 16 - camera.x), (float) ((chunkZ - chunks) * 16 - camera.z),
-                                (float) ((chunkX + chunks + 1) * 16 - camera.x), (float) ((chunkZ + chunks + 1) * 16 - camera.z))
+                        .putVec4(chunks[0], chunks[1], chunks[2], chunks[3])
                         .putVec4(DepthFar.zeroToOne() ? 1f : 0f, DepthFar.REVERSED ? 0f : 1f, preparedDepth != null ? 1f : 0f, 0f)
                         .putVec4(PREPARED_DH[0], PREPARED_DH[1], PREPARED_DH[2], PREPARED_DH[3])
                         .putVec4(PREPARED_GAME[0], PREPARED_GAME[1], 0f, 0f)

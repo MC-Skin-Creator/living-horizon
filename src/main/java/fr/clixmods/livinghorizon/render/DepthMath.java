@@ -89,6 +89,23 @@ public final class DepthMath {
         return b / (ndc + a);
     }
 
+    /**
+     * The game's chunks round the camera, relative to it: {@code {lowest x, lowest z, highest x,
+     * highest z}}, the camera's chunk and {@code renderDistance} chunks each way. The shaders'
+     * {@code lhOverChunks} tests a point against it, as {@link #overChunks} does.
+     */
+    public static float[] chunks(double cameraX, double cameraZ, int renderDistance) {
+        int chunkX = Math.floorDiv((int) Math.floor(cameraX), 16), chunkZ = Math.floorDiv((int) Math.floor(cameraZ), 16);
+        return new float[]{
+                (float) ((chunkX - renderDistance) * 16 - cameraX), (float) ((chunkZ - renderDistance) * 16 - cameraZ),
+                (float) ((chunkX + renderDistance + 1) * 16 - cameraX), (float) ((chunkZ + renderDistance + 1) * 16 - cameraZ)};
+    }
+
+    /** Whether a point, relative to the camera, stands over the game's chunks as {@link #chunks} gave them. */
+    public static boolean overChunks(float[] chunks, float x, float z) {
+        return x >= chunks[0] && x <= chunks[2] && z >= chunks[1] && z <= chunks[3];
+    }
+
     /** {@code {near, far}} of a projection with these terms, in this layout: {@link #terms} undone. */
     public static float[] planes(float a, float b, boolean reversed, boolean zeroToOne) {
         float nearDepth = reversed ? 1.0f : 0.0f;

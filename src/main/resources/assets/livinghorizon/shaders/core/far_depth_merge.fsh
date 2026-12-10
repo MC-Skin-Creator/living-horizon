@@ -40,7 +40,6 @@ void main() {
     if (Game.z > 0.5 ? !(depth > 0.0) : !(depth < 1.0)) discard;
     depth = clamp(depth, 0.0, 1.0);
     vec4 world = InverseViewProjection * vec4(texCoord * 2.0 - 1.0, Game.w > 0.5 ? depth : depth * 2.0 - 1.0, 1.0);
-    vec3 at = world.xyz / world.w;
-    if (at.x >= Chunks.x && at.x <= Chunks.z && at.z >= Chunks.y && at.z <= Chunks.w) discard;
+    if (lhOverChunks(world.xyz / world.w, Chunks)) discard;
     gl_FragDepth = depth;
 }
