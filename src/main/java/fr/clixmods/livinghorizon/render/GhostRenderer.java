@@ -784,10 +784,7 @@ public final class GhostRenderer {
                              float partialTick, FarConfig config, MobMemory memory, MobMemory.Remembered mob, Entity puppet,
                              byte verdict) {
         if (verdict == FramePlan.ASK) {
-            // Where the spyglass looks, as far as it looks.
-            boolean creature = mob.creature(puppet);
-            if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
-                    && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) return;
+            if (unshown(mob, puppet, eye, config, memory)) return;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
             // Out of view first: the far world is asked about the ground under those in view
@@ -815,13 +812,19 @@ public final class GhostRenderer {
      * ({@link FramePlan}): for the game tests, which check that both find the same.
      */
     private static byte tested(MobMemory.Remembered mob, Entity puppet, Vec3 eye, FarConfig config, MobMemory memory) {
-        boolean creature = mob.creature(puppet);
-        if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
-                && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) {
-            return FramePlan.HIDDEN;
-        }
+        if (unshown(mob, puppet, eye, config, memory)) return FramePlan.HIDDEN;
         Mark why = unworthy(puppet, true, mob.cull);
         return why == Mark.OUTSIDE ? FramePlan.OUTSIDE : why == Mark.TINY ? FramePlan.TINY : FramePlan.SHOWN;
+    }
+
+    /**
+     * A copy not shown at all: its kind is off, or it is past its distance, except where the
+     * spyglass looks, as far as it looks. The copy threads test the same ({@link FramePlan}).
+     */
+    private static boolean unshown(MobMemory.Remembered mob, Entity puppet, Vec3 eye, FarConfig config, MobMemory memory) {
+        boolean creature = mob.creature(puppet);
+        return !config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
+                && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ());
     }
 
     /**
