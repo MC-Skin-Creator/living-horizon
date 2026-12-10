@@ -482,17 +482,25 @@ public final class RestingPlayers {
         return placed;
     }
 
-    /** Back online. */
+    /**
+     * Back online. Told every tick of every player online, the camera's own included: only one
+     * who was resting changes who is drawn, or the choice would be made again every tick.
+     */
     void wake(String name) {
-        fromHost.remove(key(name));
-        fakes.remove(key(name));
-        Spot gone = spots.remove(key(name));
+        String key = key(name);
+        fromHost.remove(key);
+        fakes.remove(key);
+        Spot gone = spots.remove(key);
+        if (gone == null) return;
         shownStale = rechoose = true;
-        if (gone != null) {
-            puppets.remove(gone);
-            if (lookedAt != null && key(lookedAt.name()).equals(key(name))) lookedAt = null;
-            dirty = true;
-        }
+        puppets.remove(gone);
+        if (lookedAt != null && key(lookedAt.name()).equals(key)) lookedAt = null;
+        dirty = true;
+    }
+
+    /** Whether who is drawn is chosen again at the next tick, wherever the camera is: what the unit tests read. */
+    boolean choiceOutdated() {
+        return rechoose;
     }
 
     /**
