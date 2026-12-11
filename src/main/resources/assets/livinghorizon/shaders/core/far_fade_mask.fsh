@@ -36,7 +36,7 @@ void main() {
     vec4 ndc = vec4(texCoord * 2.0 - 1.0, Layout.x > 0.5 ? d : d * 2.0 - 1.0, 1.0);
     vec4 world = InverseViewProjection * ndc;
     vec3 at = world.xyz / world.w;
-    if (at.x >= Chunks.x && at.x <= Chunks.z && at.z >= Chunks.y && at.z <= Chunks.w) {
+    if (lhOverChunks(at, Chunks)) {
         if (Layout.z < 0.5) discard;
         float dh = texture(DhDepth, texCoord).r;
         if (dh == Dh.w) discard;

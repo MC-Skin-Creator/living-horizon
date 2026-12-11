@@ -405,4 +405,43 @@ class DepthMathTest {
         assertTrue(out[0] + out[2] <= width && out[1] + out[3] <= height);
         assertEquals(height, out[3]);
     }
+
+    @Test
+    void chunksAreTheCameraChunkAndTheRenderDistanceEachWay() {
+        // Camera in chunk (0, -1): 5 chunks each way, relative to the camera.
+        assertArrayEquals(new float[]{-88.5f, -92.75f, 87.5f, 83.25f}, DepthMath.chunks(8.5, -3.25, 5), 1e-4f);
+        // Just west of the origin is chunk -1, not 0.
+        assertArrayEquals(new float[]{-15.5f, -15.5f, 0.5f, 0.5f}, DepthMath.chunks(-0.5, -0.5, 0), 1e-4f);
+    }
+
+    /**
+     * The GPU merge's test (far_depth_merge.fsh), done in Java: a point stored in the game's depth,
+     * read back through the inverse view-projection, is over the game's chunks or past them.
+     * Distant Horizons' water 70 blocks ahead, inside a 5-chunk render distance, is left to the
+     * game's own (issue #469); its terrain 120 blocks ahead is merged.
+     */
+    @Test
+    void mergeLeavesTheGameChunksToTheGame() {
+        float[] chunks = DepthMath.chunks(8.5, 8.5, 5);
+        for (boolean reversed : BOTH) {
+            for (boolean zeroToOne : BOTH) {
+                Matrix4f view = new Matrix4f().rotateX((float) Math.toRadians(8)).rotateY((float) Math.toRadians(30));
+                Matrix4f viewProjection = perspective(NEAR, FAR, reversed, zeroToOne).mul(view);
+                Matrix4f inverse = new Matrix4f(viewProjection).invert();
+                for (float ahead : new float[]{70f, 120f}) {
+                    // Straight along the camera's look, a little down and turned away from the axes.
+                    Vector4f world = new Matrix4f(view).invert().transform(new Vector4f(0f, 0f, -ahead, 1f));
+                    Vector4f clip = viewProjection.transform(new Vector4f(world));
+                    float ndcX = clip.x / clip.w, ndcY = clip.y / clip.w, ndcZ = clip.z / clip.w;
+                    float stored = zeroToOne ? ndcZ : ndcZ * 0.5f + 0.5f;
+                    Vector4f back = inverse.transform(new Vector4f(ndcX, ndcY, zeroToOne ? stored : stored * 2f - 1f, 1f));
+                    float x = back.x / back.w, z = back.z / back.w;
+                    assertEquals(world.x, x, 0.5f);
+                    assertEquals(world.z, z, 0.5f);
+                    assertEquals(ahead < 80f, DepthMath.overChunks(chunks, x, z),
+                            ahead + " blocks ahead, reversed " + reversed + ", 0..1 " + zeroToOne);
+                }
+            }
+        }
+    }
 }

@@ -1650,6 +1650,9 @@ Distant Horizons draws with OpenGL itself, as it does with Iris installed), all 
 through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
 Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
+It is merged only where its terrain lies past the game's chunks (`DepthMath.chunks`): over them
+the game draws its own terrain, and its water, drawn after the entities against this depth,
+fought with Distant Horizons' own water (issue #469).
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
 after.
 
