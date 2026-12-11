@@ -420,6 +420,9 @@ come back, add it here in the same pull request: this file is what the next sess
   tries both). Check a new version with `javap` on its jar from Modrinth, as for Distant
   Horizons, and read the links' lines in `/livinghorizon lod`: each says what it runs without,
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
+  Voxy's link off with `NoClassDefFoundError: net/irisshaders/...` (no Iris; issue #467): Voxy's
+  shader pipeline data passes its own classes as Iris's, and the class fails to load without Iris.
+  `VoxyLink` looks its shader pipeline up only when `IrisLink.installed()`; the lod line says so.
 - **Distant mobs through Lodistance's terrain** (Fabric 26.3; hidden only far behind its hills):
   with Sodium, Lodistance writes its terrain into the game's depth at half the depth of its
   distance, so that the game's terrain always wins. `LodistanceTerrain.merge` moves the pixels
