@@ -49,7 +49,7 @@ public final class OptionsScreenScenario implements Scenario {
      */
     private static final Map<String, Map<String, Room>> ROOMS = new TreeMap<>();
 
-    private record Room(int room, String text, int width) {
+    private record Room(int room, String label, int width) {
     }
 
     @Override
@@ -169,7 +169,7 @@ public final class OptionsScreenScenario implements Scenario {
             labels.forEach((key, room) -> {
                 com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
                 entry.addProperty("room", room.room());
-                entry.addProperty("text", room.text());
+                entry.addProperty("text", room.label());
                 entry.addProperty("width", room.width());
                 byKey.add(key, entry);
             });

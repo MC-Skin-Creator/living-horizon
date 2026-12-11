@@ -26,7 +26,7 @@ public final class DebugEntriesScenario implements Scenario {
                 fr.clixmods.livinghorizon.debug.DebugHud.setEntry(true);
                 minecraft.debugEntries.setStatus(fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID,
                         net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.IN_OVERLAY);
-                minecraft.debugEntries.setOverlayVisible(true);
+                overlay(minecraft, true);
             });
             context.waitTicks(10);
             context.runOnClient(minecraft -> {
@@ -43,7 +43,7 @@ public final class DebugEntriesScenario implements Scenario {
             });
             Scene.screenshot(context, this, "f3");
             context.runOnClient(minecraft -> {
-                minecraft.debugEntries.setOverlayVisible(false);
+                overlay(minecraft, false);
                 fr.clixmods.livinghorizon.debug.DebugHud.setEntry(false);
             });
         }
@@ -53,6 +53,14 @@ public final class DebugEntriesScenario implements Scenario {
     }
 
     //? if >=1.21.9 {
+    /** Shows or hides the F3 screen: renamed in 1.21.11. */
+    private static void overlay(net.minecraft.client.Minecraft minecraft, boolean shown) {
+        //? if >=1.21.11 {
+        minecraft.debugEntries.setOverlayVisible(shown);
+        //?} else
+        /*minecraft.debugEntries.setF3Visible(shown);*/
+    }
+
     /** The game's own entry for an id, as the F3 screen finds it; throws when it is not registered. */
     @SuppressWarnings("unchecked")
     private static net.minecraft.client.gui.components.debug.DebugScreenEntry entry(Object id) {
