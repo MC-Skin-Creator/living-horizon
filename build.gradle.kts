@@ -127,6 +127,9 @@ tasks {
     test {
         useJUnitPlatform()
         testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+        // The game version, for ButtonRoomTest, which measures the labels on the one it was recorded on.
+        // Fabric only: its game jar carries the client's assets, the fonts among them; NeoForge's does not.
+        systemProperty("livinghorizon.gameVersion", sc.current.version)
     }
 
     processResources {

@@ -36,7 +36,8 @@ class ButtonRoomTest {
     void everyLabelFitsItsButtonInEveryLanguage() throws IOException {
         JsonObject rooms = JsonParser.parseString(Files.readString(ROOMS, StandardCharsets.UTF_8)).getAsJsonObject();
         String game = rooms.get("game").getAsString();
-        // The font and the layout are those of one game version: the CI's run on it is enough.
+        // The font and the layout are those of one game version: the CI's run on it is enough. The
+        // version is only told to the Fabric nodes' tests, whose game jar has the fonts.
         Assumptions.assumeTrue(game.equals(System.getProperty("livinghorizon.gameVersion")),
                 "the rooms were measured on " + game);
         GameFont font = GameFont.load();
