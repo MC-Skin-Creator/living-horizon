@@ -543,6 +543,13 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
   already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
+- **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
+  fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
+  game's for the rest of the frame, and the game's water is drawn after the entities against it.
+  Over the game's chunks its water and Distant Horizons' fought. `far_depth_merge.fsh` merges only
+  Distant Horizons' terrain past the game's chunks (`lhOverChunks`, `DepthMath.chunks`); the
+  `dhwater` scenario compares the lake with the mod off. Distant Horizons 3.4.1 crashes the
+  headless game whenever it reads the picture back (`glReadPixels`, mod off too): check with 3.3.4.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

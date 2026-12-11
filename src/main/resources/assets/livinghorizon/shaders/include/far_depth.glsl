@@ -29,6 +29,12 @@ float lhDhViewZ(float d, vec4 dh, bool exact, mat4 dhInverse, vec2 at) {
     return -dh.y / (ndc + dh.x);
 }
 
+// Whether a point, relative to the camera, stands over the game's own chunks: chunks holds
+// their lowest x, lowest z, highest x and highest z, relative to the camera (DepthMath.chunks).
+bool lhOverChunks(vec3 at, vec4 chunks) {
+    return at.x >= chunks.x && at.x <= chunks.z && at.z >= chunks.y && at.z <= chunks.w;
+}
+
 // The depth view's colour for a stored depth: near white to black at planes.y, logarithmic so
 // that a block away and the horizon are both readable; the sky in dark blue.
 vec4 lhDepthShade(float d, vec2 terms, vec2 planes, bool reversed, bool zeroToOne) {
