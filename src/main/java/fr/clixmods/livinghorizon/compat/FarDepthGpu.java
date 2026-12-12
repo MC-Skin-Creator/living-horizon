@@ -66,6 +66,7 @@ public final class FarDepthGpu {
             .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_merge"))
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("LhChunks", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
                     .build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
@@ -88,6 +89,7 @@ public final class FarDepthGpu {
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("LhChunks", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("LhFadeMask", UniformType.UNIFORM_BUFFER)
                     .build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
@@ -188,6 +190,48 @@ public final class FarDepthGpu {
     private FarDepthGpu() {
     }
 
+    /^* A texel per chunk of {@link #chunks}, red where the game holds it: see {@link #uploadChunks}. ^/
+    private static @Nullable GpuTexture gameChunks;
+    private static @Nullable GpuTextureView gameChunksView;
+    private static java.nio.@Nullable ByteBuffer gameChunkBytes;
+
+    /^*
+     * The chunks the game holds round the camera, for the shaders' {@code lhGameChunk}: over
+     * those it draws its own terrain, and Distant Horizons' is left out. One it has not loaded
+     * yet, within the render distance, is drawn by Distant Horizons alone: left out too, its
+     * terrain there hid no mob and read as sky in the depth view. Written before the world's
+     * pass, every frame: a byte per chunk, a few thousand at most.
+     ^/
+    private static boolean uploadChunks() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) return false;
+        int distance = minecraft.options.getEffectiveRenderDistance(), side = 2 * distance + 1;
+        if (gameChunks == null || gameChunks.isClosed() || gameChunks.getWidth(0) != side) {
+            if (gameChunksView != null) gameChunksView.close();
+            if (gameChunks != null) gameChunks.close();
+            gameChunks = RenderSystem.getDevice().createTexture(() -> "Living Horizon game chunks",
+                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, side, side, 1, 1);
+            gameChunksView = RenderSystem.getDevice().createTextureView(gameChunks);
+            gameChunkBytes = java.nio.ByteBuffer.allocateDirect(side * side * 4);
+        }
+        Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+        int chunkX = Math.floorDiv((int) Math.floor(camera.x), 16) - distance;
+        int chunkZ = Math.floorDiv((int) Math.floor(camera.z), 16) - distance;
+        // The client's level says yes for every chunk: its chunk source knows which it holds.
+        var source = minecraft.level.getChunkSource();
+        java.nio.ByteBuffer bytes = gameChunkBytes;
+        bytes.clear();
+        for (int z = 0; z < side; z++) {
+            for (int x = 0; x < side; x++) {
+                byte held = source.hasChunk(chunkX + x, chunkZ + z) ? (byte) 255 : 0;
+                bytes.put(held).put(held).put(held).put((byte) 255);
+            }
+        }
+        bytes.flip();
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(gameChunks, bytes, 0, 0, 0, 0, side, side);
+        return true;
+    }
+
     /^*
      * Before the world's pass opens, where buffers may still be written: Distant Horizons'
      * depth of this frame - drawn by then - and the terms of both projections, for {@link #merge}.
@@ -200,6 +244,10 @@ public final class FarDepthGpu {
         GpuDepth gpu = FarTerrainMods.gpuReady();
         if (broken || !FarDepth.gpuPath() || gpu == null) return;
         try {
+            if (!uploadChunks()) {
+                preparedReason = "no level";
+                return;
+            }
             DhFrame dh = gpu.read();
             if (dh == null || !(dh.view() instanceof GpuTextureView dhView)) {
                 preparedReason = gpu.why();
@@ -268,6 +316,7 @@ public final class FarDepthGpu {
             }
             pass.setPipeline(pipeline);
             pass.setUniform("DhDepth", preparedDepth, nearest());
+            pass.setUniform("LhChunks", gameChunksView, nearest());
             pass.setUniform("LhFarDepth", preparedUniforms);
             pass.draw(3, 1, 0, 0);
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
@@ -288,7 +337,7 @@ public final class FarDepthGpu {
             if (depth == null || depthView == null) return;
             CompiledRenderPipeline mask = compiled(FADE_MASK, true);
             CompiledRenderPipeline blit = compiled(BLIT, true);
-            if (mask == null || blit == null) return;
+            if (mask == null || blit == null || gameChunksView == null) return;
             GpuTextureView copy = savedView(depth);
 
             if (fadeUniforms == null) {
@@ -315,6 +364,7 @@ public final class FarDepthGpu {
                 pass.setUniform("InSampler", copy, nearest());
                 // Without Distant Horizons' depth this frame, the copy stands in and goes unread.
                 pass.setUniform("DhDepth", preparedDepth != null ? preparedDepth : copy, nearest());
+                pass.setUniform("LhChunks", gameChunksView, nearest());
                 pass.setUniform("LhFadeMask", uniforms);
                 pass.draw(3, 1, 0, 0);
             }

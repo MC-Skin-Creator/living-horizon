@@ -35,6 +35,17 @@ bool lhOverChunks(vec3 at, vec4 chunks) {
     return at.x >= chunks.x && at.x <= chunks.z && at.z >= chunks.y && at.z <= chunks.w;
 }
 
+// Whether a point, relative to the camera, stands over a chunk the game holds, where it draws its
+// own terrain: inside chunks (lhOverChunks), and marked in loaded, a texel per chunk from the
+// lowest x and z of chunks (DepthMath.chunkCell). The chunks it has not loaded yet are Distant
+// Horizons' to draw, as past them.
+bool lhGameChunk(vec3 at, vec4 chunks, sampler2D loaded) {
+    if (!lhOverChunks(at, chunks)) return false;
+    ivec2 size = textureSize(loaded, 0);
+    ivec2 cell = clamp(ivec2(floor((at.xz - chunks.xy) / 16.0)), ivec2(0), size - 1);
+    return texelFetch(loaded, cell, 0).r > 0.5;
+}
+
 // The depth view's colour for a stored depth: near white to black at planes.y, logarithmic so
 // that a block away and the horizon are both readable; the sky in dark blue.
 vec4 lhDepthShade(float d, vec2 terms, vec2 planes, bool reversed, bool zeroToOne) {

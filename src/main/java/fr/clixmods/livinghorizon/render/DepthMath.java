@@ -101,6 +101,17 @@ public final class DepthMath {
                 (float) ((chunkX + renderDistance + 1) * 16 - cameraX), (float) ((chunkZ + renderDistance + 1) * 16 - cameraZ)};
     }
 
+    /**
+     * The cell of a point, relative to the camera, in a grid of {@code side} by {@code side}
+     * chunks from the lowest corner of {@link #chunks}: {@code z * side + x}, held to the grid.
+     * The shaders' {@code lhGameChunk} reads the grid of the chunks the game holds the same way.
+     */
+    public static int chunkCell(float[] chunks, float x, float z, int side) {
+        int cellX = Math.max(0, Math.min(side - 1, (int) Math.floor((x - chunks[0]) / 16f)));
+        int cellZ = Math.max(0, Math.min(side - 1, (int) Math.floor((z - chunks[1]) / 16f)));
+        return cellZ * side + cellX;
+    }
+
     /** Whether a point, relative to the camera, stands over the game's chunks as {@link #chunks} gave them. */
     public static boolean overChunks(float[] chunks, float x, float z) {
         return x >= chunks[0] && x <= chunks[2] && z >= chunks[1] && z <= chunks[3];
