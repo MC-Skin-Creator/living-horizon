@@ -559,9 +559,21 @@ come back, add it here in the same pull request: this file is what the next sess
   as a `SplitPass` (`LevelRendererMixin`, `lambda$addMainPass$0`), closed and opened again round
   the entities: the depth is copied, merged, and given back after them where nothing was drawn
   (`FarDepthGpu.mergeSplit`, `restore`, `far_depth_restore.fsh`), as the OpenGL path does. Never
-  under a shader pack (Iris wraps the world's passes then). The guesses (`lhGameChunk`, Sodium's
-  distances, `DhComposite`) stay only for a pass that could not be split. The `dhwater` and
-  `dhheight` scenarios check it (`LH_GRAPHICS=vulkan`, `--sodium --with distanthorizons`).
+  compare two depths with a fixed tolerance there: the game's reversed depth shrinks with distance,
+  and 0.000001 is 0.04 block at 45 blocks, 2 at 330 and 6 at 550. The mobs' pixels that close to the
+  ground read as the merge's own, were given back, and Distant Horizons painted its terrain over
+  them: mobs sinking into the ground the higher the player climbed, gone at 300 blocks.
+  `lhSameDepth` (`DepthMath.sameDepth`) compares in proportion. Under a shader pack (Iris 1.12 on
+  Vulkan; the depth view all sky, mobs through everything) Iris draws Distant Horizons' terrain
+  itself, into a depth of its own (`DHCompatInternal.getDepthTexture`, read by
+  `IrisLink.dhDepthView`) filled as the main pass opens, and Distant Horizons' own stays empty; its
+  pass ignores a pipeline the pack has no program for, so the merge is drawn in a pass of its own,
+  with no colour, between the two halves; and it closes the main pass before the translucent step,
+  copies the depth, and opens another, split too (`FarDepthGpu.splitTranslucent`), or a slime's
+  outer layer shows through the hills. The guesses (`lhGameChunk`, Sodium's distances,
+  `DhComposite`) stay only for a pass that could not be split. The `dhwater`, `dhheight`, `dhclimb`
+  and `dhhill` scenarios check it (`LH_GRAPHICS=vulkan`, `--sodium --with distanthorizons`, and
+  `dhhill` with `--shaders` too).
 - **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.
