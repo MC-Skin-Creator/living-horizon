@@ -61,5 +61,6 @@ public final class ProfileHook implements Profile.Hook {
     @Override
     public void frame() {
         GpuTimer.collect();
+        DebugHud.frame();
     }
 }

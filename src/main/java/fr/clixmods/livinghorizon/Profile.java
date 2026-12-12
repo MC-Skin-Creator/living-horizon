@@ -2,7 +2,6 @@ package fr.clixmods.livinghorizon;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 
 /**
  * What each part of the mod costs, section by section, for the debug panel and {@code /livinghorizon}:
@@ -36,19 +35,21 @@ public final class Profile {
         BAKE_STORE("bakeStore"),
         SUBMIT_BIRDS("submitBirds"),
         SUBMIT_IMPOSTORS("submitImpostors"),
-        SAVE_MOBS("saveMobs"),
+        DEBUG_PANEL("debugPanel"),
+        SAVE_MOBS("saveMobs", false, false),
         SAVE_MOBS_COPY("saveMobsCopy"),
-        SAVE_RESTING("saveResting"),
-        SAVE_POSITIONS("savePositions"),
-        PUBLISH("publish"),
-        PUBLISH_MOBS("publishMobs"),
-        PUBLISH_FORESEE("publishForesee"),
-        PUBLISH_SEND("publishSend"),
+        SAVE_RESTING("saveResting", false, false),
+        SAVE_POSITIONS("savePositions", false, false),
+        PUBLISH("publish", false, false),
+        PUBLISH_MOBS("publishMobs", false, false),
+        PUBLISH_FORESEE("publishForesee", false, false),
+        PUBLISH_SEND("publishSend", false, false),
         RECEIVE_POSITIONS("receivePositions");
 
         private final String id;
         private final String profilerName;
         private final boolean gpu;
+        private final boolean inFrame;
         private final Stat cpuStat = new Stat();
         private final Stat gpuStat = new Stat();
 
@@ -57,9 +58,14 @@ public final class Profile {
         }
 
         Section(String id, boolean gpu) {
+            this(id, gpu, true);
+        }
+
+        Section(String id, boolean gpu, boolean inFrame) {
             this.id = id;
             this.profilerName = "livinghorizon:" + id;
             this.gpu = gpu;
+            this.inFrame = inFrame;
         }
 
         public String id() {
@@ -69,6 +75,14 @@ public final class Profile {
         /** Whether the GPU's time is measured too, where the game draws with OpenGL. */
         public boolean gpu() {
             return gpu;
+        }
+
+        /**
+         * Whether it runs on the game's own thread, so that it makes a frame longer: the saves run
+         * on a thread of their own and the publication on the server's, and never cause a spike.
+         */
+        public boolean inFrame() {
+            return inFrame;
         }
 
         /** The name that the game's profiler shows (F3 pie chart, spark). */
@@ -155,7 +169,10 @@ public final class Profile {
 
     /** One line of milliseconds with two decimals. */
     public static String millis(double nanos) {
-        return String.format(Locale.ROOT, "%.2f", nanos / 1_000_000.0);
+        // Written by hand: String.format, a hundred times a frame for the debug panel, was most of its cost.
+        long hundredths = Math.round(nanos / 10_000.0);
+        long whole = Math.abs(hundredths) / 100, cents = Math.abs(hundredths) % 100;
+        return (hundredths < 0 ? "-" : "") + whole + (cents < 10 ? ".0" : ".") + cents;
     }
 
     /** The numbers of one section: the last time, the average, the worst of the last five seconds. */
@@ -163,7 +180,7 @@ public final class Profile {
         private static final double SMOOTHING = 0.95;
         private final long[] worst = new long[(int) WINDOW_SECONDS];
         private final long[] worstSecond = new long[(int) WINDOW_SECONDS];
-        private long last, bytes = -1, calls, perFrame, thisFrame, at, windowNanos, windowCalls;
+        private long last, bytes = -1, calls, perFrame, thisFrame, at, windowNanos, windowCalls, frameNanos, thisFrameNanos;
         private double average;
         private boolean seen;
 
@@ -177,6 +194,7 @@ public final class Profile {
             seen = true;
             calls++;
             thisFrame++;
+            thisFrameNanos += nanos;
             at = now;
             long second = Math.floorDiv(now, 1_000_000_000L);
             int slot = (int) Math.floorMod(second, WINDOW_SECONDS);
@@ -190,6 +208,13 @@ public final class Profile {
         synchronized void frame() {
             perFrame = thisFrame;
             thisFrame = 0;
+            frameNanos = thisFrameNanos;
+            thisFrameNanos = 0;
+        }
+
+        /** The time it took in the last whole frame, all its calls added up: what a spike is made of. */
+        public synchronized long frameNanos() {
+            return frameNanos;
         }
 
         /** Whether the section ever ran. */
@@ -248,7 +273,7 @@ public final class Profile {
             java.util.Arrays.fill(worstSecond, 0);
             last = 0;
             bytes = -1;
-            calls = perFrame = thisFrame = at = windowNanos = windowCalls = 0;
+            calls = perFrame = thisFrame = at = windowNanos = windowCalls = frameNanos = thisFrameNanos = 0;
             average = 0;
             seen = false;
         }

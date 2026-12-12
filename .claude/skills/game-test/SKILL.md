@@ -54,6 +54,9 @@ all the same, point Gradle at its Google mirror for the session with an init scr
 26.3 opens its window through EGL: `apt-get install libegl1 libegl-mesa0` when the log
 says "Could not load EGL library".
 
+The virtual display is 1280x720: a window resized larger is cut off by it. `LH_XVFB_SCREEN=2560x1440x24`
+gives it room (the `debugpanel` scenario's 1920x1080 and 2560x1440 windows).
+
 The full log is `build/game-test.log`. Screenshots are in
 `build/run/clientGameTest/screenshots/`, numbered in order and named
 `<scenario>-<name>.png`. That folder is emptied before every run; it is never the `run/`

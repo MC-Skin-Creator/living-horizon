@@ -141,6 +141,12 @@ public final class LivingHorizonCommand {
                                     on ? "livinghorizon.debug.on" : "livinghorizon.debug.off"));
                             return 1;
                         })
+                                .then(LiteralArgumentBuilder.<S>literal("reset").executes(c -> {
+                                    // What the panel, the F3 screen and the command measured so far.
+                                    DebugHud.reset();
+                                    source.apply(c.getSource()).feedback(Component.translatable("livinghorizon.debug.reset"));
+                                    return 1;
+                                }))
                                 .then(offlineTests(source)))
                         .then(LiteralArgumentBuilder.<S>literal("foresee")
                                 .executes(c -> foresee(source.apply(c.getSource()), FarConfig.get().foreseeRadius))

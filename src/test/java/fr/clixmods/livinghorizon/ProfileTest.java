@@ -26,6 +26,36 @@ class ProfileTest {
     }
 
     @Test
+    void addsUpWhatASectionCostInAFrame() {
+        Profile.Stat stat = new Profile.Stat();
+        stat.record(3_000_000L, -1, 10 * SECOND);
+        stat.record(4_000_000L, -1, 10 * SECOND);
+        assertEquals(0L, stat.frameNanos());
+        stat.frame();
+        assertEquals(7_000_000L, stat.frameNanos());
+        // A frame in which it did not run cost nothing.
+        stat.frame();
+        assertEquals(0L, stat.frameNanos());
+    }
+
+    @Test
+    void writesMillisecondsAsStringFormatDoes() {
+        for (long nanos : new long[]{0, 1, 4_999, 5_000, 999_999, 1_234_567, 12_345_678, 100_000_000, 1_561_260_000L,
+                -1_234_567, 7_005_000}) {
+            assertEquals(String.format(java.util.Locale.ROOT, "%.2f", nanos / 1_000_000.0), Profile.millis(nanos), "" + nanos);
+        }
+        assertEquals("0.39", Profile.millis(389_120.5));
+    }
+
+    @Test
+    void theSectionsOffTheGamesThreadNeverMakeAFrameLonger() {
+        assertFalse(Profile.Section.PUBLISH.inFrame());
+        assertFalse(Profile.Section.SAVE_MOBS.inFrame());
+        assertTrue(Profile.Section.EXTRACT.inFrame());
+        assertTrue(Profile.Section.TICK_MOBS_CHOOSE.inFrame());
+    }
+
+    @Test
     void aSecondSlotIsReusedOnlyAfterItsTimeHasPassed() {
         Profile.Stat stat = new Profile.Stat();
         stat.record(9_000_000L, -1, 3 * SECOND);

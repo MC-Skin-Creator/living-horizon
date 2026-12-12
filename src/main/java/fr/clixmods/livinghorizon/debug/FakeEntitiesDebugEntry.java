@@ -15,23 +15,28 @@ import net.minecraft.resources.Identifier;
 //? if >=26.4 {
 /*import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.components.debug.DebugGroup;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 *///?}
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The F3 screen's line for the mod's own entities: how many polygons the distant players
  * and mobs cost, and how many of them are impostors; and how many birds are drawn, as models
- * or as pictures. The game's own entities are not in it.
+ * or as pictures. The game's own entities are not in it. A group under its title: the group's
+ * own from 26.4, a first line before.
  */
 public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
+    private static final String TITLE = "livinghorizon.debug.f3.title.entities";
     //? if >=26.4 {
     /*public static final ResourceKey<DebugScreenEntry> ID = ResourceKey.create(ClientRegistries.DEBUG_SCREEN_ENTRY,
             Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "fake_entities"));
-    // 26.4 has no loose lines: they go into a group without a title.
-    private static final DebugGroup GROUP = DebugGroup.Builder.titleless().build();
+    private static final DebugGroup GROUP = DebugGroup.Builder.titled(Component.translatable(TITLE)).build();
     *///?} else {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "fake_entities");
     //?}
@@ -41,23 +46,22 @@ public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
                         @Nullable LevelChunk serverChunk) {
         FarConfig config = FarConfig.get();
         if (!config.anyDistant() && !config.skyBirds) return;
-        line(displayer, I18n.get("livinghorizon.debug.f3.polygons", PolygonStats.polygons(), PolygonStats.triangles(),
+        List<String> lines = new ArrayList<>();
+        lines.add(I18n.get("livinghorizon.debug.f3.polygons", PolygonStats.polygons(), PolygonStats.triangles(),
                 PolygonStats.models(), PolygonStats.modelPolygons(), PolygonStats.impostors()));
         if (config.skyBirds) {
-            line(displayer, I18n.get("livinghorizon.debug.f3.birds", AmbientRenderer.drawn(), AmbientRenderer.asModels(),
+            lines.add(I18n.get("livinghorizon.debug.f3.birds", AmbientRenderer.drawn(), AmbientRenderer.asModels(),
                     AmbientRenderer.asPictures()));
         }
         if (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) {
-            line(displayer, I18n.get(ImpostorAtlas.failed() ? "livinghorizon.debug.f3.impostorsFailed"
+            lines.add(I18n.get(ImpostorAtlas.failed() ? "livinghorizon.debug.f3.impostorsFailed"
                     : "livinghorizon.debug.f3.impostors", ImpostorAtlas.sheets(), ImpostorAtlas.waiting()));
         }
-    }
-
-    private static void line(DebugScreenDisplayer displayer, String line) {
         //? if >=26.4 {
-        /*displayer.addToGroup(GROUP, line);
+        /*displayer.addToGroup(GROUP, lines);
         *///?} else {
-        displayer.addLine(line);
+        lines.add(0, "§f" + I18n.get(TITLE));
+        displayer.addToGroup(ID, lines);
         //?}
     }
 
