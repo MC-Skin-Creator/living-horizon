@@ -113,7 +113,7 @@ public final class RegressionScenario implements Scenario {
         context.runOnClient(minecraft -> {
             minecraft.options.cloudStatus().set(CloudStatus.OFF);
             minecraft.options.bobView().set(false);
-            hideGui(minecraft, true);
+            Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, config -> {
             config.skyBirds = false;
@@ -125,14 +125,6 @@ public final class RegressionScenario implements Scenario {
             config.debugBoxes = false;
             config.debugDepthView = 0;
         });
-    }
-
-    /** The interface hidden (F1) or shown. From 26.2 the HUD holds it, and only toggles. */
-    private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hide) {
-        //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
-        *///?} else
-        minecraft.options.hideGui = hide;
     }
 
     /** The shots of one view: models, simplified mobs, the debug boxes, the depth view. */
@@ -160,9 +152,9 @@ public final class RegressionScenario implements Scenario {
             config.debugDepthView = 4;
         });
         // The depth view is drawn with the HUD.
-        context.runOnClient(minecraft -> hideGui(minecraft, false));
+        context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         pair(context, view + "-depth", true);
-        context.runOnClient(minecraft -> hideGui(minecraft, true));
+        context.runOnClient(minecraft -> Scene.hideGui(minecraft, true));
         Scene.configure(context, config -> config.debugDepthView = 0);
     }
 

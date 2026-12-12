@@ -14,7 +14,13 @@ uniform int Variant;
 #moj_import <fog.glsl>
 #moj_import <livinghorizon:octahedral_impostor.glsl>
 
-// The page's colours, and its normal map with the depth in blue: the same layout.
+// The page, and beside it what says where each of its trimmed frames went (TrimmedFrames), whatever
+// the variant. Plain, the page holds the colours and Sampler1 is the frames' table, a row per tile row
+// of the page: the palette's 256 colours, empty here, then a texel per frame. With normal maps
+// (Variant 4), Sampler1 is the normal map, laid out as the colours, the depth in blue and the
+// rectangles in the alpha of the sheet's first texels, since no table fits beside it. Packed (Variant
+// 8), the page holds a colour's place, the normal, the alpha and the depth, and Sampler1 is the table,
+// the sheet's palette filled.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 
@@ -43,7 +49,8 @@ out vec4 fragColor;
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
     if (weight <= 0.0) return;
-    bool normals = (Variant & 4) != 0;
+    // Not "packed": a word GLSL keeps for itself, which a strict driver refuses.
+    bool normals = (Variant & 4) != 0, packedSheet = (Variant & 8) != 0;
     mat3 basis = octaFrameBasis(frame, gridTall.x, yaw);
     float size = middleSize.w;
     vec2 uv = octaFrameUv(worldPos, middleSize.xyz, basis, size);
@@ -51,23 +58,42 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
     // jumps at every step of the depth. Worked out before any pixel leaves, while all are here.
     vec2 plane = octaAtlas(frame, uv, sheetV, gridTall.y);
     vec2 dx = dFdx(plane), dy = dFdy(plane);
+    // Trimmed (TrimmedFrames): the frame's rectangle, read texel by texel at the plane's level.
+    ivec2 pageSize = textureSize(Sampler0, 0), at;
+    float lod = octaLod(dx, dy, pageSize);
+    int row = octaTableRow(sheetV, gridTall.y), level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
+    int top = int(sheetV.x * float(pageSize.y) + 0.5);
+    ivec4 rect;
+    if (normals && !packedSheet) rect = octaNormalMapRect(Sampler1, frame, top, at);
+    else rect = octaTableRect(Sampler1, frame, row, at);
+    if (rect.z == 0) return;
     if (normals && (Variant & 2) != 0) {
-        // Read where the surface is, not where the frame's plane is: one step, from the depth there.
-        float depth = texture(Sampler1, octaAtlas(frame, uv, sheetV, gridTall.y)).b;
+        // Read where the surface is, not where the frame's plane is: one step, from the depth there,
+        // filtered as the page's sampler filtered it before the frames were trimmed.
+        float depth = packedSheet ? octaTrimmedDepth(Sampler0, OCTA_PACKED_DEPTH, octaFramePoint(uv), lod, rect, at, top)
+                : octaTrimmedDepth(Sampler1, OCTA_NORMAL_MAP_DEPTH, octaFramePoint(uv), lod, rect, at, top);
         float out_ = (1.0 - 2.0 * depth) * size * 0.5;
         vec3 v = normalize(worldPos);
         float along = dot(v, basis[2]);
         if (abs(along) > 1e-3) uv += out_ / along * vec2(dot(v, basis[0]), -dot(v, basis[1])) / size;
     }
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return;
-    ivec3 texel = octaTexel(octaAtlas(frame, uv, sheetV, gridTall.y), textureSize(Sampler0, 0), dx, dy);
-    vec4 c = texelFetch(Sampler0, texel.xy, texel.z);
+    ivec2 texel;
+    if (!octaTrimmedTexel(octaFramePoint(uv), level, rect, at, top, texel)) return;
+    vec4 c = texelFetch(Sampler0, texel, level);
+    ivec4 bytes = octaBytes(c);
+    if (packedSheet) c = vec4(texelFetch(Sampler1, ivec2(bytes.r, row), 0).rgb, octaPackedAlpha(bytes));
     float share = weight * c.a;
     covered += weight * octaCoverage(c.a);
     colour += vec4(c.rgb * share, share);
     if (normals) {
-        vec2 xy = texelFetch(Sampler1, texel.xy, texel.z).rg * 2.0 - 1.0;
-        vec3 n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        vec3 n;
+        if (packedSheet) {
+            n = octaPackedNormal(bytes);
+        } else {
+            vec2 xy = texelFetch(Sampler1, texel, level).rg * 2.0 - 1.0;
+            n = vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
+        }
         normal += vec4(basis * n * share, share);
     }
 }

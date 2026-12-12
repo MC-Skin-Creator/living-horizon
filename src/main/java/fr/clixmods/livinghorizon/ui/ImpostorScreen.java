@@ -248,14 +248,21 @@ public final class ImpostorScreen extends Screen {
         walks(rows);
         rows.removeIf(row -> tabOf(row.key()) != tab || ImpostorKey.walk(ImpostorKey.classic(row.key())) != null);
         boolean players = tab == Tab.PLAYERS;
-        boolean over = ImpostorAtlas.memory(players) > ImpostorAtlas.memoryLimit(players);
+        boolean over = ImpostorAtlas.loaded(players) > ImpostorAtlas.memoryLimit(players);
         graphics.drawCenteredString(font, status(rows.size()), width / 2, 44, over ? OVER : DIM);
         if (!rows.isEmpty()) {
             Component line = origins(rows);
             long animated = rows.stream().filter(row -> walks.containsKey(row.key())).count();
             if (animated > 0) {
                 // How many walk, and what their walks take: Animated Pictures costs video memory.
-                long bytes = animated * ImpostorWalk.FRAMES * ImpostorAtlas.sheetBytes();
+                // Each step's rows once: two looks may share a step's pixels.
+                long bytes = 0;
+                java.util.Set<Integer> counted = new java.util.HashSet<>();
+                for (ImpostorAtlas.Baked row : rows) {
+                    ImpostorAtlas.Sheet[] steps = walks.get(row.key());
+                    if (steps == null) continue;
+                    for (ImpostorAtlas.Sheet step : steps) if (counted.add(step.index())) bytes += ImpostorAtlas.bytes(step);
+                }
                 line = line.copy().append("  ·  ").append(Component.translatable(KEY + "animatedCount", animated,
                         megabytes(bytes)).withStyle(style -> style.withColor(ANIMATED_COLOR & 0xFFFFFF)));
             }
@@ -410,7 +417,7 @@ public final class ImpostorScreen extends Screen {
             boolean whole = true;
             for (int frame = 1; frame <= ImpostorWalk.FRAMES && whole; frame++) {
                 ImpostorKey key = ImpostorKey.frameKey(classic, frame);
-                if (octa != null) key = ImpostorKey.octahedral(key, octa.grid(), octa.shader(), octa.normals());
+                if (octa != null) key = ImpostorKey.octahedral(key, ImpostorAtlas.walkGrid(octa.grid()), octa.shader(), octa.normals());
                 ImpostorKey shared = ImpostorAtlas.aliasOf(key);
                 steps[frame - 1] = sheets.get(shared != null ? shared : key);
                 whole = steps[frame - 1] != null;
@@ -495,12 +502,14 @@ public final class ImpostorScreen extends Screen {
     }
 
     /**
-     * The whole sheet baked for a figure, as the atlas holds it: the eight views of a classic one
-     * side by side, the frames of an octahedral one four to a tile, the tiles eight a row.
+     * The whole sheet baked for a figure: the eight views of a classic one side by side, the frames
+     * of an octahedral one a tile each, eight a row (a packed one's laid out again, untrimmed).
      */
     private void drawSheet(GuiGraphics graphics, ImpostorAtlas.Baked row) {
         ImpostorAtlas.Sheet sheet = shown(row);
-        int wide = ImpostorViews.TILE * ImpostorViews.VIEWS, tall = ImpostorViews.TILE * sheet.tall();
+        // Its frames a tile each, a packed sheet's trimmed ones laid out again as baked.
+        int rows = sheet.octahedral() ? ImpostorViews.tall(sheet.grid()) : sheet.tall();
+        int wide = ImpostorViews.TILE * ImpostorViews.VIEWS, tall = ImpostorViews.TILE * rows;
         int room = width - 20, roomTall = height - 32 - TOP - 3 * LINE;
         float scale = Math.min(1f, Math.min(room / (float) wide, roomTall / (float) tall));
         int w = Math.round(wide * scale), h = Math.round(tall * scale);
@@ -511,7 +520,8 @@ public final class ImpostorScreen extends Screen {
                 "livinghorizon.options.impostorOctaGrid.value", sheet.grid()));
         graphics.drawCenteredString(font, caption, width / 2, TOP, NAME_COLOR);
         graphics.fill(x, y, x + w, y + h, SKY);
-        blitRegion(graphics, sheet, 0f, sheet.v(), 1f, sheet.vSpan(), x, y, w, h);
+        // Every tile row it takes: an octahedral sheet's eight.
+        blitRegion(graphics, sheet, 0, 0, wide, tall, x, y, w, h);
         graphics.drawCenteredString(font, Component.translatable(KEY + "back"), width / 2, y + h + 6, DIM);
     }
 
@@ -537,23 +547,30 @@ public final class ImpostorScreen extends Screen {
     /** One view of a classic sheet, or one frame of an octahedral one, {@code size} pixels square. */
     private static void blitPicture(GuiGraphics graphics, ImpostorAtlas.Sheet sheet, int view, int x, int y, int size) {
         if (sheet.octahedral()) {
-            blitRegion(graphics, sheet, sheet.frameU(view), sheet.frameV(view), sheet.frameUSpan(), sheet.frameVSpan(),
-                    x, y, size, size);
+            blitRegion(graphics, sheet, ImpostorViews.frameX(view), ImpostorViews.frameY(view), ImpostorViews.FRAME,
+                    ImpostorViews.FRAME, x, y, size, size);
         } else {
-            blitRegion(graphics, sheet, sheet.u(view), sheet.v(), sheet.uSpan(), sheet.vSpan(), x, y, size, size);
+            blitRegion(graphics, sheet, view * ImpostorViews.TILE, 0, ImpostorViews.TILE, ImpostorViews.TILE, x, y, size, size);
         }
     }
 
-    /** Part of a sheet's page, from ({@code u}, {@code v}) as fractions of the page, drawn {@code w} by {@code h}. */
-    private static void blitRegion(GuiGraphics graphics, ImpostorAtlas.Sheet sheet, float u, float v, float uSpan, float vSpan,
+    /**
+     * Part of a sheet, from ({@code px}, {@code py}) in its own pixels, its frames a tile each,
+     * {@code pw} by {@code ph} of them, drawn {@code w} by {@code h}.
+     */
+    private static void blitRegion(GuiGraphics graphics, ImpostorAtlas.Sheet sheet, int px, int py, int pw, int ph,
                                    int x, int y, int w, int h) {
-        Identifier page = ImpostorAtlas.id(sheet.page());
+        // A packed sheet is shown as its colours, once read back: nothing for the first frames.
+        ImpostorAtlas.Shown shown = ImpostorAtlas.shown(sheet);
+        if (shown == null) return;
+        Identifier page = shown.id();
         //? if >=1.21.6 {
+        float u = px / (float) shown.width(), v = (shown.top() + py) / (float) shown.height();
+        float uSpan = pw / (float) shown.width(), vSpan = ph / (float) shown.height();
         graphics.blit(page, x, y, x + w, y + h, u, u + uSpan, v, v + vSpan);
         //?} else {
-        /*// In pixels of the page before 1.21.6.
-        int wide = sheet.pageWidth(), tall = sheet.pageHeight();
-        int pu = Math.round(u * wide), pv = Math.round(v * tall), pw = Math.round(uSpan * wide), ph = Math.round(vSpan * tall);
+        /*// In pixels of the texture before 1.21.6.
+        int wide = shown.width(), tall = shown.height(), pu = px, pv = shown.top() + py;
         //? if >=1.21.2 {
         graphics.blit(RenderTypes::guiTextured, page, x, y, pu, pv, w, h, pw, ph, wide, tall);
         //?} else {
@@ -586,7 +603,7 @@ public final class ImpostorScreen extends Screen {
         if (!config.anyImpostors()) return Component.translatable(KEY + "off");
         if (ImpostorAtlas.failed()) return Component.translatable("livinghorizon.debug.f3.impostorsFailed");
         boolean players = tab == Tab.PLAYERS;
-        return Component.translatable(KEY + "memory", megabytes(ImpostorAtlas.memory(players)),
+        return Component.translatable(KEY + "memory", megabytes(ImpostorAtlas.loaded(players)),
                 megabytes(ImpostorAtlas.memoryLimit(players)), pictures, ImpostorAtlas.waiting());
     }
 

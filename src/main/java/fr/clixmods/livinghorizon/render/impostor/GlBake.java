@@ -38,9 +38,10 @@ import net.minecraft.client.renderer.FogRenderer;
 final class GlBake implements BakeBackend {
     /^* A page as a plain OpenGL texture, its mip levels allocated and cleared up front. ^/
     private static final class PageTexture extends AbstractTexture {
-        PageTexture(String label, int width, int height) {
+        PageTexture(String label, int width, int height, int mips) {
             bind();
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, ImpostorAtlas.MIPS - 1);
+            // No level past the last: a render type asking for mipmaps would leave the texture incomplete.
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, mips - 1);
             // Smooth from far, but the pixels of the model when a figure is larger than its tile.
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
@@ -48,7 +49,7 @@ final class GlBake implements BakeBackend {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
             unpack();
             // Nothing in it yet, at every level: the filter reads a little past each tile.
-            for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
+            for (int level = 0; level < mips; level++) {
                 int wide = width >> level, tall = height >> level;
                 ByteBuffer empty = MemoryUtil.memCalloc(wide * tall * ImpostorAtlas.PIXEL_BYTES);
                 try {
@@ -74,8 +75,35 @@ final class GlBake implements BakeBackend {
     private final java.util.Map<Integer, RenderTarget> targets = new java.util.HashMap<>();
 
     @Override
-    public AbstractTexture create(String label, int width, int height) {
-        return new PageTexture(label, width, height);
+    public long memory() {
+        // A colour and a depth texture of one level each, 4 bytes a pixel; the views are read back
+        // into the CPU's memory, with no buffer of the GPU's.
+        long bytes = 0;
+        for (int side : targets.keySet()) bytes += (long) side * side * 2 * ImpostorAtlas.PIXEL_BYTES;
+        return bytes;
+    }
+
+    @Override
+    public AbstractTexture create(String label, int width, int height, int mips) {
+        return new PageTexture(label, width, height, mips);
+    }
+
+    @Override
+    public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
+        int[] pixels = new int[width * height];
+        IntBuffer all = MemoryUtil.memAllocInt(width * height);
+        try {
+            texture.bind();
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+            GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, all);
+            all.get(pixels);
+        } finally {
+            MemoryUtil.memFree(all);
+        }
+        done.accept(pixels);
     }
 
     /^* The depth of each view is read back with it, for the octahedral sheets' normal maps. ^/

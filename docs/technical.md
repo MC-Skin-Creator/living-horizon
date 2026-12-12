@@ -1040,9 +1040,8 @@ figure's middle. A frame is a whole 64-pixel tile, baked at the size a classic v
 tiles a row, the rows stacked (`ImpostorPixels.octahedral`, `stack`; `ImpostorViews.frameX`,
 `frameY`): a sheet of grid 8 is eight rows of tiles tall, of grid 16 thirty-two. At 32 pixels, four
 frames to a tile, a face (a villager's eyes and nose, a pig's snout) was lost in a blur.
-`SheetAllocator` gives such a kind pages whose rows are that tall (`tall`), counted as many rows
-against the budget, never more than 256 tiles down a page (`MOST_TILES`, 16384 pixels: grid 16 gets
-pages of 8 rows), and the files on disk hold them as they are. The disk's fingerprint says how they
+Such a sheet takes a run of tile rows that tall (`tall`) on the pages every kind shares, counted
+as many rows against the budget, and the files on disk hold them as they are. The disk's fingerprint says how they
 were baked (the `octahedral` line, with the frame's side: sheets of an older layout are baked again).
 An octahedral sheet has a key of its own (`ImpostorKey.octahedral`: the classic key, the grid,
 for the shader or a pack, with normal maps or not), so classic and octahedral sheets live side by
@@ -1061,8 +1060,9 @@ camera, folds the way to the camera onto the grid and picks the frames:
   their weights; off, the nearest of the cell's four corners by angle.
 - The fragment shader reads each frame where the line of sight meets its plane. *Parallax*
   (`impostorOctaParallax`, `PARALLAX`) moves that point, in one step, to where the frame's depth
-  puts the surface. The depth is the blue of the normal map: 0 at the front of the frame's sphere,
-  1 at its back. The normal's part towards the camera is worked out from red and green.
+  puts the surface. The depth is the blue of the normal map, or the alpha of a packed page (below):
+  0 at the front of the frame's sphere, 1 at its back, read filtered as the page's sampler filters it.
+  The normal's part towards the camera is worked out from red and green.
 - The frames' coverages are blended, each read back from the alpha the page stores (a steep ramp
   through `ImpostorPixels.CUT`, 0.1, at half coverage: none at 0, all at 1), and the figure is kept
   where they cover half: one frame alone is cut where the game cuts a classic picture, and a frame
@@ -1075,7 +1075,53 @@ camera, folds the way to the camera onto the grid and picks the frames:
   as sharp as its model far away, a villager's eyes and a pig's snout a blur.
 - *Normal Map* (`impostorOctaNormals`, `NORMALS`): frames baked lit evenly, their normals turned
   into the world's and lit with the game's two lights; off, baked with the game's shading and no
-  normal map (half the memory, and no parallax, whose depth it holds).
+  normal map (no parallax, whose depth it holds).
+- **Packed** (`ImpostorAtlas.PACKED`, `PACKED`): with normal maps, a sheet's colours, normals, alpha
+  and depth share one texel (`PackedTexels`): red the colour's place in the sheet's palette, green
+  and blue the normal's five bits across and down (hemi-octahedral, 31 steps, a face seen straight
+  on exact) with three of the alpha's six bits over each (the values the ramp stores, the cut
+  exact), alpha the depth. The palette, 256 colours, then the frames' rectangles (`TrimmedFrames`),
+  is a row beside each of the sheet's tile rows in a texture of the page's own (`TABLES`), which
+  the shader reads by the normal map's name. Half the memory of the colours and a normal map. A
+  frame's colours are those of the figure's textures (crisp levels), 3 to 116 for most of the game's
+  mobs; a look of more (see-through layers blended over others, a skin of many shades: the creeper's
+  576; most mobs of a painted resource pack, Default HD 128x's pig 5 885) is not packed
+  (`MANY_COLOURS`): its row is given back once its pixels are worked out and it is placed on a page
+  with normal maps, trimmed all the same. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages
+  of its own, and the variant of the shader follows the page, never the options alone. Sheets saved
+  before are trimmed, and packed where they may be, as they are read (`ImpostorDisk.trimmed`). The
+  screens cannot show a packed page as it is, nor any trimmed sheet: `ImpostorPreview` reads the page
+  back when one asks, a packed one with its tables, and shows its colours, each sheet laid out again
+  untrimmed for the impostor screen from the rectangles its `Sheet` keeps.
+  Measured with the `octafront` and `octahard` scenarios: the pictures change by less than a level
+  on average. A byte of normal (15 steps) changed them as little; four bits of alpha moved the
+  outlines by a pixel here and there, so the alpha keeps the ramp's own values (6 bits).
+- **Trimmed** (`TrimmedFrames`): every octahedral sheet's frames, whatever its layout, keep only the
+  rectangle of their tile where some alpha shows at any level, its edges on multiples of 8 pixels (a
+  texel of every level), packed in shelves, the tallest first, across the sheet's 512 pixels: a grid
+  of 8 takes 3 to 6 tile rows instead of 8. A sheet's colours and its normal map are cut by the same
+  rectangles. Each frame's rectangle is one value (where it starts in its tile, its size, where it
+  went): a texel of the sheet's table after the palette's 256 colours, empty without a palette, on a
+  plain or packed page (`TABLES`, the shader's `Sampler1`); beside a normal map, which leaves no room
+  for a table and is `Sampler1` itself, its four bytes in the alpha of the normal map's first texels
+  (`TrimmedFrames.inAlpha`, `octaNormalMapRect`; the shader reads no other alpha there). The shader
+  reads its rectangle (`octaRect`), a texel only inside it (`octaTrimmedTexel`), and blends the
+  parallax's depth by hand between the four texels round the point (`octaTrimmedDepth`, from the
+  packed page's alpha or the normal map's blue), as the page's sampler read it before: the nearest
+  texel magnified, two levels blended farther (read at one level only, a texel here and there moved
+  across the figure); kept in the rectangle within 3 texels, the depth the tile's bled border held,
+  and the frame's plane farther. Under a shader pack, which draws the nearest frame through the
+  game's sampler (`ImpostorRenderer.quad`), the quad covers the frame's rectangle, `INSET` in, from
+  the rectangles kept on the CPU (`Sheet.rects`); those sheets keep `TrimmedFrames.MARGIN` round the
+  figure, so that the sampler never reaches the next rectangle, and a sheet baked for the other path
+  is left out the frame a pack comes on or goes (`Sheet.forShader`). A palette was the only thing
+  that trimmed a sheet before: a resource pack of many shades, *Normal Map* off or a shader pack lost
+  the trimming, and with frames a whole tile each a sheet took four times v0.20.0's. An octahedral
+  sheet's bake sets aside half its frames' rows (`room`), and once
+  trimmed the sheet takes the first run it fits, often a gap another left: set aside whole and kept
+  there, the gaps were too short for the next bake and pages were opened as large as before (seven
+  mobs took 13 MB instead of 8). A sheet read back from disk takes the rows it was saved with. The bands are read in the rectangles
+  (`TrimmedFrames.bands`).
 - *Outline Strips* (`impostorOctaBands`, off by default): at the bake, each frame's outline is
   kept as eight strips of sixteen columns (`ImpostorPixels.bands`, a byte a strip: its left and right column, four bits each). The
   CPU picks the frames the shader will pick (`ImpostorViews.pick`), unites their strips, and writes
@@ -1410,9 +1456,14 @@ video memory the walks take as well as which mobs walk.
 
 ### Video memory
 
-- **Layout.** Each kind of figure has pages of its own, one sheet per row (512 pixels wide):
-  4 rows, then 8, 16, then 32, every tile 64 pixels. A sheet takes 170 KB of video memory
-  (512 by 64 pixels and three smaller levels).
+- **Layout.** Every kind of figure shares the pages of its budget and of its layout (how its
+  texels are stored), a classic sheet one row of 8 tiles (512 pixels wide), an octahedral one a run
+  of rows (`tall`), every tile 64 pixels. A new sheet takes the first run free that is tall enough;
+  the pages grow two by two, 16 rows, 16, 32, 32, then 64 each, so that the last one opened is never
+  far from full. A row takes 170 KB of video memory (512 by 64 pixels and three smaller levels),
+  twice that with a normal map beside it, and 172 KB plain or packed, the table of the palette and
+  the frames' rectangles included. A page per kind, opened whole for several sheets, left three quarters of the memory
+  unused.
 - **Large figures.** A figure larger than its box (a horse's muzzle) is drawn smaller in its
   tile rather than cut off: at a hundred blocks a figure is a dozen pixels tall. Its picture
   covers up to five times its box (an Ice and Fire dragon's tail needs nearly four); one still
@@ -1421,9 +1472,10 @@ video memory the walks take as well as which mobs walk.
   (`EntityNbt.load`): mods that size their mobs in the tick (Ice and Fire's dragons, by age)
   left a copy, which never ticks, with a newborn's box.
 - **Mobs** keep their sheets, up to `impostorMobMemory` (1 GB) in all, taken only as looks are
-  met (pages are taken 4 rows at a time and more: 50 looks of one kind take about 10 MB, 50
-  kinds of one look each about 35 MB). Past that, an unused sheet of the same kind gives
-  way, or the figure stays a model for 30 seconds.
+  met (50 sheets take about 11 MB, of one kind or of fifty). Past that, the sheets unused for longest
+  give way, whatever their kind, or the figure stays a model for 30 seconds. Any kind, since the
+  kinds share the pages: after Normal Map or a shader pack was switched, or the grid made larger,
+  no kind alone could empty a page of the old layout or free a taller run.
 - **Players** (riders with what they ride included) have `impostorPlayerMemory` (512 MB) of
   their own, some three thousand sheets, thrown away after a minute unused. They never take
   the mobs' room, nor the mobs theirs.
@@ -1445,8 +1497,10 @@ that a mob met in an earlier game is read back rather than baked.
   which lines changed when an older folder is thrown away ("the saved mob pictures of ... are
   thrown away").
 - Each file holds when and in which world or server its sheet was baked, and how far down its
-  tiles the figure's origin stands (file `FORMAT` 4; a file of 3 still reads, its origin where
-  its kind puts it, and one of 2, its date unknown). The impostor screen shows it under each name, with
+  tiles the figure's origin stands (file `FORMAT` 6, which may hold any octahedral sheet trimmed,
+  its table a level of its own after its colours and normal map, read by no older game; a file of 5
+  still reads, its packed sheets as they are and its others trimmed as they are read, one of 4 too,
+  one of 3, its origin where its kind puts it, and one of 2, its date unknown). The impostor screen shows it under each name, with
   where the pictures come from (`ImpostorAtlas.Origin`): *Shared*, read back from disk; *New*,
   baked in this game and saved; *Not saved* (players, riders).
 - A sheet read back is checked against the size of a sheet (`ImpostorDisk.decode`) before
@@ -1970,10 +2024,10 @@ debug options. `/livinghorizon debug` turns the panel and the boxes on or off to
 
 | Tool | Switch | What it shows |
 |---|---|---|
-| Panel | `debugHud` | Top left: cost per tick and frame, what became of every distant mob in the last frame, far terrain reads and depth, how far this server sends mobs, which optimisations are on |
+| Panel | `debugHud` | Top left: cost per tick and frame, what became of every distant mob in the last frame, the impostors' video memory (as in F3), far terrain reads and depth, how far this server sends mobs, which optimisations are on |
 | Cost per section | `debugHud` | A second column of the panel, and `/livinghorizon`: for each part of the mod the last time, a smoothed average and the worst of the last 5 seconds, which an average alone hides (a save of 100 ms once a minute). A time is that of one call: choosing runs once a second (guessed mobs included, nested in it), so its time is spread over twenty ticks, while the other parts of the tick run every tick and those of the frame every frame. Sections: the client tick (following the server's mobs, choosing, building copies, reading the ground, motion, the copies resting between two looks included, resting players, birds, hidden mobs), the frame (extraction, each step of the far terrain's depth, the occlusion queries, baking and storing the flat pictures, submitting birds and flat pictures), the saves with their size in bytes, and the server's publication. Over 2 ms shows yellow, over 8 ms red. With OpenGL the GPU's time is shown too for the depth steps, the occlusion boxes and the baking (`GL_TIME_ELAPSED` queries read a few frames later, never waited for), and so is what the game's thread allocates per tick; both are measured only while the panel or the command was asked for in the last 10 seconds. Each section is named `livinghorizon:<section>` in the game's profiler (F3 pie chart, spark). Code: `Profile`, `debug/ProfileHook`, `debug/GpuTimer` |
 | Panel in F3 | `living_horizon` in the game's debug options (F3 + F6, from 1.21.9) | The panel's lines in the F3 screen. `/livinghorizon debug` turns it on too |
-| Polygons in F3 | `fake_entities` in the game's debug options (F3 + F6, from 1.21.9) | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; and a line of impostor sheets baked and waiting |
+| Polygons in F3 | `fake_entities` in the game's debug options (F3 + F6, from 1.21.9) | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; a line of impostor sheets baked and waiting; and the video memory the impostors take now, from the textures and buffers that exist (`ImpostorAtlas.videoMemory`): the mobs' pages (normal maps and tables included) out of *Mob Picture Memory*, the players' out of *Player Picture Memory*, the impostor screen's previews, and what drawing views keeps (targets, read-back buffers, the picture thread's). The `videomemory` scenario checks it against OpenGL's own sizes |
 | Boxes (from 1.21.11) | `debugBoxes` | A box around every distant mob and player, seen through terrain, coloured by what became of it (below). A dot in the middle keeps it visible when the box is smaller than its lines |
 | Game's mobs | `debugGameMobs` | Boxes around the mobs the game draws itself too |
 | Boxes per kind | `box*`, in *Boxes...* | The boxes and labels of one kind on their own switch: real ones drawn by the mod, copies, foreseen animals, players, those not drawn (the game's are `debugGameMobs`) |

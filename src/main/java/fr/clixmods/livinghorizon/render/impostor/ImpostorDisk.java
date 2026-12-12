@@ -60,9 +60,12 @@ public final class ImpostorDisk {
      * Bumped whenever the file holds something else. 3 added when and where a sheet was baked;
      * a file of 2 is still read, its date unknown. 4 added how far down its tiles the figure's
      * origin is, which a figure pictured round its middle may have moved; one of 3 has it where
-     * the kind of figure puts it.
+     * the kind of figure puts it. 5 may hold a packed sheet, its palette a level of its own
+     * ({@link PackedTexels}); an older game reads none of 5. 6 may hold any octahedral sheet trimmed
+     * ({@link TrimmedFrames}), its table a level of its own after its colours and normal map: a sheet
+     * of 5 or older is trimmed as it is read.
      */
-    private static final int FORMAT = 4;
+    private static final int FORMAT = 6;
     private static final int MAGIC = 0x4C484953;
     /** Sheet files kept per fingerprint: the ones read or written longest ago go first. */
     private static final int KEEP = 4096;
@@ -167,12 +170,26 @@ public final class ImpostorDisk {
                 Stored stored = decode(in);
                 // Read again: kept over the ones not met for longer.
                 if (stored != null) file.toFile().setLastModified(System.currentTimeMillis());
-                return stored;
+                return stored == null ? null : trimmed(key, stored);
             } catch (IOException | RuntimeException e) {
                 LivingHorizonClient.LOGGER.warn("Could not read the impostor {}, baking it again", file, e);
                 return null;
             }
         }, IO);
+    }
+
+    /**
+     * An octahedral sheet saved before its frames were trimmed ({@link TrimmedFrames}): trimmed now,
+     * as baked today, and packed for the mod's shader with normal maps when its colours fit a palette.
+     */
+    private static Stored trimmed(ImpostorKey key, Stored stored) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        int count = stored.levels().length;
+        if (octa == null || TrimmedFrames.trimmed(stored.levels()) || count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
+            return stored;
+        }
+        return new Stored(stored.worldSize(), TrimmedFrames.sheet(octa, stored.levels(), octa.normals()), stored.bakedAt(),
+                stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -249,16 +266,25 @@ public final class ImpostorDisk {
         int scale = in.readInt();
         if (scale != SCALE) throw new IOException("tiles " + scale + " times larger");
         int count = in.readInt();
-        // With their normal maps, twice as many (ImpostorAtlas.relief).
-        if (count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
+        // With their normal maps, twice as many (ImpostorAtlas.relief); trimmed, one more: the table.
+        int mips = ImpostorAtlas.MIPS;
+        if (count != mips && count != mips + 1 && count != 2 * mips && count != 2 * mips + 1) {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
+        boolean table = count == mips + 1 || count == 2 * mips + 1;
         int[][] levels = new int[count][];
         // Tiles down the sheet: one, or several for an octahedral one, as its first level says.
         int tall = 1;
         for (int level = 0; level < count; level++) {
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
             int length = in.readInt();
+            if (table && level == count - 1) {
+                // A trimmed sheet's table: its palette's colours, then its frames' rectangles.
+                if (length != TrimmedFrames.ROW) throw new IOException("a table of " + length + " texels");
+                levels[level] = new int[length];
+                for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
+                continue;
+            }
             int base = tile * ImpostorViews.VIEWS * tile;
             if (level == 0 && length > base && length % base == 0 && length / base <= ImpostorViews.tall(FarConfig.MAX_OCTA_GRID)) {
                 tall = length / base;

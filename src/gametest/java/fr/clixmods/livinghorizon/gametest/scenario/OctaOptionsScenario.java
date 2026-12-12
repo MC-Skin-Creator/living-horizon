@@ -69,7 +69,7 @@ public final class OctaOptionsScenario implements Scenario {
             minecraft.options.entityDistanceScaling().set(0.5);
             minecraft.options.fov().set(70);
             // No crosshair or hand over the figures.
-            hideGui(minecraft, true);
+            Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, OctaOptionsScenario::defaults);
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
@@ -104,15 +104,8 @@ public final class OctaOptionsScenario implements Scenario {
                     Scene.screenshot(context, this, pixels + "-" + shot.name);
                 }
             }
-            context.runOnClient(minecraft -> hideGui(minecraft, false));
+            context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         }
-    }
-
-    private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hide) {
-        //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
-        *///?} else
-        minecraft.options.hideGui = hide;
     }
 
     private static void defaults(FarConfig config) {

@@ -8,6 +8,7 @@ import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.compat.LodWorld;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.Occlusion;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import net.minecraft.client.Minecraft;
@@ -20,6 +21,7 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -147,6 +149,7 @@ public final class DebugHud {
         }
         lines.add(new Line(I18n.get("livinghorizon.debug.hud.mobs", mobs.size(), mobs.shown().size(), built, waiting,
                 mobs.live().size()), GREY));
+        if (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) lines.add(new Line(memoryLine(), GREY));
         for (Mark mark : Mark.values()) {
             lines.add(new Line("■ " + mark.label() + " : " + DebugMarks.count(mark), mark.color));
         }
@@ -180,6 +183,25 @@ public final class DebugHud {
         }
 
         return lines;
+    }
+
+    /**
+     * The video memory the simplified images take now, as the textures and buffers that exist say
+     * ({@link ImpostorAtlas#videoMemory}), in megabytes, beside what the settings allow the mobs and
+     * the players: for F3 and this panel. On the render thread.
+     */
+    static String memoryLine() {
+        ImpostorAtlas.VideoMemory memory = ImpostorAtlas.videoMemory();
+        return I18n.get("livinghorizon.debug.f3.impostorMemory", megabytes(memory.total()), megabytes(memory.mobs()),
+                megabytes(ImpostorAtlas.memoryLimit(false)), megabytes(memory.players()),
+                megabytes(ImpostorAtlas.memoryLimit(true)), megabytes(memory.previews()), megabytes(memory.baking()));
+    }
+
+    /** Bytes as megabytes, a decimal below ten and none for nothing: "0", "4.7", "512". */
+    private static String megabytes(long bytes) {
+        if (bytes == 0) return "0";
+        double value = bytes / (1024.0 * 1024.0);
+        return value < 10 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf(Math.round(value));
     }
 
     private record Line(String text, int color) {

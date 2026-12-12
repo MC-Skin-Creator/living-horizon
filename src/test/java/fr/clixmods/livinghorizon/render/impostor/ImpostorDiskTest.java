@@ -110,6 +110,56 @@ class ImpostorDiskTest {
     }
 
     @Test
+    void aPackedSheetRoundTripsWithItsPalette() throws IOException {
+        int[][] levels = Arrays.copyOf(sheet(), ImpostorAtlas.MIPS + 1);
+        levels[ImpostorAtlas.MIPS] = new int[TrimmedFrames.ROW];
+        Arrays.setAll(levels[ImpostorAtlas.MIPS], i -> 0xFF000000 | i * 0x10203);
+        ImpostorDisk.Stored stored = decoded(encoded(2.5, ImpostorDisk.SCALE, levels));
+        assertNotNull(stored);
+        assertEquals(levels.length, stored.levels().length);
+        for (int level = 0; level < levels.length; level++) assertArrayEquals(levels[level], stored.levels()[level]);
+    }
+
+    @Test
+    void aTrimmedSheetWithItsNormalMapRoundTripsWithItsTable() throws IOException {
+        int mips = ImpostorAtlas.MIPS;
+        int[][] colours = sheet(), levels = new int[2 * mips + 1][];
+        for (int level = 0; level < mips; level++) {
+            levels[level] = colours[level];
+            levels[mips + level] = Arrays.stream(colours[level]).map(pixel -> ~pixel).toArray();
+        }
+        // A look of many colours: no palette in its table, only where its frames went.
+        levels[2 * mips] = new int[TrimmedFrames.ROW];
+        Arrays.setAll(levels[2 * mips], i -> i < PackedTexels.COLOURS ? 0 : i * 0x1003);
+        ImpostorDisk.Stored stored = decoded(encoded(2.5, ImpostorDisk.SCALE, levels));
+        assertNotNull(stored);
+        assertEquals(levels.length, stored.levels().length);
+        for (int level = 0; level < levels.length; level++) assertArrayEquals(levels[level], stored.levels()[level]);
+        assertEquals(ImpostorAtlas.NORMAL_MAPPED, TrimmedFrames.layout(stored.levels()));
+    }
+
+    @Test
+    void aTrimmedSheetOfPlainColoursIsToldFromAPackedOne() throws IOException {
+        int mips = ImpostorAtlas.MIPS;
+        int[][] levels = Arrays.copyOf(sheet(), mips + 1);
+        levels[mips] = new int[TrimmedFrames.ROW];
+        Arrays.setAll(levels[mips], i -> i < PackedTexels.COLOURS ? 0 : i);
+        ImpostorDisk.Stored stored = decoded(encoded(2.5, ImpostorDisk.SCALE, levels));
+        assertNotNull(stored);
+        assertEquals(ImpostorAtlas.PLAIN, TrimmedFrames.layout(stored.levels()));
+        // A palette's colours are opaque: the same count of levels with one is packed.
+        Arrays.setAll(levels[mips], i -> 0xFF000000 | i);
+        assertEquals(ImpostorAtlas.PACKED, TrimmedFrames.layout(decoded(encoded(2.5, ImpostorDisk.SCALE, levels)).levels()));
+    }
+
+    @Test
+    void refusesAPaletteOfAnotherWidth() {
+        int[][] levels = Arrays.copyOf(sheet(), ImpostorAtlas.MIPS + 1);
+        levels[ImpostorAtlas.MIPS] = new int[PackedTexels.COLOURS];
+        assertThrows(IOException.class, () -> decoded(encoded(2.5, ImpostorDisk.SCALE, levels)));
+    }
+
+    @Test
     void readsTheFormatBeforeWithItsOriginWhereItsKindPutsIt() throws IOException {
         int[][] levels = sheet();
         ImpostorDisk.Stored stored = decoded(encodedThree(2.5, 1, levels));

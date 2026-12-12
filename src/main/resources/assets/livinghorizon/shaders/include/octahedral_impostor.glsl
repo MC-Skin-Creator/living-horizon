@@ -96,8 +96,11 @@ void octaPick(vec3 toCamera, float yaw, int grid, bool blend, out ivec3 frames, 
     frames = ivec3(a.x + grid * a.y, b.x + grid * b.y, c.x + grid * c.y);
 }
 
-// Where a point of a frame is in the page. sheetV: the v of the sheet's top and the height of its
-// row; tall: tiles down that row. Eight tiles a row, a frame a tile (ImpostorViews.frameX, frameY).
+// Where a point of a frame would be in the page with a frame a tile, eight tiles a row
+// (ImpostorViews.frameX, frameY). sheetV: the v of the sheet's top and the height of its row; tall:
+// tiles down that row. Every sheet's frames are trimmed (octaTrimmedTexel), which moves a frame but
+// never scales it: the fragment shaders take only how this point moves from one pixel to the next,
+// for the level, and never read the page there (it may even fall past the sheet).
 vec2 octaAtlas(int frame, vec2 uv, vec2 sheetV, int tall) {
     float column = float(frame % 8), row = float(frame / 8);
     uv = clamp(uv, OCTA_INSET, 1.0 - OCTA_INSET);
@@ -119,15 +122,132 @@ vec3 octaCorner(vec3 middle, int corner, int first, int strips, int left, int ri
     return middle + (side * x + up * y) * size;
 }
 
-// The texel of a page a frame is read from at a point (xy) and its level (z): the level whose texels
-// are nearest the pixel's size on screen, rounded to the finer one, as the game reads a model's
-// texture. dx, dy: how far the point moves across the page from one pixel to the next. Read whole
-// (texelFetch), never blended with the texels round it nor with another level: blended, a picture was
-// blurred next to its model, whose low resolution texels the game draws as hard squares.
-ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
+// The level of detail a frame is read at, from how far a point moves across the page (size, its
+// pixels) from one pixel to the next (dx, dy). Its floor is the level whose texels are nearest the
+// pixel's size on screen, rounded to the finer one, as the game reads a model's texture. A texel is
+// read whole there (octaTrimmedTexel, texelFetch), never blended with the texels round it nor with
+// another level: blended, a picture was blurred next to its model, whose low resolution texels the
+// game draws as hard squares.
+float octaLod(vec2 dx, vec2 dy, ivec2 size) {
     vec2 x = dx * vec2(size), y = dy * vec2(size);
-    float lod = 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
-    int level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
-    ivec2 levelSize = max(size / (1 << level), ivec2(1));
-    return ivec3(clamp(ivec2(at * vec2(levelSize)), ivec2(0), levelSize - 1), level);
+    return 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
+}
+
+// A packed texel (ImpostorAtlas.PACKED; mirrored in Java by PackedTexels: a change here goes there
+// too), its four bytes as read: red the colour's place in the sheet's palette, green and blue the
+// normal's five bits across and down with three of the alpha's six bits above each, alpha the depth.
+ivec4 octaBytes(vec4 texel) {
+    return ivec4(texel * 255.0 + 0.5);
+}
+
+// The packed alpha, 0 to 1: the code'th value the ramp stores (OCTA_CUTOUT exact), 63 whole.
+float octaPackedAlpha(ivec4 bytes) {
+    int code = (bytes.g >> 5) | ((bytes.b >> 5) << 3);
+    return code == 0 ? 0.0 : code == 63 ? 1.0 : float(4 * code - 2) / 255.0;
+}
+
+// The packed normal, as the frame's camera saw it: its hemi-octahedral place, 31 steps each way.
+vec3 octaPackedNormal(ivec4 bytes) {
+    vec2 ab = vec2(float(min(bytes.g & 31, 30)), float(min(bytes.b & 31, 30))) / 30.0 * 2.0 - 1.0;
+    vec2 uv = vec2(ab.x + ab.y, ab.x - ab.y) * 0.5;
+    return normalize(vec3(uv, 1.0 - abs(uv.x) - abs(uv.y)));
+}
+
+// The row of the frames' table beside a sheet's first tile row (octaTableRect): sheetV is that row's
+// top and the sheet's height, as fractions of the page's, and tall its tile rows.
+int octaTableRow(vec2 sheetV, int tall) {
+    return int(sheetV.x / sheetV.y * float(tall) + 0.5);
+}
+
+// Every sheet's frames are trimmed (TrimmedFrames, which mirrors this), whatever its page holds: each
+// frame keeps the rectangle of its tile where it shows, its edges on texels of every level (multiples
+// of 8 pixels), packed with the others into the sheet's rows. Its rectangle is one value (octaRect):
+// a texel of the frames' table after the palette's colours, which only a packed page fills; beside a
+// normal map, four bytes in its alpha (octaNormalMapRect).
+const int OCTA_COLOURS = 256;
+// Pixels across a frame (ImpostorViews.FRAME).
+const float OCTA_FRAME = 64.0;
+// Texels across a page's first level (ImpostorViews.TILE times VIEWS), along whose rows a normal map
+// keeps the rectangles of its sheets.
+const int OCTA_PAGE_WIDTH = 512;
+
+// A point of a frame, in its tile's pixels, kept off the strip of it never read (OCTA_INSET).
+vec2 octaFramePoint(vec2 uv) {
+    return clamp(uv, OCTA_INSET, 1.0 - OCTA_INSET) * OCTA_FRAME;
+}
+
+// A frame's rectangle in its tile, in pixels: where it starts (xy) and its size (zw), 0 wide for a
+// frame that shows nothing; at: where it starts in the sheet.
+ivec4 octaRect(vec4 texel, out ivec2 at) {
+    ivec4 b = octaBytes(texel);
+    int code = b.r | (b.g << 8) | (b.b << 16) | (b.a << 24);
+    at = ivec2(code >> 12 & 63, code >> 18 & 255) * 8;
+    if ((code & (1 << 26)) != 0) return ivec4(0);
+    return ivec4(code & 7, code >> 3 & 7, (code >> 6 & 7) + 1, (code >> 9 & 7) + 1) * 8;
+}
+
+// A frame's rectangle from the frames' table (a plain or a packed page's Sampler1): its texel after
+// the colours, in the sheet's row of the table (octaTableRow).
+ivec4 octaTableRect(sampler2D table, int frame, int row, out ivec2 at) {
+    return octaRect(texelFetch(table, ivec2(OCTA_COLOURS + frame, row), 0), at);
+}
+
+// A frame's rectangle beside a normal map, which leaves no room for a table: the four bytes of its
+// value, lowest first, in the alpha of texels 4 * frame to 4 * frame + 3 of the normal map's first
+// level, counted row by row from the sheet's first row (top, pixels down the page); the four on one
+// row, a page's width being a multiple of four. The shaders read no other alpha of a normal map.
+ivec4 octaNormalMapRect(sampler2D normalMap, int frame, int top, out ivec2 at) {
+    int first = 4 * frame;
+    ivec2 t = ivec2(first % OCTA_PAGE_WIDTH, top + first / OCTA_PAGE_WIDTH);
+    return octaRect(vec4(texelFetch(normalMap, t, 0).a, texelFetch(normalMap, t + ivec2(1, 0), 0).a,
+            texelFetch(normalMap, t + ivec2(2, 0), 0).a, texelFetch(normalMap, t + ivec2(3, 0), 0).a), at);
+}
+
+// The texel of a trimmed frame at a point of its tile (p, pixels) at a level, top the sheet's first
+// row down the page in pixels; false outside its rectangle, where the frame shows nothing.
+bool octaTrimmedTexel(vec2 p, int level, ivec4 rect, ivec2 at, int top, out ivec2 texel) {
+    ivec2 local = (ivec2(floor(p)) >> level) - (rect.xy >> level);
+    texel = (at >> level) + local + ivec2(0, top >> level);
+    return all(greaterThanEqual(local, ivec2(0))) && all(lessThan(local, rect.zw >> level));
+}
+
+// Where a page keeps a texel's depth, as a mask for dot(): a packed page in alpha, a normal map in
+// blue. Its empty texels hold 0.5 in either, the frame's plane.
+const vec4 OCTA_PACKED_DEPTH = vec4(0.0, 0.0, 0.0, 1.0);
+const vec4 OCTA_NORMAL_MAP_DEPTH = vec4(0.0, 0.0, 1.0, 0.0);
+
+// One texel's depth in a trimmed frame, in the channel of the page that holds it: kept in its
+// rectangle, the edge standing for the depth its tile held round the figure (3 texels at each level);
+// farther, the frame's plane.
+float octaTrimmedDepthAt(sampler2D page, vec4 channel, ivec2 t, int level, ivec4 rect, ivec2 at, int top) {
+    ivec2 lo = rect.xy >> level, hi = ((rect.xy + rect.zw) >> level) - 1;
+    ivec2 c = clamp(t, lo, hi);
+    if (any(greaterThan(abs(t - c), ivec2(3)))) return 0.5;
+    return dot(texelFetch(page, (at >> level) + c - lo + ivec2(0, top >> level), level), channel);
+}
+
+// The depth of a trimmed frame at a point of its tile (p, pixels), at a level, blended between the
+// four texels round it.
+float octaTrimmedDepthLinear(sampler2D page, vec4 channel, vec2 p, int level, ivec4 rect, ivec2 at, int top) {
+    vec2 q = p / float(1 << level) - 0.5;
+    ivec2 i = ivec2(floor(q));
+    vec2 f = q - floor(q);
+    float d00 = octaTrimmedDepthAt(page, channel, i, level, rect, at, top);
+    float d10 = octaTrimmedDepthAt(page, channel, i + ivec2(1, 0), level, rect, at, top);
+    float d01 = octaTrimmedDepthAt(page, channel, i + ivec2(0, 1), level, rect, at, top);
+    float d11 = octaTrimmedDepthAt(page, channel, i + ivec2(1, 1), level, rect, at, top);
+    return mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y);
+}
+
+// The depth of a trimmed frame at a point of its tile (p, pixels), read as the page's sampler read it
+// before the frames were trimmed: the nearest texel magnified, blended between two levels farther
+// (lod: octaLod). Read at one level only, a texel here and there moved across the figure. channel:
+// OCTA_PACKED_DEPTH or OCTA_NORMAL_MAP_DEPTH, for the page read.
+float octaTrimmedDepth(sampler2D page, vec4 channel, vec2 p, float lod, ivec4 rect, ivec2 at, int top) {
+    if (lod <= 0.0) return octaTrimmedDepthAt(page, channel, ivec2(floor(p)), 0, rect, at, top);
+    float l = min(lod, float(OCTA_LEVELS - 1));
+    int level = int(floor(l));
+    float depth = octaTrimmedDepthLinear(page, channel, p, level, rect, at, top);
+    if (level < OCTA_LEVELS - 1) depth = mix(depth, octaTrimmedDepthLinear(page, channel, p, level + 1, rect, at, top), l - float(level));
+    return depth;
 }

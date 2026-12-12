@@ -64,7 +64,22 @@ interface BakeBackend {
     }
 
     /** A new page texture with {@link ImpostorAtlas#MIPS} levels, empty at each. */
-    AbstractTexture create(String label, int width, int height);
+    default AbstractTexture create(String label, int width, int height) {
+        return create(label, width, height, ImpostorAtlas.MIPS);
+    }
+
+    /**
+     * A new texture laid out as a page, with {@code mips} levels, empty at each: a packed page's
+     * palettes and the impostor screen's pictures have one.
+     */
+    AbstractTexture create(String label, int width, int height, int mips);
+
+    /**
+     * What a texture made by {@link #create} holds at {@code level}, {@code width} by
+     * {@code height} texels, rows as {@link #write} writes them, handed to {@code done} on the render
+     * thread, now or frames later; null when it could not be read. For the impostor screen.
+     */
+    void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done);
 
     /**
      * Draws a figure's {@link ImpostorViews#VIEWS} views, each {@code request.render()} pixels
@@ -98,6 +113,15 @@ interface BakeBackend {
 
     /** Writes a strip of pixels into one level of a page, top row first. */
     void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels);
+
+    /**
+     * Bytes of video memory this backend holds now to draw and read back views: the targets they
+     * are drawn in (kept, one per size) and the read-back buffers the game has not closed yet. Not
+     * the pages, which {@link ImpostorAtlas} counts. On the render thread.
+     */
+    default long memory() {
+        return 0;
+    }
 
     /** The backend of this game version. */
     static BakeBackend of() {

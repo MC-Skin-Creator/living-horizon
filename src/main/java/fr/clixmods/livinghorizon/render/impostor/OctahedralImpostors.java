@@ -40,7 +40,10 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 
 /**
  * Where the octahedral impostors are drawn (a kind in {@code Simplification.OCTAHEDRAL}): a render type of the
- * game's, with a shader of the mod's, the colours of a page and its normal map beside them.
+ * game's, with a shader of the mod's, a page as {@code Sampler0} and, whatever the variant, what is registered
+ * under its normal map's name ({@link ImpostorAtlas#normalsId}) as {@code Sampler1}. Every octahedral sheet's
+ * frames are trimmed ({@link TrimmedFrames}), and {@code Sampler1} says where each went: the page's normal map,
+ * the rectangles in its alpha, or without one the table of the rectangles, a packed page's palette before them.
  *
  * <p>Each figure is one quad of four vertices that all carry the same thing: the figure's
  * middle, its yaw, its size and where its sheet is, and which corner each is. The vertex
@@ -60,18 +63,26 @@ import net.minecraft.client.renderer.rendertype.RenderType;
  * the nearest ({@link ImpostorAtlas#octahedralShader()}).
  */
 public final class OctahedralImpostors {
-    /** The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax}, the normal maps. */
-    static final int BLEND = 1, PARALLAX = 2, NORMALS = 4;
+    /**
+     * The options a variant of the shader is made with: {@code impostorOctaBlend}, {@code impostorOctaParallax},
+     * the normal maps, and whether they are packed with the colours ({@link ImpostorAtlas#PACKED}).
+     */
+    static final int BLEND = 1, PARALLAX = 2, NORMALS = 4, PACKED = 8;
+
+    /** Variants in all. */
+    private static final int VARIANTS = 16;
 
     /**
-     * The variant for the options set now. The parallax reads the depth from the normal maps, so
-     * it needs them; the normal maps are there only if the sheets were baked with them.
+     * The variant for the options set now and the layout of the page drawn: the normal maps are
+     * there only if its sheets were baked with them, and the parallax reads the depth beside them.
+     * Taken from the page, never from the options alone: a packed page read as plain colours showed
+     * its palette places as red squares.
      */
-    static int variant() {
+    static int variant(int layout) {
         FarConfig config = FarConfig.get();
-        boolean normals = ImpostorAtlas.octahedralNormals();
+        boolean normals = layout != ImpostorAtlas.PLAIN;
         return (config.impostorOctaBlend ? BLEND : 0) | (normals && config.impostorOctaParallax ? PARALLAX : 0)
-                | (normals ? NORMALS : 0);
+                | (normals ? NORMALS : 0) | (layout == ImpostorAtlas.PACKED ? PACKED : 0);
     }
 
     //? if >=26.3 {
@@ -88,7 +99,7 @@ public final class OctahedralImpostors {
     }
 
     /^* The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. ^/
-    private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
+    private static final RenderPipeline[] PIPELINES = new RenderPipeline[VARIANTS];
 
     private static RenderPipeline pipeline(int variant) {
         RenderPipeline made = PIPELINES[variant];
@@ -101,23 +112,26 @@ public final class OctahedralImpostors {
                 .withColorTargetState(ColorTargetState.DEFAULT);
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
-        if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS").withBindGroupLayout(BindGroupLayouts.SAMPLER1);
+        if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS");
+        if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
+        // Sampler1 whatever the variant: the normal map, or the table of where the trimmed frames went.
+        builder.withBindGroupLayout(BindGroupLayouts.SAMPLER1);
         return PIPELINES[variant] = builder.build();
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
         if (type != null) return type;
         RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipeline(variant))
                 .withTexture("Sampler0", ImpostorAtlas.id(page))
+                .withTexture("Sampler1", ImpostorAtlas.normalsId(page))
                 .useLightmap();
-        if ((variant & NORMALS) != 0) setup.withTexture("Sampler1", ImpostorAtlas.normalsId(page));
         return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page, setup.createRenderSetup());
     }
     *///?} elif >=1.21.5 {
@@ -134,7 +148,7 @@ public final class OctahedralImpostors {
     }
 
     /** The pipeline of each variant, by {@link #variant}: made once, the first time it is drawn. */
-    private static final RenderPipeline[] PIPELINES = new RenderPipeline[8];
+    private static final RenderPipeline[] PIPELINES = new RenderPipeline[VARIANTS];
 
     private static RenderPipeline pipeline(int variant) {
         RenderPipeline made = PIPELINES[variant];
@@ -147,29 +161,28 @@ public final class OctahedralImpostors {
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"));
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
-        if ((variant & NORMALS) != 0) {
-            builder.withShaderDefine("NORMALS");
-            //? if >=26.2 {
-            /*builder.withBindGroupLayout(BindGroupLayouts.SAMPLER1);
-            *///?} else
-            builder.withSampler("Sampler1");
-        }
+        if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
+        if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS");
         //?} else {
         /*// The game's plain uniforms in 1.21.5: the variant is one define, read as a number.
         builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
                 .withShaderDefine("VARIANT", variant)
                 .withShaderDefine("CAMERA_RELATIVE");
-        if ((variant & NORMALS) != 0) builder.withSampler("Sampler1");
         *///?}
+        // Sampler1 whatever the variant: the normal map, or the table of where the trimmed frames went.
+        //? if >=26.2 {
+        /*builder.withBindGroupLayout(BindGroupLayouts.SAMPLER1);
+        *///?} else
+        builder.withSampler("Sampler1");
         return PIPELINES[variant] = builder.build();
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /** The render type of a page's octahedral sheets, for the options set now: one per page and variant. */
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -178,12 +191,12 @@ public final class OctahedralImpostors {
         //? if >=1.21.11 {
         RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipeline(variant))
                 .withTexture("Sampler0", ImpostorAtlas.id(page))
+                .withTexture("Sampler1", ImpostorAtlas.normalsId(page))
                 .useLightmap();
-        if ((variant & NORMALS) != 0) setup.withTexture("Sampler1", ImpostorAtlas.normalsId(page));
         return ofVariant[page] = RenderType.create(name, setup.createRenderSetup());
         //?} else {
         /*RenderType.CompositeState state = RenderType.CompositeState.builder()
-                .setTextureState(textures(page, variant))
+                .setTextureState(textures(page))
                 .setLightmapState(RenderStateShard.LIGHTMAP)
                 .createCompositeState(false);
         return ofVariant[page] = RenderType.create(name, 1536, pipeline(variant), state);
@@ -203,7 +216,7 @@ public final class OctahedralImpostors {
     }
 
     /^* The shader program of each variant, by {@link #variant}: the game makes it the first time it is drawn. ^/
-    private static final ShaderProgram[] PROGRAMS = new ShaderProgram[8];
+    private static final ShaderProgram[] PROGRAMS = new ShaderProgram[VARIANTS];
 
     private static RenderStateShard.ShaderStateShard shader(int variant) {
         ShaderProgram program = PROGRAMS[variant];
@@ -217,18 +230,18 @@ public final class OctahedralImpostors {
         return new RenderStateShard.ShaderStateShard(program);
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
         if (type != null) return type;
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(shader(variant))
-                .setTextureState(textures(page, variant))
+                .setTextureState(textures(page))
                 .setLightmapState(RenderStateShard.LIGHTMAP)
                 .setCullState(RenderStateShard.NO_CULL)
                 .createCompositeState(false);
@@ -252,11 +265,11 @@ public final class OctahedralImpostors {
         return shader != null;
     }
 
-    private static RenderType[][] types = new RenderType[8][16];
+    private static RenderType[][] types = new RenderType[VARIANTS][16];
 
     /^* The render type of a page's octahedral sheets, for the options set now: one per page and variant. ^/
-    public static RenderType type(int page) {
-        int variant = variant();
+    public static RenderType type(int page, int layout) {
+        int variant = variant(layout);
         RenderType[] ofVariant = types[variant];
         if (page >= ofVariant.length) types[variant] = ofVariant = Arrays.copyOf(ofVariant, Math.max(page + 1, ofVariant.length * 2));
         RenderType type = ofVariant[page];
@@ -269,7 +282,7 @@ public final class OctahedralImpostors {
                 }, () -> { });
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(new RenderStateShard.ShaderStateShard(() -> shader))
-                .setTextureState(textures(page, variant))
+                .setTextureState(textures(page))
                 .setLightmapState(RenderStateShard.LIGHTMAP)
                 .setCullState(RenderStateShard.NO_CULL)
                 .setTexturingState(setVariant)
@@ -279,21 +292,21 @@ public final class OctahedralImpostors {
     }
     *///?}
 
-    // The page as Sampler0 and its normal map as Sampler1, in the order they are added; the lightmap
-    // is Sampler2. Before 1.21.6 the shader declares Sampler1 whatever the variant: something is bound.
+    // The page as Sampler0 and, whatever the variant, what is registered under its normal map's name
+    // as Sampler1 (the normal map, or the table of where the trimmed frames went), in the order they
+    // are added; the lightmap is Sampler2.
     //? if >=1.21.6 && <1.21.11 {
-    /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
-        RenderStateShard.MultiTextureStateShard.Builder textures = RenderStateShard.MultiTextureStateShard.builder()
-                .add(ImpostorAtlas.id(page), true);
-        if ((variant & NORMALS) != 0) textures.add(ImpostorAtlas.normalsId(page), true);
-        return textures.build();
+    /*private static RenderStateShard.MultiTextureStateShard textures(int page) {
+        return RenderStateShard.MultiTextureStateShard.builder()
+                .add(ImpostorAtlas.id(page), true)
+                .add(ImpostorAtlas.normalsId(page), true)
+                .build();
     }
     *///?} elif <1.21.6 {
-    /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
-        // Without normal maps the page itself stands in: a page has no normal map of its own then.
+    /*private static RenderStateShard.MultiTextureStateShard textures(int page) {
         return new RenderStateShard.MultiTextureStateShard.Builder()
                 .add(ImpostorAtlas.id(page), false, true)
-                .add((variant & NORMALS) != 0 ? ImpostorAtlas.normalsId(page) : ImpostorAtlas.id(page), false, true)
+                .add(ImpostorAtlas.normalsId(page), false, true)
                 .build();
     }
     *///?}

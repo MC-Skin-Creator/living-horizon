@@ -32,6 +32,14 @@ public final class Scene {
         System.out.println(LOG + line);
     }
 
+    /** The interface hidden (F1) or shown, for screenshots of the world alone. From 26.2 the HUD holds it, and only toggles. */
+    public static void hideGui(Minecraft minecraft, boolean hide) {
+        //? if >=26.2 {
+        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
+        *///?} else
+        minecraft.options.hideGui = hide;
+    }
+
     /**
      * Turns on the shader pack named by {@code -Plh.shaderpack=<folder>} (run.sh's
      * {@code --shaders}), when Iris is loaded: copied into Iris's folder, chosen and loaded.
@@ -239,6 +247,9 @@ public final class Scene {
     /** The impostor pages as they are in memory, at half size, side by side; where it was saved. */
     public static java.nio.file.Path screenshotAtlas(ClientGameTestContext context, Scenario scenario) {
         context.setScreen(AtlasScreen::new);
+        // A packed page is drawn once read back from the graphics card, frames later from 1.21.5.
+        context.waitTicks(1);
+        context.waitFor(client -> fr.clixmods.livinghorizon.render.impostor.ImpostorPreview.ready(), 200);
         java.nio.file.Path path = screenshot(context, scenario, "atlas");
         context.setScreen(() -> null);
         return path;
@@ -263,12 +274,29 @@ public final class Scene {
             }
             if (number == sheet.page()) {
                 int rowHeight = sheet.tile();
-                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight / 2};
+                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight * sheet.tall() / 2};
             }
             x += wide / 2 + 8;
             line = Math.max(line, tall / 2);
         }
         return null;
+    }
+
+    /**
+     * Where each frame of a trimmed sheet went in the atlas screenshot ({@link #atlasRect}): left,
+     * top, width and height in its pixels, null for a frame that shows nothing; null for a sheet that
+     * is not baked or not trimmed.
+     */
+    public static int @Nullable [][] atlasFrames(ImpostorKey key) {
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        int[] strip = atlasRect(key);
+        if (sheet == null || strip == null || sheet.rects() == null) return null;
+        int[][] frames = new int[sheet.rects().length][];
+        for (int frame = 0; frame < frames.length; frame++) {
+            int[] rect = fr.clixmods.livinghorizon.render.impostor.TrimmedFrames.rect(sheet.rects()[frame]);
+            if (rect != null) frames[frame] = new int[]{strip[0] + rect[4] / 2, strip[1] + rect[5] / 2, rect[2] / 2, rect[3] / 2};
+        }
+        return frames;
     }
 
     /** The impostor pages, for {@link #screenshotAtlas}. */
@@ -289,7 +317,13 @@ public final class Scene {
                     y += line + 8;
                     line = 0;
                 }
-                var page = ImpostorAtlas.id(number);
+                var page = ImpostorAtlas.shownId(number);
+                if (page == null) {
+                    // Laid out all the same, as atlasRect counts it.
+                    x += wide / 2 + 8;
+                    line = Math.max(line, tall / 2);
+                    continue;
+                }
                 //? if >=1.21.6 {
                 graphics.blit(page, x, y, x + wide / 2, y + tall / 2, 0f, 1f, 0f, 1f);
                 //?} else {
