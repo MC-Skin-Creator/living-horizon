@@ -20,11 +20,14 @@ import java.util.UUID;
  * then they stand still (past *Animation Distance*). The player walks up to them through the
  * spyglass, to 90 blocks (the server sends sheep from 80), and back, then walks across in
  * front of them with view bobbing on. Their copies were called back to their spot by how near
- * the player was, and slid with every step.
+ * the player was, and slid with every step. Last, strolling again, they are called back by the
+ * player coming near and walk to their spot at a sheep's pace, never sliding there.
  */
 public final class CopyDriftScenario implements Scenario {
     /** Blocks a still copy may move while the player walks: none, but for rounding. */
     private static final double STILL = 0.05;
+    /** Blocks a tick a sheep walks (MobMotion.walkPace: its movement speed squared times 1.6), with a margin. */
+    private static final double SHEEP_PACE = 0.23 * 0.23 * 1.6 * 1.05;
 
     @Override
     public String name() {
@@ -98,6 +101,24 @@ public final class CopyDriftScenario implements Scenario {
             context.runOnClient(minecraft -> minecraft.options.keyLeft.setDown(false));
             Scene.log(String.format(java.util.Locale.ROOT, "copydrift walking across: moved %.3f blocks at most", across));
 
+            // Strolling again, left alone 140 blocks away, then called back by the player coming to 95.
+            Scene.configure(context, config -> config.animationMaxDistance = 0);
+            Scene.command(world, "tp @a 0 ~ -100 0 0");
+            context.waitTicks(300);
+            Scene.log("copydrift strolling again, offsets " + offsets(context));
+            Scene.command(world, "tp @a 0 ~ -55 0 0");
+            double fastest = 0;
+            Map<UUID, double[]> last = places(context);
+            for (int tick = 0; tick < 240; tick++) {
+                context.waitTick();
+                fastest = Math.max(fastest, moved(context, last));
+                last = places(context);
+            }
+            String home = offsets(context);
+            double farthest = farthest(context);
+            Scene.log(String.format(java.util.Locale.ROOT, "copydrift called back: fastest step %.3f blocks a tick"
+                    + " (a sheep walks %.3f), offsets after 12 s %s", fastest, SHEEP_PACE / 1.05, home));
+
             if (approach > STILL) {
                 throw new AssertionError(String.format(java.util.Locale.ROOT,
                         "Still copies moved %.2f blocks as the player walked up to them and back", approach));
@@ -105,6 +126,14 @@ public final class CopyDriftScenario implements Scenario {
             if (across > STILL) {
                 throw new AssertionError(String.format(java.util.Locale.ROOT,
                         "Still copies moved %.2f blocks as the player walked across in front of them", across));
+            }
+            if (fastest > SHEEP_PACE) {
+                throw new AssertionError(String.format(java.util.Locale.ROOT,
+                        "Copies slid back to their spot, %.2f blocks in a tick, faster than a sheep walks", fastest));
+            }
+            if (farthest > 0.5) {
+                throw new AssertionError(String.format(java.util.Locale.ROOT,
+                        "A copy called back stood %.1f blocks from its spot after 12 seconds", farthest));
             }
         }
     }
@@ -134,6 +163,19 @@ public final class CopyDriftScenario implements Scenario {
                         Math.hypot(puppet.getX() - mob.x(), puppet.getZ() - mob.z())));
             }
             return line.toString().trim();
+        });
+    }
+
+    /** The farthest any copy of a sheep stands from where its real sheep was last seen, in blocks. */
+    private static double farthest(ClientGameTestContext context) {
+        return context.computeOnClient(minecraft -> {
+            double most = 0;
+            for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
+                Entity puppet = mob.puppet();
+                if (puppet == null || !"minecraft:sheep".equals(mob.type())) continue;
+                most = Math.max(most, Math.hypot(puppet.getX() - mob.x(), puppet.getZ() - mob.z()));
+            }
+            return most;
         });
     }
 
