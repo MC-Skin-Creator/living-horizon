@@ -364,14 +364,26 @@ public final class PanelLayout {
             }
         }
         ops.add(new Op(x, y, graphWidth, GRAPH_HEIGHT, GRAPH_BACK, null));
-        for (int i = 0; i < count; i++) {
-            long frame = frames[first + i];
-            int barX = x + graphWidth - count + i;
-            int bar = bar(frame, scale);
-            int color = graph.spikes()[first + i] ? BAR_SPIKE : frame > THIRTY ? BAR_SLOW : BAR;
-            ops.add(new Op(barX, y + GRAPH_HEIGHT - bar, 1, bar, color, null));
-            int mod = Math.min(bar, bar(graph.top()[first + i], scale));
-            if (graph.top()[first + i] > 0 && mod > 0) ops.add(new Op(barX, y + GRAPH_HEIGHT - mod, 1, mod, BAR_MOD, null));
+        // Bars next to each other of one height and colour are one rectangle: steady frames cost a fill, not hundreds.
+        int runStart = 0, runBar = -1, runColor = 0, runMod = -1;
+        for (int i = 0; i <= count; i++) {
+            int bar = 0, color = 0, mod = 0;
+            if (i < count) {
+                long frame = frames[first + i];
+                bar = bar(frame, scale);
+                color = graph.spikes()[first + i] ? BAR_SPIKE : frame > THIRTY ? BAR_SLOW : BAR;
+                mod = Math.min(bar, bar(graph.top()[first + i], scale));
+                if (i > 0 && bar == runBar && color == runColor && mod == runMod) continue;
+            }
+            if (i > 0) {
+                int runX = x + graphWidth - count + runStart, runWidth = i - runStart;
+                ops.add(new Op(runX, y + GRAPH_HEIGHT - runBar, runWidth, runBar, runColor, null));
+                if (runMod > 0) ops.add(new Op(runX, y + GRAPH_HEIGHT - runMod, runWidth, runMod, BAR_MOD, null));
+            }
+            runStart = i;
+            runBar = bar;
+            runColor = color;
+            runMod = mod;
         }
         int labelX = x + graphWidth + 4;
         ops.add(new Op(labelX, y, 0, 0, DIM, label(scale)));

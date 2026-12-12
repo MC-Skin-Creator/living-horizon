@@ -184,6 +184,10 @@ class DebugPanelLayoutTest {
         for (int i = 1; i < labels.size(); i++) {
             assertTrue(labels.get(i).y() - labels.get(i - 1).y() >= 9, "labels " + labels + " overlap");
         }
+        // Steady frames are one rectangle on each side of the spike, not a fill a frame.
+        long bars = laid.ops().stream().filter(op -> op.fill() && op.height() > 1 && op.width() < 240
+                && (op.argb() == PanelLayout.BAR || op.argb() == PanelLayout.BAR_SPIKE)).count();
+        assertEquals(3, bars);
     }
 
     @Test

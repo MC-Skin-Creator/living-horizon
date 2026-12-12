@@ -39,8 +39,8 @@ import org.jspecify.annotations.Nullable;
  * it also draws the depth view.
  */
 public final class DebugHud {
-    /** The numbers are read again this often: more often, they are a blur nobody can read. */
-    private static final long REFRESH_NANOS = 100_000_000L;
+    /** The numbers are read again four times a second: more often, they are a blur nobody can read, and cost more. */
+    private static final long REFRESH_NANOS = 250_000_000L;
     private static final FrameHistory HISTORY = new FrameHistory();
     private static final long[] SECTIONS = new long[Profile.Section.values().length];
     private static long lastFrame;
