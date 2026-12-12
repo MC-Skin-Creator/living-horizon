@@ -44,7 +44,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | Iris's shadow pass left out | ✅ | ✅ | — not under a pack yet | — 1.21.4 at most | — 1.21.1 only | 🟡 same code |
 | Under a shader pack | ✅ Photon | ✅ Iris, Oculus | ❌ left alone, says why | 🟡 it draws in Iris's terrain phase, the game's projection | ❌ it advises against packs for now | 🟡 the depth it fills for the pack (`IrisLod`), merged; too slow to check headless |
 | A pack's render scale | ✅ | ✅ | ❌ | ❌ not looked at | ❌ | 🟡 same code |
-| Vulkan, 26.3's GPU path | — OpenGL only | ✅ | ❌ | — 1.21.4 at most | — 1.21.1, OpenGL only | — it draws nothing with Vulkan |
+| Vulkan, 26.3's GPU path | — OpenGL only | ✅ · 🟡 26.4 with 3.4.1: its terrain laid into the world's pass before the merge (`DhComposite`), not checked on a graphics card yet | ❌ | — 1.21.4 at most | — 1.21.1, OpenGL only | — it draws nothing with Vulkan |
 | View bobbing | ✅ | ✅ `DhFrame.inverse` | ✅ its depth does not depend on it | 🟡 the game's own projection | 🟡 its projection and the game's are bobbed the same way | 🟡 its whole inverse view-projection (`DepthMathTest`) |
 | Far planes over the whole range (`DepthMathTest`) | ✅ | ✅ | ✅ moved both ways past half the far plane | — nothing converted · ❌ *Seamless* | 🟡 the game's is its own while it draws | ✅ |
 | *Skip Hidden Mobs* | ✅ | ✅ | ✅ | 🟡 queries; lines of sight with *Seamless* | ❌ its terrain is drawn after the queries; the depth test still hides them | ✅ the queries read the merged depth |
@@ -57,7 +57,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 
 | Item | Voxy | Distant Horizons | Lodistance | Far View | Ecstatic | Farfield |
 |---|---|---|---|---|---|---|
-| Fade or composite after the entities | — | ✅ `optDhFade` | — draws before the entities | — draws before the entities; its mob boxes are left to it (`drawsMob`) | — its terrain is drawn after them, but depth tested | — none |
+| Fade or composite after the entities | — | ✅ `optDhFade` · 🟡 3.4.1's composite into the world's pass (26.4): laid in before the merge, again after *Improved Fog*'s sky | — draws before the entities | — draws before the entities; its mob boxes are left to it (`drawsMob`) | — its terrain is drawn after them, but depth tested | — none |
 | A pack's shadows through its depth | ✅ `optVoxyShadows` | — | — | — | — | — none |
 
 ## 5. Fog

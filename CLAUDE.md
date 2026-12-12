@@ -549,13 +549,26 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
   already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
+- **Distant Horizons' terrain gone from the screen on 26.4 as soon as distant mobs are in view**
+  (sky where its hills should be, the depth view showing them; Vulkan, no shader pack, its 3.4.1):
+  from 3.4.1 on 26.4 it lays its terrain into the world's pass at the start of the translucent step
+  (`BlazeDhMcCompositeRenderer`, a quad on the far plane tested against the game's depth), after
+  the entities, so only where the game left sky; the merged depth had taken that sky away. Nothing
+  can give the depth back inside that one pass, so `DhComposite.early` has it lay its terrain in
+  just before the merge (its own call then does nothing), and *Improved Fog*'s `blitSky`, which lays
+  the sky again over empty pixels, gives it back its own call (`skyAgain`). A Distant Horizons that
+  renames it turns the merge off, never its terrain; `/livinghorizon lod` says why.
 - **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.
   Over the game's chunks its water and Distant Horizons' fought. `far_depth_merge.fsh` merges only
-  Distant Horizons' terrain past the game's chunks (`lhOverChunks`, `DepthMath.chunks`); the
+  Distant Horizons' terrain past the chunks the game holds (`lhGameChunk`, `DepthMath.chunks`); the
   `dhwater` scenario compares the lake with the mod off. Distant Horizons 3.4.1 crashes the
   headless game whenever it reads the picture back (`glReadPixels`, mod off too): check with 3.3.4.
+  Mobs through Distant Horizons' terrain near the player, sky in the depth view there (chunks
+  within the render distance the game has not loaded, which it draws alone): the merge left out
+  the whole square of the render distance. It reads which chunks the game holds instead, a texel
+  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`), the fade mask too.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

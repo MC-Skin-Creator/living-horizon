@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.compat.DhComposite;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -84,6 +85,16 @@ public final class DhWaterScenario implements Scenario {
             Scene.log(String.format("dhwater against the mod off: %.4f of the lake differs with the mod, %.4f with DH Fade off, %.4f with Hide Behind Far Terrain off",
                     with, noFade, noMerge));
             pan(context);
+            // Distant Horizons 3.4.1 on 26.4 lays its terrain in where the game left sky, after the
+            // entities: the merged depth took that sky away, and its terrain was gone from the
+            // screen. It must be laid in before the merge.
+            boolean lays = context.computeOnClient(minecraft -> DhComposite.known() && FarDepth.gpuPath());
+            long laid = context.computeOnClient(minecraft -> DhComposite.laid());
+            Scene.log("dhwater Distant Horizons' terrain laid in before the merge in " + laid + " frames ("
+                    + context.computeOnClient(minecraft -> DhComposite.why()) + ")");
+            if (lays && laid == 0) {
+                throw new AssertionError("Distant Horizons lays its terrain into the world's pass, and it was never laid in before the merge");
+            }
             if (with > SAME) {
                 throw new AssertionError(String.format("The water looks different with the mod: %.4f of the lake differs from the picture without it", with));
             }

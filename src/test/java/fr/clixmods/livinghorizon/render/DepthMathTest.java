@@ -444,4 +444,52 @@ class DepthMathTest {
             }
         }
     }
+
+    /**
+     * The grid of the chunks the game holds (lhGameChunk): a point's cell is its chunk, counted
+     * from the lowest corner of the render distance, x along a row and z down the rows. A chunk
+     * within the render distance the game has not loaded is Distant Horizons' to draw, and merged.
+     */
+    @Test
+    void chunkCellIsThePointsChunkInTheGrid() {
+        // Camera at (8.5, -3.25), in chunk (0, -1); 5 chunks each way: chunks -5..5 and -6..4.
+        float[] chunks = DepthMath.chunks(8.5, -3.25, 5);
+        int side = 11;
+        // The camera's own chunk is the middle of the grid.
+        assertEquals(5 * side + 5, DepthMath.chunkCell(chunks, 0f, 0f, side));
+        // Block (30, -3): chunk (1, -1), one east of the camera's.
+        assertEquals(5 * side + 6, DepthMath.chunkCell(chunks, 30f - 8.5f, 0f, side));
+        // Block (8, -20): chunk (0, -2), one north.
+        assertEquals(4 * side + 5, DepthMath.chunkCell(chunks, 0f, -20f + 3.25f, side));
+        // The lowest corner, then the highest.
+        assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] + 0.5f, chunks[1] + 0.5f, side));
+        assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2] - 0.5f, chunks[3] - 0.5f, side));
+        // On the far edge, or past it, held to the grid.
+        assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2], chunks[3], side));
+        assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] - 40f, chunks[1] - 40f, side));
+    }
+
+    /**
+     * Sodium draws a section within its render distance across (a cylinder) and up or down,
+     * measured to the section's box a block wider each way. Flying high over loaded chunks, the
+     * ground leaves that range: Distant Horizons draws it alone, and its depth must go in there.
+     */
+    @Test
+    void sodiumDrawsWithinItsDistanceAcrossAndUpOrDown() {
+        // The camera inside the box, or a block outside it: no gap.
+        assertEquals(0f, DepthMath.sectionGap(-8f), 0f);
+        assertEquals(0f, DepthMath.sectionGap(0.5f), 0f);
+        // A box starting 20 blocks ahead is 19 away; one ending 20 behind, 19.
+        assertEquals(19f, DepthMath.sectionGap(20f), 1e-5f);
+        assertEquals(19f, DepthMath.sectionGap(-36f), 1e-5f);
+        // 8 chunks, 128 blocks: a chunk 100 blocks east and 60 north is drawn, one 100 and 100 not.
+        assertTrue(DepthMath.sodiumDrawsColumn(100f, -76f, 128f));
+        assertFalse(DepthMath.sodiumDrawsColumn(100f, 100f, 128f));
+        // The camera 4 blocks above the bottom of its section: ground 100 blocks below is drawn,
+        // 200 blocks below it is not, whatever the chunk.
+        assertTrue(DepthMath.sodiumDrawsHeight(4f, -100f, 128f));
+        assertFalse(DepthMath.sodiumDrawsHeight(4f, -200f, 128f));
+        // The section of the camera itself.
+        assertTrue(DepthMath.sodiumDrawsHeight(4f, 2f, 16f));
+    }
 }
