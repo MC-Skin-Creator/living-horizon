@@ -50,16 +50,24 @@ public final class DebugPanelScenario implements Scenario {
             context.getInput().resizeWindow(1280, 720);
             context.runOnClient(minecraft -> minecraft.options.guiScale().set(2));
             context.waitTicks(20);
-            context.waitTicks(100);
-            context.runOnClient(minecraft -> {
-                Profile.Stat panel = Profile.Section.DEBUG_PANEL.cpu();
-                Scene.log("the panel's own cost at 1280x720, GUI scale 2: average " + Profile.millis(panel.average())
-                        + " ms a frame, worst of 5 s " + Profile.millis(panel.worst(System.nanoTime())) + " ms");
-            });
+            // What the panel itself costs a frame, page by page, now that it is drawn anew every frame.
+            for (int i = 0; i < 4; i++) {
+                context.runOnClient(minecraft -> Profile.Section.DEBUG_PANEL.cpu().reset());
+                context.waitTicks(100);
+                String name = laid(context).name();
+                context.runOnClient(minecraft -> {
+                    Profile.Stat panel = Profile.Section.DEBUG_PANEL.cpu();
+                    Scene.log("the panel's own cost on " + name + " at 1280x720, GUI scale 2: average "
+                            + Profile.millis(panel.average()) + " ms a frame, worst of 5 s "
+                            + Profile.millis(panel.worst(System.nanoTime())) + " ms");
+                });
+                page(context);
+            }
             spike(context);
+            reset(context);
             for (int i = 0; i < 4; i++) {
                 page(context);
-                Scene.screenshotFrame(context, this, "page-" + laid(context).page());
+                Scene.screenshotFrame(context, this, "page-" + laid(context).name() + "-" + laid(context).part());
             }
             context.runOnClient(minecraft -> minecraft.options.guiScale().set(1));
             context.getInput().resizeWindow(854, 480);
@@ -78,9 +86,9 @@ public final class DebugPanelScenario implements Scenario {
         });
         context.waitTicks(5);
         String spikes = context.computeOnClient(minecraft -> I18n.get("livinghorizon.debug.panel.page.spikes"));
-        for (int i = 0; i < 8 && !laid(context).page().equals(spikes); i++) page(context);
+        for (int i = 0; i < 12 && !laid(context).name().equals(spikes); i++) page(context);
         PanelLayout.Laid laid = laid(context);
-        if (!laid.page().equals(spikes)) throw new AssertionError("The keys never reached the spikes, at " + laid.page());
+        if (!laid.name().equals(spikes)) throw new AssertionError("The keys never reached the spikes, at " + laid.name());
         String section = context.computeOnClient(minecraft -> I18n.get(Profile.Section.TICK_MOBS_CHOOSE.langKey()));
         Scene.log("spikes page: " + texts(laid));
         // The worst spike, listed first: its costliest section, and that section's time in it.
@@ -92,12 +100,29 @@ public final class DebugPanelScenario implements Scenario {
         if (!context.computeOnClient(minecraft -> DebugHud.frozen())) throw new AssertionError("The freeze key did nothing");
         Scene.screenshotFrame(context, this, "spike-frozen");
         String before = texts(laid(context));
+        // Frozen, the panel is drawn from what was laid out, as between two ticks: what drawing alone costs.
+        context.runOnClient(minecraft -> Profile.Section.DEBUG_PANEL.cpu().reset());
         context.waitTicks(40);
+        context.runOnClient(minecraft -> Scene.log("the panel's cost drawing alone (frozen): average "
+                + Profile.millis(Profile.Section.DEBUG_PANEL.cpu().average()) + " ms a frame"));
         String after = texts(laid(context));
         if (!before.equals(after)) throw new AssertionError("The frozen panel changed:\n" + before + "\n" + after);
         context.getInput().pressKey(InputConstants.KEY_END);
         context.waitTicks(5);
         if (context.computeOnClient(minecraft -> DebugHud.frozen())) throw new AssertionError("The panel stayed frozen");
+    }
+
+    /** The reset key forgets the spikes, the frames and the sections' times. */
+    private void reset(ClientGameTestContext context) {
+        context.getInput().pressKey(InputConstants.KEY_HOME);
+        context.waitTicks(3);
+        String section = context.computeOnClient(minecraft -> I18n.get(Profile.Section.TICK_MOBS_CHOOSE.langKey()));
+        String texts = texts(laid(context));
+        Scene.log("after the reset: " + texts);
+        if (texts.contains("1200.00")) throw new AssertionError("The reset key kept the spike: " + texts);
+        long worst = context.computeOnClient(minecraft -> Profile.Section.TICK_MOBS_CHOOSE.cpu().worst(System.nanoTime()));
+        if (worst >= 1_000_000_000L) throw new AssertionError("The reset key kept " + section + "'s worst time");
+        Scene.screenshotFrame(context, this, "after-reset");
     }
 
     private static void page(ClientGameTestContext context) {
@@ -124,7 +149,7 @@ public final class DebugPanelScenario implements Scenario {
             int width = minecraft.getWindow().getGuiScaledWidth(), height = minecraft.getWindow().getGuiScaledHeight();
             if (laid == null) throw new AssertionError(name + ": the panel was never drawn");
             Scene.log(name + ": GUI " + width + "x" + height + ", panel to " + laid.right() + "x" + laid.bottom()
-                    + ", " + laid.screens() + " screens");
+                    + ", " + laid.parts() + " parts on " + laid.name());
             for (PanelLayout.Op op : laid.ops()) {
                 int right = op.fill() ? op.x() + op.width() : op.x() + minecraft.font.width(op.words());
                 int bottom = op.fill() ? op.y() + op.height() : op.y() + minecraft.font.lineHeight;

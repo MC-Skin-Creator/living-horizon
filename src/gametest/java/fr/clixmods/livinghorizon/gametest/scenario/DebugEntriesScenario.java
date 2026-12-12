@@ -6,9 +6,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 /**
- * The mod's two lines in the game's F3 debug options (F3 + F6): both are registered with the
- * game's own entries, as the game reads them (a list until 26.3, a client registry from 26.4),
- * and each writes its lines when the F3 screen asks. Taken on with the F3 screen open, for a look.
+ * The mod's entries in the game's F3 debug options (F3 + F6): the mobs on screen, the far
+ * terrain, the costs and the polygons, each registered with the game's own entries, as the game
+ * reads them (a list until 26.3, a client registry from 26.4), and each writes a group of lines
+ * under a title with the mod's name, which no line of it repeats (26.4 draws the title itself). Taken on with the F3 screen open, for a look.
  * The F3 screen lists entries a mod can add from 1.21.9; before, there is nothing to check.
  */
 public final class DebugEntriesScenario implements Scenario {
@@ -30,15 +31,21 @@ public final class DebugEntriesScenario implements Scenario {
             });
             context.waitTicks(10);
             context.runOnClient(minecraft -> {
-                var panel = lines(minecraft, entry(fr.clixmods.livinghorizon.debug.DebugHudEntry.ID));
-                var entities = lines(minecraft, entry(fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID));
-                Scene.log("debugentries panel " + panel.size() + " lines, entities " + entities.size() + " lines: "
-                        + (entities.isEmpty() ? "" : entities.get(0)));
                 if (!fr.clixmods.livinghorizon.debug.DebugHud.entryEnabled()) {
-                    throw new AssertionError("the mod's F3 line is not on once turned on");
+                    throw new AssertionError("the mod's F3 entries are not on once turned on");
                 }
-                if (panel.isEmpty() || entities.isEmpty()) {
-                    throw new AssertionError("an F3 entry wrote nothing: " + panel.size() + " and " + entities.size() + " lines");
+                java.util.List<Object> ids = new java.util.ArrayList<>();
+                for (var entry : fr.clixmods.livinghorizon.debug.DebugHudEntry.ALL) ids.add(entry.id);
+                ids.add(fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID);
+                for (Object id : ids) {
+                    var lines = lines(minecraft, entry(id));
+                    Scene.log("debugentries " + id + ": " + lines.size() + " lines: " + String.join(" | ", lines));
+                    // A group of its own under a title with the mod's name, which no other line repeats.
+                    if (lines.size() < 2) throw new AssertionError(id + " wrote " + lines.size() + " lines");
+                    if (!lines.get(0).contains("Living Horizon")) throw new AssertionError(id + " has no title: " + lines.get(0));
+                    for (String line : lines.subList(1, lines.size())) {
+                        if (line.contains("Living Horizon")) throw new AssertionError(id + " repeats the mod's name: " + line);
+                    }
                 }
             });
             Scene.screenshot(context, this, "f3");
@@ -86,6 +93,8 @@ public final class DebugEntriesScenario implements Scenario {
             //? if >=26.4 {
             /*@Override
             public void addToGroup(net.minecraft.client.gui.components.debug.DebugGroup group, java.util.Collection<String> lines) {
+                // The group's title first, as the F3 screen draws it.
+                out.add(group.title().getString());
                 out.addAll(lines);
             }
 

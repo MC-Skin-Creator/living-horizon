@@ -112,6 +112,18 @@ class FrameHistoryTest {
     }
 
     @Test
+    void aClearForgetsTheFramesAndTheSpikes() {
+        FrameHistory history = new FrameHistory();
+        long now = steady(history, 100 * SECOND, 1);
+        history.record(80 * MS, new long[]{MS}, now + 80 * MS);
+        history.clear();
+        assertEquals(0, history.graph().frames().length);
+        assertTrue(history.worst(now + 80 * MS, 8).isEmpty());
+        assertEquals(0, history.summary(now + 80 * MS).worstNanos());
+        assertEquals(0, history.summary(now + 80 * MS).fps());
+    }
+
+    @Test
     void theGraphKeepsTheLastFramesOldestFirst() {
         FrameHistory history = new FrameHistory();
         long now = 100 * SECOND;

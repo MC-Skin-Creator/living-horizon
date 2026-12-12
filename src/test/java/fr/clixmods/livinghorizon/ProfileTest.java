@@ -39,6 +39,15 @@ class ProfileTest {
     }
 
     @Test
+    void writesMillisecondsAsStringFormatDoes() {
+        for (long nanos : new long[]{0, 1, 4_999, 5_000, 999_999, 1_234_567, 12_345_678, 100_000_000, 1_561_260_000L,
+                -1_234_567, 7_005_000}) {
+            assertEquals(String.format(java.util.Locale.ROOT, "%.2f", nanos / 1_000_000.0), Profile.millis(nanos), "" + nanos);
+        }
+        assertEquals("0.39", Profile.millis(389_120.5));
+    }
+
+    @Test
     void theSectionsOffTheGamesThreadNeverMakeAFrameLonger() {
         assertFalse(Profile.Section.PUBLISH.inFrame());
         assertFalse(Profile.Section.SAVE_MOBS.inFrame());

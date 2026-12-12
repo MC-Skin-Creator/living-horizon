@@ -116,9 +116,10 @@ final class PanelFixtures {
         return new FrameHistory.Graph(frames, top, spike);
     }
 
-    static Panel panel(DebugPages.Lang lang, boolean frozen) {
+    /** The panel with page {@code page} shown, the only one whose blocks are built. */
+    static Panel panel(DebugPages.Lang lang, boolean frozen, int page) {
         long now = 1000 * SECOND;
         return DebugPages.panel(lang, readings(), new FrameHistory.Summary(118, 8_470_000L, 21_000_000L, 90_000_000L, 8_300_000L),
-                spikes(now), graph(), new String[]{"Page Up", "Page Down", "End"}, now, frozen);
+                spikes(now), graph(), new String[]{"Page Up", "Page Down", "End", "Home"}, now, frozen, page);
     }
 }
