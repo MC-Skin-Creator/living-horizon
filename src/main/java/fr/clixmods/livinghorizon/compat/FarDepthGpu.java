@@ -196,6 +196,8 @@ public final class FarDepthGpu {
     private static java.nio.@Nullable ByteBuffer gameChunkBytes;
     /^* The camera's height in its section, and Sodium's render distance in blocks (0 without it): see {@link DepthMath#sodiumDrawsHeight}. ^/
     private static final float[] VERTICAL = new float[2];
+    /^* Blocks short of Sodium's render distance where Distant Horizons' depth is merged all the same. ^/
+    private static final float EDGE = 16f;
 
     /^*
      * The chunks the game draws round the camera, for the shaders' {@code lhGameChunk}: over
@@ -223,7 +225,10 @@ public final class FarDepthGpu {
         // Sodium draws the sections within its render distance across and up or down; the game,
         // within a circle of chunks, whatever their height.
         boolean sodium = fr.clixmods.livinghorizon.platform.Platform.isModLoaded("sodium");
-        float blocks = distance * 16f;
+        // A section short of Sodium's distance: whether it draws a section is told from where
+        // Distant Horizons' terrain lies, coarser than the game's, and a wrong guess on the edge
+        // left a line of pixels with no depth at all. Merged there, its depth roughly matches.
+        float blocks = Math.max(1f, distance * 16f - EDGE);
         VERTICAL[0] = (float) (camera.y - Math.floor(camera.y / 16.0) * 16.0);
         VERTICAL[1] = sodium ? blocks : 0f;
         // The client's level says yes for every chunk: its chunk source knows which it holds.
