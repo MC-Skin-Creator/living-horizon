@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.CopyDriftScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
@@ -237,7 +238,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new BenchmarkWorldScenario(),
             new RegressionScenario(),
             new MinecartsScenario(),
-            new OtherDimensionScenario());
+            new OtherDimensionScenario(),
+            new CopyDriftScenario());
 
     @Override
     public void runTest(ClientGameTestContext context) {
