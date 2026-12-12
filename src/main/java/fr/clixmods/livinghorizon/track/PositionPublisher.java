@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.LongSupplier;
 
 /**
  * What a server with the mod tells the clients with the mod, so that they draw every player
@@ -154,17 +155,35 @@ public final class PositionPublisher {
 
     /** One publication; call it every {@link #PERIOD} ticks. */
     public void run() {
-        long started = Profile.begin(Profile.Section.PUBLISH);
-        long[] sentBytes = {0};
+        timed(Profile.Section.PUBLISH, this::publish);
+    }
+
+    /** Times a part of the publication; {@code work} answers the bytes it sent. */
+    private static void timed(Profile.Section section, LongSupplier work) {
+        long started = Profile.begin(section);
+        long bytes = -1;
         try {
-            publish(sentBytes);
+            bytes = work.getAsLong();
         } finally {
-            Profile.end(Profile.Section.PUBLISH, started, sentBytes[0]);
+            Profile.end(section, started, bytes);
         }
     }
 
-    private void publish(long[] sentBytes) {
-        if (!server.isRunning()) return;
+    private static void timed(Profile.Section section, Runnable work) {
+        timed(section, () -> {
+            work.run();
+            return -1;
+        });
+    }
+
+    /** Whether this publication is the one of {@code player}'s full update. */
+    private boolean due(ServerPlayer player) {
+        return PublishPhase.due(runs, player.getUUID(), FULL_EVERY);
+    }
+
+    /** The bytes sent. */
+    private long publish() {
+        if (!server.isRunning()) return 0;
         // Settings changed: everyone is sent everything again, as they now say.
         if (runs % FULL_EVERY == 0 && settings.refresh()) greeted = new HashSet<>();
         ServerConfig config = settings.get();
@@ -184,35 +203,23 @@ public final class PositionPublisher {
         for (ServerPlayer player : online) {
             if (!Network.canSend(player)) continue;
             joined |= !greeted.contains(player.getUUID());
-            due |= PublishPhase.due(runs, player.getUUID(), FULL_EVERY);
+            due |= due(player);
         }
         if (joined || due && runs - refreshed >= REFRESH_GAP) {
             refreshed = runs;
-            long reading = Profile.begin(Profile.Section.PUBLISH_MOBS);
-            try {
-                refreshMobs();
-            } finally {
-                Profile.end(Profile.Section.PUBLISH_MOBS, reading);
-            }
-            long foreseeing = Profile.begin(Profile.Section.PUBLISH_FORESEE);
-            try {
-                foresee(online, config, rules);
-            } finally {
-                Profile.end(Profile.Section.PUBLISH_FORESEE, foreseeing);
-            }
+            timed(Profile.Section.PUBLISH_MOBS, this::refreshMobs);
+            timed(Profile.Section.PUBLISH_FORESEE, () -> foresee(online, config, rules));
         }
 
-        long sending = Profile.begin(Profile.Section.PUBLISH_SEND);
-        try {
-            send(online, config, rules, sentBytes);
-        } finally {
-            Profile.end(Profile.Section.PUBLISH_SEND, sending, sentBytes[0]);
-        }
+        long[] sentBytes = {0};
+        timed(Profile.Section.PUBLISH_SEND, () -> sentBytes[0] = send(online, config, rules));
         if (++runs % SAVE_EVERY == 0 && dirty) save();
+        return sentBytes[0];
     }
 
-    /** The messages of this publication, to every player online with the mod. */
-    private void send(List<ServerPlayer> online, ServerConfig config, ShareRules rules, long[] sentBytes) {
+    /** The messages of this publication, to every player online with the mod; answers the bytes sent. */
+    private long send(List<ServerPlayer> online, ServerConfig config, ShareRules rules) {
+        long sentBytes = 0;
         Set<UUID> sent = new HashSet<>();
         List<PositionsMessage.Player> shown = onlinePlayers();
         byte[] plain = null;
@@ -221,34 +228,35 @@ public final class PositionPublisher {
             if (!Network.canSend(player)) continue;
             sent.add(player.getUUID());
             ShareRules.Viewer viewer = viewer(player);
-            if (PublishPhase.due(runs, player.getUUID(), FULL_EVERY) || !greeted.contains(player.getUUID())) {
+            if (due(player) || !greeted.contains(player.getUUID())) {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
                         withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList);
                 byte[] around = PositionsMessage.mobs(
                         rules.mobs(viewer.dimension()) ? mobsAround(player, config) : noMobs(player));
-                sentBytes[0] += everyone.length + around.length;
+                sentBytes += everyone.length + around.length;
                 Network.send(player, everyone);
                 for (byte[] part : offline) {
-                    sentBytes[0] += part.length;
+                    sentBytes += part.length;
                     Network.send(player, part);
                 }
                 Network.send(player, around);
                 if (seed == null) seed = PositionsMessage.seed(seed(config, rules));
-                sentBytes[0] += seed.length;
+                sentBytes += seed.length;
                 Network.send(player, seed);
             } else if (rules.sameForAll()) {
                 if (plain == null) plain = PositionsMessage.players(rules.online(shown, null));
-                sentBytes[0] += plain.length;
+                sentBytes += plain.length;
                 Network.send(player, plain);
             } else {
                 byte[] own = PositionsMessage.players(rules.online(shown, viewer));
-                sentBytes[0] += own.length;
+                sentBytes += own.length;
                 Network.send(player, own);
             }
         }
         greeted = sent;
+        return sentBytes;
     }
 
     /**
@@ -353,7 +361,7 @@ public final class PositionPublisher {
         }
         PositionsMessage.Mount last = riding.get(name);
         String nbt;
-        if (last != null && root.getUUID().equals(ridden.get(name)) && !PublishPhase.due(runs, player.getUUID(), FULL_EVERY)) {
+        if (last != null && root.getUUID().equals(ridden.get(name)) && !due(player)) {
             nbt = last.nbt();
         } else {
             try {
