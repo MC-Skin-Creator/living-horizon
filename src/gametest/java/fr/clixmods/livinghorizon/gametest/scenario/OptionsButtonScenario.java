@@ -106,6 +106,9 @@ public final class OptionsButtonScenario implements Scenario {
     private static List<AbstractWidget> widgets(Screen screen) {
         List<AbstractWidget> found = new ArrayList<>();
         for (GuiEventListener child : screen.children()) {
+            //? if >=26.4 {
+            /*if (child instanceof AbstractWidget widget && widget.isVisible()) found.add(widget);
+            *///?} else
             if (child instanceof AbstractWidget widget && widget.visible) found.add(widget);
         }
         return found;

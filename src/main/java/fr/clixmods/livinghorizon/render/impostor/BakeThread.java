@@ -90,7 +90,9 @@ public final class BakeThread {
      * render type's own name before (entity_cutout_no_cull, eyes...).
      */
     private static String name(RenderType type) {
-        //? if >=1.21.10 {
+        //? if >=26.4 {
+        /*return type.nonOitPipeline.getLocation().getPath();
+        *///?} elif >=1.21.10 {
         return type.pipeline().getLocation().getPath();
         //?} elif >=1.21.5 {
         /*return ((RenderType.CompositeRenderType) type).renderPipeline.getLocation().getPath();
@@ -287,11 +289,17 @@ public final class BakeThread {
 
     /** The OpenGL name of a texture of the game's, by its location; 0 for one with none. */
     private static int glName(Identifier location) {
+        // From 26.4 the texture manager hands out a texture's view and sampler alone.
+        //? if >=26.4 {
+        /*var texture = Minecraft.getInstance().getTextureManager().getTexture(location).textureView().texture();
+        return texture instanceof com.mojang.blaze3d.opengl.GlTexture gl ? gl.glId() : 0;
+        *///?} elif >=1.21.5 {
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
-        //? if >=1.21.5 {
         return texture.getTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl ? gl.glId() : 0;
-        //?} else
-        /*return texture.getId();*/
+        //?} else {
+        /*AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
+        return texture.getId();
+        *///?}
     }
 
     /** The context and its thread, made once, on the game's thread, which holds the game's context. */

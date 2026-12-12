@@ -28,7 +28,8 @@ apply(from = rootProject.file("gradle/target.gradle.kts"))
 val requiredJava: JavaVersion = project.extra["lhJava"] as JavaVersion
 
 dependencies {
-    minecraft("com.mojang:minecraft:${sc.current.version}")
+    // The release, or the pre-release deps.minecraft names before it is out.
+    minecraft("com.mojang:minecraft:${findProperty("deps.minecraft") ?: sc.current.version}")
     // The code is annotated with jspecify's @Nullable, which the game ships from 1.21.11 on.
     // Before that it is only needed to compile: an annotation nobody reads at run time.
     if (sc.current.parsed < "1.21.11") compileOnly("org.jspecify:jspecify:1.0.0")
@@ -94,6 +95,9 @@ loom {
         property("fabric.client.gametest.testModResourcesPath", rootProject.file("src/gametest/resources").absolutePath)
         // Which scenarios to run: -Plh.scenario=impostors,... (all of them by default).
         property("livinghorizon.scenario", (findProperty("lh.scenario") ?: "all").toString())
+        // Where the options scenario writes the room each button leaves its label (ButtonRoomTest).
+        property("livinghorizon.projectDir", rootProject.projectDir.absolutePath)
+        property("livinghorizon.gameVersion", sc.current.version)
         // Which easter eggs the eggs2 scenario runs: -Plh.eggs=9,12 or LH_EGGS=9,12 (all by default).
         (findProperty("lh.eggs") ?: System.getenv("LH_EGGS"))?.let { property("livinghorizon.eggs", it.toString()) }
         // Other mods to load with it (Sodium...): -Plh.mods=<folder of jars, or jars separated by ':'>.
@@ -106,6 +110,8 @@ loom {
         findProperty("lh.perf")?.let { property("livinghorizon.perf", it.toString()) }
         // The graphics backend, from 26.2: -Plh.graphics=vulkan; -Plh.vulkanValidation=true adds Vulkan's checks.
         findProperty("lh.graphics")?.let { programArgs("--graphicsBackend", it.toString()) }
+        // From 26.4 the game passes over a software Vulkan device (Mesa's lavapipe) unless told not to.
+        if (findProperty("lh.graphics") == "vulkan") property("renderpearl.vulkan.allowcpudevice", "true")
         if (findProperty("lh.vulkanValidation") == "true") programArgs("--vulkanValidation")
     }
 }
@@ -121,6 +127,9 @@ tasks {
     test {
         useJUnitPlatform()
         testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+        // The game version, for ButtonRoomTest, which measures the labels on the one it was recorded on.
+        // Fabric only: its game jar carries the client's assets, the fonts among them; NeoForge's does not.
+        systemProperty("livinghorizon.gameVersion", sc.current.version)
     }
 
     processResources {

@@ -599,7 +599,7 @@ public final class ImpostorAtlas {
                 @Override
                 public AbstractTexture open(int number, int width, int height) {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
-                    Minecraft.getInstance().getTextureManager().register(id(number), texture);
+                    register(id(number), texture);
                     pageClass = texture.getClass();
                     if (relief) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
                     // The normal map comes with the first sheet that has one (place).
@@ -609,6 +609,9 @@ public final class ImpostorAtlas {
                 @Override
                 public void release(int number, AbstractTexture texture) {
                     Minecraft.getInstance().getTextureManager().release(id(number));
+                    // From 26.4 the provider that served it does not close it.
+                    //? if >=26.4
+                    /*texture.close();*/
                     if (NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
@@ -1898,8 +1901,20 @@ public final class ImpostorAtlas {
         if (normals != null) return normals;
         normals = BACKEND.create("living horizon impostor normals " + number, ALLOCATOR.pageWidth(number), ALLOCATOR.pageHeight(number));
         NORMALS.put(number, normals);
-        Minecraft.getInstance().getTextureManager().register(normalsId(number), BACKEND.borrowed(normals));
+        register(normalsId(number), BACKEND.borrowed(normals));
         return normals;
+    }
+
+    /**
+     * Files a texture of ours with the game's texture manager, under a name render types read. From
+     * 26.4 the manager is handed a provider, which serves the texture as it is and never closes it.
+     */
+    private static void register(Identifier id, AbstractTexture texture) {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getTextureManager().registerProvider(id,
+                new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture, (name, path) -> { }));
+        *///?} else
+        Minecraft.getInstance().getTextureManager().register(id, texture);
     }
 
     /** Whether a figure is pictured round its middle, from a height: a flyer, a boat, a vehicle. */

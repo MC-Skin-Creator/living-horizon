@@ -125,12 +125,16 @@ tasks {
             // Sodium finds the mod's pages through this property, on the targets that have them.
             put("sodium", if (project.findProperty("deps.sodium") != null)
                 "[modproperties.${project.property("mod.id")}]\n\"sodium:config_api_user\" = \"fr.clixmods.livinghorizon.ui.SodiumOptions\"\n" else "")
+            // The mod's icon. NeoForge for 26.4 calls logoFile deprecated, and a loading warning shows
+            // its warnings screen, which its first 26.4 betas crash on: iconFile there.
+            put("logo", if (sc.current.parsed >= "26.4") "iconFile" else "logoFile")
             put("java", requiredJava.majorVersion)
             put("mixins", project.extra["lhMixins"] as String)
             // Only the Forge targets that run under obfuscated names need a refmap.
             put("refmap", "")
         }
 
+        inputs.property("logo", props.getValue("logo"))
         inputs.property("java", requiredJava.majorVersion)
         inputs.property("sodium", props.getValue("sodium"))
         inputs.property("mixins", project.extra["lhMixins"] as String)

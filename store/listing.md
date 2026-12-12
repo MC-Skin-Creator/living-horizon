@@ -45,7 +45,7 @@ the id. What each version gets:
 | Version title | `Living Horizon 0.1.0 (1.21.11)` on Fabric, `(Quilt 1.21.11)`, `(NeoForge 1.21.11)`, `(Forge 1.21.11)` on the others |
 | Release channel | **Beta** below 1.0.0, for every target (`mod.release_type` in a table overrides it) |
 | Loaders | the jar's own: Fabric, Quilt, NeoForge or Forge |
-| Game versions | the `mod.mc_releases` of its table (1.20 to 1.21.11, 26.1 to 26.3) |
+| Game versions | the `mod.mc_releases` of its table (1.20 to 1.21.11, 26.1 to 26.4) |
 | Dependencies | Fabric and Quilt: Fabric API **Required**, Voxy **Optional**. NeoForge: Ecstatic **Optional**. Every loader: Distant Horizons **Optional** |
 | Changelog | a link to the GitHub release |
 
@@ -187,8 +187,8 @@ Open the settings from the Options screen, Mod Menu, Sodium's *Video Settings* o
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3.
-- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.
+- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, Fabric and NeoForge only for now.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
 

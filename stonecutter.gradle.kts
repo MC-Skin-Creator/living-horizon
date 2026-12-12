@@ -210,4 +210,32 @@ stonecutter parameters {
         replace("\\bpose\\.mulPose\\(", "pose.rotate(", "\\bpose\\.rotate\\(", "pose.mulPose(")
         replace("\\bInputConstants\\.Type\\.KEYSYM\\b", "InputConstants.Type.KEYBOARD", "\\bInputConstants\\.Type\\.KEYBOARD\\b", "InputConstants.Type.KEYSYM")
     }
+
+    // 26.4 removed Mth.clamp for Java's Math.clamp, which throws when the bounds cross: the
+    // mod's own Clamp keeps the game's old behaviour.
+    replacements.regex(current.parsed >= "26.4") {
+        replace("\\bMth\\.clamp\\(", "fr.clixmods.livinghorizon.Clamp.clamp(",
+                "\\bfr\\.clixmods\\.livinghorizon\\.Clamp\\.clamp\\(", "Mth.clamp(")
+        // A screen or widget is drawn from the extractor alone, which knows the mouse and the
+        // frame's part of a tick. Anchored after "graphics", which 26.1's replacements rename
+        // around, so that the two never touch the same text.
+        replace("(?<=\\bgraphics), int mouseX, int mouseY, float partialTick\\) \\{",
+                ") { int mouseX = graphics.mouseX(), mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();",
+                "(?<=\\bgraphics)\\) \\{ int mouseX = graphics\\.mouseX\\(\\), mouseY = graphics\\.mouseY\\(\\); float partialTick = graphics\\.partialTicks\\(\\);",
+                ", int mouseX, int mouseY, float partialTick) {")
+        replace("(?<=\\(graphics), mouseX, mouseY, partialTick\\)", ")", "LH_NEVER_A", "LH_NEVER_B")
+        // The game's AbstractTexture is gone: the impostors' pages are textures of the mod's own.
+        replace("\\bimport net\\.minecraft\\.client\\.renderer\\.texture\\.AbstractTexture;",
+                "// AbstractTexture is ImpostorTexture from 26.4.", "LH_NEVER_A", "LH_NEVER_B")
+        replace("(?<!texture\\.)\\bAbstractTexture\\b", "ImpostorTexture", "LH_NEVER_A", "LH_NEVER_B")
+        // The pipelines went back to blaze3d, the game's list of them to a package of its own, and a
+        // render setup of one pipeline for every stage is a builder of its own.
+        replace("\\bcom\\.mojang\\.renderpearl\\.api\\.pipeline\\.RenderPipeline\\b", "com.mojang.blaze3d.pipeline.RenderPipeline",
+                "LH_NEVER_A", "LH_NEVER_B")
+        replace("\\bnet\\.minecraft\\.client\\.renderer\\.RenderPipelines\\b", "net.minecraft.client.renderer.pipeline.RenderPipelines",
+                "\\bnet\\.minecraft\\.client\\.renderer\\.pipeline\\.RenderPipelines\\b", "net.minecraft.client.renderer.RenderPipelines")
+        replace("\\bRenderSetup\\.builder\\(", "RenderSetup.nonOitBuilder(", "\\bRenderSetup\\.nonOitBuilder\\(", "RenderSetup.builder(")
+        // The full-screen vertex shader is a triangle by name too.
+        replace("\"core/screenquad\"", "\"core/screentriangle\"", "\"core/screentriangle\"", "\"core/screenquad\"")
+    }
 }

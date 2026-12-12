@@ -44,7 +44,8 @@ public final class DepthViewScenario implements Scenario {
                         + last[1] + " ground pixels of " + last[2]);
             }
             context.runOnClient(minecraft -> {
-                FarDepth.compileAll();
+                // OpenGL's programs, which a game drawing with Vulkan has no context for: the JVM aborts.
+                if (fr.clixmods.livinghorizon.render.DepthFar.openGl()) FarDepth.compileAll();
                 // 26.3's own, through the game's shader loader and its #include.
                 //? if >=26.3
                 /*fr.clixmods.livinghorizon.compat.FarDepthGpu.compileAll();*/

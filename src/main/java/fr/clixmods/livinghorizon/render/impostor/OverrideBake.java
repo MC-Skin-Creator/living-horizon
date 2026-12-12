@@ -116,7 +116,9 @@ final class OverrideBake implements BakeBackend {
             for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
                 int wide = width >> level, tall = height >> level;
                 try (NativeImage empty = new NativeImage(wide, tall, true)) {
-                    //? if >=26.2 {
+                    //? if >=26.4 {
+                    /*empty.writeToGpuTexture(encoder, texture, level, 0, 0, 0);
+                    *///?} elif >=26.2 {
                     /*encoder.writeToTexture(texture, empty, level, 0, 0, 0);
                     *///?} else {
                     encoder.writeToTexture(texture, empty, level, 0, 0, 0, wide, tall, 0, 0);
@@ -296,6 +298,12 @@ final class OverrideBake implements BakeBackend {
                 if (direct != null) direct[view] = readDepth(target.depth, render);
                 boolean last = view == views - 1;
                 // Before the colour: done by the time the last colour copy says it is.
+                // From 26.4 a copy says nothing when it is done: a task fenced after it does.
+                //? if >=26.4 {
+                /*if (depths != null) encoder.copyTextureToBuffer(target.depth, depths, (long) depthBytes * view, 0);
+                encoder.copyTextureToBuffer(target.color, buffer, (long) bytes * view, 0);
+                if (last) RenderSystem.queueFencedTask(() -> readBack(request, buffer, depths, direct, readBack));
+                *///?} else {
                 if (depths != null) {
                     encoder.copyTextureToBuffer(target.depth, depths, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ depthBytes * view,
                             () -> {
@@ -304,6 +312,7 @@ final class OverrideBake implements BakeBackend {
                 encoder.copyTextureToBuffer(target.color, buffer, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ bytes * view,
                         last ? () -> readBack(request, buffer, depths, direct, readBack) : () -> {
                         }, 0);
+                //?}
             }
             batch.next = until;
             sent = true;
@@ -356,7 +365,16 @@ final class OverrideBake implements BakeBackend {
         encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
         RenderSystem.setProjectionMatrix(target.projection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
         //?}
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*drawing.into(target.storage);
+        try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
+             RenderPass pass = encoder.createRenderPass(() -> "living horizon impostor",
+                     net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, target.colorView,
+                     Optional.empty(), target.depthView, OptionalDouble.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        }
+        *///?} elif >=26.3 {
         /*drawing.into(target.storage);
         try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
              RenderPass pass = encoder.createRenderPass(() -> "living horizon impostor", target.colorView,
@@ -440,8 +458,13 @@ final class OverrideBake implements BakeBackend {
         // The buffer started for one view after another is not needed: the cells are read from this one.
         batch.buffer.close();
         ReadBack readBack = batch.readBack;
+        //? if >=26.4 {
+        /*encoder.copyTextureToBuffer(all.color, whole, 0L, 0);
+        RenderSystem.queueFencedTask(() -> readBackCells(request, whole, direct, readBack, width, height, columns));
+        *///?} else {
         encoder.copyTextureToBuffer(all.color, whole, 0,
                 () -> readBackCells(request, whole, direct, readBack, width, height, columns), 0);
+        //?}
     }
 
     /** {@link #readBack} for every view of a replayed figure, from the cells of one target. */
@@ -576,7 +599,9 @@ final class OverrideBake implements BakeBackend {
                 for (int column = 0; column < width; column++) strip.setPixelABGR(column, row, pixels[row * width + column]);
             }
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            //? if >=26.2 {
+            //? if >=26.4 {
+            /*strip.writeToGpuTexture(encoder, page.getTexture(), level, 0, x, y);
+            *///?} elif >=26.2 {
             /*encoder.writeToTexture(page.getTexture(), strip, level, 0, x, y);
             *///?} else {
             encoder.writeToTexture(page.getTexture(), strip, level, 0, x, y, width, height, 0, 0);

@@ -40,7 +40,10 @@ It takes 1 to 3 minutes per scenario. The script:
 `LH_GRAPHICS=vulkan` starts the game with Vulkan (26.2 and later), on Mesa's software lavapipe
 (`apt-get install mesa-vulkan-drivers`); `LH_VK_VALIDATION=1` adds Vulkan's validation layers
 (`apt-get install vulkan-validationlayers`), whose messages go to the game's log. The leaks they
-report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages.
+report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages. From
+26.4 the game passes over a CPU device unless `renderpearl.vulkan.allowcpudevice` is set, which
+the build sets with `LH_GRAPHICS=vulkan`: "Skipping CPU device" then "Using graphics backend
+OpenGL" in the log means the run fell back to OpenGL.
 
 Give it `LH_NODE=1.21.11` even for the active version: without it Gradle configures every
 node and downloads the libraries of all of them. When Maven Central keeps answering 429
@@ -93,6 +96,14 @@ another. Run it on the same machine before and after a change and compare the tw
 reports. llvmpipe draws on the CPU: the frame times say nothing of a graphics card, and
 the settings marked `*` (Voxy's and Distant Horizons' terrain) cannot change anything
 here. It takes about 8 minutes.
+
+## The room of the settings' labels
+
+The `options` scenario opens every settings screen in every language and fails on a button whose
+text is wider than it. On 1.21.11 it also writes, for each label, the room its button leaves it
+into `src/test/resources/button-room.json`, which `ButtonRoomTest` reads in the CI to check every
+translation without the game. After changing a settings screen's layout (a button moved, widened,
+a new setting), run `LH_NODE=1.21.11 run.sh options` and commit that file.
 
 ## Write a scenario
 
