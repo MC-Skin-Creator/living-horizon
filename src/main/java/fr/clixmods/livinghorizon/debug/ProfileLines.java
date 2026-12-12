@@ -24,35 +24,62 @@ public final class ProfileLines {
     private ProfileLines() {
     }
 
-    /** The lines of every section that ran once, in the order of the sections. Reading them asks for the GPU's time. */
-    public static List<Line> lines() {
+    /**
+     * One section's numbers: its last, average and worst time of five seconds, the GPU's last and
+     * worst where measured, how many calls a frame where that is worth knowing (else -1), how
+     * long it has been idle when that is five seconds or more (else -1), what it wrote (-1 for
+     * nothing to say), and how bad its worst time is: 0 fine, 1 slow, 2 very slow.
+     */
+    public record Cost(Profile.Section section, long last, double average, long worst, boolean gpuShown, long gpuLast,
+                       long gpuWorst, long perFrame, long idleSeconds, long bytes, int severity) {
+    }
+
+    /** The numbers of every section that ran once, in the order of the sections. Reading them asks for the GPU's time. */
+    public static List<Cost> costs() {
         ProfileHook.watch();
         long now = System.nanoTime();
-        List<Line> lines = new ArrayList<>();
+        List<Cost> costs = new ArrayList<>();
         for (Profile.Section section : Profile.Section.values()) {
             Profile.Stat cpu = section.cpu();
             if (!cpu.seen()) continue;
             long worst = cpu.worst(now);
-            StringBuilder text = new StringBuilder(I18n.get("livinghorizon.debug.hud.section", I18n.get(section.langKey()),
-                    Profile.millis(cpu.last()), Profile.millis(cpu.average()), Profile.millis(worst)));
             Profile.Stat gpu = section.gpuTime();
-            if (section.gpu() && gpu.seen() && gpu.idleSeconds(now) < IDLE_SECONDS) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionGpu", Profile.millis(gpu.last()),
-                        Profile.millis(gpu.worst(now))));
+            boolean gpuShown = section.gpu() && gpu.seen() && gpu.idleSeconds(now) < IDLE_SECONDS;
+            long idle = cpu.idleSeconds(now);
+            costs.add(new Cost(section, cpu.last(), cpu.average(), worst, gpuShown, gpuShown ? gpu.last() : 0,
+                    gpuShown ? gpu.worst(now) : 0, COUNTED.contains(section) ? cpu.perFrame() : -1,
+                    idle >= IDLE_SECONDS ? idle : -1, cpu.bytes(), severity(worst)));
+        }
+        return costs;
+    }
+
+    /** 0 fine, 1 slow, 2 very slow. */
+    public static int severity(long worstNanos) {
+        return worstNanos >= VERY_SLOW_NANOS ? 2 : worstNanos >= SLOW_NANOS ? 1 : 0;
+    }
+
+    /** The lines of every section that ran once, in the order of the sections. Reading them asks for the GPU's time. */
+    public static List<Line> lines() {
+        List<Line> lines = new ArrayList<>();
+        for (Cost cost : costs()) {
+            StringBuilder text = new StringBuilder(I18n.get("livinghorizon.debug.hud.section", I18n.get(cost.section().langKey()),
+                    Profile.millis(cost.last()), Profile.millis(cost.average()), Profile.millis(cost.worst())));
+            if (cost.gpuShown()) {
+                text.append(I18n.get("livinghorizon.debug.hud.sectionGpu", Profile.millis(cost.gpuLast()),
+                        Profile.millis(cost.gpuWorst())));
             }
-            if (COUNTED.contains(section)) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionCount", String.valueOf(cpu.perFrame())));
+            if (cost.perFrame() >= 0) {
+                text.append(I18n.get("livinghorizon.debug.hud.sectionCount", String.valueOf(cost.perFrame())));
             }
             // The worst of five seconds is empty when nothing ran in them: say so, rather than a last time beside a worst of zero.
-            long idle = cpu.idleSeconds(now);
-            if (idle >= IDLE_SECONDS) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionIdle", String.valueOf(idle)));
+            if (cost.idleSeconds() >= 0) {
+                text.append(I18n.get("livinghorizon.debug.hud.sectionIdle", String.valueOf(cost.idleSeconds())));
             }
-            if (cpu.bytes() >= 0) {
+            if (cost.bytes() >= 0) {
                 text.append(I18n.get("livinghorizon.debug.hud.sectionBytes",
-                        String.format(Locale.ROOT, "%.1f", cpu.bytes() / 1024.0)));
+                        String.format(Locale.ROOT, "%.1f", cost.bytes() / 1024.0)));
             }
-            lines.add(new Line(text.toString(), worst >= VERY_SLOW_NANOS ? 2 : worst >= SLOW_NANOS ? 1 : 0));
+            lines.add(new Line(text.toString(), cost.severity()));
         }
         double allocated = Allocation.kilobytesPerTick();
         if (allocated >= 0) {
