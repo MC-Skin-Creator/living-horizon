@@ -6,10 +6,15 @@ import fr.clixmods.livinghorizon.Stats;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
+import fr.clixmods.livinghorizon.debug.panel.Panel;
+import fr.clixmods.livinghorizon.debug.panel.PanelCanvas;
+import fr.clixmods.livinghorizon.debug.panel.PanelLayout;
 import fr.clixmods.livinghorizon.render.Occlusion;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,15 +27,82 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The debug panel, top left, and the same lines in the F3 screen through the "Living Horizon"
- * debug option: what the mod costs, what became of every distant mob in the last frame (in the colours of their boxes), how Voxy is read and merged, how far
- * this server sends mobs, and which optimisations are on. Also draws the depth view.
+ * debug option. The panel has pages (an overview of what became of every distant mob in the
+ * last frame, in the colours of their boxes; the cost of each section; the spikes of the last
+ * half minute; the optimisations) under a header every page shares: the frame rate, the frame
+ * time and a graph of the last frames. {@link PanelLayout} fits it on the screen at any size
+ * and GUI scale. Keys turn the pages and freeze it, to read a spike at leisure. Before 1.21.9
+ * it also draws the depth view.
  */
 public final class DebugHud {
-    private static final int WHITE = 0xFFFFFFFF, GREY = 0xFFAAAAAA, SLOW = 0xFFFFFF55, ON = 0xFF55FF55, OFF = 0xFFFF5555;
+    private static final int WHITE = DebugPages.WHITE, GREY = DebugPages.GREY, SLOW = DebugPages.SLOW, OFF = DebugPages.OFF;
+    /** The numbers are read again this often: more often, they are a blur nobody can read. */
+    private static final long REFRESH_NANOS = 100_000_000L;
+    private static final FrameHistory HISTORY = new FrameHistory();
+    private static final long[] SECTIONS = new long[Profile.Section.values().length];
+    private static long lastFrame;
+    private static int screen;
+    private static boolean frozen;
+    private static long frozenAt;
+    private static @Nullable Panel panel;
+    private static long builtAt;
+    private static PanelLayout.@Nullable Laid laid;
+    private static int laidWidth, laidHeight, laidScreen;
+    private static @Nullable KeyMapping next, previous, freeze;
 
     private DebugHud() {
+    }
+
+    /** The keys that turn the pages back and forth and freeze the panel. */
+    public static void keys(KeyMapping nextPage, KeyMapping previousPage, KeyMapping freezePanel) {
+        next = nextPage;
+        previous = previousPage;
+        freeze = freezePanel;
+    }
+
+    /** Every tick: the panel's keys, which do nothing while it is off. */
+    public static void tick() {
+        if (next == null || previous == null || freeze == null) return;
+        boolean on = FarConfig.get().debugHud;
+        while (next.consumeClick()) if (on) turn(1);
+        while (previous.consumeClick()) if (on) turn(-1);
+        while (freeze.consumeClick()) if (on) freeze(!frozen);
+    }
+
+    private static void turn(int by) {
+        screen += by;
+        laid = null;
+    }
+
+    /** Freezes the panel as it is now, frame graph and spikes included, or lets it go on. */
+    public static void freeze(boolean on) {
+        frozen = on;
+        frozenAt = System.nanoTime();
+        panel = null;
+    }
+
+    public static boolean frozen() {
+        return frozen;
+    }
+
+    /** A frame is over: its time and what each section cost in it go into the history, while the panel is on. */
+    public static void frame() {
+        long now = System.nanoTime();
+        long since = now - lastFrame;
+        lastFrame = now;
+        if (frozen || !FarConfig.get().debugHud) return;
+        Profile.Section[] sections = Profile.Section.values();
+        for (int i = 0; i < sections.length; i++) SECTIONS[i] = sections[i].inFrame() ? sections[i].cpu().frameNanos() : 0;
+        HISTORY.record(since, SECTIONS, now);
+    }
+
+    /** Where the panel was drawn last, for the game tests; null before it ever was. */
+    public static PanelLayout.@Nullable Laid lastLaid() {
+        return laid;
     }
 
     public static void draw(GuiGraphics graphics) {
@@ -45,42 +117,76 @@ public final class DebugHud {
         //?} else
         /*if (!config.debugHud || minecraft.player == null || minecraft.options.renderDebug) return;*/
 
-        Font font = minecraft.font;
-        int next = box(graphics, font, lines(config, minecraft), 4);
-        // What each section costs, in a second column: the first is already tall.
-        box(graphics, font, profileLines(), next + 8);
+        long started = Profile.begin(Profile.Section.DEBUG_PANEL);
+        try {
+            drawPanel(graphics, config, minecraft);
+        } finally {
+            Profile.end(Profile.Section.DEBUG_PANEL, started);
+        }
     }
 
-    /** Draws lines in a box at {@code x}, top left; returns where the box ends. */
-    private static int box(GuiGraphics graphics, Font font, List<Line> lines, int x) {
-        int width = 0;
-        for (Line line : lines) width = Math.max(width, font.width(line.text));
-        int y = 4, height = lines.size() * (font.lineHeight + 1);
-        graphics.fill(x - 2, y - 2, x + width + 2, y + height + 1, 0x90000000);
-        for (Line line : lines) {
-            graphics.drawString(font, line.text, x, y, line.color, true);
-            y += font.lineHeight + 1;
+    private static void drawPanel(GuiGraphics graphics, FarConfig config, Minecraft minecraft) {
+        PanelCanvas canvas = new GuiCanvas(graphics, minecraft.font);
+        long now = System.nanoTime();
+        if (panel == null || !frozen && now - builtAt > REFRESH_NANOS) {
+            panel = build(config, minecraft, frozen ? frozenAt : now);
+            builtAt = now;
+            laid = null;
         }
-        return x + width + 2;
+        int width = minecraft.getWindow().getGuiScaledWidth(), height = minecraft.getWindow().getGuiScaledHeight();
+        if (laid == null || laidWidth != width || laidHeight != height || laidScreen != screen) {
+            laid = PanelLayout.lay(canvas, panel, width, height, screen);
+            screen = laid.screen();
+            laidWidth = width;
+            laidHeight = height;
+            laidScreen = screen;
+        }
+        laid.paint(canvas);
     }
 
-    /** What each section of the mod costs: the last time, the average and the worst of five seconds. */
-    private static List<Line> profileLines() {
-        List<Line> lines = new ArrayList<>();
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.profile"), WHITE));
-        for (ProfileLines.Line line : ProfileLines.lines()) {
-            lines.add(new Line(line.content(), line.severity() == 2 ? OFF : line.severity() == 1 ? SLOW : GREY));
+    private static Panel build(FarConfig config, Minecraft minecraft, long now) {
+        String[] keys = {name(previous), name(next), name(freeze)};
+        return DebugPages.panel(I18n::get, readings(config, minecraft), HISTORY.summary(now),
+                HISTORY.worst(now, DebugPages.SPIKES_SHOWN), HISTORY.graph(), keys, now, frozen);
+    }
+
+    private static String name(@Nullable KeyMapping key) {
+        return key == null ? "?" : key.getTranslatedKeyMessage().getString();
+    }
+
+    /** What the game says the panel draws on. */
+    private record GuiCanvas(GuiGraphics graphics, Font font) implements PanelCanvas {
+        @Override
+        public int lineHeight() {
+            return font.lineHeight;
         }
-        return lines;
+
+        @Override
+        public int width(String text) {
+            return font.width(text);
+        }
+
+        @Override
+        public void fill(int x, int y, int width, int height, int argb) {
+            graphics.fill(x, y, x + width, y + height, argb);
+        }
+
+        @Override
+        public void write(String text, int x, int y, int argb) {
+            graphics.drawString(font, text, x, y, argb, true);
+        }
     }
 
     /** The panel's lines for the F3 screen, where the "Living Horizon" debug option shows them. */
     static List<String> f3Lines() {
         List<String> out = new ArrayList<>();
-        for (Line line : lines(FarConfig.get(), Minecraft.getInstance())) {
-            out.add(nearest(line.color) + line.text);
+        for (Panel.Row row : DebugPages.f3(I18n::get, readings(FarConfig.get(), Minecraft.getInstance()))) {
+            out.add(nearest(row.colors()[0]) + row.cells()[0]);
         }
-        for (Line line : profileLines()) out.add(nearest(line.color) + line.text);
+        out.add(nearest(WHITE) + I18n.get("livinghorizon.debug.hud.profile"));
+        for (ProfileLines.Line line : ProfileLines.lines()) {
+            out.add(nearest(line.severity() == 2 ? OFF : line.severity() == 1 ? SLOW : GREY) + line.content());
+        }
         return out;
     }
 
@@ -134,54 +240,29 @@ public final class DebugHud {
         return "\u00a7" + Integer.toHexString(best);
     }
 
-    private static List<Line> lines(FarConfig config, Minecraft minecraft) {
-        List<Line> lines = new ArrayList<>();
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.title") + " v" + ModVersion.get(), WHITE));
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.cost", Stats.tickMillis(), Stats.extractMillis(),
-                Stats.drawn(), Stats.skipped()), GREY));
+    /** What the panel shows besides the frames, read from the game. */
+    private static DebugPages.Readings readings(FarConfig config, Minecraft minecraft) {
         MobMemory mobs = FarPlayerTracker.get().mobs();
         int waiting = 0, built = 0;
         for (MobMemory.Remembered mob : mobs.shown()) {
             if (mob.puppet() != null) built++;
             else if (mob.waiting()) waiting++;
         }
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.mobs", mobs.size(), mobs.shown().size(), built, waiting,
-                mobs.live().size()), GREY));
-        for (Mark mark : Mark.values()) {
-            lines.add(new Line("■ " + mark.label() + " : " + DebugMarks.count(mark), mark.color));
-        }
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.depth", FarDepth.state(),
-                I18n.get(FarDepth.mergedLastFrame() ? "livinghorizon.debug.yes" : "livinghorizon.debug.no")), GREY));
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.reads", LodWorld.threads(), LodWorld.pending(),
-                LodWorld.columnsKnown()), GREY));
-        if (config.hideOccludedMobs) {
-            lines.add(new Line(I18n.get("livinghorizon.debug.hud.hidden", Occlusion.hiddenCount()), GREY));
-            lines.add(new Line(I18n.get("livinghorizon.debug.hud.queries", OcclusionQueries.state()), GREY));
-        }
+        int[] marks = new int[Mark.values().length];
+        for (Mark mark : Mark.values()) marks[mark.ordinal()] = DebugMarks.count(mark);
         StringBuilder reach = new StringBuilder();
         for (Map.Entry<MobCategory, Double> entry : mobs.reach().entrySet()) {
             if (!reach.isEmpty()) reach.append(", ");
             reach.append(entry.getKey().getName()).append(' ').append(Math.round(entry.getValue())).append(" m");
         }
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.reach", reach.isEmpty() ? "?" : reach), GREY));
-        lines.add(new Line(I18n.get("livinghorizon.debug.hud.opts"), GREY));
-        String[] names = {"view", "tiny", "depth", "lazy", "region", "parallel", "cache", "occluded", "queries", "fade", "shadows", "fog", "dhfog", "background",
-                "animation", "freeze"};
-        boolean[] values = {config.optViewCulling, config.optTinyCulling, config.depthOcclusion, config.optLazyDepth,
+        boolean[] options = {config.optViewCulling, config.optTinyCulling, config.depthOcclusion, config.optLazyDepth,
                 config.optDepthRegion, config.optParallelRead, config.optColumnCache, config.hideOccludedMobs, config.optOcclusionQueries,
                 config.optDhFade, config.optVoxyShadows, config.optVoxyFog, config.optDhFog, config.optBackgroundBuild, config.optStillTiny, config.optFreezeHidden};
-        for (int i = 0; i < names.length; i++) {
-            lines.add(new Line("  " + (values[i] ? "✔ " : "✘ ") + I18n.get("livinghorizon.debug.opt." + names[i]),
-                    values[i] ? ON : OFF));
-        }
-        if (config.debugDepthView != 0) {
-            lines.add(new Line(I18n.get("livinghorizon.debug.hud.view",
-                    I18n.get("livinghorizon.debug.depth." + config.debugDepthView)), GREY));
-        }
-
-        return lines;
-    }
-
-    private record Line(String text, int color) {
+        return new DebugPages.Readings(ModVersion.get(), Stats.tickMillis(), Stats.extractMillis(), Stats.drawn(), Stats.skipped(),
+                mobs.size(), mobs.shown().size(), built, waiting, mobs.live().size(), marks,
+                FarDepth.state(), FarDepth.mergedLastFrame(), LodWorld.threads(), LodWorld.pending(), LodWorld.columnsKnown(),
+                config.hideOccludedMobs, Occlusion.hiddenCount(), OcclusionQueries.state(),
+                reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, ProfileLines.costs(),
+                Allocation.kilobytesPerTick());
     }
 }
