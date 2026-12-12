@@ -83,15 +83,9 @@ public final class RestingImpostorsScenario implements Scenario {
 
             // The riders and what carries them: one picture each, of both together. Octahedral first,
             // one sheet over every height, then classic, a sheet per height for a vehicle.
-            for (String rider : new String[]{RIDER, ROWER, CARTER}) {
-                String riding = ridden(context, rider);
-                if (riding != null) throw new AssertionError("restingimpostors " + rider + ": " + riding);
-            }
+            riders(context, "octahedral");
             Scene.configure(context, config -> config.impostorPlayers = Simplification.CLASSIC);
-            for (String rider : new String[]{RIDER, ROWER, CARTER}) {
-                String riding = ridden(context, rider);
-                if (riding != null) throw new AssertionError("restingimpostors classic " + rider + ": " + riding);
-            }
+            riders(context, "classic");
             Scene.screenshot(context, this, "night");
             Scene.screenshotAtlas(context, this);
             command(context, "livinghorizon debug offline test clear");
@@ -110,6 +104,14 @@ public final class RestingImpostorsScenario implements Scenario {
         context.waitTicks(5);
         Scene.command(world, "ride @p dismount");
         Scene.command(world, "kill @e[type=" + type + "]");
+    }
+
+    /** Checks that each rider is pictured with what carries it, in the mode named {@code mode}. */
+    private static void riders(ClientGameTestContext context, String mode) {
+        for (String rider : new String[]{RIDER, ROWER, CARTER}) {
+            String riding = ridden(context, rider);
+            if (riding != null) throw new AssertionError("restingimpostors " + mode + " " + rider + ": " + riding);
+        }
     }
 
     /** Waits for the picture of a test player and what it rides; null once there, else why not. */
