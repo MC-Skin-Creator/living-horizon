@@ -48,27 +48,29 @@ import java.util.Optional;
  * today, whose depth layout its shaders read, {@code DhFrame}) merged before the entities, the distant figures kept out of its fade, and
  * which distant mobs the depth hides, in place of OpenGL's occlusion queries.
  *
- * <p>Nothing may be copied in the middle of the world's render pass there, so neither step
- * takes anything back the way {@link FarDepth} does. The merge is a draw in the world's pass:
- * Distant Horizons' depth stays in the game's for the rest of the frame, which its own fade
- * handles the same way as the sky. The fade, outside any pass, works on a copy of the depth:
- * whatever lies outside the game's own chunks is emptied, which can only be the distant
- * figures or that merged depth; inside them, whatever stands clearly in front of Distant
- * Horizons' terrain is too, which is an entity, its terrain matching the game's there. The copy
- * is put back once the fade is done.
+ * <p>Nothing may be copied in the middle of the world's render pass there. The pass is split round
+ * the entities instead ({@link SplitPass}): the depth is kept, Distant Horizons' merged in, and the
+ * game's given back after them, with or without a shader pack. A pass that could not be split gets
+ * the merge as a draw of its own, which stays in the depth for the rest of the frame. The fade,
+ * outside any pass, works on a copy of the depth: whatever lies outside the game's own chunks is
+ * emptied, which can only be the distant figures or that merged depth; inside them, whatever stands
+ * clearly in front of Distant Horizons' terrain is too, which is an entity, its terrain matching the
+ * game's there. The copy is put back once the fade is done.
  ^/
 public final class FarDepthGpu {
     private static final String NAMESPACE = "livinghorizon";
+
+    private static final BindGroupLayout MERGE_INPUTS = BindGroupLayout.builder()
+            .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("LhChunks", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
+            .build();
 
     private static final RenderPipeline MERGE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_merge"))
             .withVertexShader("core/screenquad")
             .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_merge"))
-            .withBindGroupLayout(BindGroupLayout.builder()
-                    .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
-                    .withUniform("LhChunks", UniformType.COMBINED_IMAGE_SAMPLER)
-                    .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
-                    .build())
+            .withBindGroupLayout(MERGE_INPUTS)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             // Drawn in the world's pass, with its colour target: written to depth only.
             //? if >=26.4 {
@@ -78,6 +80,21 @@ public final class FarDepthGpu {
                     ColorTargetState.WRITE_NONE))
             //?}
             // Only where Distant Horizons' terrain is nearer than what the game drew.
+            .withDepthStencilState(new DepthStencilState(
+                    DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true))
+            .build();
+
+    /^*
+     * The same merge in a pass of its own, into the depth alone: with the world's pass split
+     * ({@link SplitPass}). Under a shader pack Iris makes the world's pass its own, where a
+     * pipeline the pack has no program for draws nothing; a pass with no colour it leaves alone.
+     ^/
+    private static final RenderPipeline MERGE_SPLIT = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_merge_split"))
+            .withVertexShader("core/screenquad")
+            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_merge"))
+            .withBindGroupLayout(MERGE_INPUTS)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(
                     DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true))
             .build();
@@ -217,6 +234,8 @@ public final class FarDepthGpu {
     private static boolean splitMerged, mergedThisFrame;
     /^* The depth view was kept this frame, from the split pass, merged depth and all. ^/
     private static boolean viewKept;
+    //? if >=26.4
+    /^private static @Nullable SplitPass translucentPass;^/
     /^* Merges made in a split pass, for the game tests. ^/
     private static long splitFrames;
 
@@ -227,11 +246,10 @@ public final class FarDepthGpu {
 
     /^*
      * Whether the game's main pass is to be handed to it as a {@link SplitPass} this frame:
-     * Distant Horizons' depth is there to merge, and no shader pack (Iris wraps the world's
-     * passes in its own then). Asked as the pass opens, after {@link #prepare}.
+     * Distant Horizons' depth is there to merge. Asked as the pass opens, after {@link #prepare}.
      ^/
     public static boolean wantsSplit() {
-        return !broken && preparedDepth != null && splitUniforms != null && !IrisLink.shaderPackOn();
+        return !broken && preparedDepth != null && splitUniforms != null;
     }
 
     /^* A texel per chunk of {@link #chunks}, red where the game holds it: see {@link #uploadChunks}. ^/
@@ -372,7 +390,7 @@ public final class FarDepthGpu {
 
     /^* In the world's pass, before the entities are drawn: Distant Horizons' terrain into the depth. ^/
     public static void merge(RenderPass pass) {
-        if (broken || !FarDepth.gpuMerge()) return;
+        if (broken || !FarDepth.gpuMerge() || IrisLink.shadowPass()) return;
         try {
             if (preparedUniforms == null || preparedDepth == null) {
                 FarDepth.gpuResult(false, preparedReason, 0, 0);
@@ -418,26 +436,24 @@ public final class FarDepthGpu {
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         GpuTexture depth = main.getDepthTexture();
         GpuTextureView depthView = main.getDepthTextureView();
-        CompiledRenderPipeline blit = compiled(BLIT, true);
-        if (depth == null || depthView == null || blit == null) {
-            FarDepth.gpuResult(false, "the depth copy pipeline did not compile", 0, 0);
+        CompiledRenderPipeline blit = compiled(BLIT, true), merge = compiled(MERGE_SPLIT, true);
+        if (depth == null || depthView == null || blit == null || merge == null) {
+            FarDepth.gpuResult(false, "the depth merge pipelines did not compile", 0, 0);
             return;
         }
         GpuTextureView saved = splitTexture(depth, true);
-        split.split(() -> blitDepth(RenderSystem.getDevice().createCommandEncoder(), blit, depthView, saved,
-                "Living Horizon: depth before the merge"));
-        //? if >=26.4 {
-        /^CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(MERGE, split.activeSubpass());
-        ^///?} else
-        CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(MERGE);
-        if (pipeline == null) return;
-        // Straight into the real pass: the game's state is what the split pass replays, not ours.
-        RenderPass raw = split.raw();
-        raw.setPipeline(pipeline);
-        raw.setUniform("DhDepth", preparedDepth, nearest());
-        raw.setUniform("LhChunks", gameChunksView, nearest());
-        raw.setUniform("LhFarDepth", splitUniforms);
-        raw.draw(3, 1, 0, 0);
+        split.split(() -> {
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            blitDepth(encoder, blit, depthView, saved, "Living Horizon: depth before the merge");
+            try (RenderPass pass = depthPass(encoder, "Living Horizon: far depth merged", depthView)) {
+                RenderSystem.bindDefaultUniforms(pass);
+                pass.setPipeline(merge);
+                pass.setUniform("DhDepth", preparedDepth, nearest());
+                pass.setUniform("LhChunks", gameChunksView, nearest());
+                pass.setUniform("LhFarDepth", splitUniforms);
+                pass.draw(3, 1, 0, 0);
+            }
+        });
         splitMerged = mergedThisFrame = true;
         splitFrames++;
         FarDepth.gpuResult(true, "", main.width, main.height);
@@ -455,6 +471,24 @@ public final class FarDepthGpu {
             fail(e);
         }
     }
+
+    //? if >=26.4 {
+    /^// The pass of the translucent step, under a shader pack: Iris closes the main pass just before
+    // it, copies the depth for the pack and opens another, which is split like the main one. The
+    // copy is made by then: it never holds Distant Horizons' terrain.
+    public static RenderPass splitTranslucent(RenderPass pass) {
+        if (broken || !mergedThisFrame || pass instanceof SplitPass) return pass;
+        RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        return translucentPass = new SplitPass(RenderSystem.getDevice().createCommandEncoder(), () -> "Living Horizon: translucent step",
+                RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), main.getDepthTextureView(), pass);
+    }
+
+    // The translucent step is drawn: the pass a split opened again is closed, Iris closing only its own.
+    public static void closeTranslucent() {
+        if (translucentPass != null) translucentPass.close();
+        translucentPass = null;
+    }
+    ^///?}
 
     /^*
      * After the entities: the world's pass split again, and the game's depth given back where
@@ -612,7 +646,8 @@ public final class FarDepthGpu {
             if (n == 0) return;
             Minecraft minecraft = Minecraft.getInstance();
             RenderTarget main = minecraft.gameRenderer.mainRenderTarget();
-            GpuTextureView depth = main.getDepthTextureView();
+            // With the pass split, the far terrain is in the copy made after the entities only.
+            GpuTextureView depth = mergedThisFrame && splitCurrentView != null ? splitCurrentView : main.getDepthTextureView();
             CompiledRenderPipeline pipeline = compiled(VISIBILITY, false);
             if (depth == null || pipeline == null) return;
             if (visibility == null || visibility.isClosed()) {
@@ -818,9 +853,10 @@ public final class FarDepthGpu {
      * first that does not: for the game tests, which run without Distant Horizons.
      ^/
     public static void compileAll() {
-        for (RenderPipeline pipeline : new RenderPipeline[]{MERGE, FADE_MASK, VIEW, VISIBILITY, BLIT, RESTORE}) {
+        for (RenderPipeline pipeline : new RenderPipeline[]{MERGE, MERGE_SPLIT, FADE_MASK, VIEW, VISIBILITY, BLIT, RESTORE}) {
             //? if >=26.4 {
-            /^RenderPassLayout layout = pipeline == FADE_MASK || pipeline == BLIT || pipeline == RESTORE ? RenderPassLayouts.DEPTH_ONLY
+            /^RenderPassLayout layout = pipeline == MERGE_SPLIT || pipeline == FADE_MASK || pipeline == BLIT || pipeline == RESTORE
+                    ? RenderPassLayouts.DEPTH_ONLY
                     : pipeline == MERGE ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY;
             if (RenderSystem.getCompiledPipelineNullable(pipeline, layout.subpass(0)) == null) {
             ^///?} else

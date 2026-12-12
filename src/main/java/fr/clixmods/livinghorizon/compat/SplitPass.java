@@ -36,8 +36,9 @@ import java.util.function.Supplier;
  * <p>{@link #split} closes the real pass, runs what needs the depth outside one (a copy, the
  * depth given back) and opens it again on the same targets, keeping what they hold, with every
  * state the game set on it replayed: its pipeline, uniforms, buffers, scissor and debug groups.
- * Everything else goes straight through. Never made under a shader pack: Iris wraps the world's
- * passes in its own then, and reads them by their class.
+ * Everything else goes straight through. Under a shader pack the real one is Iris's, which
+ * draws only what the pack has a program for: what the mod draws goes in a pass of its own,
+ * between the two.
  ^/
 public final class SplitPass implements RenderPass {
     private final CommandEncoder encoder;
@@ -87,11 +88,6 @@ public final class SplitPass implements RenderPass {
         } finally {
             reopen();
         }
-    }
-
-    /^* The real pass, for what the mod draws itself: none of its state is kept to replay. ^/
-    public RenderPass raw() {
-        return pass;
     }
 
     private void reopen() {

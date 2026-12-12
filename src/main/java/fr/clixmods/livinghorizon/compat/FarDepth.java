@@ -275,10 +275,10 @@ public final class FarDepth {
         boolean wanted = DepthRegion.startFrame(config);
         try {
             if (gpuPath()) {
-                // Only a mod that fades its terrain over the picture has a depth there (no shader pack).
-                boolean fading = wanted && config.anyFar() && FarTerrainMods.anyFades();
-                FRAME.gpuMerge = fading && config.depthOcclusion;
-                FRAME.gpuFade = fading && config.optDhFade;
+                boolean far = wanted && config.anyFar();
+                FRAME.gpuMerge = far && config.depthOcclusion && FarTerrainMods.gpuReady() != null;
+                // Under a shader pack nothing fades over the picture: the pack lays the terrain in.
+                FRAME.gpuFade = far && config.optDhFade && FarTerrainMods.anyFades();
                 if (!FRAME.gpuMerge) {
                     reason = wanted ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
                     mergedLastFrame = false;

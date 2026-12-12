@@ -101,6 +101,11 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
+            if (shaderPackOn()) {
+                // Iris draws its terrain itself, into a depth of its own.
+                Object view = IrisLink.dhDepthView();
+                return view == null ? none("the shader pack gives no Distant Horizons depth") : frame(proxy, 0, view);
+            }
             if (blazeDepthTexture == null || wrappedObject == null) return none("Distant Horizons is too old to draw with Vulkan");
             Object result = blazeDepthTexture.invoke(proxy);
             if (!DhLink.success(result)) return none("Distant Horizons has no depth texture");

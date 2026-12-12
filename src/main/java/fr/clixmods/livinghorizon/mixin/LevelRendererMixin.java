@@ -33,6 +33,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+//? if >=26.4
+/*import org.spongepowered.asm.mixin.injection.ModifyVariable;*/
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -133,7 +135,21 @@ abstract class LevelRendererMixin {
     *///?}
 
     //? if >=26.4 {
-    /*// Improved Fog lays the sky again over the empty pixels, after the entities: Distant
+    /*// Under a shader pack Iris closes the main pass before the translucent step, for its copy of
+    // the depth, and opens one of its own: split as well, for a slime's outer layer.
+    @ModifyVariable(method = "executeClassicTransparency", at = @At("HEAD"), argsOnly = true)
+    private com.mojang.renderpearl.api.commands.RenderPass livinghorizon$splitTranslucentPass(
+            com.mojang.renderpearl.api.commands.RenderPass pass) {
+        return fr.clixmods.livinghorizon.compat.FarDepthGpu.splitTranslucent(pass);
+    }
+
+    // Iris closes the pass it opened, not the one opened again after a split.
+    @Inject(method = "executeClassicTransparency", at = @At("TAIL"))
+    private void livinghorizon$translucentDone(CallbackInfo ci) {
+        fr.clixmods.livinghorizon.compat.FarDepthGpu.closeTranslucent();
+    }
+
+    // Improved Fog lays the sky again over the empty pixels, after the entities: Distant
     // Horizons' terrain, laid in before them, is drawn again over it, as without this mod.
     @Inject(method = "blitSky", at = @At("HEAD"))
     private void livinghorizon$skyAgain(CallbackInfo ci) {
