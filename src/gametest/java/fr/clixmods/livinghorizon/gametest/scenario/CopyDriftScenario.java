@@ -101,11 +101,14 @@ public final class CopyDriftScenario implements Scenario {
             context.runOnClient(minecraft -> minecraft.options.keyLeft.setDown(false));
             Scene.log(String.format(java.util.Locale.ROOT, "copydrift walking across: moved %.3f blocks at most", across));
 
-            // Strolling again, left alone 140 blocks away, then called back by the player coming to 95.
+            // Strolling again, let go 170 blocks away (past the 80 + 64 a called copy is let go at),
+            // then called back by the player coming to 95.
             Scene.configure(context, config -> config.animationMaxDistance = 0);
-            Scene.command(world, "tp @a 0 ~ -100 0 0");
+            Scene.command(world, "tp @a 0 ~ -130 0 0");
             context.waitTicks(300);
-            Scene.log("copydrift strolling again, offsets " + offsets(context));
+            String strolled = offsets(context);
+            Scene.log("copydrift strolling again, offsets " + strolled);
+            if (farthest(context) < 1) throw new AssertionError("The copies did not stroll away again: " + strolled);
             Scene.command(world, "tp @a 0 ~ -55 0 0");
             double fastest = 0;
             Map<UUID, double[]> last = places(context);
