@@ -50,6 +50,12 @@ public final class DebugPanelScenario implements Scenario {
             context.getInput().resizeWindow(1280, 720);
             context.runOnClient(minecraft -> minecraft.options.guiScale().set(2));
             context.waitTicks(20);
+            context.waitTicks(100);
+            context.runOnClient(minecraft -> {
+                Profile.Stat panel = Profile.Section.DEBUG_PANEL.cpu();
+                Scene.log("the panel's own cost at 1280x720, GUI scale 2: average " + Profile.millis(panel.average())
+                        + " ms a frame, worst of 5 s " + Profile.millis(panel.worst(System.nanoTime())) + " ms");
+            });
             spike(context);
             for (int i = 0; i < 4; i++) {
                 page(context);
