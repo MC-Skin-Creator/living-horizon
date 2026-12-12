@@ -41,5 +41,5 @@ void main() {
             }
         }
     }
-    gl_FragDepth = abs(current - merged) <= 1.0e-6 ? saved : current;
+    gl_FragDepth = lhSameDepth(current, merged, Game.z > 0.5) ? saved : current;
 }

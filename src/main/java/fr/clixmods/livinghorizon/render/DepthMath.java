@@ -194,6 +194,15 @@ public final class DepthMath {
     }
 
     /**
+     * Whether two stored depths are the same one worked out twice, a few last digits apart. The
+     * shaders' {@code lhSameDepth}. A reversed depth shrinks with distance, and its digits with
+     * it: the margin follows it, or it would swallow a mob's feet, then all of it, from higher up.
+     */
+    public static boolean sameDepth(float depth, float other, boolean reversed) {
+        return Math.abs(depth - other) <= (reversed ? other * 2.0e-6f : 2.5e-7f);
+    }
+
+    /**
      * The rectangles of a {@code width} by {@code height} picture that spheres cover through
      * {@code viewProjection}, {@code x, y, w, h} each, two pixels wider all round, into
      * {@code out}; how many. {@code spheres} holds {@code x, y, z, radius} each, from the camera.
