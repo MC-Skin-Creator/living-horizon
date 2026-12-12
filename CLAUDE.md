@@ -549,6 +549,15 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
   already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
+- **Distant Horizons' terrain gone from the screen on 26.4 as soon as distant mobs are in view**
+  (sky where its hills should be, the depth view showing them; Vulkan, no shader pack, its 3.4.1):
+  from 3.4.1 on 26.4 it lays its terrain into the world's pass at the start of the translucent step
+  (`BlazeDhMcCompositeRenderer`, a quad on the far plane tested against the game's depth), after
+  the entities, so only where the game left sky; the merged depth had taken that sky away. Nothing
+  can give the depth back inside that one pass, so `DhComposite.early` has it lay its terrain in
+  just before the merge (its own call then does nothing), and *Improved Fog*'s `blitSky`, which lays
+  the sky again over empty pixels, gives it back its own call (`skyAgain`). A Distant Horizons that
+  renames it turns the merge off, never its terrain; `/livinghorizon lod` says why.
 - **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.
