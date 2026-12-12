@@ -118,7 +118,10 @@ checks it.
   not draw it a second time on its own. A server of an older version names only the kinds of
   `track/MobKinds.TYPES`: the client then keeps the mount it knew while the server's copy is of
   its kind (`FarPlayer.mountFrom`). And whether they glide with an elytra, with their pitch then.
-- **Every five seconds**, to every player online:
+- **Every five seconds**, to every player online, each at a publication of their own drawn from
+  their id (`track/PublishPhase`), so that a full server never builds every update in one tick;
+  the mobs are read again as a player's turn comes, a second apart at the least, so that what
+  each is sent is never more than a second old:
   - how the 64 players nearest them look, online or logged off (skin, armour and what they
     hold, read every second), and what they ride, as the server saves it;
   - every player who logged off, and the host's test players: where they were last and when
@@ -127,7 +130,10 @@ checks it.
   - the remembered mobs within 2048 blocks of them, with what they wear (saddle, harness,
     armour, carpet, chest; see [Distant mobs](#distant-mobs)), and the animals foreseen in the
     chunks not generated yet within `seedMobRange` of them (see
-    [Animals of unexplored land](#animals-of-unexplored-land));
+    [Animals of unexplored land](#animals-of-unexplored-land)). What a mob wears and its
+    variant come from its saved data, read 16 mobs per publication (80 a second), those never
+    read first, then each one again after thirty seconds or more: never all at once. A mob never
+    read is shared once it is; one the file kept keeps what the file says until then;
   - the world's seed, when the owner shares it (`shareSeed`), and which dimensions a client can
     build the generator of; otherwise an empty one, which tells the client the server shares
     none. A kind of message older versions leave unread.
@@ -219,6 +225,8 @@ The server keeps the players and the mobs in `livinghorizon-positions.dat`, at t
 its world folder, so that a player who joins later sees them too.
 
 - It is saved every minute and when the server stops, into a temporary file moved over it.
+  The minute's save is written on the game's IO pool, one after the other: the server's thread
+  only copies the records. The one at the stop waits for it, then writes at once.
 - It starts with a version of its own (`PositionsMessage.FILE_VERSION`, 3, and
   `FILE_READABLE_FROM`), apart from the messages' `VERSION`: a new message layout must not make
   servers drop their file. Its layout is the messages', without the kind: the table of
@@ -231,10 +239,12 @@ its world folder, so that a player who joins later sees them too.
   then.
 - A mob is forgotten when its chunk is loaded and it is not there any more, and the oldest
   go past 4000 mobs. Every player who logged off is kept, however many.
-- Each time the server starts, its first share also adds the players the world saved that
-  the file does not have yet (`track/WorldPlayers`: every one in `playerdata`, however many,
-  with their position and gear, named from `usercache.json`, last seen when their file was
-  written, no skin), so players from before the mod show as logged off at once. A player the
+- The first time the server shares in a world (no file yet, or one that did not read or is
+  of an older version), it also adds the players the world saved that the file does not have
+  (`track/WorldPlayers`: every one in `playerdata`, however many, with their position and
+  gear, named from `usercache.json`, last seen when their file was written, no skin), so
+  players from before the mod show as logged off at once. They are read on the IO pool and
+  sent to everyone as soon as they are; a server stopping first waits for them. A player the
   cache does not name is left out, and the game keeps only the 1000 profiles used last in it
   (`CachedUserNameToIdResolver`), so that is the bound on a server without a mod that keeps more.
 - Test players placed by the host with `/livinghorizon debug offline test` are shared too,
@@ -1998,7 +2008,7 @@ debug options. `/livinghorizon debug` turns the panel and the boxes on or off to
 | Tool | Switch | What it shows |
 |---|---|---|
 | Panel | `debugHud` | Top left, in pages that fit the screen at any window size and GUI scale (`debug/panel/PanelLayout`: columns as tall as the screen, a page too wide for it split into parts, long text wrapped, tables shortened). A header on every page: the frame rate, the average frame time, the slowest 1 in 100 kept frames and the worst of 10 s, and a graph of the last 240 frames, a bar every two pixels for the worst of two frames (green, yellow over 33 ms, red a spike, cyan the mod's costliest section in that frame; `debug/FrameHistory`). The pages: *Mobs* (cost per tick and frame, the mobs remembered, chosen and built, and what became of every distant mob in the last frame), *Far terrain* (its reads and depth, occlusion, how far this server sends mobs, which optimisations are on), *Costs* (the cost per section below, as a table), *Spikes* (the 8 worst frames of the last 30 s, a spike being a frame over twice the usual and 8 ms longer, each with the three sections of the mod that cost the most in that very frame, or none). Page Down and Page Up turn the pages and their parts, End freezes the panel (numbers, graph and spikes) and lets it go on, Home (or `/livinghorizon debug reset`) forgets everything measured so far: the frames, the spikes, every section's times; rebound in the game's Controls. Only the page shown is read and laid out, once a tick (the numbers change no faster), and drawn every frame from what was laid out; only the *Costs* page asks for the GPU's times. With the panel off nothing is recorded. `DebugPages` builds the pages from numbers read beforehand, so `DebugPanelLayoutTest` lays them out in every language at the issue's window sizes and scales with the game's font and draws them into `build/ui-preview/debug-panel/` |
-| Cost per section | `debugHud` | The panel's *Costs* page, and `/livinghorizon`: for each part of the mod the last time, a smoothed average and the worst of the last 5 seconds, which an average alone hides (a save of 100 ms once a minute). A time is that of one call: choosing runs once a second (guessed mobs included, nested in it), so its time is spread over twenty ticks, while the other parts of the tick run every tick and those of the frame every frame. Sections: the client tick (following the server's mobs, choosing, building copies, reading the ground, motion, the copies resting between two looks included, resting players, birds, hidden mobs), the frame (extraction, each step of the far terrain's depth, the occlusion queries, baking and storing the flat pictures, submitting birds and flat pictures, drawing the debug panel itself), the saves with their size in bytes, and the server's publication. Over 2 ms shows yellow, over 8 ms red. With OpenGL the GPU's time is shown too for the depth steps, the occlusion boxes and the baking (`GL_TIME_ELAPSED` queries read a few frames later, never waited for), and so is what the game's thread allocates per tick; both are measured only while the panel or the command was asked for in the last 10 seconds. Each section is named `livinghorizon:<section>` in the game's profiler (F3 pie chart, spark). Code: `Profile`, `debug/ProfileHook`, `debug/GpuTimer` |
+| Cost per section | `debugHud` | The panel's *Costs* page, and `/livinghorizon`: for each part of the mod the last time, a smoothed average and the worst of the last 5 seconds, which an average alone hides (a save of 100 ms once a minute). A time is that of one call: choosing runs once a second (guessed mobs included, nested in it), so its time is spread over twenty ticks, while the other parts of the tick run every tick and those of the frame every frame. Sections: the client tick (following the server's mobs, choosing, building copies, reading the ground, motion, the copies resting between two looks included, resting players, birds, hidden mobs), the frame (extraction, each step of the far terrain's depth, the occlusion queries, baking and storing the flat pictures, submitting birds and flat pictures, drawing the debug panel itself), the saves with their size in bytes, the server's publication (whole, then its parts: reading the mobs, the guessed mobs, building and sending the messages, with the bytes sent) and the client's handling of what it receives. Over 2 ms shows yellow, over 8 ms red. With OpenGL the GPU's time is shown too for the depth steps, the occlusion boxes and the baking (`GL_TIME_ELAPSED` queries read a few frames later, never waited for), and so is what the game's thread allocates per tick; both are measured only while the panel or the command was asked for in the last 10 seconds. Each section is named `livinghorizon:<section>` in the game's profiler (F3 pie chart, spark). Code: `Profile`, `debug/ProfileHook`, `debug/GpuTimer` |
 | Panel in F3 | `living_horizon_mobs`, `living_horizon_terrain`, `living_horizon_costs` in the game's debug options (F3 + F6, from 1.21.9) | The panel's lines in the F3 screen, in three entries turned on one by one: the mobs on screen, the far terrain and the optimisations, the cost per section. Each is a group under a title with the mod's name (the group's own title from 26.4, a first line before), which no line of it repeats. `/livinghorizon debug` turns the three on too |
 | Polygons in F3 | `fake_entities` in the game's debug options (F3 + F6, from 1.21.9) | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; and a line of impostor sheets baked and waiting; under the title "Living Horizon: polygons, birds and impostors" |
 | Boxes (from 1.21.11) | `debugBoxes` | A box around every distant mob and player, seen through terrain, coloured by what became of it (below). A dot in the middle keeps it visible when the box is smaller than its lines |

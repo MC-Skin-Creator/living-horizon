@@ -37,9 +37,14 @@ public final class Profile {
         SUBMIT_IMPOSTORS("submitImpostors"),
         DEBUG_PANEL("debugPanel"),
         SAVE_MOBS("saveMobs", false, false),
+        SAVE_MOBS_COPY("saveMobsCopy"),
         SAVE_RESTING("saveResting", false, false),
         SAVE_POSITIONS("savePositions", false, false),
-        PUBLISH("publish", false, false);
+        PUBLISH("publish", false, false),
+        PUBLISH_MOBS("publishMobs", false, false),
+        PUBLISH_FORESEE("publishForesee", false, false),
+        PUBLISH_SEND("publishSend", false, false),
+        RECEIVE_POSITIONS("receivePositions");
 
         private final String id;
         private final String profilerName;
