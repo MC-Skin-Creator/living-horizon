@@ -629,6 +629,9 @@ come back, add it here in the same pull request: this file is what the next sess
   Distance* says; it comes down when several mobs stop being sent well inside it
   (`MobMemory.unlearnReach`). The client's own *Entity Distance* only changes who draws a real
   mob, the game or the mod. The `handover` scenario checks both.
+  Cows "drawn by nobody" there, a few dozen blocks off (the panel's GAME, LIVE and FAKE counts
+  short): a mob past *Simplification Distance* that the game would draw is left to the mod as a
+  picture (`GhostRenderer.leftToMod`, `forced`), which must mark it (LIVE, or WAITING while baked).
 - **Distant mobs only turning on the spot**, never walking, after the world was opened, while
   those met since walk: their ground was read (`MobPaths.plan`) where the far world had nothing
   (Voxy or Distant Horizons not open yet, or Voxy turned off for the session by one failed
