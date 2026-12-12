@@ -356,8 +356,10 @@ public final class ImpostorDisk {
         // Baked evenly lit, with normal maps, for a shader pack: sheets of their own. Without,
         // the line is left out, so that the fingerprints of before stay the same.
         if (inputs.relief) text.append("relief\n");
-        // Octahedral sheets: frames from all round and above, with normal maps of their own.
-        if (!inputs.octahedral.isEmpty()) text.append("octahedral ").append(inputs.octahedral).append('\n');
+        // Octahedral sheets: frames from all round and above, with normal maps of their own, a tile each
+        // (those saved at four to a tile are laid out otherwise, and baked again).
+        if (!inputs.octahedral.isEmpty()) text.append("octahedral ").append(inputs.octahedral).append(" frame ")
+                .append(ImpostorViews.FRAME).append('\n');
         text.append("game ").append(inputs.game).append('\n');
         File packs = new File(inputs.gameDirectory, "resourcepacks");
         for (String pack : inputs.packs) {

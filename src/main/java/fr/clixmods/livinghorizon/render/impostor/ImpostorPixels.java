@@ -45,16 +45,25 @@ public final class ImpostorPixels {
      * @param levels  how many levels, each half the side of the one before
      */
     public static int[][] mips(int[] picture, int size, int tile, int levels) {
+        return mips(picture, size, tile, levels, false);
+    }
+
+    /**
+     * The same, {@code crisp}: each pixel takes the colour of one of the four it stands for
+     * ({@link #crisp}), never their average, as a model's texels are drawn whole however small,
+     * while its alpha stays their coverage.
+     */
+    public static int[][] mips(int[] picture, int size, int tile, int levels, boolean crisp) {
         int[][] out = new int[levels][];
         int[] level = picture;
         int side = size;
         while (side > tile) {
-            level = halve(level, side);
+            level = crisp ? crisp(level, side) : halve(level, side);
             side /= 2;
         }
         out[0] = cut(level, side);
         for (int i = 1; i < levels; i++) {
-            level = halve(level, side);
+            level = crisp ? crisp(level, side) : halve(level, side);
             side /= 2;
             out[i] = cut(level, side);
         }
@@ -70,9 +79,14 @@ public final class ImpostorPixels {
      * @param levels   how many levels
      */
     public static int[][] sheet(int[][] pictures, int render, int tile, int levels) {
+        return sheet(pictures, render, tile, levels, false);
+    }
+
+    /** The same, its colours {@code crisp} ({@link #mips(int[], int, int, int, boolean)}). */
+    public static int[][] sheet(int[][] pictures, int render, int tile, int levels, boolean crisp) {
         int views = pictures.length;
         int[][][] mips = new int[views][][];
-        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels);
+        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels, crisp);
         int[][] out = new int[levels][];
         for (int level = 0; level < levels; level++) {
             int side = tile >> level;
@@ -268,24 +282,16 @@ public final class ImpostorPixels {
 
     /**
      * The frames of an octahedral sheet laid out as views of a classic one, {@code tall} times as
-     * many ({@link #stack} then puts each eight under the last), so that the same mip levels,
-     * page rows and files hold them: each view holds four frames, two by two, at half its side.
-     * Frame {@code f} is in view {@code f / 4}, its column {@code f % 2} and its row {@code f / 2 % 2}
-     * from the top ({@link ImpostorViews#frameX}, {@link ImpostorViews#frameY}). Bottom row first, as read back.
+     * many ({@link #stack} then puts each eight under the last), so that the same mip levels, page
+     * rows and files hold them: frame {@code f} is view {@code f}, a tile of its own
+     * ({@link ImpostorViews#frameX}, {@link ImpostorViews#frameY}); the views past the last frame are empty.
      *
      * @param frames {@code render * render} pixels each, bottom row first
      */
     public static int[][] octahedral(int[][] frames, int render, int tall) {
-        int half = render / 2;
         int[][] views = new int[ImpostorViews.VIEWS * tall][];
-        for (int view = 0; view < views.length; view++) views[view] = new int[render * render];
-        for (int frame = 0; frame < frames.length && frame < 4 * views.length; frame++) {
-            int[] small = halve(frames[frame], render);
-            int[] view = views[frame / 4];
-            int column = frame % 2, rowFromTop = frame / 2 % 2;
-            // Bottom row first: the upper frames are in the second half of the rows.
-            int baseY = rowFromTop == 0 ? half : 0, baseX = column * half;
-            for (int y = 0; y < half; y++) System.arraycopy(small, y * half, view, (baseY + y) * render + baseX, half);
+        for (int view = 0; view < views.length; view++) {
+            views[view] = view < frames.length ? frames[view] : new int[render * render];
         }
         return views;
     }
@@ -474,6 +480,42 @@ public final class ImpostorPixels {
                 int a = pixels[2 * y * side + 2 * x], b = pixels[2 * y * side + 2 * x + 1];
                 int c = pixels[(2 * y + 1) * side + 2 * x], d = pixels[(2 * y + 1) * side + 2 * x + 1];
                 out[y * half + x] = average(a, b, c, d);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Half the side, crisp: each pixel's alpha the average of the four it stands for, its colour
+     * the one most of their opaque pixels have (the first of them on a tie), never a blend. A texel's
+     * edge stays an edge, as when the game draws the model: averaged, every edge of every texel
+     * became a half tone, and a picture looked blurred next to the model. See-through all four:
+     * averaged, for {@link #bleed}.
+     */
+    static int[] crisp(int[] pixels, int side) {
+        int half = side / 2;
+        int[] out = new int[half * half];
+        int[] four = new int[4];
+        for (int y = 0; y < half; y++) {
+            for (int x = 0; x < half; x++) {
+                four[0] = pixels[2 * y * side + 2 * x];
+                four[1] = pixels[2 * y * side + 2 * x + 1];
+                four[2] = pixels[(2 * y + 1) * side + 2 * x];
+                four[3] = pixels[(2 * y + 1) * side + 2 * x + 1];
+                int averaged = average(four);
+                int colour = -1, most = 0;
+                for (int i = 0; i < 4; i++) {
+                    if (four[i] >>> 24 < 128) continue;
+                    int count = 0;
+                    for (int j = 0; j < 4; j++) {
+                        if (four[j] >>> 24 >= 128 && (four[j] & 0xFFFFFF) == (four[i] & 0xFFFFFF)) count++;
+                    }
+                    if (count > most) {
+                        most = count;
+                        colour = four[i] & 0xFFFFFF;
+                    }
+                }
+                out[y * half + x] = colour < 0 ? averaged : averaged & 0xFF000000 | colour;
             }
         }
         return out;

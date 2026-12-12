@@ -5,6 +5,21 @@
 // Tiles across a page (ImpostorViews.VIEWS), and the strip of a frame never read (ImpostorRenderer.INSET).
 const float OCTA_TILES = 8.0;
 const float OCTA_INSET = 1.0 / 16.0;
+// Mip levels of a page (ImpostorAtlas.MIPS).
+const int OCTA_LEVELS = 4;
+
+// The alpha the pages store for half coverage, where the game's cut-out shader cuts a picture
+// (ImpostorPixels.CUT, 26 of 255): their alpha is a steep ramp through it.
+const float OCTA_CUTOUT = 0.1;
+
+// How much of a pixel a frame covers, from the alpha it stores: half at the cut, none at 0, all at 1.
+// The frames' coverages are blended, and the figure kept where they cover half: one frame alone is
+// cut where the game cuts a classic picture, and a frame weighing little shows no fringe round the
+// others. Cut at 0.5 on the alpha itself, every edge lost part of a pixel at each mip level, and a
+// mob seen front on far away shrank to a sliver.
+float octaCoverage(float alpha) {
+    return alpha < OCTA_CUTOUT ? 0.5 * alpha / OCTA_CUTOUT : 0.5 + 0.5 * (alpha - OCTA_CUTOUT) / (1.0 - OCTA_CUTOUT);
+}
 
 // A direction from the figure, given by its angle round in the game's yaw (0 south, 90 west).
 vec3 octaYawDirection(float angle, float across, float up) {
@@ -82,12 +97,11 @@ void octaPick(vec3 toCamera, float yaw, int grid, bool blend, out ivec3 frames, 
 }
 
 // Where a point of a frame is in the page. sheetV: the v of the sheet's top and the height of its
-// row; tall: tiles down that row. Eight tiles a row, four frames a tile (ImpostorViews.frameX, frameY).
+// row; tall: tiles down that row. Eight tiles a row, a frame a tile (ImpostorViews.frameX, frameY).
 vec2 octaAtlas(int frame, vec2 uv, vec2 sheetV, int tall) {
-    int tile = frame / 4;
-    float column = float(tile % 8 * 2 + frame % 2), row = float(tile / 8 * 2 + frame / 2 % 2);
+    float column = float(frame % 8), row = float(frame / 8);
     uv = clamp(uv, OCTA_INSET, 1.0 - OCTA_INSET);
-    return vec2((column + uv.x) / (OCTA_TILES * 2.0), sheetV.x + (row + uv.y) * 0.5 / float(tall) * sheetV.y);
+    return vec2((column + uv.x) / OCTA_TILES, sheetV.x + (row + uv.y) / float(tall) * sheetV.y);
 }
 
 // A corner of the quad, or of one of its bands, square to the line of sight. corner: 0 to 3
@@ -103,4 +117,17 @@ vec3 octaCorner(vec3 middle, int corner, int first, int strips, int left, int ri
     float x = (far ? float(right + 1) : float(left)) / 16.0 - 0.5;
     float y = 0.5 - (high ? float(first) : float(first + strips)) / 8.0;
     return middle + (side * x + up * y) * size;
+}
+
+// The texel of a page a frame is read from at a point (xy) and its level (z): the level whose texels
+// are nearest the pixel's size on screen, rounded to the finer one, as the game reads a model's
+// texture. dx, dy: how far the point moves across the page from one pixel to the next. Read whole
+// (texelFetch), never blended with the texels round it nor with another level: blended, a picture was
+// blurred next to its model, whose low resolution texels the game draws as hard squares.
+ivec3 octaTexel(vec2 at, ivec2 size, vec2 dx, vec2 dy) {
+    vec2 x = dx * vec2(size), y = dy * vec2(size);
+    float lod = 0.5 * log2(max(max(dot(x, x), dot(y, y)), 1e-8));
+    int level = clamp(int(floor(lod)), 0, OCTA_LEVELS - 1);
+    ivec2 levelSize = max(size / (1 << level), ivec2(1));
+    return ivec3(clamp(ivec2(at * vec2(levelSize)), ivec2(0), levelSize - 1), level);
 }

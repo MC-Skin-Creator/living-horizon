@@ -731,6 +731,17 @@ come back, add it here in the same pull request: this file is what the next sess
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
   walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
   (`ImpostorAtlas.WALK_GRID`).
+- **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
+  far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
+  as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
+  which ate part of a pixel off every edge at each mip level. They blend the frames' coverages read
+  back from that ramp and keep half (`octaCoverage`, in `include/octahedral_impostor.glsl`); a flat 0.1
+  showed a fringe of the frame weighing least. `OctahedralCutoutTest` and the `octafront` scenario
+  check it. A face lost up close (a villager's eyes and nose, a pig's snout) was the frames' size: 32
+  pixels, four to a tile. A frame is a whole tile now (`ImpostorViews.FRAME`), as a classic view.
+  Octahedral pictures blurred next to the model (low resolution texels gone soft): their levels were
+  averaged and the shader filtered them. Their colours are crisp (`ImpostorPixels.crisp`) and read
+  whole (`octaTexel`); `octafront` checks their sharpness against the models'.
 - **Every simplified image made again when a shader pack is turned on or off**: the pack decides
   whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
   sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
