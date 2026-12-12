@@ -23,10 +23,10 @@ import java.nio.file.Path;
  */
 public final class DhHeightScenario implements Scenario {
     private static final int GROUND = -60;
-    /** Blocks above the ground: past Sodium's 64 at 4 chunks. */
-    private static final int HIGH = 120;
-    /** The share of the depth view that may read as sky. */
-    private static final double SKY_AT_MOST = 0.05;
+    /** Blocks above the ground: around Sodium's 64 at 4 chunks, then well past it. */
+    private static final int[] HEIGHTS = {120, 56, 62, 66, 70, 76, 84};
+    /** The share of the depth view that may read as sky: a line of a few pixels already shows. */
+    private static final double SKY_AT_MOST = 0.001;
 
     @Override
     public String name() {
@@ -52,22 +52,26 @@ public final class DhHeightScenario implements Scenario {
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             context.runOnClient(minecraft -> minecraft.options.renderDistance().set(4));
             context.waitTicks(200);
-            // A glass block to stand on, high up, looking straight down.
-            Scene.command(world, "setblock 0 " + (GROUND + HIGH - 1) + " 0 glass");
-            Scene.command(world, "tp @a 0.5 " + (GROUND + HIGH) + " 0.5 0 90");
-            context.waitTicks(600);
             if (!context.computeOnClient(minecraft -> FarDepth.gpuPath())) {
                 Scene.log("dhheight skipped: Distant Horizons' depth goes through OpenGL here, not the game's GPU device");
                 return;
             }
-            Path shot = Scene.screenshotFrame(context, this, "high");
-            int[] view = view(shot);
-            double sky = view[0] / (double) view[2];
-            Scene.log(String.format("dhheight %d blocks up: %.3f of the depth view is sky, %d ground pixels; far depth: %s",
-                    HIGH, sky, view[1], context.computeOnClient(minecraft -> FarDepth.state())));
-            if (sky > SKY_AT_MOST) {
-                throw new AssertionError(String.format("dhheight: %.3f of the depth view reads as sky %d blocks over the ground",
-                        sky, HIGH));
+            // Around the height where Sodium stops drawing the ground below (64 blocks at 4 chunks),
+            // where a wrong guess left a line of pixels with no depth, then well past it.
+            for (int high : HEIGHTS) {
+                // A glass block to stand on, looking straight down.
+                Scene.command(world, "setblock 0 " + (GROUND + high - 1) + " 0 glass");
+                Scene.command(world, "tp @a 0.5 " + (GROUND + high) + " 0.5 0 90");
+                context.waitTicks(high == HEIGHTS[0] ? 600 : 100);
+                Path shot = Scene.screenshotFrame(context, this, "high-" + high);
+                int[] view = view(shot);
+                double sky = view[0] / (double) view[2];
+                Scene.log(String.format("dhheight %d blocks up: %.4f of the depth view is sky, %d ground pixels; far depth: %s",
+                        high, sky, view[1], context.computeOnClient(minecraft -> FarDepth.state())));
+                if (sky > SKY_AT_MOST) {
+                    throw new AssertionError(String.format("dhheight: %.4f of the depth view reads as sky %d blocks over the ground",
+                            sky, high));
+                }
             }
         } finally {
             Scene.configure(context, config -> {
