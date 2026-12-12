@@ -468,4 +468,28 @@ class DepthMathTest {
         assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2], chunks[3], side));
         assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] - 40f, chunks[1] - 40f, side));
     }
+
+    /**
+     * Sodium draws a section within its render distance across (a cylinder) and up or down,
+     * measured to the section's box a block wider each way. Flying high over loaded chunks, the
+     * ground leaves that range: Distant Horizons draws it alone, and its depth must go in there.
+     */
+    @Test
+    void sodiumDrawsWithinItsDistanceAcrossAndUpOrDown() {
+        // The camera inside the box, or a block outside it: no gap.
+        assertEquals(0f, DepthMath.sectionGap(-8f), 0f);
+        assertEquals(0f, DepthMath.sectionGap(0.5f), 0f);
+        // A box starting 20 blocks ahead is 19 away; one ending 20 behind, 19.
+        assertEquals(19f, DepthMath.sectionGap(20f), 1e-5f);
+        assertEquals(19f, DepthMath.sectionGap(-36f), 1e-5f);
+        // 8 chunks, 128 blocks: a chunk 100 blocks east and 60 north is drawn, one 100 and 100 not.
+        assertTrue(DepthMath.sodiumDrawsColumn(100f, -76f, 128f));
+        assertFalse(DepthMath.sodiumDrawsColumn(100f, 100f, 128f));
+        // The camera 4 blocks above the bottom of its section: ground 100 blocks below is drawn,
+        // 200 blocks below it is not, whatever the chunk.
+        assertTrue(DepthMath.sodiumDrawsHeight(4f, -100f, 128f));
+        assertFalse(DepthMath.sodiumDrawsHeight(4f, -200f, 128f));
+        // The section of the camera itself.
+        assertTrue(DepthMath.sodiumDrawsHeight(4f, 2f, 16f));
+    }
 }
