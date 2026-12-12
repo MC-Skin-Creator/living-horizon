@@ -156,9 +156,10 @@ class DebugPanelLayoutTest {
         PanelLayout.Laid laid = PanelLayout.lay(new FixedFont(), panel, 200, 200, 0);
         StringBuilder all = new StringBuilder();
         int lines = 0;
+        // Every text but the title line's.
+        Set<String> title = Set.of("Title", "Page 1/1", "keys");
         for (PanelLayout.Op op : laid.ops()) {
-            if (op.fill() || !op.words().contains("one") && !op.words().startsWith("t") && !op.words().startsWith("f")
-                    && !op.words().startsWith("s") && !op.words().startsWith("e") && !op.words().startsWith("n")) continue;
+            if (op.fill() || title.contains(op.words())) continue;
             all.append(op.words()).append(' ');
             lines++;
         }

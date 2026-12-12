@@ -39,7 +39,6 @@ import org.jspecify.annotations.Nullable;
  * it also draws the depth view.
  */
 public final class DebugHud {
-    private static final int WHITE = DebugPages.WHITE, GREY = DebugPages.GREY, SLOW = DebugPages.SLOW, OFF = DebugPages.OFF;
     /** The numbers are read again this often: more often, they are a blur nobody can read. */
     private static final long REFRESH_NANOS = 100_000_000L;
     private static final FrameHistory HISTORY = new FrameHistory();
@@ -183,9 +182,9 @@ public final class DebugHud {
         for (Panel.Row row : DebugPages.f3(I18n::get, readings(FarConfig.get(), Minecraft.getInstance()))) {
             out.add(nearest(row.colors()[0]) + row.cells()[0]);
         }
-        out.add(nearest(WHITE) + I18n.get("livinghorizon.debug.hud.profile"));
+        out.add(nearest(DebugPages.WHITE) + I18n.get("livinghorizon.debug.hud.profile"));
         for (ProfileLines.Line line : ProfileLines.lines()) {
-            out.add(nearest(line.severity() == 2 ? OFF : line.severity() == 1 ? SLOW : GREY) + line.content());
+            out.add(nearest(DebugPages.severityColor(line.severity())) + line.content());
         }
         return out;
     }

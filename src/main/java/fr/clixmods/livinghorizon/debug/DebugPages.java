@@ -47,6 +47,11 @@ public final class DebugPages {
     private DebugPages() {
     }
 
+    /** The colour of a cost: grey when fine, yellow when slow, red when very slow ({@link ProfileLines#severity}). */
+    static int severityColor(int severity) {
+        return severity == 2 ? OFF : severity == 1 ? SLOW : GREY;
+    }
+
     /** The F3 screen's lines, as the panel showed them before it had pages: the costs are added by the caller. */
     static List<Row> f3(Lang lang, Readings r) {
         List<Row> rows = new ArrayList<>();
@@ -145,7 +150,7 @@ public final class DebugPages {
         rows.add(Row.cells(WHITE, "", lang.get(KEY + "panel.col.last"), lang.get(KEY + "panel.col.average"),
                 lang.get(KEY + "panel.col.worst"), lang.get(KEY + "panel.col.gpu"), lang.get(KEY + "panel.col.gpuWorst"), ""));
         for (ProfileLines.Cost cost : r.costs()) {
-            int color = cost.severity() == 2 ? OFF : cost.severity() == 1 ? SLOW : GREY;
+            int color = severityColor(cost.severity());
             List<String> notes = new ArrayList<>();
             if (cost.perFrame() >= 0) notes.add("×" + cost.perFrame());
             if (cost.idleSeconds() >= 0) notes.add(lang.get(KEY + "panel.idle", cost.idleSeconds()));
@@ -186,7 +191,7 @@ public final class DebugPages {
             }
             for (int i = 0; i < spike.sections().length; i++) {
                 long nanos = spike.sectionNanos()[i];
-                int color = ProfileLines.severity(nanos) == 2 ? OFF : ProfileLines.severity(nanos) == 1 ? SLOW : GREY;
+                int color = severityColor(ProfileLines.severity(nanos));
                 rows.add(new Row(new String[]{i == 0 ? ago : "", i == 0 ? frame : "",
                         lang.get(sections[spike.sections()[i]].langKey()), Profile.millis(nanos)},
                         new int[]{GREY, OFF, color, color}));
