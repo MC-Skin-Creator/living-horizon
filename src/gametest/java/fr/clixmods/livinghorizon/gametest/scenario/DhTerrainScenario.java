@@ -42,6 +42,7 @@ public final class DhTerrainScenario implements Scenario {
             Scene.command(world, "gamerule advance_time false");
             Scene.command(world, "time set noon");
             Scene.command(world, "weather clear");
+            Scene.command(world, "gamemode spectator @a");
             Scene.command(world, "tp @a 0 180 0 0 20");
             for (int round = 0; round < 12; round++) {
                 context.waitTicks(200);
