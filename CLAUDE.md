@@ -625,6 +625,15 @@ come back, add it here in the same pull request: this file is what the next sess
   own fields (`settled`, `vehicle`, `aboard`), never the copy: one read of each copy a tick, for
   thousands of them, was most of the cost. One moved once in sixteen ticks went in jerks. A copy held by easter egg 15 (`Herd.holds`) is never
   skipped: it turns every tick, or a far herd turned in jerks. The `stillmobs` scenario checks it all.
+- **A distant mob sliding as the player walks** (a still mob moving sideways or to and fro with
+  each step, most visible through a spyglass; distant mobs trembling as the player walks past;
+  issue #482): nothing of a copy's place may be drawn from the player's distance. Near the
+  hand-over a copy is called back to its spot by a yes or no with a margin (`MobMotion.called`,
+  within 28 blocks of where the server sends it, let go 48 past), and goes there at its own pace
+  (`MobMotion.home`, two seconds); a copy standing still stays put. As a share of the distance,
+  every step moved it. View bobbing moves nothing: models and both kinds of pictures were
+  measured steady through a spyglass with it on, on 1.21.11 and 26.3. The `copydrift` scenario
+  checks it.
 - **Distant mobs gone between two distances on another player's server or LAN** (the copies
   hidden as "too close for a copy" past where the real mobs stop being sent, then forgotten): the
   reach the mod learnt for that kind of mob (`MobMemory.reach`, the debug panel's reach line) is
