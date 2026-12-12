@@ -17,7 +17,7 @@ into a virtual display (Xvfb).
 .claude/skills/game-test/run.sh                  # every scenario
 .claude/skills/game-test/run.sh impostors        # one, or several: a,b
 .claude/skills/game-test/run.sh all --sodium     # with Sodium loaded too
-.claude/skills/game-test/run.sh impostors --shaders <pack folder>   # Sodium, Iris and a shader pack
+.claude/skills/game-test/run.sh impostors --shaders <pack zip>      # Sodium, Iris and a shader pack
 .claude/skills/game-test/run.sh vehicles --with immersive-aircraft   # another mod, by its Modrinth project
 .claude/skills/game-test/run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations
 ```
@@ -173,11 +173,11 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   `--sodium` it draws into the game's depth, without Sodium into its own; the `lodistance`
   scenario checks both. It takes the chunks as they load: something built afterwards reaches it
   through `save-all flush` and its client command `lodistance reimport`.
-- **Shader packs** run through Iris on llvmpipe, slowly: `--shaders` takes an unpacked
-  pack folder, downloads Iris next to Sodium for the node's game version (`LH_NODE`), and
+- **Shader packs** run through Iris on llvmpipe, slowly: `--shaders` takes a pack's zip,
+  as players have it, or an unpacked folder, downloads Iris next to Sodium for the node's game version (`LH_NODE`), and
   `Scene.shaderPack` copies the pack into Iris's folder and turns it on before the first
   scenario. Photon does not load on llvmpipe (too much shared memory): use Complementary,
-  its zip from Modrinth unpacked into the scratchpad. The run folder is emptied at start, so a pack copied there by hand is lost.
+  its zip from Modrinth left as it is in the scratchpad. The run folder is emptied at start, so a pack copied there by hand is lost.
   On a machine with a graphics card Photon and Voxy do run (Gradle's `runClientGameTest`
   directly, `-Plh.mods` and `-Plh.shaderpack`): the `impostorshading` and `photonvoxy`
   scenarios need them. On 26.3 Iris 1.11 needs Fabric Loader 0.19.5 as Distant Horizons does
