@@ -562,9 +562,13 @@ come back, add it here in the same pull request: this file is what the next sess
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.
   Over the game's chunks its water and Distant Horizons' fought. `far_depth_merge.fsh` merges only
-  Distant Horizons' terrain past the game's chunks (`lhOverChunks`, `DepthMath.chunks`); the
+  Distant Horizons' terrain past the chunks the game holds (`lhGameChunk`, `DepthMath.chunks`); the
   `dhwater` scenario compares the lake with the mod off. Distant Horizons 3.4.1 crashes the
   headless game whenever it reads the picture back (`glReadPixels`, mod off too): check with 3.3.4.
+  Mobs through Distant Horizons' terrain near the player, sky in the depth view there (chunks
+  within the render distance the game has not loaded, which it draws alone): the merge left out
+  the whole square of the render distance. It reads which chunks the game holds instead, a texel
+  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`), the fade mask too.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.
