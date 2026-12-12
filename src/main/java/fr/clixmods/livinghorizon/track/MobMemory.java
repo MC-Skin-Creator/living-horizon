@@ -2332,13 +2332,19 @@ public final class MobMemory {
      */
     private void save() {
         if (file == null) return;
-        // Still being read: its mobs first, or the file would be written without them.
-        adoptRead(true);
-        dirty = false;
-        List<Saving> kept = new ArrayList<>(mobs.size());
-        for (Remembered mob : mobs.values()) {
-            // Those foreseen from the seed are the server's to share again, not this client's to keep.
-            if (!SeedDraws.foreseen(mob.id)) kept.add(new Saving(mob.saved(), mob, mob.nbt == null ? mob.parsed : null));
+        long started = Profile.begin(Profile.Section.SAVE_MOBS_COPY);
+        List<Saving> kept;
+        try {
+            // Still being read: its mobs first, or the file would be written without them.
+            adoptRead(true);
+            dirty = false;
+            kept = new ArrayList<>(mobs.size());
+            for (Remembered mob : mobs.values()) {
+                // Those foreseen from the seed are the server's to share again, not this client's to keep.
+                if (!SeedDraws.foreseen(mob.id)) kept.add(new Saving(mob.saved(), mob, mob.nbt == null ? mob.parsed : null));
+            }
+        } finally {
+            Profile.end(Profile.Section.SAVE_MOBS_COPY, started);
         }
         Path to = file;
         saving = SaveThread.run(() -> writeFile(to, kept));

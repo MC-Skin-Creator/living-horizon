@@ -80,6 +80,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.ResizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestKeptScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestingCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestingCostScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PublishCostScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.MobSaveCostScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestingImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestingLoopScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestingMountScenario;
@@ -127,6 +129,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
     private static final List<Scenario> SCENARIOS = List.of(
             new ImpostorsScenario(),
             new RestingCostScenario(),
+            new PublishCostScenario(),
+            new MobSaveCostScenario(),
             new OfflineTabListScenario(),
             new OptionsButtonScenario(),
             new OctahedralScenario(),
