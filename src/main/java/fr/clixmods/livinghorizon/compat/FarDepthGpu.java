@@ -217,6 +217,13 @@ public final class FarDepthGpu {
     private static boolean splitMerged, mergedThisFrame;
     /^* The depth view was kept this frame, from the split pass, merged depth and all. ^/
     private static boolean viewKept;
+    /^* Merges made in a split pass, for the game tests. ^/
+    private static long splitFrames;
+
+    /^* Merges made in a split pass since the game started. ^/
+    public static long splitFrames() {
+        return splitFrames;
+    }
 
     /^*
      * Whether the game's main pass is to be handed to it as a {@link SplitPass} this frame:
@@ -432,6 +439,7 @@ public final class FarDepthGpu {
         raw.setUniform("LhFarDepth", splitUniforms);
         raw.draw(3, 1, 0, 0);
         splitMerged = mergedThisFrame = true;
+        splitFrames++;
         FarDepth.gpuResult(true, "", main.width, main.height);
     }
 
