@@ -4,17 +4,17 @@ name: build
 # commit, and a push trigger as well would run every commit twice once a PR is open.
 # Closing is listened to as well: merging a feature/ or fix/ branch cancels its run
 # still in progress, which the merge made pointless. Every job skips on that event.
-# Labels are listened to for the `build` and `testing` labels alone: adding one starts the
-# full build without a new push, removing it falls back to the tests. Any other label, and
-# any label on a pull request into main (always built in full), runs nothing.
+# Labels are listened to for the `build`, `testing` and `testing-ping` labels alone: adding
+# one starts the full build without a new push, removing it falls back to the tests. Any
+# other label, and any label on a pull request into main (always built in full), runs nothing.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed, labeled, unlabeled]
 
 # By default a pull request runs the tests only: the unit tests of every Minecraft
 # version (one Fabric node each, no jar) and the changelog check. Into main
-# (the release pull request), or into any branch with the `build` or `testing` label, it compiles and
-# tests every Minecraft target instead and attaches the jars as short-lived workflow
+# (the release pull request), or into any branch with the `build`, `testing` or
+# `testing-ping` label, it compiles and tests every Minecraft target instead and attaches the jars as short-lived workflow
 # artifacts, so a PR can be test-installed before it merges.
 # These are not releases: no tag, no GitHub release, no version bump.
 #
@@ -26,22 +26,23 @@ on:
 # target is built leaves a marker naming the merged files and that version. The release
 # workflow finds it and publishes these jars rather than building again, provided the
 # pushed commit holds exactly the files built here; otherwise it builds every target itself.
-# A pull request into develop with the `testing` label does the same for the pre-release
-# its merge publishes for the testers (testing.yml), at develop's X.Y.Z-dev.N.
+# A pull request into develop with the `testing` or `testing-ping` label does the same for
+# the pre-release its merge publishes for the testers (testing.yml), at develop's X.Y.Z-dev.N.
 permissions:
   contents: read
 
 # A newer push to the same branch or PR makes the run in progress obsolete, and so do
-# merging a feature/ or fix/ branch and adding or removing the `build` or `testing` label. Any other
-# close (develop into main, a PR closed unmerged) and any other label (or any label into
-# main) take a group of their own, so that they cancel nothing.
+# merging a feature/ or fix/ branch and adding or removing the `build`, `testing` or
+# `testing-ping` label. Any other close (develop into main, a PR closed unmerged) and any
+# other label (or any label into main) take a group of their own, so that they cancel nothing.
 concurrency:
   group: >-
     ${{ ((github.event.action == 'closed'
     && !(github.event.pull_request.merged
     && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/'))))
     || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
-    && ((github.event.label.name != 'build' && github.event.label.name != 'testing')
+    && ((github.event.label.name != 'build' && github.event.label.name != 'testing'
+    && github.event.label.name != 'testing-ping')
     || github.base_ref == 'main')))
     && format('{0}-idle-{1}', github.workflow, github.run_id)
     || format('{0}-{1}', github.workflow, github.ref) }}
@@ -53,12 +54,13 @@ jobs:
   # nothing. The release turns the files into the version's section and posts it on
   # Modrinth, CurseForge and Discord.
   changelog:
-    # Nothing on a close, nor on a label other than `build` or `testing`, nor on any
-    # label into main.
+    # Nothing on a close, nor on a label other than `build`, `testing` or `testing-ping`,
+    # nor on any label into main.
     if: >-
       github.event.action != 'closed'
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || ((github.event.label.name == 'build' || github.event.label.name == 'testing')
+      || ((github.event.label.name == 'build' || github.event.label.name == 'testing'
+      || github.event.label.name == 'testing-ping')
       && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     steps:
@@ -75,17 +77,19 @@ jobs:
         run: node --test .github/scripts/*.test.js
 
   # The version the merge releases, worked out once on the merge GitHub prepared, with
-  # the same script as the release. Into develop, only with the `testing` label, whose
-  # merge publishes a pre-release for the testers; empty otherwise, and when the merge
-  # releases nothing: the jars then keep the version in the file. Also says whether the
-  # full build runs: always into main, elsewhere with the `build` or `testing` label.
+  # the same script as the release. Into develop, only with the `testing` or
+  # `testing-ping` label, whose merge publishes a pre-release for the testers; empty
+  # otherwise, and when the merge releases nothing: the jars then keep the version in the
+  # file. Also says whether the full build runs: always into main, elsewhere with the
+  # `build`, `testing` or `testing-ping` label.
   version:
-    # Nothing on a close, nor on a label other than `build` or `testing`, nor on any
-    # label into main.
+    # Nothing on a close, nor on a label other than `build`, `testing` or `testing-ping`,
+    # nor on any label into main.
     if: >-
       github.event.action != 'closed'
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || ((github.event.label.name == 'build' || github.event.label.name == 'testing')
+      || ((github.event.label.name == 'build' || github.event.label.name == 'testing'
+      || github.event.label.name == 'testing-ping')
       && github.base_ref != 'main'))
     runs-on: ubuntu-latest
     outputs:
@@ -95,7 +99,8 @@ jobs:
       full: >-
         ${{ github.base_ref == 'main'
         || contains(github.event.pull_request.labels.*.name, 'build')
-        || contains(github.event.pull_request.labels.*.name, 'testing') }}
+        || contains(github.event.pull_request.labels.*.name, 'testing')
+        || contains(github.event.pull_request.labels.*.name, 'testing-ping') }}
       versions: ${{ steps.versions.outputs.nodes }}
 
     steps:
@@ -109,7 +114,9 @@ jobs:
         id: version
         env:
           BASE: ${{ github.base_ref }}
-          TESTING: ${{ contains(github.event.pull_request.labels.*.name, 'testing') }}
+          TESTING: >-
+            ${{ contains(github.event.pull_request.labels.*.name, 'testing')
+            || contains(github.event.pull_request.labels.*.name, 'testing-ping') }}
         run: |
           set -euo pipefail
           version=''
@@ -160,7 +167,8 @@ jobs:
   # from stonecutter.properties.toml), so every version's Stonecutter branches compile and
   # pass. check runs the tests and compiles the client game tests where they exist; no
   # jar is made. The other loaders are compiled on the pull request into main, or with
-  # the `build` or `testing` label: their sources are the same, only the platform code differs.
+  # the `build`, `testing` or `testing-ping` label: their sources are the same, only the
+  # platform code differs.
   test:
     needs: version
     if: needs.version.outputs.code == 'true' && needs.version.outputs.full != 'true'
@@ -212,7 +220,7 @@ jobs:
           path: versions/${{ matrix.node }}/build/reports/tests/test
           retention-days: 7
 
-  # Into main, or with the `build` or `testing` label: every target, its tests and its jar.
+  # Into main, or with the `build`, `testing` or `testing-ping` label: every target, its tests and its jar.
   build:
     needs: version
     if: needs.version.outputs.code == 'true' && needs.version.outputs.full == 'true'
@@ -366,8 +374,9 @@ jobs:
 
   # Only once every target built: the marker tells the release that this run holds the
   # jars of every target for these files (the merge's tree) at this version. Skipped with
-  # the build, and without a version (into develop without the `testing` label): the
-  # release then builds itself. Skipped as well when only documentation changed.
+  # the build, and without a version (into develop without the `testing` or
+  # `testing-ping` label): the release then builds itself. Skipped as well when only
+  # documentation changed.
   prebuilt:
     needs: [version, build]
     if: needs.version.outputs.version != ''

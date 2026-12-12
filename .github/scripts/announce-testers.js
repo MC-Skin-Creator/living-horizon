@@ -15,7 +15,7 @@
  * build to find. A post deleted since, or one Discord refuses, gets a new post.
  *
  * DISCORD_ROLE_TESTERS (a repository variable) holds the ID of the role to ping; without
- * it, no ping. Without a webhook the script says so and exits cleanly.
+ * it, no ping. testing.yml hands it over only for the `testing-ping` label. Without a webhook the script says so and exits cleanly.
  */
 'use strict';
 

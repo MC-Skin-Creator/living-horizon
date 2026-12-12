@@ -5,8 +5,9 @@ description: Write the Discord message that asks testers to try the latest build
 
 # Announce a build of develop to test
 
-A pull request merged into `develop` with the `testing` label publishes a GitHub pre-release
-`vX.Y.Z-dev.N` and posts the call for testing in the testers' forum on its own
+A pull request merged into `develop` with the `testing` label (no ping) or `testing-ping` (the
+testers' role pinged) publishes a GitHub pre-release `vX.Y.Z-dev.N` and posts the call for
+testing in the testers' forum on its own
 (`.github/workflows/testing.yml`, `.github/scripts/announce-testers.js`, see `CLAUDE.md`). This
 skill is for the other cases: the workflow had no webhook, its post failed, or the user wants
 the text to paste elsewhere. Without the label, nothing is published, so the newest
