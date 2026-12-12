@@ -26,6 +26,27 @@ class ProfileTest {
     }
 
     @Test
+    void addsUpWhatASectionCostInAFrame() {
+        Profile.Stat stat = new Profile.Stat();
+        stat.record(3_000_000L, -1, 10 * SECOND);
+        stat.record(4_000_000L, -1, 10 * SECOND);
+        assertEquals(0L, stat.frameNanos());
+        stat.frame();
+        assertEquals(7_000_000L, stat.frameNanos());
+        // A frame in which it did not run cost nothing.
+        stat.frame();
+        assertEquals(0L, stat.frameNanos());
+    }
+
+    @Test
+    void theSectionsOffTheGamesThreadNeverMakeAFrameLonger() {
+        assertFalse(Profile.Section.PUBLISH.inFrame());
+        assertFalse(Profile.Section.SAVE_MOBS.inFrame());
+        assertTrue(Profile.Section.EXTRACT.inFrame());
+        assertTrue(Profile.Section.TICK_MOBS_CHOOSE.inFrame());
+    }
+
+    @Test
     void aSecondSlotIsReusedOnlyAfterItsTimeHasPassed() {
         Profile.Stat stat = new Profile.Stat();
         stat.record(9_000_000L, -1, 3 * SECOND);
