@@ -2,7 +2,6 @@ package fr.clixmods.livinghorizon;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 
 /**
  * What each part of the mod costs, section by section, for the debug panel and {@code /livinghorizon}:
@@ -165,7 +164,10 @@ public final class Profile {
 
     /** One line of milliseconds with two decimals. */
     public static String millis(double nanos) {
-        return String.format(Locale.ROOT, "%.2f", nanos / 1_000_000.0);
+        // Written by hand: String.format, a hundred times a frame for the debug panel, was most of its cost.
+        long hundredths = Math.round(nanos / 10_000.0);
+        long whole = Math.abs(hundredths) / 100, cents = Math.abs(hundredths) % 100;
+        return (hundredths < 0 ? "-" : "") + whole + (cents < 10 ? ".0" : ".") + cents;
     }
 
     /** The numbers of one section: the last time, the average, the worst of the last five seconds. */

@@ -132,7 +132,9 @@ public final class LivingHorizonClient {
                 Events.register(new KeyMapping("key.livinghorizon.debugPrevious", InputConstants.Type.KEYSYM,
                         InputConstants.KEY_PAGEUP, category)),
                 Events.register(new KeyMapping("key.livinghorizon.debugFreeze", InputConstants.Type.KEYSYM,
-                        InputConstants.KEY_END, category)));
+                        InputConstants.KEY_END, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugReset", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_HOME, category)));
 
         Events.tick(LivingHorizonClient::tick);
         Events.hud(LivingHorizonClient::drawHud);

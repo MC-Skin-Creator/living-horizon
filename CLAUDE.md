@@ -1170,8 +1170,11 @@ come back, add it here in the same pull request: this file is what the next sess
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in
   every language at 1280x720 to 2560x1440 and GUI scales 1 to auto, and draws them into
   `build/ui-preview/debug-panel/`: look there before starting the game. A spike: the *Spikes* page
-  (`FrameHistory`, the costliest sections of that very frame), End freezes the panel. The
-  `debugpanel` scenario checks it in the game.
+  (`FrameHistory`, the costliest sections of that very frame), End freezes the panel, Home resets
+  it. The panel costing frames: only the page shown is read and laid out, once a tick, and drawn
+  every frame from that; `String.format` a hundred times a frame (`Profile.millis` is written by
+  hand) and a rectangle per frame of the graph were most of it. The `debugpanel` scenario checks it
+  in the game and logs what it costs, page by page and frozen (drawing alone).
 - **Nothing drawn in the world while a distance setting is hovered** (the distance preview,
   `render/DistancePreview`): an entity's render type is fogged like an entity, and the game's
   fog had faded a 128-block fence out completely at the default render distance. From 1.21.11

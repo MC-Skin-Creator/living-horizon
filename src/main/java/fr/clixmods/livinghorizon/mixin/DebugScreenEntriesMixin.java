@@ -24,7 +24,7 @@ abstract class DebugScreenEntriesMixin {
     //? if >=26.4 {
     /*@Inject(method = "bootstrap", at = @At("TAIL"))
     private static void livinghorizon$register(WritableRegistry<DebugScreenEntry> registry, CallbackInfo ci) {
-        Registry.register(registry, DebugHudEntry.ID, DebugHudEntry.INSTANCE);
+        for (DebugHudEntry entry : DebugHudEntry.ALL) Registry.register(registry, entry.id, entry);
         Registry.register(registry, FakeEntitiesDebugEntry.ID, new FakeEntitiesDebugEntry());
     }
     *///?} else {
@@ -35,7 +35,7 @@ abstract class DebugScreenEntriesMixin {
 
     @Inject(method = "<clinit>", at = @At("TAIL"))
     private static void livinghorizon$register(CallbackInfo ci) {
-        register(DebugHudEntry.ID, DebugHudEntry.INSTANCE);
+        for (DebugHudEntry entry : DebugHudEntry.ALL) register(entry.id, entry);
         register(FakeEntitiesDebugEntry.ID, new FakeEntitiesDebugEntry());
     }
     //?}

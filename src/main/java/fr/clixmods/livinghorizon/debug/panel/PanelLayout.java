@@ -7,10 +7,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Fits a {@link Panel} on the screen, top left: the header, then each page's blocks top to
- * bottom and in columns as tall as the screen leaves them. A page whose columns are wider
- * than the screen goes on as many screens as it needs, so that nothing is ever cut off at
- * any window size or GUI scale. Long text wraps at a space; a table too wide for the screen
+ * Fits a {@link Panel} on the screen, top left: the header, then the blocks of the page shown,
+ * top to bottom and in columns as tall as the screen leaves them. A page whose columns are wider
+ * than the screen is split into parts, shown one at a time, so that nothing is ever cut off at
+ * any window size or GUI scale. Only the page shown is laid out: the panel is laid out every
+ * frame. Long text wraps at a space; a table too wide for the screen
  * shortens its first column, then leaves out its last ones.
  *
  * <p>The result is a list of drawing operations, in screen coordinates: {@link Laid#paint}
@@ -19,7 +20,7 @@ import java.util.Locale;
 public final class PanelLayout {
     /** Between the screen's edge and the backdrop, and between the backdrop and the text. */
     public static final int MARGIN = 2, PAD = 3;
-    static final int COLUMN_GAP = 10, BLOCK_GAP = 4, CELL_GAP = 6, INDENT = 8, GRAPH_HEIGHT = 28, GRAPH_WIDTH = 240;
+    static final int COLUMN_GAP = 10, BLOCK_GAP = 4, CELL_GAP = 6, INDENT = 8, GRAPH_HEIGHT = 28, GRAPH_WIDTH = 240, BAR_WIDTH = 2;
     /** Text wraps at this width at most, so that a long line does not take a whole column on a wide screen. */
     static final int WRAP = 320;
     static final int BACKDROP = 0xB0000000, RULE = 0x40FFFFFF, TITLE = 0xFFFFFFFF, PAGE = 0xFFFFFF55,
@@ -41,10 +42,11 @@ public final class PanelLayout {
     }
 
     /**
-     * A panel laid out: what to draw, how many screens its pages take, which one this is, the
-     * name of its page, and the box it takes on screen.
+     * A panel laid out: what to draw, which page is shown and how many parts it takes, which
+     * part this is, the page's name, and the box it takes on screen.
      */
-    public record Laid(List<Op> ops, int screens, int screen, String page, int left, int top, int right, int bottom) {
+    public record Laid(List<Op> ops, int page, int parts, int part, String name, int left, int top, int right,
+                       int bottom) {
         public void paint(PanelCanvas canvas) {
             for (Op op : ops) {
                 if (op.fill()) canvas.fill(op.x, op.y, op.width, op.height, op.argb);
@@ -60,11 +62,14 @@ public final class PanelLayout {
     private record Line(List<Piece> pieces, int width, int height) {
     }
 
-    private record Part(String name, List<List<Line>> columns, int[] widths) {
+    private record Part(List<List<Line>> columns, int[] widths) {
     }
 
-    /** Lays the panel out for a screen of {@code width} by {@code height} GUI pixels; {@code screen} wraps round. */
-    public static Laid lay(PanelCanvas canvas, Panel panel, int width, int height, int screen) {
+    /**
+     * Lays page {@code page} of the panel out for a screen of {@code width} by {@code height} GUI
+     * pixels, its part {@code part}: both wrap round.
+     */
+    public static Laid lay(PanelCanvas canvas, Panel panel, int width, int height, int page, int part) {
         int rowHeight = canvas.lineHeight() + 1;
         int maxWidth = Math.max(40, width - 2 * (MARGIN + PAD));
         int maxHeight = Math.max(rowHeight, height - 2 * (MARGIN + PAD));
@@ -87,19 +92,18 @@ public final class PanelLayout {
         }
         int bodyHeight = Math.max(rowHeight, maxHeight - headerHeight);
 
+        int pages = Math.max(1, panel.pages().size());
+        int shownPage = Math.floorMod(page, pages);
+        Panel.Page current = panel.pages().isEmpty() ? new Panel.Page("", List.of()) : panel.pages().get(shownPage);
         List<Part> parts = new ArrayList<>();
-        for (Panel.Page page : panel.pages()) {
-            List<List<Line>> columns = pack(canvas, page.blocks(), maxWidth, wrap, bodyHeight, rowHeight);
-            split(page.name(), columns, maxWidth, parts);
-        }
-        if (parts.isEmpty()) parts.add(new Part("", List.of(), new int[0]));
-        int screens = parts.size();
-        int shown = Math.floorMod(screen, screens);
-        Part part = parts.get(shown);
+        split(pack(canvas, current.blocks(), maxWidth, wrap, bodyHeight, rowHeight), maxWidth, parts);
+        int shownPart = Math.floorMod(part, parts.size());
+        Part laidPart = parts.get(shownPart);
 
         List<Op> ops = new ArrayList<>();
         int x = MARGIN + PAD, y = MARGIN + PAD, used = 0;
-        for (Line line : flow(canvas, List.of(titleRow(panel, part.name(), shown + 1, screens, hint)), maxWidth, rowHeight)) {
+        Panel.Row title = titleRow(panel, current.name(), shownPage + 1, pages, shownPart + 1, parts.size(), hint);
+        for (Line line : flow(canvas, List.of(title), maxWidth, rowHeight)) {
             used = Math.max(used, draw(ops, line, x, y));
             y += line.height();
         }
@@ -114,20 +118,20 @@ public final class PanelLayout {
         int rule = y + 1;
         y += BLOCK_GAP;
         int bodyTop = y, columnX = x, bottom = y;
-        for (int c = 0; c < part.columns().size(); c++) {
+        for (int c = 0; c < laidPart.columns().size(); c++) {
             int columnY = bodyTop;
-            for (Line line : part.columns().get(c)) {
+            for (Line line : laidPart.columns().get(c)) {
                 draw(ops, line, columnX, columnY);
                 columnY += line.height();
             }
             bottom = Math.max(bottom, columnY);
-            columnX += part.widths()[c] + COLUMN_GAP;
+            columnX += laidPart.widths()[c] + COLUMN_GAP;
         }
-        if (!part.columns().isEmpty()) used = Math.max(used, columnX - COLUMN_GAP - x);
+        if (!laidPart.columns().isEmpty()) used = Math.max(used, columnX - COLUMN_GAP - x);
         int right = x + used + PAD, bottomEdge = bottom + PAD;
         ops.add(0, new Op(MARGIN, MARGIN, right - MARGIN, bottomEdge - MARGIN, BACKDROP, null));
         ops.add(1, new Op(x, rule, used, 1, RULE, null));
-        return new Laid(ops, screens, shown, part.name(), MARGIN, MARGIN, right, bottomEdge);
+        return new Laid(ops, shownPage, parts.size(), shownPart, current.name(), MARGIN, MARGIN, right, bottomEdge);
     }
 
     private static int headerHeight(int titleLines, List<Line> header, boolean graph, int rowHeight) {
@@ -138,14 +142,14 @@ public final class PanelLayout {
     private static int titleLines(PanelCanvas canvas, Panel panel, boolean hint, int width, int rowHeight) {
         int lines = 1;
         for (Panel.Page page : panel.pages()) {
-            lines = Math.max(lines, flow(canvas, List.of(titleRow(panel, page.name(), 99, 99, hint)), width, rowHeight).size());
+            lines = Math.max(lines, flow(canvas, List.of(titleRow(panel, page.name(), 9, 9, 9, 9, hint)), width, rowHeight).size());
         }
         return lines;
     }
 
-    /** The panel's name, the page's and where it is among the screens, the status, then the keys, dim. */
-    private static Panel.Row titleRow(Panel panel, String page, int screen, int screens, boolean hint) {
-        String where = page.isEmpty() ? screen + "/" + screens : page + " " + screen + "/" + screens;
+    /** The panel's name, the page's and where it is among the pages (and its parts), the status, then the keys, dim. */
+    private static Panel.Row titleRow(Panel panel, String page, int index, int pages, int part, int parts, boolean hint) {
+        String where = (page.isEmpty() ? "" : page + " ") + index + "/" + pages + (parts > 1 ? " (" + part + "/" + parts + ")" : "");
         List<String> cells = new ArrayList<>(List.of(panel.title(), where));
         List<Integer> colors = new ArrayList<>(List.of(TITLE, PAGE));
         if (panel.status() != null) {
@@ -184,6 +188,15 @@ public final class PanelLayout {
                 String cell = row.cells()[c];
                 if (cell == null) continue;
                 int color = row.colors()[Math.min(c, row.colors().length - 1)];
+                // The whole cell where it fits, as one piece: most do, and splitting each into words every frame costs.
+                int cellWidth = canvas.width(cell);
+                int whole = pieces.isEmpty() ? cursor : cursor + space;
+                if (whole + cellWidth <= width && cell.indexOf(' ') != 0) {
+                    pieces.add(new Piece(whole, cell, color));
+                    cursor = whole + cellWidth;
+                    lineWidth = Math.max(lineWidth, cursor);
+                    continue;
+                }
                 for (String word : cell.split(" ")) {
                     if (word.isEmpty()) continue;
                     int wordWidth = canvas.width(word);
@@ -317,10 +330,10 @@ public final class PanelLayout {
         return columns;
     }
 
-    /** Groups a page's columns into screens no wider than {@code width}. */
-    private static void split(String name, List<List<Line>> columns, int width, List<Part> parts) {
+    /** Groups a page's columns into parts no wider than {@code width}. */
+    private static void split(List<List<Line>> columns, int width, List<Part> parts) {
         if (columns.isEmpty()) {
-            parts.add(new Part(name, List.of(), new int[0]));
+            parts.add(new Part(List.of(), new int[0]));
             return;
         }
         List<List<Line>> current = new ArrayList<>();
@@ -331,7 +344,7 @@ public final class PanelLayout {
             for (Line line : column) columnWidth = Math.max(columnWidth, line.width());
             int needed = current.isEmpty() ? columnWidth : used + COLUMN_GAP + columnWidth;
             if (!current.isEmpty() && needed > width) {
-                parts.add(new Part(name, current, widths.stream().mapToInt(Integer::intValue).toArray()));
+                parts.add(new Part(current, widths.stream().mapToInt(Integer::intValue).toArray()));
                 current = new ArrayList<>();
                 widths = new ArrayList<>();
                 needed = columnWidth;
@@ -340,7 +353,7 @@ public final class PanelLayout {
             widths.add(columnWidth);
             used = needed;
         }
-        parts.add(new Part(name, current, widths.stream().mapToInt(Integer::intValue).toArray()));
+        parts.add(new Part(current, widths.stream().mapToInt(Integer::intValue).toArray()));
     }
 
     // --- Graph -------------------------------------------------------------------------------
@@ -364,23 +377,32 @@ public final class PanelLayout {
             }
         }
         ops.add(new Op(x, y, graphWidth, GRAPH_HEIGHT, GRAPH_BACK, null));
-        // Bars next to each other of one height and colour are one rectangle: steady frames cost a fill, not hundreds.
+        // A bar every BAR_WIDTH pixels, the worst of as many frames: as many frames as pixels, half
+        // the rectangles. Bars next to each other of one height and colour are one rectangle.
+        int bars = count / BAR_WIDTH, start = frames.length - bars * BAR_WIDTH;
         int runStart = 0, runBar = -1, runColor = 0, runMod = -1;
-        for (int i = 0; i <= count; i++) {
+        for (int b = 0; b <= bars; b++) {
             int bar = 0, color = 0, mod = 0;
-            if (i < count) {
-                long frame = frames[first + i];
+            if (b < bars) {
+                long frame = 0, top = 0;
+                boolean spike = false;
+                for (int i = start + b * BAR_WIDTH; i < start + (b + 1) * BAR_WIDTH; i++) {
+                    frame = Math.max(frame, frames[i]);
+                    top = Math.max(top, graph.top()[i]);
+                    spike |= graph.spikes()[i];
+                }
                 bar = bar(frame, scale);
-                color = graph.spikes()[first + i] ? BAR_SPIKE : frame > THIRTY ? BAR_SLOW : BAR;
-                mod = Math.min(bar, bar(graph.top()[first + i], scale));
-                if (i > 0 && bar == runBar && color == runColor && mod == runMod) continue;
+                color = spike ? BAR_SPIKE : frame > THIRTY ? BAR_SLOW : BAR;
+                // The mod's part where it is a pixel at least: a sliver on every bar would double the rectangles.
+                mod = Math.min(bar, (int) Math.round((double) top / scale * GRAPH_HEIGHT));
+                if (b > 0 && bar == runBar && color == runColor && mod == runMod) continue;
             }
-            if (i > 0) {
-                int runX = x + graphWidth - count + runStart, runWidth = i - runStart;
+            if (b > 0) {
+                int runX = x + graphWidth - bars * BAR_WIDTH + runStart * BAR_WIDTH, runWidth = (b - runStart) * BAR_WIDTH;
                 ops.add(new Op(runX, y + GRAPH_HEIGHT - runBar, runWidth, runBar, runColor, null));
                 if (runMod > 0) ops.add(new Op(runX, y + GRAPH_HEIGHT - runMod, runWidth, runMod, BAR_MOD, null));
             }
-            runStart = i;
+            runStart = b;
             runBar = bar;
             runColor = color;
             runMod = mod;

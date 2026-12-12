@@ -52,32 +52,62 @@ public final class DebugPages {
         return severity == 2 ? OFF : severity == 1 ? SLOW : GREY;
     }
 
-    /** The F3 screen's lines, as the panel showed them before it had pages: the costs are added by the caller. */
-    static List<Row> f3(Lang lang, Readings r) {
-        List<Row> rows = new ArrayList<>();
-        rows.add(Row.of(lang.get(KEY + "hud.title") + " v" + r.version(), WHITE));
-        rows.addAll(state(lang, r, true));
-        rows.add(Row.of(lang.get(KEY + "hud.opts"), GREY));
-        for (int i = 0; i < OPTIONS.length; i++) {
-            rows.add(Row.of("  " + option(lang, r, i), r.options()[i] ? ON : OFF));
+    /** The mod's entries in the F3 debug options, and the end of each id: {@code livinghorizon:living_horizon_<id>}. */
+    public enum F3 {
+        MOBS("mobs"), TERRAIN("terrain"), COSTS("costs");
+
+        final String id;
+
+        F3(String id) {
+            this.id = id;
         }
-        if (r.depthView() != 0) rows.add(depthView(lang, r));
-        return rows;
+
+        /** The key of its title in {@code lang/}. */
+        String titleKey() {
+            return "livinghorizon.debug.f3.title." + id;
+        }
     }
 
-    /** Cost and mobs, the marks (as lines when {@code marksAsLines}), far terrain and occlusion. */
-    private static List<Row> state(Lang lang, Readings r, boolean marksAsLines) {
+    /** The pages, in order: the mobs on screen, the far terrain and the optimisations, the costs, the spikes. */
+    public static final int MOBS = 0, TERRAIN = 1, COSTS = 2, SPIKES = 3, PAGES = 4;
+
+    /** Whether a page shows what {@link Readings} holds of the mobs and the far terrain: it costs a loop over every copy. */
+    public static boolean needsState(int page) {
+        return page == MOBS || page == TERRAIN;
+    }
+
+    /** Whether a page shows the cost of each section. */
+    public static boolean needsCosts(int page) {
+        return page == COSTS;
+    }
+
+    /** The F3 entry of the mobs on screen: the cost, the mobs, what became of each, two to a line. */
+    static List<Row> mobsRows(Lang lang, Readings r) {
         List<Row> rows = new ArrayList<>();
         rows.add(Row.of(lang.get(KEY + "hud.cost", r.tickMillis(), r.extractMillis(), r.drawn(), r.skipped()), GREY));
         rows.add(Row.of(lang.get(KEY + "hud.mobs", r.remembered(), r.chosen(), r.built(), r.waiting(), r.sent()), GREY));
-        if (marksAsLines) {
-            for (Mark mark : Mark.values()) rows.add(Row.of(markLabel(lang, mark) + " : " + r.marks()[mark.ordinal()], mark.color));
-        }
-        rows.addAll(terrain(lang, r));
         return rows;
     }
 
-    private static List<Row> terrain(Lang lang, Readings r) {
+    /** What became of the mobs last frame, two kinds to a row: a label and its count, each in its colour. */
+    static List<Row> marks(Lang lang, Readings r) {
+        List<Row> rows = new ArrayList<>();
+        Mark[] all = Mark.values();
+        for (int i = 0; i < all.length; i += 2) {
+            Mark a = all[i];
+            if (i + 1 < all.length) {
+                Mark b = all[i + 1];
+                rows.add(new Row(new String[]{markLabel(lang, a), String.valueOf(r.marks()[a.ordinal()]),
+                        markLabel(lang, b), String.valueOf(r.marks()[b.ordinal()])}, new int[]{a.color, a.color, b.color, b.color}));
+            } else {
+                rows.add(new Row(new String[]{markLabel(lang, a), String.valueOf(r.marks()[a.ordinal()])}, new int[]{a.color, a.color}));
+            }
+        }
+        return rows;
+    }
+
+    /** The far terrain's depth and reads, the occlusion, how far the server sends mobs, the depth view. */
+    static List<Row> terrain(Lang lang, Readings r) {
         List<Row> rows = new ArrayList<>();
         rows.add(Row.of(lang.get(KEY + "hud.depth", r.depthState(), lang.get(r.merged() ? KEY + "yes" : KEY + "no")), GREY));
         rows.add(Row.of(lang.get(KEY + "hud.reads", r.threads(), r.pending(), r.columns()), GREY));
@@ -86,11 +116,22 @@ public final class DebugPages {
             rows.add(Row.of(lang.get(KEY + "hud.queries", r.queries()), GREY));
         }
         rows.add(Row.of(lang.get(KEY + "hud.reach", r.reach()), GREY));
+        if (r.depthView() != 0) rows.add(Row.of(lang.get(KEY + "hud.view", lang.get(KEY + "depth." + r.depthView())), GREY));
         return rows;
     }
 
-    private static Row depthView(Lang lang, Readings r) {
-        return Row.of(lang.get(KEY + "hud.view", lang.get(KEY + "depth." + r.depthView())), GREY);
+    /** The optimisations, on in green and off in red, two to a row. */
+    static List<Row> options(Lang lang, Readings r) {
+        List<Row> rows = new ArrayList<>();
+        int half = (OPTIONS.length + 1) / 2;
+        for (int i = 0; i < half; i++) {
+            int j = i + half;
+            rows.add(j < OPTIONS.length
+                    ? new Row(new String[]{option(lang, r, i), option(lang, r, j)},
+                    new int[]{r.options()[i] ? ON : OFF, r.options()[j] ? ON : OFF})
+                    : Row.of(option(lang, r, i), r.options()[i] ? ON : OFF));
+        }
+        return rows;
     }
 
     private static String markLabel(Lang lang, Mark mark) {
@@ -102,47 +143,36 @@ public final class DebugPages {
     }
 
     /**
-     * The whole panel.
+     * The panel, with the blocks of page {@code page} alone: the others are names, laid out only
+     * when shown. Built every frame.
      *
      * @param graph  the frames to draw, or null
-     * @param keys   the names of the keys that turn the pages back and forth and freeze the panel
+     * @param keys   the names of the keys that turn the pages back and forth, freeze the panel and reset it
      * @param now    when the spikes' ages are counted from: the moment it was frozen, if it is
      * @param frozen whether the panel is frozen
      */
     public static Panel panel(Lang lang, Readings r, FrameHistory.Summary summary, List<FrameHistory.Spike> spikes,
-                              FrameHistory.@Nullable Graph graph, String[] keys, long now, boolean frozen) {
+                              FrameHistory.@Nullable Graph graph, String[] keys, long now, boolean frozen, int page) {
         List<Row> header = List.of(new Row(new String[]{lang.get(KEY + "panel.fps", summary.fps()),
                 lang.get(KEY + "panel.frame", Profile.millis(summary.averageNanos())),
                 lang.get(KEY + "panel.slow", Profile.millis(summary.slowNanos())),
                 lang.get(KEY + "panel.worst", FrameHistory.WORST_SECONDS, Profile.millis(summary.worstNanos()))},
                 new int[]{summary.fps() >= 60 ? ON : summary.fps() >= 30 ? SLOW : OFF, WHITE, GREY, GREY}));
-        List<Panel.Page> pages = List.of(
-                new Panel.Page(lang.get(KEY + "panel.page.overview"), overview(lang, r)),
-                new Panel.Page(lang.get(KEY + "panel.page.costs"), costs(lang, r)),
-                new Panel.Page(lang.get(KEY + "panel.page.spikes"), spikes(lang, summary, spikes, now)),
-                new Panel.Page(lang.get(KEY + "panel.page.options"), options(lang, r)));
-        return new Panel(lang.get(KEY + "hud.title") + " v" + r.version(), frozen ? lang.get(KEY + "panel.frozen") : null,
-                header, graph, lang.get(KEY + "panel.hint", keys[0], keys[1], keys[2]), pages);
-    }
-
-    private static List<Block> overview(Lang lang, Readings r) {
-        List<Block> blocks = new ArrayList<>();
-        blocks.add(Block.flowing(null, state(lang, r, false)));
-        List<Row> marks = new ArrayList<>();
-        Mark[] all = Mark.values();
-        for (int i = 0; i < all.length; i += 2) {
-            Mark a = all[i];
-            if (i + 1 < all.length) {
-                Mark b = all[i + 1];
-                marks.add(new Row(new String[]{markLabel(lang, a), String.valueOf(r.marks()[a.ordinal()]),
-                        markLabel(lang, b), String.valueOf(r.marks()[b.ordinal()])}, new int[]{a.color, a.color, b.color, b.color}));
-            } else {
-                marks.add(new Row(new String[]{markLabel(lang, a), String.valueOf(r.marks()[a.ordinal()])}, new int[]{a.color, a.color}));
-            }
+        int shown = Math.floorMod(page, PAGES);
+        String[] names = {"mobs", "terrain", "costs", "spikes"};
+        List<Panel.Page> pages = new ArrayList<>(PAGES);
+        for (int i = 0; i < PAGES; i++) {
+            List<Block> blocks = i != shown ? List.of() : switch (i) {
+                case MOBS -> List.of(Block.flowing(null, mobsRows(lang, r)), Block.table(null, marks(lang, r), false, true, false, true));
+                case TERRAIN -> List.of(Block.flowing(null, terrain(lang, r)),
+                        Block.table(lang.get(KEY + "hud.opts"), options(lang, r), false, false));
+                case COSTS -> costs(lang, r);
+                default -> spikes(lang, summary, spikes, now);
+            };
+            pages.add(new Panel.Page(lang.get(KEY + "panel.page." + names[i]), blocks));
         }
-        blocks.add(Block.table(null, marks, false, true, false, true));
-        if (r.depthView() != 0) blocks.add(Block.flowing(null, List.of(depthView(lang, r))));
-        return blocks;
+        return new Panel(lang.get(KEY + "hud.title") + " v" + r.version(), frozen ? lang.get(KEY + "panel.frozen") : null,
+                header, graph, lang.get(KEY + "panel.hint", keys[0], keys[1], keys[2], keys[3]), pages);
     }
 
     private static List<Block> costs(Lang lang, Readings r) {
@@ -199,18 +229,5 @@ public final class DebugPages {
         }
         blocks.add(Block.table(null, rows, true, true, false, true));
         return blocks;
-    }
-
-    private static List<Block> options(Lang lang, Readings r) {
-        List<Row> rows = new ArrayList<>();
-        int half = (OPTIONS.length + 1) / 2;
-        for (int i = 0; i < half; i++) {
-            int j = i + half;
-            rows.add(j < OPTIONS.length
-                    ? new Row(new String[]{option(lang, r, i), option(lang, r, j)},
-                    new int[]{r.options()[i] ? ON : OFF, r.options()[j] ? ON : OFF})
-                    : Row.of(option(lang, r, i), r.options()[i] ? ON : OFF));
-        }
-        return List.of(Block.table(null, rows, false, false));
     }
 }
