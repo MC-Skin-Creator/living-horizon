@@ -262,7 +262,11 @@ public final class FarDepthGpu {
             pass.setPipeline(pipeline);
             pass.setUniform("DhDepth", preparedDepth, nearest());
             pass.setUniform("LhFarDepth", preparedUniforms);
+            // Only round the figures: elsewhere the world's pass keeps the game's own depth.
+            int[] region = FarDepth.gpuRegion();
+            if (region != null) pass.enableScissor(region[0], region[1], region[2], region[3]);
             pass.draw(3, 1, 0, 0);
+            if (region != null) pass.disableScissor();
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
             FarDepth.gpuResult(true, "", main.width, main.height);
         } catch (Throwable e) {
@@ -309,6 +313,7 @@ public final class FarDepthGpu {
                 // Without Distant Horizons' depth this frame, the copy stands in and goes unread.
                 pass.setUniform("DhDepth", preparedDepth != null ? preparedDepth : copy, nearest());
                 pass.setUniform("LhFadeMask", uniforms);
+                scissor(pass);
                 pass.draw(3, 1, 0, 0);
             }
             fading = true;
@@ -506,8 +511,20 @@ public final class FarDepthGpu {
             RenderSystem.bindDefaultUniforms(pass);
             pass.setPipeline(blit);
             pass.setUniform("InSampler", from, nearest());
+            scissor(pass);
             pass.draw(3, 1, 0, 0);
         }
+    }
+
+    /^*
+     * Holds a pass of the fade to the part of the picture this frame works on
+     * ({@link FarDepth#gpuRegion()}): outside it nothing was merged, so the mask has nothing to
+     * empty there and the depth needs no copy. Full-screen passes, four for each of Distant
+     * Horizons' two fades, were most of what the mod cost with it.
+     ^/
+    private static void scissor(RenderPass pass) {
+        int[] region = FarDepth.gpuRegion();
+        if (region != null) pass.enableScissor(region[0], region[1], region[2], region[3]);
     }
 
     /^* A depth texture like the game's, to keep its depth in while the fade runs. ^/

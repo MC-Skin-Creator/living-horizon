@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 //?}
 import fr.clixmods.livinghorizon.FarConfig;
 import org.jspecify.annotations.Nullable;
+import java.util.function.Supplier;
 
 /**
  * The far-terrain mods' fog on the world's entities, without a shader pack: each mod's
@@ -36,9 +37,7 @@ public final class FarFog {
     public static DhFog.@Nullable Ramps capped(float environmentalStart, float environmentalEnd,
                                               float renderDistanceStart, float renderDistanceEnd) {
         DhFog.Ramps ramps = choose(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
-        written = ramps == null ? "" : String.format(java.util.Locale.ROOT, "; every way %.0f..%.0f, across %.0f..%.0f blocks, at most %.2f",
-                ramps.environmentalStart(), ramps.environmentalEnd(), ramps.renderDistanceStart(),
-                ramps.renderDistanceEnd(), ramps.alpha());
+        written = ramps;
         return ramps;
     }
 
@@ -48,8 +47,7 @@ public final class FarFog {
      */
     static DhFog.@Nullable Smooth cappedSmooth(float start) {
         DhFog.Smooth fog = chooseSmooth(start);
-        written = fog == null ? "" : String.format(java.util.Locale.ROOT, "; %s %.0f..%.0f blocks, at most %.2f",
-                fog.spherical() ? "every way" : "across", fog.start(), fog.end(), fog.alpha());
+        written = fog;
         return fog;
     }
 
@@ -124,6 +122,11 @@ public final class FarFog {
         }
 
         @Override
+        public void source(Supplier<String> whose) {
+            source = whose;
+        }
+
+        @Override
         public <T> @Nullable T game(String why) {
             return FarFog.game(why);
         }
@@ -131,18 +134,31 @@ public final class FarFog {
 
     // --- What /livinghorizon lod says --------------------------------------------------------
 
-    /** Whose fog the figures got last, and why. */
-    private static volatile String source = "not written yet";
+    /**
+     * Whose fog the figures got last, and why: a {@code String}, or a {@code Supplier<String>}
+     * put in words only when asked (a mod's settings, formatted on every fog update, were a cost
+     * of every frame with Distant Horizons).
+     */
+    private static volatile Object source = "not written yet";
 
-    /** The ramps the figures got last, in words. */
-    private static volatile String written = "";
+    /** The ramps ({@link DhFog.Ramps} or {@link DhFog.Smooth}) the figures got last, put in words when asked; null for the game's. */
+    private static volatile @Nullable Object written;
     /** Frames ours was bound, and frames it was not though written, and why the last one. */
     private static volatile long bound, missed;
     private static volatile String missedWhy = "";
 
     /** The fog the distant figures get, for {@code /livinghorizon lod}. */
     public static String status() {
-        StringBuilder text = new StringBuilder(source).append(written);
+        Object from = source;
+        StringBuilder text = new StringBuilder(from instanceof Supplier<?> words ? String.valueOf(words.get()) : String.valueOf(from));
+        Object ramps = written;
+        if (ramps instanceof DhFog.Ramps r) {
+            text.append(String.format(java.util.Locale.ROOT, "; every way %.0f..%.0f, across %.0f..%.0f blocks, at most %.2f",
+                    r.environmentalStart(), r.environmentalEnd(), r.renderDistanceStart(), r.renderDistanceEnd(), r.alpha()));
+        } else if (ramps instanceof DhFog.Smooth fog) {
+            text.append(String.format(java.util.Locale.ROOT, "; %s %.0f..%.0f blocks, at most %.2f",
+                    fog.spherical() ? "every way" : "across", fog.start(), fog.end(), fog.alpha()));
+        }
         text.append("; bound ").append(bound).append(" frames");
         if (missed > 0) text.append(", not ").append(missed).append(" (").append(missedWhy).append(')');
         return text.toString();

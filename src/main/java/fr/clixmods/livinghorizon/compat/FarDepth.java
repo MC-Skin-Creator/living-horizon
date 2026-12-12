@@ -222,7 +222,9 @@ public final class FarDepth {
      * the figures out of its fade. It draws through the game's own GPU device instead.
      */
     public static boolean gpuMerge() {
-        return FRAME.gpuMerge;
+        // Only inside the world's bracket: the flag stays set for the rest of the frame, and an
+        // impostor bake draws its figures through the same step, into a target of its own.
+        return FRAME.gpuMerge && FRAME.armed;
     }
 
     public static boolean gpuFade() {
@@ -279,6 +281,8 @@ public final class FarDepth {
                 boolean fading = wanted && config.anyFar() && FarTerrainMods.anyFades();
                 FRAME.gpuMerge = fading && config.depthOcclusion;
                 FRAME.gpuFade = fading && config.optDhFade;
+                var main = Minecraft.getInstance().getMainRenderTarget();
+                gpuRegion(main.width, main.height);
                 if (!FRAME.gpuMerge) {
                     reason = wanted ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
                     mergedLastFrame = false;
@@ -877,6 +881,30 @@ public final class FarDepth {
     /** The figures of this frame were all handed over, and the entities are not drawn yet. */
     public static void figuresKnown() {
         DepthRegion.figuresKnown();
+    }
+
+    /**
+     * The rectangle the far terrain's depth is merged into and kept out of its fade on the game's
+     * GPU device this frame ({@code x, y, width, height} from the bottom left), or null for the
+     * whole picture: Vulkan's scissor counts from the top, so the rectangle goes to OpenGL only.
+     */
+    public static int @Nullable [] gpuRegion() {
+        return gpuPartial ? GPU_REGION : null;
+    }
+
+    private static final int[] GPU_REGION = new int[4];
+    private static boolean gpuPartial;
+
+    private static void gpuRegion(int w, int h) {
+        gpuPartial = false;
+        if (!DepthFar.openGl()) return;
+        DepthRegion.region(VIEW_PROJECTION, w, h, w, h);
+        if (!DepthRegion.partial()) return;
+        gpuPartial = true;
+        GPU_REGION[0] = DepthRegion.x();
+        GPU_REGION[1] = DepthRegion.y();
+        GPU_REGION[2] = DepthRegion.width();
+        GPU_REGION[3] = DepthRegion.height();
     }
 
     /** A new frame: the figures of the last one are forgotten. */
