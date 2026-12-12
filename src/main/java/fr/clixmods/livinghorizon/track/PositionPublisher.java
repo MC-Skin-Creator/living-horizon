@@ -173,10 +173,31 @@ public final class PositionPublisher {
         boolean joined = false;
         for (ServerPlayer player : online) joined |= !greeted.contains(player.getUUID()) && Network.canSend(player);
         if (full || joined) {
-            refreshMobs();
-            foresee(online, config, rules);
+            long reading = Profile.begin(Profile.Section.PUBLISH_MOBS);
+            try {
+                refreshMobs();
+            } finally {
+                Profile.end(Profile.Section.PUBLISH_MOBS, reading);
+            }
+            long foreseeing = Profile.begin(Profile.Section.PUBLISH_FORESEE);
+            try {
+                foresee(online, config, rules);
+            } finally {
+                Profile.end(Profile.Section.PUBLISH_FORESEE, foreseeing);
+            }
         }
 
+        long sending = Profile.begin(Profile.Section.PUBLISH_SEND);
+        try {
+            send(online, config, rules, full, sentBytes);
+        } finally {
+            Profile.end(Profile.Section.PUBLISH_SEND, sending, sentBytes[0]);
+        }
+        if (++runs % SAVE_EVERY == 0 && dirty) save();
+    }
+
+    /** The messages of this publication, to every player online with the mod. */
+    private void send(List<ServerPlayer> online, ServerConfig config, ShareRules rules, boolean full, long[] sentBytes) {
         Set<UUID> sent = new HashSet<>();
         List<PositionsMessage.Player> shown = onlinePlayers();
         byte[] plain = null;
@@ -213,7 +234,6 @@ public final class PositionPublisher {
             }
         }
         greeted = sent;
-        if (++runs % SAVE_EVERY == 0 && dirty) save();
     }
 
     /**

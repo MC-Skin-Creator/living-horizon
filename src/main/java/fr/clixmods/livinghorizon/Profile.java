@@ -39,7 +39,11 @@ public final class Profile {
         SAVE_MOBS("saveMobs"),
         SAVE_RESTING("saveResting"),
         SAVE_POSITIONS("savePositions"),
-        PUBLISH("publish");
+        PUBLISH("publish"),
+        PUBLISH_MOBS("publishMobs"),
+        PUBLISH_FORESEE("publishForesee"),
+        PUBLISH_SEND("publishSend"),
+        RECEIVE_POSITIONS("receivePositions");
 
         private final String id;
         private final String profilerName;
