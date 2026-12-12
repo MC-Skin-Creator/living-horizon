@@ -88,7 +88,8 @@ final class ShareRules {
 
     /** Within {@link ServerConfig#playerRange} of the viewer, across the ground, in their dimension. */
     private boolean within(PositionsMessage.Player player, Viewer viewer) {
-        return player.dimension().equals(viewer.dimension())
-                && Math.hypot(player.x() - viewer.x(), player.z() - viewer.z()) <= config.playerRange;
+        double dx = player.x() - viewer.x(), dz = player.z() - viewer.z();
+        double range = config.playerRange;
+        return player.dimension().equals(viewer.dimension()) && dx * dx + dz * dz <= range * range;
     }
 }
