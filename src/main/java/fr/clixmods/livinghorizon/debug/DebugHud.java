@@ -197,8 +197,9 @@ public final class DebugHud {
                 megabytes(ImpostorAtlas.memoryLimit(true)), megabytes(memory.previews()), megabytes(memory.baking()));
     }
 
-    /** Bytes as megabytes, a decimal below ten: "4.7", "512". */
+    /** Bytes as megabytes, a decimal below ten and none for nothing: "0", "4.7", "512". */
     private static String megabytes(long bytes) {
+        if (bytes == 0) return "0";
         double value = bytes / (1024.0 * 1024.0);
         return value < 10 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf(Math.round(value));
     }

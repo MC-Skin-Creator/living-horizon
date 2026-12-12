@@ -534,7 +534,7 @@
   "livinghorizon.debug.hud.hidden": "Behind blocks: %s",
   "livinghorizon.debug.f3.polygons": "Living Horizon: %s polygons (%s triangles) - %s full models, %s polygons; %s impostors",
   "livinghorizon.debug.f3.impostors": "Living Horizon impostors: %s sheets baked, %s waiting",
-  "livinghorizon.debug.f3.impostorMemory": "Living Horizon impostor video memory (MB): %s - mobs %s of %s, players %s of %s, previews %s, baking %s",
+  "livinghorizon.debug.f3.impostorMemory": "Living Horizon impostors: %s MB of video memory - mobs %s/%s MB, players %s/%s MB, previews %s MB, baking %s MB",
   "livinghorizon.debug.f3.birds": "Living Horizon birds: %s drawn - %s models, %s impostors",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon impostors: baking failed, full models are used (see the log)",
   "livinghorizon.bake.progress": "Preparing simplified images: %s / %s",

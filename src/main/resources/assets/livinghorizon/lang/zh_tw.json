@@ -534,7 +534,7 @@
   "livinghorizon.debug.hud.hidden": "在方塊後面：%s",
   "livinghorizon.debug.f3.polygons": "Living Horizon：%s 個多邊形（%s 個三角形）- %s 個完整模型，%s 個多邊形；%s 個簡化圖片",
   "livinghorizon.debug.f3.impostors": "Living Horizon 簡化圖片：已烘焙 %s 張圖集，等待中 %s",
-  "livinghorizon.debug.f3.impostorMemory": "Living Horizon 簡化圖片顯示記憶體（MB）：%s - 生物 %s / %s，玩家 %s / %s，預覽 %s，烘焙 %s",
+  "livinghorizon.debug.f3.impostorMemory": "Living Horizon 簡化圖片：顯示記憶體 %s MB - 生物 %s/%s MB，玩家 %s/%s MB，預覽 %s MB，烘焙 %s MB",
   "livinghorizon.debug.f3.birds": "Living Horizon 鳥類：繪製 %s 隻 - 模型 %s，簡化圖片 %s",
   "livinghorizon.debug.f3.impostorsFailed": "Living Horizon 簡化圖片：烘焙失敗，改用完整模型（請查看記錄檔）",
   "livinghorizon.bake.progress": "正在準備簡化圖像：%s / %s",

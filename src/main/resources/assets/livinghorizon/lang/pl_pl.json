@@ -534,7 +534,7 @@
   "livinghorizon.debug.hud.hidden": "Za blokami: %s",
   "livinghorizon.debug.f3.polygons": "Living Horizon: %s wielokątów (%s trójkątów) - %s pełnych modeli, %s wielokątów; %s impostorów",
   "livinghorizon.debug.f3.impostors": "Impostory Living Horizon: wypalone arkusze %s, oczekujące %s",
-  "livinghorizon.debug.f3.impostorMemory": "Pamięć wideo impostorów Living Horizon (MB): %s - stworzenia %s z %s, gracze %s z %s, podglądy %s, wypalanie %s",
+  "livinghorizon.debug.f3.impostorMemory": "Impostory Living Horizon: %s MB pamięci wideo - stworzenia %s/%s MB, gracze %s/%s MB, podglądy %s MB, wypalanie %s MB",
   "livinghorizon.debug.f3.birds": "Ptaki Living Horizon: narysowane %s - modele %s, impostory %s",
   "livinghorizon.debug.f3.impostorsFailed": "Impostory Living Horizon: wypalanie nie powiodło się, używane są pełne modele (zobacz dziennik)",
   "livinghorizon.bake.progress": "Przygotowywanie uproszczonych obrazów: %s / %s",
