@@ -50,8 +50,9 @@ final class PlayerLists {
         return chosen;
     }
 
-    /** Across the ground; any other dimension is farther than anywhere in this one. */
+    /** Across the ground, squared: it orders them alike; any other dimension is farther than anywhere in this one. */
     private static double distance(PositionsMessage.Player player, String dimension, double x, double z) {
-        return player.dimension().equals(dimension) ? Math.hypot(player.x() - x, player.z() - z) : Double.MAX_VALUE;
+        double dx = player.x() - x, dz = player.z() - z;
+        return player.dimension().equals(dimension) ? dx * dx + dz * dz : Double.MAX_VALUE;
     }
 }

@@ -61,7 +61,10 @@ import java.util.WeakHashMap;
 public final class PositionPublisher {
     /** Ticks between two publications of the players. */
     public static final int PERIOD = 4;
-    /** Publications between two of everything else (looks, mounts, offline players, mobs): five seconds. */
+    /**
+     * Publications between two of everything else (looks, mounts, offline players, mobs): five
+     * seconds. Each player is sent it at a publication of their own ({@link PublishPhase}).
+     */
     private static final int FULL_EVERY = 25;
     /** Publications between two reads of what an online player wears: a second. */
     private static final int LOOK_EVERY = 5;
@@ -155,9 +158,10 @@ public final class PositionPublisher {
 
     private void publish(long[] sentBytes) {
         if (!server.isRunning()) return;
-        boolean full = runs % FULL_EVERY == 0;
+        // The mobs and the settings are read again every few seconds; each player is sent them at their own time.
+        boolean refresh = runs % FULL_EVERY == 0;
         // Settings changed: everyone is sent everything again, as they now say.
-        if (full && settings.refresh()) greeted = new HashSet<>();
+        if (refresh && settings.refresh()) greeted = new HashSet<>();
         ServerConfig config = settings.get();
         if (!loaded) load(config);
         tell();
@@ -172,7 +176,7 @@ public final class PositionPublisher {
         // A player who just joined is sent the mobs as they are now, not as they were a few seconds ago.
         boolean joined = false;
         for (ServerPlayer player : online) joined |= !greeted.contains(player.getUUID()) && Network.canSend(player);
-        if (full || joined) {
+        if (refresh || joined) {
             long reading = Profile.begin(Profile.Section.PUBLISH_MOBS);
             try {
                 refreshMobs();
@@ -189,7 +193,7 @@ public final class PositionPublisher {
 
         long sending = Profile.begin(Profile.Section.PUBLISH_SEND);
         try {
-            send(online, config, rules, full, sentBytes);
+            send(online, config, rules, sentBytes);
         } finally {
             Profile.end(Profile.Section.PUBLISH_SEND, sending, sentBytes[0]);
         }
@@ -197,7 +201,7 @@ public final class PositionPublisher {
     }
 
     /** The messages of this publication, to every player online with the mod. */
-    private void send(List<ServerPlayer> online, ServerConfig config, ShareRules rules, boolean full, long[] sentBytes) {
+    private void send(List<ServerPlayer> online, ServerConfig config, ShareRules rules, long[] sentBytes) {
         Set<UUID> sent = new HashSet<>();
         List<PositionsMessage.Player> shown = onlinePlayers();
         byte[] plain = null;
@@ -206,7 +210,7 @@ public final class PositionPublisher {
             if (!Network.canSend(player)) continue;
             sent.add(player.getUUID());
             ShareRules.Viewer viewer = viewer(player);
-            if (full || !greeted.contains(player.getUUID())) {
+            if (PublishPhase.due(runs, player.getUUID(), FULL_EVERY) || !greeted.contains(player.getUUID())) {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
@@ -338,7 +342,7 @@ public final class PositionPublisher {
         }
         PositionsMessage.Mount last = riding.get(name);
         String nbt;
-        if (last != null && root.getUUID().equals(ridden.get(name)) && runs % FULL_EVERY != 0) {
+        if (last != null && root.getUUID().equals(ridden.get(name)) && !PublishPhase.due(runs, player.getUUID(), FULL_EVERY)) {
             nbt = last.nbt();
         } else {
             try {
