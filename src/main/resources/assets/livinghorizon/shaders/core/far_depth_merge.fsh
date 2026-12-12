@@ -29,7 +29,8 @@ layout(std140) uniform LhFarDepth {
     // The game's view and projection undone: from the screen back to the world, relative to the camera.
     mat4 InverseViewProjection;
     // The game's chunks, relative to the camera: lowest x, lowest z, highest x, highest z.
-    vec4 Chunks;
+    vec4 Chunks;    // The camera's height in its section, Sodium's render distance in blocks (0 without Sodium).
+    vec4 Vertical;
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -43,6 +44,6 @@ void main() {
     if (Game.z > 0.5 ? !(depth > 0.0) : !(depth < 1.0)) discard;
     depth = clamp(depth, 0.0, 1.0);
     vec4 world = InverseViewProjection * vec4(texCoord * 2.0 - 1.0, Game.w > 0.5 ? depth : depth * 2.0 - 1.0, 1.0);
-    if (lhGameChunk(world.xyz / world.w, Chunks, LhChunks)) discard;
+    if (lhGameChunk(world.xyz / world.w, Chunks, LhChunks, Vertical)) discard;
     gl_FragDepth = depth;
 }

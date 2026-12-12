@@ -151,9 +151,9 @@ public final class FarDepthGpu {
 
     private static final int VIEW_SIZE = new Std140SizeCalculator().putVec4().putVec4().putVec4().get();
     private static final int MERGE_SIZE = new Std140SizeCalculator().putVec4().putVec4().putMat4f().putVec4()
-            .putMat4f().putVec4().get();
+            .putMat4f().putVec4().putVec4().get();
     private static final int FADE_SIZE = new Std140SizeCalculator().putMat4f().putVec4().putVec4().putVec4().putVec4()
-            .putMat4f().putVec4().get();
+            .putMat4f().putVec4().putVec4().get();
     /^* Frames a uniform buffer is kept before it is written again: the GPU may still be reading it. ^/
     private static final int RING = 8;
 
@@ -194,13 +194,16 @@ public final class FarDepthGpu {
     private static @Nullable GpuTexture gameChunks;
     private static @Nullable GpuTextureView gameChunksView;
     private static java.nio.@Nullable ByteBuffer gameChunkBytes;
+    /^* The camera's height in its section, and Sodium's render distance in blocks (0 without it): see {@link DepthMath#sodiumDrawsHeight}. ^/
+    private static final float[] VERTICAL = new float[2];
 
     /^*
-     * The chunks the game holds round the camera, for the shaders' {@code lhGameChunk}: over
+     * The chunks the game draws round the camera, for the shaders' {@code lhGameChunk}: over
      * those it draws its own terrain, and Distant Horizons' is left out. One it has not loaded
-     * yet, within the render distance, is drawn by Distant Horizons alone: left out too, its
-     * terrain there hid no mob and read as sky in the depth view. Written before the world's
-     * pass, every frame: a byte per chunk, a few thousand at most.
+     * yet, or does not draw (outside its circle of chunks, or with Sodium, too far up or down,
+     * which the shaders test), is drawn by Distant Horizons alone: left out too, its terrain
+     * there hid no mob and read as sky in the depth view, more of it the higher the player flew.
+     * Written before the world's pass, every frame: a byte per chunk, a few thousand at most.
      ^/
     private static boolean uploadChunks() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -215,15 +218,25 @@ public final class FarDepthGpu {
             gameChunkBytes = java.nio.ByteBuffer.allocateDirect(side * side * 4);
         }
         Vec3 camera = minecraft.gameRenderer.mainCamera().position();
-        int chunkX = Math.floorDiv((int) Math.floor(camera.x), 16) - distance;
-        int chunkZ = Math.floorDiv((int) Math.floor(camera.z), 16) - distance;
+        int cameraX = Math.floorDiv((int) Math.floor(camera.x), 16), cameraZ = Math.floorDiv((int) Math.floor(camera.z), 16);
+        int chunkX = cameraX - distance, chunkZ = cameraZ - distance;
+        // Sodium draws the sections within its render distance across and up or down; the game,
+        // within a circle of chunks, whatever their height.
+        boolean sodium = fr.clixmods.livinghorizon.platform.Platform.isModLoaded("sodium");
+        float blocks = distance * 16f;
+        VERTICAL[0] = (float) (camera.y - Math.floor(camera.y / 16.0) * 16.0);
+        VERTICAL[1] = sodium ? blocks : 0f;
         // The client's level says yes for every chunk: its chunk source knows which it holds.
         var source = minecraft.level.getChunkSource();
         java.nio.ByteBuffer bytes = gameChunkBytes;
         bytes.clear();
         for (int z = 0; z < side; z++) {
             for (int x = 0; x < side; x++) {
-                byte held = source.hasChunk(chunkX + x, chunkZ + z) ? (byte) 255 : 0;
+                int cx = chunkX + x, cz = chunkZ + z;
+                boolean drawn = sodium
+                        ? DepthMath.sodiumDrawsColumn((float) (cx * 16 - camera.x), (float) (cz * 16 - camera.z), blocks)
+                        : net.minecraft.server.level.ChunkTrackingView.isInViewDistance(cameraX, cameraZ, distance, cx, cz);
+                byte held = drawn && source.hasChunk(cx, cz) ? (byte) 255 : 0;
                 bytes.put(held).put(held).put(held).put((byte) 255);
             }
         }
@@ -270,7 +283,8 @@ public final class FarDepthGpu {
                         .putMat4f(PREPARED_INVERSE)
                         .putVec4(preparedExact ? 1f : 0f, 0f, 0f, 0f)
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()).invert())
-                        .putVec4(chunks[0], chunks[1], chunks[2], chunks[3]);
+                        .putVec4(chunks[0], chunks[1], chunks[2], chunks[3])
+                        .putVec4(VERTICAL[0], VERTICAL[1], 0f, 0f);
             }
             preparedUniforms = uniforms;
             preparedDepth = dhView;
@@ -353,7 +367,8 @@ public final class FarDepthGpu {
                         .putVec4(PREPARED_DH[0], PREPARED_DH[1], PREPARED_DH[2], PREPARED_DH[3])
                         .putVec4(PREPARED_GAME[0], PREPARED_GAME[1], 0f, 0f)
                         .putMat4f(PREPARED_INVERSE)
-                        .putVec4(preparedExact && preparedDepth != null ? 1f : 0f, 0f, 0f, 0f);
+                        .putVec4(preparedExact && preparedDepth != null ? 1f : 0f, 0f, 0f, 0f)
+                        .putVec4(VERTICAL[0], VERTICAL[1], 0f, 0f);
             }
 
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
