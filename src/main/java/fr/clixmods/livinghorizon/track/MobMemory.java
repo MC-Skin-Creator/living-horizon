@@ -1326,12 +1326,13 @@ public final class MobMemory {
                 mob.still = isStill(living, mob, config, pixelsPerRadian);
                 boolean tiny = mob.still;
                 double handover = Math.max(24, Math.min(sent(type(mob)), renderDistanceBlocks));
-                float home = MobMotion.home(Math.hypot(mob.x - selfX, mob.z - selfZ), handover);
+                MobMotion motion = motion(mob);
+                motion.call(Math.hypot(mob.x - selfX, mob.z - selfZ), handover);
                 // Easter egg 15 holds a few copies still, turned to the player: their loop waits.
                 if (Herd.turn(living)) {
-                    motion(mob).held(living, mob);
+                    motion.held(living, mob);
                 } else {
-                    motion(mob).tick(living, mob, choice, clock, roam, tiny, home);
+                    motion.tick(living, mob, choice, clock, roam, tiny);
                 }
             } else {
                 if (mob.coast != null) roll(level, mob);

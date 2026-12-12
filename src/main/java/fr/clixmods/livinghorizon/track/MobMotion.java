@@ -46,6 +46,14 @@ final class MobMotion {
     private static final double FLY_FAST = 1.2, FLY_SLOW = 0.7;
     /** Degrees a flyer tilts at most, nose up or down. */
     private static final float TILT = 35f;
+    /**
+     * Blocks past the distance the server starts sending a mob from which its copy is called back
+     * to its spot, and past which it is let go again: never wavering for a player who walks to and
+     * fro between the two.
+     */
+    static final double CALLED_WITHIN = 28, LET_GO_PAST = 48;
+    /** How much of the way back to its spot a called copy goes in a tick: there in two seconds. */
+    private static final float HOMING = 1 / 40f;
 
     private final long seed;
     private final @Nullable MobFlight flight;
@@ -56,6 +64,9 @@ final class MobMotion {
     private boolean placed;
     private MobPaths.@Nullable Choice playing;
     private int started;
+    /** Called back to its spot ({@link #call}), and how far it has come back, 0 to 1. */
+    private boolean called;
+    private float homing;
     /** Ticks spent still ({@code tiny}): its animation's clock stops meanwhile, and goes on from there after. */
     private int held;
     /** Still and nothing of it changed this tick: until something moves it, {@link #rest} may stand for a tick. */
@@ -211,13 +222,32 @@ final class MobMotion {
     }
 
     /**
-     * How much a mob is called back to its spot, from 0 (far: it plays its animation) to 1
-     * (about to be handed over to the real one: it stands where the real one was last seen).
-     * Full from a few blocks inside the distance the server starts sending it, nil forty beyond.
+     * Whether a mob is called back to its spot, the player {@code distance} blocks away: once
+     * they come within {@link #CALLED_WITHIN} of where the server starts sending it
+     * ({@code handover}), so that it stands where the real one was last seen by then, until they
+     * go back past {@link #LET_GO_PAST}. A yes or no, never how near: drawn from the distance, its
+     * place followed the player's every step, and a mob standing still slid about as they walked.
      */
-    static float home(double distance, double handover) {
-        double t = Mth.clamp((handover + 48 - distance) / 40, 0, 1);
-        return (float) (t * t * (3 - 2 * t));
+    static boolean called(double distance, double handover, boolean was) {
+        return distance < handover + (was ? LET_GO_PAST : CALLED_WITHIN);
+    }
+
+    /** The player is {@code distance} blocks away this tick: see {@link #called}. */
+    void call(double distance, double handover) {
+        called = called(distance, handover, called);
+    }
+
+    /**
+     * How far back to its spot it has come, 0 (it plays its animation) to 1 (it stands where the
+     * real one was last seen), one step of {@link #HOMING} a tick towards whether it is called,
+     * eased. Still ({@code tiny}), it stays where it stands: called or let go, a mob seen not
+     * moving never starts to slide. Made, it starts where it is called to.
+     */
+    float home(boolean tiny, boolean placing) {
+        float to = called ? 1f : 0f;
+        if (placing) homing = to;
+        else if (!tiny) homing = homing < to ? Math.min(to, homing + HOMING) : Math.max(to, homing - HOMING);
+        return homing * homing * (3 - 2 * homing);
     }
 
     /** How far the head is turned from the body at a tick: a glance, a pause, another glance. */
@@ -244,13 +274,15 @@ final class MobMotion {
      * One tick of its animation. {@code choice} is null until the ground around it is
      * read; {@code roam} is off for the mobs shown standing still; {@code tiny} means too
      * small or too far for its animation to be played: it stands where its animation had it
-     * and goes on from there once played again (a flyer flies on); {@code home} is how much it
-     * is called back to its spot ({@link #home}).
+     * and goes on from there once played again (a flyer flies on). How far it is called back
+     * to its spot is {@link #home}, from what {@link #call} said this tick.
      */
     void tick(LivingEntity puppet, MobMemory.Remembered mob, MobPaths.@Nullable Choice choice, int clock, boolean roam,
-              boolean tiny, float home) {
+              boolean tiny) {
         fit(puppet);
-        if (!placed) place(mob);
+        boolean placing = !placed;
+        if (placing) place(mob);
+        float home = home(tiny, placing);
         following = 0;
         joined = false;
         hurrying = 1;
