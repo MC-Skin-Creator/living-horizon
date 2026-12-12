@@ -51,9 +51,7 @@ final class MobMotion {
      * to its spot, and past which it is let go again: never wavering for a player who walks to and
      * fro between the two.
      */
-    static final double CALLED_WITHIN = 28, LET_GO_PAST = 48;
-    /** How much of the way back to its spot a called copy goes in a tick: there in two seconds. */
-    private static final float HOMING = 1 / 40f;
+    static final double CALLED_WITHIN = 48, LET_GO_PAST = 64;
 
     private final long seed;
     private final @Nullable MobFlight flight;
@@ -64,9 +62,8 @@ final class MobMotion {
     private boolean placed;
     private MobPaths.@Nullable Choice playing;
     private int started;
-    /** Called back to its spot ({@link #call}), and how far it has come back, 0 to 1. */
-    private boolean called;
-    private float homing;
+    /** Called back to its spot ({@link #call}); let go, and still walking back out to where its stroll has got to. */
+    private boolean called, wayBack;
     /** Ticks spent still ({@code tiny}): its animation's clock stops meanwhile, and goes on from there after. */
     private int held;
     /** Still and nothing of it changed this tick: until something moves it, {@link #rest} may stand for a tick. */
@@ -232,22 +229,11 @@ final class MobMotion {
         return distance < handover + (was ? LET_GO_PAST : CALLED_WITHIN);
     }
 
-    /** The player is {@code distance} blocks away this tick: see {@link #called}. */
+    /** The player is {@code distance} blocks away this tick: see {@link #called}. Let go, it walks back out. */
     void call(double distance, double handover) {
-        called = called(distance, handover, called);
-    }
-
-    /**
-     * How far back to its spot it has come, 0 (it plays its animation) to 1 (it stands where the
-     * real one was last seen), one step of {@link #HOMING} a tick towards whether it is called,
-     * eased. Still ({@code tiny}), it stays where it stands: called or let go, a mob seen not
-     * moving never starts to slide. Made, it starts where it is called to.
-     */
-    float home(boolean tiny, boolean placing) {
-        float to = called ? 1f : 0f;
-        if (placing) homing = to;
-        else if (!tiny) homing = homing < to ? Math.min(to, homing + HOMING) : Math.max(to, homing - HOMING);
-        return homing * homing * (3 - 2 * homing);
+        boolean now = called(distance, handover, called);
+        if (called && !now) wayBack = true;
+        called = now;
     }
 
     /** How far the head is turned from the body at a tick: a glance, a pause, another glance. */
@@ -274,21 +260,19 @@ final class MobMotion {
      * One tick of its animation. {@code choice} is null until the ground around it is
      * read; {@code roam} is off for the mobs shown standing still; {@code tiny} means too
      * small or too far for its animation to be played: it stands where its animation had it
-     * and goes on from there once played again (a flyer flies on). How far it is called back
-     * to its spot is {@link #home}, from what {@link #call} said this tick.
+     * and goes on from there once played again (a flyer flies on). Called back to its spot
+     * ({@link #call}), it walks there as the game would walk it, and back out once let go.
      */
     void tick(LivingEntity puppet, MobMemory.Remembered mob, MobPaths.@Nullable Choice choice, int clock, boolean roam,
               boolean tiny) {
         fit(puppet);
-        boolean placing = !placed;
-        if (placing) place(mob);
-        float home = home(tiny, placing);
+        if (!placed) place(mob);
         following = 0;
         joined = false;
         hurrying = 1;
         settle(mob, false);
         if (flight != null && roam && !mob.simulated) {
-            fly(puppet, mob, flight, clock, home);
+            fly(puppet, mob, flight, clock, called ? 1f : 0f);
             return;
         }
         double wasX = x, wasY = y + lift, wasZ = z;
@@ -322,12 +306,20 @@ final class MobMotion {
             int round = Math.floorDiv(own + offset, TURN_ROUND);
             facing = faces(mob.yaw) + (Math.floorMod(mix(seed, round), 5L) - 2) * 35f;
         }
-        if (home > 0) {
-            // Close to the hand-over: back towards the spot where the real one was last seen.
-            tx = Mth.lerp(home, tx, mob.x);
-            tz = Mth.lerp(home, tz, mob.z);
-            if (home >= 1) facing = faces(mob.yaw);
-            grazing &= home < 0.01f;
+        // Close to the hand-over, it walks back to the spot where the real one was last seen; let
+        // go, it walks back out to where its stroll has got to. Walked, never slid: at its kind's
+        // pace, its legs going, on the ground under it. Still, it stays where it stands.
+        boolean homeward = called && !followed, outward = !called && wayBack && !followed;
+        if (homeward) {
+            tx = mob.x;
+            tz = mob.z;
+            facing = faces(mob.yaw);
+            walking = false;
+            grazing = false;
+        }
+        if ((homeward || outward) && tiny) {
+            tx = x;
+            tz = z;
         }
 
         // On it, or on the way to it in a straight line when it is not one tick away.
@@ -341,6 +333,8 @@ final class MobMotion {
                 pace = d / ServerMobs.EVERY;
             }
             reach = Mth.clamp(pace, 0.02, 0.5);
+        } else if (homeward || outward) {
+            reach = walkPace(puppet);
         } else {
             reach = Math.max(0.2, Math.min(0.5, d / 40));
         }
@@ -353,7 +347,9 @@ final class MobMotion {
             z += dz / d * step;
         }
         double ground = choice == null || followed ? Double.NaN : choice.ground().height(x, z);
-        if (Double.isNaN(ground) || catching) ground = d > 1e-6 ? y + (mob.y - y) * Math.min(1, step / d) : mob.y;
+        // Back on its stroll, or within half a block of it: the stroll moves it from there.
+        if (outward && d - step < 0.5) wayBack = false;
+        if (Double.isNaN(ground) || catching && !homeward && !outward) ground = d > 1e-6 ? y + (mob.y - y) * Math.min(1, step / d) : mob.y;
         climbing = Math.abs(ground - y) > 0.05;
         // Up a step in a few ticks, like a hop; down the same.
         y += (ground - y) * 0.4;
@@ -363,13 +359,13 @@ final class MobMotion {
 
         // Walking back to its spot, or on its way somewhere: facing the way it goes. Followed
         // on the server: facing the way the real one faces, which turns where it walks.
-        boolean going = !followed && (catching || air >= 0 || (home > 0 && Math.hypot(x - fromX, z - fromZ) > 0.02));
+        boolean going = !followed && (catching || air >= 0);
         float turnTo = going ? (float) (Mth.atan2(z - fromZ, x - fromX) * Mth.RAD_TO_DEG) - 90f : facing;
         body = Mth.approachDegrees(body, turnTo, walking || going || followed ? TURN : 4f);
         if (followed) {
             head = Mth.approachDegrees(head, Float.isNaN(mob.head) ? body : faces(mob.head), TURN);
         } else {
-            float look = grazing ? 0 : glance(seed, own + offset) * (walking || catching ? 0.3f : 1f) * (1 - home);
+            float look = grazing ? 0 : glance(seed, own + offset) * (walking || catching ? 0.3f : 1f);
             head = Mth.approachDegrees(head, body + look, 8f);
         }
         pitch = Mth.lerp(0.15f, pitch, grazing ? 40f : 0f);
