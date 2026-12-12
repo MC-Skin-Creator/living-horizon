@@ -2,21 +2,30 @@ package fr.clixmods.livinghorizon.track;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MobMotionTest {
     @Test
     void calledBackToItsSpotOnlyAsTheHandoverNears() {
-        assertEquals(0f, MobMotion.home(200, 64), 1e-6);
-        assertEquals(0f, MobMotion.home(112, 64), 1e-6);
-        assertEquals(1f, MobMotion.home(72, 64), 1e-6);
-        assertEquals(1f, MobMotion.home(10, 64), 1e-6);
-        float last = 0;
-        for (double d = 112; d >= 72; d -= 1) {
-            float now = MobMotion.home(d, 64);
-            assertTrue(now >= last, "never goes back as it gets closer");
-            last = now;
+        assertFalse(MobMotion.called(200, 64, false));
+        assertFalse(MobMotion.called(120, 64, false));
+        assertTrue(MobMotion.called(110, 64, false));
+        assertTrue(MobMotion.called(10, 64, false));
+        // Let go only well past where it was called: a player walking to and fro in between changes nothing.
+        assertTrue(MobMotion.called(125, 64, true));
+        assertFalse(MobMotion.called(129, 64, true));
+    }
+
+    @Test
+    void thePlayersStepsNeverChangeTheCall() {
+        // Issue #482: how far a copy was called back followed the player's distance, so every
+        // step moved it. Now one call, however the player wanders inside the band.
+        boolean called = MobMotion.called(100, 64, false);
+        assertTrue(called);
+        for (int tick = 0; tick < 200; tick++) {
+            called = MobMotion.called(110 + 15 * Math.sin(tick * 0.7), 64, called);
+            assertTrue(called, "tick " + tick);
         }
     }
 
