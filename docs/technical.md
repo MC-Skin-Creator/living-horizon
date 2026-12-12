@@ -1669,6 +1669,18 @@ its depth is merged there as past the render distance.
 From Distant Horizons 3.4.1 on 26.4 its terrain is laid into the picture inside the world's
 pass, after the entities, where the game left sky (`BlazeDhMcCompositeRenderer`): `DhComposite`
 has it laid in before the merge, and again after *Improved Fog*'s sky.
+
+All of this guessing is only the fallback now. The game's main pass is handed to it as a
+`SplitPass` whenever Distant Horizons' depth is there and no shader pack is on: it passes every
+call through to the real pass and keeps the state the game set on it (pipeline, uniforms,
+buffers, scissor, debug groups). Before the entities it is closed, the depth copied, opened again
+on the same targets (nothing cleared) with that state replayed, and the merge drawn without any
+chunk of the game's left out (`FarDepthGpu.mergeSplit`). After them it is split again, and
+`far_depth_restore.fsh` gives the depth before the merge back wherever the depth is still what
+the merge wrote, keeping the entities' (`FarDepthGpu.restore`); the translucent step does the
+same. Nothing of the merge is left for the game's water, Distant Horizons' composite and fades,
+or the depth view's other readers, as on the OpenGL path. Iris wraps the world's passes in its
+own under a shader pack and reads them by their class: never split then.
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
 after.
 
