@@ -195,6 +195,7 @@ public final class FarDepthGpu {
     public static void prepare() {
         preparedUniforms = null;
         preparedDepth = null;
+        DhComposite.frame();
         FarDepth.gpuAvailable();
         GpuDepth gpu = FarTerrainMods.gpuReady();
         if (broken || !FarDepth.gpuPath() || gpu == null) return;
@@ -257,6 +258,12 @@ public final class FarDepthGpu {
             CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(MERGE);
             if (pipeline == null) {
                 FarDepth.gpuResult(false, "the depth merge pipeline did not compile", 0, 0);
+                return;
+            }
+            // Distant Horizons 3.4.1 lays its terrain in where the game left sky, after the
+            // entities: laid in now, before its depth takes that sky away.
+            if (!DhComposite.early(pass)) {
+                FarDepth.gpuResult(false, DhComposite.why(), 0, 0);
                 return;
             }
             pass.setPipeline(pipeline);

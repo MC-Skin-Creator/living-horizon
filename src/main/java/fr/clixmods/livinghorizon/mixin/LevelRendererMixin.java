@@ -101,6 +101,15 @@ abstract class LevelRendererMixin {
     }
     *///?}
 
+    //? if >=26.4 {
+    /*// Improved Fog lays the sky again over the empty pixels, after the entities: Distant
+    // Horizons' terrain, laid in before them, is drawn again over it, as without this mod.
+    @Inject(method = "blitSky", at = @At("HEAD"))
+    private void livinghorizon$skyAgain(CallbackInfo ci) {
+        fr.clixmods.livinghorizon.compat.DhComposite.skyAgain();
+    }
+    *///?}
+
     // The extraction is LevelExtractorMixin's from 26.2, where it has a class of its own.
     //? if <26.2 {
     @Inject(method = "extractVisibleEntities", at = @At("HEAD"))
