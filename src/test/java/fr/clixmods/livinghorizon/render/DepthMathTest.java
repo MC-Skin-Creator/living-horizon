@@ -444,4 +444,28 @@ class DepthMathTest {
             }
         }
     }
+
+    /**
+     * The grid of the chunks the game holds (lhGameChunk): a point's cell is its chunk, counted
+     * from the lowest corner of the render distance, x along a row and z down the rows. A chunk
+     * within the render distance the game has not loaded is Distant Horizons' to draw, and merged.
+     */
+    @Test
+    void chunkCellIsThePointsChunkInTheGrid() {
+        // Camera at (8.5, -3.25), in chunk (0, -1); 5 chunks each way: chunks -5..5 and -6..4.
+        float[] chunks = DepthMath.chunks(8.5, -3.25, 5);
+        int side = 11;
+        // The camera's own chunk is the middle of the grid.
+        assertEquals(5 * side + 5, DepthMath.chunkCell(chunks, 0f, 0f, side));
+        // Block (30, -3): chunk (1, -1), one east of the camera's.
+        assertEquals(5 * side + 6, DepthMath.chunkCell(chunks, 30f - 8.5f, 0f, side));
+        // Block (8, -20): chunk (0, -2), one north.
+        assertEquals(4 * side + 5, DepthMath.chunkCell(chunks, 0f, -20f + 3.25f, side));
+        // The lowest corner, then the highest.
+        assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] + 0.5f, chunks[1] + 0.5f, side));
+        assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2] - 0.5f, chunks[3] - 0.5f, side));
+        // On the far edge, or past it, held to the grid.
+        assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2], chunks[3], side));
+        assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] - 40f, chunks[1] - 40f, side));
+    }
 }
