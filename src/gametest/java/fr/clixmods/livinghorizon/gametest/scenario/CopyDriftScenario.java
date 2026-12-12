@@ -26,8 +26,12 @@ import java.util.UUID;
 public final class CopyDriftScenario implements Scenario {
     /** Blocks a still copy may move while the player walks: none, but for rounding. */
     private static final double STILL = 0.05;
-    /** Blocks a tick a sheep walks (MobMotion.walkPace: its movement speed squared times 1.6), with a margin. */
-    private static final double SHEEP_PACE = 0.23 * 0.23 * 1.6 * 1.05;
+    /**
+     * Blocks a tick a copy of a sheep walks at most, with a margin: its stroll's pace
+     * (MobAnimations.WALK, 0.11) or its own walking pace back to its spot (MobMotion.walkPace:
+     * its movement speed squared times 1.6, 0.085). Sliding back went 0.2 to 0.5 a tick.
+     */
+    private static final double WALKING = Math.max(0.11, 0.23 * 0.23 * 1.6) * 1.05;
 
     @Override
     public String name() {
@@ -120,7 +124,7 @@ public final class CopyDriftScenario implements Scenario {
             String home = offsets(context);
             double farthest = farthest(context);
             Scene.log(String.format(java.util.Locale.ROOT, "copydrift called back: fastest step %.3f blocks a tick"
-                    + " (a sheep walks %.3f), offsets after 12 s %s", fastest, SHEEP_PACE / 1.05, home));
+                    + " (a copy walks %.3f at most), offsets after 12 s %s", fastest, WALKING / 1.05, home));
 
             if (approach > STILL) {
                 throw new AssertionError(String.format(java.util.Locale.ROOT,
@@ -130,7 +134,7 @@ public final class CopyDriftScenario implements Scenario {
                 throw new AssertionError(String.format(java.util.Locale.ROOT,
                         "Still copies moved %.2f blocks as the player walked across in front of them", across));
             }
-            if (fastest > SHEEP_PACE) {
+            if (fastest > WALKING) {
                 throw new AssertionError(String.format(java.util.Locale.ROOT,
                         "Copies slid back to their spot, %.2f blocks in a tick, faster than a sheep walks", fastest));
             }
