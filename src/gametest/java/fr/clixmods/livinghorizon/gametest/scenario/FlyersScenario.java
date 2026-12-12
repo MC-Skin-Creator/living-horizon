@@ -19,8 +19,9 @@ import java.util.Map;
  * Remembered phantoms and ghasts fly: a phantom circles above where it was last seen, a ghast
  * drifts about it, neither ever jumping. They are summoned high in the air, then left 140 blocks
  * behind, past the distance the server sends them at; how far and how high each copy goes is
- * measured over a few hundred ticks. As impostors, each is pictured from every height it may
- * be seen from, and the pictures are looked at from below.
+ * measured over a few hundred ticks. As classic impostors, each is pictured from every height it
+ * may be seen from, and the pictures are looked at from below; as octahedral ones, each has its
+ * sheet, which holds every height.
  */
 public final class FlyersScenario implements Scenario {
     private static final String[] MOBS = {"phantom", "phantom{Size:4}", "ghast", "phantom"};
@@ -94,8 +95,9 @@ public final class FlyersScenario implements Scenario {
 
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
             Scene.screenshot(context, this, "models");
+            // Classic pictures: a sheet per height for a flier, which an octahedral sheet holds in one.
             Scene.configure(context, config -> {
-                config.impostors = Simplification.OCTAHEDRAL;
+                config.impostors = Simplification.CLASSIC;
                 config.impostorDistance = 32;
                 config.impostorPixels = 0;
             });
@@ -117,7 +119,26 @@ public final class FlyersScenario implements Scenario {
                 Scene.screenshot(context, this, "impostors-" + shot);
                 context.waitTicks(10);
             }
+            // Octahedral: one sheet each, over every height.
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
+            context.waitTicks(80);
+            String unbaked = context.computeOnClient(minecraft -> {
+                int flyers = 0;
+                StringBuilder missing = new StringBuilder();
+                for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
+                    Entity puppet = mob.puppet();
+                    if (puppet == null) continue;
+                    flyers++;
+                    ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(ImpostorKey.of(puppet));
+                    if (sheet == null || !sheet.octahedral()) missing.append(' ').append(mob.type());
+                }
+                Scene.log("flyers octahedral: " + flyers + " shown, without an octahedral sheet:" + missing);
+                if (flyers < 4) return "Only " + flyers + " flyers shown";
+                return missing.isEmpty() ? null : "Flyers without an octahedral sheet:" + missing;
+            });
+            Scene.screenshot(context, this, "octahedral");
             Scene.screenshotAtlas(context, this);
+            if (unbaked != null) throw new AssertionError(unbaked);
         }
     }
 

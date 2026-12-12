@@ -21,8 +21,9 @@ import net.minecraft.world.phys.Vec3;
  * Players who logged off, far away, are pictures like players online: test players 150
  * blocks off, past the impostor distance. One on foot gets a picture of its own seated
  * ({@code offlineLife} off) and standing (on its loop, by day and still at night); one on a horse,
- * one in a boat and one in a minecart a picture each of both together, the last two from the
- * heights their vehicle is pictured from. The impostor page is shown last, to see every posture.
+ * one in a boat and one in a minecart a picture each of both together: an octahedral sheet over
+ * every height, then in the classic mode the last two from the heights their vehicle is
+ * pictured from. The impostor page is shown last, to see every posture.
  */
 public final class RestingImpostorsScenario implements Scenario {
     /** The flat world's grass is the block below this one. */
@@ -80,10 +81,16 @@ public final class RestingImpostorsScenario implements Scenario {
             String awake = pictured(context, NAME, RestingPuppet.Look.STAND, ImpostorKey.STANDING);
             if (awake != null) throw new AssertionError("restingimpostors night: " + awake);
 
-            // The riders and what carries them: one picture each, of both together.
+            // The riders and what carries them: one picture each, of both together. Octahedral first,
+            // one sheet over every height, then classic, a sheet per height for a vehicle.
             for (String rider : new String[]{RIDER, ROWER, CARTER}) {
                 String riding = ridden(context, rider);
                 if (riding != null) throw new AssertionError("restingimpostors " + rider + ": " + riding);
+            }
+            Scene.configure(context, config -> config.impostorPlayers = Simplification.CLASSIC);
+            for (String rider : new String[]{RIDER, ROWER, CARTER}) {
+                String riding = ridden(context, rider);
+                if (riding != null) throw new AssertionError("restingimpostors classic " + rider + ": " + riding);
             }
             Scene.screenshot(context, this, "night");
             Scene.screenshotAtlas(context, this);
@@ -116,7 +123,13 @@ public final class RestingImpostorsScenario implements Scenario {
                 float facing = mount instanceof LivingEntity horse ? horse.yBodyRot : mount.getYRot();
                 Vec3 seat = rider.position().subtract(mount.position()).yRot((float) Math.toRadians(facing));
                 ImpostorKey key = ImpostorKey.riding(rider, mount, seat, Mth.wrapDegrees(rider.yBodyRot - facing));
-                // On a boat or a minecart, pictured from the heights the vehicle is; on a horse, level with it.
+                // An octahedral sheet holds every height, the vehicles' too.
+                if (ImpostorAtlas.octahedral(key)) {
+                    ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+                    if (sheet == null) return "no picture yet (waiting " + ImpostorAtlas.waiting() + ")";
+                    return sheet.octahedral() ? null : "pictured classic, not octahedral";
+                }
+                // Classic: on a boat or a minecart, pictured from the heights the vehicle is; on a horse, level with it.
                 if (mount instanceof LivingEntity) {
                     return ImpostorAtlas.sheet(key) != null ? null : "no picture yet (waiting " + ImpostorAtlas.waiting() + ")";
                 }
