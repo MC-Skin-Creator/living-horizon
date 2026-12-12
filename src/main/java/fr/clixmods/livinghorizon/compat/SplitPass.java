@@ -54,8 +54,11 @@ public final class SplitPass implements RenderPass {
     private @Nullable GpuBuffer indexBuffer;
     private @Nullable IndexType indexType;
     private @Nullable ByteBuffer constants;
-    private int @Nullable [] scissor, viewport;
-    private int subpass;
+    private int @Nullable [] scissor;
+    //? if >=26.4 || neoforge
+    /^private int @Nullable [] viewport;^/
+    //? if >=26.4
+    /^private int subpass;^/
 
     //? if >=26.4 {
     /^public SplitPass(CommandEncoder encoder, Supplier<String> label, RenderPassLayout layout, @Nullable GpuTextureView colour,
@@ -95,9 +98,10 @@ public final class SplitPass implements RenderPass {
         //? if >=26.4 {
         /^pass = encoder.createRenderPass(label, layout, colour, Optional.empty(), depth, OptionalDouble.empty());
         for (int i = 0; i < subpass; i++) pass.nextSubpass();
-        if (viewport != null) pass.setViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         ^///?} else
         pass = encoder.createRenderPass(label, colour, Optional.empty(), depth, OptionalDouble.empty());
+        //? if >=26.4 || neoforge
+        /^if (viewport != null) pass.setViewport(viewport[0], viewport[1], viewport[2], viewport[3]);^/
         for (Supplier<String> group : groups.reversed()) pass.pushDebugGroup(group);
         if (pipeline != null) pass.setPipeline(pipeline);
         for (Map.Entry<String, Object[]> uniform : uniforms.entrySet()) {
@@ -142,12 +146,6 @@ public final class SplitPass implements RenderPass {
     }
 
     @Override
-    public void setViewport(int x, int y, int width, int height) {
-        viewport = new int[]{x, y, width, height};
-        pass.setViewport(x, y, width, height);
-    }
-
-    @Override
     public <T> void drawMultipleIndexed(Collection<Draw<T>> draws, Collection<String> dynamic, T data) {
         pass.drawMultipleIndexed(draws, dynamic, data);
     }
@@ -157,6 +155,15 @@ public final class SplitPass implements RenderPass {
         pass.drawMultipleIndexed(draws, buffer, type, dynamic, data);
     }
     //?}
+
+    // NeoForge adds it to the game's passes before 26.4.
+    //? if >=26.4 || neoforge {
+    /^@Override
+    public void setViewport(int x, int y, int width, int height) {
+        viewport = new int[]{x, y, width, height};
+        pass.setViewport(x, y, width, height);
+    }
+    ^///?}
 
     @Override
     public void pushDebugGroup(Supplier<String> name) {
