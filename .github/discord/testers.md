@@ -1,10 +1,11 @@
 <!--
 The messages .github/scripts/announce-testers.js posts in the testers' Discord forum when a
-pull request labelled `testing` is merged into develop (testing.yml). Edit the text under
+pull request labelled `testing` or `testing-ping` is merged into develop (testing.yml). Edit the text under
 each heading; keep the headings. Each message is Discord Markdown, 2000 characters at most.
 
 Placeholders:
-  {ping}     the testers' role mention (DISCORD_ROLE_TESTERS), or "Testers" without one
+  {ping}     the testers' role mention (DISCORD_ROLE_TESTERS) with the `testing-ping` label,
+             "Testers" with `testing` (no ping) or without a role
   {version}  this build, e.g. 0.21.0-dev.990
   {base}     the version it previews, e.g. 0.21.0
   {url}      the pre-release's page on GitHub, where the jars are

@@ -8,10 +8,10 @@
 #   release-version.sh main      -> X.Y.Z from next-version.sh, or nothing
 #   release-version.sh develop   -> X.Y.Z-dev.N, N the number of commits in HEAD
 #
-# develop is only released for the testers, by a pull request labelled `testing`
-# (testing.yml). N counts commits rather than runs: a pull request's prepared merge and
-# the merge commit that lands it have the same history, so the same count, and develop
-# only ever grows, so each build gets a higher number than the one before.
+# develop is only released for the testers, by a pull request labelled `testing` or
+# `testing-ping` (testing.yml). N counts commits rather than runs: a pull request's
+# prepared merge and the merge commit that lands it have the same history, so the same
+# count, and develop only ever grows, so each build gets a higher number than the one before.
 set -euo pipefail
 
 here=$(dirname "$0")

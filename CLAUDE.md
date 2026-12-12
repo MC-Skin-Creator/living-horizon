@@ -254,18 +254,21 @@ Minecraft version on Fabric, so the label is for what they cannot see:
 
 When in doubt, label it: a broken loader found at release costs more than one full build.
 
-**The `testing` label calls the testers.** On a pull request into `develop` it runs the same
-full build as `build`, at the version its merge will publish, and once merged
-`.github/workflows/testing.yml` publishes `develop` as a GitHub pre-release `vX.Y.Z-dev.N`
-(`release-version.sh develop`: N counts the commits), taking the pull request's jars when the
-merge holds the same files, and calls the testers on Discord once it is downloadable. The
-user decides when a version goes to the testers. When they ask for it ("a version to test",
-"for the testers", "send it to the testers"), an AI agent adds the label to the pull request
-it opens or names (`gh api repos/{owner}/{repo}/issues/{n}/labels -f 'labels[]=testing'`),
-says so, and adds `build` too where it is missing; it never adds it unasked. Run by hand from
-`develop`, the workflow does the same for its head. Two merges in a row announce the newer
-only. The call goes to a forum channel (the webhook in `DISCORD_WEBHOOK_TESTERS`, a secret),
-pinging the role whose ID is in `DISCORD_ROLE_TESTERS` (a variable; no ping without it), with
+**The `testing` and `testing-ping` labels call the testers.** On a pull request into `develop`
+either runs the same full build as `build`, at the version its merge will publish, and once
+merged `.github/workflows/testing.yml` publishes `develop` as a GitHub pre-release
+`vX.Y.Z-dev.N` (`release-version.sh develop`: N counts the commits), taking the pull request's
+jars when the merge holds the same files, and posts it in the testers' Discord forum once it is
+downloadable. `testing` posts without a ping; `testing-ping` also pings the testers' role. The
+user decides when a version goes to the testers, and whether they are pinged. When they ask for
+it ("a version to test", "for the testers", "send it to the testers"), an AI agent adds
+`testing` to the pull request it opens or names (`gh api repos/{owner}/{repo}/issues/{n}/labels
+-f 'labels[]=testing'`), `testing-ping` instead only when they ask for the testers to be pinged
+or notified, says so, and adds `build` too where it is missing; it never adds either unasked.
+Run by hand from `develop`, the workflow does the same for its head, pinging only with its
+`ping` input. Two merges in a row announce the newer only, pinging as its own label says. The
+call goes to a forum channel (the webhook in `DISCORD_WEBHOOK_TESTERS`, a secret), pinging with
+`testing-ping` the role whose ID is in `DISCORD_ROLE_TESTERS` (a variable; no ping without it), with
 `.github/scripts/announce-testers.js`, in the words of the template `.github/discord/testers.md`
 (the post's title, the first build's call and a later build's, each with and without a
 changelog; its comment lists the placeholders): one post per X.Y.Z, opened with the whole Unreleased
@@ -291,7 +294,7 @@ for seven days is dropped; running the workflow by hand from `develop` fills it 
 The release does not build again what a pull request built. A pull request into `main`
 stamps the version its merge will release (`.github/scripts/release-version.sh`, shared by
 both workflows) and, once every target is built, leaves a `prebuilt-<tree>-<version>`
-marker; a pull request into `develop` leaves one only with the `testing` label, for its
+marker; a pull request into `develop` leaves one only with `testing` or `testing-ping`, for its
 pre-release. The release (or the testing build) takes that run's jars when the pushed commit has the same tree and
 version and one of its parents is the run's head; otherwise (base moved since the build,
 artifact expired, squash merge) it builds, target by target where a jar is missing.

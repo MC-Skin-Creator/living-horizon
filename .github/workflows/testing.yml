@@ -1,14 +1,21 @@
 name: testing
 
-# A pull request labelled `testing`, once merged into develop, publishes develop as a
-# GitHub pre-release vX.Y.Z-dev.N and calls the testers on Discord once its jars are
-# downloadable. Run by hand from develop, it does the same for develop's head (a pull
-# request merged without the label). Nothing else on develop publishes anything.
+# A pull request labelled `testing` or `testing-ping`, once merged into develop, publishes
+# develop as a GitHub pre-release vX.Y.Z-dev.N and posts it in the testers' Discord forum
+# once its jars are downloadable: `testing` posts without a ping, `testing-ping` pings the
+# testers' role as well. Run by hand from develop, it does the same for develop's head (a
+# pull request merged without the label), pinging only when asked. Nothing else on develop
+# publishes anything.
 on:
   pull_request:
     types: [closed]
     branches: [develop]
   workflow_dispatch:
+    inputs:
+      ping:
+        description: Ping the testers' role
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,9 +33,14 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop')
       || (github.event.pull_request.merged
-      && contains(github.event.pull_request.labels.*.name, 'testing'))
+      && (contains(github.event.pull_request.labels.*.name, 'testing')
+      || contains(github.event.pull_request.labels.*.name, 'testing-ping')))
     runs-on: ubuntu-latest
     outputs:
+      # Whether the call pings the testers' role: the `testing-ping` label, or the input.
+      ping: >-
+        ${{ contains(github.event.pull_request.labels.*.name, 'testing-ping')
+        || inputs.ping == true }}
       release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
@@ -66,7 +78,7 @@ jobs:
         run: echo "targets=$(python3 .github/scripts/release-targets.py)" >> "$GITHUB_OUTPUT"
 
       - name: Look for the pull request's build
-        # The `testing` label made the pull request build every target at this version;
+        # The label made the pull request build every target at this version;
         # its jars are taken when they were built from exactly these files.
         if: steps.version.outputs.release == 'true'
         id: prebuilt
@@ -164,8 +176,8 @@ jobs:
   # Never blocking: a Discord hiccup cannot undo the pre-release, and "Re-run failed
   # jobs" calls the testers again without publishing again. Posts in the forum channel
   # of the DISCORD_WEBHOOK_TESTERS secret, pinging the role in DISCORD_ROLE_TESTERS (a
-  # variable; no ping without it). Each X.Y.Z has its post: its id is kept in the
-  # pre-release's notes, where the next build of that version finds it.
+  # variable; no ping without it) only with `testing-ping`. Each X.Y.Z has its post: its
+  # id is kept in the pre-release's notes, where the next build of that version finds it.
   announce:
     needs: [version, publish]
     runs-on: ubuntu-latest
@@ -210,7 +222,8 @@ jobs:
           THREAD: ${{ steps.previous.outputs.thread }}
           SINCE: ${{ steps.previous.outputs.since }}
           DISCORD_WEBHOOK_TESTERS: ${{ secrets.DISCORD_WEBHOOK_TESTERS }}
-          DISCORD_ROLE_TESTERS: ${{ vars.DISCORD_ROLE_TESTERS }}
+          # No role, no ping: the script then greets "Testers" and mentions nobody.
+          DISCORD_ROLE_TESTERS: ${{ needs.version.outputs.ping == 'true' && vars.DISCORD_ROLE_TESTERS || '' }}
         run: |
           set -euo pipefail
           args=(--version "$VERSION" --url "$URL")
