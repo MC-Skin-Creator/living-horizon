@@ -601,6 +601,7 @@
   "livinghorizon.profile.submitBirds": "Oiseaux : envoi au rendu",
   "livinghorizon.profile.submitImpostors": "Entités simplifiées : envoi au rendu",
   "livinghorizon.profile.saveMobs": "Sauvegarde : mobs",
+  "livinghorizon.profile.saveMobsCopy": "Sauvegarde : copie des créatures",
   "livinghorizon.profile.saveResting": "Sauvegarde : joueurs au repos",
   "livinghorizon.profile.savePositions": "Sauvegarde : positions partagées",
   "livinghorizon.profile.publish": "Serveur : envoi des positions",

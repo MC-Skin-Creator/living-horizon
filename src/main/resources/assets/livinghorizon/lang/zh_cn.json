@@ -601,6 +601,7 @@
   "livinghorizon.profile.submitBirds": "鸟：提交",
   "livinghorizon.profile.submitImpostors": "简化实体：提交",
   "livinghorizon.profile.saveMobs": "保存：生物",
+  "livinghorizon.profile.saveMobsCopy": "保存：复制生物",
   "livinghorizon.profile.saveResting": "保存：休息中的玩家",
   "livinghorizon.profile.savePositions": "保存：共享位置",
   "livinghorizon.profile.publish": "服务器：发布位置",

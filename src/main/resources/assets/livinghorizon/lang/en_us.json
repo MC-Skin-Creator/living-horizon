@@ -601,6 +601,7 @@
   "livinghorizon.profile.submitBirds": "Birds: submitting",
   "livinghorizon.profile.submitImpostors": "Simplified Entities: submitting",
   "livinghorizon.profile.saveMobs": "Save: mobs",
+  "livinghorizon.profile.saveMobsCopy": "Save: copying the mobs",
   "livinghorizon.profile.saveResting": "Save: resting players",
   "livinghorizon.profile.savePositions": "Save: shared positions",
   "livinghorizon.profile.publish": "Server: publishing positions",

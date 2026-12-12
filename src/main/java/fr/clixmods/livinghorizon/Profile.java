@@ -37,6 +37,7 @@ public final class Profile {
         SUBMIT_BIRDS("submitBirds"),
         SUBMIT_IMPOSTORS("submitImpostors"),
         SAVE_MOBS("saveMobs"),
+        SAVE_MOBS_COPY("saveMobsCopy"),
         SAVE_RESTING("saveResting"),
         SAVE_POSITIONS("savePositions"),
         PUBLISH("publish"),

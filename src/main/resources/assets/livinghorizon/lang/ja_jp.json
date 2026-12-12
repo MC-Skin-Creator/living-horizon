@@ -601,6 +601,7 @@
   "livinghorizon.profile.submitBirds": "鳥：送出",
   "livinghorizon.profile.submitImpostors": "簡略化エンティティ：送出",
   "livinghorizon.profile.saveMobs": "保存：Mob",
+  "livinghorizon.profile.saveMobsCopy": "保存：Mobのコピー",
   "livinghorizon.profile.saveResting": "保存：休止中のプレイヤー",
   "livinghorizon.profile.savePositions": "保存：共有された位置",
   "livinghorizon.profile.publish": "サーバー：位置の配信",
