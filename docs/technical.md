@@ -1281,7 +1281,8 @@ Each range has a backend of its own (`BakeBackend`: `OverrideBake` from 1.21.6, 
 1.21.5, `GlBake` before), in a file wrapped whole in a Stonecutter guard: it makes the page
 textures, draws and reads back the views, and writes a sheet into its page. Everything else
 (the queue, the rows, staging a figure, what is done with the pictures) is shared in
-`ImpostorAtlas`.
+`ImpostorAtlas`. On 1.21.5 the memory a sheet is written from is freed once a fence says the GPU is
+past the write (`DeviceBake.upload`): AMD's driver reads it after the call has returned.
 
 ### Same look, same picture
 
