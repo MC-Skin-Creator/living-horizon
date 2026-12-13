@@ -41,6 +41,15 @@ final class LiveSlots {
     private final int[] wanted, shown;
     private long frame;
 
+    /** How the last claim went, for {@link LiveTrace}: its slot kept, a first one, another size, taken by another, none free. */
+    static final int KEPT = 0, FIRST = 1, RESIZED = 2, TAKEN = 3, FULL = 4;
+    int lastClaim;
+    /**
+     * Slots given back so far, for {@link LiveTrace}: to make room, those claimed in the last frame
+     * (still drawn) and older ones; and those nobody claimed for {@link #KEEP} frames.
+     */
+    long freedInUse, freedIdle, freedUnclaimed;
+
     LiveSlots(int width, int height) {
         columns = width / CELL;
         cells = columns * (height / CELL);
@@ -67,21 +76,35 @@ final class LiveSlots {
      */
     int claim(Object who, int previous, double pixels) {
         int need = (int) Math.min(Math.max(Math.ceil(pixels), SMALLEST), SIZES[SIZES.length - 1] - 2 * GUTTER);
+        lastClaim = previous >= 0 ? TAKEN : FIRST;
         if (previous >= 0 && previous < owner.length && owner[previous] == who) {
             int size = cellSize[previous / PER_CELL];
             if (keeps(size, need)) {
                 claimed[previous] = frame;
                 wanted[previous] = need;
+                lastClaim = KEPT;
                 return previous;
             }
             free(previous);
+            lastClaim = RESIZED;
         }
         int size = sizeFor(need);
         int slot = allocate(size);
         // Full: the tiles nobody claimed last frame give way, then those not claimed yet this one.
-        if (slot < 0 && freeBefore(frame - 1) > 0) slot = allocate(size);
-        if (slot < 0 && freeBefore(frame) > 0) slot = allocate(size);
-        if (slot < 0) return -1;
+        if (slot < 0) {
+            int freed = freeBefore(frame - 1);
+            freedIdle += freed;
+            if (freed > 0) slot = allocate(size);
+        }
+        if (slot < 0) {
+            int freed = freeBefore(frame);
+            freedInUse += freed;
+            if (freed > 0) slot = allocate(size);
+        }
+        if (slot < 0) {
+            lastClaim = FULL;
+            return -1;
+        }
         owner[slot] = who;
         claimed[slot] = frame;
         drawn[slot] = -1;
@@ -117,8 +140,13 @@ final class LiveSlots {
 
     /** The tiles are drawn: the frame after claims anew, and the tiles nobody claimed for long are given back. */
     void endFrame() {
-        freeBefore(frame - KEEP);
+        freedUnclaimed += freeBefore(frame - KEEP);
         frame++;
+    }
+
+    /** The frame the slot was last drawn in, -1 for never: for {@link LiveTrace}. */
+    long drawnIn(int slot) {
+        return slot >= 0 && slot < drawn.length ? drawn[slot] : -1;
     }
 
     /** Where what the slot shows starts, in pixels from the texture's left and top. */

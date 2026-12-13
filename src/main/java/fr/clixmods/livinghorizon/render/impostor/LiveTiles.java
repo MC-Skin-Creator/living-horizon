@@ -121,6 +121,7 @@ public final class LiveTiles {
     public static void render() {
         // No pack, or no live tiles: nothing claims a tile, nothing to sweep.
         if (failed || !ImpostorAtlas.octahedralLive()) {
+            if (LiveTrace.on) LiveTrace.guiPass(0);
             drop();
             return;
         }
@@ -145,6 +146,7 @@ public final class LiveTiles {
             LivingHorizonClient.LOGGER.warn("Drawing the live tiles failed: under a shader pack, octahedral pictures show the nearest frame", e);
             drop();
         } finally {
+            if (LiveTrace.on) LiveTrace.guiPass(drawnLast);
             SLOTS.endFrame();
         }
     }
@@ -180,6 +182,11 @@ public final class LiveTiles {
     /** Tiles taken now. */
     public static int used() {
         return SLOTS.used();
+    }
+
+    /** The slots, for {@link LiveTrace}. */
+    static LiveSlots slots() {
+        return SLOTS;
     }
 
     /** Whether drawing them failed, the nearest frame shown instead. */

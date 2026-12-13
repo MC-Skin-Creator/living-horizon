@@ -330,6 +330,7 @@ final class SheetAllocator<K, T> {
         ImpostorAtlas.Sheet old = sheets.put(key, sheet);
         if (old != null && old.index() != index) free(old.index());
         touch(key);
+        if (LiveTrace.on) LiveTrace.rowsWritten(sheet);
         return sheet;
     }
 
@@ -421,6 +422,7 @@ final class SheetAllocator<K, T> {
 
     /** Gives every page back and forgets every sheet. */
     void clear() {
+        if (LiveTrace.on) LiveTrace.rowsCleared();
         for (int number = 0; number < pages.size(); number++) {
             Page page = pages.get(number);
             if (page != null) textures.release(number, page.texture);

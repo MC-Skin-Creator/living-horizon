@@ -19,6 +19,7 @@ import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
+import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
@@ -209,6 +210,7 @@ public final class GhostRenderer {
         viewCos = Math.cos(viewAngle);
         viewSin = Math.sin(viewAngle);
         pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
+        if (LiveTrace.on) LiveTrace.view(lookX, lookY, lookZ, pixelsPerRadian, width, height);
         drawnRange = minecraft.options.getEffectiveRenderDistance() * 16 - 16;
         debug = DebugMarks.active();
         if (debug) DebugMarks.begin(eye, pixelsPerRadian);
@@ -305,6 +307,7 @@ public final class GhostRenderer {
     }
 
     public static void beginFrame() {
+        if (LiveTrace.on) LiveTrace.beginExtraction();
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
         EXTRACTED.clear();
@@ -607,6 +610,7 @@ public final class GhostRenderer {
         strode = striding;
         striding = 0;
 
+        LiveTrace.caller = LiveTrace.PLAYER;
         for (FarPlayer player : config.enabled ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
             AbstractClientPlayer live = player.live();
             if (live != null) {
@@ -643,10 +647,15 @@ public final class GhostRenderer {
             }
         }
 
+        LiveTrace.caller = LiveTrace.RESTING;
         if (config.enabled) rest(frame, minecraft, dispatcher, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.COPY;
         mobs(frame, minecraft, dispatcher, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.UNSEEN;
         unseen(frame, minecraft, dispatcher, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.FORCED;
         forced(minecraft, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.OTHER;
         if (config.easterEggs) eggs(frame, minecraft, dispatcher, eye, partialTick, config);
         if (config.skyBirds && debug) AmbientRenderer.markBirds();
         if (config.skyBirds) {
@@ -658,6 +667,7 @@ public final class GhostRenderer {
                         (flyer.kind == Ambience.Kind.PARROT ? flyer.span : 1.0) * flyer.scale);
             }
         }
+        if (LiveTrace.on) LiveTrace.endFrame(ImpostorAtlas.octahedralLive(), LiveTiles.used());
         Stats.extract(System.nanoTime() - started, drawn, skipped);
         Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
         Profile.frame();
@@ -741,9 +751,18 @@ public final class GhostRenderer {
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
             // Out of view first: the far world is asked about the ground under those in view
             // only, so that thousands of guessed mobs elsewhere never keep them waiting.
-            if (skipped(puppet, true, mob.cull)) continue;
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
-            if (occluded(mob.id(), puppet, config, mob.cull)) continue;
+            if (skipped(puppet, true, mob.cull)) {
+                if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.OUTSIDE);
+                continue;
+            }
+            if (overVoid(minecraft, eye, mob.id(), puppet, config)) {
+                if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.VOID);
+                continue;
+            }
+            if (occluded(mob.id(), puppet, config, mob.cull)) {
+                if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.HIDDEN);
+                continue;
+            }
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
             mob.drawn();
@@ -876,9 +895,18 @@ public final class GhostRenderer {
             }
             // Out of view first, as for the copies: the ground under one is asked of the GPU and the
             // far world, worth it only for those in view.
-            if (skipped(entity, true)) continue;
-            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
-            if (occluded(entity.getUUID(), entity, config, null)) continue;
+            if (skipped(entity, true)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
+                continue;
+            }
+            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.VOID);
+                continue;
+            }
+            if (occluded(entity.getUUID(), entity, config, null)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.HIDDEN);
+                continue;
+            }
             CreatureCompats.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
             if (impostor(minecraft, eye, entity, partialTick, config)) continue;
@@ -1439,6 +1467,10 @@ public final class GhostRenderer {
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
                 && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
+            if (LiveTrace.on) {
+                LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
+                        ax, ay, az, distance, apparent);
+            }
             if (last != null) SHOWN.remove(shown);
             // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
             if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral(key)) {
@@ -1456,7 +1488,15 @@ public final class GhostRenderer {
             // only if it shows the same: never a player on foot for one in a boat, nor the reverse.
             sheet = last == null || last.ridden != ridden ? null : ImpostorAtlas.sheet(last.key);
             // Its picture on its way: nothing meanwhile, rather than the model it is there to save.
-            if (sheet == null) return ImpostorAtlas.awaited(key);
+            if (sheet == null) {
+                boolean awaited = ImpostorAtlas.awaited(key);
+                if (LiveTrace.on) {
+                    LiveTrace.unpictured(shown.getUUID(), kind(shown), shown,
+                            awaited ? LiveTrace.Cause.AWAITED : LiveTrace.Cause.UNBAKED,
+                            awaited ? LiveTrace.Outcome.NOTHING : LiveTrace.Outcome.MODEL, ax, ay, az, distance, apparent);
+                }
+                return awaited;
+            }
             key = last.key;
         }
         // As large as its model would be drawn: a figure turning into its picture keeps its size.
@@ -1501,9 +1541,17 @@ public final class GhostRenderer {
         // draws (LiveTiles), kept from frame to frame: none free, or not drawn yet, and it is the model.
         // A sheet baked for the pack itself (standing in while ours is baked) is left out as before.
         int live = -1;
-        if (sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralLive()) {
-            live = last.live = LiveTiles.claim(last, last.live, sheet.worldSize() * boost / distance * pixelsPerRadian);
-            if (live < 0) return false;
+        boolean claimed = sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralLive();
+        double across = sheet.worldSize() * boost / distance * pixelsPerRadian;
+        if (claimed) {
+            live = last.live = LiveTiles.claim(last, last.live, across);
+            if (live < 0) {
+                if (LiveTrace.on) {
+                    LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, -1, false, sheet,
+                            ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
+                }
+                return false;
+            }
         }
         int light = light(minecraft.level, x, y, z);
         boolean ownLight = OwnLight.has(at);
@@ -1517,7 +1565,17 @@ public final class GhostRenderer {
         double centre = facing ? ay : ay + extent * 0.5;
         if (distance > drawnRange) FarDepth.figure(ax, centre, az, extent * 0.75);
         else FarDepth.around(ax, centre, az, extent * 0.75);
-        return live < 0 || LiveTiles.ready(live);
+        boolean ready = live < 0 || LiveTiles.ready(live);
+        if (LiveTrace.on) {
+            LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, claimed, live, ready, sheet,
+                    ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
+        }
+        return ready;
+    }
+
+    /** What kind of figure an entity is, for {@link LiveTrace}. */
+    private static String kind(Entity entity) {
+        return EntityType.getKey(entity.getType()).getPath();
     }
 
     /**
@@ -1660,6 +1718,7 @@ public final class GhostRenderer {
     /** {@link #forcedPicture}, the entity kept for {@link #forced} when the game leaves it to the mod. */
     public static boolean leftToMod(Entity entity) {
         if (!forcedPicture(entity)) return false;
+        if (LiveTrace.on) LiveTrace.leftToMod(entity.getUUID());
         FORCED.add(entity);
         return true;
     }
@@ -1673,7 +1732,8 @@ public final class GhostRenderer {
             // Already pictured this frame: a copy, a mob past the game's distance, or asked twice.
             Shown shown = SHOWN.get(entity);
             if (shown != null && shown.frame == frame) continue;
-            impostor(minecraft, eye, entity, partialTick, config);
+            boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+            if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
         }
         FORCED.clear();
     }

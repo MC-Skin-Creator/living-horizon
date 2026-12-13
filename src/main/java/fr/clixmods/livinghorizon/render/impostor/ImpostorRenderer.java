@@ -464,6 +464,7 @@ public final class ImpostorRenderer {
                 batch.boards.clear();
             }
             batch.boards.add(board);
+            if (LiveTrace.on) LiveTrace.tileDrawn(board.live, board.sheet);
             LiveTiles.drawn(board.live);
             drawn++;
         }
