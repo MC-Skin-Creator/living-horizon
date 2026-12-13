@@ -8,7 +8,7 @@ import java.util.Arrays;
  * {@code LiveSlotsTest}.
  *
  * <p>The texture is cut into cells of {@link #CELL} pixels, each holding tiles of one size only:
- * one of 128 pixels, four of 64, sixteen of 32 or sixty-four of 16. A figure keeps its tile from one
+ * one of 256 pixels, four of 128, sixteen of 64, sixty-four of 32 or two hundred and fifty-six of 16. A figure keeps its tile from one
  * frame to the next, since a tile is drawn after the world (in the GUI pass) and read by the next
  * frame's: it is its owner's as long as the owner claims it, and changes size only once the figure
  * outgrows it or shrinks well below the size under it. What is drawn in a tile leaves an empty pixel
@@ -16,9 +16,9 @@ import java.util.Arrays;
  */
 final class LiveSlots {
     /** Pixels along a side of a cell. */
-    static final int CELL = 128;
-    /** Pixels along a side of each size of tile. */
-    static final int[] SIZES = {16, 32, 64, 128};
+    static final int CELL = 256;
+    /** Pixels along a side of each size of tile: past the largest, a figure's tile is drawn larger on screen. */
+    static final int[] SIZES = {16, 32, 64, 128, 256};
     /** Pixels left empty round what a tile shows, on each side. */
     static final int GUTTER = 1;
     /** Pixels a tile shows at least. */

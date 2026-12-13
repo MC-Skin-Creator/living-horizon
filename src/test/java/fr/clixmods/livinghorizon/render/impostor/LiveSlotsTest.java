@@ -59,7 +59,8 @@ class LiveSlotsTest {
         assertEquals(0, LiveSlots.sizeFor(14));
         assertEquals(1, LiveSlots.sizeFor(15));
         assertEquals(3, LiveSlots.sizeFor(126));
-        assertEquals(3, LiveSlots.sizeFor(500), "past the largest, the largest");
+        assertEquals(4, LiveSlots.sizeFor(127));
+        assertEquals(LiveSlots.SIZES.length - 1, LiveSlots.sizeFor(500), "past the largest, the largest");
         // A 64 pixel tile shows 62; the 32 under it 30: kept down to 23 pixels, three quarters of 30.
         assertTrue(LiveSlots.keeps(2, 62));
         assertFalse(LiveSlots.keeps(2, 63));
@@ -104,11 +105,12 @@ class LiveSlotsTest {
     @Test
     void aFullTextureGivesWayToTilesNobodyClaimed() {
         LiveSlots slots = new LiveSlots(256, 256);
-        // Four cells of 128: four tiles of the largest size.
+        // One cell of 256: four tiles of 128.
         Set<Integer> first = new HashSet<>();
         for (int i = 0; i < 4; i++) first.add(slots.claim(new Object(), -1, 120));
         assertEquals(4, first.size());
         assertEquals(-1, slots.claim(new Object(), -1, 120), "full, and every tile claimed this frame");
+        assertEquals(-1, slots.claim(new Object(), -1, 10), "a cell holds tiles of one size");
         slots.endFrame();
         int slot = slots.claim(new Object(), -1, 120);
         assertTrue(first.contains(slot), "a tile left unclaimed gives way");
