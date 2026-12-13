@@ -24,7 +24,7 @@ layout(std140) uniform LhFarDepth {
     vec4 Game;
     // The inverse of Distant Horizons' whole projection: view bobbing moves its depth too.
     mat4 DhInverse;
-    // 1 when DhInverse is known.
+    // 1 when DhInverse is known; the fraction of the texture the world is drawn to (a pack's render scale).
     vec4 Exact;
     // The game's view and projection undone: from the screen back to the world, relative to the camera.
     mat4 InverseViewProjection;
@@ -37,13 +37,15 @@ layout(location = 0) in vec2 texCoord;
 
 void main() {
     float d = texture(DhDepth, texCoord).r;
-    if (d == Dh.w) discard;
-    float z = lhDhViewZ(d, Dh, Exact.x > 0.5, DhInverse, texCoord);
+    // Where on the screen: a pack may draw the world in the bottom left corner of the texture.
+    vec2 at = texCoord / Exact.y;
+    if (d == Dh.w || at.x > 1.0 || at.y > 1.0) discard;
+    float z = lhDhViewZ(d, Dh, Exact.x > 0.5, DhInverse, at);
     if (!(z < 0.0)) discard;
     float depth = lhGameDepth(z, Game.xy, Game.w > 0.5);
     if (Game.z > 0.5 ? !(depth > 0.0) : !(depth < 1.0)) discard;
     depth = clamp(depth, 0.0, 1.0);
-    vec4 world = InverseViewProjection * vec4(texCoord * 2.0 - 1.0, Game.w > 0.5 ? depth : depth * 2.0 - 1.0, 1.0);
+    vec4 world = InverseViewProjection * vec4(at * 2.0 - 1.0, Game.w > 0.5 ? depth : depth * 2.0 - 1.0, 1.0);
     if (lhGameChunk(world.xyz / world.w, Chunks, LhChunks, Vertical)) discard;
     gl_FragDepth = depth;
 }

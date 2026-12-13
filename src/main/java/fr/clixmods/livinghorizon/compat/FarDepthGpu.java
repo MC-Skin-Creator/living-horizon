@@ -346,11 +346,13 @@ public final class FarDepthGpu {
             GpuBuffer uniforms = next(mergeUniforms);
             float[] chunks = chunks();
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
+            // A shader pack may draw the world in the bottom left corner of the textures (Photon's TAAU).
+            float scale = IrisLink.packScale();
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(dh.a(), dh.b(), dh.signedFlag(), dh.nothing())
                         .putVec4(game[0], game[1], DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f)
                         .putMat4f(PREPARED_INVERSE)
-                        .putVec4(preparedExact ? 1f : 0f, 0f, 0f, 0f)
+                        .putVec4(preparedExact ? 1f : 0f, scale, 0f, 0f)
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()).invert())
                         .putVec4(chunks[0], chunks[1], chunks[2], chunks[3])
                         .putVec4(VERTICAL[0], VERTICAL[1], 0f, 0f);
@@ -363,7 +365,7 @@ public final class FarDepthGpu {
                         .putVec4(dh.a(), dh.b(), dh.signedFlag(), dh.nothing())
                         .putVec4(game[0], game[1], DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f)
                         .putMat4f(PREPARED_INVERSE)
-                        .putVec4(preparedExact ? 1f : 0f, 0f, 0f, 0f)
+                        .putVec4(preparedExact ? 1f : 0f, scale, 0f, 0f)
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()).invert())
                         .putVec4(1f, 1f, -1f, -1f)
                         .putVec4(0f, 0f, 0f, 0f);
@@ -666,7 +668,7 @@ public final class FarDepthGpu {
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder builder = Std140Builder.intoBuffer(view.data())
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()))
-                        .putVec4(n, DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, 0f);
+                        .putVec4(n, DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, IrisLink.packScale());
                 for (int i = 0; i < n; i++) {
                     builder.putVec4(BOXES[6 * i], BOXES[6 * i + 1], BOXES[6 * i + 2], 0f)
                             .putVec4(BOXES[6 * i + 3], BOXES[6 * i + 4], BOXES[6 * i + 5], 0f);
@@ -775,7 +777,7 @@ public final class FarDepthGpu {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(1f - 0.4f - margin, 8f / Math.max(1, main.height), 0.4f, 0.4f)
                         .putVec4(terms[0], terms[1], planes[0], DepthView.VIEW_FAR)
-                        .putVec4(DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, 0f, 0f);
+                        .putVec4(DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, IrisLink.packScale(), 0f);
             }
             try (RenderPass pass = colourPass(RenderSystem.getDevice().createCommandEncoder(), "Living Horizon: depth view", color)) {
                 RenderSystem.bindDefaultUniforms(pass);
