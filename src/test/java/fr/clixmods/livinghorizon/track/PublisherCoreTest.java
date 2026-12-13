@@ -1,6 +1,5 @@
 package fr.clixmods.livinghorizon.track;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -128,7 +127,7 @@ class PublisherCoreTest {
         return Objects.requireNonNull(last, "no mobs sent");
     }
 
-    private static List<String> names(@Nullable List<PositionsMessage.Player> players) {
+    private static List<String> names(List<PositionsMessage.Player> players) {
         return Objects.requireNonNull(players).stream().map(PositionsMessage.Player::name).toList();
     }
 
@@ -137,7 +136,7 @@ class PublisherCoreTest {
         final String name;
         final boolean modded;
         double x, y, z;
-        @Nullable Beast riding;
+        Beast riding;
 
         Gamer(String name, boolean modded, double x, double y, double z) {
             this.name = name;
@@ -205,7 +204,7 @@ class PublisherCoreTest {
         }
 
         @Override
-        public @Nullable Supplier<List<PositionsMessage.Player>> importPlayers(boolean leaveOutSpectators) {
+        public Supplier<List<PositionsMessage.Player>> importPlayers(boolean leaveOutSpectators) {
             return null;
         }
 
@@ -256,18 +255,18 @@ class PublisherCoreTest {
         }
 
         @Override
-        public PublisherCore.@Nullable Ride ride(Gamer player) {
+        public PublisherCore.Ride ride(Gamer player) {
             Beast mount = player.riding;
             return mount == null ? null : new PublisherCore.Ride(mount.id(), "minecraft:horse", 0, 0.85, 0, 0f, 0f);
         }
 
         @Override
-        public @Nullable String saveRide(Gamer player) {
+        public String saveRide(Gamer player) {
             return "{Tame:1b}";
         }
 
         @Override
-        public @Nullable String team(String name) {
+        public String team(String name) {
             return null;
         }
 
@@ -292,7 +291,7 @@ class PublisherCoreTest {
         }
 
         @Override
-        public @Nullable String dimensionOf(Beast entity) {
+        public String dimensionOf(Beast entity) {
             return mobs.contains(entity) ? OVERWORLD : null;
         }
 
@@ -302,7 +301,7 @@ class PublisherCoreTest {
         }
 
         @Override
-        public PositionsMessage.Mob mob(Beast entity, int variant, @Nullable String extra) {
+        public PositionsMessage.Mob mob(Beast entity, int variant, String extra) {
             return new PositionsMessage.Mob(entity.id(), entity.x(), entity.y(), entity.z(), entity.kind(), OVERWORLD,
                     false, variant, extra);
         }
