@@ -725,6 +725,16 @@ come back, add it here in the same pull request: this file is what the next sess
   game's thread ("drawn on the game's thread"). With Vulkan (from 26.2) the thread is `VulkanBake`:
   reproduce with `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` (lavapipe and Vulkan's validation layers),
   whose messages in the log name what went wrong; only those after "Destroy" are the game closing.
+- **Simplified images never made again after a resource pack or a skin changed, or the game crashing in
+  the driver** (`nvoglv64.dll` under `vkUpdateDescriptorSets`, from `VulkanBake.draw`, thread "Living
+  Horizon picture drawing (Vulkan)"; issue #487): a texture the game closed, its image view destroyed two
+  frames later, handed to the picture thread. Nothing taken from a texture (a view, an OpenGL name) is
+  kept from one job to the next, only where it is (`BakeThread.location`); and a job reads it through a
+  view of the mod's own, made on the game's thread and closed by `BakeThread.finish`
+  (`VulkanBake.hold`): the game destroys an image only once its last view is closed. Asking whether the
+  game's view is closed as the commands are submitted is too late: it was written in a descriptor set
+  before. The `closedtextures` scenario checks it; a driver may take a destroyed view without a word
+  (an RTX 5050 does), so count the pictures that come back, or read the validation layers.
 - **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
