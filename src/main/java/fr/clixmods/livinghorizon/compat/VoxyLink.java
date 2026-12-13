@@ -59,7 +59,7 @@ final class VoxyLink {
             return false;
         }
         try {
-            link(IrisLink.installed());
+            link(ShaderPipelines.iris().installed());
             linked = true;
             STATUS.set("linked");
         } catch (Throwable e) {

@@ -78,7 +78,7 @@ final class FarfieldLink {
      */
     static @Nullable Frame frame() {
         if (!linked()) return null;
-        if (IrisLink.shaderPackOn()) return packFrame();
+        if (ShaderPacks.packOn()) return packFrame();
         try {
             Object frame = lodFrame.invoke(null);
             if (frame == null || !(boolean) active.invoke(frame)) return null;
@@ -136,7 +136,7 @@ final class FarfieldLink {
     /** Why Farfield gives no depth this frame, read on the render thread. */
     static String whyNoFrame() {
         if (!linked()) return "Farfield is not the version this mod knows";
-        if (IrisLink.shaderPackOn()) return "Farfield draws nothing for this shader pack, or its pack link is not the version this mod knows";
+        if (ShaderPacks.packOn()) return "Farfield draws nothing for this shader pack, or its pack link is not the version this mod knows";
         return "Farfield has drawn no terrain yet";
     }
 

@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.state.CameraRenderState;
 //? if <1.21.6
 //import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
+import fr.clixmods.livinghorizon.compat.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
@@ -601,7 +602,7 @@ public final class ImpostorAtlas {
                     AbstractTexture texture = BACKEND.create("living horizon impostors " + number, width, height);
                     register(id(number), texture);
                     pageClass = texture.getClass();
-                    if (relief) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
+                    if (relief) ShaderPacks.handNormalMaps(pageClass, ImpostorAtlas::normalsOf);
                     // The normal map comes with the first sheet that has one (place).
                     return texture;
                 }
@@ -1144,7 +1145,7 @@ public final class ImpostorAtlas {
     /** Forgets the classic sheets and everything under way, keeping the octahedral sheets. */
     private static void keepOctahedral() {
         // The pages kept, made before the pack, are told to Iris now.
-        if (relief && pageClass != null) IrisNormals.register(pageClass, ImpostorAtlas::normalsOf);
+        if (relief && pageClass != null) ShaderPacks.handNormalMaps(pageClass, ImpostorAtlas::normalsOf);
         java.util.function.Predicate<ImpostorKey> classic = key -> ImpostorKey.octahedral(key) == null;
         generation++;
         ALLOCATOR.removeIf(classic);

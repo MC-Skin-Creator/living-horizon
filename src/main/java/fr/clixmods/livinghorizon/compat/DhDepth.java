@@ -98,7 +98,7 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
-            Object pack = IrisLink.dhDepthView();
+            Object pack = ShaderPacks.farTerrainDepthView();
             if (pack != null) {
                 // From Iris 1.12 its terrain goes into a depth of Iris's own with OpenGL too.
                 int texture = glId(pack.getClass().getMethod("texture").invoke(pack));
@@ -124,7 +124,7 @@ final class DhDepth {
             if (proxy == null) return none("Distant Horizons has not started");
             if (shaderPackOn()) {
                 // Iris draws its terrain itself, into a depth of its own.
-                Object view = IrisLink.dhDepthView();
+                Object view = ShaderPacks.farTerrainDepthView();
                 return view == null ? none("the shader pack gives no Distant Horizons depth") : frame(proxy, 0, view);
             }
             if (blazeCall == null || wrappedCall == null) return none("Distant Horizons is too old to draw with Vulkan");
@@ -172,7 +172,7 @@ final class DhDepth {
         }
         boolean signed = depthRangeCall == null
                 || "NEG_ONE_TO_POS_ONE".equals((Object) nameCall.invokeExact((Object) depthRangeCall.invokeExact(proxy)));
-        float[] iris = IrisLink.dhPlanes();
+        float[] iris = ShaderPacks.farTerrainPlanes();
         if (iris != null) {
             inverse = null;
             // A shader pack draws Distant Horizons' terrain with Iris's own projection, whose
@@ -291,7 +291,7 @@ final class DhDepth {
 
     /** Whether Iris draws with a shader pack: Distant Horizons then does not fade the game's picture. */
     static boolean shaderPackOn() {
-        return linked && IrisLink.shaderPackOn();
+        return linked && ShaderPacks.packOn();
     }
 
     private static @Nullable DhFrame none(String why) {

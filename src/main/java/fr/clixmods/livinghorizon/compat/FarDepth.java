@@ -253,7 +253,7 @@ public final class FarDepth {
      * bracket meant for the world's entities, and the world's were drawn without it.
      */
     public static boolean irisShadowPass() {
-        return IrisLink.shadowPass();
+        return ShaderPacks.shadowPass();
     }
 
     /** Just before the entities are drawn. */
@@ -552,7 +552,7 @@ public final class FarDepth {
 
     /** Whether a shader pack is on, for the benchmark's report. */
     public static boolean shaderPack() {
-        return IrisLink.shaderPackOn();
+        return ShaderPacks.packOn();
     }
 
     /** For {@code /livinghorizon lod}. */

@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * What the links to other mods share ({@link VoxyLink}, {@link DhLink}, {@link LodistanceLink},
- * {@link FarViewLink}, {@link EcstaticLink}, {@link IrisLink}), the low-level reflection layer
+ * {@link FarViewLink}, {@link EcstaticLink}, {@link IrisPipeline}), the low-level reflection layer
  * the far-terrain adapters ({@link FarTerrainMod}) are built on: looking up what older or newer
  * versions may not have, and keeping a word of what each link found, for {@code /livinghorizon
  * lod}. A missing piece the mod can do without is a fallback: the link notes it once, and the
@@ -34,7 +34,7 @@ public final class Links {
      */
     public static List<Report> report() {
         List<Report> reports = new ArrayList<>(FarTerrainMods.reports());
-        reports.add(new Report("Iris", IrisLink.status()));
+        reports.add(new Report("Iris", ShaderPipelines.iris().status()));
         reports.add(new Report("Fog on distant figures", FarFog.status()));
         return reports;
     }
