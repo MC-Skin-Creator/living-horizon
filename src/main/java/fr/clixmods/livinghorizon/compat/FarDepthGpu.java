@@ -347,7 +347,7 @@ public final class FarDepthGpu {
             GpuBuffer uniforms = next(mergeUniforms);
             float[] chunks = chunks();
             // A shader pack may draw the world in the bottom left corner of the textures (Photon's TAAU).
-            float scale = IrisLink.packScale();
+            float scale = ShaderPacks.renderScale();
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(dh.a(), dh.b(), dh.signedFlag(), dh.nothing())
@@ -393,7 +393,7 @@ public final class FarDepthGpu {
 
     /^* In the world's pass, before the entities are drawn: Distant Horizons' terrain into the depth. ^/
     public static void merge(RenderPass pass) {
-        if (broken || merged || !FarDepth.gpuMerge() || IrisLink.shadowPass()) return;
+        if (broken || merged || !FarDepth.gpuMerge() || ShaderPacks.shadowPass()) return;
         merged = true;
         try {
             if (preparedUniforms == null || preparedDepth == null) {
@@ -675,7 +675,7 @@ public final class FarDepthGpu {
             try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder builder = Std140Builder.intoBuffer(view.data())
                         .putMat4f(new Matrix4f(FarDepth.viewProjection()))
-                        .putVec4(n, DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, IrisLink.packScale());
+                        .putVec4(n, DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, ShaderPacks.renderScale());
                 for (int i = 0; i < n; i++) {
                     builder.putVec4(BOXES[6 * i], BOXES[6 * i + 1], BOXES[6 * i + 2], 0f)
                             .putVec4(BOXES[6 * i + 3], BOXES[6 * i + 4], BOXES[6 * i + 5], 0f);
@@ -784,7 +784,7 @@ public final class FarDepthGpu {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(1f - 0.4f - margin, 8f / Math.max(1, main.height), 0.4f, 0.4f)
                         .putVec4(terms[0], terms[1], planes[0], DepthView.VIEW_FAR)
-                        .putVec4(DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, IrisLink.packScale(), 0f);
+                        .putVec4(DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f, ShaderPacks.renderScale(), 0f);
             }
             try (RenderPass pass = colourPass(RenderSystem.getDevice().createCommandEncoder(), "Living Horizon: depth view", color)) {
                 RenderSystem.bindDefaultUniforms(pass);

@@ -202,10 +202,13 @@ final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth {
     private static final Matrix4f FROM_GAME = new Matrix4f();
     private static final float[] FROM_GAME_VALUES = new float[16], TO_VOXY_VALUES = new float[16];
 
-    /** A pack that keeps Voxy's depth apart reads it past the game's: our far figures go there too. */
+    /**
+     * A pack that keeps Voxy's depth apart reads it past the game's, for its shadows there: our
+     * far figures go there too, unless its profile says it shades otherwise.
+     */
     @Override
     public boolean wanted() throws ReflectiveOperationException {
-        return keepsOwnDepth();
+        return keepsOwnDepth() && ShaderPacks.shadowsFromFarDepth();
     }
 
     /**

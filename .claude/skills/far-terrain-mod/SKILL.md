@@ -126,9 +126,9 @@ the mod.
 |---|---|---|
 | Without a shader pack, every renderer it has (with and without Sodium, its own settings) | its adapter's `merge` | A wall of its terrain, remembered mobs behind it: `OcclusionQueries.culled()` hides them all, none with *Hide Behind Far Terrain* off (the `lodistance` scenario) |
 | The translucent step from 26.1 (a slime's outer layer, players) | `beforeTranslucent`, its adapter's `merge(true)` | A slime behind its hill |
-| Iris's shadow pass from 26.2 left out | `irisShadowPass` | Under a pack, the depth view |
-| Under a shader pack (Iris, Oculus on Forge, Photon, Complementary) | `IrisLink`, its `merge…` | `--shaders`, the depth view |
-| A pack's render scale (Photon's TAAU) | its adapter's `picture`, `IrisLink.packScale` | Photon with TAAU on: no gap in the depth view |
+| Iris's shadow pass from 26.2 left out | `ShaderPacks.shadowPass` | Under a pack, the depth view |
+| Under a shader pack (Iris, Oculus on Forge, Photon, Complementary) | `ShaderPacks`, its `merge…` | `--shaders`, the depth view |
+| A pack's render scale (Photon's TAAU) | its adapter's `picture`, `ShaderPacks.renderScale` (`PackProfiles`) | Photon with TAAU on: no gap in the depth view |
 | Vulkan, and 26.3's GPU device path | `FarDepthGpu`, its `GpuDepth` | The game in Vulkan |
 | View bobbing: no blinking mobs as the player walks | the exact projection (`DhFrame.inverse`) | Walk with bobbing on, watch the depth view |
 | Its far plane and ours: a figure near our far plane, its terrain beyond | `DepthFar`, `DepthMath` | A `DepthMathTest` case over the whole range |

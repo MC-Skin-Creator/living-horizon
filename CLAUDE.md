@@ -428,7 +428,7 @@ come back, add it here in the same pull request: this file is what the next sess
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
   Voxy's link off with `NoClassDefFoundError: net/irisshaders/...` (no Iris; issue #467): Voxy's
   shader pipeline data passes its own classes as Iris's, and the class fails to load without Iris.
-  `VoxyLink` looks its shader pipeline up only when `IrisLink.installed()`; the lod line says so.
+  `VoxyLink` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.
 - **Distant mobs through Lodistance's terrain** (Fabric 26.3; hidden only far behind its hills):
   with Sodium, Lodistance writes its terrain into the game's depth at half the depth of its
   distance, so that the game's terrain always wins. `LodistanceTerrain.merge` moves the pixels
@@ -500,7 +500,11 @@ come back, add it here in the same pull request: this file is what the next sess
   render distance grows, depth view wrong; Oculus): Oculus is Iris under the mod id `oculus`, with
   Iris's classes. Missed, a pack read as none, and Distant Horizons' depth, which Oculus draws with
   Iris's near plane (it follows the render distance), was converted with Distant Horizons' own.
-  Anything that asks Iris goes through `IrisLink`, which looks for its classes, never a mod id.
+  Anything that asks Iris goes through `IrisPipeline`, which looks for its classes, never a mod id.
+  The rest of the mod asks `ShaderPacks` by intent (`fogsEntities`, `drawsFarTerrain`,
+  `packPrograms`, `shadowPass`, `renderScale`), never `packOn()` to work the rest out itself: the
+  facts come from the `ShaderPipeline` in use (`ShaderPipelines`, Iris or none), what one pack does
+  that another does not from its `PackProfile` (`PackProfiles`: Photon, a default), chosen once per pack.
 - **Distant Horizons under a shader pack from 26.2** (depth view flat grey, or a grey veil, under
   shaders only): Iris draws its terrain with Iris's near and far planes, but in the depth layout
   Distant Horizons reports (`getDepthRange`, `getDepthDirection`: reversed and 0..1 on 26.2,
@@ -521,8 +525,8 @@ come back, add it here in the same pull request: this file is what the next sess
   left corner of the depth texture and tells Voxy so with `useViewportDims` and `renderScale`
   in its `voxy.json`; Voxy's viewport `width`/`height` is that corner. `VoxyTerrain.picture`
   reads it, and anything drawn into or read from the game's depth must stay inside it.
-  Distant Horizons is not told: `IrisLink.packScale` reads Photon's own options
-  (`TAAU`, `TAAU_RENDER_SCALE`) from Iris, the value its `voxy.json` gives Voxy.
+  Distant Horizons is not told: `ShaderPacks.renderScale` reads Photon's own options
+  (`TAAU`, `TAAU_RENDER_SCALE`, `PackProfiles.PHOTON`) from Iris, the value its `voxy.json` gives Voxy.
 - **Terrain shadows across distant mobs** (Photon with Voxy, the edge of a ledge's shadow on a
   mob standing in front of it): the pack shades fragments past the render distance plus 64
   blocks with shadows marched through Voxy's own depth. `VoxyTerrain.write` (its `FigureDepth`) writes our figures
@@ -544,7 +548,7 @@ come back, add it here in the same pull request: this file is what the next sess
   hidden behind the far terrain, only with a pack on): Iris's shadow pass draws its entities
   through the same `PreparedFrame.executeSolid` / `executeTranslucent` steps as the world,
   after the world's are submitted. `FarDepth.before` / `after` skip it
-  (`IrisLink.shadowPass`), or it takes the bracket meant for the world's entities.
+  (`ShaderPacks.shadowPass`), or it takes the bracket meant for the world's entities.
 - **Depth view all white under shaders on 26.2** (Iris 1.11.2 or older): those versions
   register their `UndoReverseZ` mixins and draw the world in OpenGL's usual depth while a
   pack is on (1.11.4 and later keep 26.2's reversed one). Whatever reads the game's depth
@@ -569,13 +573,13 @@ come back, add it here in the same pull request: this file is what the next sess
   `lhSameDepth` (`DepthMath.sameDepth`) compares in proportion. Under a shader pack (Iris 1.12 on
   Vulkan; the depth view all sky, mobs through everything) Iris draws Distant Horizons' terrain
   itself, into a depth of its own (`DHCompatInternal.getDepthTexture`, read by
-  `IrisLink.dhDepthView`) filled as the main pass opens, and Distant Horizons' own stays empty; its
+  `ShaderPacks.farTerrainDepthView`) filled as the main pass opens, and Distant Horizons' own stays empty; its
   pass ignores a pipeline the pack has no program for, so the merge is drawn in a pass of its own,
   with no colour, between the two halves; and it closes the main pass before the translucent step,
   copies the depth, and opens another, split too (`FarDepthGpu.splitTranslucent`), or a slime's
   outer layer shows through the hills. A pack with a render scale (Photon's TAAU) draws the world in
   the bottom left corner of the depth: every shader that goes from the depth to the screen or back
-  takes `IrisLink.packScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
+  takes `ShaderPacks.renderScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
   for the world's entities: the hand goes through the same `executeSolid`, in a pass that is not
   split. The guesses (`lhGameChunk`, Sodium's distances,
   `DhComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
@@ -587,7 +591,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Mobs through Distant Horizons' terrain under a shader pack with OpenGL, fine with Vulkan**
   (26.3 and 26.4, Iris 1.12; `/livinghorizon lod` waits for "no depth texture"; issue #487): Iris draws that
   terrain into a depth of its own on OpenGL too, and Distant Horizons' own is gone.
-  `DhDepth.read` takes `IrisLink.dhDepthView` first, as the GPU path does. A change to one path is
+  `DhDepth.read` takes `ShaderPacks.farTerrainDepthView` first, as the GPU path does. A change to one path is
   run on both: `dhhill` with `--shaders`, with and without `LH_GRAPHICS=vulkan`.
 - **Black screenshots on 26.3 with OpenGL and Distant Horizons, no Iris** (F2 and the game tests; the
   screen is fine; "No color buffer" in the log): Distant Horizons 3.4.1 reads the depth under the
@@ -897,8 +901,8 @@ come back, add it here in the same pull request: this file is what the next sess
   the log says so. The `nightglow` scenario checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
-  reads the pack's normal maps a few times a second, `IrisLink` keeps its methods and takes no lock
-  once linked.
+  reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
+  once linked, and `ShaderPacks` reads a pack's options again only when Iris hands over another pack.
 - **Perched birds darting to and fro, standing in the air or inside a block** (tits, robins,
   ducks): a move's progress is `timer / length`, so the rest after landing is `rest`, never
   added to `length` (which put an arrived bird back part of the way). Where a bird lands comes

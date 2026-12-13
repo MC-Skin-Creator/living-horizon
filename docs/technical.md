@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarfieldSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`, `IrisLink`); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
+| `compat/` | Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarfieldSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`), shader packs through `ShaderPacks` ([Shader packs](#shader-packs)); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -1583,13 +1583,39 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 
 None of the seven has an API for what the mod needs, or not all of it: they are reached by
 reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth` and `DhSource` share),
-`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisLink`. A rename on their side is
+`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisPipeline`. A rename on their side is
 followed there and nowhere else. What an older or newer version lacks and the mod can do
 without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
 that part off for the session. `/livinghorizon lod` has one line per link: linked, not
 installed or off and why, the fallbacks in use, and how often the mixins into Voxy
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.
+
+### Shader packs
+
+Shader packs are reached the way the far-terrain mods are: through adapters, and nothing else in
+the mod names Iris or a pack. A `ShaderPipeline` is a mod that draws the world with packs
+(`IrisPipeline` for Iris and Oculus, found by Iris's classes, never by a mod id; `ShaderPipelines.NONE`
+without one), held in order in `ShaderPipelines`, the first installed being the one in use. It
+answers facts: whether a pack is on, whether its shadow pass is drawing, the planes it draws
+Distant Horizons' terrain with, whether it samples normal maps (and takes the impostors' through
+`IrisNormals`), and the pack in use with its options. What one pack does that another does not is
+a `PackProfile`, chosen from those options by `PackProfiles` once per pack (Iris builds a new pack
+whenever an option changes): `PHOTON`, known by its `TAAU` options, gives the render scale its
+TAAU draws the world at; `DEFAULT`, any other pack, says what the mod has always assumed of a pack
+(it draws the far terrain itself, fogs the entities, shades past the render distance from the far
+terrain's depth, at the full scale).
+
+The rest of the mod asks `ShaderPacks`, by what it wants to know: `fogsEntities` (`FarFog`),
+`drawsFarTerrain` (Distant Horizons' fade and GPU path, Farfield's depth), `packPrograms` (the
+mod's own shaders and the game's debug quads), `shadowPass` (`FarDepth`'s brackets),
+`renderScale` (`DepthMerge.picture`), `shadowsFromFarDepth` (our figures in Voxy's depth),
+`readsNormalMaps`; `packOn` alone only where nothing more is meant (the benchmark's report,
+Lodistance and Far View, which say what they do under any pack). Nothing there takes a lock or
+looks anything up by name after the first call. `/livinghorizon lod` has a line per pipeline and
+one for the pack in use: its profile and the render scale read. Another pipeline (Angelica on
+1.7.10, OptiFine) is an adapter and a line in `ShaderPipelines`; another pack, a profile and a
+line in `PackProfiles`.
 
 ### One frame
 
@@ -1707,7 +1733,7 @@ holds the merge.
 
 **Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
-`IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
+`ShaderPacks.farTerrainDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
 OpenGL path's, from that depth's texture (`DhDepth.read`). With Vulkan, Iris's pass in place of the
 game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
 reason the merge has its own. Before the translucent step Iris closes the main pass, copies the
@@ -1716,7 +1742,7 @@ that other pass is split as well (`FarDepthGpu.splitTranslucent`), closed by the
 closes only the one it opened. Iris's shadow pass is left out, and nothing of the pack's picture
 changes: with the mobs off, the `dhhill` scenario finds the same picture with and without the merge.
 A pack may draw the world in the bottom left corner of the textures (Photon's TAAU): the merge,
-the giving back, the visibility test and the depth view take that fraction (`IrisLink.packScale`)
+the giving back, the visibility test and the depth view take that fraction (`ShaderPacks.renderScale`)
 to go between the depth and the screen.
 
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back

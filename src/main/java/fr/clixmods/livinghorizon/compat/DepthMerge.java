@@ -40,7 +40,7 @@ interface DepthMerge {
 
     /** {@code w} by {@code h} under the shader pack's render scale, as Iris gives it. */
     static void packScaled(int w, int h, int[] size) {
-        float fraction = IrisLink.packScale();
+        float fraction = ShaderPacks.renderScale();
         size[0] = Math.round(w * fraction);
         size[1] = Math.round(h * fraction);
     }

@@ -247,15 +247,6 @@ public final class FarDepth {
         }
     }
 
-    /**
-     * Whether Iris is drawing its shadow pass. From 26.2 that pass draws its entities through
-     * the same steps as the world's, after the world's are submitted: left alone, it took the
-     * bracket meant for the world's entities, and the world's were drawn without it.
-     */
-    public static boolean irisShadowPass() {
-        return IrisLink.shadowPass();
-    }
-
     /** Just before the entities are drawn. */
     public static void before() {
         long started = Profile.begin(Profile.Section.DEPTH_BEFORE);
@@ -267,7 +258,10 @@ public final class FarDepth {
     }
 
     private static void beforeEntities() {
-        if (!FRAME.armed || irisShadowPass()) return;
+        // From 26.2 a pack's shadow pass draws its entities through the same steps as the world's,
+        // after the world's are submitted: left alone, it took the bracket meant for the world's
+        // entities, and the world's were drawn without it.
+        if (!FRAME.armed || ShaderPacks.shadowPass()) return;
         FRAME.began = true;
         FRAME.merged = false;
         FRAME.captured = false;
@@ -375,7 +369,7 @@ public final class FarDepth {
      * villager). The caller draws it first.
      */
     public static boolean givesBack() {
-        return FRAME.armed && (FRAME.merged || FRAME.captured) && !irisShadowPass();
+        return FRAME.armed && (FRAME.merged || FRAME.captured) && !ShaderPacks.shadowPass();
     }
 
     /** Just after the entities are drawn, where they have no translucent step of their own. */
@@ -397,7 +391,7 @@ public final class FarDepth {
     }
 
     private static void afterEntities(@Nullable Object owner) {
-        if (!FRAME.armed || irisShadowPass()) return;
+        if (!FRAME.armed || ShaderPacks.shadowPass()) return;
         if (!FRAME.began) outOfOrder("the entities were drawn without the step before them");
         FRAME.armed = false;
         FRAME.lateMerge = FRAME.lateCopy = FRAME.lateMerged = FRAME.lateFade = false;
@@ -433,7 +427,7 @@ public final class FarDepth {
 
 
     private static boolean late(Object owner) {
-        return owner == FRAME.lateOwner && (FRAME.lateMerge || FRAME.lateCopy) && !irisShadowPass();
+        return owner == FRAME.lateOwner && (FRAME.lateMerge || FRAME.lateCopy) && !ShaderPacks.shadowPass();
     }
 
     /**
@@ -548,11 +542,6 @@ public final class FarDepth {
     /** The game's depth texture this frame's merge or copy used; 0 before any. */
     static int depthTexture() {
         return depthTexture;
-    }
-
-    /** Whether a shader pack is on, for the benchmark's report. */
-    public static boolean shaderPack() {
-        return IrisLink.shaderPackOn();
     }
 
     /** For {@code /livinghorizon lod}. */

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.ShaderPacks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -193,7 +193,7 @@ public final class DistancePreview {
         }
         ClientLevel level = minecraft.level;
         LocalPlayer player = minecraft.player;
-        if (level == null || player == null || FarDepth.irisShadowPass()) return;
+        if (level == null || player == null || ShaderPacks.shadowPass()) return;
         double reach = DepthFar.of(minecraft) * 0.95;
         boolean plain = plain();
         switch (what) {
@@ -511,7 +511,7 @@ public final class DistancePreview {
     /** Whether this frame draws with {@code PLAIN}: from 1.21.11, without a shader pack. */
     private static boolean plain() {
         //? if >=1.21.11 {
-        return !FarDepth.shaderPack();
+        return !ShaderPacks.packPrograms();
         //?} else {
         /*return false;
         *///?}
