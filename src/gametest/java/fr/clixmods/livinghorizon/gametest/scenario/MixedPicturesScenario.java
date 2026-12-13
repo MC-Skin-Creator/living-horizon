@@ -49,6 +49,9 @@ public final class MixedPicturesScenario implements Scenario {
             }
             context.waitTicks(40);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
+            context.waitTicks(5);
+            // The farthest chunks, drawn late, move the horizon behind the mobs by a pixel or two.
+            Scene.waitForTerrain(world);
             String card = context.computeOnClient(minecraft -> DepthFar.openGl() ? GL11C.glGetString(GL11C.GL_RENDERER) : "Vulkan");
             BufferedImage[] rounds = new BufferedImage[ROUNDS];
             for (int round = 0; round < ROUNDS; round++) {
