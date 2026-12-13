@@ -1815,7 +1815,7 @@ public final class ImpostorAtlas {
                 try {
                     levels = levels(request, pictures, depths, normals, reliefNow, octa);
                     int[][] glow = lit == null ? null : ImpostorPixels.glow(lit);
-                    if (glow != null) levels = withGlow(request, levels, glow);
+                    if (glow != null) levels = followed(levels, laidOut(request, glow, true));
                 } catch (RuntimeException | LinkageError error) {
                     failure = error;
                 }
@@ -1851,11 +1851,7 @@ public final class ImpostorAtlas {
      */
     private static int[][] levels(Request request, int[][] pictures, float @Nullable [][] depths, boolean normalMaps,
                                   boolean relief, ImpostorKey.@Nullable Octahedral octa) {
-        // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
-        int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
-        int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, request.render(), tall) : pictures;
-        int[][] levels = ImpostorPixels.stack(ImpostorPixels.sheet(views, request.render(), ImpostorViews.TILE, MIPS),
-                ImpostorViews.TILE, tall);
+        int[][] levels = laidOut(request, pictures, false);
         if (!normalMaps) return levels;
         // The octahedral shader's normal maps hold the depth too, for the parallax; a pack's are leant for Iris.
         boolean shaded = octa != null && octa.shader();
@@ -1865,21 +1861,23 @@ public final class ImpostorAtlas {
                     : shaded ? ImpostorPixels.frameNormals(pictures[view], depths[view], request.render())
                     : ImpostorPixels.normals(pictures[view], depths[view], request.render());
         }
-        if (request.octahedral()) normals = ImpostorPixels.octahedral(normals, request.render(), tall);
-        int[][] both = Arrays.copyOf(levels, 2 * MIPS);
-        System.arraycopy(ImpostorPixels.stack(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS),
-                ImpostorViews.TILE, tall), 0, both, MIPS, MIPS);
-        return both;
+        return followed(levels, laidOut(request, normals, false));
     }
 
-    /** A sheet's levels, then those of its glow layer, laid out alike. Any thread. */
-    private static int[][] withGlow(Request request, int[][] levels, int[][] glow) {
-        int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
-        int[][] views = request.octahedral() ? ImpostorPixels.octahedral(glow, request.render(), tall) : glow;
-        int[][] layer = ImpostorPixels.stack(ImpostorPixels.glowSheet(views, request.render(), ImpostorViews.TILE, MIPS),
-                ImpostorViews.TILE, tall);
-        int[][] all = Arrays.copyOf(levels, levels.length + MIPS);
-        System.arraycopy(layer, 0, all, levels.length, MIPS);
+    /** The mip levels of a figure's views as they go in its page, or of its glow layer's. Any thread. */
+    private static int[][] laidOut(Request request, int[][] pictures, boolean glow) {
+        // Octahedral: its frames laid four to a tile at half the side, eight tiles a row, rows stacked.
+        int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1, render = request.render();
+        int[][] views = request.octahedral() ? ImpostorPixels.octahedral(pictures, render, tall) : pictures;
+        int[][] sheet = glow ? ImpostorPixels.glowSheet(views, render, ImpostorViews.TILE, MIPS)
+                : ImpostorPixels.sheet(views, render, ImpostorViews.TILE, MIPS);
+        return ImpostorPixels.stack(sheet, ImpostorViews.TILE, tall);
+    }
+
+    /** A sheet's levels, then {@code more} of them. */
+    private static int[][] followed(int[][] levels, int[][] more) {
+        int[][] all = Arrays.copyOf(levels, levels.length + more.length);
+        System.arraycopy(more, 0, all, levels.length, more.length);
         return all;
     }
 
