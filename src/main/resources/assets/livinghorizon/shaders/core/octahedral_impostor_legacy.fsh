@@ -42,6 +42,8 @@ out vec4 fragColor;
 
 // Below this, the blended picture is see-through.
 const float CUTOUT = 0.5;
+// The page's glow layer (Variant & 8) is drawn over the figure, whose eyes are often less than a pixel.
+const float GLOW_CUTOUT = 0.2;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal) {
@@ -76,6 +78,16 @@ void main() {
     sampleFrame(frames.y, weights.y, colour, normal);
     sampleFrame(frames.z, weights.z, colour, normal);
     float total = weights.x + weights.y + weights.z;
+    if ((Variant & 8) != 0) {
+        // What glows on the figure: at full light, dimmer where only part of a pixel does.
+        float lit = colour.a / total;
+        if (lit < GLOW_CUTOUT) {
+            discard;
+        }
+        vec4 glow = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
+        fragColor = linear_fog(glow, vertexDistance, FogStart, FogEnd, FogColor);
+        return;
+    }
     if (colour.a < CUTOUT * total) {
         discard;
     }

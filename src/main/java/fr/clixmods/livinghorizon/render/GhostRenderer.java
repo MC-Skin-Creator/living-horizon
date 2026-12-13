@@ -401,9 +401,13 @@ public final class GhostRenderer {
             //? if >=1.21.9 {
             return dispatcher.extractEntity(entity, partialTick);
             //?} elif >=1.21.2 {
-            /*return state(renderer(dispatcher, entity), entity, partialTick);
+            /*EntityRenderState state = state(renderer(dispatcher, entity), entity, partialTick);
+            if (OwnLight.has(entity)) LIGHTS.put(state, ownLight(dispatcher, entity, partialTick, light));
+            return state;
             *///?} else {
-            /*return EntityRenderState.of(entity, partialTick);
+            /*EntityRenderState state = EntityRenderState.of(entity, partialTick);
+            if (OwnLight.has(entity)) LIGHTS.put(state, ownLight(dispatcher, entity, partialTick, light));
+            return state;
             *///?}
         } catch (RuntimeException | LinkageError error) {
             // Another mod's renderer, called for an entity in no world: never worth a crash.
@@ -420,6 +424,21 @@ public final class GhostRenderer {
     /** The sky light the figure being extracted is lit with, -1 when none is extracted. */
     public static int extractedSky() {
         return extractLight < 0 ? -1 : extractLight >> 20 & 15;
+    }
+
+    /** The light of a figure whose renderer gives it some ({@link OwnLight}), standing in {@code light}, packed. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static int ownLight(EntityRenderDispatcher dispatcher, Entity entity, float partialTick, int light) {
+        int before = extractLight;
+        extractLight = light;
+        try {
+            return ((net.minecraft.client.renderer.entity.EntityRenderer) dispatcher.getRenderer(entity)).getPackedLightCoords(entity, partialTick);
+        } catch (RuntimeException | LinkageError error) {
+            // Another mod's renderer, asked of a copy in no world: lit as any other.
+            return light;
+        } finally {
+            extractLight = before;
+        }
     }
 
     /** The block light the figure being extracted is lit with, -1 when none is extracted. */
@@ -1015,7 +1034,8 @@ public final class GhostRenderer {
         //? if >=1.21.9 {
         state.shadowPieces.clear();
         state.shadowRadius = 0;
-        if (puppet) state.lightCoords = light(level, state);
+        // A copy that gives itself light was extracted with it.
+        if (puppet && !OwnLight.known(state.entityType)) state.lightCoords = light(level, state);
         else if (!lit(level, AT.set(state.x, state.y, state.z))) state.lightCoords = OPEN_SKY;
         int outline = self == null ? 0 : DebugMarks.outline(config, kind);
         if (outline != 0) {
@@ -1025,7 +1045,7 @@ public final class GhostRenderer {
         //?} else {
         /*// Before 1.21.9 the light is handed over when the state is drawn, and outlines
         // need the entity: neither is in the state.
-        LIGHTS.put(state, light(level, state));
+        if (!LIGHTS.containsKey(state)) LIGHTS.put(state, light(level, state));
         *///?}
         frame.add(state);
     }
@@ -1475,10 +1495,12 @@ public final class GhostRenderer {
         last.frame = frame;
         last.ridden = ridden;
         int light = light(minecraft.level, x, y, z);
+        boolean ownLight = OwnLight.has(at);
+        if (ownLight) light = ownLight(minecraft.getEntityRenderDispatcher(), at, partialTick, light);
         int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
-                outline, facing, yaw);
+                outline, facing, yaw, ownLight && !ridden ? at.getType() : null);
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;

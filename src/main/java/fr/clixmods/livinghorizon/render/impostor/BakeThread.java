@@ -67,6 +67,15 @@ public final class BakeThread {
         /** Emissive textures (Entity Texture Features' and the game's): blended, at full light. */
         static final Adapter EMISSIVE = new Adapter("emissive", Blend.ALPHA, false, 0.1f, true, false);
         static final Adapter SKIPPED = new Adapter("skipped", Blend.NONE, false, 0f, false, true);
+
+        /**
+         * Whether the game draws it at full light wherever the figure stands, in the dark too: it
+         * goes into the picture's glow layer. Glints and swirls stay in the picture alone: added
+         * over the whole figure, they are no part of it that glows.
+         */
+        boolean glows() {
+            return this == EYES || this == EMISSIVE;
+        }
     }
 
     /**
@@ -119,9 +128,24 @@ public final class BakeThread {
     record Piece(BakeReplay.Mesh mesh, long texture, @org.jspecify.annotations.Nullable Object view, Adapter adapter) {
     }
 
-    /** Every view of a figure to draw, and where its pictures go. */
-    record Job(List<Piece> pieces, Matrix4f[] moves, int width, int height, int render, int columns,
+    /**
+     * Every view of a figure to draw, and where its pictures go: its {@code views}, then, for one
+     * with glowing parts, each again with everything else black ({@code moves} twice as long).
+     */
+    record Job(List<Piece> pieces, Matrix4f[] moves, int views, int width, int height, int render, int columns,
                        boolean depth, Vector3f light0, Vector3f light1, BakeBackend.ReadBack readBack) {
+    }
+
+    /** {@code moves}, then the same again in the cells that follow theirs, for the glow layer's views. */
+    static Matrix4f[] withGlow(Matrix4f[] moves, int columns, int render) {
+        int views = moves.length;
+        Matrix4f[] both = java.util.Arrays.copyOf(moves, 2 * views);
+        for (int view = 0; view < views; view++) {
+            int cell = views + view;
+            both[cell] = new Matrix4f().translation((cell % columns - view % columns) * render,
+                    (cell / columns - view / columns) * render, 0f).mul(moves[view]);
+        }
+        return both;
     }
 
     static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
@@ -186,7 +210,12 @@ public final class BakeThread {
         if (!vulkan) GL33C.glFlush();
         Vector3f light0 = new Vector3f(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0);
         Vector3f light1 = new Vector3f(even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
-        JOBS.add(new Job(pieces, moves, width, height, render, columns, depth, light0, light1, readBack));
+        int views = moves.length;
+        if (pieces.stream().anyMatch(piece -> piece.adapter.glows())) {
+            moves = withGlow(moves, columns, render);
+            height = (moves.length + columns - 1) / columns * render;
+        }
+        JOBS.add(new Job(pieces, moves, views, width, height, render, columns, depth, light0, light1, readBack));
         return true;
     }
 
@@ -555,7 +584,7 @@ public final class BakeThread {
             GL33C.glUniform1i(lit, adapter.lit() ? 1 : 0);
             GL33C.glUniform1f(cutout, adapter.cutout());
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, (int) piece.texture);
-            FloatBuffer data = vertices(piece.mesh, job.moves);
+            FloatBuffer data = vertices(piece, job);
             try {
                 GL33C.glBufferData(GL33C.GL_ARRAY_BUFFER, data, GL33C.GL_STREAM_DRAW);
                 GL33C.glDrawArrays(GL33C.GL_TRIANGLES, 0, data.limit() / FLOATS);
@@ -572,12 +601,12 @@ public final class BakeThread {
             GL33C.glReadPixels(0, 0, width, height, GL33C.GL_RGBA, GL33C.GL_UNSIGNED_BYTE, pixels);
             if (depth != null) GL33C.glReadPixels(0, 0, width, height, GL33C.GL_DEPTH_COMPONENT, GL33C.GL_FLOAT, depth);
             int[][] pictures = new int[views][];
-            float[][] depths = depth == null ? null : new float[views][];
+            float[][] depths = depth == null ? null : new float[job.views][];
             for (int view = 0; view < views; view++) {
                 int left = view % job.columns * render, bottom = height - (view / job.columns + 1) * render;
                 int[] picture = pictures[view] = new int[render * render];
                 for (int row = 0; row < render; row++) pixels.get((bottom + row) * width + left, picture, row * render, render);
-                if (depths != null) {
+                if (depths != null && view < job.views) {
                     float[] cell = new float[render * render];
                     for (int row = 0; row < render; row++) depth.get((bottom + row) * width + left, cell, row * render, render);
                     depths[view] = ImpostorPixels.heights(cell, false);
@@ -590,13 +619,20 @@ public final class BakeThread {
         }
     }
 
-    /** A piece's quads as triangles, in every view, moved where each has it. */
-    static FloatBuffer vertices(BakeReplay.Mesh mesh, Matrix4f[] moves) {
+    /**
+     * A piece's quads as triangles, in every view, moved where each has it; black in the views of
+     * the glow layer unless it glows, so that it still hides what is behind it.
+     */
+    static FloatBuffer vertices(Piece piece, Job job) {
+        BakeReplay.Mesh mesh = piece.mesh;
+        Matrix4f[] moves = job.moves;
         int quads = mesh.count / 4;
         FloatBuffer out = MemoryUtil.memAllocFloat(quads * 6 * FLOATS * moves.length);
         Vector3f point = new Vector3f(), normal = new Vector3f();
         int[] order = {0, 1, 2, 0, 2, 3};
-        for (Matrix4f move : moves) {
+        for (int view = 0; view < moves.length; view++) {
+            Matrix4f move = moves[view];
+            boolean black = view >= job.views && !piece.adapter.glows();
             Matrix3f turn = new Matrix3f(move).normal();
             for (int quad = 0; quad < quads; quad++) {
                 for (int corner : order) {
@@ -606,6 +642,7 @@ public final class BakeThread {
                     out.put(point.x).put(point.y).put(point.z);
                     out.put(mesh.uvs[2 * i]).put(mesh.uvs[2 * i + 1]);
                     int argb = mesh.color ? mesh.colors[i] : 0xFFFFFFFF;
+                    if (black) argb &= 0xFF000000;
                     out.put((argb >> 16 & 0xFF) / 255f).put((argb >> 8 & 0xFF) / 255f).put((argb & 0xFF) / 255f)
                             .put((argb >>> 24) / 255f);
                     if (mesh.normal) {

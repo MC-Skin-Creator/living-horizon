@@ -527,6 +527,21 @@ public final class ImpostorAtlas {
         return Math.sqrt(height * height + 2 * width * width) * 1.1;
     }
 
+    /**
+     * The glow layer of each page with a figure that has glowing parts (a spider's eyes), by its
+     * number, laid out as the page: what the game draws at full light in the dark, drawn over the
+     * picture ({@link ImpostorRenderer}), which is lit by where the figure stands. Each kind has
+     * pages of its own, so the kinds where nothing glows take no memory for it.
+     */
+    private static final Map<Integer, AbstractTexture> GLOWS = new HashMap<>();
+    /** The sheets with a glow layer, by their index. */
+    private static final java.util.BitSet GLOWING = new java.util.BitSet();
+
+    /** Whether something on a sheet glows in the dark: its page has a glow layer ({@link #glowId}). */
+    public static boolean glows(Sheet sheet) {
+        return GLOWING.get(sheet.index());
+    }
+
     /** The normal map of each page, by its number, while {@link #relief}. */
     private static final Map<Integer, AbstractTexture> NORMALS = new HashMap<>();
 
@@ -615,6 +630,12 @@ public final class ImpostorAtlas {
                     if (NORMALS.containsKey(number)) Minecraft.getInstance().getTextureManager().release(normalsId(number));
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
+                    AbstractTexture glow = GLOWS.remove(number);
+                    if (glow != null) {
+                        Minecraft.getInstance().getTextureManager().release(glowId(number));
+                        //? if >=26.4
+                        /*glow.close();*/
+                    }
                 }
             },
             ImpostorAtlas::forget, ImpostorAtlas::tall);
@@ -656,7 +677,8 @@ public final class ImpostorAtlas {
     private record Look(String type, long pixels) {
         static Look of(ImpostorKey key, int[][] levels) {
             long pixels = ImpostorPixels.hash(levels[0]);
-            if (levels.length > MIPS) pixels = pixels * 31 + ImpostorPixels.hash(levels[MIPS]);
+            // Its normal map, its glow layer, each from its largest level.
+            for (int first = MIPS; first < levels.length; first += MIPS) pixels = pixels * 31 + ImpostorPixels.hash(levels[first]);
             ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
             if (octa != null) pixels = pixels * 31 + (octa.shader() ? 1 : 0) + (octa.normals() ? 2 : 0);
             return new Look(key.type(), pixels);
@@ -1091,6 +1113,31 @@ public final class ImpostorAtlas {
         return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page + "_normals");
     }
 
+    /** The glow layer of one atlas page, by name: there once a sheet of the page {@link #glows}. */
+    public static Identifier glowId(int page) {
+        return Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/" + page + "_glow");
+    }
+
+    /** The render type of each page's glow layer, made once. */
+    private static RenderType[] glowTypes = new RenderType[16];
+
+    /**
+     * How the glow layer of a page is drawn over its classic pictures, and under a shader pack: as
+     * the game draws a spider's eyes, which packs light up. Blended by its alpha: before 1.21.2 the
+     * game adds the eyes whatever their alpha, so its other glowing type stands in.
+     */
+    public static RenderType glowType(int page) {
+        if (page >= glowTypes.length) glowTypes = Arrays.copyOf(glowTypes, Math.max(page + 1, glowTypes.length * 2));
+        RenderType type = glowTypes[page];
+        if (type != null) return type;
+        //? if >=1.21.2 {
+        type = RenderTypes.eyes(glowId(page));
+        //?} else {
+        /*type = RenderTypes.entityTranslucentEmissive(glowId(page));
+        *///?}
+        return glowTypes[page] = type;
+    }
+
     /** Drops what a reload or a switch-off made stale. */
     private static void settle() {
         boolean wanted = wantsRelief();
@@ -1116,6 +1163,7 @@ public final class ImpostorAtlas {
         // Every page was released just now: the pictures to come are baked the new way.
         relief = wanted;
         BANDS.clear();
+        GLOWING.clear();
         ORIGINS.clear();
         ALIASES.clear();
         LOOKS.clear();
@@ -1713,12 +1761,16 @@ public final class ImpostorAtlas {
         }
     }
 
-    private static void storeSheet(Request request, int index, double size, int @Nullable [][] pictures,
+    private static void storeSheet(Request request, int index, double size, int @Nullable [][] read,
                                    float @Nullable [][] depths, int generation) {
         ImpostorKey key = request.key;
         boolean again = false, deferred = false;
         try {
-            if (generation != ImpostorAtlas.generation || pictures == null) return;
+            if (generation != ImpostorAtlas.generation || read == null) return;
+            // A figure with glowing parts: its views, then as many for its glow layer.
+            int views = request.views();
+            int[][] pictures = read.length > views ? Arrays.copyOf(read, views) : read;
+            int[][] lit = read.length > views ? Arrays.copyOfRange(read, views, read.length) : null;
             double growth = request.figure != null ? 1 : growth(pictures, request.render(), request.feet());
             if (growth > 1.01 && turns(request)) {
                 // Pictured round its middle and cut off: moved to the middle of its pictures first,
@@ -1762,6 +1814,8 @@ public final class ImpostorAtlas {
                 Throwable failure = null;
                 try {
                     levels = levels(request, pictures, depths, normals, reliefNow, octa);
+                    int[][] glow = lit == null ? null : ImpostorPixels.glow(lit);
+                    if (glow != null) levels = withGlow(request, levels, glow);
                 } catch (RuntimeException | LinkageError error) {
                     failure = error;
                 }
@@ -1816,6 +1870,17 @@ public final class ImpostorAtlas {
         System.arraycopy(ImpostorPixels.stack(ImpostorPixels.sheet(normals, request.render(), ImpostorViews.TILE, MIPS),
                 ImpostorViews.TILE, tall), 0, both, MIPS, MIPS);
         return both;
+    }
+
+    /** A sheet's levels, then those of its glow layer, laid out alike. Any thread. */
+    private static int[][] withGlow(Request request, int[][] levels, int[][] glow) {
+        int tall = request.octahedral() ? ImpostorViews.tall(request.grid()) : 1;
+        int[][] views = request.octahedral() ? ImpostorPixels.octahedral(glow, request.render(), tall) : glow;
+        int[][] layer = ImpostorPixels.stack(ImpostorPixels.glowSheet(views, request.render(), ImpostorViews.TILE, MIPS),
+                ImpostorViews.TILE, tall);
+        int[][] all = Arrays.copyOf(levels, levels.length + MIPS);
+        System.arraycopy(layer, 0, all, levels.length, MIPS);
+        return all;
     }
 
     /** Places the sheets whose pixels are ready, on the render thread. */
@@ -1874,22 +1939,35 @@ public final class ImpostorAtlas {
         int row = index % SheetAllocator.ROWS;
         // Tiles down its row: several for an octahedral sheet.
         int tall = Math.max(1, levels[0].length / (ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE));
-        for (int level = 0; level < MIPS; level++) {
-            int tile = ImpostorViews.TILE >> level;
-            BACKEND.write(page, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[level]);
-        }
-        AbstractTexture normals = levels.length == 2 * MIPS ? normalsPage(index / SheetAllocator.ROWS, page) : null;
-        if (normals != null) {
-            for (int level = 0; level < MIPS; level++) {
-                int tile = ImpostorViews.TILE >> level;
-                BACKEND.write(normals, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[MIPS + level]);
-            }
-        }
+        write(page, row, tall, levels, 0);
+        int own = levels(key), number = index / SheetAllocator.ROWS;
+        if (own == 2 * MIPS) write(normalsPage(number, page), row, tall, levels, MIPS);
+        boolean glows = levels.length > own;
+        if (glows) write(glowPage(number), row, tall, levels, own);
+        GLOWING.set(index, glows);
         AWAITED.remove(key);
         Sheet placed = ALLOCATOR.put(key, index, size, feet, grid);
         // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).
         if (placed != null && grid > 0) BANDS.put(index, ImpostorPixels.bands(levels[0], grid));
         return true;
+    }
+
+    /** Writes {@link #MIPS} of a sheet's levels, from {@code first}, into its row of a page's texture. */
+    private static void write(AbstractTexture texture, int row, int tall, int[][] levels, int first) {
+        for (int level = 0; level < MIPS; level++) {
+            int tile = ImpostorViews.TILE >> level;
+            BACKEND.write(texture, level, 0, row * tile * tall, tile * ImpostorViews.VIEWS, tile * tall, levels[first + level]);
+        }
+    }
+
+    /** The glow layer of a page, made with the first sheet placed in it that has one, as large as the page. */
+    private static AbstractTexture glowPage(int number) {
+        AbstractTexture glow = GLOWS.get(number);
+        if (glow != null) return glow;
+        glow = BACKEND.create("living horizon impostor glow " + number, ALLOCATOR.pageWidth(number), ALLOCATOR.pageHeight(number));
+        GLOWS.put(number, glow);
+        register(glowId(number), glow);
+        return glow;
     }
 
     /**

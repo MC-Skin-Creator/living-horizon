@@ -1238,6 +1238,17 @@ spyglass is its model, not a magnified picture.
   extract (Immersive Aircraft's, from 26.1), so `GhostRenderer.extract` hands the light over
   then too, through `EntityRendererLightMixin`, and does the same for the models it draws far
   away, where the client may have no light yet.
+- **What glows.** The light where a figure stands would put out what the game draws bright in the
+  dark. A kind whose renderer answers for its own light (a blaze, an allay: `render/OwnLight`, found
+  by the method's shape) hands it to its picture, and under a shader pack the picture is drawn under
+  the kind's number in the pack's `entity.properties` (`compat/IrisEntity`, put back right after).
+  Glowing eyes and emissive textures (`BakeThread.Adapter.glows`) get a **glow layer**: the picture
+  thread draws the views twice, the second time with everything else black (`BakeThread.withGlow`),
+  and the lit pixels go into a texture beside the page (`ImpostorAtlas.glowId`), made only for the
+  pages with such a figure. It is drawn over the picture at full light, a hair nearer: by the
+  octahedral shader (`GLOW`), or as the game draws a spider's eyes for classic pictures and packs.
+  Glints and a charged creeper's swirl stay in the picture alone. A figure drawn on the game's
+  thread has no glow layer. On disk its levels follow the others. The `nightglow` scenario checks it.
 - **Normal maps** (`impostorShading`, from 1.21.6). Under a pack that samples normal maps
   (Iris's `shouldBindPBR`: Photon with *Normal Mapping*, labPBR packs), the pictures are baked
   lit evenly (two opposite lights far stronger than the cap, `ImpostorAtlas.EVEN_0`) and each
