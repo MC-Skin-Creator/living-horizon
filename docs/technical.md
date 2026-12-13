@@ -1586,7 +1586,9 @@ reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth` and `Dh
 `LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisPipeline`. A rename on their side is
 followed there and nowhere else. What an older or newer version lacks and the mod can do
 without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
-that part off for the session. `/livinghorizon lod` has one line per link: linked, not
+that part off for the session. A class may name another mod that is not installed (Iris's
+`DHCompatInternal` names Distant Horizons' classes): Java then cannot list its members at all,
+and `Links.optional…` answers that one of them is not there either. `/livinghorizon lod` has one line per link: linked, not
 installed or off and why, the fallbacks in use, and how often the mixins into Voxy
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.

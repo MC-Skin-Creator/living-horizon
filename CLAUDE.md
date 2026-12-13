@@ -505,6 +505,12 @@ come back, add it here in the same pull request: this file is what the next sess
   `packPrograms`, `shadowPass`, `renderScale`), never `packOn()` to work the rest out itself: the
   facts come from the `ShaderPipeline` in use (`ShaderPipelines`, Iris or none), what one pack does
   that another does not from its `PackProfile` (`PackProfiles`: Photon, a default), chosen once per pack.
+- **The game crashing at startup with Iris and without Distant Horizons** (its first frame, a
+  `NoClassDefFoundError` naming a Distant Horizons class under `Links.optionalMethod`; Iris 1.12):
+  to find one public method or field, Java reads the types of all of a class's, and Iris's
+  `DHCompatInternal` names Distant Horizons' classes in its own. `Links.optionalMethod` and
+  `optionalField` take a `LinkageError` as "not there"; another lookup that may meet such a class
+  goes through them, or catches `LinkageError` itself. The `irislink` scenario checks it.
 - **Distant Horizons under a shader pack from 26.2** (depth view flat grey, or a grey veil, under
   shaders only): Iris draws its terrain with Iris's near and far planes, but in the depth layout
   Distant Horizons reports (`getDepthRange`, `getDepthDirection`: reversed and 0..1 on 26.2,
