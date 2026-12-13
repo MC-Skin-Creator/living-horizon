@@ -20,7 +20,6 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
@@ -33,10 +32,12 @@ import static org.lwjgl.vulkan.VK10.*;
  *
  * <p>The views are recorded on a thread of their own into a command buffer of the mod's, with a
  * render pass, pipelines and images of the mod's: nothing of the game's is written. The game's
- * textures are only read, in the layout the game keeps them in ({@code GENERAL}). A Vulkan queue
+ * textures are only read, in the layout the game keeps them in ({@code GENERAL}), through views of
+ * the mod's own ({@link #hold}): the game may close a texture while a figure waits here, and a
+ * destroyed view written into a descriptor set may crash the driver. A Vulkan queue
  * takes one submitter at a time, so the recorded commands are handed to the game's thread, which
  * submits them as it draws ({@link #submitReady}); this thread then waits for them and reads the
- * pixels back. A view whose texture was closed meanwhile is not submitted: the figure is asked for
+ * pixels back. A figure one of whose textures was closed meanwhile is not submitted: it is asked for
  * again. Any failure turns the thread off for the session, as with OpenGL.
  ^/
 final class VulkanBake {
@@ -51,8 +52,8 @@ final class VulkanBake {
     /^* Recorded commands waiting for the game's thread to submit them. ^/
     private static final AtomicReference<Pending> READY = new AtomicReference<>();
 
-    private record Pending(VkCommandBuffer commands, long fence, java.util.List<Object> views, CountDownLatch submitted,
-                           boolean[] cancelled) {
+    private record Pending(VkCommandBuffer commands, long fence, java.util.List<BakeThread.Held> held,
+                           CountDownLatch submitted, boolean[] cancelled) {
     }
 
     /^* The game's Vulkan device, and the thread: on the game's thread. ^/
@@ -85,8 +86,16 @@ final class VulkanBake {
         //?}
     }
 
-    static long imageView(Object view) {
-        return ((VulkanGpuTextureView) view).vkImageView();
+    /^*
+     * A view of the mod's own on the texture of one of the game's, open: on the game's thread. The
+     * game destroys a texture only once its last view is closed, and a closed view or texture only
+     * once what was submitted before is drawn, so this one is good until it is released.
+     ^/
+    static BakeThread.Held hold(Object view) {
+        VulkanGpuTextureView game = (VulkanGpuTextureView) view;
+        VulkanGpuTextureView own = (VulkanGpuTextureView) RenderSystem.getDevice()
+                .createTextureView(game.texture(), game.baseMipLevel(), game.mipLevels());
+        return new BakeThread.Held(game, own.vkImageView(), own::close);
     }
 
     /^* On the game's thread, once a frame: submits what the thread recorded. ^/
@@ -94,8 +103,9 @@ final class VulkanBake {
         Pending pending = READY.getAndSet(null);
         if (pending == null) return;
         try {
-            for (Object view : pending.views) {
-                if (((VulkanGpuTextureView) view).isClosed()) {
+            // Replaced since the figure was asked for: its picture would show the old texture.
+            for (BakeThread.Held held : pending.held) {
+                if (((VulkanGpuTextureView) held.view()).isClosed()) {
                     pending.cancelled[0] = true;
                     return;
                 }
@@ -146,7 +156,7 @@ final class VulkanBake {
                 draw(job);
             } catch (Throwable e) {
                 BakeThread.off("drawing with Vulkan failed", e);
-                BakeThread.DONE.add(() -> job.readBack().done(null, null, null));
+                BakeThread.finish(job, null, null);
                 fail();
                 return;
             }
@@ -156,10 +166,7 @@ final class VulkanBake {
     /^* Every figure still waiting is asked for again, and drawn on the game's thread. ^/
     private static void fail() {
         BakeThread.Job left;
-        while ((left = BakeThread.JOBS.poll()) != null) {
-            BakeThread.Job dropped = left;
-            BakeThread.DONE.add(() -> dropped.readBack().done(null, null, null));
-        }
+        while ((left = BakeThread.JOBS.poll()) != null) BakeThread.finish(left, null, null);
     }
 
     private static final String VERTEX = """
@@ -520,10 +527,7 @@ final class VulkanBake {
             // One descriptor set per texture.
             check(vkResetDescriptorPool(device, descriptors, 0), "reset descriptors");
             Map<Long, Long> sets = new HashMap<>();
-            java.util.List<Object> used = new java.util.ArrayList<>();
-            Map<Object, Boolean> seen = new IdentityHashMap<>();
             for (BakeThread.Piece piece : job.pieces()) {
-                if (piece.view() != null && seen.put(piece.view(), Boolean.TRUE) == null) used.add(piece.view());
                 if (sets.containsKey(piece.texture())) continue;
                 if (sets.size() == MAX_TEXTURES) throw new IllegalStateException("more than " + MAX_TEXTURES + " textures");
                 LongBuffer set = stack.mallocLong(1);
@@ -590,10 +594,10 @@ final class VulkanBake {
             // Handed to the game's thread, which submits it as it draws its frame.
             boolean[] cancelled = {false};
             CountDownLatch submitted = new CountDownLatch(1);
-            READY.set(new Pending(commands, fence, used, submitted, cancelled));
+            READY.set(new Pending(commands, fence, job.held(), submitted, cancelled));
             submitted.await();
             if (cancelled[0]) {
-                BakeThread.DONE.add(() -> job.readBack().done(null, null, null));
+                BakeThread.finish(job, null, null);
                 return;
             }
             int result;
@@ -618,7 +622,7 @@ final class VulkanBake {
                 heights[view] = ImpostorPixels.heights(cell, false);
             }
         }
-        BakeThread.DONE.add(() -> job.readBack().done(pictures, heights, null));
+        BakeThread.finish(job, pictures, heights);
     }
 
     private static void check(int result, String what) {

@@ -87,10 +87,10 @@ final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDept
         return !DhDepth.shaderPackOn() && !DhDepth.drawsWithOpenGl();
     }
 
-    /** Without a shader pack: Iris draws its terrain otherwise. */
+    /** Under a shader pack Iris draws its terrain itself: ready when its depth can be read there. */
     @Override
     public boolean ready() {
-        return DhDepth.available() && !DhDepth.shaderPackOn();
+        return DhDepth.available() && (!DhDepth.shaderPackOn() || IrisLink.dhDepthView() != null);
     }
 
     @Override
@@ -131,6 +131,10 @@ final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDept
 
     // --- Its fog --------------------------------------------------------------------------------
 
+    /** Whose fog the entities get, put in words only when asked: its settings formatted on every fog update were a cost of every frame. */
+    private static final java.util.function.Supplier<String> FOG_WORDS = () -> "Distant Horizons' (" + DhFog.describe() + ")",
+            FOG_NONE = () -> "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")";
+
     private static final TerrainFog FOG = new TerrainFog() {
         @Override
         public boolean replaces() {
@@ -146,8 +150,7 @@ final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDept
             }
             if (!FarConfig.get().optDhFog) return note.game("DH Fog Fix off, no fog at all");
             DhFog.Ramps ramps = DhFog.now();
-            note.source(ramps == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                    : "Distant Horizons' (" + DhFog.describe() + ")");
+            note.source(ramps == null ? FOG_NONE : FOG_WORDS);
             return ramps;
         }
 
@@ -157,8 +160,7 @@ final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDept
             if (start < FarFog.NO_RENDER_DISTANCE_FOG) return PASS_SMOOTH;
             if (!FarConfig.get().optDhFog) return note.game("DH Fog Fix off, no fog at all");
             DhFog.Smooth fog = DhFog.nowSmooth();
-            note.source(fog == null ? "the game's: none, Distant Horizons' fog unread or off (" + DhFog.why() + ")"
-                    : "Distant Horizons' (" + DhFog.describe() + ")");
+            note.source(fog == null ? FOG_NONE : FOG_WORDS);
             return fog;
         }
     };

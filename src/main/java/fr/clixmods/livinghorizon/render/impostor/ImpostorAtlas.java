@@ -1227,6 +1227,7 @@ public final class ImpostorAtlas {
     }
 
     private static void bakeQueued() {
+        BACKEND.beginFrame();
         // What the picture thread has drawn is placed first.
         BakeThread.drain();
         settle();

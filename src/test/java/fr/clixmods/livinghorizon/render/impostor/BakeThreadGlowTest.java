@@ -57,9 +57,9 @@ class BakeThreadGlowTest {
     private static float red(BakeThread.Adapter adapter, int view) {
         BakeReplay.Mesh mesh = new BakeReplay.Mesh(null);
         for (int i = 0; i < 4; i++) mesh.next();
-        BakeThread.Job job = new BakeThread.Job(List.of(), new Matrix4f[]{new Matrix4f(), new Matrix4f()}, 1, RENDER, RENDER, RENDER,
+        BakeThread.Job job = new BakeThread.Job(List.of(), List.of(), new Matrix4f[]{new Matrix4f(), new Matrix4f()}, 1, RENDER, RENDER, RENDER,
                 COLUMNS, false, new Vector3f(), new Vector3f(), null);
-        FloatBuffer data = BakeThread.vertices(new BakeThread.Piece(mesh, 1L, null, adapter), job);
+        FloatBuffer data = BakeThread.vertices(new BakeThread.Piece(mesh, 1L, adapter), job);
         try {
             int first = view * 6 * BakeThread.FLOATS;
             assertEquals(1f, data.get(first + 8), "its alpha stays, to hide what is behind it");

@@ -3,10 +3,10 @@
 # src/gametest/java, under a virtual display. Prints the scenario log lines and the
 # screenshots taken. See SKILL.md next to this file.
 #
-#   .claude/skills/game-test/run.sh [scenario[,scenario...]|all] [--sodium] [--shaders <pack folder>]
+#   .claude/skills/game-test/run.sh [scenario[,scenario...]|all] [--sodium] [--shaders <pack>]
 #       [--with <project[,project...]>]... [--pack <project[,project...]>]
 #
-# --shaders loads Sodium and Iris and turns the shader pack on (an unpacked folder).
+# --shaders loads Sodium and Iris and turns the shader pack on (its zip, as players have it, or unpacked).
 # --with loads other mods, by their Modrinth project (immersive-aircraft), for this run only.
 # --pack turns resource packs on, by their Modrinth project (fresh-animations), for this run only.
 #
@@ -29,7 +29,8 @@ PACKS=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --sodium) WITH_SODIUM=1 ;;
-        --shaders) WITH_SODIUM=1; SHADERS="$(cd "$2" && pwd)" || { echo "game-test: no shader pack folder $2"; exit 2; }; shift ;;
+        --shaders) WITH_SODIUM=1; [ -e "$2" ] || { echo "game-test: no shader pack $2"; exit 2; }
+            SHADERS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift ;;
         --with) IFS=, read -ra list <<<"$2"; WITH+=("${list[@]}"); shift ;;
         --pack) IFS=, read -ra list <<<"$2"; PACKS+=("${list[@]}"); shift ;;
     esac

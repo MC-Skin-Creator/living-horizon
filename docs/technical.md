@@ -1184,7 +1184,12 @@ spyglass is its model, not a magnified picture.
   through their image views in the layout the game keeps them in (`GENERAL`). The thread records;
   a queue takes one submitter at a time, so the game's thread submits what was recorded
   (`VulkanBake.submitReady`, from `BakeThread.drain`), unless one of its textures was closed meanwhile
-  (the figure is then asked for again). The thread waits on its fence, reads colour and depth back,
+  (the figure is then asked for again). Each job reads its textures through views of the mod's own,
+  made as it is queued and closed on the game's thread once it is done (`VulkanBake.hold`,
+  `BakeThread.finish`): the game destroys an image only once its last view is closed, so a texture it
+  closes while the job waits stays readable, and neither thread waits for the other. The texture is
+  looked up by its location for every job, never kept: one made again has another view, and another
+  OpenGL name. The `closedtextures` scenario closes the mobs' textures between jobs and under them. The thread waits on its fence, reads colour and depth back,
   laid out as the OpenGL thread's (its projection's depth from 0 to 1). Replayed octahedral views
   need their depth, which only the thread reads with Vulkan: without the thread they are drawn view by
   view. `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` runs the game tests with Vulkan and its validation
@@ -1292,7 +1297,9 @@ Each range has a backend of its own (`BakeBackend`: `OverrideBake` from 1.21.6, 
 1.21.5, `GlBake` before), in a file wrapped whole in a Stonecutter guard: it makes the page
 textures, draws and reads back the views, and writes a sheet into its page. Everything else
 (the queue, the rows, staging a figure, what is done with the pictures) is shared in
-`ImpostorAtlas`.
+`ImpostorAtlas`. Up to 1.21.5 the memory a sheet is written from is freed once a fence says the GPU
+is past the write (`DeviceBake.upload`, `GlBake.freeOnceRead`): AMD's driver reads it after the call
+has returned.
 
 ### Same look, same picture
 
@@ -1671,11 +1678,53 @@ Distant Horizons draws with OpenGL itself, as it does with Iris installed), all 
 through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
 Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
-It is merged only where its terrain lies past the game's chunks (`DepthMath.chunks`): over them
-the game draws its own terrain, and its water, drawn after the entities against this depth,
-fought with Distant Horizons' own water (issue #469).
+It is merged only where its terrain lies past the chunks the game holds: over them the game
+draws its own terrain, and its water, drawn after the entities against this depth, fought with
+Distant Horizons' own water (issue #469). Which chunks of the render distance (`DepthMath.chunks`)
+the game holds goes to the shaders as a texture, a texel per chunk, written before the world's
+pass (`FarDepthGpu.uploadChunks`): one it has not loaded yet is Distant Horizons' to draw, and
+its depth is merged there as past the render distance.
+From Distant Horizons 3.4.1 on 26.4 its terrain is laid into the picture inside the world's
+pass, after the entities, where the game left sky (`BlazeDhMcCompositeRenderer`): `DhComposite`
+has it laid in before the merge, and again after *Improved Fog*'s sky.
+
+All of this guessing is only the fallback now. The game's main pass is handed to it as a
+`SplitPass` whenever Distant Horizons' depth is there: it passes every
+call through to the real pass and keeps the state the game set on it (pipeline, uniforms,
+buffers, scissor, debug groups). Before the entities it is closed, the depth copied, the merge
+drawn without any chunk of the game's left out, in a pass of its own with no colour, and the pass
+opened again on the same targets (nothing cleared) with that state replayed
+(`FarDepthGpu.mergeSplit`). After them it is split again, and `far_depth_restore.fsh` gives the
+depth before the merge back wherever the depth is still what the merge wrote, keeping the
+entities' (`FarDepthGpu.restore`); the translucent step does the same. "Still what the merge
+wrote" is a comparison in proportion to the depth (`lhSameDepth`, `DepthMath.sameDepth`): the two
+shaders agree to three ten-millionths of it, and a mob's pixel a hundredth of a block off the
+ground is already further. A fixed tolerance took away the mobs' pixels near the ground, more of
+them the farther they were (seen from 300 blocks up, the whole mob). Nothing of the merge is left for the game's water, Distant Horizons' composite and fades,
+or the depth view's other readers, as on the OpenGL path. Which mobs are hidden
+(`FarDepthGpu.testVisibility`) is read from the copy made after the entities, the only one that
+holds the merge.
+
+**Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
+own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
+`IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
+OpenGL path's, from that depth's texture (`DhDepth.read`). With Vulkan, Iris's pass in place of the
+game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
+reason the merge has its own. Before the translucent step Iris closes the main pass, copies the
+depth for the pack (`beginTranslucents`) and opens another: the depth was given back by then, and
+that other pass is split as well (`FarDepthGpu.splitTranslucent`), closed by the mod as Iris
+closes only the one it opened. Iris's shadow pass is left out, and nothing of the pack's picture
+changes: with the mobs off, the `dhhill` scenario finds the same picture with and without the merge.
+A pack may draw the world in the bottom left corner of the textures (Photon's TAAU): the merge,
+the giving back, the visibility test and the depth view take that fraction (`IrisLink.packScale`)
+to go between the depth and the screen.
+
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
-after.
+after. With OpenGL the merge and both fades (a copy, the mask and the copy back, for each of
+its two fades) are held to the figures' rectangle (`FarDepth.gpuRegion`, see
+[Only around the figures](#only-around-the-figures)): over the whole screen they were seven
+full-screen passes a frame. With Vulkan, whose scissor counts from the top, they cover the
+whole screen.
 
 ### Lodistance
 
@@ -1835,6 +1884,10 @@ Lodistance's included, the restore, the fade's mask) is held to it with the scis
   `FarDepth.figuresKnown` says when they are), when something far is drawn with no place
   given (`FarDepth.neededAnywhere`), when a sphere reaches behind the camera, past three
   quarters of the picture, and with the depth view on.
+
+On 26.3's GPU device path the same rectangle holds Distant Horizons' merge and its fades
+(`FarDepth.gpuRegion`); the `dhregion` scenario checks that its picture and the mobs hidden are
+the same as over the whole screen.
 
 Voxy's depth blit (0.2.16 to 0.2.20) leaves the scissor alone; one that turned it off would be
 caught after the blit and the whole texture used from then on. The `depthregion` scenario

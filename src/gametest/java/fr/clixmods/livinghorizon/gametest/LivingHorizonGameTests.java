@@ -19,8 +19,12 @@ import fr.clixmods.livinghorizon.gametest.scenario.GeckoLibScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GraveyardBirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UselessReptileScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ModMobsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhClimbScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhFogScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhHillScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhWaterScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhHeightScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhRegionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
@@ -47,8 +51,10 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.NightGlowScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MannequinsScenario;
@@ -137,10 +143,12 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OfflineTabListScenario(),
             new OptionsButtonScenario(),
             new OctahedralScenario(),
+            new MixedPicturesScenario(),
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
             new NightGlowScenario(),
+            new ClosedTexturesScenario(),
             new OctaOptionsScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
@@ -161,6 +169,10 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new FarFogScenario(),
             new DhFogScenario(),
             new DhWaterScenario(),
+            new DhHeightScenario(),
+            new DhClimbScenario(),
+            new DhHillScenario(),
+            new DhRegionScenario(),
             new RememberedMobsScenario(),
             new SeedMobsScenario(),
             new SpyglassBuildScenario(),
