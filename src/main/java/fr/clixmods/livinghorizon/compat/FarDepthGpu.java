@@ -452,15 +452,13 @@ public final class FarDepthGpu {
         GpuTextureView saved = splitTexture(depth, true);
         split.split(() -> {
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            blitDepth(encoder, blit, depthView, saved, "Living Horizon: depth before the merge");
+            blitDepth(encoder, blit, depthView, saved, "Living Horizon: depth before the merge", false);
             try (RenderPass pass = depthPass(encoder, "Living Horizon: far depth merged", depthView)) {
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setPipeline(merge);
                 pass.setUniform("DhDepth", preparedDepth, nearest());
                 pass.setUniform("LhChunks", gameChunksView, nearest());
                 pass.setUniform("LhFarDepth", splitUniforms);
-                // Held to the figures, as the copy before it and the restore after.
-                scissor(pass);
                 pass.draw(3, 1, 0, 0);
             }
         });
@@ -519,7 +517,7 @@ public final class FarDepthGpu {
             GpuTextureView current = splitTexture(depth, false);
             split.split(() -> {
                 CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-                blitDepth(encoder, blit, depthView, current, "Living Horizon: depth after the entities");
+                blitDepth(encoder, blit, depthView, current, "Living Horizon: depth after the entities", false);
                 if (!viewKept && FarConfig.get().debugDepthView != 0) {
                     blitDepth(encoder, blit, depthView, viewTexture(depth), "Living Horizon: depth for the depth view", false);
                     viewKept = true;
@@ -531,8 +529,6 @@ public final class FarDepthGpu {
                     back.setUniform("Current", current, nearest());
                     back.setUniform("DhDepth", preparedDepth, nearest());
                     back.setUniform("LhFarDepth", splitUniforms);
-                    // Outside the figures' rectangle nothing was merged, nor copied.
-                    scissor(back);
                     back.draw(3, 1, 0, 0);
                 }
             });
@@ -808,7 +804,11 @@ public final class FarDepthGpu {
         blitDepth(encoder, blit, from, to, label, true);
     }
 
-    /^* As above; {@code held} false for the depth view's copy, which shows the whole picture. ^/
+    /^*
+     * As above; {@code held} false for the depth view's copy, which shows the whole picture, and
+     * for the split pass's copies: held to the figures there, lines of the game's own terrain
+     * along the rectangle's edges were painted over by Distant Horizons (the dhregion scenario).
+     ^/
     private static void blitDepth(CommandEncoder encoder, CompiledRenderPipeline blit, GpuTextureView from,
                                   GpuTextureView to, String label, boolean held) {
         try (RenderPass pass = depthPass(encoder, label, to)) {
