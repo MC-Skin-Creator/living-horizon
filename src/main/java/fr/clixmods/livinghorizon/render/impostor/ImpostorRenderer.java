@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.IrisEntity;
+import fr.clixmods.livinghorizon.compat.shader.IrisEntity;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;

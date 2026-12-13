@@ -1,10 +1,10 @@
 package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarViewLink;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewLink;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 

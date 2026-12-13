@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Simplification;
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -91,7 +91,7 @@ public final class DhWaterScenario implements Scenario {
             // game's depth for its water or Distant Horizons' terrain (3.4.1) to read.
             long split = context.computeOnClient(minecraft -> {
                 //? if >=26.3 {
-                /*return fr.clixmods.livinghorizon.compat.FarDepthGpu.splitFrames();
+                /*return fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.splitFrames();
                 *///?} else
                 return 0L;
             });

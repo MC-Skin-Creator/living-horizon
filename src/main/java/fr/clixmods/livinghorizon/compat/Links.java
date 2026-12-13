@@ -1,5 +1,12 @@
 package fr.clixmods.livinghorizon.compat;
 
+import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMod;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMods;
+import fr.clixmods.livinghorizon.compat.terrain.mod.EcstaticLink;
+import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewLink;
+
 import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
@@ -13,8 +20,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What the links to other mods share ({@link VoxyLink}, {@link DhLink}, {@link LodistanceLink},
- * {@link FarViewLink}, {@link EcstaticLink}, {@link IrisPipeline}), the low-level reflection layer
+ * What the links to other mods share ({@code VoxyLink}, {@code DhLink}, {@code LodistanceLink},
+ * {@link FarViewLink}, {@link EcstaticLink}, {@code IrisPipeline}), the low-level reflection layer
  * the far-terrain adapters ({@link FarTerrainMod}) are built on: looking up what older or newer
  * versions may not have, and keeping a word of what each link found, for {@code /livinghorizon
  * lod}. A missing piece the mod can do without is a fallback: the link notes it once, and the
@@ -40,7 +47,7 @@ public final class Links {
     }
 
     /** A class some versions do not have: null there. */
-    static @Nullable Class<?> optionalClass(String name) {
+    public static @Nullable Class<?> optionalClass(String name) {
         try {
             return Class.forName(name);
         } catch (ClassNotFoundException | LinkageError e) {
@@ -49,7 +56,7 @@ public final class Links {
     }
 
     /** A public method some versions do not have: null there. */
-    static @Nullable Method optionalMethod(@Nullable Class<?> owner, String name, Class<?>... parameters) {
+    public static @Nullable Method optionalMethod(@Nullable Class<?> owner, String name, Class<?>... parameters) {
         if (owner == null) return null;
         try {
             return owner.getMethod(name, parameters);
@@ -59,7 +66,7 @@ public final class Links {
     }
 
     /** The first of several names a public method of no arguments went by: null when none is there. */
-    static @Nullable Method firstMethod(Class<?> owner, String... names) {
+    public static @Nullable Method firstMethod(Class<?> owner, String... names) {
         for (String name : names) {
             Method method = optionalMethod(owner, name);
             if (method != null) return method;
@@ -68,7 +75,7 @@ public final class Links {
     }
 
     /** A public field some versions do not have: null there. */
-    static @Nullable Field optionalField(@Nullable Class<?> owner, String name) {
+    public static @Nullable Field optionalField(@Nullable Class<?> owner, String name) {
         if (owner == null) return null;
         try {
             return owner.getField(name);
@@ -78,7 +85,7 @@ public final class Links {
     }
 
     /** A method some versions do not have, as a handle: null there. */
-    static @Nullable MethodHandle optional(MethodHandles.Lookup lookup, Class<?> owner, String name, MethodType type)
+    public static @Nullable MethodHandle optional(MethodHandles.Lookup lookup, Class<?> owner, String name, MethodType type)
             throws IllegalAccessException {
         try {
             return lookup.findVirtual(owner, name, type);
@@ -88,21 +95,21 @@ public final class Links {
     }
 
     /** What one link found: linked or not, and the fallbacks it runs on. */
-    static final class Status {
+    public static final class Status {
         private String state = "not looked at yet";
         private final Set<String> fallbacks = new LinkedHashSet<>();
 
-        synchronized void set(String state) {
+        public synchronized void set(String state) {
             this.state = state;
         }
 
         /** Something the mod does without on this version, said once however often it is noted. */
-        synchronized void fallback(String what) {
+        public synchronized void fallback(String what) {
             fallbacks.add(what);
         }
 
         /** {@code "linked"}, {@code "linked, fallbacks: …"}, {@code "not installed"}, or why it is off. */
-        synchronized String describe() {
+        public synchronized String describe() {
             return fallbacks.isEmpty() ? state : state + ", fallbacks: " + String.join("; ", fallbacks);
         }
     }

@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.DrawnGround;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -129,7 +129,7 @@ public final class GuessedGroundScenario implements Scenario {
             source.setAccessible(true);
             Object lod = source.invoke(null);
             if (lod == null) return null;
-            Class<?> type = Class.forName("fr.clixmods.livinghorizon.compat.LodSource");
+            Class<?> type = Class.forName("fr.clixmods.livinghorizon.compat.terrain.world.LodSource");
             Method open = LodWorld.class.getDeclaredMethod("open", type);
             open.setAccessible(true);
             Object world = open.invoke(null, lod);
@@ -150,7 +150,7 @@ public final class GuessedGroundScenario implements Scenario {
 
     private static String answer(Minecraft minecraft, double x, double z) {
         try {
-            Class<?> ground = Class.forName("fr.clixmods.livinghorizon.compat.DrawnGround");
+            Class<?> ground = Class.forName("fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround");
             Method answer = ground.getDeclaredMethod("answer", net.minecraft.client.multiplayer.ClientLevel.class, Vec3.class,
                     double.class, double.class);
             answer.setAccessible(true);

@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
