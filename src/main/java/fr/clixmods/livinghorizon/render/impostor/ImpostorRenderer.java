@@ -87,7 +87,7 @@ public final class ImpostorRenderer {
 
     /**
      * How much nearer the camera a glow layer is drawn than its picture, and as much smaller, so that
-     * it looks the same and is never hidden by the picture, whichever the game draws first.
+     * it looks the same and is never hidden by the picture it is drawn over.
      */
     private static final float GLOW_PULL = 0.996f;
     /** The light of a glow layer: full, wherever the figure stands. */
@@ -224,7 +224,7 @@ public final class ImpostorRenderer {
             int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
             collector.draw(pose, shaded ? OctahedralImpostors.type(page) : ImpostorAtlas.type(page), batch);
             IrisEntity.end(before);
-            if (batch.glows) collector.draw(pose, shaded ? OctahedralImpostors.glowType(page) : ImpostorAtlas.glowType(page), batch.glow);
+            if (batch.glows) collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page) : ImpostorAtlas.glowType(page), batch.glow);
         }
     }
 
