@@ -9,12 +9,14 @@ import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.CloudStatus;
+import net.minecraft.server.level.ServerLevel;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 
@@ -31,6 +33,8 @@ public final class DhHillScenario implements Scenario {
     private static final int CHANGED = 45;
     /** The mobs' pixels that must be seen for the picture to say anything. */
     private static final int ENOUGH = 80;
+    /** Columns left out at each edge: Photon's antialiasing flickers there, the mod off too. */
+    private static final int EDGE = 3;
 
     @Override
     public String name() {
@@ -53,17 +57,9 @@ public final class DhHillScenario implements Scenario {
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
         });
-        try {
-            TestWorldSave save;
-            try (TestSingleplayerContext world = Scene.flatWorld(context)) {
-                save = world.getWorldSave();
-                build(context, world);
-            }
-            // Distant Horizons keeps the ground it first read there: it reads the chunks again as
-            // the world opens, hill and all.
-            try (TestSingleplayerContext world = save.open()) {
-                look(context);
-            }
+        try (TestSingleplayerContext world = Scene.flatWorld(context)) {
+            build(context, world);
+            look(context);
         } finally {
             context.runOnClient(minecraft -> {
                 minecraft.options.renderDistance().set(12);
@@ -90,6 +86,44 @@ public final class DhHillScenario implements Scenario {
         Scene.command(world, "fill 0 " + GROUND + " 0 0 " + (GROUND + 5) + " 0 glass");
         Scene.command(world, "tp @a 0.5 " + (GROUND + 6) + " 0.5 0 1");
         context.waitTicks(100);
+        // Distant Horizons keeps the ground it first read there: it is handed the hill's chunks again.
+        int read = world.getServer().computeOnServer(server -> readAgain(server.overworld()));
+        Scene.log("dhhill: " + read + " chunks of the hill handed to Distant Horizons");
+        context.waitTicks(100);
+    }
+
+    /** The hill's chunks given to Distant Horizons through its API; how many it took. */
+    private static int readAgain(ServerLevel level) {
+        String api = "com.seibel.distanthorizons.api.", world = api + "interfaces.world.";
+        try {
+            Object proxy = Class.forName(api + "DhApi$Delayed").getField("worldProxy").get(null);
+            Object terrain = Class.forName(api + "DhApi$Delayed").getField("terrainRepo").get(null);
+            Method give = Class.forName(api + "interfaces.data.IDhApiTerrainDataRepo")
+                    .getMethod("overwriteChunkDataAsync", Class.forName(world + "IDhApiLevelWrapper"), Object[].class);
+            Method unwrap = Class.forName(api + "interfaces.IDhApiUnsafeWrapper").getMethod("getWrappedMcObject");
+            Field success = Class.forName(api + "objects.DhApiResult").getField("success");
+            Iterable<?> levels = (Iterable<?>) Class.forName(world + "IDhApiWorldProxy").getMethod("getAllLoadedLevelWrappers").invoke(proxy);
+            int read = 0;
+            for (Object wrapper : levels) {
+                if (unwrap.invoke(wrapper) != level) continue;
+                for (int x = -4; x <= 3; x++) {
+                    for (int z = 5; z <= 7; z++) {
+                        Object result = give.invoke(terrain, wrapper, new Object[]{level.getChunk(x, z), level});
+                        if (success.getBoolean(result)) read++;
+                    }
+                }
+            }
+            return read;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("could not hand the hill to Distant Horizons", e);
+        }
+    }
+
+    /** Whether the hill stands over the horizon at a place of the picture: not the colour of the sky above it. */
+    private static boolean hill(BufferedImage picture, double across) {
+        int x = (int) (picture.getWidth() * across);
+        int p = picture.getRGB(x, picture.getHeight() * 4 / 10), q = picture.getRGB(x, picture.getHeight() * 3 / 10);
+        return difference(p, q) > 2 * CHANGED;
     }
 
     private void look(ClientGameTestContext context) {
@@ -111,7 +145,7 @@ public final class DhHillScenario implements Scenario {
         });
         int front = changed(merged, mergedBare, true), behind = changed(merged, mergedBare, false);
         int through = changed(alone, aloneBare, false);
-        int untouched = changed(mergedBare, aloneBare, true) + changed(mergedBare, aloneBare, false);
+        int untouched = changed(mergedBare, aloneBare);
         Scene.log(String.format("dhhill: %d pixels of mobs before the hill, %d behind it, %d through it with the far depth off;"
                 + " %d pixels changed with no mob; far depth: %s", front, behind, through, untouched, depth));
         shot(context, "view", config -> config.debugDepthView = 2);
@@ -121,13 +155,16 @@ public final class DhHillScenario implements Scenario {
         int skipped = context.computeOnClient(minecraft -> OcclusionQueries.culled());
         Scene.log("dhhill: " + skipped + " mobs skipped as hidden; " + context.computeOnClient(minecraft -> OcclusionQueries.state()));
 
+        if (!hill(aloneBare, 0.2) || !hill(aloneBare, 0.6) || !hill(aloneBare, 0.8)) {
+            throw new AssertionError("dhhill: Distant Horizons does not draw the whole hill, the picture says nothing");
+        }
         if (front < ENOUGH) throw new AssertionError("dhhill: the mobs before the hill are not drawn (" + front + " pixels)");
         if (through < ENOUGH) throw new AssertionError("dhhill: no mob to hide behind the hill (" + through + " pixels)");
         if (behind > through / 20) {
             throw new AssertionError("dhhill: mobs show through Distant Horizons' hill, " + behind + " pixels of " + through);
         }
         if (untouched > ENOUGH) throw new AssertionError("dhhill: merging the depth changed " + untouched + " pixels with no mob there");
-        if (skipped < 5) throw new AssertionError("dhhill: Skip Hidden Mobs skips " + skipped + " of the mobs behind the hill");
+        if (skipped < 10) throw new AssertionError("dhhill: Skip Hidden Mobs skips " + skipped + " of the 10 mobs behind the hill");
     }
 
     private BufferedImage shot(ClientGameTestContext context, String name, Consumer<FarConfig> change) {
@@ -148,19 +185,25 @@ public final class DhHillScenario implements Scenario {
         }
     }
 
+    private static int changed(BufferedImage a, BufferedImage b) {
+        return changed(a, b, true) + changed(a, b, false);
+    }
+
     /**
      * The pixels that differ in one half of the picture, where the mobs stand: under the horizon,
-     * since Distant Horizons' clouds move, and over the hand.
+     * since Distant Horizons' clouds move, over the hand, and short of the picture's edges.
      */
     private static int changed(BufferedImage a, BufferedImage b, boolean left) {
         int w = a.getWidth(), changed = 0;
         for (int y = a.getHeight() / 2; y < a.getHeight() * 7 / 10; y++) {
-            for (int x = left ? 0 : w / 2; x < (left ? w / 2 : w); x++) {
-                int p = a.getRGB(x, y), q = b.getRGB(x, y);
-                int d = Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255));
-                if (d > CHANGED) changed++;
+            for (int x = left ? EDGE : w / 2; x < (left ? w / 2 : w - EDGE); x++) {
+                if (difference(a.getRGB(x, y), b.getRGB(x, y)) > CHANGED) changed++;
             }
         }
         return changed;
+    }
+
+    private static int difference(int p, int q) {
+        return Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255));
     }
 }
