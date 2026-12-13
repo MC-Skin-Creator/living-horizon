@@ -5,13 +5,13 @@ import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
+import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
 import fr.clixmods.livinghorizon.ui.ImpostorScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL45C;
@@ -125,7 +125,8 @@ public final class VideoMemoryScenario implements Scenario {
                     when, mb(memory.total()), mb(pages), mb(memory.previews()), mb(memory.baking()), mb(buffers),
                     mb(census.total()), mb(census.pages), mb(census.previews), mb(census.baking),
                     mb(ImpostorAtlas.memory(false) + ImpostorAtlas.memory(true)), ImpostorAtlas.sheets()));
-            if (census.pages != pages || census.previews != memory.previews() || census.baking != baking) {
+            // With Vulkan (from 26.2) there is no OpenGL to ask: the count is logged, not compared.
+            if (DepthFar.openGl() && (census.pages != pages || census.previews != memory.previews() || census.baking != baking)) {
                 throw new AssertionError("Video memory counted wrong " + when + ": pages " + pages + " vs " + census.pages
                         + ", previews " + memory.previews() + " vs " + census.previews + ", baking " + baking + " vs " + census.baking);
             }
@@ -143,7 +144,7 @@ public final class VideoMemoryScenario implements Scenario {
     private static Census census(Minecraft minecraft) {
         Set<Integer> seen = new HashSet<>();
         long pages = 0, previews = 0, baking = 0;
-        for (Map.Entry<?, AbstractTexture> entry : registered(minecraft).entrySet()) {
+        for (Map.Entry<?, ?> entry : registered(minecraft).entrySet()) {
             String name = entry.getKey().toString();
             if (!name.startsWith(LivingHorizonClient.MOD_ID + ":impostors/")) continue;
             int id = glId(entry.getValue());
@@ -215,12 +216,12 @@ public final class VideoMemoryScenario implements Scenario {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<?, AbstractTexture> registered(Minecraft minecraft) {
-        return (Map<?, AbstractTexture>) field(minecraft.getTextureManager().getClass(), minecraft.getTextureManager(), "byPath");
+    private static Map<?, ?> registered(Minecraft minecraft) {
+        return (Map<?, ?>) field(minecraft.getTextureManager().getClass(), minecraft.getTextureManager(), "byPath");
     }
 
     /** The OpenGL name of a texture: its GPU texture's from 1.21.5, its own before. */
-    private static int glId(AbstractTexture texture) {
+    private static int glId(Object texture) {
         try {
             Method gpu = texture.getClass().getMethod("getTexture");
             return glIdOf(gpu.invoke(texture));
