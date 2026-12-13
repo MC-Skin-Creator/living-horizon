@@ -66,4 +66,12 @@ class MobKindsTest {
         assertEquals(0, MobKinds.variant("minecraft:cow", "somepack:golden"));
         assertEquals("{Color:12b}", MobKinds.nbt("minecraft:sheep", 12, false));
     }
+
+    /** Real mobs are shared by their number; a kind guessed only, or unknown, is not shared. */
+    @Test
+    void sharedKindLeavesOutTheGuessedOnly() {
+        assertEquals(1, MobKinds.sharedKind("minecraft:horse"));
+        assertEquals(0, MobKinds.sharedKind("minecraft:enderman"));
+        assertEquals(0, MobKinds.sharedKind("minecraft:zombie"));
+    }
 }
