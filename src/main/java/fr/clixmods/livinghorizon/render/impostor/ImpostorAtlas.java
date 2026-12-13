@@ -238,7 +238,8 @@ public final class ImpostorAtlas {
      * The video memory the simplified images take now, in bytes: the pages of the mobs and of the
      * players with their normal maps and tables ({@link #loaded}), the previews the screens showed
      * lately, and what is kept to draw and read back views (the targets, the read-back buffers not
-     * closed yet, the picture thread's). Worked out from the textures and buffers that exist, never
+     * closed yet, the picture thread's) and to draw the octahedral figures under a shader pack (the
+     * live tiles' texture, {@link LiveTiles}). Worked out from the textures and buffers that exist, never
      * from the settings: what {@link #memory} counts against the budget may differ (a page's normal
      * map counted before it is made), and the budget leaves out the previews and the baking.
      */
@@ -250,7 +251,8 @@ public final class ImpostorAtlas {
 
     /** What the simplified images take in video memory now. On the render thread. */
     public static VideoMemory videoMemory() {
-        return new VideoMemory(loaded(false), loaded(true), ImpostorPreview.bytes(), BACKEND.memory() + BakeThread.memory());
+        return new VideoMemory(loaded(false), loaded(true), ImpostorPreview.bytes(),
+                BACKEND.memory() + BakeThread.memory() + LiveTiles.memory());
     }
 
     /**
@@ -537,6 +539,8 @@ public final class ImpostorAtlas {
     private static boolean octahedralMobs, octahedralEntities, octahedralPlayers;
     /** Whether the octahedral sheets are drawn by the mod's own shader: see {@link #octahedralShader()}. */
     private static boolean octahedralShader;
+    /** Whether that shader draws them into live tiles, for a shader pack: see {@link #octahedralLive()}. */
+    private static boolean octahedralLive;
     /** Whether the octahedral sheets drawn by the mod's shader have normal maps ({@code impostorOctaNormals}). */
     private static boolean octahedralNormals;
     /** Frames along a side of the octahedral sheets ({@code impostorOctaGrid}). */
@@ -571,15 +575,25 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * Whether the octahedral sheets are drawn by the mod's own shader, which blends their frames.
-     * Under a shader pack, or on a version without that shader ({@link OctahedralImpostors#supported()}),
-     * they are not: a pack draws every entity with its own shaders, which know nothing of ours, so
-     * the frame nearest the camera is picked on the CPU
-     * ({@link ImpostorViews#pick}) and drawn as a classic picture, which the pack lights from its
-     * normal map as it lights the classic ones ({@link #relief()}).
+     * Whether the octahedral sheets are baked for the mod's own shader, which blends their frames:
+     * drawn by it on screen, or under a shader pack into the live tiles the pack draws
+     * ({@link #octahedralLive()}). On a version without that shader ({@link OctahedralImpostors#supported()}),
+     * or under a pack where the live tiles cannot be drawn ({@link LiveTiles#usable()}), they are not:
+     * a pack draws every entity with its own shaders, which know nothing of ours, so the frame nearest
+     * the camera is picked on the CPU ({@link ImpostorViews#pick}) and drawn as a classic picture,
+     * which the pack lights from its normal map as it lights the classic ones ({@link #relief()}).
      */
     public static boolean octahedralShader() {
         return octahedral() && octahedralShader;
+    }
+
+    /**
+     * Whether a shader pack is on and the octahedral sheets are drawn through live tiles
+     * ({@link LiveTiles}): the mod's shader blends each figure into a tile, which the pack draws.
+     * Read once a frame (settled with the rest), never asked of Iris per figure.
+     */
+    public static boolean octahedralLive() {
+        return octahedralShader() && octahedralLive;
     }
 
     /** Whether the octahedral sheets drawn by the mod's shader have normal maps now (with the depth for the parallax). */
@@ -686,9 +700,11 @@ public final class ImpostorAtlas {
             octahedralMobsWanted = config.impostors.octahedral();
             octahedralEntitiesWanted = config.impostorEntities.octahedral();
             octahedralPlayersWanted = config.impostorPlayers.octahedral();
-            // Where the mod's shader cannot run (a version without it, or a shader pack on), the
-            // nearest frame is drawn as a classic picture.
-            octahedralShaderWanted = OctahedralImpostors.supported() && !ShaderPacks.packPrograms();
+            // Where the mod's shader cannot run (a version without it, or a shader pack on without
+            // live tiles), the nearest frame is drawn as a classic picture.
+            boolean pack = ShaderPacks.packPrograms();
+            octahedralShaderWanted = OctahedralImpostors.supported() && (!pack || LiveTiles.usable());
+            octahedralLiveWanted = octahedralShaderWanted && pack;
             // Normal maps come from the depth of the views, which only some versions' bake reads back.
             octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.readsDepth();
             gridWanted = config.impostorOctaGrid;
@@ -699,7 +715,7 @@ public final class ImpostorAtlas {
     /** Nanoseconds between two readings of whether the pack lights the pictures with normal maps. */
     private static final long RELIEF_EVERY = 250_000_000L;
     private static long reliefAsked;
-    private static boolean reliefRead, reliefWanted, octahedralShaderWanted, octahedralNormalsWanted;
+    private static boolean reliefRead, reliefWanted, octahedralShaderWanted, octahedralLiveWanted, octahedralNormalsWanted;
     private static boolean octahedralMobsWanted, octahedralEntitiesWanted, octahedralPlayersWanted;
     private static int gridWanted = 8;
 
@@ -1321,6 +1337,7 @@ public final class ImpostorAtlas {
         octahedralEntities = octahedralEntitiesWanted;
         octahedralPlayers = octahedralPlayersWanted;
         octahedralShader = octahedralShaderWanted;
+        octahedralLive = octahedralLiveWanted;
         octahedralNormals = octahedralNormalsWanted;
         grid = gridWanted;
         if (wanted != relief && !dirty) {

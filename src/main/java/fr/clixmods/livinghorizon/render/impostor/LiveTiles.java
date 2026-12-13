@@ -1,0 +1,204 @@
+package fr.clixmods.livinghorizon.render.impostor;
+
+import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.compat.ShaderPacks;
+import fr.clixmods.livinghorizon.render.Sink;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+import java.util.function.Consumer;
+
+/**
+ * The octahedral figures under a shader pack, blended as without one. A pack draws every entity
+ * with its own shaders, which know nothing of the mod's octahedral shader: drawn as a classic
+ * picture, a figure showed the frame nearest the camera, and jumped to the next as the camera
+ * went round it. Instead, once a frame, the mod's own shader draws each such figure (its three
+ * frames blended, the parallax, its normal maps lit by the world's light) into a tile of a texture
+ * of the mod's own, as it would draw it on screen; the pack then draws that tile as a classic
+ * picture, one plain quad, and lights, fogs and cuts it out as it does those.
+ *
+ * <p>The tiles are drawn in the GUI pass, where the pictures are baked and the pack leaves the
+ * game's drawing alone, so a frame draws its figures from the tiles of the frame before: what a
+ * tile shows depends on where the camera stands, never on where it looks, and changes little in a
+ * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}); a tile not drawn
+ * yet shows the model for that one frame.
+ *
+ * <p>Only where the backend draws them ({@link BakeBackend#drawsLive}); elsewhere, or once they
+ * failed, the pack draws the nearest frame as before ({@link ImpostorAtlas#octahedralLive()}).
+ */
+public final class LiveTiles {
+    /** Pixels along a side of the live texture. */
+    static final int SIZE = 1024;
+
+    /** The live texture, as render types name it. */
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/live");
+
+    private static final LiveSlots SLOTS = new LiveSlots(SIZE, SIZE);
+    private static @Nullable AbstractTexture texture;
+    private static @Nullable RenderType type;
+    /** Set once drawing them threw: the pack draws the nearest frame for the rest of the game. */
+    private static boolean failed;
+    /** The fraction of the screen the pack draws the world to (Photon's TAAU), read once a frame. */
+    private static float scale = 1f;
+    /** Tiles drawn in the last frame, and since the game started. */
+    private static int drawnLast;
+    private static long drawnTotal;
+
+    private LiveTiles() {
+    }
+
+    /** Whether the live tiles can be drawn on this version: the octahedral sheets stay the mod's shader's under a pack. */
+    public static boolean usable() {
+        return ImpostorAtlas.backend().drawsLive() && !failed;
+    }
+
+    /**
+     * The slot of {@code owner}'s tile this frame ({@link LiveSlots#claim}), for a figure
+     * {@code pixels} across on screen; -1 when there is no room, the model drawn instead.
+     */
+    public static int claim(Object owner, int previous, double pixels) {
+        return SLOTS.claim(owner, previous, pixels * scale);
+    }
+
+    /** Whether the slot's tile was drawn last frame: the figure can be drawn from it. */
+    public static boolean ready(int slot) {
+        return SLOTS.ready(slot);
+    }
+
+    /** Where this frame's tile of {@code slot} is drawn, in the live texture's pixels from its left and top, and its size. */
+    static int x(int slot) {
+        return SLOTS.x(slot);
+    }
+
+    static int y(int slot) {
+        return SLOTS.y(slot);
+    }
+
+    static int pixels(int slot) {
+        return SLOTS.wanted(slot);
+    }
+
+    /** The slot's tile is drawn this frame. */
+    static void drawn(int slot) {
+        SLOTS.drawn(slot);
+    }
+
+    /**
+     * Where the quad reads the slot's tile as drawn last frame: {u left, u right, v top, v bottom}, written
+     * into {@code uv}. The top of the tile is the top of the figure, wherever the backend's rows put it.
+     */
+    static void tileUv(int slot, float[] uv) {
+        int x = SLOTS.x(slot), y = SLOTS.y(slot), shown = SLOTS.shown(slot);
+        float size = SIZE;
+        uv[0] = x / size;
+        uv[1] = (x + shown) / size;
+        if (ImpostorAtlas.backend().liveFlipped()) {
+            uv[2] = 1f - y / size;
+            uv[3] = 1f - (y + shown) / size;
+        } else {
+            uv[2] = y / size;
+            uv[3] = (y + shown) / size;
+        }
+    }
+
+    /** The render type a shader pack draws the tiles with: a classic picture's, on the live texture. */
+    static RenderType type() {
+        if (type != null) return type;
+        //? if >=26.1 {
+        /*return type = RenderTypes.entityCutout(ID);
+        *///?} else
+        return type = RenderTypes.entityCutoutNoCull(ID);
+    }
+
+    /**
+     * Draws this frame's tiles. Once a frame, in the GUI pass, after the pictures are baked: the
+     * next frame's figures read them.
+     */
+    public static void render() {
+        try {
+            if (failed || !ImpostorAtlas.octahedralLive()) {
+                drop();
+                return;
+            }
+            scale = ShaderPacks.renderScale();
+            drawnLast = 0;
+            if (!ImpostorRenderer.anyLive()) return;
+            Minecraft minecraft = Minecraft.getInstance();
+            if (texture == null) {
+                texture = ImpostorAtlas.backend().createLive("living horizon live impostors", SIZE, SIZE);
+                if (texture == null) {
+                    failed = true;
+                    return;
+                }
+                ImpostorAtlas.register(ID, texture);
+            }
+            ImpostorAtlas.backend().drawLive(minecraft, texture, LiveTiles::submit);
+            drawnTotal += drawnLast;
+        } catch (RuntimeException | LinkageError e) {
+            failed = true;
+            drawnLast = 0;
+            LivingHorizonClient.LOGGER.warn("Drawing the live tiles failed: under a shader pack, octahedral pictures show the nearest frame", e);
+            drop();
+        } finally {
+            SLOTS.endFrame();
+        }
+    }
+
+    private static void submit(Sink sink) {
+        drawnLast = ImpostorRenderer.submitLive(sink);
+    }
+
+    /** No pack, or no live tiles: their texture given back, every tile with it. */
+    private static void drop() {
+        if (texture == null) return;
+        ImpostorAtlas.release(ID, texture);
+        texture = null;
+        SLOTS.clear();
+    }
+
+    /** Bytes of video memory the live texture takes, once made. */
+    public static long memory() {
+        return texture == null ? 0 : (long) SIZE * SIZE * ImpostorAtlas.PIXEL_BYTES;
+    }
+
+    /** Tiles drawn in the last frame. */
+    public static int drawnLastFrame() {
+        return drawnLast;
+    }
+
+    /** Tiles drawn since the game started. */
+    public static long drawnTotal() {
+        return drawnTotal;
+    }
+
+    /** Tiles taken now. */
+    public static int used() {
+        return SLOTS.used();
+    }
+
+    /** Whether drawing them failed, the nearest frame shown instead. */
+    public static boolean failed() {
+        return failed;
+    }
+
+    /**
+     * What the live texture holds, {@link #SIZE} square, rows as {@link BakeBackend#read} gives them,
+     * handed to {@code done} on the render thread, now or frames later; null without one. For the game tests.
+     */
+    public static void read(Consumer<int @Nullable []> done) {
+        if (texture == null) {
+            done.accept(null);
+            return;
+        }
+        ImpostorAtlas.backend().read(texture, 0, SIZE, SIZE, done);
+    }
+
+    /** Pixels along a side of the live texture. */
+    public static int size() {
+        return SIZE;
+    }
+}

@@ -151,6 +151,62 @@ final class OverrideBake implements BakeBackend {
         return new PageTexture(label, width, height, mips);
     }
 
+    // The live tiles (LiveTiles), from 26.4 for now: a pass of colour alone on a texture of the mod's own.
+    //? if >=26.4 {
+    /*/^* The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. ^/
+    private static final class LiveTexture extends AbstractTexture {
+        LiveTexture(String label, int width, int height) {
+            GpuDevice device = RenderSystem.getDevice();
+            // A source of copies too, which the game tests read back to look at; cleared as a copy's destination.
+            texture = device.createTexture(label, GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST
+                    | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT, COLOR, width, height, 1, 1);
+            textureView = device.createTextureView(texture);
+            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            device.createCommandEncoder().clearColorTexture(texture, new Vector4f(0f));
+        }
+    }
+
+    /^* What the live tiles are handed to the game in, and their projection, in the live texture's pixels. ^/
+    private final SubmitNodeStorage liveStorage = new SubmitNodeStorage();
+    private final Projection liveOrtho = new Projection();
+    private @Nullable ProjectionMatrixBuffer liveProjection;
+
+    @Override
+    public boolean drawsLive() {
+        return true;
+    }
+
+    @Override
+    public AbstractTexture createLive(String label, int width, int height) {
+        return new LiveTexture(label, width, height);
+    }
+
+    @Override
+    public void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        GpuTexture texture = live.getTexture();
+        if (liveProjection == null) liveProjection = new ProjectionMatrixBuffer("living horizon live impostors");
+        liveOrtho.setupOrtho(-1000f, 1000f, texture.getWidth(0), texture.getHeight(0), true);
+        RenderSystem.setProjectionMatrix(liveProjection.getBuffer(liveOrtho), ProjectionType.ORTHOGRAPHIC);
+        // The world's light: a sheet with normal maps is lit as the figure would be in the world.
+        minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.LEVEL);
+        try {
+            drawing.accept(new Sink(liveStorage));
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+            try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(liveStorage);
+                 RenderPass pass = encoder.createRenderPass(() -> "living horizon live impostors",
+                         net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, live.getTextureView(),
+                         Optional.<org.joml.Vector4fc>of(new Vector4f(0f)))) {
+                RenderSystem.bindDefaultUniforms(pass);
+                FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+            }
+        } finally {
+            // What the GUI pass draws next expects the game's own light.
+            minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+        }
+    }
+    *///?}
+
     @Override
     public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
         GpuBuffer buffer = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",

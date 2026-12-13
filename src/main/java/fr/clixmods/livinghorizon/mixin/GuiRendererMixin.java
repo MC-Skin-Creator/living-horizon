@@ -7,6 +7,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 //?}
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,6 +24,8 @@ abstract class GuiRendererMixin {
     @Inject(method = "preparePictureInPicture", at = @At("TAIL"))
     private void livinghorizon$bakeImpostors(CallbackInfo ci) {
         ImpostorAtlas.bakePending();
+        // Under a shader pack, the octahedral figures of this frame blended into their tiles, for the next.
+        LiveTiles.render();
     }
 
     // Before 1.21.9 the debug panel draws the depth view itself (DebugHud).

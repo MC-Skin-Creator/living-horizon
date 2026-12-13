@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.resources.Identifier;
 import java.util.Arrays;
+import java.util.Optional;
 *///?} elif >=1.21.5 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
@@ -60,7 +61,8 @@ import net.minecraft.client.renderer.rendertype.RenderType;
  * pipeline in 1.21.5, a shader program the game makes when asked from 1.21.2, and before that a
  * shader the game makes with its own as resources load ({@link #register}). Never under a shader
  * pack, which would not know the shader: there the octahedral sheets are drawn a frame at a time,
- * the nearest ({@link ImpostorAtlas#octahedralShader()}).
+ * the nearest ({@link ImpostorAtlas#octahedralShader()}), unless the shader draws them first into tiles of a
+ * texture of the mod's own, which the pack draws as classic pictures ({@link LiveTiles}, {@link #liveType}).
  */
 public final class OctahedralImpostors {
     /**
@@ -75,8 +77,14 @@ public final class OctahedralImpostors {
      */
     static final int GLOW = 16;
 
+    /**
+     * A variant drawn into a figure's tile of the live texture ({@link LiveTiles}) rather than on
+     * screen: for a shader pack, which draws the tile as a classic picture.
+     */
+    static final int LIVE = 32;
+
     /** Variants in all. */
-    private static final int VARIANTS = 32;
+    private static final int VARIANTS = 64;
 
     /** The render type of a page's octahedral sheets, for the options set now and its layout: one per page and variant. */
     public static RenderType type(int page, int layout) {
@@ -155,6 +163,8 @@ public final class OctahedralImpostors {
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
         if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS");
         if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
+        // Into a live tile, in a pass of colour alone: nothing tested against a depth, nothing blended.
+        if ((variant & LIVE) != 0) builder.withShaderDefine("LIVE").withDepthStencilState(Optional.empty());
         // Sampler1 whatever the variant: the normal map, or the table of where the trimmed frames went.
         builder.withBindGroupLayout(BindGroupLayouts.SAMPLER1);
         return PIPELINES[variant] = builder.build();
@@ -325,6 +335,17 @@ public final class OctahedralImpostors {
                 DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, state);
     }
     *///?}
+
+    /**
+     * The render type that draws a page's octahedral sheets into the figures' tiles of the live
+     * texture ({@link LiveTiles}), for the options set now; only where the live tiles are drawn.
+     */
+    static RenderType liveType(int page, int layout) {
+        //? if >=26.3 {
+        /*return typeOf(page, variant(layout) | LIVE);
+        *///?} else
+        throw new UnsupportedOperationException("live tiles are drawn from 26.3 only");
+    }
 
     // The page (its glow layer for GLOW) as Sampler0 and, whatever the variant, what is registered under
     // its normal map's name as Sampler1 (the normal map, or the table of where the trimmed frames went),

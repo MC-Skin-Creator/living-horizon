@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.jspecify.annotations.Nullable;
@@ -119,6 +120,40 @@ interface BakeBackend {
 
     /** Writes a strip of pixels into one level of a page, top row first. */
     void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels);
+
+    /**
+     * Whether this backend draws the live tiles ({@link LiveTiles}): the octahedral figures blended
+     * by the mod's shader into a texture a shader pack then draws. Only the game's GPU device from
+     * 26.4 for now; elsewhere a pack draws the nearest frame.
+     */
+    default boolean drawsLive() {
+        return false;
+    }
+
+    /**
+     * A texture the live tiles are drawn into, {@code width} by {@code height}, one level, read
+     * texel by texel; null from a backend that draws none ({@link #drawsLive}).
+     */
+    default @Nullable AbstractTexture createLive(String label, int width, int height) {
+        return null;
+    }
+
+    /**
+     * Clears {@code live} and draws into it what {@code drawing} hands the sink, with an
+     * orthographic projection in its pixels (y down) and the light of the world. On the render
+     * thread, in the GUI pass, once a frame.
+     */
+    default void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        throw new UnsupportedOperationException("this backend draws no live tiles");
+    }
+
+    /**
+     * Whether a texture drawn into with that projection keeps the top of the picture at the
+     * bottom of its rows, its v running the other way: a picture read back comes bottom row first.
+     */
+    default boolean liveFlipped() {
+        return true;
+    }
 
     /**
      * Bytes of video memory this backend holds now to draw and read back views: the targets they

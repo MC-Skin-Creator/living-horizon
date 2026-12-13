@@ -18,6 +18,7 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
@@ -1237,6 +1238,8 @@ public final class GhostRenderer {
         int view;
         long frame;
         boolean ridden;
+        /** Its tile of the live texture under a shader pack, kept from frame to frame (LiveTiles); -1 for none. */
+        int live = -1;
     }
 
     private static final Map<Entity, Shown> SHOWN = new IdentityHashMap<>();
@@ -1494,19 +1497,26 @@ public final class GhostRenderer {
         last.view = view;
         last.frame = frame;
         last.ridden = ridden;
+        // Under a shader pack, an octahedral figure is blended by the mod's shader into a tile the pack
+        // draws (LiveTiles), kept from frame to frame: none free, or not drawn yet, and it is the model.
+        int live = -1;
+        if (sheet.octahedral() && ImpostorAtlas.octahedralLive()) {
+            live = last.live = LiveTiles.claim(last, last.live, sheet.worldSize() * boost / distance * pixelsPerRadian);
+            if (live < 0) return false;
+        }
         int light = light(minecraft.level, x, y, z);
         boolean ownLight = OwnLight.has(at);
         if (ownLight) light = ownLight(minecraft.getEntityRenderDispatcher(), at, partialTick, light);
         int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
-                outline, facing, yaw, ownLight && !ridden ? at.getType() : null);
+                outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live);
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;
         if (distance > drawnRange) FarDepth.figure(ax, centre, az, extent * 0.75);
         else FarDepth.around(ax, centre, az, extent * 0.75);
-        return true;
+        return live < 0 || LiveTiles.ready(live);
     }
 
     /**
