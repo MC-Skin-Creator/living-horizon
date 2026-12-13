@@ -14,9 +14,11 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL32C;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
+import java.util.ArrayDeque;
 //? if >=1.21.2 {
 import com.mojang.blaze3d.ProjectionType;
 import net.minecraft.client.renderer.FogParameters;
@@ -51,12 +53,9 @@ final class GlBake implements BakeBackend {
             for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
                 int wide = width >> level, tall = height >> level;
                 ByteBuffer empty = MemoryUtil.memCalloc(wide * tall * ImpostorAtlas.PIXEL_BYTES);
-                try {
-                    GL11.glTexImage2D(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA8, wide, tall, 0, GL11.GL_RGBA,
-                            GL11.GL_UNSIGNED_BYTE, empty);
-                } finally {
-                    MemoryUtil.memFree(empty);
-                }
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, level, GL11.GL_RGBA8, wide, tall, 0, GL11.GL_RGBA,
+                        GL11.GL_UNSIGNED_BYTE, empty);
+                freeOnceRead(empty);
             }
         }
 
@@ -279,13 +278,40 @@ final class GlBake implements BakeBackend {
     @Override
     public void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels) {
         IntBuffer strip = MemoryUtil.memAllocInt(pixels.length);
-        try {
-            strip.put(pixels).flip();
-            page.bind();
-            unpack();
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, level, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, strip);
-        } finally {
-            MemoryUtil.memFree(strip);
+        strip.put(pixels).flip();
+        page.bind();
+        unpack();
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, level, x, y, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, strip);
+        freeOnceRead(strip);
+    }
+
+    /^* Memory a texture was written from, and the fence placed right after that write. ^/
+    private record Upload(long fence, java.nio.Buffer memory) {
+    }
+
+    /^* The writes the GPU may not be past yet, the oldest first. ^/
+    private static final ArrayDeque<Upload> UPLOADS = new ArrayDeque<>();
+
+    /^*
+     * Frees the memory of the texture write just made, once the GPU is past it ({@link #beginFrame}).
+     * Freed at once, AMD's driver still read it: it copies the pixels later, on a thread of its own,
+     * and the page got whatever was written there since, the next mob's pictures most often.
+     ^/
+    private static void freeOnceRead(java.nio.Buffer memory) {
+        UPLOADS.add(new Upload(GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0), memory));
+    }
+
+    @Override
+    public void beginFrame() {
+        Upload oldest;
+        while ((oldest = UPLOADS.peek()) != null) {
+            // No fence: the driver had no room for one. Nothing is left to ask, a frame later.
+            if (oldest.fence != 0) {
+                if (GL32C.glClientWaitSync(oldest.fence, 0, 0L) == GL32C.GL_TIMEOUT_EXPIRED) return;
+                GL32C.glDeleteSync(oldest.fence);
+            }
+            MemoryUtil.memFree(oldest.memory);
+            UPLOADS.remove();
         }
     }
 

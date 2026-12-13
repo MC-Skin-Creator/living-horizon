@@ -53,6 +53,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MannequinsScenario;
@@ -141,6 +142,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OfflineTabListScenario(),
             new OptionsButtonScenario(),
             new OctahedralScenario(),
+            new MixedPicturesScenario(),
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),

@@ -63,6 +63,10 @@ interface BakeBackend {
         return texture;
     }
 
+    /** Called at the start of each frame's baking: what earlier writes left to free is freed here. */
+    default void beginFrame() {
+    }
+
     /** A new page texture with {@link ImpostorAtlas#MIPS} levels, empty at each. */
     AbstractTexture create(String label, int width, int height);
 

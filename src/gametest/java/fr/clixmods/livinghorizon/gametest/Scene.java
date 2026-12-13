@@ -172,6 +172,16 @@ public final class Scene {
         return world;
     }
 
+    /** Waits until every chunk in view is drawn, for a scenario that compares whole pictures. */
+    public static void waitForTerrain(TestSingleplayerContext world) {
+        //? if >=26.2 {
+        /*world.getConnection().waitForChunksRender();
+        *///?} elif >=26.1 {
+        /*world.getClientLevel().waitForChunksRender();
+        *///?} else
+        world.getClientWorld().waitForChunksRender();
+    }
+
     public static void command(TestSingleplayerContext world, String command) {
         world.getServer().runCommand(command);
     }

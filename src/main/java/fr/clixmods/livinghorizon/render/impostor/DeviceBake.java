@@ -14,6 +14,7 @@ import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.TextureFormat;
 import fr.clixmods.livinghorizon.Profile;
 import net.minecraft.client.Minecraft;
@@ -42,13 +43,9 @@ final class DeviceBake implements BakeBackend {
             // Smooth from far, but the pixels of the model when a figure is larger than its tile.
             texture.setAddressMode(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE);
             texture.setTextureFilter(FilterMode.LINEAR, FilterMode.NEAREST, true);
-            CommandEncoder encoder = device.createCommandEncoder();
             // Nothing in it yet, at every level: the filter reads a little past each tile.
             for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
-                int wide = width >> level, tall = height >> level;
-                try (NativeImage empty = new NativeImage(wide, tall, true)) {
-                    encoder.writeToTexture(texture, empty, level, 0, 0, wide, tall, 0, 0);
-                }
+                upload(texture, new NativeImage(width >> level, height >> level, true), level, 0, 0);
             }
         }
     }
@@ -242,13 +239,27 @@ final class DeviceBake implements BakeBackend {
 
     @Override
     public void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels) {
-        try (NativeImage strip = new NativeImage(width, height, false)) {
-            for (int row = 0; row < height; row++) {
-                for (int column = 0; column < width; column++) strip.setPixelABGR(column, row, pixels[row * width + column]);
-            }
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(page.getTexture(), strip, level, x, y, width,
-                    height, 0, 0);
+        NativeImage strip = new NativeImage(width, height, false);
+        for (int row = 0; row < height; row++) {
+            for (int column = 0; column < width; column++) strip.setPixelABGR(column, row, pixels[row * width + column]);
         }
+        upload(page.getTexture(), strip, level, x, y);
+    }
+
+    /^*
+     * Writes a whole image into one level of a texture, and frees it once the GPU is past that write.
+     * Freed at once, AMD's driver still read it: it copies the pixels later, on a thread of its own,
+     * and the page got whatever was written there since, the next mob's pictures most often.
+     ^/
+    private static void upload(GpuTexture texture, NativeImage image, int level, int x, int y) {
+        try {
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, level, x, y,
+                    image.getWidth(), image.getHeight(), 0, 0);
+        } catch (RuntimeException | LinkageError error) {
+            image.close();
+            throw error;
+        }
+        RenderSystem.queueFencedTask(image::close);
     }
 }
 *///?}
