@@ -104,7 +104,8 @@ public final class DhComposite {
         if (looked) return;
         looked = true;
         Class<?> type = Links.optionalClass(CLASS);
-        if (type == null) {
+        // Its build for 26.3 has the class too, emptied: it draws its terrain before the entities there.
+        if (type == null || type.getDeclaredMethods().length == 0) {
             why = "Distant Horizons draws its terrain before the entities";
             return;
         }

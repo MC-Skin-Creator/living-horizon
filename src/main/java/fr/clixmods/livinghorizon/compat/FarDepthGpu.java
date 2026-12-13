@@ -230,12 +230,13 @@ public final class FarDepthGpu {
     /^* The game's depth before the merge, and as the entities left it: see {@link #restore}. ^/
     private static @Nullable GpuTexture splitSaved, splitCurrent;
     private static @Nullable GpuTextureView splitSavedView, splitCurrentView;
+    /^* The merge was asked for this frame: once, for the world's entities, never again for the hand. ^/
+    private static boolean merged;
     /^* The merge went into a split pass and waits to be given back; it went in this frame. ^/
     private static boolean splitMerged, mergedThisFrame;
     /^* The depth view was kept this frame, from the split pass, merged depth and all. ^/
     private static boolean viewKept;
-    //? if >=26.4
-    /^private static @Nullable SplitPass translucentPass;^/
+    private static @Nullable SplitPass translucentPass;
     /^* Merges made in a split pass, for the game tests. ^/
     private static long splitFrames;
 
@@ -320,7 +321,7 @@ public final class FarDepthGpu {
         preparedUniforms = null;
         preparedDepth = null;
         splitUniforms = null;
-        splitMerged = mergedThisFrame = viewKept = false;
+        merged = splitMerged = mergedThisFrame = viewKept = false;
         DhComposite.frame();
         FarDepth.gpuAvailable();
         GpuDepth gpu = FarTerrainMods.gpuReady();
@@ -345,9 +346,9 @@ public final class FarDepthGpu {
             }
             GpuBuffer uniforms = next(mergeUniforms);
             float[] chunks = chunks();
-            try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
             // A shader pack may draw the world in the bottom left corner of the textures (Photon's TAAU).
             float scale = IrisLink.packScale();
+            try (GpuBufferSlice.MappedView view = uniforms.map(false, true)) {
                 Std140Builder.intoBuffer(view.data())
                         .putVec4(dh.a(), dh.b(), dh.signedFlag(), dh.nothing())
                         .putVec4(game[0], game[1], DepthFar.REVERSED ? 1f : 0f, DepthFar.zeroToOne() ? 1f : 0f)
@@ -392,7 +393,8 @@ public final class FarDepthGpu {
 
     /^* In the world's pass, before the entities are drawn: Distant Horizons' terrain into the depth. ^/
     public static void merge(RenderPass pass) {
-        if (broken || !FarDepth.gpuMerge() || IrisLink.shadowPass()) return;
+        if (broken || merged || !FarDepth.gpuMerge() || IrisLink.shadowPass()) return;
+        merged = true;
         try {
             if (preparedUniforms == null || preparedDepth == null) {
                 FarDepth.gpuResult(false, preparedReason, 0, 0);
@@ -474,15 +476,16 @@ public final class FarDepthGpu {
         }
     }
 
-    //? if >=26.4 {
-    /^// The pass of the translucent step, under a shader pack: Iris closes the main pass just before
+    // The pass of the translucent step, under a shader pack: Iris closes the main pass just before
     // it, copies the depth for the pack and opens another, which is split like the main one. The
     // copy is made by then: it never holds Distant Horizons' terrain.
     public static RenderPass splitTranslucent(RenderPass pass) {
         if (broken || !mergedThisFrame || pass instanceof SplitPass) return pass;
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         return translucentPass = new SplitPass(RenderSystem.getDevice().createCommandEncoder(), () -> "Living Horizon: translucent step",
-                RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), main.getDepthTextureView(), pass);
+                //? if >=26.4
+                /^RenderPassLayouts.COLOR_DEPTH,^/
+                main.getColorTextureView(), main.getDepthTextureView(), pass);
     }
 
     // The translucent step is drawn: the pass a split opened again is closed, Iris closing only its own.
@@ -490,7 +493,6 @@ public final class FarDepthGpu {
         if (translucentPass != null) translucentPass.close();
         translucentPass = null;
     }
-    ^///?}
 
     /^*
      * After the entities: the world's pass split again, and the game's depth given back where
