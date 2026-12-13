@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.render.Occlusion;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -28,7 +29,9 @@ import java.util.Arrays;
  *   <li>outside the rectangle, Distant Horizons' picture is the same as without this mod's depth
  *       work, but for a thin line of its horizon (one pixel in a thousand at most); over the whole
  *       screen its fade painted its terrain over near blocks along the horizon;</li>
- *   <li>the depth hides as many mobs either way.</li>
+ *   <li>the depth hides as many mobs either way;</li>
+ *   <li>turning away until every mob is off the screen does not turn the far depth off: the
+ *       rectangle was empty there, which the game refuses.</li>
  * </ul>
  *
  * <p>Without Distant Horizons, or on a version without the GPU path, it says so and stops.
@@ -66,6 +69,10 @@ public final class DhRegionScenario implements Scenario {
             context.waitTicks(400);
             if (!context.computeOnClient(minecraft -> FarDepth.gpuPath())) {
                 Scene.log("dhregion skipped: Distant Horizons' depth goes through OpenGL here, not the game's GPU device");
+                return;
+            }
+            if (!context.computeOnClient(minecraft -> DepthFar.openGl())) {
+                Scene.log("dhregion skipped: Vulkan works on the whole screen (start it with LH_GRAPHICS=opengl)");
                 return;
             }
             int shown = context.computeOnClient(minecraft -> FarPlayerTracker.get().mobs().shown().size());
@@ -116,6 +123,7 @@ public final class DhRegionScenario implements Scenario {
             if (hiddenOn != hiddenOff) {
                 throw new AssertionError("dhregion: " + hiddenOn + " mobs hidden in the rectangle, " + hiddenOff + " over the whole screen");
             }
+            turnAway(context, world);
         } finally {
             Scene.configure(context, config -> {
                 config.optDepthRegion = true;
@@ -128,6 +136,20 @@ public final class DhRegionScenario implements Scenario {
                 minecraft.options.cloudStatus().set(CloudStatus.FANCY);
             });
         }
+    }
+
+    /** Turns from the mobs a degree at a time, through where they are kept but off the screen, and back. */
+    private static void turnAway(ClientGameTestContext context, TestSingleplayerContext world) {
+        Scene.configure(context, config -> config.optDepthRegion = true);
+        for (int yaw = 0; yaw <= 60; yaw++) {
+            Scene.command(world, "tp @a 0 ~ " + WATCH + " " + yaw + " 0");
+            context.waitTicks(2);
+        }
+        Scene.command(world, "tp @a 0 ~ " + WATCH + " 0 0");
+        context.waitTicks(20);
+        String state = context.computeOnClient(minecraft -> FarDepth.state());
+        Scene.log("dhregion far depth after turning away and back: " + state);
+        if (!state.startsWith("on")) throw new AssertionError("dhregion: the far depth is gone after turning away: " + state);
     }
 
     /**
