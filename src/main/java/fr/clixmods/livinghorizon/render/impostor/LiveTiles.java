@@ -121,8 +121,8 @@ public final class LiveTiles {
     }
 
     /**
-     * Draws this frame's tiles. Once a frame, in the GUI pass, after the pictures are baked: the
-     * next frame's figures read them.
+     * Draws this frame's tiles. Once a frame, in the GUI pass, before the pictures are baked, which
+     * may give the rows of a sheet drawn this frame to another: the next frame's figures read them.
      */
     public static void render() {
         boolean extracted = ImpostorRenderer.takeExtracted();

@@ -1160,8 +1160,8 @@ the frames, weights, parallax and normal-mapped light (the world's, `Lighting.En
 out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the alpha on
 the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The pack then
 draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the same square,
-leant by `ImpostorLean`). The tiles are drawn in the GUI pass, after the bakes (`GuiRendererMixin`),
-in a pass of colour alone (`OverrideBake.drawLive`), so a frame draws its figures from the tiles of
+leant by `ImpostorLean`). The tiles are drawn in the GUI pass, before the bakes (`GuiRendererMixin`),
+which may give a sheet's rows to another, in a pass of colour alone (`OverrideBake.drawLive`), so a frame draws its figures from the tiles of
 the frame before: a figure keeps its tile while it claims it (`LiveSlots`, the slot kept on
 `GhostRenderer.Shown`), and one whose tile was not drawn last frame is a model for that frame. The
 read-back rows run bottom up on OpenGL and Vulkan alike (`BakeBackend.liveFlipped`). Where the
