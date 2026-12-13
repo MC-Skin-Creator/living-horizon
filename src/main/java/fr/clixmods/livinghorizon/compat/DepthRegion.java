@@ -193,6 +193,11 @@ final class DepthRegion {
         return REGION[3];
     }
 
+    /** Whether the last region holds nothing: whatever wanted the far terrain's depth is off the screen. */
+    static boolean empty() {
+        return REGION[2] <= 0 || REGION[3] <= 0;
+    }
+
     /** Whether this frame works on less than all of the texture. */
     static boolean partial() {
         return REGION[0] != 0 || REGION[1] != 0 || REGION[2] != width || REGION[3] != height;

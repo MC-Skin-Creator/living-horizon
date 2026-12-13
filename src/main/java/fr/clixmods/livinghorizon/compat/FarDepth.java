@@ -282,9 +282,11 @@ public final class FarDepth {
                 // Under a shader pack nothing fades over the picture: the pack lays the terrain in.
                 FRAME.gpuFade = far && config.optDhFade && FarTerrainMods.anyFades();
                 var main = Minecraft.getInstance().getMainRenderTarget();
-                gpuRegion(main.width, main.height);
+                boolean seen = gpuRegion(main.width, main.height);
+                // Every figure just off the screen: nothing to hide, and the game refuses an empty scissor.
+                if (!seen) FRAME.gpuMerge = FRAME.gpuFade = false;
                 if (!FRAME.gpuMerge) {
-                    reason = wanted ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
+                    reason = wanted && seen ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
                     mergedLastFrame = false;
                 }
                 return;
@@ -895,16 +897,19 @@ public final class FarDepth {
     private static final int[] GPU_REGION = new int[4];
     private static boolean gpuPartial;
 
-    private static void gpuRegion(int w, int h) {
+    /** Works out {@link #gpuRegion()} for a picture {@code w} by {@code h}; false when nothing in it needs the depth. */
+    private static boolean gpuRegion(int w, int h) {
         gpuPartial = false;
-        if (!DepthFar.openGl()) return;
+        if (!DepthFar.openGl()) return true;
         DepthRegion.region(VIEW_PROJECTION, w, h, w, h);
-        if (!DepthRegion.partial()) return;
+        if (DepthRegion.empty()) return false;
+        if (!DepthRegion.partial()) return true;
         gpuPartial = true;
         GPU_REGION[0] = DepthRegion.x();
         GPU_REGION[1] = DepthRegion.y();
         GPU_REGION[2] = DepthRegion.width();
         GPU_REGION[3] = DepthRegion.height();
+        return true;
     }
 
     /** A new frame: the figures of the last one are forgotten. */
