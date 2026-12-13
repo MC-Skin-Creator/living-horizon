@@ -1121,6 +1121,11 @@ come back, add it here in the same pull request: this file is what the next sess
   on the key's class (`Class.getGenericInterfaces` under `comparableClassFor` in a profile).
   Text for `/livinghorizon lod` or the debug panel is put in words when asked (`FarFog.status`),
   never formatted every frame. The `dhregion` scenario checks the rectangle with Distant Horizons.
+- **"Scissor size must be >0, was 0x0", then distant mobs through Distant Horizons' terrain until
+  a restart** (OpenGL, 26.3 and later): the figures that wanted the depth were all just off the
+  screen, and the game refuses an empty scissor. Such a frame has nothing to hide:
+  `FarDepth.gpuRegion` turns its merge and fade off (`DepthRegion.empty`). `dhregion` turns
+  away from its mobs to check it; 26.4 may start with Vulkan, where it skips: `LH_GRAPHICS=opengl`.
 - **Players who logged off costing the tick** (*Tick: resting players* high with a few dozen of
   them): `Entity.setOnGround` looks for the block under the feet in the world's collisions each
   call, and was more than half of it. A puppet never moves through the game: its feet are set with
