@@ -144,6 +144,11 @@ final class LiveSlots {
         frame++;
     }
 
+    /** Whether the slot is taken: what is drawn there and read from it is someone's. */
+    boolean held(int slot) {
+        return slot >= 0 && slot < owner.length && owner[slot] != null && cellSize[slot / PER_CELL] >= 0;
+    }
+
     /** The frame the slot was last drawn in, -1 for never: for {@link LiveTrace}. */
     long drawnIn(int slot) {
         return slot >= 0 && slot < drawn.length ? drawn[slot] : -1;

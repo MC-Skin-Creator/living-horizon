@@ -25,7 +25,8 @@ import java.util.function.Consumer;
  * game's drawing alone, so a frame draws its figures from the tiles of the frame before: what a
  * tile shows depends on where the camera stands, never on where it looks, and changes little in a
  * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}); a tile not drawn
- * yet shows the model for that one frame.
+ * yet shows the model for that one frame. Only on frames the world was drawn in: a menu or a loading
+ * screen draws no tile, and gives them back.
  *
  * <p>Only where the backend draws them ({@link BakeBackend#drawsLive}); elsewhere, or once they
  * failed, the pack draws the nearest frame as before ({@link ImpostorAtlas#octahedralLive()}).
@@ -67,6 +68,11 @@ public final class LiveTiles {
     /** Whether the slot's tile was drawn last frame: the figure can be drawn from it. */
     public static boolean ready(int slot) {
         return SLOTS.ready(slot);
+    }
+
+    /** Whether the slot is someone's: what is drawn there is read. */
+    static boolean held(int slot) {
+        return SLOTS.held(slot);
     }
 
     /** Where this frame's tile of {@code slot} is drawn, in the live texture's pixels from its left and top, and its size. */
@@ -119,10 +125,19 @@ public final class LiveTiles {
      * next frame's figures read them.
      */
     public static void render() {
+        boolean extracted = ImpostorRenderer.takeExtracted();
         // No pack, or no live tiles: nothing claims a tile, nothing to sweep.
         if (failed || !ImpostorAtlas.octahedralLive()) {
             if (LiveTrace.on) LiveTrace.guiPass(0);
             drop();
+            return;
+        }
+        // No world drawn since the last tiles (a menu, a loading screen, a world left): its figures are
+        // drawn again by nobody, and their tiles given back, never shown in the next world.
+        if (!extracted) {
+            if (LiveTrace.on) LiveTrace.guiPass(0);
+            drawnLast = 0;
+            if (SLOTS.used() > 0) SLOTS.clear();
             return;
         }
         try {

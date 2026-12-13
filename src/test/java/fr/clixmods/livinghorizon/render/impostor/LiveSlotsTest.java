@@ -124,8 +124,10 @@ class LiveSlotsTest {
     @Test
     void tilesNobodyClaimsAreGivenBackInTheEnd() {
         LiveSlots slots = new LiveSlots(SIZE, SIZE);
-        slots.claim(new Object(), -1, 20);
+        int slot = slots.claim(new Object(), -1, 20);
         for (int frame = 0; frame < LiveSlots.KEEP + 2; frame++) slots.endFrame();
         assertEquals(0, slots.used());
+        // A world left: its last boards are never drawn from a slot given back (LiveTiles reads it first).
+        assertFalse(slots.held(slot));
     }
 }
