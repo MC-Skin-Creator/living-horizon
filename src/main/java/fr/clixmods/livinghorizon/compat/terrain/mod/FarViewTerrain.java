@@ -1,17 +1,17 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
 import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMod;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 
 import org.jspecify.annotations.Nullable;
 
 /**
  * Far View (Forge and NeoForge, 1.20.1 to 1.21.4): it draws its height grid into the game's own
  * depth, before the entities, so there is nothing to merge; its mobs and its Seamless depth are
- * handled where they are drawn ({@link FarViewLink}), its world read by {@link FarViewSource}.
+ * handled where they are drawn ({@link FarViewLink}), its world read by {@link FarViewWorld}.
  */
 public final class FarViewTerrain implements FarTerrainMod {
-    private final FarViewSource source = new FarViewSource();
+    private final FarViewWorld source = new FarViewWorld();
 
     @Override
     public String name() {
@@ -29,7 +29,7 @@ public final class FarViewTerrain implements FarTerrainMod {
     }
 
     @Override
-    public LodSource source() {
+    public FarWorldSource source() {
         return source;
     }
 }

@@ -5,12 +5,12 @@ import fr.clixmods.livinghorizon.compat.gl.GlPrograms;
 import fr.clixmods.livinghorizon.compat.gl.GlState;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFog;
 import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMod;
-import fr.clixmods.livinghorizon.compat.terrain.TerrainFog;
 import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.ForeignDepth;
 import fr.clixmods.livinghorizon.compat.terrain.depth.MergeFrame;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.client.Minecraft;
@@ -23,10 +23,10 @@ import org.lwjgl.opengl.GL33C;
 
 /**
  * Lodistance (Fabric 26.3): its terrain at the depth the game would give it, around the entities
- * ({@link LodistanceLink}), its fog on them and its world ({@link LodistanceSource}).
+ * ({@link LodistanceLink}), its fog on them and its world ({@link LodistanceWorld}).
  */
 public final class LodistanceTerrain implements FarTerrainMod, DepthMerge {
-    private final LodistanceSource source = new LodistanceSource();
+    private final LodistanceWorld source = new LodistanceWorld();
 
     @Override
     public String name() {
@@ -162,13 +162,13 @@ public final class LodistanceTerrain implements FarTerrainMod, DepthMerge {
     }
 
     @Override
-    public LodSource source() {
+    public FarWorldSource source() {
         return source;
     }
 
     // --- Its fog --------------------------------------------------------------------------------
 
-    private static final TerrainFog FOG = new TerrainFog() {
+    private static final FarTerrainFog FOG = new FarTerrainFog() {
         @Override
         public boolean replaces() {
             return true;
@@ -186,18 +186,18 @@ public final class LodistanceTerrain implements FarTerrainMod, DepthMerge {
          * fog, the game's is left: not Lodistance's to say then.
          */
         @Override
-        public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
+        public DistantHorizonsFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
                                           float renderDistanceStart, float renderDistanceEnd, Note note) {
             if (!LodistanceLink.linked() || LodistanceLink.drawing() != null || !LodistanceLink.extendsFog()) return PASS;
             float view = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16f;
             if (environmentalEnd <= view || !(renderDistanceEnd > renderDistanceStart)) return PASS;
             note.source("Lodistance's, " + Math.round(renderDistanceStart) + ".." + Math.round(renderDistanceEnd) + " blocks");
-            return new DhFog.Ramps(FarFog.NO_FOG, FarFog.NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
+            return new DistantHorizonsFog.Ramps(FarFog.NO_FOG, FarFog.NO_FOG, renderDistanceStart, renderDistanceEnd, 1f);
         }
     };
 
     @Override
-    public TerrainFog fog() {
+    public FarTerrainFog fog() {
         return FOG;
     }
 }

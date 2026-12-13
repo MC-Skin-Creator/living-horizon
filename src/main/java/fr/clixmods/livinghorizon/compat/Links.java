@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What the links to other mods share ({@code VoxyLink}, {@code DhLink}, {@code LodistanceLink},
- * {@link FarViewLink}, {@link EcstaticLink}, {@code IrisPipeline}), the low-level reflection layer
+ * What the links to other mods share ({@code VoxyLink}, {@code DistantHorizonsLink}, {@code LodistanceLink},
+ * {@link FarViewLink}, {@link EcstaticLink}, {@code IrisShaderPipeline}), the low-level reflection layer
  * the far-terrain adapters ({@link FarTerrainMod}) are built on: looking up what older or newer
  * versions may not have, and keeping a word of what each link found, for {@code /livinghorizon
  * lod}. A missing piece the mod can do without is a fallback: the link notes it once, and the

@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Simplification;
-import fr.clixmods.livinghorizon.compat.shader.IrisNormals;
+import fr.clixmods.livinghorizon.compat.shader.IrisNormalMaps;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -58,7 +58,7 @@ public final class ImpostorShadingScenario implements Scenario {
             context.runOnClient(minecraft -> minecraft.options.fov().set(70));
         }
         Scene.configure(context, config -> config.impostorShading = true);
-        if (photon && context.computeOnClient(minecraft -> IrisNormals.given()) == 0) {
+        if (photon && context.computeOnClient(minecraft -> IrisNormalMaps.given()) == 0) {
             throw new AssertionError("Photon reads normal maps, but Iris was never handed the impostors'");
         }
     }
@@ -89,7 +89,7 @@ public final class ImpostorShadingScenario implements Scenario {
         Scene.screenshot(context, this, time + "-" + name);
         context.runOnClient(minecraft -> Scene.log("impostorshading " + time + "-" + name + " relief="
                 + ImpostorAtlas.relief() + " impostors=" + PolygonStats.impostors() + " models=" + PolygonStats.models()
-                + " sheets=" + ImpostorAtlas.sheets() + " normal maps asked/given=" + IrisNormals.counts()));
+                + " sheets=" + ImpostorAtlas.sheets() + " normal maps asked/given=" + IrisNormalMaps.counts()));
     }
 
     /** Photon reads normal maps only with its Normal Mapping on: turned on, the pack reloaded. */

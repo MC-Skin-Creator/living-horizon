@@ -43,7 +43,7 @@ final class LodistanceLink {
     private static Object pearl, own;
     private static Field pearlStatus, ownStatus, ownDepth, ownWidth, ownHeight;
     private static Matrix4fc ownMatrix;
-    /** Its world's regions, and what a region holds: see {@link LodistanceSource}. */
+    /** Its world's regions, and what a region holds: see {@link LodistanceWorld}. */
     static Field slots, slotData, count, top, bottom, block, waterTop, chunkKnown, palette;
     static Method paletteName;
     static short empty;

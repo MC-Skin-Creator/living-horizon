@@ -4,8 +4,8 @@ package fr.clixmods.livinghorizon.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import fr.clixmods.livinghorizon.compat.terrain.mod.DhFog;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsFog;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import org.joml.Vector4f;
@@ -50,7 +50,7 @@ abstract class FogRendererMixin {
                 renderDistanceStart, renderDistanceEnd, skyEnd, cloudEnd);
         GpuBuffer written = regularBuffer.currentBuffer();
         // Only where the room was made: a loader that builds the buffer its own way leaves the game's fog.
-        DhFog.Ramps far = buffer.capacity() >= offset + FarFog.OFFSET + FogRenderer.FOG_UBO_SIZE
+        DistantHorizonsFog.Ramps far = buffer.capacity() >= offset + FarFog.OFFSET + FogRenderer.FOG_UBO_SIZE
                 ? FarFog.capped(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd) : null;
         if (far != null) {
             Vector4f fogColor = new Vector4f(color.x(), color.y(), color.z(), color.w() * far.alpha());

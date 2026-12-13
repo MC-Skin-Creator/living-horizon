@@ -14,7 +14,7 @@ import java.lang.invoke.MethodType;
 /**
  * Ecstatic, a mod that draws the overworld past the render distance from the world's seed
  * (NeoForge 1.21.1), in single player only. It has no API: it is reached by reflection, like
- * Voxy, and {@link EcstaticSource} reads its world.
+ * Voxy, and {@link EcstaticWorld} reads its world.
  *
  * <p>Ecstatic draws its terrain after the entities, tested against the game's depth and written
  * into it, but with a projection of its own: the game's near plane and a far plane of at least
@@ -150,14 +150,14 @@ public final class EcstaticLink {
      * {@link #FOG_AT_EDGE} times its falloff, in the game's fog colour. The entities' shaders fog
      * the same way, given the same start, end and shape.
      */
-    static DhFog.@Nullable Smooth fog(float gameStart) {
+    static DistantHorizonsFog.@Nullable Smooth fog(float gameStart) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!draws(minecraft)) return null;
         int renderDistance = minecraft.options.getEffectiveRenderDistance();
         // Its own fog is not on: water, lava, blindness, a foggy biome or a boss keep the game's.
         if (!(gameStart > renderDistance * 16f * 50f)) return null;
         float[] ramp = fogRamp(renderDistance);
-        return ramp == null ? null : new DhFog.Smooth(ramp[0], ramp[1], true, 1f);
+        return ramp == null ? null : new DistantHorizonsFog.Smooth(ramp[0], ramp[1], true, 1f);
     }
 
     /** Where Ecstatic's fog on its terrain starts and ends, {@code {start, end}}; null when it cannot say. */
@@ -180,7 +180,7 @@ public final class EcstaticLink {
         }
     }
 
-    /** Something {@link EcstaticSource} does without on this version. */
+    /** Something {@link EcstaticWorld} does without on this version. */
     static void fallback(String what) {
         STATUS.fallback(what);
     }

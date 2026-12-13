@@ -6,13 +6,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 //?}
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
-import fr.clixmods.livinghorizon.compat.terrain.mod.DhFog;
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsFog;
 import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
  * The far-terrain mods' fog on the world's entities, without a shader pack: each mod's
- * {@link TerrainFog}, asked in the order of {@link FarTerrainMods}, those that take the
+ * {@link FarTerrainFog}, asked in the order of {@link FarTerrainMods}, those that take the
  * game's fog away and fog their terrain themselves before those that cap the game's. The first
  * that answers gives the entities its fog; none, and they keep the game's.
  *
@@ -36,9 +36,9 @@ public final class FarFog {
      * game's or takes its place. Null where it is the game's: no mod's fog, its fix switched off,
      * a shader pack, or the mod's fog changing nothing.
      */
-    public static DhFog.@Nullable Ramps capped(float environmentalStart, float environmentalEnd,
+    public static DistantHorizonsFog.@Nullable Ramps capped(float environmentalStart, float environmentalEnd,
                                               float renderDistanceStart, float renderDistanceEnd) {
-        DhFog.Ramps ramps = choose(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
+        DistantHorizonsFog.Ramps ramps = choose(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd);
         written = ramps;
         return ramps;
     }
@@ -47,65 +47,65 @@ public final class FarFog {
      * The fog the entities get before 1.21.6, from the game's start this frame: a far-terrain
      * mod's where it took the game's away. Null where it is the game's.
      */
-    static DhFog.@Nullable Smooth cappedSmooth(float start) {
-        DhFog.Smooth fog = chooseSmooth(start);
+    static DistantHorizonsFog.@Nullable Smooth cappedSmooth(float start) {
+        DistantHorizonsFog.Smooth fog = chooseSmooth(start);
         written = fog;
         return fog;
     }
 
-    private static DhFog.@Nullable Smooth chooseSmooth(float start) {
+    private static DistantHorizonsFog.@Nullable Smooth chooseSmooth(float start) {
         FarConfig config = FarConfig.get();
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (ShaderPacks.fogsEntities()) return game("a shader pack fogs them");
-        DhFog.Smooth smooth = askSmooth(FarTerrainMods.all(), start, NOTE);
+        DistantHorizonsFog.Smooth smooth = askSmooth(FarTerrainMods.all(), start, NOTE);
         // A fog that ends close (water, lava, blindness), or no mod's.
-        return smooth != TerrainFog.PASS_SMOOTH ? smooth : game("its own fog is on");
+        return smooth != FarTerrainFog.PASS_SMOOTH ? smooth : game("its own fog is on");
     }
 
-    private static DhFog.@Nullable Ramps choose(float environmentalStart, float environmentalEnd,
+    private static DistantHorizonsFog.@Nullable Ramps choose(float environmentalStart, float environmentalEnd,
                                                float renderDistanceStart, float renderDistanceEnd) {
         FarConfig config = FarConfig.get();
         if (!Float.isNaN(limitForTests)) {
             if (!config.optVoxyFog) return game("Voxy Fog Fix off");
             float[] far = environmentalEnd - environmentalStart > 1 ? limited(environmentalStart, environmentalEnd, limitForTests) : null;
             source = "a limit for the tests";
-            return far == null ? null : new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
+            return far == null ? null : new DistantHorizonsFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
         }
         if (!config.anyFar()) return game("no distant figure or bird shown");
         if (ShaderPacks.fogsEntities()) return game("a shader pack fogs them");
-        DhFog.Ramps ramps = ask(FarTerrainMods.all(), environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, NOTE);
-        return ramps != TerrainFog.PASS ? ramps : game("no far-terrain mod's fog");
+        DistantHorizonsFog.Ramps ramps = ask(FarTerrainMods.all(), environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, NOTE);
+        return ramps != FarTerrainFog.PASS ? ramps : game("no far-terrain mod's fog");
     }
 
     /**
      * Asks the mods' fogs in order, those that take the game's fog away first, then those that cap
-     * it: the first answer that is not {@link TerrainFog#PASS} is the entities' fog. {@code PASS}
+     * it: the first answer that is not {@link FarTerrainFog#PASS} is the entities' fog. {@code PASS}
      * when none answers. No game in it: the tests give it mods of their own.
      */
-    static DhFog.@Nullable Ramps ask(FarTerrainMod[] mods, float environmentalStart, float environmentalEnd,
-                                    float renderDistanceStart, float renderDistanceEnd, TerrainFog.Note note) {
+    static DistantHorizonsFog.@Nullable Ramps ask(FarTerrainMod[] mods, float environmentalStart, float environmentalEnd,
+                                    float renderDistanceStart, float renderDistanceEnd, FarTerrainFog.Note note) {
         for (int pass = 0; pass < 2; pass++) {
             for (FarTerrainMod mod : mods) {
-                TerrainFog fog = mod.fog();
+                FarTerrainFog fog = mod.fog();
                 if (fog == null || fog.replaces() != (pass == 0)) continue;
-                DhFog.Ramps ramps = fog.ramps(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, note);
-                if (ramps != TerrainFog.PASS) return ramps;
+                DistantHorizonsFog.Ramps ramps = fog.ramps(environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, note);
+                if (ramps != FarTerrainFog.PASS) return ramps;
             }
         }
-        return TerrainFog.PASS;
+        return FarTerrainFog.PASS;
     }
 
-    /** {@link #ask}, before 1.21.6: {@link TerrainFog#PASS_SMOOTH} when none answers. */
-    static DhFog.@Nullable Smooth askSmooth(FarTerrainMod[] mods, float start, TerrainFog.Note note) {
+    /** {@link #ask}, before 1.21.6: {@link FarTerrainFog#PASS_SMOOTH} when none answers. */
+    static DistantHorizonsFog.@Nullable Smooth askSmooth(FarTerrainMod[] mods, float start, FarTerrainFog.Note note) {
         for (int pass = 0; pass < 2; pass++) {
             for (FarTerrainMod mod : mods) {
-                TerrainFog fog = mod.fog();
+                FarTerrainFog fog = mod.fog();
                 if (fog == null || fog.replaces() != (pass == 0)) continue;
-                DhFog.Smooth smooth = fog.smooth(start, note);
-                if (smooth != TerrainFog.PASS_SMOOTH) return smooth;
+                DistantHorizonsFog.Smooth smooth = fog.smooth(start, note);
+                if (smooth != FarTerrainFog.PASS_SMOOTH) return smooth;
             }
         }
-        return TerrainFog.PASS_SMOOTH;
+        return FarTerrainFog.PASS_SMOOTH;
     }
 
     /** A ramp that never starts: the shaders' fog is 0 short of its start. */
@@ -117,7 +117,7 @@ public final class FarFog {
     }
 
     /** Where the mods' fogs say whose fog the entities get. */
-    private static final TerrainFog.Note NOTE = new TerrainFog.Note() {
+    private static final FarTerrainFog.Note NOTE = new FarTerrainFog.Note() {
         @Override
         public void source(String whose) {
             source = whose;
@@ -143,7 +143,7 @@ public final class FarFog {
      */
     private static volatile Object source = "not written yet";
 
-    /** The ramps ({@link DhFog.Ramps} or {@link DhFog.Smooth}) the figures got last, put in words when asked; null for the game's. */
+    /** The ramps ({@link DistantHorizonsFog.Ramps} or {@link DistantHorizonsFog.Smooth}) the figures got last, put in words when asked; null for the game's. */
     private static volatile @Nullable Object written;
     /** Frames ours was bound, and frames it was not though written, and why the last one. */
     private static volatile long bound, missed;
@@ -154,10 +154,10 @@ public final class FarFog {
         Object from = source;
         StringBuilder text = new StringBuilder(from instanceof Supplier<?> words ? String.valueOf(words.get()) : String.valueOf(from));
         Object ramps = written;
-        if (ramps instanceof DhFog.Ramps r) {
+        if (ramps instanceof DistantHorizonsFog.Ramps r) {
             text.append(String.format(java.util.Locale.ROOT, "; every way %.0f..%.0f, across %.0f..%.0f blocks, at most %.2f",
                     r.environmentalStart(), r.environmentalEnd(), r.renderDistanceStart(), r.renderDistanceEnd(), r.alpha()));
-        } else if (ramps instanceof DhFog.Smooth fog) {
+        } else if (ramps instanceof DistantHorizonsFog.Smooth fog) {
             text.append(String.format(java.util.Locale.ROOT, "; %s %.0f..%.0f blocks, at most %.2f",
                     fog.spherical() ? "every way" : "across", fog.start(), fog.end(), fog.alpha()));
         }
@@ -272,7 +272,7 @@ public final class FarFog {
         owner = by;
         if (saved != null) return;
         float[] game = GameFog.read();
-        DhFog.Smooth fog = cappedSmooth(game[0]);
+        DistantHorizonsFog.Smooth fog = cappedSmooth(game[0]);
         if (fog == null) return;
         bound++;
         saved = game;

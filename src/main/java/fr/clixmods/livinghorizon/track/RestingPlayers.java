@@ -12,8 +12,8 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.mob.mod.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.Minecraft;
@@ -78,7 +78,7 @@ public final class RestingPlayers {
      * @param gear     what they wore and held ({@link Gear}), or null when not known
      * @param rest     where they really rest when it is not their spot (in the air, in water), or
      *                 null when it is, or not known yet
-     * @param mca      how they look with Minecraft Comes Alive ({@link McaLook}), or null
+     * @param mca      how they look with Minecraft Comes Alive ({@link MinecraftComesAliveLook}), or null
      */
     public record Spot(String name, @Nullable UUID id, @Nullable String textures, @Nullable String signature,
                        String dimension, double x, double y, double z, float yaw, long lastSeen,
@@ -175,7 +175,7 @@ public final class RestingPlayers {
                                   @Nullable Boolean aloft) {
             try {
                 CompoundTag saved = EntityNbt.save(vehicle, vehicle.level());
-                CreatureCompats.saved(vehicle, saved);
+                MobCompats.saved(vehicle, saved);
                 RestingMount.keepMotion(vehicle, saved, going);
                 if (aloft != null) saved.putBoolean("OnGround", !aloft);
                 return new Mount(EntityType.getKey(vehicle.getType()).toString(), saved.toString(),
@@ -373,7 +373,7 @@ public final class RestingPlayers {
         for (String name : queued) lookups.remove(key(name));
         queued.clear();
         spots.clear();
-        CreatureCompats.leftServer();
+        MobCompats.leftServer();
         fakes.clear();
         fromHost.clear();
         puppets.clear();
@@ -399,7 +399,7 @@ public final class RestingPlayers {
         UUID id = Profiles.id(profile);
         // How MCA draws them, for a server that shares nothing of them: it forgets it as this game leaves.
         Spot known = spots.get(key(Profiles.name(profile)));
-        String mca = id != null ? CreatureCompats.seenLook(id) : null;
+        String mca = id != null ? MobCompats.seenLook(id) : null;
         Spot spot = new Spot(Profiles.name(profile), id, null, null, dimension, x, y, z, yaw,
                 System.currentTimeMillis(), mount, gear, null, mca != null ? mca : known != null ? known.mca() : null)
                 .dressed(profile);
@@ -512,7 +512,7 @@ public final class RestingPlayers {
         if (puppet != null && old.restsLike(spot)) {
             // Only how they look changed: the same puppet goes on where it is, dressed again.
             puppet.dress(spot);
-            CreatureCompats.dressOffline(puppet.level(), puppet.getUUID(), spot.mca());
+            MobCompats.dressOffline(puppet.level(), puppet.getUUID(), spot.mca());
             puppets.put(spot, puppet);
             if (lookedAt == old) lookedAt = spot;
         }
@@ -678,7 +678,7 @@ public final class RestingPlayers {
         RestingPuppet puppet = puppets.get(spot);
         if (puppet != null) return puppet;
         puppet = Puppets.numbered(new RestingPuppet(level, spot, spot.profile()));
-        CreatureCompats.dressOffline(level, puppet.getUUID(), spot.mca());
+        MobCompats.dressOffline(level, puppet.getUUID(), spot.mca());
         // A spot no longer listed (moved, back online) gets one that is not kept: nothing would take it away.
         if (spots.get(key(spot.name())) == spot) puppets.put(spot, puppet);
         return puppet;

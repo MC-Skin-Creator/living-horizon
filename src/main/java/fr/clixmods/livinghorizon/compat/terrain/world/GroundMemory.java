@@ -76,7 +76,7 @@ public final class GroundMemory {
     public static void at(long world, String dimension) {
         if (folder == null) return;
         if (++clock % SAVE_EVERY == 0) save();
-        String mod = LodWorld.present() ? LodWorld.status().name() : "";
+        String mod = FarWorld.present() ? FarWorld.status().name() : "";
         Path wanted = mod.isEmpty() ? null : folder.resolve(Long.toHexString(world) + "-"
                 + (dimension + "-" + mod).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_") + ".bin");
         if (wanted == null ? file == null : wanted.equals(file)) return;

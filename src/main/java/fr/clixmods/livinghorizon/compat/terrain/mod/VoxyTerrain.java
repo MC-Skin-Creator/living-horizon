@@ -6,12 +6,12 @@ import fr.clixmods.livinghorizon.compat.gl.GlCalls;
 import fr.clixmods.livinghorizon.compat.gl.GlPrograms;
 import fr.clixmods.livinghorizon.compat.gl.GlState;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFog;
 import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMod;
-import fr.clixmods.livinghorizon.compat.terrain.TerrainFog;
 import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FigureDepth;
 import fr.clixmods.livinghorizon.compat.terrain.depth.MergeFrame;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.client.Minecraft;
@@ -28,7 +28,7 @@ import java.lang.reflect.Method;
 /**
  * Voxy: its terrain's depth, written by its own depth blit under a shader pack that keeps it
  * apart ({@link VoxyLink}), our far figures into its depth for the pack's shadows, its fog's
- * limit on the entities, and its world ({@link VoxySource}).
+ * limit on the entities, and its world ({@link VoxyWorld}).
  *
  * <p>Voxy writes its terrain's depth into the game's after drawing it - unless a shader pack says
  * not to, which Photon does ({@code excludeLodsFromVanillaDepth}): the pack composites Voxy's
@@ -36,7 +36,7 @@ import java.lang.reflect.Method;
  * already writes its depth for good and the merge does nothing.
  */
 public final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth {
-    private final VoxySource source = new VoxySource();
+    private final VoxyWorld source = new VoxyWorld();
 
     @Override
     public String name() {
@@ -77,7 +77,7 @@ public final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth
     }
 
     @Override
-    public LodSource source() {
+    public FarWorldSource source() {
         return source;
     }
 
@@ -321,7 +321,7 @@ public final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth
             """;
 
     @Override
-    public TerrainFog fog() {
+    public FarTerrainFog fog() {
         return VoxyFog.INSTANCE;
     }
 }

@@ -1,8 +1,8 @@
 package fr.clixmods.livinghorizon.ambient;
 
-import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.track.Puppets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -437,12 +437,12 @@ public final class Ambience {
 
     /**
      * Blocks past which no bird can be seen. Without a far-terrain mod (Voxy, Distant Horizons
-     * and the others {@link LodWorld} reads), the game's fog ends at the render distance and
+     * and the others {@link FarWorld} reads), the game's fog ends at the render distance and
      * paints a bird past it the colour of the fog: only a pale ghost against the sky, which
      * cost as much as a bird in sight. With one, there is no limit but the birds' own distance.
      */
     public static double seenWithin() {
-        if (LodWorld.installed()) return Double.POSITIVE_INFINITY;
+        if (FarWorld.installed()) return Double.POSITIVE_INFINITY;
         return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;
     }
 
@@ -671,7 +671,7 @@ public final class Ambience {
                 Spot read = read(level, x, z);
                 if (read != null) keep(read);
             } else {
-                LodWorld.surface(x, z).thenAccept(surface -> surface.ifPresent(s -> {
+                FarWorld.surface(x, z).thenAccept(surface -> surface.ifPresent(s -> {
                     Place place = classify(s.block(), s.biome(), false);
                     if (place != null) found.add(new Spot(place, x + 0.5, s.y() + 1, z + 0.5));
                 }));

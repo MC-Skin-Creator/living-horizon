@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * What the mod reaches of Voxy's renderer, in one place: its render system and pipeline, the
  * viewport it draws with, its depth textures and the depth blit it runs when a pack allows it.
- * {@link FarDepth} goes through it; {@link VoxySource} reads Voxy's world itself, but finds the
+ * {@link FarDepth} goes through it; {@link VoxyWorld} reads Voxy's world itself, but finds the
  * render system through {@link #renderSystemGetter()} and {@link #RENDER_SYSTEM} as here. Voxy
  * has no API: a class renamed turns the depth off for the session, said in the log and in
  * {@code /livinghorizon lod}.

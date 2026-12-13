@@ -3,7 +3,7 @@ package fr.clixmods.livinghorizon.compat.terrain.mod;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
-import fr.clixmods.livinghorizon.compat.terrain.TerrainFog;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFog;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
@@ -28,7 +28,7 @@ import java.lang.reflect.Method;
  * before 1.21.6. It caps the game's fog, so it is asked after the mods that replace it, and
  * answers whatever is installed: the fallback.
  */
-final class VoxyFog implements TerrainFog {
+final class VoxyFog implements FarTerrainFog {
     static final VoxyFog INSTANCE = new VoxyFog();
 
     private VoxyFog() {
@@ -40,7 +40,7 @@ final class VoxyFog implements TerrainFog {
     }
 
     @Override
-    public DhFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
+    public DistantHorizonsFog.@Nullable Ramps ramps(float environmentalStart, float environmentalEnd,
                                       float renderDistanceStart, float renderDistanceEnd, Note note) {
         // A fog that ends close (water, lava, blindness) is left alone, as Voxy leaves it.
         if (!FarConfig.get().optVoxyFog) return note.game("Voxy Fog Fix off");
@@ -49,7 +49,7 @@ final class VoxyFog implements TerrainFog {
         float[] far = FarFog.limited(environmentalStart, environmentalEnd, voxyLimit());
         if (far == null) return note.game("neither Voxy's nor Distant Horizons' fog");
         note.source("Voxy's, stopping at " + Math.round(far[0]) + " blocks");
-        return new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
+        return new DistantHorizonsFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
     }
 
     private static boolean linked, broken;
