@@ -9,6 +9,7 @@ import fr.clixmods.livinghorizon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CloudStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 
@@ -42,6 +43,8 @@ public final class DhFogScenario implements Scenario {
             config.onlyOverTerrain = false;
             config.optDhFog = true;
         });
+        // Its own clouds, drawn whatever the game's setting, move between the two pictures compared.
+        Boolean clouds = context.computeOnClient(minecraft -> dhClouds(false));
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.row(world, MOBS, 1, 100, 3);
             context.waitTicks(100);
@@ -63,7 +66,26 @@ public final class DhFogScenario implements Scenario {
                 minecraft.options.fov().set(70);
                 minecraft.options.entityDistanceScaling().set(1.0);
                 minecraft.options.cloudStatus().set(CloudStatus.FANCY);
+                if (clouds != null) dhClouds(clouds);
             });
+        }
+    }
+
+    /**
+     * Turns Distant Horizons' own clouds on or off, which its API does not reach; what they were,
+     * or null for a version without them (then logged).
+     */
+    private static @Nullable Boolean dhClouds(boolean on) {
+        try {
+            Object entry = Class.forName("com.seibel.distanthorizons.core.config.Config$Client$Advanced$Graphics$GenericRendering")
+                    .getField("enableCloudRendering").get(null);
+            Object was = entry.getClass().getMethod("get").invoke(entry);
+            entry.getClass().getMethod("set", Object.class).invoke(entry, on);
+            Scene.log("dhfog Distant Horizons' clouds " + (on ? "on" : "off") + ", were " + was);
+            return was instanceof Boolean value ? value : null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Scene.log("dhfog Distant Horizons' clouds not found: " + e);
+            return null;
         }
     }
 

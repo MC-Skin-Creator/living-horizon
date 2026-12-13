@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.gametest;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
@@ -238,8 +239,26 @@ public final class Scene {
 
     /** The impostor pages as they are in memory, at half size, side by side; where it was saved. */
     public static java.nio.file.Path screenshotAtlas(ClientGameTestContext context, Scenario scenario) {
-        context.setScreen(AtlasScreen::new);
-        java.nio.file.Path path = screenshot(context, scenario, "atlas");
+        return screenshotPage(context, scenario, -1);
+    }
+
+    /**
+     * The impostor page holding the sheet of {@code key} alone, at half size in the top left
+     * corner, where {@link #pageRect} finds the sheet: past a few pages, the whole atlas no
+     * longer fits the screenshot. Null when the sheet is not baked.
+     */
+    public static java.nio.file.@Nullable Path screenshotSheet(ClientGameTestContext context, Scenario scenario,
+                                                               ImpostorKey key) {
+        Integer page = context.computeOnClient(minecraft -> {
+            ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+            return sheet == null ? null : sheet.page();
+        });
+        return page == null ? null : screenshotPage(context, scenario, page);
+    }
+
+    private static java.nio.file.Path screenshotPage(ClientGameTestContext context, Scenario scenario, int only) {
+        context.setScreen(() -> new AtlasScreen(only));
+        java.nio.file.Path path = screenshot(context, scenario, only < 0 ? "atlas" : "atlas-page");
         context.setScreen(() -> null);
         return path;
     }
@@ -249,54 +268,75 @@ public final class Scene {
      * pixels, laid out as {@link AtlasScreen} draws the pages. Null when the sheet is not baked.
      */
     public static int @Nullable [] atlasRect(ImpostorKey key) {
-        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
-        if (sheet == null) return null;
-        int width = minecraft().getWindow().getGuiScaledWidth();
-        int x = 0, y = 0, line = 0;
-        for (int number = 0; number < ImpostorAtlas.pages(); number++) {
-            int wide = ImpostorAtlas.pageWidth(number), tall = ImpostorAtlas.pageHeight(number);
-            if (tall == 0) continue;
-            if (x + wide / 2 > width) {
-                x = 0;
-                y += line + 8;
-                line = 0;
-            }
-            if (number == sheet.page()) {
-                int rowHeight = sheet.tile();
-                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight / 2};
-            }
-            x += wide / 2 + 8;
-            line = Math.max(line, tall / 2);
-        }
-        return null;
+        return rect(key, false);
     }
 
-    /** The impostor pages, for {@link #screenshotAtlas}. */
+    /** Where one baked sheet is in the screenshot of {@link #screenshotSheet}, as {@link #atlasRect} says. */
+    public static int @Nullable [] pageRect(ImpostorKey key) {
+        return rect(key, true);
+    }
+
+    private static int @Nullable [] rect(ImpostorKey key, boolean alone) {
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        if (sheet == null) return null;
+        int[] place = AtlasScreen.place(alone ? sheet.page() : -1, sheet.page());
+        if (place == null) return null;
+        // A row of an octahedral sheet is several tiles tall.
+        int rowHeight = ImpostorViews.TILE * sheet.tall();
+        return new int[]{place[0], place[1] + sheet.row() * rowHeight / 2, ImpostorAtlas.pageWidth(sheet.page()) / 2,
+                rowHeight / 2};
+    }
+
+    /** The impostor pages, for {@link #screenshotAtlas}, or one of them alone. */
     private static final class AtlasScreen extends Screen {
-        AtlasScreen() {
+        /** The one page drawn, or -1 for all of them. */
+        private final int only;
+
+        AtlasScreen(int only) {
             super(Component.literal("atlas"));
+            this.only = only;
         }
 
-        @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fill(0, 0, width, height, 0xFF7090B0);
+        /** Where page {@code number} is drawn, left and top, when {@code only} is drawn (-1: all); null if it is not. */
+        static int @Nullable [] place(int only, int number) {
+            int[][] places = layout(only);
+            return number < places.length ? places[number] : null;
+        }
+
+        /** Where each page is drawn, left and top, half size, side by side; null for one that is not. */
+        private static int[][] layout(int only) {
+            int width = minecraft().getWindow().getGuiScaledWidth();
+            int[][] places = new int[ImpostorAtlas.pages()][];
             int x = 0, y = 0, line = 0;
-            for (int number = 0; number < ImpostorAtlas.pages(); number++) {
+            for (int number = 0; number < places.length; number++) {
                 int wide = ImpostorAtlas.pageWidth(number), tall = ImpostorAtlas.pageHeight(number);
-                if (tall == 0) continue;
+                if (tall == 0 || only >= 0 && number != only) continue;
                 if (x + wide / 2 > width) {
                     x = 0;
                     y += line + 8;
                     line = 0;
                 }
+                places[number] = new int[]{x, y};
+                x += wide / 2 + 8;
+                line = Math.max(line, tall / 2);
+            }
+            return places;
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            graphics.fill(0, 0, width, height, 0xFF7090B0);
+            int[][] places = layout(only);
+            for (int number = 0; number < places.length; number++) {
+                if (places[number] == null) continue;
+                int x = places[number][0], y = places[number][1];
+                int wide = ImpostorAtlas.pageWidth(number), tall = ImpostorAtlas.pageHeight(number);
                 var page = ImpostorAtlas.id(number);
                 //? if >=1.21.6 {
                 graphics.blit(page, x, y, x + wide / 2, y + tall / 2, 0f, 1f, 0f, 1f);
                 //?} else {
                 /*graphics.blit(net.minecraft.client.renderer.rendertype.RenderTypes::guiTextured, page, x, y, 0f, 0f, wide / 2, tall / 2, wide, tall, wide, tall);
                 *///?}
-                x += wide / 2 + 8;
-                line = Math.max(line, tall / 2);
             }
         }
 

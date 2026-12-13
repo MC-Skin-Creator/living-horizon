@@ -124,17 +124,27 @@ public final class MannequinsScenario implements Scenario {
                 return capes.isEmpty() ? null : "mannequin copies with their cape away from them:" + capes;
             });
             context.runOnClient(minecraft -> Scene.log("mannequins impostor sheets=" + ImpostorAtlas.sheets()));
-            Path atlas = Scene.screenshotAtlas(context, this);
+            Scene.screenshotAtlas(context, this);
             if (failure != null) throw new AssertionError(failure);
             // The cape in the picture: gold pixels in the caped copy's sheet, which its back views show.
-            int[] rect = context.computeOnClient(minecraft -> Scene.atlasRect(caped[0]));
-            if (rect == null) throw new AssertionError("the caped mannequin copy has no impostor sheet");
+            // Its page alone, since past a few pages the whole atlas does not fit the screenshot.
+            Path page = Scene.screenshotSheet(context, this, caped[0]);
+            int[] rect = context.computeOnClient(minecraft -> Scene.pageRect(caped[0]));
+            ImpostorAtlas.Sheet sheet = context.computeOnClient(minecraft -> ImpostorAtlas.sheet(caped[0]));
+            if (page == null || rect == null || sheet == null) {
+                throw new AssertionError("the caped mannequin copy has no impostor sheet");
+            }
             // Kai is blond, so a few gold pixels show from the front too: the back views must hold
             // many more, the cape seen whole.
-            int[] gold = goldPixels(atlas, rect);
-            int back = gold[3] + gold[4] + gold[5], front = gold[7] + gold[0] + gold[1];
-            Scene.log("mannequins cape pixels in the sheet: " + back + " from behind, " + front + " from the front, by view "
-                    + java.util.Arrays.toString(gold));
+            int[] gold = goldPixels(page, rect, sheet);
+            int back = 0, front = 0;
+            for (int view = 0; view < gold.length; view++) {
+                float around = around(sheet, view);
+                if (Math.abs(around) >= 135) back += gold[view];
+                else if (Math.abs(around) <= 45) front += gold[view];
+            }
+            Scene.log("mannequins cape pixels in the " + (sheet.octahedral() ? "octahedral" : "classic") + " sheet: "
+                    + back + " from behind, " + front + " from the front, by view " + java.util.Arrays.toString(gold));
             if (back < 30 || back < 3 * front) throw new AssertionError("the caped mannequin copy's picture shows no cape");
         }
         //?} else
@@ -149,28 +159,52 @@ public final class MannequinsScenario implements Scenario {
     }
 
     /**
-     * Pixels of the gold block's yellow inside this part of a screenshot (left, top, width,
-     * height), counted for each of the sheet's views. A hue, not a brightness: the pictures are
-     * shaded like a model in the world, and the back of the cape comes out at 198 of red at most.
+     * Degrees round the figure's front the camera of a view stands, from -180 to 180: 0 in
+     * front, 180 behind. A classic sheet's eight views, or an octahedral sheet's frames; those
+     * looking down from more than 40 degrees are left out (NaN), as neither front nor back.
      */
-    private static int[] goldPixels(Path screenshot, int[] rect) {
+    private static float around(ImpostorAtlas.Sheet sheet, int view) {
+        if (!sheet.octahedral()) return Mth.wrapDegrees(view * 360f / ImpostorViews.VIEWS);
+        if (ImpostorViews.frameElevation(view, sheet.grid()) > 40) return Float.NaN;
+        return Mth.wrapDegrees(ImpostorViews.frameAround(view, sheet.grid()));
+    }
+
+    /**
+     * Pixels of the gold block's yellow inside this part of a screenshot (left, top, width,
+     * height, at half size), counted for each of the sheet's views: a classic sheet's eight
+     * across, or an octahedral sheet's frames, four to a tile. A hue, not a brightness: the
+     * pictures are shaded like a model in the world, and the back of the cape comes out at
+     * 198 of red at most.
+     */
+    private static int[] goldPixels(Path screenshot, int[] rect, ImpostorAtlas.Sheet sheet) {
         BufferedImage image;
         try {
             image = ImageIO.read(screenshot.toFile());
         } catch (IOException e) {
             throw new AssertionError("could not read " + screenshot, e);
         }
-        int[] gold = new int[ImpostorViews.VIEWS];
+        int views = sheet.octahedral() ? ImpostorViews.frames(sheet.grid()) : ImpostorViews.VIEWS;
+        int[] gold = new int[views];
         for (int y = rect[1]; y < Math.min(image.getHeight(), rect[1] + rect[3]); y++) {
             for (int x = rect[0]; x < Math.min(image.getWidth(), rect[0] + rect[2]); x++) {
                 int rgb = image.getRGB(x, y);
                 int red = (rgb >> 16) & 0xFF, green = (rgb >> 8) & 0xFF, blue = rgb & 0xFF;
                 if (red > 110 && green > 0.75 * red && blue < 0.6 * green) {
-                    gold[Math.min(ImpostorViews.VIEWS - 1, (x - rect[0]) * ImpostorViews.VIEWS / rect[2])]++;
+                    int view = view(sheet, (x - rect[0]) * ImpostorViews.TILE * ImpostorViews.VIEWS / rect[2],
+                            (y - rect[1]) * 2);
+                    if (view >= 0 && view < views) gold[view]++;
                 }
             }
         }
         return gold;
+    }
+
+    /** The view a pixel of a sheet shows, from its place at level 0 (pixels from the sheet's left and top). */
+    private static int view(ImpostorAtlas.Sheet sheet, int x, int y) {
+        int tile = ImpostorViews.TILE, frame = ImpostorViews.FRAME;
+        if (!sheet.octahedral()) return Math.min(ImpostorViews.VIEWS - 1, x / tile);
+        // As ImpostorViews.frameX and frameY lay them out: four frames to a tile, two by two.
+        return ((y / tile) * ImpostorViews.VIEWS + x / tile) * 4 + (y % tile) / frame * 2 + (x % tile) / frame;
     }
     //?}
 }

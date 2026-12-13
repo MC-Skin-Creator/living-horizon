@@ -1640,7 +1640,10 @@ public final class GhostRenderer {
             // Already pictured this frame: a copy, a mob past the game's distance, or asked twice.
             Shown shown = SHOWN.get(entity);
             if (shown != null && shown.frame == frame) continue;
-            impostor(minecraft, eye, entity, partialTick, config);
+            boolean drawn = impostor(minecraft, eye, entity, partialTick, config);
+            // A real mob the game left out, drawn by the mod: counted as the ones past its distance are,
+            // or as waiting while its picture is baked.
+            if (debug) DebugMarks.mark(entity, drawn ? Mark.LIVE : Mark.WAITING);
         }
         FORCED.clear();
     }
