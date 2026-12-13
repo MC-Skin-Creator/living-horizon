@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
@@ -172,14 +174,32 @@ public final class Scene {
         return world;
     }
 
-    /** Waits until every chunk in view is drawn, for a scenario that compares whole pictures. */
-    public static void waitForTerrain(TestSingleplayerContext world) {
+    /**
+     * Waits until every chunk in view is drawn, for a scenario that compares whole pictures. The test
+     * API's own wait for the chunks to arrive never ends here: it wants the whole square of the render
+     * distance, and the server sends no corners past a few chunks.
+     */
+    public static void waitForTerrain(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.waitFor(Scene::terrainReceived, 60 * 20);
         //? if >=26.2 {
-        /*world.getConnection().waitForChunksRender();
+        /*world.getConnection().waitForChunksRender(false);
         *///?} elif >=26.1 {
-        /*world.getClientLevel().waitForChunksRender();
+        /*world.getClientLevel().waitForChunksRender(false);
         *///?} else
-        world.getClientWorld().waitForChunksRender();
+        world.getClientWorld().waitForChunksRender(false);
+    }
+
+    /** Whether the client holds every chunk the server sends round the player. */
+    private static boolean terrainReceived(Minecraft minecraft) {
+        int distance = minecraft.options.getEffectiveRenderDistance();
+        int middleX = minecraft.player.getBlockX() >> 4, middleZ = minecraft.player.getBlockZ() >> 4;
+        for (int z = middleZ - distance; z <= middleZ + distance; z++) {
+            for (int x = middleX - distance; x <= middleX + distance; x++) {
+                if (ChunkTrackingView.isWithinDistance(middleX, middleZ, distance, x, z, true)
+                        && minecraft.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) return false;
+            }
+        }
+        return true;
     }
 
     public static void command(TestSingleplayerContext world, String command) {
