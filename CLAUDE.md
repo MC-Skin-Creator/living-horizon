@@ -581,6 +581,15 @@ come back, add it here in the same pull request: this file is what the next sess
   `dhhill` with `--shaders` too). On 26.3 the game may hang as a test world closes, with Distant
   Horizons: the server waits in the Fabric API's game test module, none of the mod's code there.
   The log has the numbers by then: stop the game, and run one scenario at a time.
+- **Mobs through Distant Horizons' terrain under a shader pack with OpenGL, fine with Vulkan**
+  (26.3 and 26.4, Iris 1.12; `/livinghorizon lod` waits for "no depth texture"; issue #487): Iris draws that
+  terrain into a depth of its own on OpenGL too, and Distant Horizons' own is gone.
+  `DhDepth.read` takes `IrisLink.dhDepthView` first, as the GPU path does. A change to one path is
+  run on both: `dhhill` with `--shaders`, with and without `LH_GRAPHICS=vulkan`.
+- **Black screenshots on 26.3 with OpenGL and Distant Horizons, no Iris** (F2 and the game tests; the
+  screen is fine; "No color buffer" in the log): Distant Horizons 3.4.1 reads the depth under the
+  crosshair through the game (`BlazeDhCrosshairDepthReader`), whose copy leaves that framebuffer's
+  colour reads off for good. Not this mod: a black picture there says nothing of the mod.
 - **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.

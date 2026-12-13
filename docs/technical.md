@@ -1687,9 +1687,10 @@ or the depth view's other readers, as on the OpenGL path. Which mobs are hidden
 (`FarDepthGpu.testVisibility`) is read from the copy made after the entities, the only one that
 holds the merge.
 
-**Under a shader pack** (Iris 1.12 with Vulkan) Distant Horizons draws nothing into its
+**Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
-`IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). Iris's pass in place of the
+`IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
+OpenGL path's, from that depth's texture (`DhDepth.read`). With Vulkan, Iris's pass in place of the
 game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
 reason the merge has its own. Before the translucent step Iris closes the main pass, copies the
 depth for the pack (`beginTranslucents`) and opens another: the depth was given back by then, and
