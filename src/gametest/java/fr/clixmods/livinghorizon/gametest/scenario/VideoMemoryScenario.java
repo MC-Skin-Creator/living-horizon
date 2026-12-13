@@ -27,9 +27,9 @@ import java.util.Set;
  * The video memory F3 says the simplified images take ({@link ImpostorAtlas#videoMemory}) against
  * what OpenGL says their textures and buffers take, level by level: every texture the mod names under
  * {@code livinghorizon:impostors/} (pages, normal maps, glow layers, tables, previews), the targets the views are
- * drawn in and the picture thread's own. Taken with mobs pictured, with the impostor screen open (its
- * previews), once it closed, and after Normal Map was turned off (pages of another layout). With the
- * game on OpenGL only. Screenshot {@code videomemory-f3}: the line in F3 (the mod's panel before 1.21.9).
+ * drawn in and the picture thread's own, and under a shader pack the live tiles' texture. Taken with mobs
+ * pictured, with the impostor screen open (its previews), once it closed, and after Normal Map was turned
+ * off (pages of another layout). With the game on OpenGL only. Screenshot {@code videomemory-f3}: the line in F3 (the mod's panel before 1.21.9).
  */
 public final class VideoMemoryScenario implements Scenario {
     /** The spider's eyes glow: its page gets a glow layer, counted with the pages. */
@@ -162,6 +162,8 @@ public final class VideoMemoryScenario implements Scenario {
             int id = glId(served != null ? served : texture);
             if (id == 0 || !seen.add(id)) continue;
             if (name.endsWith("_preview")) previews += textureBytes(id);
+            // The live tiles' texture, under a shader pack: drawn into each frame, counted with the baking.
+            else if (name.equals(fr.clixmods.livinghorizon.render.impostor.LiveTiles.ID.toString())) baking += textureBytes(id);
             else pages += textureBytes(id);
         }
         // The targets views are drawn in, colour and depth, kept by the backend.
