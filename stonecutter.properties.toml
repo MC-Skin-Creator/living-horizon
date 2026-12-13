@@ -22,6 +22,13 @@ deps.junit = "5.14.4"
 # jar; the version newer Forge bundles.
 deps.mixinextras = "0.5.3"
 
+# The server plugins (plugins/, outside Stonecutter's nodes): one jar built against the oldest
+# Paper API it runs on, which every later Paper keeps. plugin.api_version is the plugin.yml's
+# api-version, the oldest game version the jar loads on.
+plugin.paper_api = "1.20.1-R0.1-SNAPSHOT"
+plugin.api_version = "1.20"
+plugin.jspecify = "1.0.0"
+
 # The 1.17 line serves the obfuscated (pre-26) Loom variant on a Java 21 JVM.
 loomx.loom_version = "1.17-SNAPSHOT"
 
