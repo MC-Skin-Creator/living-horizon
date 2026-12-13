@@ -58,8 +58,17 @@ interface ShaderPipeline {
     default void handNormalMaps(Class<?> type, Function<Object, @Nullable Object> normals) {
     }
 
-    /** The fraction of the screen the pack draws the world to, from the bottom left corner: 1 for all of it. */
-    default float renderScale() {
-        return 1f;
+    /**
+     * The pack it draws with, asked only while {@link #packOn}: an object that stands for the pack
+     * as it is set, a new one once an option changes, so that its profile is chosen once per pack.
+     * Null where it cannot tell.
+     */
+    default @Nullable Object pack() {
+        return null;
+    }
+
+    /** The options of {@code pack}, for its {@link PackProfile}; null where they cannot be read. */
+    default @Nullable PackOptions options(Object pack) {
+        return null;
     }
 }

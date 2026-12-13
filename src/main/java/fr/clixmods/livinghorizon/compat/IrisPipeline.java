@@ -27,12 +27,9 @@ final class IrisPipeline implements ShaderPipeline {
     private @Nullable Method dhNear, dhFar;
     /** {@code DHCompatInternal}: the one of the current pack, and the depth it draws that terrain into. */
     private @Nullable Method dhCurrent, dhDepth;
-    /** The current pack's options, for its render scale. */
+    /** The current pack and its options, for its {@link PackProfile}. */
     private @Nullable Method currentPack, packOptions, optionValues, optionSet, booleanOption, stringOption;
     private @Nullable Method booleanOptions, stringOptions;
-    /** The pack the scale was read from, and the scale: Iris builds a new pack when an option changes. */
-    private @Nullable Object scaledPack;
-    private float scale = 1f;
 
     IrisPipeline() {
     }
@@ -225,32 +222,67 @@ final class IrisPipeline implements ShaderPipeline {
         }
     }
 
-    /**
-     * The fraction of the screen a shader pack draws the world to, from the bottom left corner:
-     * Photon's TAAU shrinks it in its vertex shaders and stretches it afterwards. Voxy is told
-     * through the pack's {@code voxy.json}; Distant Horizons is not, so the pack's own option is
-     * read, once per pack. 1 without a pack, or with a pack that draws to all of the screen.
-     */
+    /** The pack Iris draws with, a new one whenever an option changes; null when it gives none. */
     @Override
-    public float renderScale() {
-        if (!packOn() || currentPack == null) return 1f;
+    public @Nullable Object pack() {
+        if (currentPack == null) return null;
         try {
-            Object pack = ((Optional<?>) currentPack.invoke(null)).orElse(null);
-            if (pack == null) return 1f;
-            if (pack == scaledPack) return scale;
-            scaledPack = pack;
-            scale = 1f;
+            return ((Optional<?>) currentPack.invoke(null)).orElse(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Its options, as the pack declares them and as they are set: for the {@link PackProfile}s. */
+    @Override
+    public @Nullable PackOptions options(Object pack) {
+        if (currentPack == null) return null;
+        try {
             Object values = optionValues.invoke(packOptions.invoke(pack));
             Object set = optionSet.invoke(values);
-            // Asked for an option it does not have, Iris logs a warning and answers true.
-            if (!((Map<?, ?>) booleanOptions.invoke(set)).containsKey("TAAU")
-                    || !((Map<?, ?>) stringOptions.invoke(set)).containsKey("TAAU_RENDER_SCALE")
-                    || !(boolean) booleanOption.invoke(values, "TAAU")) return scale;
-            float read = Float.parseFloat((String) stringOption.invoke(values, "TAAU_RENDER_SCALE"));
-            if (read >= 0.25f && read <= 1f) scale = read;
-            return scale;
+            return new Options(values, (Map<?, ?>) booleanOptions.invoke(set), (Map<?, ?>) stringOptions.invoke(set));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            return 1f;
+            return null;
+        }
+    }
+
+    /** One pack's options, read through Iris's {@code OptionValues}. */
+    private final class Options implements PackOptions {
+        private final Object values;
+        private final Map<?, ?> booleans, strings;
+
+        Options(Object values, Map<?, ?> booleans, Map<?, ?> strings) {
+            this.values = values;
+            this.booleans = booleans;
+            this.strings = strings;
+        }
+
+        @Override
+        public boolean hasBoolean(String name) {
+            return booleans.containsKey(name);
+        }
+
+        @Override
+        public boolean hasString(String name) {
+            return strings.containsKey(name);
+        }
+
+        @Override
+        public boolean bool(String name) {
+            try {
+                return (boolean) booleanOption.invoke(values, name);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        @Override
+        public @Nullable String string(String name) {
+            try {
+                return (String) stringOption.invoke(values, name);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 
