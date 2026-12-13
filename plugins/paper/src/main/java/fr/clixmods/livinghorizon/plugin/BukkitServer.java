@@ -45,13 +45,6 @@ import java.util.function.Supplier;
  * the world saved before the plugin first ran, and looks of other mods (Minecraft Comes Alive).
  */
 final class BukkitServer implements PublisherCore.Server<Player, Entity> {
-    private static final Map<String, Integer> KINDS = new HashMap<>();
-
-    static {
-        for (int i = 0; i < MobKinds.TYPES.size(); i++) {
-            if (MobKinds.shared(MobKinds.TYPES.get(i))) KINDS.put(MobKinds.TYPES.get(i), i + 1);
-        }
-    }
 
     private final Plugin plugin;
     private final Executor io;
@@ -250,7 +243,7 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
     public int kind(Entity entity) {
         return kinds.computeIfAbsent(entity.getType(), type -> {
             if (type.getKey() == null) return 0;
-            return KINDS.getOrDefault(type.getKey().toString(), 0);
+            return MobKinds.sharedKind(type.getKey().toString());
         });
     }
 
