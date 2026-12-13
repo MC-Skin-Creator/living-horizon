@@ -1660,9 +1660,47 @@ Distant Horizons draws with OpenGL itself, as it does with Iris installed), all 
 through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
 Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
-It is merged only where its terrain lies past the game's chunks (`DepthMath.chunks`): over them
-the game draws its own terrain, and its water, drawn after the entities against this depth,
-fought with Distant Horizons' own water (issue #469).
+It is merged only where its terrain lies past the chunks the game holds: over them the game
+draws its own terrain, and its water, drawn after the entities against this depth, fought with
+Distant Horizons' own water (issue #469). Which chunks of the render distance (`DepthMath.chunks`)
+the game holds goes to the shaders as a texture, a texel per chunk, written before the world's
+pass (`FarDepthGpu.uploadChunks`): one it has not loaded yet is Distant Horizons' to draw, and
+its depth is merged there as past the render distance.
+From Distant Horizons 3.4.1 on 26.4 its terrain is laid into the picture inside the world's
+pass, after the entities, where the game left sky (`BlazeDhMcCompositeRenderer`): `DhComposite`
+has it laid in before the merge, and again after *Improved Fog*'s sky.
+
+All of this guessing is only the fallback now. The game's main pass is handed to it as a
+`SplitPass` whenever Distant Horizons' depth is there: it passes every
+call through to the real pass and keeps the state the game set on it (pipeline, uniforms,
+buffers, scissor, debug groups). Before the entities it is closed, the depth copied, the merge
+drawn without any chunk of the game's left out, in a pass of its own with no colour, and the pass
+opened again on the same targets (nothing cleared) with that state replayed
+(`FarDepthGpu.mergeSplit`). After them it is split again, and `far_depth_restore.fsh` gives the
+depth before the merge back wherever the depth is still what the merge wrote, keeping the
+entities' (`FarDepthGpu.restore`); the translucent step does the same. "Still what the merge
+wrote" is a comparison in proportion to the depth (`lhSameDepth`, `DepthMath.sameDepth`): the two
+shaders agree to three ten-millionths of it, and a mob's pixel a hundredth of a block off the
+ground is already further. A fixed tolerance took away the mobs' pixels near the ground, more of
+them the farther they were (seen from 300 blocks up, the whole mob). Nothing of the merge is left for the game's water, Distant Horizons' composite and fades,
+or the depth view's other readers, as on the OpenGL path. Which mobs are hidden
+(`FarDepthGpu.testVisibility`) is read from the copy made after the entities, the only one that
+holds the merge.
+
+**Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
+own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
+`IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
+OpenGL path's, from that depth's texture (`DhDepth.read`). With Vulkan, Iris's pass in place of the
+game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
+reason the merge has its own. Before the translucent step Iris closes the main pass, copies the
+depth for the pack (`beginTranslucents`) and opens another: the depth was given back by then, and
+that other pass is split as well (`FarDepthGpu.splitTranslucent`), closed by the mod as Iris
+closes only the one it opened. Iris's shadow pass is left out, and nothing of the pack's picture
+changes: with the mobs off, the `dhhill` scenario finds the same picture with and without the merge.
+A pack may draw the world in the bottom left corner of the textures (Photon's TAAU): the merge,
+the giving back, the visibility test and the depth view take that fraction (`IrisLink.packScale`)
+to go between the depth and the screen.
+
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
 after.
 

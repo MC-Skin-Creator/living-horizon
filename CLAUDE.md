@@ -552,13 +552,58 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
   already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
+- **Distant Horizons wrong only with Vulkan** (its terrain gone from the screen as distant mobs come
+  into view, mobs through its terrain near the player or once flying high, a line of sky in the
+  depth view; all fine with OpenGL): on the game's GPU device the sky, terrain, entities and
+  translucent step are one render pass, in which nothing can be copied. The merged depth used to
+  stay for the rest of the frame, read by the game's water, by Distant Horizons 3.4.1's composite
+  (26.4: its terrain laid in where the game left sky, after the entities) and by its fades, and the
+  merge had to guess where the game draws its own terrain. The main pass is now handed to the game
+  as a `SplitPass` (`LevelRendererMixin`, `lambda$addMainPass$0`), closed and opened again round
+  the entities: the depth is copied, merged, and given back after them where nothing was drawn
+  (`FarDepthGpu.mergeSplit`, `restore`, `far_depth_restore.fsh`), as the OpenGL path does. Never
+  compare two depths with a fixed tolerance there: the game's reversed depth shrinks with distance,
+  and 0.000001 is 0.04 block at 45 blocks, 2 at 330 and 6 at 550. The mobs' pixels that close to the
+  ground read as the merge's own, were given back, and Distant Horizons painted its terrain over
+  them: mobs sinking into the ground the higher the player climbed, gone at 300 blocks.
+  `lhSameDepth` (`DepthMath.sameDepth`) compares in proportion. Under a shader pack (Iris 1.12 on
+  Vulkan; the depth view all sky, mobs through everything) Iris draws Distant Horizons' terrain
+  itself, into a depth of its own (`DHCompatInternal.getDepthTexture`, read by
+  `IrisLink.dhDepthView`) filled as the main pass opens, and Distant Horizons' own stays empty; its
+  pass ignores a pipeline the pack has no program for, so the merge is drawn in a pass of its own,
+  with no colour, between the two halves; and it closes the main pass before the translucent step,
+  copies the depth, and opens another, split too (`FarDepthGpu.splitTranslucent`), or a slime's
+  outer layer shows through the hills. A pack with a render scale (Photon's TAAU) draws the world in
+  the bottom left corner of the depth: every shader that goes from the depth to the screen or back
+  takes `IrisLink.packScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
+  for the world's entities: the hand goes through the same `executeSolid`, in a pass that is not
+  split. The guesses (`lhGameChunk`, Sodium's distances,
+  `DhComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
+  that composite's class too, emptied. The `dhwater`, `dhheight`, `dhclimb`
+  and `dhhill` scenarios check it (`LH_GRAPHICS=vulkan`, `--sodium --with distanthorizons`, and
+  `dhhill` with `--shaders` too). On 26.3 the game may hang as a test world closes, with Distant
+  Horizons: the server waits in the Fabric API's game test module, none of the mod's code there.
+  The log has the numbers by then: stop the game, and run one scenario at a time.
+- **Mobs through Distant Horizons' terrain under a shader pack with OpenGL, fine with Vulkan**
+  (26.3 and 26.4, Iris 1.12; `/livinghorizon lod` waits for "no depth texture"; issue #487): Iris draws that
+  terrain into a depth of its own on OpenGL too, and Distant Horizons' own is gone.
+  `DhDepth.read` takes `IrisLink.dhDepthView` first, as the GPU path does. A change to one path is
+  run on both: `dhhill` with `--shaders`, with and without `LH_GRAPHICS=vulkan`.
+- **Black screenshots on 26.3 with OpenGL and Distant Horizons, no Iris** (F2 and the game tests; the
+  screen is fine; "No color buffer" in the log): Distant Horizons 3.4.1 reads the depth under the
+  crosshair through the game (`BlazeDhCrosshairDepthReader`), whose copy leaves that framebuffer's
+  colour reads off for good. Not this mod: a black picture there says nothing of the mod.
 - **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.
   Over the game's chunks its water and Distant Horizons' fought. `far_depth_merge.fsh` merges only
-  Distant Horizons' terrain past the game's chunks (`lhOverChunks`, `DepthMath.chunks`); the
+  Distant Horizons' terrain past the chunks the game holds (`lhGameChunk`, `DepthMath.chunks`); the
   `dhwater` scenario compares the lake with the mod off. Distant Horizons 3.4.1 crashes the
   headless game whenever it reads the picture back (`glReadPixels`, mod off too): check with 3.3.4.
+  Mobs through Distant Horizons' terrain near the player, sky in the depth view there (chunks
+  within the render distance the game has not loaded, which it draws alone): the merge left out
+  the whole square of the render distance. It reads which chunks the game holds instead, a texel
+  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`), the fade mask too.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

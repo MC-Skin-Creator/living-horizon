@@ -8,11 +8,14 @@
 // nearer than what is there, before the entities, so that its hills hide the distant mobs.
 // The same as FarDepth's OpenGL program (compileDh), both from far_depth.glsl.
 //
-// Only its terrain past the game's chunks: this depth stays for the rest of the frame, and the
-// game's water, drawn after the entities, would fight with Distant Horizons' own water over the
-// game's chunks, where the game draws its terrain itself.
+// Only its terrain past the chunks the game holds: this depth stays for the rest of the frame,
+// and the game's water, drawn after the entities, would fight with Distant Horizons' own water
+// over the game's chunks, where the game draws its terrain itself. A chunk within the render
+// distance the game has not loaded is Distant Horizons' to draw, and merged as past them.
 
 uniform sampler2D DhDepth;
+// A texel per chunk of Chunks, red where the game holds it.
+uniform sampler2D LhChunks;
 
 layout(std140) uniform LhFarDepth {
     // Distant Horizons' projection terms a and b, 1 when its depth is -1..1, its empty depth.
@@ -21,25 +24,28 @@ layout(std140) uniform LhFarDepth {
     vec4 Game;
     // The inverse of Distant Horizons' whole projection: view bobbing moves its depth too.
     mat4 DhInverse;
-    // 1 when DhInverse is known.
+    // 1 when DhInverse is known; the fraction of the texture the world is drawn to (a pack's render scale).
     vec4 Exact;
     // The game's view and projection undone: from the screen back to the world, relative to the camera.
     mat4 InverseViewProjection;
     // The game's chunks, relative to the camera: lowest x, lowest z, highest x, highest z.
-    vec4 Chunks;
+    vec4 Chunks;    // The camera's height in its section, Sodium's render distance in blocks (0 without Sodium).
+    vec4 Vertical;
 };
 
 layout(location = 0) in vec2 texCoord;
 
 void main() {
     float d = texture(DhDepth, texCoord).r;
-    if (d == Dh.w) discard;
-    float z = lhDhViewZ(d, Dh, Exact.x > 0.5, DhInverse, texCoord);
+    // Where on the screen: a pack may draw the world in the bottom left corner of the texture.
+    vec2 at = texCoord / Exact.y;
+    if (d == Dh.w || at.x > 1.0 || at.y > 1.0) discard;
+    float z = lhDhViewZ(d, Dh, Exact.x > 0.5, DhInverse, at);
     if (!(z < 0.0)) discard;
     float depth = lhGameDepth(z, Game.xy, Game.w > 0.5);
     if (Game.z > 0.5 ? !(depth > 0.0) : !(depth < 1.0)) discard;
     depth = clamp(depth, 0.0, 1.0);
-    vec4 world = InverseViewProjection * vec4(texCoord * 2.0 - 1.0, Game.w > 0.5 ? depth : depth * 2.0 - 1.0, 1.0);
-    if (lhOverChunks(world.xyz / world.w, Chunks)) discard;
+    vec4 world = InverseViewProjection * vec4(at * 2.0 - 1.0, Game.w > 0.5 ? depth : depth * 2.0 - 1.0, 1.0);
+    if (lhGameChunk(world.xyz / world.w, Chunks, LhChunks, Vertical)) discard;
     gl_FragDepth = depth;
 }

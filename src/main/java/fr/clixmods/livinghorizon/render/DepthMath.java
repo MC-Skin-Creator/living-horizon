@@ -101,6 +101,48 @@ public final class DepthMath {
                 (float) ((chunkX + renderDistance + 1) * 16 - cameraX), (float) ((chunkZ + renderDistance + 1) * 16 - cameraZ)};
     }
 
+    /**
+     * The cell of a point, relative to the camera, in a grid of {@code side} by {@code side}
+     * chunks from the lowest corner of {@link #chunks}: {@code z * side + x}, held to the grid.
+     * The shaders' {@code lhGameChunk} reads the grid of the chunks the game holds the same way.
+     */
+    public static int chunkCell(float[] chunks, float x, float z, int side) {
+        int cellX = Math.max(0, Math.min(side - 1, (int) Math.floor((x - chunks[0]) / 16f)));
+        int cellZ = Math.max(0, Math.min(side - 1, (int) Math.floor((z - chunks[1]) / 16f)));
+        return cellZ * side + cellX;
+    }
+
+    /**
+     * How far from the camera a box from {@code low} to {@code low + 16} is along one axis,
+     * a block wider each way, as Sodium measures a section: 0 when the camera is inside it.
+     * {@code low} is relative to the camera.
+     */
+    public static float sectionGap(float low) {
+        float near = low - 1f, far = low + 17f;
+        return near > 0f ? near : far < 0f ? -far : 0f;
+    }
+
+    /**
+     * Whether Sodium draws a chunk column at all: within {@code distance} blocks across, the
+     * corner {@code (x, z)} of the chunk relative to the camera ({@code OcclusionCuller}'s
+     * cylinder). Above or below, {@link #sodiumDrawsHeight} says the rest.
+     */
+    public static boolean sodiumDrawsColumn(float x, float z, float distance) {
+        float dx = sectionGap(x), dz = sectionGap(z);
+        return dx * dx + dz * dz < distance * distance;
+    }
+
+    /**
+     * Whether Sodium draws the section of a point {@code y} blocks above the camera, the camera
+     * {@code inSection} blocks above the bottom of its own section: within {@code distance}
+     * blocks up or down. Flying high, the ground leaves it while its chunks stay loaded: Distant
+     * Horizons alone draws it then. The shaders' {@code lhGameChunk} does the same.
+     */
+    public static boolean sodiumDrawsHeight(float inSection, float y, float distance) {
+        float bottom = (float) Math.floor((inSection + y) / 16f) * 16f - inSection;
+        return Math.abs(sectionGap(bottom)) < distance;
+    }
+
     /** Whether a point, relative to the camera, stands over the game's chunks as {@link #chunks} gave them. */
     public static boolean overChunks(float[] chunks, float x, float z) {
         return x >= chunks[0] && x <= chunks[2] && z >= chunks[1] && z <= chunks[3];
@@ -149,6 +191,15 @@ public final class DepthMath {
         float ndc = signed ? depth * 2.0f - 1.0f : depth;
         if (inverse != null) return viewZ(inverse, x * 2.0f - 1.0f, y * 2.0f - 1.0f, ndc);
         return -b / (ndc + a);
+    }
+
+    /**
+     * Whether two stored depths are the same one worked out twice, a few last digits apart. The
+     * shaders' {@code lhSameDepth}. A reversed depth shrinks with distance, and its digits with
+     * it: the margin follows it, or it would swallow a mob's feet, then all of it, from higher up.
+     */
+    public static boolean sameDepth(float depth, float other, boolean reversed) {
+        return Math.abs(depth - other) <= (reversed ? other * 2.0e-6f : 2.5e-7f);
     }
 
     /**

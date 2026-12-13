@@ -14,7 +14,7 @@ layout(std140) uniform LhDepthView {
     vec4 Area;
     // The game's projection terms a and b, its near plane, and the distance shaded black.
     vec4 Terms;
-    // 1 when the depth is reversed, 1 when it is 0..1.
+    // 1 when the depth is reversed, 1 when it is 0..1, the fraction of the depth the world is drawn to.
     vec4 Layout;
 };
 
@@ -25,5 +25,5 @@ layout(location = 0) out vec4 fragColor;
 void main() {
     vec2 uv = (texCoord - Area.xy) / Area.zw;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
-    fragColor = lhDepthShade(texture(InSampler, uv).r, Terms.xy, Terms.zw, Layout.x > 0.5, Layout.y > 0.5);
+    fragColor = lhDepthShade(texture(InSampler, uv * Layout.z).r, Terms.xy, Terms.zw, Layout.x > 0.5, Layout.y > 0.5);
 }

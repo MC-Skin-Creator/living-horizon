@@ -83,6 +83,12 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
+            Object pack = IrisLink.dhDepthView();
+            if (pack != null) {
+                // From Iris 1.12 its terrain goes into a depth of Iris's own with OpenGL too.
+                int texture = glId(pack.getClass().getMethod("texture").invoke(pack));
+                return texture <= 0 ? none("the shader pack's Distant Horizons depth is no OpenGL texture") : frame(proxy, texture, null);
+            }
             Object result = depthTexture.invoke(proxy);
             int texture = DhLink.success(result) && DhLink.payload(result) instanceof Integer id ? id : blazeTexture(proxy);
             if (texture <= 0) return none("Distant Horizons has no depth texture");
@@ -101,6 +107,11 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
+            if (shaderPackOn()) {
+                // Iris draws its terrain itself, into a depth of its own.
+                Object view = IrisLink.dhDepthView();
+                return view == null ? none("the shader pack gives no Distant Horizons depth") : frame(proxy, 0, view);
+            }
             if (blazeDepthTexture == null || wrappedObject == null) return none("Distant Horizons is too old to draw with Vulkan");
             Object result = blazeDepthTexture.invoke(proxy);
             if (!DhLink.success(result)) return none("Distant Horizons has no depth texture");
@@ -221,10 +232,15 @@ final class DhDepth {
                 || objects[0] == null) {
             return 0;
         }
+        return glId(objects[0]);
+    }
+
+    /** The OpenGL name of one of the game's textures; 0 when it has none (Vulkan). */
+    private static int glId(Object texture) throws ReflectiveOperationException {
         try {
-            return (int) objects[0].getClass().getMethod("glId").invoke(objects[0]);
+            return (int) texture.getClass().getMethod("glId").invoke(texture);
         } catch (NoSuchMethodException e) {
-            return 0; // not an OpenGL texture: Vulkan
+            return 0;
         }
     }
 

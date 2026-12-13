@@ -10,7 +10,8 @@ uniform sampler2D InSampler;
 layout(std140) uniform LhVisibility {
     // From the world, relative to the camera, to the screen.
     mat4 ViewProjection;
-    // How many boxes, 1 when the depth is reversed, 1 when it is 0..1.
+    // How many boxes, 1 when the depth is reversed, 1 when it is 0..1, and the fraction of the
+    // depth the world is drawn to, from its bottom left corner (a pack's render scale).
     vec4 Info;
     // Each box's lowest then highest corner, relative to the camera.
     vec4 Boxes[960];
@@ -55,7 +56,7 @@ void main() {
             for (int y = 0; y < GRID && visible == 0.0; y++) {
                 for (int x = 0; x < GRID; x++) {
                     vec2 uv = mix(lowest, highest, (vec2(x, y) + 0.5) / float(GRID));
-                    float scene = texture(InSampler, uv).r;
+                    float scene = texture(InSampler, uv * Info.w).r;
                     if (reversed ? scene <= nearest : scene >= nearest) {
                         visible = 1.0;
                         break;

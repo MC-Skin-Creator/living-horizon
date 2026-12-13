@@ -30,10 +30,12 @@ public final class DhWaterScenario implements Scenario {
     private static final int PAIRS = 6;
     private static final int PAN_STEPS = 20;
     /**
-     * The share of the lake that may differ. Measured with Distant Horizons 3.3.4: 0.21 % before
-     * the fix, in every pair, none after it, 0.04 % with Hide Behind Far Terrain off.
+     * The share of the lake that may differ. Measured with Distant Horizons 3.3.4 on 26.3: 0.21 %
+     * before the fix, in every pair, none after it, 0.04 % with Hide Behind Far Terrain off. On
+     * 26.4 with Vulkan (lavapipe) and Distant Horizons 3.4.1, with the merge off the lake differs
+     * by 0.07 % to 0.16 % from one run to the next (its animated water, the clouds, the horizon).
      */
-    private static final double SAME = 0.001;
+    private static final double SAME = 0.003;
 
     @Override
     public String name() {
@@ -84,6 +86,20 @@ public final class DhWaterScenario implements Scenario {
             Scene.log(String.format("dhwater against the mod off: %.4f of the lake differs with the mod, %.4f with DH Fade off, %.4f with Hide Behind Far Terrain off",
                     with, noFade, noMerge));
             pan(context);
+            // On the game's GPU device the world's pass is split round the entities, and the
+            // merged depth given back after them, as the OpenGL path does: nothing is left in the
+            // game's depth for its water or Distant Horizons' terrain (3.4.1) to read.
+            long split = context.computeOnClient(minecraft -> {
+                //? if >=26.3 {
+                /*return fr.clixmods.livinghorizon.compat.FarDepthGpu.splitFrames();
+                *///?} else
+                return 0L;
+            });
+            boolean gpu = context.computeOnClient(minecraft -> FarDepth.gpuPath());
+            Scene.log("dhwater merges in a split pass: " + split);
+            if (gpu && split == 0) {
+                throw new AssertionError("The far terrain's depth was merged on the GPU device without splitting the world's pass");
+            }
             if (with > SAME) {
                 throw new AssertionError(String.format("The water looks different with the mod: %.4f of the lake differs from the picture without it", with));
             }

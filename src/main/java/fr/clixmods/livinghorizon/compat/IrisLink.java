@@ -25,6 +25,8 @@ final class IrisLink {
     private static @Nullable Method packInUse, shadowPass;
     /** {@code DHCompat}: the planes Iris draws Distant Horizons' terrain with. */
     private static @Nullable Method dhNear, dhFar;
+    /** {@code DHCompatInternal}: the one of the current pack, and the depth it draws that terrain into. */
+    private static @Nullable Method dhCurrent, dhDepth;
     /** The current pack's options, for its render scale. */
     private static @Nullable Method currentPack, packOptions, optionValues, optionSet, booleanOption, stringOption;
     private static @Nullable Method booleanOptions, stringOptions;
@@ -76,6 +78,10 @@ final class IrisLink {
             dhNear = dhFar = null;
             STATUS.fallback("no Distant Horizons planes: its depth read as without a pack");
         }
+        // Iris 1.12 and later: before, it drew that terrain into a depth with an OpenGL name only.
+        Class<?> internal = Links.optionalClass("net.irisshaders.iris.compat.dh.DHCompatInternal");
+        dhCurrent = Links.optionalMethod(internal, "current");
+        dhDepth = Links.optionalMethod(internal, "getDepthTexture", boolean.class);
         Class<?> values = Links.optionalClass("net.irisshaders.iris.shaderpack.option.values.OptionValues");
         Class<?> set = Links.optionalClass("net.irisshaders.iris.shaderpack.option.OptionSet");
         currentPack = Links.optionalMethod(Links.optionalClass("net.irisshaders.iris.Iris"), "getCurrentPack");
@@ -185,6 +191,25 @@ final class IrisLink {
             dhNear = dhFar = null;
             STATUS.fallback("Distant Horizons planes failed: its depth read as without a pack");
             LivingHorizonClient.LOGGER.warn("Iris did not answer as expected: Distant Horizons' depth is read as without a shader pack", e);
+            return null;
+        }
+    }
+
+    /**
+     * The depth Iris draws Distant Horizons' terrain into while a shader pack is on, a view of the
+     * game's GPU device: Distant Horizons draws nothing into its own then. Filled as the world's
+     * pass opens, before the entities. Null without a pack, or when the pack leaves Distant
+     * Horizons out, or with an Iris that has none.
+     */
+    static @Nullable Object dhDepthView() {
+        if (!shaderPackOn() || dhCurrent == null || dhDepth == null) return null;
+        try {
+            Object current = dhCurrent.invoke(null);
+            return current == null ? null : dhDepth.invoke(current, false);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            dhCurrent = dhDepth = null;
+            STATUS.fallback("Distant Horizons depth under a pack failed: distant mobs show through its terrain");
+            LivingHorizonClient.LOGGER.warn("Iris did not answer as expected: Distant Horizons' depth is not read under a shader pack", e);
             return null;
         }
     }
