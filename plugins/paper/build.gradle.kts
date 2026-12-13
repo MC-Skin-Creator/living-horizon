@@ -92,6 +92,25 @@ tasks.test {
     useJUnitPlatform()
 }
 
+// The same sources compiled against the newest Paper API, still for Java 17: the jar is built
+// against the oldest, and a method removed since would only fail on a newer server. Its API is
+// built for a newer Java, read by that Java's compiler.
+val newestApi by configurations.creating
+dependencies {
+    newestApi("io.papermc.paper:paper-api:${prop("plugin.paper_api_newest")}")
+    newestApi("org.jspecify:jspecify:${prop("plugin.jspecify")}")
+}
+val checkNewestApi by tasks.registering(JavaCompile::class) {
+    description = "Compiles the plugin against the newest Paper API."
+    group = "verification"
+    source = sourceSets.main.get().java
+    classpath = newestApi
+    destinationDirectory = layout.buildDirectory.dir("newest-api")
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+    options.release = 17
+}
+tasks.check { dependsOn(checkNewestApi) }
+
 tasks.processResources {
     val expand = mapOf("version" to project.version, "apiVersion" to prop("plugin.api_version"))
     inputs.properties(expand)
