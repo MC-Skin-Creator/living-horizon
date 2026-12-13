@@ -7,8 +7,8 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -93,13 +93,13 @@ abstract class LevelRendererMixin {
     // opens: nothing may be written to a buffer while a pass is open.
     @Inject(method = "prepareTranslucents", at = @At("TAIL"))
     private void livinghorizon$prepareGpuDepth(CallbackInfo ci) {
-        fr.clixmods.livinghorizon.compat.FarDepthGpu.prepare();
+        fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.prepare();
     }
 
     // The world's pass is closed: the distant mobs are tested against its depth, which the depth view keeps.
     @Inject(method = "executeOutline", at = @At("HEAD"))
     private void livinghorizon$afterGpuWorld(CallbackInfo ci) {
-        fr.clixmods.livinghorizon.compat.FarDepthGpu.afterWorld();
+        fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.afterWorld();
     }
     *///?}
 
@@ -116,8 +116,8 @@ abstract class LevelRendererMixin {
             java.util.Optional<org.joml.Vector4fc> clearColour, com.mojang.renderpearl.api.textures.GpuTextureView depth,
             java.util.OptionalDouble clearDepth, Operation<com.mojang.renderpearl.api.commands.RenderPass> original) {
         com.mojang.renderpearl.api.commands.RenderPass pass = original.call(encoder, label, layout, colour, clearColour, depth, clearDepth);
-        return fr.clixmods.livinghorizon.compat.FarDepthGpu.wantsSplit()
-                ? new fr.clixmods.livinghorizon.compat.SplitPass(encoder, label, layout, colour, depth, pass) : pass;
+        return fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.wantsSplit()
+                ? new fr.clixmods.livinghorizon.compat.terrain.depth.SplitPass(encoder, label, layout, colour, depth, pass) : pass;
     }
     ^///?} else {
     @WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
@@ -128,8 +128,8 @@ abstract class LevelRendererMixin {
             com.mojang.renderpearl.api.textures.GpuTextureView depth, java.util.OptionalDouble clearDepth,
             Operation<com.mojang.renderpearl.api.commands.RenderPass> original) {
         com.mojang.renderpearl.api.commands.RenderPass pass = original.call(encoder, label, colour, clearColour, depth, clearDepth);
-        return fr.clixmods.livinghorizon.compat.FarDepthGpu.wantsSplit()
-                ? new fr.clixmods.livinghorizon.compat.SplitPass(encoder, label, colour, depth, pass) : pass;
+        return fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.wantsSplit()
+                ? new fr.clixmods.livinghorizon.compat.terrain.depth.SplitPass(encoder, label, colour, depth, pass) : pass;
     }
     //?}
     *///?}
@@ -140,13 +140,13 @@ abstract class LevelRendererMixin {
     @ModifyVariable(method = "executeClassicTransparency", at = @At("HEAD"), argsOnly = true)
     private com.mojang.renderpearl.api.commands.RenderPass livinghorizon$splitTranslucentPass(
             com.mojang.renderpearl.api.commands.RenderPass pass) {
-        return fr.clixmods.livinghorizon.compat.FarDepthGpu.splitTranslucent(pass);
+        return fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.splitTranslucent(pass);
     }
 
     // Iris closes the pass it opened, not the one opened again after a split.
     @Inject(method = "executeClassicTransparency", at = @At("TAIL"))
     private void livinghorizon$translucentDone(CallbackInfo ci) {
-        fr.clixmods.livinghorizon.compat.FarDepthGpu.closeTranslucent();
+        fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.closeTranslucent();
     }
     *///?}
 
@@ -155,7 +155,7 @@ abstract class LevelRendererMixin {
     // Horizons' terrain, laid in before them, is drawn again over it, as without this mod.
     @Inject(method = "blitSky", at = @At("HEAD"))
     private void livinghorizon$skyAgain(CallbackInfo ci) {
-        fr.clixmods.livinghorizon.compat.DhComposite.skyAgain();
+        fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsComposite.skyAgain();
     }
     *///?}
 
@@ -235,9 +235,9 @@ abstract class LevelRendererMixin {
 /*import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarFog;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -312,7 +312,7 @@ abstract class LevelRendererMixin {
         ImpostorRenderer.submit(pose, sink);
         DistancePreview.submit(pose, camera.position(), sink);
         // Lycanites Mobs keeps most of its models for a later stage: drawn while the far depth is in.
-        CreatureCompats.drawDeferred();
+        MobCompats.drawDeferred();
         buffers.endBatch();
         FarDepth.after();
         FarFog.end();
@@ -322,9 +322,9 @@ abstract class LevelRendererMixin {
 /*import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarFog;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -404,7 +404,7 @@ abstract class LevelRendererMixin {
         ImpostorRenderer.submit(pose, sink);
         DistancePreview.submit(pose, camera.position(), sink);
         // Lycanites Mobs keeps most of its models for a later stage: drawn while the far depth is in.
-        CreatureCompats.drawDeferred();
+        MobCompats.drawDeferred();
         buffers.endBatch();
         FarDepth.after();
         FarFog.end();

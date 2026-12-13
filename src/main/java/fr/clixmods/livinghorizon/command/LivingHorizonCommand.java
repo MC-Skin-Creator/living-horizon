@@ -12,21 +12,21 @@ import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.ambient.Egg;
 import fr.clixmods.livinghorizon.ambient.EggLog;
 import fr.clixmods.livinghorizon.ambient.Ufo;
-import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.debug.Benchmark;
 import fr.clixmods.livinghorizon.debug.BenchmarkWorld;
 import fr.clixmods.livinghorizon.debug.DebugHud;
 import fr.clixmods.livinghorizon.debug.ProfileLines;
 import fr.clixmods.livinghorizon.track.FarPlayer;
-import fr.clixmods.livinghorizon.track.LastSeen;
-import fr.clixmods.livinghorizon.track.Profiles;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.Foresight;
 import fr.clixmods.livinghorizon.track.Gear;
+import fr.clixmods.livinghorizon.track.LastSeen;
 import fr.clixmods.livinghorizon.track.MobScan;
 import fr.clixmods.livinghorizon.track.PositionsMessage;
+import fr.clixmods.livinghorizon.track.Profiles;
 import fr.clixmods.livinghorizon.track.RestingPlayers;
 import fr.clixmods.livinghorizon.track.SharedPositions;
 import fr.clixmods.livinghorizon.ui.FarConfigScreen;
@@ -511,7 +511,7 @@ public final class LivingHorizonCommand {
      * block they know along that line is.
      */
     private static int lod(Source source) {
-        LodWorld.Status status = LodWorld.status();
+        FarWorld.Status status = FarWorld.status();
         if (!status.loaded()) {
             source.feedback(Component.translatable("livinghorizon.lod.missing"));
             return 0;
@@ -526,12 +526,12 @@ public final class LivingHorizonCommand {
             source.feedback(Component.translatable("livinghorizon.lod.link", link.mod(), link.status()));
         }
         // At once, before the probe, which reads hundreds of columns and may answer late.
-        source.feedback(Component.translatable("livinghorizon.lod.details", fr.clixmods.livinghorizon.compat.DrawnGround.status()));
+        source.feedback(Component.translatable("livinghorizon.lod.details", fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround.status()));
         Player self = source.player();
         Minecraft client = source.client();
-        LodWorld.probe(self.getEyePosition(), self.getLookAngle(), 4096).whenComplete((hit, error) ->
+        FarWorld.probe(self.getEyePosition(), self.getLookAngle(), 4096).whenComplete((hit, error) ->
                 client.execute(() -> {
-                    String details = LodWorld.details();
+                    String details = FarWorld.details();
                     if (!details.isEmpty()) source.feedback(Component.translatable("livinghorizon.lod.details", details));
                     source.feedback(error != null
                         ? Component.translatable("livinghorizon.lod.probe.error", status.name(), String.valueOf(error.getMessage()))

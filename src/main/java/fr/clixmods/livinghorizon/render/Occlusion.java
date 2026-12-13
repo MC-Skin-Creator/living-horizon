@@ -1,10 +1,10 @@
 package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarViewLink;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewLink;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -122,7 +122,7 @@ public final class Occlusion {
             return false;
         }
         // Without a far-terrain mod nothing is drawn past the game's chunks, which answer already.
-        if (!lookWhereKnown && !LodWorld.present()) return false;
+        if (!lookWhereKnown && !FarWorld.present()) return false;
         FarDepth.needed();
         double distance = Math.sqrt(x * x + y * y + z * z);
         if (distance < 1) return false;
@@ -165,7 +165,7 @@ public final class Occlusion {
             ys[2 * i + 1] = at[1] + at[3] * 0.95;
         }
         busy = true;
-        LodWorld.blocked(eye, xs, ys, zs, 1.0).whenComplete((blocked, error) -> {
+        FarWorld.blocked(eye, xs, ys, zs, 1.0).whenComplete((blocked, error) -> {
             try {
                 if (blocked != null) {
                     for (int i = 0; i < n; i++) HIDDEN.put(keys.get(i), blocked[2 * i] && blocked[2 * i + 1]);

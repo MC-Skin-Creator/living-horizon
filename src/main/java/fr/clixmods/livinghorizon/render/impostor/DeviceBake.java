@@ -173,7 +173,7 @@ final class DeviceBake implements BakeBackend {
                 }
                 if (batch.depths != null && target.getDepthTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) {
                     float[] depth = new float[render * render];
-                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(gl.glId(), depth);
+                    fr.clixmods.livinghorizon.compat.gl.GlCalls.readDepth(gl.glId(), depth);
                     batch.depths[view] = ImpostorPixels.heights(depth, false);
                 }
                 boolean last = view == batch.views - 1;

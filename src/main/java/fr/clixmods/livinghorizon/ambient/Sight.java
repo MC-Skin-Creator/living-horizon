@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -35,11 +35,11 @@ final class Sight {
     private static double farClear;
     private static long farClearAt = Long.MIN_VALUE;
 
-    /** {@link LodWorld#clearDistance}, read again once a second: the settings it reads seldom change. */
+    /** {@link FarWorld#clearDistance}, read again once a second: the settings it reads seldom change. */
     static double farClear() {
         long now = System.nanoTime();
         if (farClearAt == Long.MIN_VALUE || now - farClearAt > 1_000_000_000L) {
-            farClear = LodWorld.clearDistance();
+            farClear = FarWorld.clearDistance();
             farClearAt = now;
         }
         return farClear;
@@ -72,7 +72,7 @@ final class Sight {
             fy[k] = ys[far.get(k)];
             fz[k] = zs[far.get(k)];
         }
-        return LodWorld.blocked(eye, fx, fy, fz, 1.0).handle((blocked, error) -> {
+        return FarWorld.blocked(eye, fx, fy, fz, 1.0).handle((blocked, error) -> {
             if (blocked != null) {
                 for (int k = 0; k < far.size() && k < blocked.length; k++) seen[far.get(k)] = !blocked[k];
             }

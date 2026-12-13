@@ -1,8 +1,8 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Simplification;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -40,7 +40,7 @@ public final class McaScenario implements Scenario {
 
     @Override
     public void run(ClientGameTestContext context) {
-        if (!Platform.isModLoaded(McaLook.MOD)) {
+        if (!Platform.isModLoaded(MinecraftComesAliveLook.MOD)) {
             Scene.log("mca: Minecraft Comes Alive is not installed, nothing checked");
             return;
         }
@@ -57,7 +57,7 @@ public final class McaScenario implements Scenario {
             String look = world.getServer().computeOnServer(server -> {
                 for (Entity entity : server.overworld().getAllEntities()) {
                     if (EntityType.getKey(entity.getType()).toString().equals("mca:female_villager")) {
-                        return McaLook.trim(EntityNbt.save(entity, entity.level()));
+                        return MinecraftComesAliveLook.trim(EntityNbt.save(entity, entity.level()));
                     }
                 }
                 return null;
@@ -151,8 +151,8 @@ public final class McaScenario implements Scenario {
                 new PositionsMessage.Look(null, null, List.of(), mca), 0, false);
     }
 
-    /** What MCA was handed for the puppet of {@code name} ({@link CreatureCompats#lookHash}), 0 for nothing. */
+    /** What MCA was handed for the puppet of {@code name} ({@link MobCompats#lookHash}), 0 for nothing. */
     private static int lookHash(Minecraft minecraft, String name) {
-        return CreatureCompats.lookHash(puppet(minecraft, name));
+        return MobCompats.lookHash(puppet(minecraft, name));
     }
 }

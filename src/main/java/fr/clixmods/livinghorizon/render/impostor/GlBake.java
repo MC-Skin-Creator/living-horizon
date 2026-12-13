@@ -211,7 +211,7 @@ final class GlBake implements BakeBackend {
                 batch.pictures[view] = download(target, render);
                 if (batch.depths != null) {
                     float[] depth = new float[render * render];
-                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(target.getDepthTextureId(), depth);
+                    fr.clixmods.livinghorizon.compat.gl.GlCalls.readDepth(target.getDepthTextureId(), depth);
                     batch.depths[view] = ImpostorPixels.heights(depth, false);
                 }
             }

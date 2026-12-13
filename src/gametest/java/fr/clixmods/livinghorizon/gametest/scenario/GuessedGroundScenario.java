@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.DrawnGround;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -101,8 +101,8 @@ public final class GuessedGroundScenario implements Scenario {
         Scene.log("guessedground after " + seconds + " s: the mod says, of " + answers.length + " guessed mobs sampled: void "
                 + answered[0] + ", unknown " + answered[1] + ", terrain " + answered[2] + "; marks void "
                 + context.computeOnClient(minecraft -> DebugMarks.count(DebugMarks.Mark.VOID)) + "; "
-                + context.computeOnClient(minecraft -> DrawnGround.status() + "; " + LodWorld.status() + " " + LodWorld.details()
-                + " drawn to " + (int) LodWorld.drawnDistance()));
+                + context.computeOnClient(minecraft -> DrawnGround.status() + "; " + FarWorld.status() + " " + FarWorld.details()
+                + " drawn to " + (int) FarWorld.drawnDistance()));
         int[] counts = new int[6];
         long started = System.nanoTime();
         for (int i = 0; i < spots.size() && System.nanoTime() - started < REFERENCE_NANOS; i++) {
@@ -125,12 +125,12 @@ public final class GuessedGroundScenario implements Scenario {
     /** Whether Distant Horizons holds blocks at this column, through its API; null when it did not answer. */
     private static Boolean column(int x, int z) {
         try {
-            Method source = LodWorld.class.getDeclaredMethod("source");
+            Method source = FarWorld.class.getDeclaredMethod("source");
             source.setAccessible(true);
             Object lod = source.invoke(null);
             if (lod == null) return null;
-            Class<?> type = Class.forName("fr.clixmods.livinghorizon.compat.LodSource");
-            Method open = LodWorld.class.getDeclaredMethod("open", type);
+            Class<?> type = Class.forName("fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource");
+            Method open = FarWorld.class.getDeclaredMethod("open", type);
             open.setAccessible(true);
             Object world = open.invoke(null, lod);
             if (world == null) return null;
@@ -150,7 +150,7 @@ public final class GuessedGroundScenario implements Scenario {
 
     private static String answer(Minecraft minecraft, double x, double z) {
         try {
-            Class<?> ground = Class.forName("fr.clixmods.livinghorizon.compat.DrawnGround");
+            Class<?> ground = Class.forName("fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround");
             Method answer = ground.getDeclaredMethod("answer", net.minecraft.client.multiplayer.ClientLevel.class, Vec3.class,
                     double.class, double.class);
             answer.setAccessible(true);

@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -48,7 +48,7 @@ public final class DepthViewScenario implements Scenario {
                 if (fr.clixmods.livinghorizon.render.DepthFar.openGl()) FarDepth.compileAll();
                 // 26.3's own, through the game's shader loader and its #include.
                 //? if >=26.3
-                /*fr.clixmods.livinghorizon.compat.FarDepthGpu.compileAll();*/
+                /*fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.compileAll();*/
                 Scene.log("depth " + FarDepth.state());
                 // A step out of order is a hook gone missing: the far terrain's depth goes wrong.
                 if (FarDepth.outOfOrder() != null) throw new AssertionError("steps out of order: " + FarDepth.outOfOrder());

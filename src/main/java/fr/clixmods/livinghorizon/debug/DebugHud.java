@@ -2,11 +2,11 @@ package fr.clixmods.livinghorizon.debug;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.ModVersion;
-import fr.clixmods.livinghorizon.Stats;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
-import fr.clixmods.livinghorizon.compat.LodWorld;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.Stats;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.debug.panel.Panel;
 import fr.clixmods.livinghorizon.debug.panel.PanelCanvas;
@@ -353,7 +353,7 @@ public final class DebugHud {
         }
         return new DebugPages.Readings(ModVersion.get(), Stats.tickMillis(), Stats.extractMillis(), Stats.drawn(), Stats.skipped(),
                 mobs.size(), mobs.shown().size(), built, waiting, mobs.live().size(), marks,
-                FarDepth.state(), FarDepth.mergedLastFrame(), LodWorld.threads(), LodWorld.pending(), LodWorld.columnsKnown(),
+                FarDepth.state(), FarDepth.mergedLastFrame(), FarWorld.threads(), FarWorld.pending(), FarWorld.columnsKnown(),
                 config.hideOccludedMobs, Occlusion.hiddenCount(), OcclusionQueries.state(),
                 reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, sections, allocated);
     }
