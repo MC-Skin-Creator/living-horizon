@@ -12,10 +12,19 @@
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 def central = ['repo.maven.apache.org', 'repo1.maven.org']
 
-def toMirror = { RepositoryHandler repositories ->
-    repositories.withType(MavenArtifactRepository).configureEach { repository ->
-        if (repository.url != null && central.contains(repository.url.host)) repository.url = mirror
+// Its address, and the addresses it also reads artifacts from: Quilt Loom's "Mojang" repository
+// is Mojang's libraries with Central as a second place for jars, and once it is read for jars
+// alone (build.quilt.gradle.kts) every parent POM of the game's libraries was asked there.
+def pointAtMirror = { MavenArtifactRepository repository ->
+    if (repository.url != null && central.contains(repository.url.host)) repository.url = mirror
+    def extra = repository.artifactUrls
+    if (extra.any { central.contains(it.host) }) {
+        repository.artifactUrls = extra.collect { central.contains(it.host) ? new URI(mirror) : it } as Set
     }
+}
+
+def toMirror = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { pointAtMirror(it) }
 }
 
 beforeSettings { settings ->
@@ -33,8 +42,6 @@ allprojects {
 // adding it (Quilt Loom's repository of the game's libraries' parents on Central).
 gradle.projectsEvaluated {
     allprojects { project ->
-        project.repositories.withType(MavenArtifactRepository).each { repository ->
-            if (repository.url != null && central.contains(repository.url.host)) repository.url = mirror
-        }
+        project.repositories.withType(MavenArtifactRepository).each { pointAtMirror(it) }
     }
 }
