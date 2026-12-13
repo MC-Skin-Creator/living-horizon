@@ -142,3 +142,95 @@ jobs:
           if-no-files-found: error
           # The caller attaches them to its release; the artifact is only the hand-over.
           retention-days: 1
+
+  # The server plugins' jar (plugins/), beside the targets: taken from the pull request's build
+  # like theirs, or built here.
+  plugins:
+    name: build plugins
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Take the pull request's jar
+        if: inputs.prebuilt != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: livinghorizon-plugin
+          path: build/libs/${{ inputs.version }}
+          run-id: ${{ inputs.prebuilt }}
+          github-token: ${{ github.token }}
+
+      - name: Check the pull request's jar
+        id: reuse
+        if: inputs.prebuilt != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # The artifact keeps the jar's folder under plugins/: found wherever it landed.
+          mapfile -t jars < <(find build/libs/"$VERSION" -name "livinghorizon-plugin-${VERSION}.jar")
+          if [ "${#jars[@]}" -eq 1 ]; then
+            mv "${jars[0]}" build/libs/"$VERSION"/
+            find build/libs/"$VERSION" -mindepth 1 -type d -exec rm -rf {} +
+            ls -l build/libs/"$VERSION"
+            echo 'taken=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No plugin jar at ${VERSION} from the pull request's build; building it."
+            rm -rf build/libs
+          fi
+
+      - name: Set up JDKs
+        if: steps.reuse.outputs.taken != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            17
+            21
+
+      - name: Restore the Gradle cache
+        if: steps.reuse.outputs.taken != 'true'
+        uses: ./.github/actions/gradle-cache
+        with:
+          node: shared
+
+      - name: Set up Gradle
+        if: steps.reuse.outputs.taken != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Stamp the version
+        if: steps.reuse.outputs.taken != 'true'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          sed -i "s/^mod\.version = .*/mod.version = \"${VERSION}\"/" stonecutter.properties.toml
+          grep '^mod.version' stonecutter.properties.toml
+
+      - name: Build
+        if: steps.reuse.outputs.taken != 'true'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          .github/scripts/gradle.sh -p plugins build
+          mkdir -p build/libs/"$VERSION"
+          cp plugins/paper/build/libs/livinghorizon-plugin-"$VERSION".jar build/libs/"$VERSION"/
+
+      - name: Hand the files to the caller
+        uses: actions/upload-artifact@v4
+        with:
+          name: files-plugins
+          path: build/libs/*/*
+          if-no-files-found: error
+          retention-days: 1
