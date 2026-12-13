@@ -4,7 +4,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Ambience;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

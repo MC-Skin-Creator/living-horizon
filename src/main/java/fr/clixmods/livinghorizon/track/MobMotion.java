@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;

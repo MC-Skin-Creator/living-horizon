@@ -9,9 +9,9 @@ import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Herd;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.LodWorld;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.core.SectionPos;
@@ -576,7 +576,7 @@ public final class MobMemory {
         file = Platform.configDir()
                 .resolve("livinghorizon").resolve("mobs").resolve(RestingPlayers.safe(server) + ".json");
         foresight.open(Platform.configDir().resolve("livinghorizon").resolve("foreseen").resolve(RestingPlayers.safe(server)));
-        fr.clixmods.livinghorizon.compat.GroundMemory.open(
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.open(
                 Platform.configDir().resolve("livinghorizon").resolve("ground").resolve(RestingPlayers.safe(server)));
         // No file yet: the mod has never been in this world.
         firstVisit = !Files.exists(file);
@@ -670,7 +670,7 @@ public final class MobMemory {
         forgottenWhileReading.clear();
         told.clear();
         foresight.close();
-        fr.clixmods.livinghorizon.compat.GroundMemory.close();
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.close();
         firstVisit = false;
         mobs.clear();
         live.clear();
@@ -1166,7 +1166,7 @@ public final class MobMemory {
             shownIn = level;
         }
         world = worldOf(level);
-        fr.clixmods.livinghorizon.compat.GroundMemory.at(world, SharedPositions.dimensionId(level.dimension()));
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.at(world, SharedPositions.dimensionId(level.dimension()));
         selfX = self.getX();
         selfY = self.getY();
         selfZ = self.getZ();
@@ -2434,7 +2434,7 @@ public final class MobMemory {
         reading = null;
         forgottenWhileReading.clear();
         foresight.forgetAll();
-        fr.clixmods.livinghorizon.compat.GroundMemory.forgetAll();
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.forgetAll();
         for (Remembered mob : mobs.values()) mob.gone = true;
         mobs.clear();
         joining.clear();

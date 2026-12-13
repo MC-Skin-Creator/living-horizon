@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.LiveTrace;

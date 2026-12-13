@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.mixin;
 
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;

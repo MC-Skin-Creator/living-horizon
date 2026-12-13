@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.ambient;
 
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;

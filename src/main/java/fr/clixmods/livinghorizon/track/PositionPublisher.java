@@ -3,7 +3,7 @@ package fr.clixmods.livinghorizon.track;
 import com.mojang.authlib.properties.Property;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ServerConfig;
-import fr.clixmods.livinghorizon.compat.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.mod.McaLook;
 import fr.clixmods.livinghorizon.platform.Network;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.nbt.CompoundTag;

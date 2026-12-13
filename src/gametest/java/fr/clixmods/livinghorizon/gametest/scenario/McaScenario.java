@@ -1,8 +1,8 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Simplification;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.mod.McaLook;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;

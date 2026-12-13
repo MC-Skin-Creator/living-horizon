@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Simplification;
-import fr.clixmods.livinghorizon.compat.IrisNormals;
+import fr.clixmods.livinghorizon.compat.shader.IrisNormals;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
