@@ -85,6 +85,11 @@ Everything works in single player. On a server, some features need the mod on th
 
 - **Server**: put the same jar in the server's `mods/` folder (with the Fabric API on Fabric
   and Quilt). Nothing else to set up.
+- **Paper server** (or Purpur, Pufferfish, Leaf), 1.20.1 or later: put
+  the `livinghorizon-plugin` jar in the server's `plugins/` folder instead. It shares the same as the
+  mod, except two things: players who left before it was installed, and the mobs of unexplored
+  land (with `shareSeed`, your players' game still guesses them). Its settings are in
+  `plugins/LivingHorizon/livinghorizon-server.json`. Spigot is not supported yet.
 - **LAN**: nothing to do.
 - Players without the mod can still join.
 - The server shares every player's position with the players who have the mod. Tell your
@@ -296,10 +301,9 @@ players who logged off. See *Multiplayer*.
 <details>
 <summary>Does it work on Paper or Spigot servers?</summary>
 
-You can play on them with the mod, as on any server without it. The server side runs on
-Fabric, Quilt, NeoForge and Forge only, so a Paper or Spigot server shares nothing. A
-plugin for Paper is discussed in
-[#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
+Yes on Paper and its forks (Purpur, Pufferfish, Leaf), with the server plugin: see
+*Multiplayer*. A Spigot server shares nothing yet: you can still play there with the mod, as on
+any server without it.
 
 </details>
 
