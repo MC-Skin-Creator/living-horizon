@@ -25,7 +25,7 @@ import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
 import fr.clixmods.livinghorizon.track.FarPlayer;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobFlight;
-import fr.clixmods.livinghorizon.track.MobKinds;
+import fr.clixmods.livinghorizon.track.CreatureTypes;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.track.RestingPlayers;
@@ -688,7 +688,7 @@ public final class GhostRenderer {
      * mannequins are the other entities, with a distance and a switch for pictures of their own.
      */
     public static boolean creature(Entity entity) {
-        return MobKinds.creature(entity.getType());
+        return CreatureTypes.is(entity.getType());
     }
 
     /** Whether a mob, or another entity, is drawn as a picture past the thresholds: its kind's mode is not off. */
@@ -834,7 +834,7 @@ public final class GhostRenderer {
             // Its copy is still walking up to it, and drawn in its place.
             if (memory.hides(entity)) continue;
             EntityType<?> type = entity.getType();
-            if (!config.shows(MobKinds.creature(type))) continue;
+            if (!config.shows(CreatureTypes.is(type))) continue;
             // Null once known: hidden whatever its name (FarConfig.hiddenMobs).
             Boolean shown = wanted.get(type);
             if (shown == null && !wanted.containsKey(type)) {

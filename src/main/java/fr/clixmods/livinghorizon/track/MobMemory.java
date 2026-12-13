@@ -203,9 +203,9 @@ public final class MobMemory {
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
-        /** {@code MobKinds.creature} of its copy, worked out once: asked of thousands of copies every frame. */
+        /** {@code CreatureTypes.is} of its copy, worked out once: asked of thousands of copies every frame. */
         public boolean creature(Entity copy) {
-            if (creature == 0) creature = MobKinds.creature(copy.getType()) ? (byte) 1 : (byte) 2;
+            if (creature == 0) creature = CreatureTypes.is(copy.getType()) ? (byte) 1 : (byte) 2;
             return creature == 1;
         }
         public boolean waiting() { return !gone && puppet == null && !failed; }
@@ -864,7 +864,7 @@ public final class MobMemory {
         if (file == null || (bound != null && level != bound) || !rememberable(entity)) return;
         Entity mob = entity;
         FarConfig config = FarConfig.get();
-        if (!config.shows(MobKinds.creature(mob.getType())) || !worthRemembering(mob, config)) return;
+        if (!config.shows(CreatureTypes.is(mob.getType())) || !worthRemembering(mob, config)) return;
         if ((mob instanceof LivingEntity living && living.isDeadOrDying()) || carriesPlayer(mob)
                 || takenAway.contains(mob.getUUID())) {
             forget(mob.getUUID());
@@ -2181,7 +2181,7 @@ public final class MobMemory {
     /** A mob rather than another entity (a boat, a vehicle, a mannequin); one of a kind not known here is taken for a mob. */
     private static boolean creature(Remembered mob) {
         EntityType<?> type = type(mob);
-        return type == null || MobKinds.creature(type);
+        return type == null || CreatureTypes.is(type);
     }
 
     /** A mob that walks on the ground, and so can fall: not one that flies or swims. */

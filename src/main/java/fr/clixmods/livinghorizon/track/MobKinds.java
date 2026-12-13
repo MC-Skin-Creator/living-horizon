@@ -1,19 +1,16 @@
 package fr.clixmods.livinghorizon.track;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The mobs a server with the mod shares ({@link PositionPublisher}), numbered: kind 1 is the
  * first of {@link #TYPES}. The numbers travel in {@link PositionsMessage}, so a kind is only
  * ever added at the end, never moved.
+ *
+ * <p>Plain Java, no type of the game's: the server plugins ({@code plugins/}) build it from these
+ * sources too. Whether a type is a mob, which asks the game, is {@link CreatureTypes}.
  */
 public final class MobKinds {
     public static final List<String> TYPES = List.of(
@@ -46,36 +43,6 @@ public final class MobKinds {
         return TYPES.contains(type) && !GUESSED_ONLY.contains(type);
     }
 
-    /**
-     * A mob, as the list of mobs files it: a living kind, mannequins excepted. Boats, vehicles and
-     * mannequins are the other entities, with a switch, a limit and a distance of their own.
-     */
-    public static boolean creature(EntityType<?> type) {
-        Boolean known = CREATURES.get(type);
-        if (known == null) {
-            known = DefaultAttributes.hasSupplier(type) && !EntityType.getKey(type).toString().equals("minecraft:mannequin");
-            CREATURES.put(type, known);
-        }
-        return known;
-    }
-
-    /**
-     * {@link #creature(EntityType)} by the type's id, as a picture's key holds it; a type the game
-     * does not know is taken for a mob.
-     */
-    public static boolean creature(String id) {
-        return CREATURE_IDS.computeIfAbsent(id, key -> {
-            Identifier parsed = Identifier.tryParse(key);
-            return parsed == null || BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).map(MobKinds::creature).orElse(true);
-        });
-    }
-
-    /** {@link #creature(String)}, worked out once per id: it is asked for every picture drawn, every frame. */
-    private static final Map<String, Boolean> CREATURE_IDS = new ConcurrentHashMap<>();
-
-    /** {@link #creature} by type, worked out once: it is asked for every distant figure, every frame. */
-    private static final Map<EntityType<?>, Boolean> CREATURES = new ConcurrentHashMap<>();
-
     /** Every boat and raft, chest or not; before 1.21.2, the one boat of every wood. */
     public static boolean isBoat(String type) {
         return type.endsWith("_boat") || type.endsWith("_raft") || type.equals("minecraft:boat");
@@ -97,7 +64,7 @@ public final class MobKinds {
      * The saved field the server reads the variant from, written back the same way so
      * the game itself turns the number into a coat, a fleece, a colour.
      */
-    static @Nullable String variantField(String type) {
+    public static @Nullable String variantField(String type) {
         return switch (type) {
             case "minecraft:horse", "minecraft:llama", "minecraft:axolotl", "minecraft:parrot" -> "Variant";
             case "minecraft:sheep" -> "Color";
