@@ -147,7 +147,9 @@ public final class VideoMemoryScenario implements Scenario {
         for (Map.Entry<?, ?> entry : registered(minecraft).entrySet()) {
             String name = entry.getKey().toString();
             if (!name.startsWith(LivingHorizonClient.MOD_ID + ":impostors/")) continue;
-            int id = glId(entry.getValue());
+            // From 26.4 the manager files an entry of its own, which holds the texture its provider served.
+            Object texture = entry.getValue(), served = field(texture.getClass(), texture, "current");
+            int id = glId(served != null ? served : texture);
             if (id == 0 || !seen.add(id)) continue;
             if (name.endsWith("_preview")) previews += textureBytes(id);
             else pages += textureBytes(id);
