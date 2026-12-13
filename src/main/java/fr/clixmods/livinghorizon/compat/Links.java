@@ -34,7 +34,7 @@ public final class Links {
      */
     public static List<Report> report() {
         List<Report> reports = new ArrayList<>(FarTerrainMods.reports());
-        reports.add(new Report("Iris", ShaderPipelines.iris().status()));
+        reports.addAll(ShaderPacks.reports());
         reports.add(new Report("Fog on distant figures", FarFog.status()));
         return reports;
     }
