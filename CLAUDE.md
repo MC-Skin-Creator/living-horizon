@@ -66,7 +66,11 @@ on a dedicated server and on the one inside a player's game, alone or on LAN), i
 the client keeps them in `SharedPositions`. Nothing goes through the scoreboard; a server
 without the mod shares nothing. Code that a dedicated server loads (`LivingHorizonCommon`,
 `Network`, `PositionPublisher`, `MinecraftServerMixin`, what they use) must never touch a
-client class.
+client class. What is shared, to whom and when lives in `PublisherCore`, plain Java with no game
+class, which the server plugins of `plugins/` run too (Paper and its forks), so that a server that
+cannot load the mod shares the same bytes: the `server-plugin` skill
+(`.claude/skills/server-plugin/`) says how they are built, kept in step with `PositionsMessage`,
+tested against a real server and released, and its `support.md` which platform shares what.
 
 | | |
 |---|---|
@@ -254,7 +258,7 @@ AI agent included, and adds it when opening it (`gh api repos/{owner}/{repo}/iss
 Minecraft version on Fabric, so the label is for what they cannot see:
 
 - **label:** a loader branch (`//? if forge`, `neoforge`, `quilt`, `fabric`), anything in
-  `platform/` or an entry point, a mixin (a new one, its target, its `@At`, the mixin list), the
+  `platform/` or an entry point, the server plugins (`plugins/`, `PublisherCore`), a mixin (a new one, its target, its `@At`, the mixin list), the
   access widener or transformer, the build scripts, `gradle/`, `settings.gradle.kts`,
   `stonecutter.properties.toml` (a dependency, a node), the metadata files (`fabric.mod.json`,
   `quilt.mod.json`, `mods.toml`, `neoforge.mods.toml`), shaders and resources packed per version,
@@ -1391,6 +1395,16 @@ come back, add it here in the same pull request: this file is what the next sess
   until the next tick the copies chosen in the old level were still drawn. `MobMemory.forgetPuppets`
   remembers the old level's live mobs, its tick drops any of another level, and the renderer takes
   `shown(level)`, empty for a level the copies were not chosen in. The `otherdimension` scenario checks it.
+- **Nothing shared by a Paper server with the plugin** (the client's chat says the server has no
+  mod, or distant players and mobs missing there only): its console must say "Living Horizon:
+  sharing the positions of this server" once a world is loaded; "is not Paper or a fork" is Spigot,
+  not supported yet. The plugin sends only to a client that registered `livinghorizon:positions`
+  (`minecraft:register`, seen by `PlayerRegisterChannelEvent`: `BukkitServer.canSend`), each
+  message after its length as a VarInt (`Channel.frame`), which every loader's codec expects. A
+  mount or what a mob wears missing: Paper's `serializeEntity` threw (an entity it does not save)
+  or the text passed `Mount.MAX_NBT`. Behaviour different from a modded server's is never fixed in
+  the plugin alone: it lives in `PublisherCore`. Check with `run.sh paperserver --paper --eula`
+  (the `server-plugin` skill; `--eula` only with the user's consent).
 - **Distant players gone after an update, the log saying "the server shares format vN"**: the
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else
