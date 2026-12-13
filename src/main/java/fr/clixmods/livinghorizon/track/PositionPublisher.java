@@ -563,7 +563,7 @@ public final class PositionPublisher {
             if (value != null) kept.put(key, value.copy());
         }
         String extra = kept.isEmpty() ? null : kept.toString();
-        return new Read(MobKinds.variant(type, tag), extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
+        return new Read(SavedVariant.of(type, tag), extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
     }
 
     private PositionsMessage.Mobs mobsAround(ServerPlayer player, ServerConfig config) {

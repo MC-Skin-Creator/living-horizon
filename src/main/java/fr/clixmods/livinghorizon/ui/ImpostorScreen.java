@@ -13,7 +13,7 @@ import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.OrbitCamera;
 import fr.clixmods.livinghorizon.render.impostor.SheetLayer;
 import fr.clixmods.livinghorizon.track.LastSeen;
-import fr.clixmods.livinghorizon.track.MobKinds;
+import fr.clixmods.livinghorizon.track.CreatureTypes;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -341,7 +341,7 @@ public final class ImpostorScreen extends Screen {
     public static Tab tabOf(ImpostorKey key) {
         if (ImpostorAtlas.player(key)) return Tab.PLAYERS;
         return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(key.type()))
-                .filter(type -> !MobKinds.creature(type)).map(type -> Tab.ENTITIES).orElse(Tab.MOBS);
+                .filter(type -> !CreatureTypes.is(type)).map(type -> Tab.ENTITIES).orElse(Tab.MOBS);
     }
 
     // --- Drawing -----------------------------------------------------------------------------

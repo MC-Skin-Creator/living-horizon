@@ -8,6 +8,7 @@ import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.EntityNbt;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobKinds;
+import fr.clixmods.livinghorizon.track.SavedVariant;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.PositionsMessage;
 import fr.clixmods.livinghorizon.track.SeedDraws;
@@ -305,7 +306,7 @@ public final class SeedMobsScenario implements Scenario {
                         near[0]++;
                         // A coat the biome alone decides: the game's own. The others have the game's odds only.
                         if (!MobKinds.named(type)) continue;
-                        int real = MobKinds.variant(type, EntityNbt.save(nearest, level));
+                        int real = SavedVariant.of(type, EntityNbt.save(nearest, level));
                         coats[0]++;
                         if (real != mob.variant()) wrong.add(type + " " + mob.variant() + ", the game's " + real);
                     } else missed.add(type + " at " + (int) mob.x() + ", " + (int) mob.y() + ", " + (int) mob.z() + " (nearest " + (int) best + ")");
