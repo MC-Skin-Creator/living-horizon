@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -96,7 +95,7 @@ public final class ImpostorPreview {
             return sheetId(sheet.index());
         }
         if (shown == null || shown.version != page.version) {
-            if (shown != null) Minecraft.getInstance().getTextureManager().release(sheetId(sheet.index()));
+            if (shown != null) ImpostorAtlas.release(sheetId(sheet.index()), shown.texture);
             int tall = ImpostorViews.tall(sheet.grid()), wide = ImpostorViews.TILE * ImpostorViews.VIEWS;
             int[] row = new int[TrimmedFrames.ROW];
             System.arraycopy(sheet.rects(), 0, row, PackedTexels.COLOURS, sheet.rects().length);
@@ -107,7 +106,7 @@ public final class ImpostorPreview {
             AbstractTexture texture = backend.create("living horizon impostor sheet preview " + sheet.index(), wide,
                     ImpostorViews.TILE * tall, 1);
             backend.write(texture, 0, 0, 0, wide, ImpostorViews.TILE * tall, pixels);
-            Minecraft.getInstance().getTextureManager().register(sheetId(sheet.index()), texture);
+            ImpostorAtlas.register(sheetId(sheet.index()), texture);
             SHEETS.put(sheet.index(), shown = new Sheet(texture, page.version, (long) pixels.length * ImpostorAtlas.PIXEL_BYTES));
         }
         shown.used = System.currentTimeMillis();
@@ -151,12 +150,12 @@ public final class ImpostorPreview {
     static void drop(int number) {
         VERSIONS.remove(number);
         Page page = PAGES.remove(number);
-        if (page != null && page.texture != null) Minecraft.getInstance().getTextureManager().release(id(number));
+        if (page != null && page.texture != null) ImpostorAtlas.release(id(number), page.texture);
         for (Iterator<Map.Entry<Integer, Sheet>> it = SHEETS.entrySet().iterator(); it.hasNext(); ) {
-            int index = it.next().getKey();
-            if (index / SheetAllocator.STRIDE != number) continue;
+            Map.Entry<Integer, Sheet> entry = it.next();
+            if (entry.getKey() / SheetAllocator.STRIDE != number) continue;
             it.remove();
-            Minecraft.getInstance().getTextureManager().release(sheetId(index));
+            ImpostorAtlas.release(sheetId(entry.getKey()), entry.getValue().texture);
         }
     }
 
@@ -168,13 +167,13 @@ public final class ImpostorPreview {
             Map.Entry<Integer, Page> entry = it.next();
             if (now - entry.getValue().used < KEEP) continue;
             it.remove();
-            if (entry.getValue().texture != null) Minecraft.getInstance().getTextureManager().release(id(entry.getKey()));
+            if (entry.getValue().texture != null) ImpostorAtlas.release(id(entry.getKey()), entry.getValue().texture);
         }
         for (Iterator<Map.Entry<Integer, Sheet>> it = SHEETS.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Integer, Sheet> entry = it.next();
             if (now - entry.getValue().used < KEEP) continue;
             it.remove();
-            Minecraft.getInstance().getTextureManager().release(sheetId(entry.getKey()));
+            ImpostorAtlas.release(sheetId(entry.getKey()), entry.getValue().texture);
         }
     }
 
@@ -203,7 +202,7 @@ public final class ImpostorPreview {
                 if (preview.texture == null) {
                     preview.texture = backend.create("living horizon impostor preview " + number, width, height, 1);
                     preview.bytes = (long) width * height * ImpostorAtlas.PIXEL_BYTES;
-                    Minecraft.getInstance().getTextureManager().register(id(number), preview.texture);
+                    ImpostorAtlas.register(id(number), preview.texture);
                 }
                 backend.write(preview.texture, 0, 0, 0, width, height, pixels);
             }

@@ -741,30 +741,21 @@ public final class ImpostorAtlas {
                         AbstractTexture table = BACKEND.create("living horizon impostor tables " + number,
                                 TrimmedFrames.ROW, height / ImpostorViews.TILE, 1);
                         TABLES.put(number, table);
-                        Minecraft.getInstance().getTextureManager().register(normalsId(number), table);
+                        register(normalsId(number), table);
                     }
                     return texture;
                 }
 
                 @Override
                 public void release(int number, AbstractTexture texture) {
-                    Minecraft.getInstance().getTextureManager().release(id(number));
-                    // From 26.4 the provider that served it does not close it.
-                    //? if >=26.4
-                    /*texture.close();*/
-                    if (NORMALS.containsKey(number) || TABLES.containsKey(number)) {
-                        Minecraft.getInstance().getTextureManager().release(normalsId(number));
-                    }
+                    ImpostorAtlas.release(id(number), texture);
+                    // A normal map is filed as a borrowed texture, which it closes itself; a table as itself.
+                    AbstractTexture table = TABLES.remove(number);
+                    if (NORMALS.containsKey(number) || table != null) ImpostorAtlas.release(normalsId(number), table);
                     AbstractTexture normals = NORMALS.remove(number);
                     if (normals != null) normals.close();
                     AbstractTexture glow = GLOWS.remove(number);
-                    if (glow != null) {
-                        Minecraft.getInstance().getTextureManager().release(glowId(number));
-                        //? if >=26.4
-                        /*glow.close();*/
-                    }
-                    // Closed by the texture manager with its name, as the page is.
-                    TABLES.remove(number);
+                    if (glow != null) ImpostorAtlas.release(glowId(number), glow);
                     ImpostorPreview.drop(number);
                 }
             },
@@ -2255,12 +2246,22 @@ public final class ImpostorAtlas {
      * Files a texture of ours with the game's texture manager, under a name render types read. From
      * 26.4 the manager is handed a provider, which serves the texture as it is and never closes it.
      */
-    private static void register(Identifier id, AbstractTexture texture) {
+    static void register(Identifier id, AbstractTexture texture) {
         //? if >=26.4 {
         /*Minecraft.getInstance().getTextureManager().registerProvider(id,
                 new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture, (name, path) -> { }));
         *///?} else
         Minecraft.getInstance().getTextureManager().register(id, texture);
+    }
+
+    /**
+     * Gives back a texture filed with {@link #register}, and {@code texture} with it: the manager
+     * closes it before 26.4, and from 26.4 the provider that served it does not, so it is closed here.
+     */
+    static void release(Identifier id, @Nullable AbstractTexture texture) {
+        Minecraft.getInstance().getTextureManager().release(id);
+        //? if >=26.4
+        /*if (texture != null) texture.close();*/
     }
 
     /** Whether a figure is pictured round its middle, from a height: a flyer, a boat, a vehicle. */

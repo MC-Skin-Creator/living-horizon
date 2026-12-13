@@ -155,7 +155,7 @@ final class OverrideBake implements BakeBackend {
     public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
         GpuBuffer buffer = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
                 GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES));
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, () -> {
+        Runnable readBack = () -> {
             int[] pixels = null;
             //? if >=26.2 {
             /*try (GpuBufferSlice.MappedView mapped = buffer.map(true, false)) {
@@ -170,7 +170,13 @@ final class OverrideBake implements BakeBackend {
                 buffer.close();
             }
             done.accept(pixels);
-        }, level);
+        };
+        // From 26.4 a copy says nothing when it is done: a task fenced after it does.
+        //? if >=26.4 {
+        /*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0L, level);
+        RenderSystem.queueFencedTask(readBack);
+        *///?} else
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, readBack, level);
     }
 
     private Target target(int render) {
