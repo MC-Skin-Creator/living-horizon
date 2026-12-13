@@ -1184,7 +1184,12 @@ spyglass is its model, not a magnified picture.
   through their image views in the layout the game keeps them in (`GENERAL`). The thread records;
   a queue takes one submitter at a time, so the game's thread submits what was recorded
   (`VulkanBake.submitReady`, from `BakeThread.drain`), unless one of its textures was closed meanwhile
-  (the figure is then asked for again). The thread waits on its fence, reads colour and depth back,
+  (the figure is then asked for again). Each job reads its textures through views of the mod's own,
+  made as it is queued and closed on the game's thread once it is done (`VulkanBake.hold`,
+  `BakeThread.finish`): the game destroys an image only once its last view is closed, so a texture it
+  closes while the job waits stays readable, and neither thread waits for the other. The texture is
+  looked up by its location for every job, never kept: one made again has another view, and another
+  OpenGL name. The `closedtextures` scenario closes the mobs' textures between jobs and under them. The thread waits on its fence, reads colour and depth back,
   laid out as the OpenGL thread's (its projection's depth from 0 to 1). Replayed octahedral views
   need their depth, which only the thread reads with Vulkan: without the thread they are drawn view by
   view. `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` runs the game tests with Vulkan and its validation
