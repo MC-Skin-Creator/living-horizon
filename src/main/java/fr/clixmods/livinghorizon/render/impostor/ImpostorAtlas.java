@@ -11,7 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.track.MobKinds;
+import fr.clixmods.livinghorizon.track.CreatureTypes;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -559,7 +559,7 @@ public final class ImpostorAtlas {
     public static boolean octahedral(ImpostorKey key) {
         if (FIGURES.contains(key)) return false;
         if (ImpostorKey.PLAYER.equals(key.type())) return octahedralPlayers;
-        return MobKinds.creature(key.type()) ? octahedralMobs : octahedralEntities;
+        return CreatureTypes.is(key.type()) ? octahedralMobs : octahedralEntities;
     }
 
     /** Whether any kind is baked into octahedral sheets now. */
