@@ -1720,7 +1720,7 @@ holds the merge.
 
 **Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
-`IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
+`ShaderPacks.farTerrainDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
 OpenGL path's, from that depth's texture (`DhDepth.read`). With Vulkan, Iris's pass in place of the
 game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
 reason the merge has its own. Before the translucent step Iris closes the main pass, copies the
@@ -1729,7 +1729,7 @@ that other pass is split as well (`FarDepthGpu.splitTranslucent`), closed by the
 closes only the one it opened. Iris's shadow pass is left out, and nothing of the pack's picture
 changes: with the mobs off, the `dhhill` scenario finds the same picture with and without the merge.
 A pack may draw the world in the bottom left corner of the textures (Photon's TAAU): the merge,
-the giving back, the visibility test and the depth view take that fraction (`IrisLink.packScale`)
+the giving back, the visibility test and the depth view take that fraction (`ShaderPacks.renderScale`)
 to go between the depth and the screen.
 
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back

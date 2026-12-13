@@ -573,13 +573,13 @@ come back, add it here in the same pull request: this file is what the next sess
   `lhSameDepth` (`DepthMath.sameDepth`) compares in proportion. Under a shader pack (Iris 1.12 on
   Vulkan; the depth view all sky, mobs through everything) Iris draws Distant Horizons' terrain
   itself, into a depth of its own (`DHCompatInternal.getDepthTexture`, read by
-  `IrisLink.dhDepthView`) filled as the main pass opens, and Distant Horizons' own stays empty; its
+  `ShaderPacks.farTerrainDepthView`) filled as the main pass opens, and Distant Horizons' own stays empty; its
   pass ignores a pipeline the pack has no program for, so the merge is drawn in a pass of its own,
   with no colour, between the two halves; and it closes the main pass before the translucent step,
   copies the depth, and opens another, split too (`FarDepthGpu.splitTranslucent`), or a slime's
   outer layer shows through the hills. A pack with a render scale (Photon's TAAU) draws the world in
   the bottom left corner of the depth: every shader that goes from the depth to the screen or back
-  takes `IrisLink.packScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
+  takes `ShaderPacks.renderScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
   for the world's entities: the hand goes through the same `executeSolid`, in a pass that is not
   split. The guesses (`lhGameChunk`, Sodium's distances,
   `DhComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
@@ -591,7 +591,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Mobs through Distant Horizons' terrain under a shader pack with OpenGL, fine with Vulkan**
   (26.3 and 26.4, Iris 1.12; `/livinghorizon lod` waits for "no depth texture"; issue #487): Iris draws that
   terrain into a depth of its own on OpenGL too, and Distant Horizons' own is gone.
-  `DhDepth.read` takes `IrisLink.dhDepthView` first, as the GPU path does. A change to one path is
+  `DhDepth.read` takes `ShaderPacks.farTerrainDepthView` first, as the GPU path does. A change to one path is
   run on both: `dhhill` with `--shaders`, with and without `LH_GRAPHICS=vulkan`.
 - **Black screenshots on 26.3 with OpenGL and Distant Horizons, no Iris** (F2 and the game tests; the
   screen is fine; "No color buffer" in the log): Distant Horizons 3.4.1 reads the depth under the
