@@ -1,6 +1,8 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Where each octahedral figure drawn under a shader pack has its tile in the live texture
@@ -11,8 +13,16 @@ import java.util.Arrays;
  * one of 256 pixels, four of 128, sixteen of 64, sixty-four of 32 or two hundred and fifty-six of 16. A figure keeps its tile from one
  * frame to the next, since a tile is drawn after the world (in the GUI pass) and read by the next
  * frame's: it is its owner's as long as the owner claims it, and changes size only once the figure
- * outgrows it or shrinks well below the size under it. What is drawn in a tile leaves an empty pixel
- * round it ({@link #GUTTER}), so that no filter reads the next figure.
+ * outgrows it or shrinks well below the size under it. An owner is the figure's own id, not the entity
+ * drawing it, so that a copy and its real mob, or a puppet made again, find the same tile. What is
+ * drawn in a tile leaves an empty pixel round it ({@link #GUTTER}), so that no filter reads the next
+ * figure.
+ *
+ * <p>A figure that stays a picture is never left without one ({@link #showing}): what a tile was drawn
+ * with stays there until it is drawn again, however many frames its figure was not pictured; and a
+ * figure given a tile of another size is shown from its old one until the new one is drawn. Out of
+ * room, a figure that has a tile keeps it, and the tiles nobody claimed in the last frame give way
+ * to a newcomer, never those still claimed.
  */
 final class LiveSlots {
     /** Pixels along a side of a cell. */
@@ -28,6 +38,9 @@ final class LiveSlots {
     /** Frames a tile nobody claims is kept for its owner, which may come back into view. */
     static final int KEEP = 120;
 
+    /** The owner of a tile its figure gave up for one of another size: shown until that one is drawn. */
+    private static final Object HANDED_OVER = new Object();
+
     private final int columns, cells;
     /** The size of each cell's tiles, by index in {@link #SIZES}; -1 for a cell with none. */
     private final int[] cellSize;
@@ -35,20 +48,28 @@ final class LiveSlots {
     private final int[] cellUsed;
     /** By slot ({@code cell * PER_CELL + index}): its owner, null for a free one. */
     private final Object[] owner;
-    /** The frame each slot was last claimed in, and last drawn in (-1 for never). */
+    /** The frame each slot was last claimed in, and last drawn in (-1 for never, since its owner took it). */
     private final long[] claimed, drawn;
     /** Pixels along a side of what each slot shows: wanted this frame, and as last drawn. */
     private final int[] wanted, shown;
+    /** Blocks along a side of the figure's sheet each slot was last drawn from: its quad is drawn that large. */
+    private final float[] drawnFor;
+    /** For a slot taking over from one of another size: that one, shown until this one is drawn; -1 for none. */
+    private final int[] standIn;
+    /** The slot of each owner. */
+    private final Map<Object, Integer> slots = new HashMap<>();
     private long frame;
+    /** The last frame the tiles nobody claimed were given back to make room: once a frame is enough. */
+    private long swept = -1;
 
-    /** How the last claim went, for {@link LiveTrace}: its slot kept, a first one, another size, taken by another, none free. */
-    static final int KEPT = 0, FIRST = 1, RESIZED = 2, TAKEN = 3, FULL = 4;
+    /** How the last claim went, for {@link LiveTrace}: its slot kept, a first one, another size, gone while away, none free, no room for another size. */
+    static final int KEPT = 0, FIRST = 1, RESIZED = 2, TAKEN = 3, FULL = 4, CROWDED = 5;
     int lastClaim;
     /**
-     * Slots given back so far, for {@link LiveTrace}: to make room, those claimed in the last frame
-     * (still drawn) and older ones; and those nobody claimed for {@link #KEEP} frames.
+     * Slots given back so far, for {@link LiveTrace}: to make room, those nobody claimed in the last
+     * frame; and those nobody claimed for {@link #KEEP} frames.
      */
-    long freedInUse, freedIdle, freedUnclaimed;
+    long freedIdle, freedUnclaimed;
 
     LiveSlots(int width, int height) {
         columns = width / CELL;
@@ -63,52 +84,51 @@ final class LiveSlots {
         Arrays.fill(drawn, -1);
         wanted = new int[slots];
         shown = new int[slots];
-    }
-
-    /** The frame tiles are claimed in now: one more each time the tiles are drawn ({@link #endFrame}). */
-    long frame() {
-        return frame;
+        drawnFor = new float[slots];
+        standIn = new int[slots];
+        Arrays.fill(standIn, -1);
     }
 
     /**
      * The slot of {@code who}'s tile this frame, showing {@code pixels} along a side: its slot of the
-     * frame before ({@code previous}) while it still fits, another otherwise; -1 when the texture is full.
+     * frame before ({@code previous}, or the one its id holds) while it still fits, another otherwise;
+     * -1 when the texture has no room for a figure without a tile.
      */
     int claim(Object who, int previous, double pixels) {
         int need = (int) Math.min(Math.max(Math.ceil(pixels), SMALLEST), SIZES[SIZES.length - 1] - 2 * GUTTER);
-        lastClaim = previous >= 0 ? TAKEN : FIRST;
-        if (previous >= 0 && previous < owner.length && owner[previous] == who) {
+        lastClaim = FIRST;
+        if (previous < 0 || previous >= owner.length || !who.equals(owner[previous])) {
+            // Another figure of the same owner (a copy and its mob, a puppet made again) finds its tile.
+            Integer held = slots.get(who);
+            if (previous >= 0 && held == null) lastClaim = TAKEN;
+            previous = held == null ? -1 : held;
+        }
+        if (previous >= 0) {
             int size = cellSize[previous / PER_CELL];
+            claimed[previous] = frame;
             if (keeps(size, need)) {
-                claimed[previous] = frame;
                 wanted[previous] = need;
                 lastClaim = KEPT;
                 return previous;
             }
-            free(previous);
+            int slot = room(sizeFor(need));
+            if (slot < 0) {
+                // No room for another size: it keeps its own, drawn as large as it holds.
+                wanted[previous] = Math.min(need, SIZES[size] - 2 * GUTTER);
+                lastClaim = CROWDED;
+                return previous;
+            }
+            handOver(previous, slot);
+            take(slot, who, need);
             lastClaim = RESIZED;
+            return slot;
         }
-        int size = sizeFor(need);
-        int slot = allocate(size);
-        // Full: the tiles nobody claimed last frame give way, then those not claimed yet this one.
-        if (slot < 0) {
-            int freed = freeBefore(frame - 1);
-            freedIdle += freed;
-            if (freed > 0) slot = allocate(size);
-        }
-        if (slot < 0) {
-            int freed = freeBefore(frame);
-            freedInUse += freed;
-            if (freed > 0) slot = allocate(size);
-        }
+        int slot = room(sizeFor(need));
         if (slot < 0) {
             lastClaim = FULL;
             return -1;
         }
-        owner[slot] = who;
-        claimed[slot] = frame;
-        drawn[slot] = -1;
-        wanted[slot] = need;
+        take(slot, who, need);
         return slot;
     }
 
@@ -127,15 +147,32 @@ final class LiveSlots {
         return SIZES.length - 1;
     }
 
-    /** Whether the slot's tile was drawn in the last frame, its owner's then as now: what it shows can be drawn. */
-    boolean ready(int slot) {
-        return slot >= 0 && drawn[slot] >= 0 && drawn[slot] == frame - 1;
+    /**
+     * The slot whose tile shows the figure claiming {@code slot} this frame: that one once drawn, the
+     * one it took over from until then; -1 for none, a figure new to its tiles.
+     */
+    int showing(int slot) {
+        if (slot < 0 || slot >= owner.length || owner[slot] == null) return -1;
+        if (drawn[slot] >= 0) return slot;
+        int stand = standIn[slot];
+        return stand >= 0 && drawn[stand] >= 0 ? stand : -1;
     }
 
-    /** The slot's tile is drawn this frame, {@link #wanted} pixels along a side. */
-    void drawn(int slot) {
+    /**
+     * The slot's tile is drawn this frame, {@link #wanted} pixels along a side, from a sheet
+     * {@code world} blocks across; false when it already was, by another figure of the same owner.
+     */
+    boolean drawn(int slot, float world) {
+        if (drawn[slot] == frame) return false;
         drawn[slot] = frame;
         shown[slot] = wanted[slot];
+        drawnFor[slot] = world;
+        // The tile it took over from is shown no more: the next frame reads this one.
+        if (standIn[slot] >= 0) {
+            vacate(standIn[slot]);
+            standIn[slot] = -1;
+        }
+        return true;
     }
 
     /** The tiles are drawn: the frame after claims anew, and the tiles nobody claimed for long are given back. */
@@ -180,6 +217,11 @@ final class LiveSlots {
         return shown[slot];
     }
 
+    /** Blocks along a side of the sheet the slot was last drawn from. */
+    float drawnFor(int slot) {
+        return drawnFor[slot];
+    }
+
     /** Slots taken now. */
     int used() {
         int used = 0;
@@ -191,44 +233,99 @@ final class LiveSlots {
     void clear() {
         Arrays.fill(owner, null);
         Arrays.fill(drawn, -1);
+        Arrays.fill(standIn, -1);
         Arrays.fill(cellSize, -1);
         Arrays.fill(cellUsed, 0);
+        slots.clear();
+        swept = -1;
+    }
+
+    /** A free slot of size {@code size}; full, the tiles nobody claimed in the last frame give way, those claimed then never. */
+    private int room(int size) {
+        int slot = allocate(size);
+        if (slot >= 0 || swept == frame) return slot;
+        swept = frame;
+        // Claimed in the last frame, a figure may claim its tile again later in this one.
+        int freed = freeBefore(frame - 1);
+        freedIdle += freed;
+        return freed > 0 ? allocate(size) : -1;
+    }
+
+    /**
+     * {@code old}, outgrown or shrunk under, gives way to a tile of another size: kept to be shown until
+     * that one is drawn, if it was drawn itself, or handing on the one it stood for.
+     */
+    private void handOver(int old, int heir) {
+        int stand;
+        if (drawn[old] >= 0) {
+            if (standIn[old] >= 0) vacate(standIn[old]);
+            standIn[old] = -1;
+            slots.remove(owner[old]);
+            owner[old] = HANDED_OVER;
+            stand = old;
+        } else {
+            stand = standIn[old];
+            standIn[old] = -1;
+            slots.remove(owner[old]);
+            vacate(old);
+        }
+        standIn[heir] = stand;
+    }
+
+    private void take(int slot, Object who, int need) {
+        owner[slot] = who;
+        slots.put(who, slot);
+        claimed[slot] = frame;
+        drawn[slot] = -1;
+        wanted[slot] = need;
     }
 
     private int allocate(int size) {
         int perCell = (CELL / SIZES[size]) * (CELL / SIZES[size]);
         int empty = -1;
         for (int cell = 0; cell < cells; cell++) {
-            if (cellSize[cell] == size && cellUsed[cell] < perCell) return take(cell, perCell);
+            if (cellSize[cell] == size && cellUsed[cell] < perCell) return reserve(cell, perCell);
             if (empty < 0 && cellSize[cell] < 0) empty = cell;
         }
         if (empty < 0) return -1;
         cellSize[empty] = size;
-        return take(empty, perCell);
+        return reserve(empty, perCell);
     }
 
-    private int take(int cell, int perCell) {
+    private int reserve(int cell, int perCell) {
         for (int index = 0; index < perCell; index++) {
             int slot = cell * PER_CELL + index;
             if (owner[slot] != null) continue;
             cellUsed[cell]++;
+            // Taken at once: no other claim of this frame gets it before its owner is set.
+            owner[slot] = HANDED_OVER;
+            standIn[slot] = -1;
             return slot;
         }
         throw new IllegalStateException("cell " + cell + " counted " + cellUsed[cell] + " tiles of " + perCell + " but has none free");
     }
 
+    /** An owner's slot given back, with the one it was shown from meanwhile. */
     private void free(int slot) {
+        slots.remove(owner[slot], slot);
+        if (standIn[slot] >= 0) vacate(standIn[slot]);
+        vacate(slot);
+    }
+
+    private void vacate(int slot) {
         owner[slot] = null;
         drawn[slot] = -1;
+        standIn[slot] = -1;
         int cell = slot / PER_CELL;
         if (--cellUsed[cell] == 0) cellSize[cell] = -1;
     }
 
-    /** Gives back every slot last claimed before {@code before}; how many. */
+    /** Gives back every owner's slot last claimed before {@code before}; how many. The tiles handed over go with their heirs. */
     private int freeBefore(long before) {
         int freed = 0;
         for (int slot = 0; slot < owner.length; slot++) {
-            if (owner[slot] != null && claimed[slot] < before) {
+            Object who = owner[slot];
+            if (who != null && who != HANDED_OVER && claimed[slot] < before) {
                 free(slot);
                 freed++;
             }

@@ -516,6 +516,11 @@ come back, add it here in the same pull request: this file is what the next sess
   ("Drawing the live tiles failed" in the log), the pack draws the nearest frame. A figure a model
   for one frame as it becomes a picture: its tile is drawn after the world, for the next frame. The
   `octaswitch` scenario's `steps` line says it: the largest step far above the median is a jump.
+  Pictures there blinking now and then into their model or nothing: a tile is its figure's by id, not
+  its entity's (a copy handing over to its mob), keeps what it shows while its figure is out of view,
+  stands in while one of another size is first drawn, and only tiles unclaimed last frame give way
+  when the texture is full (`LiveSlots`); a mob the game left to the mod gets its model from the mod.
+  The `liveflicker` scenario counts the blinks by cause, and the game left on the title screen.
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.

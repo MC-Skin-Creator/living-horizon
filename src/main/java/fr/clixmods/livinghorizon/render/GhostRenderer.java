@@ -1476,6 +1476,7 @@ public final class GhostRenderer {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
             }
+            // Its live tile stays its own a while: back past the thresholds, it is a picture again at once.
             if (last != null) SHOWN.remove(shown);
             // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
             if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral(key)) {
@@ -1543,16 +1544,19 @@ public final class GhostRenderer {
         last.frame = frame;
         last.ridden = ridden;
         // Under a shader pack, an octahedral figure is blended by the mod's shader into a tile the pack
-        // draws (LiveTiles), kept from frame to frame: none free, or not drawn yet, and it is the model.
+        // draws (LiveTiles), kept from frame to frame by the figure's id, whichever entity draws it (a
+        // copy, its real mob, a puppet made again). Drawn from the last tile drawn for it, its own or the
+        // one of another size it had: none, a figure new to its tiles or with no room, and it is the model.
         // A sheet baked for the pack itself (standing in while ours is baked) is left out as before.
-        int live = -1;
+        int live = -1, from = -1;
         boolean claimed = sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralLive();
         double across = sheet.worldSize() * boost / distance * pixelsPerRadian;
         if (claimed) {
-            live = last.live = LiveTiles.claim(last, last.live, across);
+            live = last.live = LiveTiles.claim(shown.getUUID(), last.live, across);
+            from = LiveTiles.showing(live);
             if (live < 0) {
                 if (LiveTrace.on) {
-                    LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, -1, false, sheet,
+                    LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, -1, -1, sheet,
                             ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
                 }
                 return false;
@@ -1564,15 +1568,15 @@ public final class GhostRenderer {
         int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
-                outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live);
+                outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live, from);
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;
         if (distance > drawnRange) FarDepth.figure(ax, centre, az, extent * 0.75);
         else FarDepth.around(ax, centre, az, extent * 0.75);
-        boolean ready = live < 0 || LiveTiles.ready(live);
+        boolean ready = !claimed || from >= 0;
         if (LiveTrace.on) {
-            LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, claimed, live, ready, sheet,
+            LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, claimed, live, from, sheet,
                     ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
         }
         return ready;

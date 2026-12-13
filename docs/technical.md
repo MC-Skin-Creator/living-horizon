@@ -1156,17 +1156,28 @@ read once in `settle`), and our shader draws each figure into a tile of a textur
 `livinghorizon:impostors/live` (1024 square, one level, read texel by texel), as it would on screen:
 the `LIVE` define of `octahedral_impostor_renderpearl` places the corners at the tile through an
 orthographic projection, while the point of the quad stays the billboard square (`octaCorner`), so
-the frames, weights, parallax and normal-mapped light (the world's, `Lighting.Entry.LEVEL`) are worked
-out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the alpha on
-the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The pack then
-draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the same square,
-leant by `ImpostorLean`). The tiles are drawn in the GUI pass, before the bakes (`GuiRendererMixin`),
-which may give a sheet's rows to another, in a pass of colour alone (`OverrideBake.drawLive`), so a frame draws its figures from the tiles of
-the frame before: a figure keeps its tile while it claims it (`LiveSlots`, the slot kept on
-`GhostRenderer.Shown`), and one whose tile was not drawn last frame is a model for that frame. The
-read-back rows run bottom up on OpenGL and Vulkan alike (`BakeBackend.liveFlipped`). Where the
-backend draws none, or once drawing them threw (logged once), the pack draws the nearest frame as
-above. The `octaswitch` scenario logs how much the picture changes per 3 degrees and saves the tiles.
+the frames, weights, parallax and normal-mapped light (the world's, `Lighting.Entry.LEVEL`) are
+worked out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the
+alpha on the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The
+pack then draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the
+same square, leant by `ImpostorLean`). The tiles are drawn in the GUI pass, before the bakes
+(`GuiRendererMixin`), which may give a sheet's rows to another, and only after a frame that extracted
+the world (a menu or a loading screen gives them back: `ImpostorRenderer.takeExtracted`), in a pass
+of colour alone that clears nothing (`OverrideBake.drawLive`), so a frame draws its figures from the
+tiles drawn before. A tile is its figure's by id (`LiveSlots`, claimed with the figure's UUID, the
+slot kept on `GhostRenderer.Shown` to find it at once), so a copy and its real mob, or a puppet made
+again, share it; what it shows stays until it is drawn again, so a figure back in view after a few
+frames is drawn from its last picture; one that changes size class is drawn from its old tile until
+the new one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the tile was drawn
+from (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed in the last frame
+give way to a newcomer, never those claimed: a figure keeps its tile (drawn as large as it holds),
+one without is its model. Only a figure new to its tiles is a model for a frame, and a mob the game
+left to the mod is then drawn as its model by the mod (`GhostRenderer.forced`), which draws nothing
+out of view, so nothing out of view takes a tile. The `liveflicker` scenario counts, frame by frame
+and by cause, each figure drawn otherwise than from its tile (`LiveTrace`). The read-back rows run
+bottom up on OpenGL and Vulkan alike (`BakeBackend.liveFlipped`). Where the backend draws none, or
+once drawing them threw (logged once), the pack draws the nearest frame as above. The `octaswitch`
+scenario logs how much the picture changes per 3 degrees and saves the tiles.
 
 On every version, the shader too (`OctahedralImpostors.supported()`). 1.21.6 to 26.2 share
 `octahedral_impostor` (the includes it reads are the same there), whose normal map is a sampler up

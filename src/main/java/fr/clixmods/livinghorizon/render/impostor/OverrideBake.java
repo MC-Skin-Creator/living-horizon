@@ -193,10 +193,11 @@ final class OverrideBake implements BakeBackend {
             drawing.accept(new Sink(liveStorage));
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
             FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+            // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
             try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(liveStorage);
                  RenderPass pass = encoder.createRenderPass(() -> "living horizon live impostors",
                          net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, live.getTextureView(),
-                         Optional.<org.joml.Vector4fc>of(new Vector4f(0f)))) {
+                         Optional.empty())) {
                 RenderSystem.bindDefaultUniforms(pass);
                 FeatureRenderDispatcher.renderAllFeatures(pass, frame);
             }

@@ -139,9 +139,9 @@ interface BakeBackend {
     }
 
     /**
-     * Clears {@code live} and draws into it what {@code drawing} hands the sink, with an
-     * orthographic projection in its pixels (y down) and the light of the world. On the render
-     * thread, in the GUI pass, once a frame.
+     * Draws into {@code live} what {@code drawing} hands the sink, with an orthographic projection
+     * in its pixels (y down) and the light of the world; what it held elsewhere stays. On the
+     * render thread, in the GUI pass, once a frame the world is drawn.
      */
     default void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
         throw new UnsupportedOperationException("this backend draws no live tiles");

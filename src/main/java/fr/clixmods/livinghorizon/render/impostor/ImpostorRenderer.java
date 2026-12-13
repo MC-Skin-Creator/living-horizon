@@ -48,10 +48,13 @@ public final class ImpostorRenderer {
         /** The camera's right along the ground, and the picture's up, as it is submitted. */
         float rightX, rightZ;
         final float[] up = new float[3];
-        /** Its slot in the live texture under a shader pack ({@link LiveTiles}), -1 for none. */
+        /** Its slot in the live texture under a shader pack ({@link LiveTiles}), drawn this frame; -1 for none. */
         int live = -1;
-        /** Where its quad reads that tile ({@link LiveTiles#tileUv}). */
+        /** Whether it is drawn from a live tile this frame: one drawn before, its own or the one it took over from. */
+        boolean fromTile;
+        /** Where its quad reads that tile ({@link LiveTiles#tileUv}), and how much larger than its sheet now it is drawn. */
         final float[] tileUv = new float[4];
+        float tileScale = 1f;
         /** Where its tile is drawn in the GUI pass: its corner (x, y << 16) and pixels along a side. */
         int tileOrigin, tilePixels;
     }
@@ -201,16 +204,16 @@ public final class ImpostorRenderer {
      */
     public static void add(double x, double y, double z, double size, ImpostorAtlas.Sheet sheet, int view, int light,
                            int outline, boolean facing, float yaw, @Nullable EntityType<?> lit) {
-        add(x, y, z, size, sheet, view, light, outline, facing, yaw, lit, -1);
+        add(x, y, z, size, sheet, view, light, outline, facing, yaw, lit, -1, -1);
     }
 
     /**
-     * The same, for an octahedral figure under a shader pack, drawn from its tile {@code live} of the
-     * live texture ({@link LiveTiles}): its tile is drawn this frame, and the figure from it once it was
-     * drawn the frame before.
+     * The same, for an octahedral figure under a shader pack, its tile {@code live} of the live texture
+     * ({@link LiveTiles}) drawn this frame, and the figure drawn from the tile {@code from}, drawn
+     * before (its own, or the one it took over from); none, -1, and it is not drawn this frame.
      */
     public static void add(double x, double y, double z, double size, ImpostorAtlas.Sheet sheet, int view, int light,
-                           int outline, boolean facing, float yaw, @Nullable EntityType<?> lit, int live) {
+                           int outline, boolean facing, float yaw, @Nullable EntityType<?> lit, int live, int from) {
         if (count == FRAME.size()) FRAME.add(new Billboard());
         Billboard board = FRAME.get(count++);
         board.x = x;
@@ -225,6 +228,12 @@ public final class ImpostorRenderer {
         board.yaw = yaw;
         board.lit = lit;
         board.live = live;
+        // Where the tile it is drawn from is read, worked out now: the slots change only as figures claim them.
+        board.fromTile = live >= 0 && from >= 0;
+        if (board.fromTile) {
+            LiveTiles.tileUv(from, board.tileUv);
+            board.tileScale = LiveTiles.drawnScale(from, sheet.worldSize());
+        }
     }
 
     /** From the entity submission, with the pose at the camera. */
@@ -245,10 +254,8 @@ public final class ImpostorRenderer {
             double across = Math.sqrt(board.x * board.x + board.z * board.z);
             if (across < 1e-3) continue;
             if (board.live >= 0) {
-                // Its tile drawn from last frame's camera: the model is drawn this frame until it is.
-                if (!LiveTiles.ready(board.live)) continue;
-                // Where the quad reads it, worked out now: nothing may throw while the game prepares the batch.
-                LiveTiles.tileUv(board.live, board.tileUv);
+                // Its tile drawn from an earlier frame's camera: the model is drawn this frame until one is.
+                if (!board.fromTile) continue;
                 if (liveBatch == null) {
                     if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
                     liveBatch = BATCHES.get(batches++);
@@ -477,6 +484,8 @@ public final class ImpostorRenderer {
             if (board.live < 0 || !LiveTiles.held(board.live)) continue;
             board.tileOrigin = LiveTiles.x(board.live) | LiveTiles.y(board.live) << 16;
             board.tilePixels = LiveTiles.pixels(board.live);
+            // Drawn once, by the first figure of its owner this frame (a copy and its mob both pictured).
+            if (!LiveTiles.drawn(board.live, (float) board.sheet.worldSize())) continue;
             int page = board.sheet.page();
             if (page >= liveByPage.length) liveByPage = Arrays.copyOf(liveByPage, Math.max(page + 1, liveByPage.length * 2));
             LiveBatch batch = liveByPage[page];
@@ -487,7 +496,6 @@ public final class ImpostorRenderer {
             }
             batch.boards.add(board);
             if (LiveTrace.on) LiveTrace.tileDrawn(board.live, board.sheet);
-            LiveTiles.drawn(board.live);
             drawn++;
         }
         for (int i = 0; i < used; i++) {
@@ -522,7 +530,8 @@ public final class ImpostorRenderer {
     /**
      * An octahedral figure under a shader pack, drawn from its live tile as a classic picture: the
      * octahedral shader's quad, square to the line of sight through the figure's middle and as large
-     * as its frames ({@code octaCorner}), which the tile shows whole, leant back as classic pictures are.
+     * as the frames the tile was drawn from ({@code octaCorner}), which it shows whole, leant back as
+     * classic pictures are.
      */
     private static void liveQuad(PoseStack.Pose at, VertexConsumer out, Billboard board) {
         double mx = board.x, my = board.y, mz = board.z;
@@ -539,7 +548,7 @@ public final class ImpostorRenderer {
             sz /= s;
         }
         double ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy;
-        double half = board.size * 0.5;
+        double half = board.size * board.tileScale * 0.5;
         float[] corners = CORNERS;
         for (int corner = 0; corner < 4; corner++) {
             double across = corner == 1 || corner == 2 ? half : -half, up = corner >= 2 ? half : -half;

@@ -24,9 +24,11 @@ import java.util.function.Consumer;
  * <p>The tiles are drawn in the GUI pass, where the pictures are baked and the pack leaves the
  * game's drawing alone, so a frame draws its figures from the tiles of the frame before: what a
  * tile shows depends on where the camera stands, never on where it looks, and changes little in a
- * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}); a tile not drawn
- * yet shows the model for that one frame. Only on frames the world was drawn in: a menu or a loading
- * screen draws no tile, and gives them back.
+ * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}), and what was drawn
+ * there stays until it is drawn again: a figure back in view after a few frames shows its last
+ * picture for one frame, and one whose tile changes size shows the old one until the new one is
+ * drawn. Only a figure new to its tiles, or one the texture has no room for, is its model for a frame.
+ * Only on frames the world was drawn in: a menu or a loading screen draws no tile, and gives them back.
  *
  * <p>Only where the backend draws them ({@link BakeBackend#drawsLive}); elsewhere, or once they
  * failed, the pack draws the nearest frame as before ({@link ImpostorAtlas#octahedralLive()}).
@@ -58,16 +60,19 @@ public final class LiveTiles {
     }
 
     /**
-     * The slot of {@code owner}'s tile this frame ({@link LiveSlots#claim}), for a figure
-     * {@code pixels} across on screen; -1 when there is no room, the model drawn instead.
+     * The slot of the tile of the figure whose id is {@code owner} this frame ({@link LiveSlots#claim}),
+     * for a figure {@code pixels} across on screen; -1 when there is no room, the model drawn instead.
      */
     public static int claim(Object owner, int previous, double pixels) {
         return SLOTS.claim(owner, previous, pixels * scale);
     }
 
-    /** Whether the slot's tile was drawn last frame: the figure can be drawn from it. */
-    public static boolean ready(int slot) {
-        return SLOTS.ready(slot);
+    /**
+     * The slot whose tile the figure claiming {@code slot} is drawn from this frame ({@link LiveSlots#showing});
+     * -1 for none, its model drawn instead.
+     */
+    public static int showing(int slot) {
+        return SLOTS.showing(slot);
     }
 
     /** Whether the slot is someone's: what is drawn there is read. */
@@ -88,13 +93,22 @@ public final class LiveTiles {
         return SLOTS.wanted(slot);
     }
 
-    /** The slot's tile is drawn this frame. */
-    static void drawn(int slot) {
-        SLOTS.drawn(slot);
+    /** The slot's tile is drawn this frame from a sheet {@code world} blocks across; false when it already was. */
+    static boolean drawn(int slot, float world) {
+        return SLOTS.drawn(slot, world);
     }
 
     /**
-     * Where the quad reads the slot's tile as drawn last frame: {u left, u right, v top, v bottom}, written
+     * How much larger than its sheet now the quad of a figure drawn from the tile of {@code slot} is: the
+     * tile shows the sheet it was drawn from, which a figure walking or a look baked again changes.
+     */
+    static float drawnScale(int slot, double world) {
+        float drawnFor = SLOTS.drawnFor(slot);
+        return drawnFor > 0 && world > 0 ? (float) (drawnFor / world) : 1f;
+    }
+
+    /**
+     * Where the quad reads the slot's tile as drawn last: {u left, u right, v top, v bottom}, written
      * into {@code uv}. The top of the tile is the top of the figure, wherever the backend's rows put it.
      */
     static void tileUv(int slot, float[] uv) {

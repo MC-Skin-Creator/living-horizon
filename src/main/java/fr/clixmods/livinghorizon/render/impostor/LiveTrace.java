@@ -191,7 +191,7 @@ public final class LiveTrace {
     /** Frames the live tiles were off, and how often they turned on or off. */
     private static long liveOffFrames, liveSwitches;
     private static boolean liveWas = true;
-    private static long freedInUse0, freedIdle0, freedUnclaimed0;
+    private static long freedIdle0, freedUnclaimed0;
 
     /** The rows written since the world was extracted: index, run, sheet. */
     private static final List<Object[]> WRITES = new ArrayList<>();
@@ -218,9 +218,10 @@ public final class LiveTrace {
 
     /**
      * A figure pictured this frame ({@code GhostRenderer.picture}): its tile {@code live} (-1 for none),
-     * whether that tile was drawn last frame, and whether it took the live tiles' way ({@code claimed}).
+     * the tile it is drawn from ({@code from}: its own or the one it took over from, -1 for none), and
+     * whether it took the live tiles' way ({@code claimed}).
      */
-    public static void figure(UUID id, String kind, Object entity, Object owner, boolean claimed, int live, boolean ready,
+    public static void figure(UUID id, String kind, Object entity, Object owner, boolean claimed, int live, int from,
                               ImpostorAtlas.Sheet sheet, boolean shaderSheets, double ax, double ay, double az,
                               double distance, double pixels) {
         Track t = track(id);
@@ -231,9 +232,9 @@ public final class LiveTrace {
             else liveClaimsOffScreen++;
             if (live < 0) {
                 set(t, Outcome.MODEL, Cause.FULL);
-            } else if (ready) {
+            } else if (from >= 0) {
                 set(t, Outcome.LIVE, Cause.NONE);
-                ImpostorAtlas.Sheet drawnWith = SLOT_SHEETS.get(live);
+                ImpostorAtlas.Sheet drawnWith = SLOT_SHEETS.get(from);
                 if (drawnWith != null && drawnWith != sheet) {
                     sheetSwapped++;
                     double ratio = sheet.worldSize() / drawnWith.worldSize();
@@ -261,6 +262,7 @@ public final class LiveTrace {
         LiveSlots slots = LiveTiles.slots();
         switch (slots.lastClaim) {
             case LiveSlots.KEPT:
+            case LiveSlots.CROWDED:
                 return Cause.STALE;
             case LiveSlots.RESIZED:
                 return Cause.RESIZED;
@@ -577,7 +579,6 @@ public final class LiveTrace {
         staleGuiDraws = staleGuiPasses = liveOffFrames = liveSwitches = 0;
         worstRescale = 1;
         LiveSlots slots = LiveTiles.slots();
-        freedInUse0 = slots.freedInUse;
         freedIdle0 = slots.freedIdle;
         freedUnclaimed0 = slots.freedUnclaimed;
     }
@@ -597,16 +598,16 @@ public final class LiveTrace {
                         + "claims on screen %d, off screen %d; tiles held by no figure of the frame at most %d, %.1f a frame",
                 frames, maxUsed, fullFrames, liveClaimsOnScreen, liveClaimsOffScreen, idleMost,
                 frames == 0 ? 0.0 : idleSum / (double) frames));
-        lines.add(String.format(Locale.ROOT, "tiles given back: in use last frame %d, idle %d, unclaimed for %d frames %d",
-                slots.freedInUse - freedInUse0, slots.freedIdle - freedIdle0, LiveSlots.KEEP,
-                slots.freedUnclaimed - freedUnclaimed0));
+        lines.add(String.format(Locale.ROOT, "tiles given back: to make room, unclaimed last frame %d; unclaimed for %d frames %d",
+                slots.freedIdle - freedIdle0, LiveSlots.KEEP, slots.freedUnclaimed - freedUnclaimed0));
         lines.add(String.format(Locale.ROOT, "GUI passes before each extraction: 0:%d 1:%d 2:%d 3+:%d; GUI passes drawing "
                         + "tiles of no new extraction %d (%d tiles); live off %d frames, switched %d times; figures drawn "
                         + "both by the game and as a picture %d",
                 GUI_PASSES[0], GUI_PASSES[1], GUI_PASSES[2], GUI_PASSES[3], staleGuiPasses, staleGuiDraws, liveOffFrames,
                 liveSwitches, drawnTwice));
         lines.add(String.format(Locale.ROOT, "ready tiles shown with another sheet than drawn %d, of another size %d "
-                        + "(worst x%.3f); tiles drawn from rows written over since extraction %d, after a clear %d",
+                        + "(worst x%.3f, the quad sized back to it); tiles drawn from rows written over since extraction %d, "
+                        + "after a clear %d",
                 sheetSwapped, sheetRescaled, worstRescale, rowsOverwritten, rowsCleared));
         StringBuilder frameLine = new StringBuilder("figure frames:");
         for (Outcome outcome : Outcome.values()) {
