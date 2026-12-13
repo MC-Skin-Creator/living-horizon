@@ -344,7 +344,7 @@ public final class OctahedralImpostors {
         //? if >=26.3 {
         /*return typeOf(page, variant(layout) | LIVE);
         *///?} else
-        throw new UnsupportedOperationException("live tiles are drawn from 26.3 only");
+        throw new UnsupportedOperationException("no live tiles on this version");
     }
 
     // The page (its glow layer for GLOW) as Sampler0 and, whatever the variant, what is registered under
