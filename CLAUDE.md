@@ -683,10 +683,10 @@ come back, add it here in the same pull request: this file is what the next sess
 - **A simplified mob showing pieces of another one** (a blaze as parts of a cow, or specks; now and
   then, gone once baked again; AMD's driver): its page holds another upload's pixels, shifted. The
   driver reads `glTexSubImage2D`'s memory late, on a thread of its own, and it was freed right after
-  the call. `DeviceBake.upload` (1.21.5) frees it behind a fence. Reading the page back each frame
-  hides the fault. The `mixedpictures` scenario checks it, on that driver only (its log line names
-  the graphics card). `GlBake.write` (seen once on 1.21.4) still frees at once; `OverrideBake.write`
-  too, never seen wrong in 60 rounds on 1.21.8 and 1.21.11.
+  the call. `DeviceBake.upload` (1.21.5) and `GlBake.freeOnceRead` (before) free it behind a fence.
+  Reading the page back each frame hides the fault. The `mixedpictures` scenario checks it, on that
+  driver only (its log line names the graphics card). `OverrideBake.write` (from 1.21.6) still frees
+  at once, never seen wrong in 60 rounds on 1.21.8 and 1.21.11.
 - **Impostors baked over and over** (the game slows down with impostors on, the same figures
   appear again and again in the impostor screen): a figure's key changes while its look does
   not (a helmet worn by the sun changed its item, and the key, every few seconds; a pig's
