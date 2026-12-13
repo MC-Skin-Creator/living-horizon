@@ -1150,6 +1150,24 @@ octahedral sheets have keys of their own (baked for the pack or for our shader),
 on or off throws away only the classic sheets, whose normal maps depend on it (`keepOctahedral`):
 turned back, the octahedral ones are still there.
 
+**Live tiles** (26.4 for now, `LiveTiles`, `BakeBackend.drawsLive`): under a pack the sheets stay our
+shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a pack on",
+read once in `settle`), and our shader draws each figure into a tile of a texture of the mod's own,
+`livinghorizon:impostors/live` (1024 square, one level, read texel by texel), as it would on screen:
+the `LIVE` define of `octahedral_impostor_renderpearl` places the corners at the tile through an
+orthographic projection, while the point of the quad stays the billboard square (`octaCorner`), so
+the frames, weights, parallax and normal-mapped light (the world's, `Lighting.Entry.LEVEL`) are worked
+out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the alpha on
+the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The pack then
+draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the same square,
+leant by `ImpostorLean`). The tiles are drawn in the GUI pass, after the bakes (`GuiRendererMixin`),
+in a pass of colour alone (`OverrideBake.drawLive`), so a frame draws its figures from the tiles of
+the frame before: a figure keeps its tile while it claims it (`LiveSlots`, the slot kept on
+`GhostRenderer.Shown`), and one whose tile was not drawn last frame is a model for that frame. The
+read-back rows run bottom up on OpenGL and Vulkan alike (`BakeBackend.liveFlipped`). Where the
+backend draws none, or once drawing them threw (logged once), the pack draws the nearest frame as
+above. The `octaswitch` scenario logs how much the picture changes per 3 degrees and saves the tiles.
+
 On every version, the shader too (`OctahedralImpostors.supported()`). 1.21.6 to 26.2 share
 `octahedral_impostor` (the includes it reads are the same there), whose normal map is a sampler up
 to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a composite state,
