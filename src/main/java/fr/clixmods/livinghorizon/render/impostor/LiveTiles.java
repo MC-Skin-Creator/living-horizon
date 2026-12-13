@@ -119,11 +119,12 @@ public final class LiveTiles {
      * next frame's figures read them.
      */
     public static void render() {
+        // No pack, or no live tiles: nothing claims a tile, nothing to sweep.
+        if (failed || !ImpostorAtlas.octahedralLive()) {
+            drop();
+            return;
+        }
         try {
-            if (failed || !ImpostorAtlas.octahedralLive()) {
-                drop();
-                return;
-            }
             scale = ShaderPacks.renderScale();
             drawnLast = 0;
             if (!ImpostorRenderer.anyLive()) return;
@@ -154,10 +155,11 @@ public final class LiveTiles {
 
     /** No pack, or no live tiles: their texture given back, every tile with it. */
     private static void drop() {
-        if (texture == null) return;
-        ImpostorAtlas.release(ID, texture);
-        texture = null;
-        SLOTS.clear();
+        if (texture != null) {
+            ImpostorAtlas.release(ID, texture);
+            texture = null;
+        }
+        if (SLOTS.used() > 0) SLOTS.clear();
     }
 
     /** Bytes of video memory the live texture takes, once made. */
