@@ -1687,7 +1687,7 @@ or the depth view's other readers, as on the OpenGL path. Which mobs are hidden
 (`FarDepthGpu.testVisibility`) is read from the copy made after the entities, the only one that
 holds the merge.
 
-**Under a shader pack** (Iris 1.12 with Vulkan, on 26.4) Distant Horizons draws nothing into its
+**Under a shader pack** (Iris 1.12 with Vulkan) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
 `IrisLink.dhDepthView` reads, with Iris's planes (`DhDepth.frame`). Iris's pass in place of the
 game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
@@ -1696,6 +1696,9 @@ depth for the pack (`beginTranslucents`) and opens another: the depth was given 
 that other pass is split as well (`FarDepthGpu.splitTranslucent`), closed by the mod as Iris
 closes only the one it opened. Iris's shadow pass is left out, and nothing of the pack's picture
 changes: with the mobs off, the `dhhill` scenario finds the same picture with and without the merge.
+A pack may draw the world in the bottom left corner of the textures (Photon's TAAU): the merge,
+the giving back, the visibility test and the depth view take that fraction (`IrisLink.packScale`)
+to go between the depth and the screen.
 
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
 after.

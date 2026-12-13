@@ -570,10 +570,17 @@ come back, add it here in the same pull request: this file is what the next sess
   pass ignores a pipeline the pack has no program for, so the merge is drawn in a pass of its own,
   with no colour, between the two halves; and it closes the main pass before the translucent step,
   copies the depth, and opens another, split too (`FarDepthGpu.splitTranslucent`), or a slime's
-  outer layer shows through the hills. The guesses (`lhGameChunk`, Sodium's distances,
-  `DhComposite`) stay only for a pass that could not be split. The `dhwater`, `dhheight`, `dhclimb`
+  outer layer shows through the hills. A pack with a render scale (Photon's TAAU) draws the world in
+  the bottom left corner of the depth: every shader that goes from the depth to the screen or back
+  takes `IrisLink.packScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
+  for the world's entities: the hand goes through the same `executeSolid`, in a pass that is not
+  split. The guesses (`lhGameChunk`, Sodium's distances,
+  `DhComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
+  that composite's class too, emptied. The `dhwater`, `dhheight`, `dhclimb`
   and `dhhill` scenarios check it (`LH_GRAPHICS=vulkan`, `--sodium --with distanthorizons`, and
-  `dhhill` with `--shaders` too).
+  `dhhill` with `--shaders` too). On 26.3 the game may hang as a test world closes, with Distant
+  Horizons: the server waits in the Fabric API's game test module, none of the mod's code there.
+  The log has the numbers by then: stop the game, and run one scenario at a time.
 - **Water flickering near the render distance with Distant Horizons on 26.3** (no shader pack;
   fine without the mod; issue #469): the GPU path's merge leaves Distant Horizons' depth in the
   game's for the rest of the frame, and the game's water is drawn after the entities against it.
