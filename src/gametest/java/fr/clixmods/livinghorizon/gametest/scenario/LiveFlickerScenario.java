@@ -170,8 +170,19 @@ public final class LiveFlickerScenario implements Scenario {
                 // The shader pack loaded again, as when its options change.
                 glide(context, 0, 0);
                 begin(context, "packreload");
-                context.runOnClient(minecraft -> reloadPack());
-                for (int step = 0; step < 80; step++) frame(context, 0, 0, 0);
+                long reloaded = context.computeOnClient(minecraft -> {
+                    reloadPack();
+                    return LiveTrace.frame();
+                });
+                for (int step = 0; step < 80; step++) {
+                    frame(context, 0, 0, 0);
+                    // The frames after the reload kept, whatever the trace saw: the game's own models too.
+                    if (step == Ring.SIZE - 1) {
+                        ring.settle(context);
+                        Scene.log("liveflicker packreload frames: " + ring.save(reloaded, reloaded + Ring.SIZE - 1, reloaded,
+                                "liveflicker-packreload-reload"));
+                    }
+                }
                 end(context, totals);
 
                 for (String line : totals) Scene.log("liveflicker total " + line);
