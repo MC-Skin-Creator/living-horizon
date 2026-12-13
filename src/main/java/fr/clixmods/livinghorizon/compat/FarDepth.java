@@ -222,7 +222,9 @@ public final class FarDepth {
      * the figures out of its fade. It draws through the game's own GPU device instead.
      */
     public static boolean gpuMerge() {
-        return FRAME.gpuMerge;
+        // Only inside the world's bracket: the flag stays set for the rest of the frame, and an
+        // impostor bake draws its figures through the same step, into a target of its own.
+        return FRAME.gpuMerge && FRAME.armed;
     }
 
     public static boolean gpuFade() {
@@ -279,8 +281,12 @@ public final class FarDepth {
                 FRAME.gpuMerge = far && config.depthOcclusion && FarTerrainMods.gpuReady() != null;
                 // Under a shader pack nothing fades over the picture: the pack lays the terrain in.
                 FRAME.gpuFade = far && config.optDhFade && FarTerrainMods.anyFades();
+                var main = Minecraft.getInstance().getMainRenderTarget();
+                boolean seen = gpuRegion(main.width, main.height);
+                // Every figure just off the screen: nothing to hide, and the game refuses an empty scissor.
+                if (!seen) FRAME.gpuMerge = FRAME.gpuFade = false;
                 if (!FRAME.gpuMerge) {
-                    reason = wanted ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
+                    reason = wanted && seen ? "the far terrain's depth is not usable" : "nothing far to hide this frame";
                     mergedLastFrame = false;
                 }
                 return;
@@ -877,6 +883,33 @@ public final class FarDepth {
     /** The figures of this frame were all handed over, and the entities are not drawn yet. */
     public static void figuresKnown() {
         DepthRegion.figuresKnown();
+    }
+
+    /**
+     * The rectangle the far terrain's depth is merged into and kept out of its fade on the game's
+     * GPU device this frame ({@code x, y, width, height} from the bottom left), or null for the
+     * whole picture: Vulkan's scissor counts from the top, so the rectangle goes to OpenGL only.
+     */
+    public static int @Nullable [] gpuRegion() {
+        return gpuPartial ? GPU_REGION : null;
+    }
+
+    private static final int[] GPU_REGION = new int[4];
+    private static boolean gpuPartial;
+
+    /** Works out {@link #gpuRegion()} for a picture {@code w} by {@code h}; false when nothing in it needs the depth. */
+    private static boolean gpuRegion(int w, int h) {
+        gpuPartial = false;
+        if (!DepthFar.openGl()) return true;
+        DepthRegion.region(VIEW_PROJECTION, w, h, w, h);
+        if (DepthRegion.empty()) return false;
+        if (!DepthRegion.partial()) return true;
+        gpuPartial = true;
+        GPU_REGION[0] = DepthRegion.x();
+        GPU_REGION[1] = DepthRegion.y();
+        GPU_REGION[2] = DepthRegion.width();
+        GPU_REGION[3] = DepthRegion.height();
+        return true;
     }
 
     /** A new frame: the figures of the last one are forgotten. */
