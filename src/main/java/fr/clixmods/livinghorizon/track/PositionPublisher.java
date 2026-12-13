@@ -58,15 +58,8 @@ public final class PositionPublisher implements PublisherCore.Server<ServerPlaye
     public static final int PERIOD = PublisherCore.PERIOD;
     /** The file in the world's folder. */
     static final String FILE = PublisherCore.FILE;
-    private static final Map<String, Integer> KINDS = new HashMap<>();
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
     private static final Map<MinecraftServer, PositionPublisher> PUBLISHERS = new WeakHashMap<>();
-
-    static {
-        for (int i = 0; i < MobKinds.TYPES.size(); i++) {
-            if (MobKinds.shared(MobKinds.TYPES.get(i))) KINDS.put(MobKinds.TYPES.get(i), i + 1);
-        }
-    }
 
     /** The publisher of a server, made the first time it is asked for. */
     public static synchronized PositionPublisher of(MinecraftServer server) {
@@ -295,7 +288,7 @@ public final class PositionPublisher implements PublisherCore.Server<ServerPlaye
     /** The number {@link PositionsMessage} gives this kind of entity, 0 when it is not shared. */
     @Override
     public int kind(Entity entity) {
-        return kinds.computeIfAbsent(entity.getType(), t -> KINDS.getOrDefault(EntityType.getKey(t).toString(), 0));
+        return kinds.computeIfAbsent(entity.getType(), t -> MobKinds.sharedKind(EntityType.getKey(t).toString()));
     }
 
     @Override

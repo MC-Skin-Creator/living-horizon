@@ -55,6 +55,11 @@ public final class MobKinds {
         return kind >= 1 && kind <= TYPES.size() ? TYPES.get(kind - 1) : null;
     }
 
+    /** The number a server shares real mobs of this type by, 0 for one it does not share ({@link #shared}). */
+    public static int sharedKind(String type) {
+        return shared(type) ? kind(type) : 0;
+    }
+
     /** The number a type is shared by, 0 for one a server does not share. */
     public static int kind(String type) {
         return TYPES.indexOf(type) + 1;
