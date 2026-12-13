@@ -308,6 +308,9 @@ public final class GhostRenderer {
 
     public static void beginFrame() {
         if (LiveTrace.on) LiveTrace.beginExtraction();
+        // The mobs left to the mod are this frame's alone: a shader pack's shadow pass asks the game
+        // again after the extraction, from its own view, of mobs the game may draw itself next frame.
+        FORCED.clear();
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
         EXTRACTED.clear();
@@ -618,6 +621,8 @@ public final class GhostRenderer {
                 // draws, when its render distance is shorter than the server's.
                 if (EXTRACTED.contains(live) || live.isInvisible()) continue;
                 Entity mount = live.getRootVehicle();
+                // Out of view, as for the puppets: a picture nobody sees would take a live tile under a pack.
+                if (skipped(live, false)) continue;
                 CreatureCompats.drawn(live);
                 if (debug) DebugMarks.mark(live, Mark.PLAYER);
                 if (config.impostorPlayers.on() && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
@@ -654,7 +659,7 @@ public final class GhostRenderer {
         LiveTrace.caller = LiveTrace.UNSEEN;
         unseen(frame, minecraft, dispatcher, eye, partialTick, config);
         LiveTrace.caller = LiveTrace.FORCED;
-        forced(minecraft, eye, partialTick, config);
+        forced(frame, minecraft, dispatcher, eye, partialTick, config);
         LiveTrace.caller = LiveTrace.OTHER;
         if (config.easterEggs) eggs(frame, minecraft, dispatcher, eye, partialTick, config);
         if (config.skyBirds && debug) AmbientRenderer.markBirds();
@@ -1711,29 +1716,45 @@ public final class GhostRenderer {
      * The mobs the game asked about this frame ({@code EntityRenderDispatcherMixin}, before it chose
      * what it draws) and left to the mod as pictures. Asked once there: going over every entity of
      * the level again in {@link #forced}, each worked out a second time, cost several percent of the
-     * frame rate with a crowd near the player.
+     * frame rate with a crowd near the player. Each once, however often asked.
      */
-    private static final List<Entity> FORCED = new java.util.ArrayList<>();
+    private static final Set<Entity> FORCED = Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** {@link #forcedPicture}, the entity kept for {@link #forced} when the game leaves it to the mod. */
     public static boolean leftToMod(Entity entity) {
-        if (!forcedPicture(entity)) return false;
+        if (!forcedPicture(entity)) {
+            if (LiveTrace.on) LiveTrace.notLeft(entity.getUUID(), LiveTrace.Cause.GAME);
+            return false;
+        }
         if (LiveTrace.on) LiveTrace.leftToMod(entity.getUUID());
         FORCED.add(entity);
         return true;
     }
 
-    /** The mobs the game left to the mod ({@link #leftToMod}), as pictures. */
-    private static void forced(Minecraft minecraft, Vec3 eye, float partialTick, FarConfig config) {
+    /**
+     * The mobs the game left to the mod ({@link #leftToMod}) in view, as pictures; as their models,
+     * which the game no longer draws, when no picture can be shown this frame (a live tile not drawn
+     * yet, a picture no longer wanted from where the camera stands now). Out of view, nothing: a
+     * picture nobody sees would take a live tile under a shader pack.
+     */
+    private static void forced(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
+                               Vec3 eye, float partialTick, FarConfig config) {
         if (FORCED.isEmpty()) return;
-        // Asked again for the shadow pass of a shader pack: pictured once.
         for (Entity entity : FORCED) {
             if (minecraft.level == null || entity.isRemoved() || entity.level() != minecraft.level) continue;
             // Already pictured this frame: a copy, a mob past the game's distance, or asked twice.
             Shown shown = SHOWN.get(entity);
-            if (shown != null && shown.frame == frame) continue;
+            if (shown != null && shown.frame == GhostRenderer.frame) continue;
+            if (skipped(entity, true)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
+                continue;
+            }
             boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
+            if (pictured) continue;
+            EntityRenderState body = extract(dispatcher, entity, partialTick);
+            turned(entity, body, partialTick);
+            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
         }
         FORCED.clear();
     }

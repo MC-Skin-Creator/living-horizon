@@ -1190,8 +1190,9 @@ horizon's frames).
 
 The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
 Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
-(`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it
-(`GhostRenderer.forced`); until it is baked the game draws it. *Always Simplify* (`debugAllPictured`,
+(`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it when in view
+(`GhostRenderer.forced`), as its model on a frame with no picture to show; until it is baked the game
+draws it. *Always Simplify* (`debugAllPictured`,
 *Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
 every pictured kind octahedral (a kind off stays off), with a *Simplification Distance* of 24 (Potato),
 32, 40 (the default), 52 and 64 blocks (Ultra); settings version 16 moves settings that were on a preset

@@ -88,7 +88,7 @@ public final class LiveTrace {
         VOID,
         /** Not looked at, no reason given. */
         UNREACHED,
-        /** Drawn by the game itself this frame: left to the mod only by another pass (a shader pack's shadows). */
+        /** Drawn by the game itself this frame: not left to the mod, or left only by another pass (a shader pack's shadows). */
         GAME
     }
 
@@ -297,8 +297,8 @@ public final class LiveTrace {
     }
 
     /**
-     * A mob left to the mod, pictured or not ({@code GhostRenderer.forced}). Not pictured, nothing is drawn
-     * for it, unless the game drew it itself this frame: it was left to the mod by another pass only.
+     * A mob left to the mod, pictured or not ({@code GhostRenderer.forced}): not pictured, its model is
+     * drawn by the mod. Unless the game drew it itself this frame: it was left to the mod by another pass only.
      */
     public static void forced(UUID id, String kind, boolean pictured) {
         Track t = track(id);
@@ -315,8 +315,17 @@ public final class LiveTrace {
             return;
         }
         if (pictured) return;
-        if (t.outcome == null) set(t, Outcome.NOTHING, Cause.NOT_PICTURED);
-        else if (t.outcome == Outcome.MODEL) t.outcome = Outcome.NOTHING;
+        if (t.outcome == null) set(t, Outcome.MODEL, Cause.NOT_PICTURED);
+    }
+
+    /**
+     * Why the game did not leave a mob to the mod while the world was extracted: drawn by the game
+     * itself ({@link Cause#GAME}).
+     */
+    public static void notLeft(UUID id, Cause why) {
+        if (!extracting) return;
+        Track t = TRACKS.get(id);
+        if (t != null && t.outcome == null) t.absent = why;
     }
 
     /** A figure known to the trace, not looked at this frame, and why. */
