@@ -191,26 +191,37 @@ public final class GhostRenderer {
         return strode;
     }
 
-    private static void view(Camera camera, Minecraft minecraft) {
+    /** The same view, as the tests of what is worth drawing read it, the copy threads' too ({@link FramePlan}). */
+    private static Sight sight = new Sight(0, 0, 0, 0, 0, 0, 1, 0, 0, false, false);
+
+    private static void view(Camera camera, Minecraft minecraft, FarConfig config) {
+        sight = sight(camera, minecraft, config);
+        eyeX = sight.eyeX();
+        eyeY = sight.eyeY();
+        eyeZ = sight.eyeZ();
+        lookX = sight.lookX();
+        lookY = sight.lookY();
+        lookZ = sight.lookZ();
+        viewCos = sight.viewCos();
+        viewSin = sight.viewSin();
+        pixelsPerRadian = sight.pixelsPerRadian();
+        drawnRange = minecraft.options.getEffectiveRenderDistance() * 16 - 16;
+        debug = DebugMarks.active();
+        if (debug) DebugMarks.begin(camera.position(), pixelsPerRadian);
+    }
+
+    /** The view of this frame from {@code camera}: worked out the same on the render thread and for the copy threads. */
+    static Sight sight(Camera camera, Minecraft minecraft, FarConfig config) {
         Vec3 eye = camera.position();
-        eyeX = eye.x;
-        eyeY = eye.y;
-        eyeZ = eye.z;
         Vector3fc look = camera.forwardVector();
-        lookX = look.x();
-        lookY = look.y();
-        lookZ = look.z();
         double fov = Math.toRadians(minecraft.options.fov().get());
         int width = Math.max(1, minecraft.getWindow().getWidth()), height = Math.max(1, minecraft.getWindow().getHeight());
         // Half the screen's diagonal, as an angle, with a margin for a quick turn of the head.
         double aspect = width / (double) height;
         double viewAngle = Math.atan(Math.tan(fov / 2) * Math.sqrt(1 + aspect * aspect)) + 0.15;
-        viewCos = Math.cos(viewAngle);
-        viewSin = Math.sin(viewAngle);
-        pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
-        drawnRange = minecraft.options.getEffectiveRenderDistance() * 16 - 16;
-        debug = DebugMarks.active();
-        if (debug) DebugMarks.begin(eye, pixelsPerRadian);
+        return new Sight(eye.x, eye.y, eye.z, look.x(), look.y(), look.z(), Math.cos(viewAngle), Math.sin(viewAngle),
+                DepthFar.pixelsPerRadian(minecraft), config.optViewCulling,
+                config.optTinyCulling && config.minApparentPixels <= 0);
     }
 
     /** The debug view is on this frame: every puppet says what became of it. */
@@ -228,11 +239,16 @@ public final class GhostRenderer {
 
     /** The same, its culling box kept in {@code kept} (a remembered mob's own) when given. */
     static @Nullable Mark skip(Entity entity, boolean mayVanish, CullBox.@Nullable Kept kept) {
+        return count(unworthy(entity, mayVanish, kept));
+    }
+
+    /** What {@link #skip} finds, not counted. */
+    private static @Nullable Mark unworthy(Entity entity, boolean mayVanish, CullBox.@Nullable Kept kept) {
         // Its culling box already kept: one test, the box the game culls it by, which holds its
         // hitbox. Thousands of copies out of view were tested twice, the hitbox then that box.
         if (kept != null && kept.known()) {
             AABB box = CullBox.of(entity, frameTick, kept);
-            return count(box == null ? null : why(box, mayVanish));
+            return box == null ? null : why(box, mayVanish);
         }
         double size = Math.max(0.5, Math.max(entity.getBbHeight(), entity.getBbWidth()));
         Mark why = why(entity.getX() - eyeX, entity.getY() + size * 0.5 - eyeY, entity.getZ() - eyeZ, size, mayVanish);
@@ -242,17 +258,17 @@ public final class GhostRenderer {
             AABB box = CullBox.of(entity, frameTick, kept);
             why = box == null ? null : why(box, mayVanish);
         }
-        return count(why);
+        return why;
     }
 
     private static @Nullable Mark why(AABB box, boolean mayVanish) {
-        double size = Math.max(0.5, Math.max(box.getYsize(), Math.max(box.getXsize(), box.getZsize())));
-        return why((box.minX + box.maxX) * 0.5 - eyeX, (box.minY + box.maxY) * 0.5 - eyeY,
-                (box.minZ + box.maxZ) * 0.5 - eyeZ, size, mayVanish);
+        return mark(sight.why(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, mayVanish));
     }
 
     /** The part of a tick of the frame being extracted, which the culling boxes are asked at. */
     private static float frameTick;
+
+
 
     /**
      * Whether something of the mod's own, {@code size} blocks across around a point this far
@@ -264,18 +280,12 @@ public final class GhostRenderer {
     }
 
     private static @Nullable Mark why(double dx, double dy, double dz, double size, boolean mayVanish) {
-        FarConfig config = FarConfig.get();
-        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (distance < size * 2 + 4) return null;
-        if (config.optViewCulling
-                && Apparent.outsideView((dx * lookX + dy * lookY + dz * lookZ) / distance, size / distance, viewCos, viewSin)) {
-            return Mark.OUTSIDE;
-        }
-        if (mayVanish && config.optTinyCulling && config.minApparentPixels <= 0
-                && size / distance * pixelsPerRadian < 0.6) {
-            return Mark.TINY;
-        }
-        return null;
+        return mark(sight.why(dx, dy, dz, size, mayVanish));
+    }
+
+    /** The mark of what {@link Sight#why} found: null for a figure in view. */
+    private static @Nullable Mark mark(byte why) {
+        return why == Sight.OUTSIDE ? Mark.OUTSIDE : why == Sight.TINY ? Mark.TINY : null;
     }
 
     /** Whether something {@code size} blocks tall standing at {@code x, y, z} is in the view this frame, or right by the camera. */
@@ -304,6 +314,8 @@ public final class GhostRenderer {
     }
 
     public static void beginFrame() {
+        // The copy threads start on the copies, unless they did at the head of the frame.
+        FramePlan.entitiesStart();
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
         EXTRACTED.clear();
@@ -579,9 +591,10 @@ public final class GhostRenderer {
         Vec3 eye = camera.position();
         frameTick = partialTick;
         CullBox.frame();
-        view(camera, minecraft);
+        view(camera, minecraft, config);
         prewarm(config);
-        long started = System.nanoTime();
+        // The copy threads' start and the wait for them are counted with the rest.
+        long started = System.nanoTime() - FramePlan.startNanos();
         drawn = 0;
         skipped = 0;
         strode = striding;
@@ -707,36 +720,51 @@ public final class GhostRenderer {
         if (!config.distantMobs && !config.distantEntities) return;
         MobMemory memory = FarPlayerTracker.get().mobs();
         List<MobMemory.Remembered> shown = memory.shown(minecraft.level);
-        for (MobMemory.Remembered mob : shown) {
-            Entity puppet = mob.puppet();
-            if (puppet == null) {
-                if (debug && mob.waiting()) markRemembered(mob, Mark.WAITING);
-                continue;
+        // What the copy threads found meanwhile: taken here, as late as nothing has touched a copy yet.
+        FramePlan.Plan plan = FramePlan.join(sight, CullBox.frameNumber());
+        if (plan != null && plan.covers(shown) && !debug && !FramePlan.checking) {
+            // Only what the copy threads left to this thread, in the list's order: the copies in view,
+            // and those whose culling box is due to be asked again. The others are not even read.
+            skipped += plan.unseen();
+            for (int part = 0, first = 0; part < plan.parts.parts; part++, first += FramePlan.CHUNK) {
+                if (!plan.parts.settled(part)) {
+                    // A copy thread is still on it: its copies are tested here, as without the threads.
+                    for (int i = first, end = Math.min(shown.size(), first + FramePlan.CHUNK); i < end; i++) {
+                        MobMemory.Remembered mob = shown.get(i);
+                        Entity puppet = mob.puppet();
+                        if (puppet != null) copy(frame, minecraft, dispatcher, eye, partialTick, config, memory, mob, puppet, FramePlan.ASK);
+                    }
+                    continue;
+                }
+                for (int k = 0, left = plan.wanted[part]; k < left; k++) {
+                    int i = plan.todo[first + k];
+                    MobMemory.Remembered mob = shown.get(i);
+                    Entity puppet = mob.puppet();
+                    if (puppet != null) copy(frame, minecraft, dispatcher, eye, partialTick, config, memory, mob, puppet, plan.verdict(i, mob, puppet));
+                }
             }
-            // Where the spyglass looks, as far as it looks.
-            boolean creature = mob.creature(puppet);
-            if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
-                    && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
-            // However close: a copy is only kept while the real mob is not sent. One the server
-            // should send there and does not is forgotten within seconds (MobMemory.reconcile).
-            // Out of view first: the far world is asked about the ground under those in view
-            // only, so that thousands of guessed mobs elsewhere never keep them waiting.
-            if (skipped(puppet, true, mob.cull)) continue;
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
-            if (occluded(mob.id(), puppet, config, mob.cull)) continue;
-            Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
-            if (debug) DebugMarks.mark(puppet, copy);
-            mob.drawn();
-            // Held by easter egg 15, its head turned apart from its body: a model, which shows it.
-            // A copy resting untouched has legs that were not caught up: shown at rest, which it is.
-            if (!Herd.holds(puppet) && impostor(minecraft, eye, puppet, partialTick, config, !mob.resting())) continue;
-            // A model plays its idle movements and its legs from its clocks: made up first, if it rested untouched.
-            memory.catchUp(mob);
-            EntityRenderState body = extract(dispatcher, puppet, partialTick);
-            turned(puppet, body, partialTick);
-            // Water mobs are in water, as when last seen: see Puppets.inWater.
-            add(frame, minecraft, eye, body, null, true, copy, config, mob.id());
+        } else {
+            for (int i = 0, count = shown.size(); i < count; i++) {
+                MobMemory.Remembered mob = shown.get(i);
+                Entity puppet = mob.puppet();
+                if (puppet == null) {
+                    if (debug && mob.waiting()) markRemembered(mob, Mark.WAITING);
+                    continue;
+                }
+                // Tested already by the copy threads, as below, unless left to this thread.
+                byte verdict = plan == null ? FramePlan.ASK : plan.verdict(i, mob, puppet);
+                if (verdict != FramePlan.ASK && FramePlan.checking) FramePlan.compare(verdict, tested(mob, puppet, eye, config, memory));
+                if (verdict == FramePlan.HIDDEN) continue;
+                if (verdict == FramePlan.OUTSIDE || verdict == FramePlan.TINY) {
+                    Mark why = count(verdict == FramePlan.OUTSIDE ? Mark.OUTSIDE : Mark.TINY);
+                    if (debug) DebugMarks.mark(puppet, why);
+                    continue;
+                }
+                copy(frame, minecraft, dispatcher, eye, partialTick, config, memory, mob, puppet, verdict);
+            }
+            if (plan != null && FramePlan.checking && plan.covers(shown)) FramePlan.compareLists(plan);
         }
+        FramePlan.release(plan);
         DrawnGround.ask();
         if (debug && DebugMarks.drawing() && minecraft.level != null) {
             // The ones remembered but past the most shown at once, or underground.
@@ -747,6 +775,57 @@ public final class GhostRenderer {
                 if (!listed.contains(mob)) markRemembered(mob, underground && mob.underground() ? Mark.UNDERGROUND : Mark.SPARE);
             }
         }
+    }
+
+    /**
+     * A copy in view, as the copy threads found it ({@link FramePlan#SHOWN}), or one to test here
+     * first ({@link FramePlan#ASK}): its ground, the terrain in front, then its picture or its model.
+     */
+    private static void copy(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher, Vec3 eye,
+                             float partialTick, FarConfig config, MobMemory memory, MobMemory.Remembered mob, Entity puppet,
+                             byte verdict) {
+        if (verdict == FramePlan.ASK) {
+            if (unshown(mob, puppet, eye, config, memory)) return;
+            // However close: a copy is only kept while the real mob is not sent. One the server
+            // should send there and does not is forgotten within seconds (MobMemory.reconcile).
+            // Out of view first: the far world is asked about the ground under those in view
+            // only, so that thousands of guessed mobs elsewhere never keep them waiting.
+            if (skipped(puppet, true, mob.cull)) return;
+        }
+        if (overVoid(minecraft, eye, mob.id(), puppet, config)) return;
+        if (occluded(mob.id(), puppet, config, mob.cull)) return;
+        Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
+        if (debug) DebugMarks.mark(puppet, copy);
+        mob.drawn();
+        // Held by easter egg 15, its head turned apart from its body: a model, which shows it.
+        // A copy resting untouched has legs that were not caught up: shown at rest, which it is.
+        if (!Herd.holds(puppet) && impostor(minecraft, eye, puppet, partialTick, config, !mob.resting())) return;
+        // A model plays its idle movements and its legs from its clocks: made up first, if it rested untouched.
+        memory.catchUp(mob);
+        EntityRenderState body = extract(dispatcher, puppet, partialTick);
+        turned(puppet, body, partialTick);
+        // Water mobs are in water, as when last seen: see Puppets.inWater.
+        add(frame, minecraft, eye, body, null, true, copy, config, mob.id());
+    }
+
+    /**
+     * What this thread finds of a copy, up to its view and size tests, as the copy threads answer it
+     * ({@link FramePlan}): for the game tests, which check that both find the same.
+     */
+    private static byte tested(MobMemory.Remembered mob, Entity puppet, Vec3 eye, FarConfig config, MobMemory memory) {
+        if (unshown(mob, puppet, eye, config, memory)) return FramePlan.HIDDEN;
+        Mark why = unworthy(puppet, true, mob.cull);
+        return why == Mark.OUTSIDE ? FramePlan.OUTSIDE : why == Mark.TINY ? FramePlan.TINY : FramePlan.SHOWN;
+    }
+
+    /**
+     * A copy not shown at all: its kind is off, or it is past its distance, except where the
+     * spyglass looks, as far as it looks. The copy threads test the same ({@link FramePlan}).
+     */
+    private static boolean unshown(MobMemory.Remembered mob, Entity puppet, Vec3 eye, FarConfig config, MobMemory memory) {
+        boolean creature = mob.creature(puppet);
+        return !config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
+                && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ());
     }
 
     /**

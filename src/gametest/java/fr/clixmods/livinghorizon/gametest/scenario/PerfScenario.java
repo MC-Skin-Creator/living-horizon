@@ -175,6 +175,7 @@ public final class PerfScenario implements Scenario {
         long thread = context.computeOnClient(minecraft -> Thread.currentThread().threadId());
         Row row = new Row();
         long allocatedBefore = allocated(thread);
+        long threadsBefore = copyThreadsTime();
         for (int frame = 0; frame < FRAMES; frame++) {
             long started = System.nanoTime();
             context.waitTick();
@@ -190,6 +191,7 @@ public final class PerfScenario implements Scenario {
             row.own.add(mod[0] + mod[1]);
         }
         row.allocated = (allocated(thread) - allocatedBefore) / FRAMES;
+        row.threads = (copyThreadsTime() - threadsBefore) / FRAMES;
         row.drawn = context.computeOnClient(minecraft -> Stats.drawn());
         // Each step's smoothed average, as the debug panel shows it, at the end of the lap.
         row.steps = context.computeOnClient(minecraft -> {
@@ -211,6 +213,17 @@ public final class PerfScenario implements Scenario {
         minecraft.player.setYHeadRot(yaw);
         minecraft.player.setXRot(0);
         minecraft.player.xRotO = 0;
+    }
+
+    /** The CPU time the copy threads have spent so far ("Living Horizon copies N"), in nanoseconds. */
+    private static long copyThreadsTime() {
+        long total = 0;
+        for (Thread thread : Thread.getAllStackTraces().keySet()) {
+            if (!thread.getName().startsWith("Living Horizon copies")) continue;
+            long time = ManagementFactory.getThreadMXBean().getThreadCpuTime(thread.threadId());
+            if (time > 0) total += time;
+        }
+        return total;
     }
 
     /** Bytes the render thread has allocated so far; -1 where the JVM does not tell. */
@@ -237,6 +250,7 @@ public final class PerfScenario implements Scenario {
             with.extract.addAll(row.extract);
             with.own.addAll(row.own);
             with.allocated += row.allocated / defaults.size();
+            with.threads += row.threads / defaults.size();
             with.drawn = row.drawn;
             for (int step = 0; step < STEPS.length; step++) with.steps[step] += row.steps[step] / defaults.size();
             if (i == 0) continue;
@@ -262,6 +276,9 @@ public final class PerfScenario implements Scenario {
         line(String.format(Locale.ROOT, "  memory ................. %+6.0f KB allocated per frame",
                 (with.allocated - (off.allocated + offAgain.allocated) / 2.0) / 1024));
         line(String.format(Locale.ROOT, "  figures drawn .......... %6d", with.drawn));
+        line(String.format(Locale.ROOT, "  copy threads ........... %6.2f ms per frame of their own, %d%% of the copies tested there (%s)",
+                with.threads / 1_000_000.0, fr.clixmods.livinghorizon.render.FramePlan.share(),
+                fr.clixmods.livinghorizon.render.FramePlan.THREADS + " threads"));
         StringBuilder steps = new StringBuilder("  steps inside a frame ... ");
         for (int step = 0; step < STEPS.length; step++) {
             if (step > 0) steps.append(", ");
@@ -361,6 +378,8 @@ public final class PerfScenario implements Scenario {
         final Times frame = new Times(), tick = new Times(), extract = new Times(), own = new Times();
         long allocated;
         int drawn;
+        /** The copy threads' own time, in nanoseconds per frame, on cores of their own. */
+        long threads;
         /** Milliseconds per frame of each of {@link #STEPS}, smoothed. */
         double[] steps = new double[STEPS.length];
     }

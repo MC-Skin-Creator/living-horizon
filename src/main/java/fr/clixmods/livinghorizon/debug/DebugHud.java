@@ -331,7 +331,7 @@ public final class DebugHud {
     private static DebugPages.Readings readings(FarConfig config, Minecraft minecraft, boolean state, boolean costs) {
         boolean[] options = {config.optViewCulling, config.optTinyCulling, config.depthOcclusion, config.optLazyDepth,
                 config.optDepthRegion, config.optParallelRead, config.optColumnCache, config.hideOccludedMobs, config.optOcclusionQueries,
-                config.optDhFade, config.optVoxyShadows, config.optVoxyFog, config.optDhFog, config.optBackgroundBuild, config.optStillTiny, config.optFreezeHidden};
+                config.optDhFade, config.optVoxyShadows, config.optVoxyFog, config.optDhFog, config.optBackgroundBuild, config.optCopyThreads, config.optStillTiny, config.optFreezeHidden};
         int[] marks = new int[Mark.values().length];
         List<ProfileLines.Cost> sections = costs ? ProfileLines.costs() : List.of();
         double allocated = costs ? Allocation.kilobytesPerTick() : -1;
