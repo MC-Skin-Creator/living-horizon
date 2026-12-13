@@ -50,6 +50,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.NightGlowScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
@@ -146,6 +147,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
+            new NightGlowScenario(),
             new ClosedTexturesScenario(),
             new OctaOptionsScenario(),
             OctaOptionsScenario.underShaders(),

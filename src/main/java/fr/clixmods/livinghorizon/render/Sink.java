@@ -45,6 +45,14 @@ public final class Sink {
     public void draw(PoseStack pose, RenderType type, Geometry geometry) {
         collector.submitCustomGeometry(pose, type, geometry);
     }
+
+    /**
+     * The same, over what {@link #draw} was handed: up to 26.1 the game draws those in no order of
+     * their own, and a type that writes no depth would be painted over by what is behind it.
+     */
+    public void drawOver(PoseStack pose, RenderType type, Geometry geometry) {
+        collector.order(1).submitCustomGeometry(pose, type, geometry);
+    }
     //?} else {
     /*private final MultiBufferSource buffers;
 
@@ -54,6 +62,11 @@ public final class Sink {
 
     public void draw(PoseStack pose, RenderType type, Geometry geometry) {
         geometry.draw(pose.last(), buffers.getBuffer(type));
+    }
+
+    /^* The same, over what was drawn before: these versions draw in the order they are handed. ^/
+    public void drawOver(PoseStack pose, RenderType type, Geometry geometry) {
+        draw(pose, type, geometry);
     }
     *///?}
 }

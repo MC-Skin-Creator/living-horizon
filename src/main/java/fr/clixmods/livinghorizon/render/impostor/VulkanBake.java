@@ -503,7 +503,7 @@ final class VulkanBake {
         long total = 0;
         try {
             for (int i = 0; i < pieces; i++) {
-                data[i] = BakeThread.vertices(job.pieces().get(i).mesh(), job.moves());
+                data[i] = BakeThread.vertices(job.pieces().get(i), job);
                 total += (long) data[i].remaining() * Float.BYTES;
             }
             vertices(total);
@@ -611,12 +611,12 @@ final class VulkanBake {
         FloatBuffer depths = job.depth() ? readMapped.position(w * h * 4).slice().order(ByteOrder.nativeOrder()).asFloatBuffer() : null;
         readMapped.clear();
         int[][] pictures = new int[views][];
-        float[][] heights = depths == null ? null : new float[views][];
+        float[][] heights = depths == null ? null : new float[job.views()][];
         for (int view = 0; view < views; view++) {
             int left = view % job.columns() * render, bottom = h - (view / job.columns() + 1) * render;
             int[] picture = pictures[view] = new int[render * render];
             for (int row = 0; row < render; row++) pixels.get((bottom + row) * w + left, picture, row * render, render);
-            if (heights != null) {
+            if (heights != null && view < job.views()) {
                 float[] cell = new float[render * render];
                 for (int row = 0; row < render; row++) depths.get((bottom + row) * w + left, cell, row * render, render);
                 heights[view] = ImpostorPixels.heights(cell, false);

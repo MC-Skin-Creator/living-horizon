@@ -45,6 +45,11 @@ public final class ImpostorPixels {
      * @param levels  how many levels, each half the side of the one before
      */
     public static int[][] mips(int[] picture, int size, int tile, int levels) {
+        return mips(picture, size, tile, levels, true);
+    }
+
+    /** The same; {@code cut} false keeps each level's alpha as the share of it that shows, for a glow layer, which is blended. */
+    private static int[][] mips(int[] picture, int size, int tile, int levels, boolean cut) {
         int[][] out = new int[levels][];
         int[] level = picture;
         int side = size;
@@ -52,11 +57,11 @@ public final class ImpostorPixels {
             level = halve(level, side);
             side /= 2;
         }
-        out[0] = cut(level, side);
+        out[0] = cut ? cut(level, side) : bled(level, side);
         for (int i = 1; i < levels; i++) {
             level = halve(level, side);
             side /= 2;
-            out[i] = cut(level, side);
+            out[i] = cut ? cut(level, side) : bled(level, side);
         }
         return out;
     }
@@ -70,9 +75,18 @@ public final class ImpostorPixels {
      * @param levels   how many levels
      */
     public static int[][] sheet(int[][] pictures, int render, int tile, int levels) {
+        return sheet(pictures, render, tile, levels, true);
+    }
+
+    /** The same for a glow layer ({@link #glow}): its alpha the share of a pixel that glows, blended rather than cut out. */
+    public static int[][] glowSheet(int[][] pictures, int render, int tile, int levels) {
+        return sheet(pictures, render, tile, levels, false);
+    }
+
+    private static int[][] sheet(int[][] pictures, int render, int tile, int levels, boolean cut) {
         int views = pictures.length;
         int[][][] mips = new int[views][][];
-        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels);
+        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels, cut);
         int[][] out = new int[levels][];
         for (int level = 0; level < levels; level++) {
             int side = tile >> level;
@@ -101,11 +115,12 @@ public final class ImpostorPixels {
 
     /** The same, for a sheet one tile tall or {@code tall} tiles (an octahedral one), every level alike. */
     public static boolean fits(int[][] levels, int count, int tall) {
-        if (levels.length != count || levels[0] == null) return false;
+        // A figure with glowing parts has the levels of its glow layer after the others.
+        if (levels.length != count && levels.length != count + ImpostorAtlas.MIPS || levels[0] == null) return false;
         int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE;
         int rows = levels[0].length == base ? 1 : levels[0].length == base * tall ? tall : 0;
         if (rows == 0) return false;
-        for (int level = 0; level < count; level++) {
+        for (int level = 0; level < levels.length; level++) {
             // Past the colours, the normal maps' levels, of the same sizes.
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
             if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
@@ -118,6 +133,29 @@ public final class ImpostorPixels {
         long hash = 1125899906842597L;
         for (int pixel : level) hash = hash * 31 + pixel;
         return hash;
+    }
+
+    /** The brightest channel under which a pixel of a glow layer is taken for unlit. */
+    private static final int GLOWS = 24;
+
+    /**
+     * The glow layers of a figure's views, from the views drawn with everything that does not glow
+     * black: the pixels with light of their own opaque, the rest empty. Null when nothing glows.
+     */
+    public static int @Nullable [][] glow(int[][] lit) {
+        int[][] out = new int[lit.length][];
+        boolean any = false;
+        for (int view = 0; view < lit.length; view++) {
+            int[] from = lit[view], to = out[view] = new int[from.length];
+            for (int i = 0; i < from.length; i++) {
+                int pixel = from[i];
+                int brightest = Math.max(pixel & 0xFF, Math.max(pixel >> 8 & 0xFF, pixel >> 16 & 0xFF));
+                if (brightest < GLOWS) continue;
+                to[i] = 0xFF000000 | pixel;
+                any = true;
+            }
+        }
+        return any ? out : null;
     }
 
     /**
@@ -453,12 +491,18 @@ public final class ImpostorPixels {
 
     /** A level as it is stored: coloured round the figure, its alpha a ramp through the cut. */
     static int[] cut(int[] level, int side) {
-        int[] out = level.clone();
-        bleed(out, side);
+        int[] out = bled(level, side);
         for (int i = 0; i < out.length; i++) {
             int alpha = (int) Math.clamp((long) ((out[i] >>> 24) - 128) * STEEP + CUT, 0, 255);
             out[i] = alpha << 24 | (out[i] & 0x00FFFFFF);
         }
+        return out;
+    }
+
+    /** A copy of a level, coloured round the figure. */
+    private static int[] bled(int[] level, int side) {
+        int[] out = level.clone();
+        bleed(out, side);
         return out;
     }
 

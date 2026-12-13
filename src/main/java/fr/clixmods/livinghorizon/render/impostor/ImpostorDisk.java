@@ -55,7 +55,7 @@ import java.util.zip.GZIPOutputStream;
  */
 public final class ImpostorDisk {
     /** Bumped whenever a sheet is baked differently: part of the fingerprint, every sheet is baked again. */
-    private static final int BAKE = 3;
+    private static final int BAKE = 4;
     /**
      * Bumped whenever the file holds something else. 3 added when and where a sheet was baked;
      * a file of 2 is still read, its date unknown. 4 added how far down its tiles the figure's
@@ -249,8 +249,8 @@ public final class ImpostorDisk {
         int scale = in.readInt();
         if (scale != SCALE) throw new IOException("tiles " + scale + " times larger");
         int count = in.readInt();
-        // With their normal maps, twice as many (ImpostorAtlas.relief).
-        if (count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
+        // With their normal maps (ImpostorAtlas.relief) and their glow layer, up to three times as many.
+        if (count < ImpostorAtlas.MIPS || count > 3 * ImpostorAtlas.MIPS || count % ImpostorAtlas.MIPS != 0) {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
         int[][] levels = new int[count][];

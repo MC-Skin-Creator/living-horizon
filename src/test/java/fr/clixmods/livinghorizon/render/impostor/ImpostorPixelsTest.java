@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ImpostorPixelsTest {
@@ -186,5 +187,36 @@ class ImpostorPixelsTest {
         int[][] views = ImpostorPixels.views(data, 2, 2);
         assertArrayEquals(new int[]{0, 1, 2, 3}, views[0]);
         assertArrayEquals(new int[]{4, RED, 6, 7}, views[1]);
+    }
+
+    @Test
+    void onlyWhatIsLitInTheDarkGoesInTheGlowLayer() {
+        // As drawn with everything that does not glow black: an eye, the body, nothing.
+        int[][] glow = ImpostorPixels.glow(new int[][]{{RED, 0xFF000000, CLEAR, 0xFF000000}});
+        assertArrayEquals(new int[]{RED, CLEAR, CLEAR, CLEAR}, glow[0]);
+        assertNull(ImpostorPixels.glow(new int[][]{{0xFF000000, CLEAR}}), "nothing glows: no layer");
+    }
+
+    @Test
+    void aGlowLayerKeepsHowMuchOfAPixelGlows() {
+        // One lit pixel of the four a tile's pixel averages: a quarter, where a picture's cut-out keeps none.
+        int render = 2 * ImpostorViews.TILE;
+        int[] picture = new int[render * render];
+        picture[0] = RED;
+        int[] level = ImpostorPixels.glowSheet(new int[][]{picture}, render, ImpostorViews.TILE, 1)[0];
+        int corner = level[(ImpostorViews.TILE - 1) * ImpostorViews.TILE];
+        assertEquals(64, alpha(corner));
+        assertEquals(255, red(corner));
+    }
+
+    @Test
+    void aSheetWithAGlowLayerFits() {
+        int[][] levels = new int[3 * ImpostorAtlas.MIPS][];
+        for (int level = 0; level < levels.length; level++) {
+            int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
+            levels[level] = new int[tile * ImpostorViews.VIEWS * tile];
+        }
+        assertTrue(ImpostorPixels.fits(levels, 2 * ImpostorAtlas.MIPS));
+        assertFalse(ImpostorPixels.fits(levels, ImpostorAtlas.MIPS));
     }
 }

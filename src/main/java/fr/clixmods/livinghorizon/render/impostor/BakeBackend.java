@@ -29,7 +29,9 @@ interface BakeBackend {
          * The views, bottom row first, {@code render * render} pixels each; null when they
          * could not be read, with why, or are no longer wanted. With them, while
          * {@link ImpostorAtlas#relief()}, the depth of each pixel as drawn, in the same order;
-         * null from a backend that does not read it.
+         * null from a backend that does not read it. A figure with glowing parts drawn by
+         * {@link BakeThread} has twice as many pictures: its views, then each again with everything
+         * that does not glow black, without a depth.
          */
         void done(int @Nullable [][] pictures, float @Nullable [][] depths, @Nullable Throwable error);
 

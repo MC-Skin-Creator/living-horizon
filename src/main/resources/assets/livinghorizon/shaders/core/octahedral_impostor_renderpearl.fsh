@@ -32,6 +32,8 @@ layout(location = 0) out vec4 fragColor;
 
 // Below this, the blended picture is see-through.
 const float CUTOUT = 0.5;
+// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel.
+const float GLOW_CUTOUT = 0.2;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal) {
@@ -65,6 +67,14 @@ void main() {
     sampleFrame(frames.y, weights.y, colour, normal);
     sampleFrame(frames.z, weights.z, colour, normal);
     float total = weights.x + weights.y + weights.z;
+#ifdef GLOW
+    // What glows on the figure: at full light, dimmer where only part of a pixel does.
+    float lit = colour.a / total;
+    if (lit < GLOW_CUTOUT) {
+        discard;
+    }
+    vec4 color = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
+#else
     if (colour.a < CUTOUT * total) {
         discard;
     }
@@ -77,5 +87,6 @@ void main() {
     // Without normal maps the frames carry the game's shading already.
     color *= ColorModulator;
     color *= lightMapColor;
+#endif
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }
