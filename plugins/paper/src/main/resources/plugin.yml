@@ -1,0 +1,8 @@
+name: LivingHorizon
+version: '${version}'
+main: fr.clixmods.livinghorizon.plugin.LivingHorizonPlugin
+api-version: '${apiVersion}'
+description: Shares the positions of the players and the remembered mobs with the clients that have the Living Horizon mod, as a server with the mod does.
+authors: [clixmods]
+website: https://github.com/MC-Skin-Creator/living-horizon
+load: POSTWORLD
