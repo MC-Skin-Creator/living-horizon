@@ -30,17 +30,7 @@ public final class IrisNormals {
     private IrisNormals() {
     }
 
-    /** Whether the shader pack on reads normal maps: only then are the impostors' baked for it. */
-    public static boolean packReadsNormalMaps() {
-        return ShaderPacks.readsNormalMaps();
-    }
-
     /** How many normal maps Iris was handed. */
-    /** Whether Iris draws the world with a shader pack now. */
-    public static boolean shaderPackOn() {
-        return ShaderPacks.packOn();
-    }
-
     public static int given() {
         return given;
     }

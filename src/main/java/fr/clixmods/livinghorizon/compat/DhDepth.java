@@ -122,7 +122,7 @@ final class DhDepth {
         try {
             Object proxy = (Object) renderProxy.invokeExact();
             if (proxy == null) return none("Distant Horizons has not started");
-            if (shaderPackOn()) {
+            if (drawnByPack()) {
                 // Iris draws its terrain itself, into a depth of its own.
                 Object view = ShaderPacks.farTerrainDepthView();
                 return view == null ? none("the shader pack gives no Distant Horizons depth") : frame(proxy, 0, view);
@@ -289,9 +289,9 @@ final class DhDepth {
         }
     }
 
-    /** Whether Iris draws with a shader pack: Distant Horizons then does not fade the game's picture. */
-    static boolean shaderPackOn() {
-        return linked && ShaderPacks.packOn();
+    /** Whether a shader pack draws its terrain: Distant Horizons then does not fade the game's picture. */
+    static boolean drawnByPack() {
+        return linked && ShaderPacks.drawsFarTerrain();
     }
 
     private static @Nullable DhFrame none(String why) {

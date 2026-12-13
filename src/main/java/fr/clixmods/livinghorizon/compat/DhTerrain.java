@@ -84,13 +84,13 @@ final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDept
      */
     @Override
     public boolean preferred() {
-        return !DhDepth.shaderPackOn() && !DhDepth.drawsWithOpenGl();
+        return !DhDepth.drawnByPack() && !DhDepth.drawsWithOpenGl();
     }
 
     /** Under a shader pack Iris draws its terrain itself: ready when its depth can be read there. */
     @Override
     public boolean ready() {
-        return DhDepth.available() && (!DhDepth.shaderPackOn() || ShaderPacks.farTerrainDepthView() != null);
+        return DhDepth.available() && (!DhDepth.drawnByPack() || ShaderPacks.farTerrainDepthView() != null);
     }
 
     @Override
@@ -121,7 +121,7 @@ final class DhTerrain implements FarTerrainMod, DepthMerge, TerrainFade, GpuDept
     /** Without a shader pack: under one, the pack composites its terrain. */
     @Override
     public boolean active() {
-        return DhDepth.available() && !DhDepth.shaderPackOn();
+        return DhDepth.available() && !DhDepth.drawnByPack();
     }
 
     @Override

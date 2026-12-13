@@ -54,7 +54,7 @@ public final class FarFog {
     private static DhFog.@Nullable Smooth chooseSmooth(float start) {
         FarConfig config = FarConfig.get();
         if (!config.anyFar()) return game("no distant figure or bird shown");
-        if (ShaderPacks.packOn()) return game("a shader pack fogs them");
+        if (ShaderPacks.fogsEntities()) return game("a shader pack fogs them");
         DhFog.Smooth smooth = askSmooth(FarTerrainMods.all(), start, NOTE);
         // A fog that ends close (water, lava, blindness), or no mod's.
         return smooth != TerrainFog.PASS_SMOOTH ? smooth : game("its own fog is on");
@@ -70,7 +70,7 @@ public final class FarFog {
             return far == null ? null : new DhFog.Ramps(environmentalStart, far[0], renderDistanceStart, renderDistanceEnd, far[1]);
         }
         if (!config.anyFar()) return game("no distant figure or bird shown");
-        if (ShaderPacks.packOn()) return game("a shader pack fogs them");
+        if (ShaderPacks.fogsEntities()) return game("a shader pack fogs them");
         DhFog.Ramps ramps = ask(FarTerrainMods.all(), environmentalStart, environmentalEnd, renderDistanceStart, renderDistanceEnd, NOTE);
         return ramps != TerrainFog.PASS ? ramps : game("no far-terrain mod's fog");
     }

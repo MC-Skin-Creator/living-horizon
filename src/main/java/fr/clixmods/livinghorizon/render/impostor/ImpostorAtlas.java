@@ -14,7 +14,6 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.IrisNormals;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Posture;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -551,14 +550,14 @@ public final class ImpostorAtlas {
         if (!reliefRead || now - reliefAsked > RELIEF_EVERY) {
             reliefRead = true;
             reliefAsked = now;
-            reliefWanted = FarConfig.get().impostorShading && BACKEND.reliefs() && IrisNormals.packReadsNormalMaps();
+            reliefWanted = FarConfig.get().impostorShading && BACKEND.reliefs() && ShaderPacks.readsNormalMaps();
             FarConfig config = FarConfig.get();
             octahedralMobsWanted = config.impostors.octahedral();
             octahedralEntitiesWanted = config.impostorEntities.octahedral();
             octahedralPlayersWanted = config.impostorPlayers.octahedral();
             // Where the mod's shader cannot run (a version without it, or a shader pack on), the
             // nearest frame is drawn as a classic picture.
-            octahedralShaderWanted = OctahedralImpostors.supported() && !IrisNormals.shaderPackOn();
+            octahedralShaderWanted = OctahedralImpostors.supported() && !ShaderPacks.packPrograms();
             // Normal maps come from the depth of the views, which only some versions' bake reads back.
             octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.readsDepth();
             gridWanted = config.impostorOctaGrid;
