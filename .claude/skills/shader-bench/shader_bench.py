@@ -35,13 +35,15 @@ say, HOME = bench.say, bench.HOME
 RESULTS = HOME / "shader-results"
 
 MOD = "fr.clixmods.livinghorizon"
-# Read in the game at each picture.
+# Read in the game at each picture; after a "|", the name an older build knows it by.
 READ = ";".join(f"{k}={v}" for k, v in {
     "models": f"{MOD}.render.impostor.PolygonStats#models", "pictures": f"{MOD}.render.impostor.PolygonStats#impostors",
     "waiting": f"{MOD}.render.impostor.ImpostorAtlas#waiting", "sheets": f"{MOD}.render.impostor.ImpostorAtlas#sheets",
     "failed": f"{MOD}.render.impostor.ImpostorAtlas#failed", "shown": f"{MOD}.track.FarPlayerTracker#get.mobs.size",
-    "depth": f"{MOD}.compat.FarDepth#state", "order": f"{MOD}.compat.FarDepth#outOfOrder",
-    "pack": "net.irisshaders.iris.Iris#getCurrentPackName", "shaders": f"{MOD}.compat.FarDepth#shaderPack",
+    "depth": f"{MOD}.compat.terrain.depth.FarDepth#state|{MOD}.compat.FarDepth#state",
+    "order": f"{MOD}.compat.terrain.depth.FarDepth#outOfOrder|{MOD}.compat.FarDepth#outOfOrder",
+    "pack": "net.irisshaders.iris.Iris#getCurrentPackName",
+    "shaders": f"{MOD}.compat.shader.ShaderPacks#packOn|{MOD}.compat.ShaderPacks#packOn|{MOD}.compat.FarDepth#shaderPack",
     "yaw": "net.minecraft.client.Minecraft#getInstance.player.getYRot",
     "pitch": "net.minecraft.client.Minecraft#getInstance.player.getXRot"}.items())
 

@@ -26,7 +26,8 @@ import java.util.List;
  * setting &lt;field&gt; &lt;value&gt;    sets one of Living Horizon's settings, unsaved
  * option &lt;name&gt; &lt;value&gt;      sets one of the game's options (not obfuscated: 26.1 on)
  * read &lt;file&gt; &lt;queries&gt;     writes key=value lines: "key=class#member.member", separated by
- *                            semicolons, the first member static, each a method or a field
+ *                            semicolons, the first member static, each a method or a field;
+ *                            "a|b" for a class with an older name b
  * </pre>
  *
  * <p>Keys: SDL (Minecraft 26.3 on) hands a key to the game only while its window is the desktop's
@@ -122,22 +123,30 @@ public final class BenchAgent {
         StringBuilder lines = new StringBuilder();
         for (String query : queries.split(";")) {
             String key = query.substring(0, query.indexOf('=')), path = query.substring(query.indexOf('=') + 1);
-            String value;
-            try {
-                Class<?> type = Class.forName(path.substring(0, path.indexOf('#')), true, gameLoader());
-                Object at = null;
-                for (String name : path.substring(path.indexOf('#') + 1).split("\\.")) {
-                    at = member(type, at, name);
-                    if (at == null) break;
-                    type = at.getClass();
+            String value = "?";
+            // Several names, the newest first: a class that moved goes by its older ones in an older build.
+            for (String one : path.split("\\|")) {
+                try {
+                    value = String.valueOf(follow(one));
+                    break;
+                } catch (Throwable e) {
+                    value = "? " + e;
                 }
-                value = String.valueOf(at);
-            } catch (Throwable e) {
-                value = "? " + e;
             }
             lines.append(key).append('=').append(value.replace('\n', ' ')).append('\n');
         }
         answer(out, lines);
+    }
+
+    private static Object follow(String path) throws Exception {
+        Class<?> type = Class.forName(path.substring(0, path.indexOf('#')), true, gameLoader());
+        Object at = null;
+        for (String name : path.substring(path.indexOf('#') + 1).split("\\.")) {
+            at = member(type, at, name);
+            if (at == null) break;
+            type = at.getClass();
+        }
+        return at;
     }
 
     /** Writes an answer the bench waits for, aside then renamed: it never reads half of one. */

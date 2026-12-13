@@ -62,9 +62,11 @@ log while each pack was on, `_review/_<view>.jpg` (a line per pack), `_review/<p
   changing the pack's picture, which it never may (CLAUDE.md).
 - `depth changed`: the depth view against the one without shaders. `spread` near 0: a flat view, broken.
 
-What the `none` line shows too is the mod's, not a pack's. On v0.21.0-dev.1147 that was so of the
-simplified images: no glow at night (blaze, allay, spiders' and endermen's eyes), enchanted armour
-too pale, thin arms coming apart.
+What the `none` line shows too is the mod's, not a pack's. On 2026-12-13 that was so of the
+simplified images: enchanted armour too pale, a charged creeper's aura faint, thin arms coming apart.
+
+Frame rates need a quiet machine: compare `off` with the same pack's in another run first. Far
+lower there, something else was using the machine, and the run says nothing of the mod's cost.
 
 The numbers point, **the pictures decide**: look at every view's sheet before giving a verdict on a
 pack. Water, clouds, grain and leaves move by themselves. A pack that draws something wrong in
