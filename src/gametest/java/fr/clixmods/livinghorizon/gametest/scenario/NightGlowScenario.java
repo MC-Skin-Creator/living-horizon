@@ -44,6 +44,8 @@ public final class NightGlowScenario implements Scenario {
             }
             context.waitTicks(40);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
+            // Baked by this run's picture thread, which makes the glow layers, not read back from another scenario's.
+            context.runOnClient(minecraft -> ImpostorAtlas.regenerate());
             int[] models = bright(Scene.screenshot(context, this, "models"));
             int[] octahedral = simplified(context, Simplification.OCTAHEDRAL);
             int[] classic = simplified(context, Simplification.CLASSIC);
