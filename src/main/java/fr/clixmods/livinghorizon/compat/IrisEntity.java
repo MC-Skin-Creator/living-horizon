@@ -37,7 +37,7 @@ public final class IrisEntity {
 
     private static void link() {
         linked = true;
-        if (!IrisLink.installed()) return;
+        if (!ShaderPipelines.iris().installed()) return;
         try {
             Class<?> state = Class.forName("net.irisshaders.iris.uniforms.CapturedRenderingState");
             Class<?> world = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings");
@@ -59,7 +59,7 @@ public final class IrisEntity {
 
     /** From now on what is drawn is a {@code type}; what to hand {@link #end}, {@link #NONE} without a shader pack. */
     public static int begin(EntityType<?> type) {
-        if (failed || !IrisLink.shaderPackOn()) return NONE;
+        if (failed || !ShaderPacks.packPrograms()) return NONE;
         if (!linked) link();
         if (captured == null) return NONE;
         try {
