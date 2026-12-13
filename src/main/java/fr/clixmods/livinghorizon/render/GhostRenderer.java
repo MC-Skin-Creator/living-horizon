@@ -1499,8 +1499,9 @@ public final class GhostRenderer {
         last.ridden = ridden;
         // Under a shader pack, an octahedral figure is blended by the mod's shader into a tile the pack
         // draws (LiveTiles), kept from frame to frame: none free, or not drawn yet, and it is the model.
+        // A sheet baked for the pack itself (standing in while ours is baked) is left out as before.
         int live = -1;
-        if (sheet.octahedral() && ImpostorAtlas.octahedralLive()) {
+        if (sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralLive()) {
             live = last.live = LiveTiles.claim(last, last.live, sheet.worldSize() * boost / distance * pixelsPerRadian);
             if (live < 0) return false;
         }
