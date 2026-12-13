@@ -42,16 +42,20 @@ import java.util.UUID;
  * list the players who logged off in its player list (Tab): version 5 takes them as listed.
  * Version 7 adds, after that, whether a client may point at them on the locator bar: from an
  * older version, not known.
+ *
+ * <p>The server plugins ({@code plugins/}) build this class from these sources too and send the
+ * same bytes: a change to the layout reaches them at once, and {@code PositionsMessageTest} runs
+ * against their copy as well.
  */
 public final class PositionsMessage {
     /** The layout written here. */
     public static final int VERSION = 7;
     /** The oldest version that reads what is written here: a reader of it or newer skips what it does not know. */
-    static final int READABLE_FROM = 3;
+    public static final int READABLE_FROM = 3;
     /** The layout of the server's own file ({@link #saved}), apart from the messages'. */
-    static final int FILE_VERSION = 4;
+    public static final int FILE_VERSION = 4;
     /** The oldest version that reads the file written here. */
-    static final int FILE_READABLE_FROM = 3;
+    public static final int FILE_READABLE_FROM = 3;
     /** The layout before this one: the three dimensions of the game by number, any other as 3. */
     static final int LEGACY = 2;
     /** What version 2 meant by dimensions 0, 1 and 2; 3 was any other one, which cannot be told apart. */
@@ -454,7 +458,7 @@ public final class PositionsMessage {
     // --- The server's file ---------------------------------------------------------------
 
     /** The server's own file: every player and every mob it knows, in the same layout, whatever its size. */
-    static byte[] saved(List<Player> players, List<Mob> mobs) {
+    public static byte[] saved(List<Player> players, List<Mob> mobs) {
         Encoder encoder = new Encoder(Integer.MAX_VALUE, 0);
         Records playerList = encoder.list();
         for (Player player : players) encoder.add(playerList, out -> writePlayer(out, encoder, player));
@@ -471,7 +475,7 @@ public final class PositionsMessage {
      * The server's file read back: the players and the mobs, or null when it does not read. A
      * file of version 2 leaves out those it put in a dimension it could not name.
      */
-    static @Nullable Saved readSaved(byte[] data) {
+    public static @Nullable Saved readSaved(byte[] data) {
         Format format = format(data);
         if (format == null || !format.readableBy(FILE_VERSION)) return null;
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
@@ -487,7 +491,7 @@ public final class PositionsMessage {
         }
     }
 
-    record Saved(List<Player> players, List<Mob> mobs) {
+    public record Saved(List<Player> players, List<Mob> mobs) {
     }
 
     // --- Writing -------------------------------------------------------------------------

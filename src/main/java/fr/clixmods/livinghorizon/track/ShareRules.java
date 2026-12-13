@@ -17,11 +17,12 @@ import java.util.function.Function;
  * <p>Players in spectator mode or invisible are left out before, by the publisher, which keeps
  * them where they were last seen.
  *
- * <p>Loaded on a dedicated server: nothing here may reach a class of the client's.
+ * <p>Loaded on a dedicated server: nothing here may reach a class of the client's. Plain Java: the
+ * server plugins ({@code plugins/}) build it from these sources too.
  */
-final class ShareRules {
+public final class ShareRules {
     /** Who is sent the lists: their name, where they stand, and their team (null when none). */
-    record Viewer(String name, String dimension, double x, double z, @Nullable String team) {
+    public record Viewer(String name, String dimension, double x, double z, @Nullable String team) {
     }
 
     private final ServerConfig config;
@@ -30,7 +31,7 @@ final class ShareRules {
     private final Set<String> hiddenDimensions;
 
     /** {@code teams} names the team of a player, by name; null when they have none. */
-    ShareRules(ServerConfig config, Function<String, @Nullable String> teams) {
+    public ShareRules(ServerConfig config, Function<String, @Nullable String> teams) {
         this.config = config;
         this.teams = teams;
         this.hiddenNames = config.hiddenNames();
@@ -38,7 +39,7 @@ final class ShareRules {
     }
 
     /** Whether the players online are the same for everyone: one message for all. */
-    boolean sameForAll() {
+    public boolean sameForAll() {
         return config.playerRange <= 0 && !config.teamsOnly;
     }
 
@@ -46,17 +47,17 @@ final class ShareRules {
      * The players online {@code viewer} is sent, themselves included. A null viewer is everyone,
      * for {@link #sameForAll()} only.
      */
-    List<PositionsMessage.Player> online(List<PositionsMessage.Player> players, @Nullable Viewer viewer) {
+    public List<PositionsMessage.Player> online(List<PositionsMessage.Player> players, @Nullable Viewer viewer) {
         return config.sharePlayers ? shared(players, viewer) : self(players, viewer);
     }
 
     /** The players who logged off {@code viewer} is sent. */
-    List<PositionsMessage.Player> offline(List<PositionsMessage.Player> players, Viewer viewer) {
+    public List<PositionsMessage.Player> offline(List<PositionsMessage.Player> players, Viewer viewer) {
         return config.shareOfflinePlayers ? shared(players, viewer) : List.of();
     }
 
     /** Whether a player standing in {@code dimension} is sent the remembered mobs around them. */
-    boolean mobs(String dimension) {
+    public boolean mobs(String dimension) {
         return config.shareMobs && !hiddenDimensions.contains(dimension.toLowerCase(Locale.ROOT));
     }
 
