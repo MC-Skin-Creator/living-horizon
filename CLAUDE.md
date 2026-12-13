@@ -510,6 +510,17 @@ come back, add it here in the same pull request: this file is what the next sess
   Distant Horizons reports (`getDepthRange`, `getDepthDirection`: reversed and 0..1 on 26.2,
   empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DhDepth.frame`
   combines the two from 26.2 only; older versions keep OpenGL's -1..1.
+- **Octahedral pictures jumping from one frame to the next under a shader pack** (they turn smoothly
+  without one): a pack draws them as classic pictures. On 26.4 our shader blends them into the live
+  tiles first (`LiveTiles`, `docs/technical.md`, "Live tiles"); elsewhere, or once drawing them failed
+  ("Drawing the live tiles failed" in the log), the pack draws the nearest frame. A figure a model
+  for one frame as it becomes a picture: its tile is drawn after the world, for the next frame. The
+  `octaswitch` scenario's `steps` line says it: the largest step far above the median is a jump.
+- **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
+  com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
+  reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.
+  `Links.optionalMethod` and `optionalField` take a class that does not link for one without it;
+  anything else that looks into another mod's classes by reflection goes through them.
 - **The game aborts on a Mac, no crash report** (macOS writes one with `jni_FatalError` on the
   render thread, from LWJGL; the log says "a function that is not available in the current
   context was called"): an OpenGL call past 4.1, which macOS never goes past. Every such call
