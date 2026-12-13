@@ -48,12 +48,17 @@ public final class Links {
         }
     }
 
-    /** A public method some versions do not have: null there. */
+    /**
+     * A public method some versions do not have: null there. Null too when any public method
+     * of its class names a class that is not there (Iris 1.12's {@code DHCompatInternal} without
+     * Distant Horizons): Java reads the types of them all to find one, and throws a
+     * {@link LinkageError}, which crashed the game on the first frame that asked.
+     */
     static @Nullable Method optionalMethod(@Nullable Class<?> owner, String name, Class<?>... parameters) {
         if (owner == null) return null;
         try {
             return owner.getMethod(name, parameters);
-        } catch (NoSuchMethodException e) {
+        } catch (NoSuchMethodException | LinkageError e) {
             return null;
         }
     }
@@ -67,12 +72,15 @@ public final class Links {
         return null;
     }
 
-    /** A public field some versions do not have: null there. */
+    /**
+     * A public field some versions do not have: null there, or when any public field of its
+     * class has a type that is not there, as for {@link #optionalMethod}.
+     */
     static @Nullable Field optionalField(@Nullable Class<?> owner, String name) {
         if (owner == null) return null;
         try {
             return owner.getField(name);
-        } catch (NoSuchFieldException e) {
+        } catch (NoSuchFieldException | LinkageError e) {
             return null;
         }
     }

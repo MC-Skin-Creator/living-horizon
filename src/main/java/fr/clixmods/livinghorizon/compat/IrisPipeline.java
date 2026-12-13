@@ -81,9 +81,14 @@ final class IrisPipeline implements ShaderPipeline {
             status.fallback("no Distant Horizons planes: its depth read as without a pack");
         }
         // Iris 1.12 and later: before, it drew that terrain into a depth with an OpenGL name only.
+        // Not there without Distant Horizons either, whose classes its methods name.
         Class<?> internal = Links.optionalClass("net.irisshaders.iris.compat.dh.DHCompatInternal");
         dhCurrent = Links.optionalMethod(internal, "current");
         dhDepth = Links.optionalMethod(internal, "getDepthTexture", boolean.class);
+        if (dhCurrent == null || dhDepth == null) {
+            dhCurrent = dhDepth = null;
+            status.fallback("no Distant Horizons depth under a pack");
+        }
         Class<?> values = Links.optionalClass("net.irisshaders.iris.shaderpack.option.values.OptionValues");
         Class<?> set = Links.optionalClass("net.irisshaders.iris.shaderpack.option.OptionSet");
         currentPack = Links.optionalMethod(Links.optionalClass("net.irisshaders.iris.Iris"), "getCurrentPack");
