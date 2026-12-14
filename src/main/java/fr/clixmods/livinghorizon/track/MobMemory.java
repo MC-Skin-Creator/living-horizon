@@ -444,6 +444,11 @@ public final class MobMemory {
         return new Stats(mobs.size(), met, shared, guessed, shown.size(), built, waiting, reading, lastBuilds, lastCandidates, file);
     }
 
+    /** Whether the level holds this very entity: one told arriving may never have joined it. */
+    static boolean inWorld(ClientLevel level, Entity entity) {
+        return !entity.isRemoved() && level.getEntity(entity.getId()) == entity;
+    }
+
     /** The mobs and boats the server sends right now. */
     public Collection<Entity> live() {
         return live.values();
@@ -1102,6 +1107,14 @@ public final class MobMemory {
             // Of a level left and never unloaded: drawn nowhere, least of all at its old place here.
             if (entity.level() != level) {
                 it.remove();
+                continue;
+            }
+            // Never in the world, or out of it without a word: another mod cancelled its arrival
+            // after this one was told (a pig replaced by its own), and it would be drawn forever.
+            if (!inWorld(level, entity)) {
+                it.remove();
+                Remembered joined = joining.remove(entity);
+                if (joined != null) joined.handover = null;
                 continue;
             }
             if (entity.isPassenger()) riders.put(entity.getUUID(), entity.getRootVehicle().getUUID());

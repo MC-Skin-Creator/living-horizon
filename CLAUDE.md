@@ -931,6 +931,11 @@ come back, add it here in the same pull request: this file is what the next sess
   the messages' table of dimensions, `RestingPlayers.Spot`), never by a number, which cannot
   tell two mods' dimensions apart: message format 2 and the resting file's layout 1 gave them
   all 3, and their readers leave those out.
+- **A distant mob drawn twice, forever** (beside the real one, through *Forget All* and with
+  *Show Guessed Mobs* off; issue #502): a real mob the mod was told arrived and that never joined
+  the world. On Forge and NeoForge another mod may cancel the join event after this mod read it,
+  and nothing ever says it left. The join is read last and only uncancelled, and the tick drops from
+  `MobMemory.live` whatever the level does not hold (`inWorld`). The `replacedmobs` scenario checks it.
 - **Mobs of the Overworld drawn in the Nether** (issue #343: squids in the Nether's air, at their
   Overworld coordinates): Forge and NeoForge never unload the old level's entities as the dimension
   changes, so they stayed among the live mobs `GhostRenderer` draws past the entity distance; and
