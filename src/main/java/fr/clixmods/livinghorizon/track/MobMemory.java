@@ -57,7 +57,6 @@ import java.util.HashMap;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1022,11 +1021,17 @@ public final class MobMemory {
         for (Remembered mob : mobs.values()) {
             if (!SeedDraws.foreseen(mob.id)) met++;
         }
-        for (Iterator<Remembered> it = mobs.values().iterator(); met > MAX_REMEMBERED && it.hasNext(); ) {
-            if (SeedDraws.foreseen(it.next().id)) continue;
-            it.remove();
+        if (met <= MAX_REMEMBERED) return;
+        // Forgotten as any other: one drawn now goes from the screen too. Only taken out of the map,
+        // its copy stayed drawn for good, and nothing could forget it any more (issue #502).
+        List<UUID> oldest = new ArrayList<>();
+        for (Remembered mob : mobs.values()) {
+            if (met <= MAX_REMEMBERED) break;
+            if (SeedDraws.foreseen(mob.id)) continue;
+            oldest.add(mob.id);
             met--;
         }
+        oldest.forEach(this::forget);
     }
 
     /**
@@ -2186,8 +2191,11 @@ public final class MobMemory {
         if (!c.dimension.equals(dimension) || c.world != world) return;
         List<Remembered> chosen = new ArrayList<>(picked.chosen.size());
         for (Remembered mob : picked.chosen) if (!mob.gone) chosen.add(mob);
-        // Met after the copy was taken, and so not in it: kept until the next choice.
-        for (Remembered mob : shown()) if (mob.snapshotIn != c.number && !mob.gone) chosen.add(mob);
+        // Met after the copy was taken, and so not in it: kept until the next choice. Only while the
+        // memory still holds it: one it let go without a word would be kept at every choice, forever.
+        for (Remembered mob : shown()) {
+            if (mob.snapshotIn != c.number && !mob.gone && mobs.get(mob.id) == mob) chosen.add(mob);
+        }
         // Those no longer drawn let their copy go: marked by this choice's number, no set of thousands.
         int choice = ++choices;
         for (Remembered mob : chosen) mob.chosenIn = choice;
