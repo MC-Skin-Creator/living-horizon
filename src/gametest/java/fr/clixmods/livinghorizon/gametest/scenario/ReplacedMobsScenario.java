@@ -5,10 +5,10 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
+import fr.clixmods.livinghorizon.track.Puppets;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 
 /**
@@ -32,11 +32,13 @@ public final class ReplacedMobsScenario implements Scenario {
             config.debugHud = true;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
+            // The mob memory opens on the first ticks with a player, and empties what it was told before.
+            context.waitTicks(40);
             Entity[] cancelled = new Entity[1];
             // Told it arrives, as the loader's join event does, then never added to the world.
             context.runOnClient(minecraft -> {
-                Entity pig = EntityType.PIG.create(minecraft.level, EntitySpawnReason.LOAD);
-                pig.snapTo(0, minecraft.player.getY(), 150, 180, 0);
+                Entity pig = Puppets.create(EntityType.PIG, minecraft.level);
+                pig.setPos(0, minecraft.player.getY(), 150);
                 FarPlayerTracker.get().mobs().onLoad(pig);
                 cancelled[0] = pig;
             });
