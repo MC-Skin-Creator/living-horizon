@@ -316,6 +316,49 @@ class PositionsMessageTest {
         for (PositionsMessage.Mob mob : read.mobs()) assertTrue(read.covers(OVERWORLD, mob.x(), mob.z()));
     }
 
+    /** Square by square, the nearest first: everything when it fits, in one message. */
+    @Test
+    void sendsEveryMobOfTheSquaresWhenTheyFit() {
+        RememberedMobs remembered = new RememberedMobs();
+        for (int i = 0; i < 500; i++) {
+            remembered.put(new PositionsMessage.Mob(new UUID(3, i), (i * 37) % 3000 - 1500, 64, (i * 91) % 3000 - 1500,
+                    1, OVERWORLD, false, 0));
+        }
+        List<PositionsMessage.Cell> cells = remembered.around(OVERWORLD, 0, 0, 2048, List.of());
+        PositionsMessage.Mobs read = PositionsMessage.read(PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, cells)).mobs();
+        int expected = 0;
+        for (PositionsMessage.Cell cell : cells) expected += cell.mobs().size();
+        assertEquals(expected, read.mobs().size());
+        assertEquals(2048, read.radius());
+    }
+
+    /**
+     * Square by square with far more than fit: within the game's size, and every mob inside the
+     * circle sent, so that none left out is taken for gone.
+     */
+    @Test
+    void cutsTheSquaresToTheGamesSize() {
+        RememberedMobs remembered = new RememberedMobs();
+        String worn = "{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}";
+        // Ties on purpose: many mobs at the same distance.
+        for (int i = 0; i < 60_000; i++) {
+            double angle = i * 0.618, distance = i * 7919L % 2048;
+            remembered.put(new PositionsMessage.Mob(new UUID(1, i), Math.cos(angle) * distance, 64,
+                    Math.sin(angle) * distance, 1 + i % 5, OVERWORLD, i % 3 == 0, i % 7, worn));
+        }
+        List<PositionsMessage.Cell> cells = remembered.around(OVERWORLD, 0, 0, 2048, List.of());
+        byte[] message = PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, cells);
+        assertTrue(message.length <= PositionsMessage.MAX_BYTES, message.length + " bytes");
+        PositionsMessage.Mobs read = PositionsMessage.read(message).mobs();
+        assertTrue(read.mobs().size() > 1000 && read.mobs().size() < 60_000, read.mobs().size() + " mobs");
+        assertTrue(read.radius() > 0 && read.radius() < 2048, "circle " + read.radius());
+        java.util.Set<UUID> sent = new java.util.HashSet<>();
+        for (PositionsMessage.Mob mob : read.mobs()) sent.add(mob.id());
+        for (PositionsMessage.Mob mob : remembered.values()) {
+            if (read.covers(mob.dimension(), mob.x(), mob.z())) assertTrue(sent.contains(mob.id()), "left out inside the circle: " + mob);
+        }
+    }
+
     @Test
     void choosesTheNearestPlayers() {
         List<PositionsMessage.Player> players = List.of(
