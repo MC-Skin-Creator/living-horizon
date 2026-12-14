@@ -39,7 +39,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * as its model because its tile was not ready (and why), as nothing, or as the nearest frame. Logs, part
  * by part, the blinks by cause (a picture that turns into something else for a frame or a few, then
  * back) and saves the frames around the first blinks of each cause on screen, {@code liveflicker-<part>-
- * <n>-<cause>-<step>.png}. Ends with a stay on the title screen longer than the live tiles keep a tile
+ * <n>-<cause>-<step>.png}, and ten frames in a row of each part whatever the trace saw, {@code liveflicker-<part>-
+ * row-<step>.png}. Ends with a stay on the title screen longer than the live tiles keep a tile
  * nobody claims, and the world joined again.
  */
 public final class LiveFlickerScenario implements Scenario {
@@ -51,12 +52,15 @@ public final class LiveFlickerScenario implements Scenario {
     private static final int BURSTS = 24, BURSTS_PER_CAUSE = 2;
     /** Frames saved before and after the first frame of a blink. */
     private static final int BEFORE = 2, AFTER = 3;
+    /** The step of each part from which frames in a row are kept, whatever the trace saw: to look at with one's own eyes. */
+    private static final int ROW_FROM = 20;
 
     private final Ring ring = new Ring();
     private final Map<String, Integer> bursts = new HashMap<>();
     private int burstCount;
     private LiveTrace.@Nullable Change burst;
     private String part = "setup";
+    private int step;
 
     @Override
     public String name() {
@@ -301,6 +305,7 @@ public final class LiveFlickerScenario implements Scenario {
 
     private void begin(ClientGameTestContext context, String name) {
         part = name;
+        step = 0;
         context.runOnClient(minecraft -> LiveTrace.resetCounts());
     }
 
@@ -335,6 +340,11 @@ public final class LiveFlickerScenario implements Scenario {
             Scene.log(String.format(Locale.ROOT, "liveflicker burst %d (%s): frame %d, %s %s %s, at %.0f,%.0f, %.0f px; %s",
                     number, part, caught.frame(), caught.kind(), caught.id().toString().substring(0, 8), caught.caller(),
                     caught.x(), caught.y(), caught.pixels(), saved));
+        }
+        if (++step == ROW_FROM + Ring.SIZE) {
+            ring.settle(context);
+            Scene.log("liveflicker " + part + " frames in a row: "
+                    + ring.save(drawn - Ring.SIZE + 1, drawn, drawn - Ring.SIZE + 1, "liveflicker-" + part + "-row"));
         }
     }
 
