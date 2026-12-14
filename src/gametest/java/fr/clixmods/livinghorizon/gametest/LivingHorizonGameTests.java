@@ -46,6 +46,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DuplicatesScenario;
@@ -210,6 +211,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new PerchersScenario(),
             new BirdCommandScenario(),
             new LanShareScenario(),
+            new TrimmedCopiesScenario(),
             new StackedGuessesScenario(),
             new ServerGhostsScenario(),
             new ReplacedMobsScenario(),
