@@ -154,7 +154,9 @@ public final class DuplicatesScenario implements Scenario {
                 Entity puppet = mob.puppet();
                 if (puppet == null) continue;
                 for (Entity other : puppets) {
-                    if (other.getType() != puppet.getType() || other.distanceTo(puppet) > 1) continue;
+                    if (other.getType() != puppet.getType() || Math.abs(other.getY() - puppet.getY()) >= 1
+                            || Math.hypot(other.getX() - puppet.getX(), other.getZ() - puppet.getZ())
+                            >= (other.getBbWidth() + puppet.getBbWidth()) / 2) continue;
                     stacked++;
                     String line = String.format("%s two %s copies stacked at %.0f %.0f %.0f (%s)", step,
                             EntityType.getKey(puppet.getType()), puppet.getX(), puppet.getY(), puppet.getZ(),

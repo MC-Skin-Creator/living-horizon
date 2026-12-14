@@ -60,6 +60,43 @@ class SeedDrawsTest {
     }
 
     @Test
+    void neverStandsTwoGuessedAnimalsOnEachOther() {
+        // The game places a group's members a few blocks apart at random, often not at all: two
+        // chickens born on one block, which push each other apart on their first tick. Copies never
+        // push: guessed there, they stood on each other for good, a mob drawn twice (issue #502).
+        DimensionType overworld = SeedDraws.vanillaLookup().lookupOrThrow(Registries.DIMENSION_TYPE)
+                .getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
+        SeedDraws.Source source = SeedDraws.vanilla("minecraft:overworld", 4242L, "minecraft:overworld",
+                "minecraft:overworld", LevelHeightAccessor.create(-64, 384), overworld, null);
+        assertNotNull(source);
+        long[] chunks = new long[1024];
+        for (int i = 0; i < chunks.length; i++) chunks[i] = SeedDraws.chunk(i % 32 - 16, i / 32 - 16);
+        int animals = 0;
+        List<String> stacked = new java.util.ArrayList<>();
+        for (List<PositionsMessage.Mob> mobs : SeedMobs.draw(source, chunks, null).values()) {
+            animals += mobs.size();
+            for (int i = 0; i < mobs.size(); i++) {
+                for (int j = i + 1; j < mobs.size(); j++) {
+                    PositionsMessage.Mob a = mobs.get(i), b = mobs.get(j);
+                    double room = (width(a) + width(b)) / 2;
+                    double apart = Math.hypot(a.x() - b.x(), a.z() - b.z());
+                    if (apart < room && Math.abs(a.y() - b.y()) < 1) {
+                        stacked.add(String.format("%s %.2f %.0f %.2f and %s %.2f apart", MobKinds.type(a.kind()), a.x(), a.y(),
+                                a.z(), MobKinds.type(b.kind()), apart));
+                    }
+                }
+            }
+        }
+        assertTrue(animals > 100, "too few animals to tell: " + animals);
+        assertTrue(stacked.isEmpty(), stacked.size() + " pairs of " + animals + " guessed animals on each other, as "
+                + stacked.subList(0, Math.min(5, stacked.size())));
+    }
+
+    private static double width(PositionsMessage.Mob mob) {
+        return net.minecraft.world.entity.EntityType.byString(MobKinds.type(mob.kind())).orElseThrow().getWidth();
+    }
+
+    @Test
     void guessesEndermenOnTheIslandsOfTheEnd() {
         // The game puts no mob in the End as it generates it: its endermen are guessed, on land only.
         DimensionType end = SeedDraws.vanillaLookup().lookupOrThrow(Registries.DIMENSION_TYPE)

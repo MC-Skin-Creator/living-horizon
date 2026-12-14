@@ -15,9 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Guessed mobs drawn on top of each other (issue #502): the same first animal of a chunk guessed
- * twice, under two ids. A world of the usual terrain, the player still: every pair of guessed
- * copies of one kind within a block of each other is one too many, with where each came from.
+ * Guessed mobs drawn on top of each other (issue #502): the game places a group's members a few
+ * blocks apart at random, often none, and pushes them apart on their first tick; copies never push,
+ * and two guessed on one spot stood on each other for good. A world of the usual terrain, the player
+ * still: every pair of guessed copies of one kind whose bodies overlap is one too many.
  */
 public final class StackedGuessesScenario implements Scenario {
     @Override
@@ -52,7 +53,10 @@ public final class StackedGuessesScenario implements Scenario {
                     for (int j = i + 1; j < guessed.size(); j++) {
                         MobMemory.Remembered a = guessed.get(i), b = guessed.get(j);
                         Entity pa = a.puppet(), pb = b.puppet();
-                        if (pa.getType() != pb.getType() || pa.distanceTo(pb) > 1) continue;
+                        // Bodies on each other: closer than half their widths, on one level.
+                        if (pa.getType() != pb.getType() || Math.abs(pa.getY() - pb.getY()) >= 1
+                                || Math.hypot(pa.getX() - pb.getX(), pa.getZ() - pb.getZ())
+                                >= (pa.getBbWidth() + pb.getBbWidth()) / 2) continue;
                         pairs++;
                         if (pairs <= 12) {
                             Scene.log(String.format("stackedguesses %s %.2f apart%n  a %s %s%n  b %s %s",
