@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.track;
 import fr.clixmods.livinghorizon.ServerConfig;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import org.jspecify.annotations.Nullable;
 
 import java.util.AbstractCollection;
 import java.util.ArrayList;
@@ -28,6 +29,10 @@ import java.util.function.Predicate;
  * of them, every second) only changes its slot, and the grid is touched only when it changes
  * square. A square's slots are a list, a slot knowing its place in it, so that one leaves it at
  * once.
+ *
+ * <p>Each slot also keeps its mob's record as a message carries it, encoded the first time it
+ * is sent and dropped once the mob changes: a mob far from everyone, the most of them, is
+ * encoded once, whoever it is sent to, however often.
  *
  * <p>No type of the game's: tests need none. Used on the server's thread only.
  */
@@ -66,6 +71,13 @@ final class RememberedMobs {
         Square square;
         /** Its place in {@link Square#slots}. */
         int index;
+        /** Its record in a message ({@link PositionsMessage#ownRecord}), made the first time it is sent, dropped when it changes. */
+        byte @Nullable [] record;
+
+        byte[] record() {
+            if (record == null) record = PositionsMessage.ownRecord(mob);
+            return record;
+        }
 
         Slot(PositionsMessage.Mob mob) {
             this.mob = mob;
@@ -219,14 +231,25 @@ final class RememberedMobs {
             double x, double z, double range, double reach) {
         double nearest = nearest(cx, x, cz, z);
         if (nearest > range) return;
-        List<PositionsMessage.Mob> in = new ArrayList<>(held != null ? held.slots().size() : 0);
+        int room = (held != null ? held.slots().size() : 0) + (added != null ? added.size() : 0);
+        List<PositionsMessage.Mob> in = new ArrayList<>(room);
+        List<byte[]> records = new ArrayList<>(room);
         if (held != null) {
-            for (Slot slot : held.slots()) if (within(slot.mob, x, z, reach)) in.add(slot.mob);
+            for (Slot slot : held.slots()) {
+                if (!within(slot.mob, x, z, reach)) continue;
+                in.add(slot.mob);
+                records.add(slot.record());
+            }
         }
         if (added != null) {
-            for (PositionsMessage.Mob mob : added) if (within(mob, x, z, reach)) in.add(mob);
+            for (PositionsMessage.Mob mob : added) {
+                if (!within(mob, x, z, reach)) continue;
+                in.add(mob);
+                // The seed's: encoded by the message.
+                records.add(null);
+            }
         }
-        if (!in.isEmpty()) near.add(new PositionsMessage.Cell(nearest, in));
+        if (!in.isEmpty()) near.add(new PositionsMessage.Cell(nearest, in, records));
     }
 
     private static boolean within(PositionsMessage.Mob mob, double x, double z, double reach) {
@@ -243,7 +266,10 @@ final class RememberedMobs {
 
     /** A known mob seen again: into another square only when it left its own. */
     private void move(Slot slot, PositionsMessage.Mob mob) {
+        // A mob standing still is seen again the same: it keeps its record.
+        if (slot.mob.equals(mob)) return;
         slot.mob = mob;
+        slot.record = null;
         if (slot.square.holds(mob)) return;
         leave(slot);
         enter(slot);

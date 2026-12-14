@@ -171,8 +171,13 @@ public final class PositionsMessage {
     /**
      * The mobs of one square around a player, and how near to the player that square comes: what
      * {@link #mobs(String, double, double, double, List)} takes, the nearest square first.
+     * {@code records}, when given, holds each mob's record as {@link #ownRecord} encoded it (null
+     * for one not encoded yet), which the message takes as it is.
      */
-    public record Cell(double nearest, List<Mob> mobs) {
+    public record Cell(double nearest, List<Mob> mobs, @Nullable List<byte @Nullable []> records) {
+        public Cell(double nearest, List<Mob> mobs) {
+            this(nearest, mobs, null);
+        }
     }
 
     /**
@@ -383,15 +388,18 @@ public final class PositionsMessage {
     static byte[] mobs(String dimension, double x, double z, double radius, List<Cell> cells, int limit) {
         Encoder encoder = new Encoder(limit, 1 + COUNT + 24);
         Records list = encoder.list();
+        // First in the table: the index the records of {@link #ownRecord} were encoded with.
         int index = encoder.dimension(dimension);
         double reach = radius;
         int left = 0;
         cells:
         for (int c = 0; c < cells.size(); c++) {
             List<Mob> mobs = cells.get(c).mobs();
+            List<byte[]> records = cells.get(c).records();
             for (int i = 0; i < mobs.size(); i++) {
                 Mob mob = mobs.get(i);
-                if (encoder.add(list, out -> writeMob(out, encoder, mob))) continue;
+                byte[] record = records != null && mob.dimension().equals(dimension) ? records.get(i) : null;
+                if (record != null ? encoder.add(list, record) : encoder.add(list, out -> writeMob(out, encoder, mob))) continue;
                 double nearest = c + 1 < cells.size() ? cells.get(c + 1).nearest() : Double.POSITIVE_INFINITY;
                 for (int j = i; j < mobs.size(); j++) {
                     nearest = Math.min(nearest, Math.hypot(mobs.get(j).x() - x, mobs.get(j).z() - z));
@@ -619,6 +627,15 @@ public final class PositionsMessage {
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
+            return add(list, record, named, before);
+        }
+
+        /** Adds a record already encoded, which names no dimension the table does not have. */
+        boolean add(Records list, byte[] record) {
+            return add(list, record, dimensions.size(), size);
+        }
+
+        private boolean add(Records list, byte[] record, int named, long before) {
             long grown = size + varintSize(record.length) + record.length;
             if (grown > limit) {
                 // The dimensions it named first go with it.
@@ -678,13 +695,30 @@ public final class PositionsMessage {
         if (look != null) writeText(out, look.mca());
     }
 
+    /**
+     * A mob's record in a message of the mobs around a player in its own dimension, the first of
+     * the message's table: the same bytes for every such message, so that the server encodes a
+     * mob once and sends it to every player near it until it changes.
+     */
+    static byte[] ownRecord(Mob mob) {
+        try {
+            return bytes(out -> writeMob(out, 0, mob));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static void writeMob(DataOutputStream out, Encoder encoder, Mob mob) throws IOException {
+        writeMob(out, encoder.dimension(mob.dimension()), mob);
+    }
+
+    private static void writeMob(DataOutputStream out, int dimension, Mob mob) throws IOException {
         writeId(out, mob.id());
         out.writeDouble(mob.x());
         out.writeDouble(mob.y());
         out.writeDouble(mob.z());
         out.writeShort(mob.kind());
-        writeVarint(out, encoder.dimension(mob.dimension()));
+        writeVarint(out, dimension);
         out.writeByte((mob.baby() ? 1 : 0) | (mob.extra() != null ? 2 : 0));
         out.writeInt(mob.variant());
         if (mob.extra() != null) out.writeUTF(mob.extra());
