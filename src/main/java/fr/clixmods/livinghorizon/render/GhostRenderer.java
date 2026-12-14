@@ -621,8 +621,9 @@ public final class GhostRenderer {
                 // draws, when its render distance is shorter than the server's.
                 if (EXTRACTED.contains(live) || live.isInvisible()) continue;
                 Entity mount = live.getRootVehicle();
-                // Out of view, as for the puppets: a picture nobody sees would take a live tile under a pack.
-                if (skipped(live, false)) continue;
+                // Out of view, with what it rides: a picture nobody sees would take a live tile under a pack.
+                // A mount the mod draws may reach into view while its rider does not (a happy ghast).
+                if (skipped(live, false) && (mount == live || EXTRACTED.contains(mount) || skipped(mount, false))) continue;
                 CreatureCompats.drawn(live);
                 if (debug) DebugMarks.mark(live, Mark.PLAYER);
                 if (config.impostorPlayers.on() && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
