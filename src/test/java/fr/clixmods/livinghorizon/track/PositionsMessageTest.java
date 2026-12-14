@@ -303,7 +303,7 @@ class PositionsMessageTest {
         List<PositionsMessage.Mob> mobs = new ArrayList<>();
         String worn = "{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}";
         for (int i = 0; i < 60_000; i++) {
-            double angle = i * 0.618, distance = (i * 7919L % 2048);
+            double angle = i * 0.618, distance = i * (2047.0 / 60_000);
             mobs.add(new PositionsMessage.Mob(new UUID(1, i), Math.cos(angle) * distance, 64, Math.sin(angle) * distance,
                     1 + i % 5, OVERWORLD, i % 3 == 0, i % 7, worn));
         }
