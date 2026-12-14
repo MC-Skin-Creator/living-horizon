@@ -46,6 +46,8 @@ public final class DuplicatesScenario implements Scenario {
             context.waitTicks(200);
             Scene.command(world, "time set day");
             Scene.command(world, "weather clear");
+            // Set down where the terrain is: in water or a cave a player in survival drowns.
+            Scene.command(world, "gamemode creative @a");
             List<String> seen = new ArrayList<>();
             step(context, "start", seen);
             for (int i = 1; i <= STEPS; i++) {
