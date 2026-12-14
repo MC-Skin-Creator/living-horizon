@@ -519,8 +519,11 @@ come back, add it here in the same pull request: this file is what the next sess
   Pictures there blinking now and then into their model or nothing: a tile is its figure's by id, not
   its entity's (a copy handing over to its mob), keeps what it shows while its figure is out of view,
   stands in while one of another size is first drawn, and only tiles unclaimed last frame give way
-  when the texture is full (`LiveSlots`); a mob the game left to the mod gets its model from the mod.
-  The `liveflicker` scenario counts the blinks by cause, and the game left on the title screen.
+  when the texture is full, the longest unclaimed first (`LiveSlots.IDLE`); a mob the game left to the
+  mod gets its model from the mod. "PreparedFrame already in use" as a world opens: tiles drawn on a
+  frame with no world (a menu), from slots given back meanwhile; they are drawn only after the world's
+  extraction (`ImpostorRenderer.takeExtracted`). The `liveflicker` scenario counts the blinks by cause,
+  and goes through the title screen and back.
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.
@@ -858,7 +861,8 @@ come back, add it here in the same pull request: this file is what the next sess
   GPU tool shows): it counts the textures and buffers that exist, never the settings
   (`ImpostorAtlas.videoMemory`): the pages with their normal maps, glow layers and tables (`loaded`), the impostor
   screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
-  targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`). Anything new
+  targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`), and the live
+  tiles' texture under a shader pack (`LiveTiles.memory`). Anything new
   the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
   `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
   OpenGL's own sizes, level by level.
