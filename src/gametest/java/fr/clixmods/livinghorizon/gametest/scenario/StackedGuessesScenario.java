@@ -67,6 +67,15 @@ public final class StackedGuessesScenario implements Scenario {
                 Scene.log("stackedguesses guessed copies drawn " + guessedCount + ", pairs stacked " + pairs);
                 return pairs;
             });
+            // What a player sends with a report: the copies around, and why each is still drawn.
+            context.runOnClient(minecraft -> minecraft.player.connection.sendCommand("livinghorizon debug copies 512"));
+            context.waitTicks(5);
+            context.runOnClient(minecraft -> {
+                java.util.List<String> lines = FarPlayerTracker.get().mobs().describeNear(minecraft.level,
+                        minecraft.player.getX(), minecraft.player.getZ(), 512);
+                Scene.log("stackedguesses debug copies: " + lines.size() + (lines.isEmpty() ? "" : ", first: " + lines.get(0)));
+                if (lines.isEmpty()) throw new AssertionError("debug copies lists no copy around the player");
+            });
             if (stacked > 0) throw new AssertionError(stacked + " pairs of guessed mobs drawn on top of each other");
         }
     }
