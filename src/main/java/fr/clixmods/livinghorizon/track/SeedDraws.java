@@ -346,7 +346,8 @@ public final class SeedDraws {
             boolean overlap = false;
             for (int i = 0; i < n; i++) {
                 for (int j = i + 1; j < n; j++) {
-                    if (Math.abs(mobs.get(i).y() - mobs.get(j).y()) >= 1) continue;
+                    // A block apart in height still overlaps on screen, and one may be set down to the other's level.
+                    if (Math.abs(mobs.get(i).y() - mobs.get(j).y()) >= 2) continue;
                     double room = (widths.get(i) + widths.get(j)) / 2 + GAP;
                     double dx = x[j] - x[i], dz = z[j] - z[i], d = Math.hypot(dx, dz);
                     if (d >= room) continue;
