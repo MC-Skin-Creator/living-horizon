@@ -195,9 +195,17 @@ alone. An unknown key is said in the console and dropped.
 the game's but a team's name:
 
 - `maxSharedMobs` (20000) bounds the mobs the server remembers, saves and shares, those seen
-  longest ago forgotten first (`track/MobLimit`); -1 is no limit, below it is read as -1. A
-  message is still held to the game's 1 MiB: the mobs nearest the player, in a circle that
-  shrinks to them (`PositionsMessage.mobs`).
+  longest ago forgotten first; -1 is no limit, below it is read as -1. `track/RememberedMobs`
+  keeps them in that order and in a grid of 128-block squares per dimension, one slot per mob
+  (a mob seen again in its square touches the grid not at all): a player's full update looks
+  at the squares within 2048 blocks only, or at the squares holding mobs when there are fewer,
+  the nearest first, and the message is filled square by square in one pass
+  (`PositionsMessage.mobs(dimension, x, z, radius, cells)`). Full at the game's 1 MiB, it stops,
+  and the circle shrinks short of the nearest mob left out. A mob sent past the circle is only
+  out of it. `MobGridBenchmarkTest` (`LH_BENCH=1`, and `LH_POSITIONS_FILE=` a server's file)
+  compares it with a look at every mob: the same up to 20,000 mobs, two to five times faster
+  once the message is cut (the look sorted every mob and encoded twice). Encoding the records,
+  about half a microsecond a mob, is most of what is left.
 - `seedMobs` (on) and `seedMobRange` (512 blocks, 0 to 2048) share the animals foreseen in the
   chunks not generated yet, with the mobs: off, none are worked out at all. `shareSeed` (off)
   sends the world's seed to the players with the mod, for their game to foresee them anywhere
