@@ -294,6 +294,28 @@ class PositionsMessageTest {
         assertFalse(read.covers(OVERWORLD, sent, 0));
     }
 
+    /**
+     * With no limit on the mobs a server remembers, far more than fit in a message are around a
+     * player: at the game's size the nearest go, never a message too large.
+     */
+    @Test
+    void cutsAServersWholeMemoryToTheGamesSize() {
+        List<PositionsMessage.Mob> mobs = new ArrayList<>();
+        String worn = "{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}";
+        for (int i = 0; i < 60_000; i++) {
+            double angle = i * 0.618, distance = (i * 7919L % 2048);
+            mobs.add(new PositionsMessage.Mob(new UUID(1, i), Math.cos(angle) * distance, 64, Math.sin(angle) * distance,
+                    1 + i % 5, OVERWORLD, i % 3 == 0, i % 7, worn));
+        }
+        byte[] message = PositionsMessage.mobs(new PositionsMessage.Mobs(mobs, OVERWORLD, 0, 0, 2048));
+        assertTrue(message.length <= PositionsMessage.MAX_BYTES, message.length + " bytes");
+        PositionsMessage.Mobs read = PositionsMessage.read(message).mobs();
+        int sent = read.mobs().size();
+        assertTrue(sent > 1000 && sent < mobs.size(), sent + " mobs");
+        assertTrue(read.radius() < 2048, "the circle shrinks to the mobs sent");
+        for (PositionsMessage.Mob mob : read.mobs()) assertTrue(read.covers(OVERWORLD, mob.x(), mob.z()));
+    }
+
     @Test
     void choosesTheNearestPlayers() {
         List<PositionsMessage.Player> players = List.of(
