@@ -79,8 +79,6 @@ public final class PositionPublisher {
     private static final int LOOK_EVERY = 5;
     /** How far around a player the mobs sent to them reach, in blocks. */
     private static final double MOB_RANGE = 2048;
-    /** Bounds the file and the messages; the mobs seen longest ago go first. */
-    private static final int MAX_MOBS = 4000;
     /** Players sent with how they look and what they ride, the nearest first; the others are known by their position. */
     private static final int MAX_LOOKS = 64;
     /** Publications between two reads of a mob's saved data: thirty seconds. */
@@ -515,8 +513,9 @@ public final class PositionPublisher {
         return budget;
     }
 
+    /** Forgets the mobs seen longest ago past the owner's {@code maxSharedMobs}, which bounds the file too. */
     private void trimMobs() {
-        while (mobs.size() > MAX_MOBS) mobs.remove(mobs.keySet().iterator().next());
+        MobLimit.trim(mobs, settings.get().maxSharedMobs);
         reads.keySet().retainAll(mobs.keySet());
     }
 
