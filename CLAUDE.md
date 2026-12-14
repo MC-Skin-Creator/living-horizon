@@ -949,6 +949,10 @@ come back, add it here in the same pull request: this file is what the next sess
   push. `SeedDraws.apart` pushes the animals of a chunk off each other as it draws them, the same
   way on the server and the client; `Foresight`'s file is version 2 so that stacked ones saved
   before are foreseen again. `SeedDrawsTest` and the `stackedguesses` scenario check it.
+  A guessed mob standing exactly on the real one (0 blocks apart; after a trip to the End and a
+  respawn, now and then): the server took its chunk for unexplored, generated since its last save
+  or while nobody was in the dimension. `MobMemory.pick` never draws a guess in a chunk where a real
+  mob is remembered or shared; the `endreturn` scenario checks it, several runs (it comes and goes).
 - **Mobs of the Overworld drawn in the Nether** (issue #343: squids in the Nether's air, at their
   Overworld coordinates): Forge and NeoForge never unload the old level's entities as the dimension
   changes, so they stayed among the live mobs `GhostRenderer` draws past the entity distance; and

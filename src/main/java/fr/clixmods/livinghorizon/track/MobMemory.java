@@ -2154,6 +2154,18 @@ public final class MobMemory {
     /** Picks from a {@link Choice}: any thread, the game's world never asked. */
     private Picked pick(Choice c) {
         List<Remembered> creatures = new ArrayList<>(), others = new ArrayList<>();
+        // A chunk where a real mob is known, seen here or shared by the server, is generated: its
+        // own animals are there, never those guessed. Without this a guess the server took for
+        // unexplored (generated since its last save, or while nobody was in the dimension) stood
+        // exactly on the real animal the chunk was born with, for good (issue #502).
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet real = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        if (c.seedMobs) {
+            for (Remembered mob : c.all) {
+                if (SeedDraws.foreseen(mob.id) || !mob.dimension.equals(c.dimension) || mob.world == null
+                        || mob.world != c.world) continue;
+                real.add(chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4));
+            }
+        }
         for (Remembered mob : c.all) {
             if (!mob.dimension.equals(c.dimension) || mob.world == null || mob.world != c.world
                     || c.sent.contains(mob.id) || c.carried.contains(mob.id)) continue;
@@ -2166,9 +2178,9 @@ public final class MobMemory {
             double dx = mob.x - c.x, dy = mob.y - c.y, dz = mob.z - c.z;
             mob.distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // Only a chunk within the render distance can be held: no lookup for those past it.
-            if (SeedDraws.foreseen(mob.id) && (!c.seedMobs || mob.distance < c.renderBlocks + 64
-                    && c.held.contains(chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4)))) {
-                continue;
+            if (SeedDraws.foreseen(mob.id)) {
+                long chunk = chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4);
+                if (!c.seedMobs || real.contains(chunk) || mob.distance < c.renderBlocks + 64 && c.held.contains(chunk)) continue;
             }
             (creature ? creatures : others).add(mob);
         }
