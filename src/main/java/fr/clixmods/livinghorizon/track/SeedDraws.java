@@ -273,6 +273,7 @@ public final class SeedDraws {
         random.setDecorationSeed(source.seed(), minX, minZ);
         Map<Long, Integer> tops = new HashMap<>();
         List<PositionsMessage.Mob> mobs = new ArrayList<>();
+        List<Float> widths = new ArrayList<>();
         int index = 0;
         while (random.nextFloat() < probability) {
             var picked = creatures.getRandom(random);
@@ -303,6 +304,7 @@ public final class SeedDraws {
                             Random own = new Random(uuid.getLeastSignificantBits());
                             mobs.add(new PositionsMessage.Mob(uuid, px, y, pz, kind, source.dimension(),
                                     look.baby(own), look.variant(own), null));
+                            widths.add(width);
                         }
                         index++;
                     }
@@ -316,8 +318,79 @@ public final class SeedDraws {
             }
             index++;
         }
-        return mobs.isEmpty() ? List.of() : List.copyOf(mobs);
+        if (mobs.isEmpty()) return List.of();
+        return List.copyOf(apart(mobs, widths, minX, minZ, (x, z) -> top(source, tops, x, z)));
     }
+
+    /** How many times the animals of a chunk are pushed apart, as many ticks of the game's pushing. */
+    private static final int PUSHES = 8;
+
+    /**
+     * The animals of a chunk moved off each other, as the game's pushing moves them on their first
+     * ticks: it places a group's members a few blocks apart at random, often none, and two chickens
+     * born on one block part at once. A copy pushes nothing, and two guessed there stood on each
+     * other for good, one mob drawn twice. Each overlapping pair is moved apart along the line
+     * between them, or a way its id picks when they stand on one spot, inside the chunk and onto
+     * the ground there; the same animals always end in the same places, here and on a server.
+     */
+    static List<PositionsMessage.Mob> apart(List<PositionsMessage.Mob> mobs, List<Float> widths, int minX, int minZ,
+                                             java.util.function.IntBinaryOperator ground) {
+        int n = mobs.size();
+        double[] x = new double[n], z = new double[n];
+        for (int i = 0; i < n; i++) {
+            x[i] = mobs.get(i).x();
+            z[i] = mobs.get(i).z();
+        }
+        boolean moved = false;
+        for (int push = 0; push < PUSHES; push++) {
+            boolean overlap = false;
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    if (Math.abs(mobs.get(i).y() - mobs.get(j).y()) >= 1) continue;
+                    double room = (widths.get(i) + widths.get(j)) / 2 + GAP;
+                    double dx = x[j] - x[i], dz = z[j] - z[i], d = Math.hypot(dx, dz);
+                    if (d >= room) continue;
+                    overlap = true;
+                    if (d < 1e-6) {
+                        // On one spot: a way of its own, from the id, the same every time.
+                        double angle = (mobs.get(j).id().getMostSignificantBits() & 0xFFFF) / 65536.0 * Math.PI * 2;
+                        dx = Math.cos(angle);
+                        dz = Math.sin(angle);
+                        d = 1;
+                    }
+                    double half = (room - Math.hypot(x[j] - x[i], z[j] - z[i])) / 2;
+                    x[i] -= dx / d * half;
+                    z[i] -= dz / d * half;
+                    x[j] += dx / d * half;
+                    z[j] += dz / d * half;
+                    for (int k : new int[]{i, j}) {
+                        x[k] = Mth.clamp(x[k], minX + widths.get(k), minX + 16.0 - widths.get(k));
+                        z[k] = Mth.clamp(z[k], minZ + widths.get(k), minZ + 16.0 - widths.get(k));
+                    }
+                }
+            }
+            if (!overlap) break;
+            moved = true;
+        }
+        if (!moved) return mobs;
+        List<PositionsMessage.Mob> placed = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            PositionsMessage.Mob mob = mobs.get(i);
+            if (x[i] == mob.x() && z[i] == mob.z()) {
+                placed.add(mob);
+                continue;
+            }
+            // On the ground where it was moved to: a step up or down, never in the air.
+            int y = ground.applyAsInt(Mth.floor(x[i]), Mth.floor(z[i]));
+            if (y == Integer.MIN_VALUE || Math.abs(y - mob.y()) > 1) y = (int) mob.y();
+            placed.add(new PositionsMessage.Mob(mob.id(), x[i], y, z[i], mob.kind(), mob.dimension(), mob.baby(),
+                    mob.variant(), mob.extra()));
+        }
+        return placed;
+    }
+
+    /** Blocks left between two animals pushed apart. */
+    private static final double GAP = 0.05;
 
     /** Chunks of land, out of a hundred, given a group of monsters in a dimension {@link Source#filled}. */
     private static final int FILL_CHANCE = 30;

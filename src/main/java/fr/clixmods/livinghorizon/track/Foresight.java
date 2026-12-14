@@ -82,8 +82,12 @@ public final class Foresight {
     private static final int UNLIMITED_REACH = 4096;
     /** Longs a mob takes in the index: its id, x and z, then y, kind, variant and age. */
     private static final int LONGS = 4;
-    /** The file's first bytes and its layout. */
-    private static final int MAGIC = 0x4C484653, FILE_VERSION = 1;
+    /**
+     * The file's first bytes and its layout. Version 2: the same layout, but the animals of a chunk
+     * pushed off each other ({@code SeedDraws.apart}); a file of version 1 kept them stacked, and is
+     * foreseen again.
+     */
+    private static final int MAGIC = 0x4C484653, FILE_VERSION = 2;
     private static final ExecutorService THREAD = thread("Living Horizon foresight (client)", Thread.MIN_PRIORITY);
     /** Where the spyglass looks, never behind a scan. */
     private static final ExecutorService URGENT = thread("Living Horizon foresight (client, urgent)", Thread.NORM_PRIORITY);
