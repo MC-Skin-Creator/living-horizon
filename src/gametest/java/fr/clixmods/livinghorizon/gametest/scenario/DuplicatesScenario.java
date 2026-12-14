@@ -57,23 +57,66 @@ public final class DuplicatesScenario implements Scenario {
                 step(context, "out x=" + i * STEP, seen);
             }
             for (int i = STEPS - 1; i >= 0; i--) {
+                Scene.command(world, "execute as @p at @s run tp @s " + (i * STEP) + " ~ 0");
                 Scene.command(world, "execute as @p at @s run spreadplayers " + (i * STEP) + " 0 0 1 false @s");
                 context.waitTicks(160);
                 step(context, "back x=" + i * STEP, seen);
             }
             context.waitTicks(200);
             context.takeScreenshot("duplicates-back");
+            // Night: monsters spawn and despawn round the player, who stands still. A copy left of
+            // one that despawned close by is a ghost: it should be forgotten within a second or so.
+            Scene.command(world, "time set midnight");
+            int ghosts = 0;
+            java.util.Set<java.util.UUID> before = ghosts(context, java.util.Set.of(), "night");
+            for (int i = 0; i < 6; i++) {
+                context.waitTicks(100);
+                java.util.Set<java.util.UUID> now = ghosts(context, before, "night " + (i + 1));
+                java.util.Set<java.util.UUID> stayed = new java.util.HashSet<>(now);
+                stayed.retainAll(before);
+                ghosts = Math.max(ghosts, stayed.size());
+                before = now;
+            }
+            context.takeScreenshot("duplicates-night");
+            Scene.command(world, "time set day");
+            if (ghosts > 0) seen.add(ghosts + " ghost copies close by, kept 5 s without their mob");
             int stay = step(context, "settled", seen);
             Scene.configure(context, config -> config.seedMobs = false);
             context.runOnClient(minecraft -> FarPlayerTracker.get().mobs().forgetAll());
             context.waitTicks(100);
             int after = step(context, "guessed off, forgotten", seen);
             Scene.log("duplicates seen along the way: " + seen.size());
-            if (stay > 0 || after > 0) {
-                throw new AssertionError("mobs drawn twice: " + stay + " settled, " + after + " after Forget All; "
+            if (stay > 0 || after > 0 || ghosts > 0) {
+                throw new AssertionError("mobs drawn twice: " + stay + " settled, " + after + " after Forget All, "
+                        + ghosts + " ghosts; "
                         + String.join("; ", seen));
             }
         }
+    }
+
+    /**
+     * The copies of mobs seen (not guessed, not shared by the server) drawn within 48 blocks of the
+     * player while their mob is not sent, logged with whether they were there at the last look.
+     */
+    private static java.util.Set<java.util.UUID> ghosts(ClientGameTestContext context, java.util.Set<java.util.UUID> last,
+                                                        String step) {
+        return context.computeOnClient(minecraft -> {
+            java.util.Set<java.util.UUID> here = new java.util.HashSet<>();
+            MobMemory memory = FarPlayerTracker.get().mobs();
+            StringBuilder where = new StringBuilder();
+            for (MobMemory.Remembered mob : memory.shown()) {
+                Entity puppet = mob.puppet();
+                if (puppet == null || memory.handingOver(mob) || SeedDraws.foreseen(mob.id()) || mob.fromPack()) continue;
+                double across = Math.hypot(puppet.getX() - minecraft.player.getX(), puppet.getZ() - minecraft.player.getZ());
+                if (across > 48) continue;
+                here.add(mob.id());
+                where.append(String.format("\n  %s %s at %.0f blocks%s", step, EntityType.getKey(puppet.getType()), across,
+                        last.contains(mob.id()) ? ", still there" : ""));
+            }
+            Scene.log("duplicates " + step + ": copies of mobs seen within 48 blocks " + here.size()
+                    + ", reach " + memory.reach() + where);
+            return here;
+        });
     }
 
     /** The copies drawn on top of a real mob of their kind, logged; how many. */
@@ -102,7 +145,8 @@ public final class DuplicatesScenario implements Scenario {
                     break;
                 }
             }
-            Scene.log("duplicates " + step + ": real " + real.size() + ", copies drawn " + shown.size()
+            Scene.log("duplicates " + step + String.format(" (player at %.0f %.0f %.0f)", minecraft.player.getX(),
+                    minecraft.player.getY(), minecraft.player.getZ()) + ": real " + real.size() + ", copies drawn " + shown.size()
                     + ", remembered " + memory.remembered(minecraft.level.dimension().identifier().toString()).size()
                     + ", drawn twice " + twice + where);
             return twice;
