@@ -2,7 +2,9 @@ package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.GameBoot;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
@@ -93,7 +95,7 @@ class SeedDrawsTest {
     }
 
     private static double width(PositionsMessage.Mob mob) {
-        return net.minecraft.world.entity.EntityType.byString(MobKinds.type(mob.kind())).orElseThrow().getWidth();
+        return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(MobKinds.type(mob.kind()))).orElseThrow().getWidth();
     }
 
     @Test
