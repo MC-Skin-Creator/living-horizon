@@ -108,6 +108,7 @@ choose what it shares. Changes apply after a few seconds, without a restart.
 | `shareOfflinePlayers` | `true` | Shares players who logged off where they left |
 | `offlineInTabList` | `true` | Lets players with the mod list those who logged off in their player list (Tab) |
 | `shareMobs` | `true` | Shares the remembered mobs past the view distance |
+| `maxSharedMobs` | `20000` | How many mobs the server remembers and shares. The ones seen longest ago are forgotten first. `-1` is no limit |
 | `seedMobs` | `true` | Shares the mobs of land nobody has explored yet, guessed from the seed |
 | `seedMobRange` | `512` | How far from a player those mobs are shared, in blocks, up to `2048` |
 | `shareSeed` | `false` | Sends the world's seed to the players with the mod, so their game guesses those mobs anywhere. Whoever has the seed knows the whole world |

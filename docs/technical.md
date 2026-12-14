@@ -194,6 +194,10 @@ alone. An unknown key is said in the console and dropped.
 `track/ShareRules` decides, for each player sent the lists, who is left out, with no type of
 the game's but a team's name:
 
+- `maxSharedMobs` (20000) bounds the mobs the server remembers, saves and shares, those seen
+  longest ago forgotten first (`track/MobLimit`); -1 is no limit, below it is read as -1. A
+  message is still held to the game's 1 MiB: the mobs nearest the player, in a circle that
+  shrinks to them (`PositionsMessage.mobs`).
 - `seedMobs` (on) and `seedMobRange` (512 blocks, 0 to 2048) share the animals foreseen in the
   chunks not generated yet, with the mobs: off, none are worked out at all. `shareSeed` (off)
   sends the world's seed to the players with the mod, for their game to foresee them anywhere
@@ -237,8 +241,9 @@ its world folder, so that a player who joins later sees them too.
   `livinghorizon-positions.dat.v<version>` first.
 - Players still online when the server stops are kept as they were, as if they logged off
   then.
-- A mob is forgotten when its chunk is loaded and it is not there any more, and the oldest
-  go past 4000 mobs. Every player who logged off is kept, however many.
+- A mob is forgotten when its chunk is loaded and it is not there any more, and the ones seen
+  longest ago go past `maxSharedMobs` (20000; -1 keeps every one, and the file grows with the
+  land explored). Every player who logged off is kept, however many.
 - The first time the server shares in a world (no file yet, or one that did not read or is
   of an older version), it also adds the players the world saved that the file does not have
   (`track/WorldPlayers`: every one in `playerdata`, however many, with their position and
