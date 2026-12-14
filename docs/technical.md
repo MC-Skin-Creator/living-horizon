@@ -203,9 +203,13 @@ the game's but a team's name:
   (`PositionsMessage.mobs(dimension, x, z, radius, cells)`). Full at the game's 1 MiB, it stops,
   and the circle shrinks short of the nearest mob left out. A mob sent past the circle is only
   out of it. `MobGridBenchmarkTest` (`LH_BENCH=1`, and `LH_POSITIONS_FILE=` a server's file)
-  compares it with a look at every mob: the same up to 20,000 mobs, two to five times faster
-  once the message is cut (the look sorted every mob and encoded twice). Encoding the records,
-  about half a microsecond a mob, is most of what is left.
+  compares it with a look at every mob. Each slot also keeps its mob's record as the message
+  carries it (`PositionsMessage.ownRecord`: the dimension is the message's own, first in its
+  table, so the bytes are the same for every player), made the first time it is sent and
+  dropped once the mob changes (a mob seen again the same keeps it): a far mob is encoded once,
+  however many players and publications it is sent in. Measured on a real server's file of 4000
+  mobs and 9 players, a second's refresh and every player's full update went from 7.6 to 3.3 ms;
+  grown to 100,000 mobs, from 271 to 37 ms.
 - `seedMobs` (on) and `seedMobRange` (512 blocks, 0 to 2048) share the animals foreseen in the
   chunks not generated yet, with the mobs: off, none are worked out at all. `shareSeed` (off)
   sends the world's seed to the players with the mod, for their game to foresee them anywhere
