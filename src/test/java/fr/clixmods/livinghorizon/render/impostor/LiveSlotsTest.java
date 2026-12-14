@@ -3,7 +3,13 @@ package fr.clixmods.livinghorizon.render.impostor;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -261,5 +267,84 @@ class LiveSlotsTest {
         assertEquals(0, slots.used());
         // A world left: its last boards are never drawn from a slot given back (LiveTiles reads it first).
         assertFalse(slots.held(slot));
+    }
+
+    /**
+     * Frames of figures coming and going, growing and shrinking, handed over between two entities and
+     * crowding the texture: a figure is only ever drawn from a tile last drawn with its own picture, two
+     * figures never share a tile, the tiles never overlap, and once nobody claims any, all are given back.
+     */
+    @Test
+    void manyFiguresNeverReadAnotherFiguresTile() {
+        Random random = new Random(20261213);
+        for (int round = 0; round < 20; round++) {
+            LiveSlots slots = new LiveSlots(round % 2 == 0 ? SIZE : 256, round % 2 == 0 ? SIZE : 256);
+            int figures = 20 + random.nextInt(round % 2 == 0 ? 400 : 40);
+            UUID[] ids = new UUID[figures];
+            double[] pixels = new double[figures];
+            int[] previous = new int[figures];
+            for (int i = 0; i < figures; i++) {
+                ids[i] = UUID.randomUUID();
+                pixels[i] = 4 + random.nextDouble() * 200;
+                previous[i] = -1;
+            }
+            // What each slot shows: the figure it was last drawn for.
+            Map<Integer, UUID> shows = new HashMap<>();
+            for (int frame = 0; frame < 600; frame++) {
+                List<Integer> order = new ArrayList<>();
+                for (int i = 0; i < figures; i++) {
+                    if (random.nextInt(10) < 7) order.add(i);
+                }
+                Collections.shuffle(order, random);
+                List<int[]> boards = new ArrayList<>();
+                Map<Integer, UUID> claimedBy = new HashMap<>();
+                for (int i : order) {
+                    pixels[i] = Math.max(1, Math.min(300, pixels[i] * (0.8 + random.nextDouble() * 0.4)));
+                    // A copy and its real mob handing over, or a picture state made again: its slot not known.
+                    if (random.nextInt(20) == 0) previous[i] = -1;
+                    int drawings = random.nextInt(30) == 0 ? 2 : 1;
+                    for (int d = 0; d < drawings; d++) {
+                        int slot = slots.claim(ids[i], previous[i], pixels[i]);
+                        previous[i] = slot;
+                        if (slot < 0) continue;
+                        UUID other = claimedBy.put(slot, ids[i]);
+                        assertTrue(other == null || other.equals(ids[i]), "two figures share slot " + slot + " in frame " + frame);
+                        int from = slots.showing(slot);
+                        if (from >= 0) {
+                            assertEquals(ids[i], shows.get(from), "figure " + i + " drawn from another's tile, frame " + frame);
+                        }
+                        boards.add(new int[]{slot, i});
+                    }
+                }
+                // The tiles claimed this frame never overlap, the empty pixel round each included.
+                List<int[]> rects = new ArrayList<>();
+                Set<Integer> seen = new HashSet<>();
+                for (int[] board : boards) {
+                    if (!seen.add(board[0]) || !slots.held(board[0])) continue;
+                    int size = slots.tileSize(board[0]);
+                    rects.add(new int[]{slots.x(board[0]) - LiveSlots.GUTTER, slots.y(board[0]) - LiveSlots.GUTTER, size});
+                    assertTrue(slots.wanted(board[0]) + 2 * LiveSlots.GUTTER <= size);
+                }
+                for (int a = 0; a < rects.size(); a++) {
+                    for (int b = a + 1; b < rects.size(); b++) {
+                        int[] p = rects.get(a), q = rects.get(b);
+                        assertTrue(p[0] + p[2] <= q[0] || q[0] + q[2] <= p[0] || p[1] + p[2] <= q[1] || q[1] + q[2] <= p[1],
+                                "tiles overlap in frame " + frame);
+                    }
+                }
+                // The GUI pass: each tile drawn once, from the first of its figures.
+                for (int[] board : boards) {
+                    if (slots.held(board[0]) && slots.drawn(board[0], 1f)) shows.put(board[0], ids[board[1]]);
+                }
+                slots.endFrame();
+                if (random.nextInt(250) == 0) {
+                    // A menu: every tile given back.
+                    slots.clear();
+                    shows.clear();
+                }
+            }
+            for (int frame = 0; frame <= LiveSlots.KEEP; frame++) slots.endFrame();
+            assertEquals(0, slots.used(), "round " + round + ": tiles left once nobody claims any");
+        }
     }
 }
