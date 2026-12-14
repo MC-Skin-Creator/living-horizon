@@ -132,11 +132,13 @@ public final class DuplicatesScenario implements Scenario {
             StringBuilder where = new StringBuilder();
             for (MobMemory.Remembered mob : shown) {
                 Entity puppet = mob.puppet();
-                if (puppet == null || memory.handingOver(mob)) continue;
+                if (puppet == null) continue;
                 for (Entity entity : real) {
                     if (entity.getType() != puppet.getType() || entity.distanceTo(puppet) > TWICE) continue;
                     twice++;
-                    String kind = SeedDraws.foreseen(mob.id()) ? "guessed" : mob.fromPack() ? "shared" : "seen";
+                    // A copy walking up to its real mob stands for it, and the game must not draw the real one.
+                    String kind = (memory.handingOver(mob) ? "handing over, " : "")
+                            + (SeedDraws.foreseen(mob.id()) ? "guessed" : mob.fromPack() ? "shared" : "seen");
                     String line = String.format("%s %s copy (%s) %.1f from the real one at %.0f %.0f %.0f, same id %s",
                             step, EntityType.getKey(puppet.getType()), kind, entity.distanceTo(puppet),
                             entity.getX(), entity.getY(), entity.getZ(), entity.getUUID().equals(mob.id()));
@@ -145,6 +147,39 @@ public final class DuplicatesScenario implements Scenario {
                     break;
                 }
             }
+            // Copies of one kind standing on each other: one mob guessed or remembered twice.
+            int stacked = 0, guessedHeld = 0;
+            List<Entity> puppets = new ArrayList<>();
+            for (MobMemory.Remembered mob : shown) {
+                Entity puppet = mob.puppet();
+                if (puppet == null) continue;
+                for (Entity other : puppets) {
+                    if (other.getType() != puppet.getType() || other.distanceTo(puppet) > 1) continue;
+                    stacked++;
+                    String line = String.format("%s two %s copies stacked at %.0f %.0f %.0f (%s)", step,
+                            EntityType.getKey(puppet.getType()), puppet.getX(), puppet.getY(), puppet.getZ(),
+                            SeedDraws.foreseen(mob.id()) ? "guessed" : mob.fromPack() ? "shared" : "seen");
+                    where.append("\n  ").append(line);
+                    seen.add(line);
+                    twice++;
+                    break;
+                }
+                puppets.add(puppet);
+                // A guessed mob is never drawn in a chunk this client holds: the real ones stand there.
+                if (SeedDraws.foreseen(mob.id()) && minecraft.level.getChunkSource().hasChunk(
+                        (int) Math.floor(puppet.getX()) >> 4, (int) Math.floor(puppet.getZ()) >> 4)) {
+                    guessedHeld++;
+                    if (guessedHeld <= 5) {
+                        String line = String.format("%s guessed %s drawn in a loaded chunk at %.0f %.0f %.0f, %.0f blocks away",
+                                step, EntityType.getKey(puppet.getType()), puppet.getX(), puppet.getY(), puppet.getZ(),
+                                puppet.distanceTo(minecraft.player));
+                        where.append("\n  ").append(line);
+                        seen.add(line);
+                    }
+                    twice++;
+                }
+            }
+            if (stacked + guessedHeld > 0) where.append(String.format("\n  %s: %d stacked, %d guessed in loaded chunks", step, stacked, guessedHeld));
             Scene.log("duplicates " + step + String.format(" (player at %.0f %.0f %.0f)", minecraft.player.getX(),
                     minecraft.player.getY(), minecraft.player.getZ()) + ": real " + real.size() + ", copies drawn " + shown.size()
                     + ", remembered " + memory.remembered(minecraft.level.dimension().identifier().toString()).size()
