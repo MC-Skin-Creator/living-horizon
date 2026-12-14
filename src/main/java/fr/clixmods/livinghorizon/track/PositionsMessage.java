@@ -169,6 +169,13 @@ public final class PositionsMessage {
     }
 
     /**
+     * The mobs of one square around a player, and how near to the player that square comes: what
+     * {@link #mobs(String, double, double, double, List)} takes, the nearest square first.
+     */
+    public record Cell(double nearest, List<Mob> mobs) {
+    }
+
+    /**
      * A message read: its kind, and the list it carries (the other one is null). The players who
      * logged off come in {@code part} of a list that may take several messages; null for the others.
      * {@code listed}: with them, whether the server lets a client list them in its player list (Tab).
@@ -361,6 +368,53 @@ public final class PositionsMessage {
         byte[] cut = mobs(mobs, nearest, mobs.radius(), limit);
         if (cut == null) throw new IllegalStateException("not even an empty list of mobs fits");
         return cut;
+    }
+
+    /**
+     * The mobs around a player, given square by square, the nearest square first: added until
+     * the message is full, in one pass, with no sort. When one does not fit, the circle stops
+     * short of the nearest left out (in that square, or the next square's nearest point), so
+     * that a mob left out is not taken for gone; a mob sent past it is only out of the circle.
+     */
+    public static byte[] mobs(String dimension, double x, double z, double radius, List<Cell> cells) {
+        return mobs(dimension, x, z, radius, cells, MAX_BYTES);
+    }
+
+    static byte[] mobs(String dimension, double x, double z, double radius, List<Cell> cells, int limit) {
+        Encoder encoder = new Encoder(limit, 1 + COUNT + 24);
+        Records list = encoder.list();
+        int index = encoder.dimension(dimension);
+        double reach = radius;
+        int left = 0;
+        cells:
+        for (int c = 0; c < cells.size(); c++) {
+            List<Mob> mobs = cells.get(c).mobs();
+            for (int i = 0; i < mobs.size(); i++) {
+                Mob mob = mobs.get(i);
+                if (encoder.add(list, out -> writeMob(out, encoder, mob))) continue;
+                double nearest = c + 1 < cells.size() ? cells.get(c + 1).nearest() : Double.POSITIVE_INFINITY;
+                for (int j = i; j < mobs.size(); j++) {
+                    nearest = Math.min(nearest, Math.hypot(mobs.get(j).x() - x, mobs.get(j).z() - z));
+                }
+                reach = Math.min(radius, Math.nextDown(nearest));
+                left = mobs.size() - i;
+                for (int k = c + 1; k < cells.size(); k++) left += cells.get(k).mobs().size();
+                break cells;
+            }
+        }
+        if (left > 0) warnCut(left, "mobs");
+        double circle = reach;
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(MOBS);
+            encoder.writeTable(out);
+            writeRecord(out, head -> {
+                writeVarint(head, index);
+                head.writeDouble(x);
+                head.writeDouble(z);
+                head.writeDouble(circle);
+            });
+            list.writeTo(out);
+        });
     }
 
     private static double squared(double dx, double dz) {
