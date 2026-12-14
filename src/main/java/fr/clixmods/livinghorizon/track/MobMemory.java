@@ -444,6 +444,42 @@ public final class MobMemory {
         return new Stats(mobs.size(), met, shared, guessed, shown.size(), built, waiting, reading, lastBuilds, lastCandidates, file);
     }
 
+    /**
+     * For {@code /livinghorizon debug copies}: every copy drawn within {@code radius} blocks across
+     * of the player, with what decides whether it goes: guessed, shared by the server or seen; where
+     * it was remembered and where it is drawn; whether its chunk is loaded; whether a real mob with
+     * its id is sent, and in the world; walking up to it, stranded; and how close a copy of its kind
+     * is forgotten when its mob is missing. Nearest first. Technical English, as the log is.
+     */
+    public List<String> describeNear(ClientLevel level, double x, double z, double radius) {
+        List<Remembered> near = new ArrayList<>();
+        for (Remembered mob : shown()) {
+            Entity puppet = mob.puppet();
+            if (puppet != null && Math.hypot(puppet.getX() - x, puppet.getZ() - z) <= radius) near.add(mob);
+        }
+        near.sort(Comparator.comparingDouble((Remembered mob) -> Math.hypot(mob.puppet.getX() - x, mob.puppet.getZ() - z)));
+        List<String> lines = new ArrayList<>(near.size());
+        for (Remembered mob : near) {
+            Entity puppet = mob.puppet;
+            Entity real = live.get(mob.id);
+            String kind = SeedDraws.foreseen(mob.id) ? "guessed" : mob.fromPack ? "shared by the server" : "seen";
+            boolean held = level.getChunkSource().hasChunk(Mth.floor(mob.x) >> 4, Mth.floor(mob.z) >> 4);
+            double range = nearRange(type(mob));
+            double across = Math.hypot(mob.x - x, mob.z - z);
+            lines.add(String.format(java.util.Locale.ROOT,
+                    "%s %s, id %s: drawn at %.1f %.1f %.1f (%.0f blocks), remembered at %.1f %.1f %.1f (%.1f off), "
+                            + "its chunk %s; real one %s%s%s; forgotten when missing within %.0f blocks (%s, %d looks)%s",
+                    mob.type, kind, mob.id, puppet.getX(), puppet.getY(), puppet.getZ(),
+                    Math.hypot(puppet.getX() - x, puppet.getZ() - z), mob.x, mob.y, mob.z,
+                    Math.hypot(puppet.getX() - mob.x, puppet.getZ() - mob.z), held ? "loaded" : "not loaded",
+                    real == null ? "not sent" : inWorld(level, real) ? "sent, in the world" : "sent, NOT in the world",
+                    mob.handover != null ? ", walking up to it" : "", stranded.containsKey(mob.id) ? ", stranded" : "",
+                    range, across < range ? "inside" : "outside", mob.missingChecks,
+                    mob.world == null || mob.world != world ? ", OTHER WORLD" : ""));
+        }
+        return lines;
+    }
+
     /** Whether the level holds this very entity: one told arriving may never have joined it. */
     static boolean inWorld(ClientLevel level, Entity entity) {
         return !entity.isRemoved() && level.getEntity(entity.getId()) == entity;
