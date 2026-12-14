@@ -21,8 +21,9 @@ import java.util.Map;
  * <p>A figure that stays a picture is never left without one ({@link #showing}): what a tile was drawn
  * with stays there until it is drawn again, however many frames its figure was not pictured; and a
  * figure given a tile of another size is shown from its old one until the new one is drawn. Out of
- * room, a figure that has a tile keeps it, and the tiles nobody claimed in the last frame give way
- * to a newcomer, never those still claimed.
+ * room, a figure that has a tile keeps it, and the tiles nobody claimed for longest give way to a
+ * newcomer, as few as make room ({@link #IDLE}), never those claimed in the last frame: a figure
+ * hidden behind a hill for a moment finds its own when it shows again.
  */
 final class LiveSlots {
     /** Pixels along a side of a cell. */
@@ -37,6 +38,11 @@ final class LiveSlots {
     static final int PER_CELL = (CELL / SIZES[0]) * (CELL / SIZES[0]);
     /** Frames a tile nobody claims is kept for its owner, which may come back into view. */
     static final int KEEP = 120;
+    /**
+     * Frames unclaimed after which tiles give way to a newcomer when there is no room, the longest
+     * first and the next only while there is still none: never 0, a tile claimed in the last frame.
+     */
+    static final int[] IDLE = {KEEP / 2, 16, 4, 1};
 
     /** The owner of a tile its figure gave up for one of another size: shown until that one is drawn. */
     private static final Object HANDED_OVER = new Object();
@@ -59,8 +65,9 @@ final class LiveSlots {
     /** The slot of each owner. */
     private final Map<Object, Integer> slots = new HashMap<>();
     private long frame;
-    /** The last frame the tiles nobody claimed were given back to make room: once a frame is enough. */
+    /** The last frame tiles nobody claimed were given back to make room, and how many of {@link #IDLE} then. */
     private long swept = -1;
+    private int sweptTiers;
 
     /** How the last claim went, for {@link LiveTrace}: its slot kept, a first one, another size, gone while away, none free, no room for another size. */
     static final int KEPT = 0, FIRST = 1, RESIZED = 2, TAKEN = 3, FULL = 4, CROWDED = 5;
@@ -240,15 +247,24 @@ final class LiveSlots {
         swept = -1;
     }
 
-    /** A free slot of size {@code size}; full, the tiles nobody claimed in the last frame give way, those claimed then never. */
+    /**
+     * A free slot of size {@code size}; full, the tiles nobody claimed for longest give way ({@link #IDLE}),
+     * those claimed in the last frame never: a figure may claim its tile again later in this frame.
+     */
     private int room(int size) {
         int slot = allocate(size);
-        if (slot >= 0 || swept == frame) return slot;
-        swept = frame;
-        // Claimed in the last frame, a figure may claim its tile again later in this one.
-        int freed = freeBefore(frame - 1);
-        freedIdle += freed;
-        return freed > 0 ? allocate(size) : -1;
+        if (slot >= 0) return slot;
+        if (swept != frame) {
+            swept = frame;
+            sweptTiers = 0;
+        }
+        // Each tier swept once a frame at most: four passes over the slots, however many newcomers.
+        while (sweptTiers < IDLE.length) {
+            int freed = freeBefore(frame - IDLE[sweptTiers++]);
+            freedIdle += freed;
+            if (freed > 0 && (slot = allocate(size)) >= 0) return slot;
+        }
+        return -1;
     }
 
     /**

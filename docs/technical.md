@@ -1169,9 +1169,10 @@ slot kept on `GhostRenderer.Shown` to find it at once), so a copy and its real m
 again, share it; what it shows stays until it is drawn again, so a figure back in view after a few
 frames is drawn from its last picture; one that changes size class is drawn from its old tile until
 the new one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the tile was drawn
-from (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed in the last frame
-give way to a newcomer, never those claimed: a figure keeps its tile (drawn as large as it holds),
-one without is its model. Only a figure new to its tiles is a model for a frame, and a mob the game
+from (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed for longest give way
+to a newcomer, a tier at a time until one fits (`LiveSlots.IDLE`: 60 frames, then 16, 4 and 1), never
+those claimed in the last frame, so a figure hidden a moment behind a hill keeps its own; a figure
+keeps its tile (drawn as large as it holds), one without is its model. Only a figure new to its tiles is a model for a frame, and a mob the game
 left to the mod is then drawn as its model by the mod (`GhostRenderer.forced`), which draws nothing
 out of view, so nothing out of view takes a tile. The `liveflicker` scenario counts, frame by frame
 and by cause, each figure drawn otherwise than from its tile (`LiveTrace`). The read-back rows run

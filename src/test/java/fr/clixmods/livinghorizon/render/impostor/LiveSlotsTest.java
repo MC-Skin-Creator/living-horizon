@@ -209,6 +209,28 @@ class LiveSlotsTest {
     }
 
     @Test
+    void aFigureHiddenAMomentKeepsItsTileWhileOneGoneLongGivesWay() {
+        LiveSlots slots = new LiveSlots(256, 256);
+        // One cell of 256: four tiles of 128.
+        Object gone = new Object(), hidden = new Object(), left = new Object(), right = new Object();
+        Object[] all = {gone, hidden, left, right};
+        int[] held = new int[4];
+        for (int i = 0; i < 4; i++) {
+            held[i] = slots.claim(all[i], -1, 120);
+            slots.drawn(held[i], 1f);
+        }
+        slots.endFrame();
+        // The first out of view for good; the second behind a hill for the last two frames only.
+        for (int frame = 1; frame <= 70; frame++) {
+            for (int i = frame <= 68 ? 1 : 2; i < 4; i++) slots.drawn(slots.claim(all[i], held[i], 120), 1f);
+            slots.endFrame();
+        }
+        assertEquals(held[0], slots.claim(new Object(), -1, 120), "the tile nobody claimed for longest gives way");
+        assertEquals(held[1], slots.claim(hidden, held[1], 120), "the figure hidden a moment keeps its own");
+        assertEquals(held[1], slots.showing(held[1]), "and is drawn from it at once");
+    }
+
+    @Test
     void outOfRoomAFigureKeepsTheTileItHas() {
         LiveSlots slots = new LiveSlots(256, 256);
         Object[] figures = new Object[4];
