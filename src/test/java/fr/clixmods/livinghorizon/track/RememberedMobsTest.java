@@ -102,6 +102,29 @@ class RememberedMobsTest {
         assertEquals(Set.of(), idsAround(mobs, NETHER, 5000, 5000, 100));
     }
 
+    /** The record kept for a mob is made again once it moved: the message says where it is now. */
+    @Test
+    void aMobThatMovedIsSentWhereItIsNow() {
+        RememberedMobs mobs = new RememberedMobs();
+        mobs.put(mob(1, 10, 10, OVERWORLD));
+        assertEquals(10, sentX(mobs), 1e-9);
+        // Seen again where it was: the same.
+        mobs.putLast(mob(1, 10, 10, OVERWORLD));
+        assertEquals(10, sentX(mobs), 1e-9);
+        // A step in its square, then into the next.
+        mobs.putLast(mob(1, 11, 10, OVERWORLD));
+        assertEquals(11, sentX(mobs), 1e-9);
+        mobs.put(mob(1, 300, 10, OVERWORLD));
+        assertEquals(300, sentX(mobs), 1e-9);
+    }
+
+    private static double sentX(RememberedMobs mobs) {
+        byte[] message = PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, mobs.around(OVERWORLD, 0, 0, 2048, List.of()));
+        PositionsMessage.Mobs read = PositionsMessage.read(message).mobs();
+        assertEquals(1, read.mobs().size());
+        return read.mobs().get(0).x();
+    }
+
     @Test
     void forgetsTheGoneInOneDimensionOnly() {
         RememberedMobs mobs = new RememberedMobs();

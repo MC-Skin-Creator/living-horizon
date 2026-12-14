@@ -359,6 +359,25 @@ class PositionsMessageTest {
         }
     }
 
+    /** The records the server keeps for each mob give the very bytes it would have encoded, whole or cut. */
+    @Test
+    void keptRecordsGiveTheSameMessage() {
+        RememberedMobs remembered = new RememberedMobs();
+        String worn = "{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}";
+        for (int i = 0; i < 30_000; i++) {
+            double angle = i * 0.618, distance = i * (2047.0 / 30_000);
+            remembered.put(new PositionsMessage.Mob(new UUID(4, i), Math.cos(angle) * distance, 64,
+                    Math.sin(angle) * distance, 1 + i % 5, OVERWORLD, i % 3 == 0, i % 7, i % 2 == 0 ? worn : null));
+        }
+        for (int limit : new int[] {PositionsMessage.MAX_BYTES, 4 * PositionsMessage.MAX_BYTES}) {
+            List<PositionsMessage.Cell> kept = remembered.around(OVERWORLD, 0, 0, 2048, List.of());
+            List<PositionsMessage.Cell> bare = new ArrayList<>();
+            for (PositionsMessage.Cell cell : kept) bare.add(new PositionsMessage.Cell(cell.nearest(), cell.mobs()));
+            assertTrue(java.util.Arrays.equals(PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, bare, limit),
+                    PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, kept, limit)), "limit " + limit);
+        }
+    }
+
     @Test
     void choosesTheNearestPlayers() {
         List<PositionsMessage.Player> players = List.of(

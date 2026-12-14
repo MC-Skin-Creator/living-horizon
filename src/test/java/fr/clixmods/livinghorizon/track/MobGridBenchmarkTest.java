@@ -40,7 +40,8 @@ class MobGridBenchmarkTest {
     }
 
     private record Result(String name, int mobs, int viewers, double before, double after, double findBefore,
-            double findAfter, double refreshBefore, double refreshAfter, int sentBefore, int sentAfter) {
+            double findAfter, double refreshBefore, double refreshAfter, double cycleBefore, double cycleAfter,
+            int sentBefore, int sentAfter) {
     }
 
     @Test
@@ -144,8 +145,22 @@ class MobGridBenchmarkTest {
             for (PositionsMessage.Mob mob : seen) after.putLast(moved(mob, by));
         });
         double refreshBefore = refresh[0], refreshAfter = refresh[1];
+        // The two together: the loaded mobs moved, then every player sent everything, so that the
+        // records of the mobs that moved are encoded again.
+        double[] cycle = timeBoth(() -> {
+            double by = (step[0]++ & 1) == 0 ? 0.5 : -0.5;
+            for (PositionsMessage.Mob mob : seen) {
+                before.remove(mob.id());
+                before.put(mob.id(), moved(mob, by));
+            }
+            for (Viewer viewer : viewers) sink(fullUpdateBefore(before, viewer).length);
+        }, () -> {
+            double by = (step[0]++ & 1) == 0 ? 0.5 : -0.5;
+            for (PositionsMessage.Mob mob : seen) after.putLast(moved(mob, by));
+            for (Viewer viewer : viewers) sink(fullUpdateAfter(after, viewer).length);
+        });
         return new Result(name, list.size(), viewers.size(), fullBefore, fullAfter, findBefore, findAfter,
-                refreshBefore, refreshAfter,
+                refreshBefore, refreshAfter, cycle[0], cycle[1],
                 sentBefore / viewers.size(), sentAfter / viewers.size());
     }
 
@@ -211,12 +226,14 @@ class MobGridBenchmarkTest {
         StringBuilder text = new StringBuilder();
         text.append("| Case | Mobs | Players | Full update per player, before | After | Gain "
                 + "| Finding the mobs alone, before | After | Mobs sent per player, before / after "
-                + "| Refresh of 5,000 loaded mobs, before | After |\n");
-        text.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n");
+                + "| Refresh of 5,000 loaded mobs, before | After "
+                + "| Refresh, then every player's full update, before | After | Gain |\n");
+        text.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n");
         for (Result r : results) {
-            text.append(String.format(Locale.ROOT, "| %s | %,d | %d | %.3f ms | %.3f ms | x%.1f | %.3f ms | %.3f ms | %,d / %,d | %.2f ms | %.2f ms |%n",
+            text.append(String.format(Locale.ROOT, "| %s | %,d | %d | %.3f ms | %.3f ms | x%.1f | %.3f ms | %.3f ms | %,d / %,d | %.2f ms | %.2f ms | %.2f ms | %.2f ms | x%.1f |%n",
                     r.name(), r.mobs(), r.viewers(), r.before(), r.after(), r.before() / Math.max(r.after(), 1e-6),
-                    r.findBefore(), r.findAfter(), r.sentBefore(), r.sentAfter(), r.refreshBefore(), r.refreshAfter()));
+                    r.findBefore(), r.findAfter(), r.sentBefore(), r.sentAfter(), r.refreshBefore(), r.refreshAfter(),
+                    r.cycleBefore(), r.cycleAfter(), r.cycleBefore() / Math.max(r.cycleAfter(), 1e-6)));
         }
         System.out.println(text);
         Path out = Path.of("build", "reports", "mob-grid-bench.md");
