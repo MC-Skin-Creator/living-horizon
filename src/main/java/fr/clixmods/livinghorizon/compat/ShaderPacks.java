@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -63,6 +64,23 @@ public final class ShaderPacks {
      */
     public static void handNormalMaps(Class<?> type, Function<Object, @Nullable Object> normals) {
         ShaderPipelines.active().handNormalMaps(type, normals);
+    }
+
+    /** No kind of entity told by {@link #beginEntity}: nothing to put back. */
+    public static final int NO_ENTITY = ShaderPipeline.NO_ENTITY;
+
+    /**
+     * From now on what is drawn stands for a {@code type}: a pack lights some kinds up by the
+     * number its pipeline notes for the entity drawn (a blaze, an allay), which a picture would
+     * not get. What to hand {@link #endEntity}, {@link #NO_ENTITY} without a pack.
+     */
+    public static int beginEntity(EntityType<?> type) {
+        return ShaderPipelines.active().beginEntity(type);
+    }
+
+    /** Puts back what {@link #beginEntity} found. */
+    public static void endEntity(int before) {
+        if (before != NO_ENTITY) ShaderPipelines.active().endEntity(before);
     }
 
     /** {@code {near, far}} of the projection the pack draws Distant Horizons' terrain with; null without a pack. */

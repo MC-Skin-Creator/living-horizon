@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.IrisEntity;
+import fr.clixmods.livinghorizon.compat.ShaderPacks;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -221,9 +221,9 @@ public final class ImpostorRenderer {
             int page = sheet.page();
             byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
             boolean shaded = shaded(sheet);
-            int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
+            int before = batch.lit == null ? ShaderPacks.NO_ENTITY : ShaderPacks.beginEntity(batch.lit);
             collector.draw(pose, shaded ? OctahedralImpostors.type(page) : ImpostorAtlas.type(page), batch);
-            IrisEntity.end(before);
+            ShaderPacks.endEntity(before);
             if (batch.glows) collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page) : ImpostorAtlas.glowType(page), batch.glow);
         }
     }

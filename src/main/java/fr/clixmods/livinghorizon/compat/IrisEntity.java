@@ -17,10 +17,11 @@ import java.util.Map;
  * for our own figures changes, and it is put back right after.
  *
  * <p>Iris's own classes, not its public API: reached by reflection, and nothing happens without them.
+ * Asked through {@link IrisPipeline}, only while it draws with a pack.
  */
-public final class IrisEntity {
+final class IrisEntity {
     /** No kind told: nothing to put back. */
-    public static final int NONE = Integer.MIN_VALUE;
+    static final int NONE = ShaderPipeline.NO_ENTITY;
 
     private static boolean linked, failed;
     /** {@code CapturedRenderingState}: the number of the entity being drawn. */
@@ -37,7 +38,6 @@ public final class IrisEntity {
 
     private static void link() {
         linked = true;
-        if (!ShaderPipelines.iris().installed()) return;
         try {
             Class<?> state = Class.forName("net.irisshaders.iris.uniforms.CapturedRenderingState");
             Class<?> world = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings");
@@ -57,9 +57,9 @@ public final class IrisEntity {
         LivingHorizonClient.LOGGER.warn("Iris found, but not the version this mod knows: shader packs do not light up simplified blazes and allays", e);
     }
 
-    /** From now on what is drawn is a {@code type}; what to hand {@link #end}, {@link #NONE} without a shader pack. */
-    public static int begin(EntityType<?> type) {
-        if (failed || !ShaderPipelines.iris().packOn()) return NONE;
+    /** From now on what is drawn is a {@code type}, with a pack on; what to hand {@link #end}. */
+    static int begin(EntityType<?> type) {
+        if (failed) return NONE;
         if (!linked) link();
         if (captured == null) return NONE;
         try {
@@ -79,7 +79,7 @@ public final class IrisEntity {
     }
 
     /** Puts back what {@link #begin} found. */
-    public static void end(int before) {
+    static void end(int before) {
         if (before == NONE || captured == null) return;
         try {
             set.invoke(captured, before);
