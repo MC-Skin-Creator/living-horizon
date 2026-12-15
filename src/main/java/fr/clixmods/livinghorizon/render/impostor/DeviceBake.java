@@ -17,6 +17,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.TextureFormat;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogParameters;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -263,6 +264,93 @@ final class DeviceBake implements BakeBackend {
         }
         return BakeThread.submit(batch.meshes, moves, columns * render, rows * render, render, columns,
                 ImpostorAtlas.normalMaps(request), ImpostorAtlas.evenLight(request), batch.readBack);
+    }
+
+    // The live tiles (LiveTiles): drawn in colour alone into a texture of the mod's own.
+    /^* The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. ^/
+    private static final class LiveTexture extends AbstractTexture {
+        LiveTexture(String label, int width, int height) {
+            GpuDevice device = RenderSystem.getDevice();
+            texture = device.createTexture(label, COLOR, width, height, 1);
+            texture.setAddressMode(AddressMode.CLAMP_TO_EDGE);
+            texture.setTextureFilter(FilterMode.NEAREST, false);
+            device.createCommandEncoder().clearColorTexture(texture, 0);
+        }
+    }
+
+    /^*
+     * A target of colour alone round the live texture: the output of the live tiles' render type
+     * (each render type opens a pass of its own, on its output's target), with no depth, so nothing is
+     * tested against the screen's, nor clipped to its size. The texture stays the live one's.
+     ^/
+    private static final class LiveTarget extends RenderTarget {
+        final AbstractTexture of;
+
+        LiveTarget(AbstractTexture of) {
+            super("living horizon live impostors", false);
+            this.of = of;
+            GpuTexture texture = of.getTexture();
+            width = viewWidth = texture.getWidth(0);
+            height = viewHeight = texture.getHeight(0);
+            colorTexture = texture;
+        }
+
+        @Override
+        public void destroyBuffers() {
+            // Not its own: closed with the live texture.
+            colorTexture = null;
+        }
+    }
+
+    /^* The target round the live texture last drawn into, and whether it is being drawn into now. ^/
+    private @Nullable LiveTarget liveTarget;
+    private boolean drawingLive;
+
+    @Override
+    public boolean drawsLive() {
+        return true;
+    }
+
+    @Override
+    public AbstractTexture createLive(String label, int width, int height) {
+        return new LiveTexture(label, width, height);
+    }
+
+    @Override
+    public @Nullable RenderTarget liveTarget() {
+        return drawingLive ? liveTarget : null;
+    }
+
+    /^*
+     * Draws the live tiles at the start of the frame, as the views are drawn: the world's figures of
+     * the frame before, each render type into the live texture as its output, the main target left alone.
+     ^/
+    @Override
+    public void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        if (liveTarget == null || liveTarget.of != live) liveTarget = new LiveTarget(live);
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        // Whatever is still pending goes where it belongs, before the live tiles' render types are filled.
+        buffers.endBatch();
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        RenderSystem.backupProjectionMatrix();
+        modelView.pushMatrix().identity();
+        drawingLive = true;
+        try {
+            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, liveTarget.width, liveTarget.height, 0f, -1000f, 1000f),
+                    ProjectionType.ORTHOGRAPHIC);
+            // The world's light, as the game sets it for its entities: a sheet with normal maps is lit as
+            // the figure would be in the world.
+            if (minecraft.level != null && minecraft.level.effects().constantAmbientLight()) Lighting.setupNetherLevel();
+            else Lighting.setupLevel();
+            // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
+            drawing.accept(new Sink(buffers));
+            buffers.endBatch();
+        } finally {
+            drawingLive = false;
+            modelView.popMatrix();
+            RenderSystem.restoreProjectionMatrix();
+            Lighting.setupFor3DItems();
+        }
     }
 
     @Override

@@ -21,8 +21,9 @@ import java.util.function.Consumer;
  * of the mod's own, as it would draw it on screen; the pack then draws that tile as a classic
  * picture, one plain quad, and lights, fogs and cuts it out as it does those.
  *
- * <p>The tiles are drawn in the GUI pass, where the pictures are baked and the pack leaves the
- * game's drawing alone, so a frame draws its figures from the tiles of the frame before: what a
+ * <p>The tiles are drawn where the pictures are baked and the pack leaves the game's drawing alone:
+ * in the GUI pass from 1.21.6, at the start of the next frame before (1.21.5). So a frame draws its
+ * figures from the tiles of the frame before: what a
  * tile shows depends on where the camera stands, never on where it looks, and changes little in a
  * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}), and what was drawn
  * there stays until it is drawn again: a figure back in view after a few frames shows its last
@@ -142,8 +143,9 @@ public final class LiveTiles {
     }
 
     /**
-     * Draws this frame's tiles. Once a frame, in the GUI pass, before the pictures are baked, which
-     * may give the rows of a sheet drawn this frame to another: the next frame's figures read them.
+     * Draws this frame's tiles. Once a frame, in the GUI pass (before 1.21.6, at the start of the next
+     * frame), before the pictures are baked, which may give the rows of a sheet drawn this frame to
+     * another: the next frame's figures read them.
      */
     public static void render() {
         boolean extracted = ImpostorRenderer.takeExtracted();
@@ -154,8 +156,9 @@ public final class LiveTiles {
             return;
         }
         // No world drawn since the last tiles (a menu, a loading screen, a world left): its figures are
-        // drawn again by nobody, and their tiles given back, never shown in the next world.
-        if (!extracted) {
+        // drawn again by nobody, and their tiles given back, never shown in the next world. Before 1.21.6
+        // the tiles are drawn at the start of the next frame, which a world left meanwhile has none of.
+        if (!extracted || Minecraft.getInstance().level == null) {
             if (LiveTrace.on) LiveTrace.guiPass(0);
             drawnLast = 0;
             if (SLOTS.used() > 0) SLOTS.clear();

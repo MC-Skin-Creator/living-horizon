@@ -123,8 +123,8 @@ interface BakeBackend {
 
     /**
      * Whether this backend draws the live tiles ({@link LiveTiles}): the octahedral figures blended
-     * by the mod's shader into a texture a shader pack then draws. Only the game's GPU device with its
-     * output overrides, from 1.21.6 (OpenGL, or Vulkan from 26.2); elsewhere a pack draws the nearest frame.
+     * by the mod's shader into a texture a shader pack then draws. Only the game's GPU device, from 1.21.5
+     * (OpenGL, or Vulkan from 26.2); elsewhere a pack draws the nearest frame.
      */
     default boolean drawsLive() {
         return false;
@@ -141,7 +141,8 @@ interface BakeBackend {
     /**
      * Draws into {@code live} what {@code drawing} hands the sink, with an orthographic projection
      * in its pixels (y down) and the light of the world; what it held elsewhere stays. On the
-     * render thread, in the GUI pass, once a frame the world is drawn.
+     * render thread, once a frame the world is drawn: in the GUI pass from 1.21.6, at the start of
+     * the next frame before.
      */
     default void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
         throw new UnsupportedOperationException("this backend draws no live tiles");

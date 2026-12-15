@@ -5,6 +5,10 @@
 // The variant (OctahedralImpostors.BLEND, PARALLAX, NORMALS) is the define VARIANT where the game
 // takes defines (from 1.21.2), a uniform before. CAMERA_RELATIVE: the vertices come relative to the
 // camera along the world's axes (from 1.20.5); before, turned with the camera, which IViewRotMat undoes.
+// LIVE (Variant 32): the figure's tile in the live texture (render/impostor/LiveTiles), for a shader
+// pack to draw: the corner goes to the tile, while the point of the quad stays where it is on screen,
+// so that the frames, their weights and the parallax are worked out as on screen. Its vertices come
+// along the world's axes whatever the version.
 
 #ifdef VARIANT
 const int Variant = VARIANT;
@@ -21,7 +25,9 @@ in vec4 Color;
 // x: blocks along a side of a frame; y: the sheet's first tile row + 256 * (tile rows of the page - 1) + 65536 * its own.
 in vec2 UV0;
 // x: the corner (0 to 3) + 4 * the band's first strip; y: its left column, its right one * 16, its strips * 256.
+// LIVE: x the corner, y the pixels along a side of the tile.
 in ivec2 UV1;
+// LIVE: where the tile starts in the live texture, in pixels from its left and top.
 in ivec2 UV2;
 in vec3 Normal;
 
@@ -50,10 +56,11 @@ flat out ivec2 gridTall;
 flat out float yaw;
 
 void main() {
+    bool live = (Variant & 32) != 0;
 #ifdef CAMERA_RELATIVE
     vec3 middle = Position;
 #else
-    vec3 middle = IViewRotMat * Position;
+    vec3 middle = live ? Position : IViewRotMat * Position;
 #endif
     float size = UV0.x;
     int code = int(UV0.y + 0.5);
@@ -64,11 +71,23 @@ void main() {
     yaw = radians((floor(Color.r * 255.0 + 0.5) * 256.0 + floor(Color.g * 255.0 + 0.5)) / 65536.0 * 360.0);
     middleSize = vec4(middle, size);
 
-    int band = UV1.y;
-    vec3 position = octaCorner(middle, UV1.x % 4, UV1.x / 4, band / 256, band % 16, band / 16 % 16, size);
+    int band = UV1.y, corner = live ? UV1.x : UV1.x % 4;
+    // LIVE: the whole quad, as the shader pack draws it (ImpostorRenderer.liveQuad).
+    vec3 position = live ? octaCorner(middle, corner, 0, 8, 0, 15, size)
+            : octaCorner(middle, corner, UV1.x / 4, band / 256, band % 16, band / 16 % 16, size);
     octaPick(-normalize(middle), yaw, grid, (Variant & 1) != 0, frames, weights);
     worldPos = position;
 
+    if (live) {
+        // In the live texture's pixels (an orthographic projection, y down): the top of the quad at the
+        // top of the tile. No fog nor light where the figure stands: the pack adds its own.
+        bool right = corner == 1 || corner == 2, top = corner >= 2;
+        vec2 pixel = vec2(UV2) + vec2(right ? 1.0 : 0.0, top ? 0.0 : 1.0) * float(UV1.y);
+        gl_Position = ProjMat * vec4(pixel, 0.0, 1.0);
+        vertexDistance = 0.0;
+        lightMapColor = vec4(1.0);
+        return;
+    }
 #ifdef CAMERA_RELATIVE
     gl_Position = ProjMat * ModelViewMat * vec4(position, 1.0);
 #else

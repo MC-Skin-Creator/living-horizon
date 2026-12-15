@@ -2,7 +2,10 @@
 
 // Living Horizon: one octahedral impostor (render/impostor/OctahedralImpostors), Minecraft 1.20.1 to
 // 1.21.5. The same as octahedral_impostor.fsh, with the game's plain uniforms of those versions; see
-// octahedral_impostor_legacy.vsh for VARIANT and CAMERA_RELATIVE.
+// octahedral_impostor_legacy.vsh for VARIANT and CAMERA_RELATIVE. LIVE (Variant 32): into the figure's
+// tile of the live texture instead (render/impostor/LiveTiles), which a shader pack draws as a classic
+// picture: no fog nor light where it stands, the pack adds its own, and nothing cut out, the coverage
+// kept in the alpha on the pages' ramp, where the pack cuts it.
 
 #ifdef VARIANT
 const int Variant = VARIANT;
@@ -118,20 +121,32 @@ void main() {
         fragColor = linear_fog(glow, vertexDistance, FogStart, FogEnd, FogColor);
         return;
     }
-    if (covered < 0.5 * total || colour.a <= 0.0) {
+    bool live = (Variant & 32) != 0;
+    if (live) {
+        // Every texel written, the empty ones clear: the pack cuts where the coverage is under half.
+        if (colour.a <= 0.0 || total <= 0.0) {
+            fragColor = vec4(0.0);
+            return;
+        }
+    } else if (covered < 0.5 * total || colour.a <= 0.0) {
         discard;
     }
     vec4 color = vec4(colour.rgb / colour.a, 1.0);
     if ((Variant & 4) != 0) {
         vec3 n = length(normal.xyz) < 1e-4 ? vec3(0.0, 1.0, 0.0) : normalize(normal.xyz);
 #ifndef CAMERA_RELATIVE
-        // The lights of these versions are turned with the camera, as their models' normals are.
-        n = transpose(IViewRotMat) * n;
+        // The lights of these versions are turned with the camera, as their models' normals are; a live
+        // tile's are along the world's axes, as its vertices.
+        if (!live) n = transpose(IViewRotMat) * n;
 #endif
         // Baked lit evenly: shaded here as a model is, from its own normals.
         color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
     }
     // Without normal maps the frames carry the game's shading already.
+    if (live) {
+        fragColor = vec4(color.rgb, octaCutoutAlpha(covered / total));
+        return;
+    }
     color *= ColorModulator;
     color *= lightMapColor;
     fragColor = linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);

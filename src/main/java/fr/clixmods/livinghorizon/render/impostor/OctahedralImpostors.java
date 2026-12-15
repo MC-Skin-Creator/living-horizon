@@ -213,21 +213,21 @@ public final class OctahedralImpostors {
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
         if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
         if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS");
-        // Into a live tile, through a target of colour alone: nothing tested against a depth, nothing blended.
-        if ((variant & LIVE) != 0) {
-            builder.withShaderDefine("LIVE");
-            //? if >=26.1 {
-            /*builder.withDepthStencilState(java.util.Optional.empty());
-            *///?} else
-            builder.withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false);
-        }
+        if ((variant & LIVE) != 0) builder.withShaderDefine("LIVE");
         //?} else {
-        /*// The game's plain uniforms in 1.21.5: the variant is one define, read as a number.
+        /*// The game's plain uniforms in 1.21.5: the variant is one define, read as a number (LIVE too).
         builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
                 .withShaderDefine("VARIANT", variant)
                 .withShaderDefine("CAMERA_RELATIVE");
         *///?}
+        // Into a live tile, through a target of colour alone: nothing tested against a depth, nothing blended.
+        if ((variant & LIVE) != 0) {
+            //? if >=26.1 {
+            /*builder.withDepthStencilState(java.util.Optional.empty());
+            *///?} else
+            builder.withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false);
+        }
         // Sampler1 whatever the variant: the normal map, or the table of where the trimmed frames went.
         //? if >=26.2 {
         /*builder.withBindGroupLayout(BindGroupLayouts.SAMPLER1);
@@ -245,7 +245,7 @@ public final class OctahedralImpostors {
     //? if >=1.21.11 {
     private static final net.minecraft.client.renderer.rendertype.OutputTarget LIVE_OUTPUT =
             new net.minecraft.client.renderer.rendertype.OutputTarget("livinghorizon_live_tiles", LiveTiles::target);
-    //?} elif >=1.21.6 {
+    //?} else {
     /*private static final RenderStateShard.OutputStateShard LIVE_OUTPUT =
             new RenderStateShard.OutputStateShard("livinghorizon_live_tiles", LiveTiles::target);
     *///?}
@@ -267,7 +267,6 @@ public final class OctahedralImpostors {
         /*RenderType.CompositeState.CompositeStateBuilder state = RenderType.CompositeState.builder()
                 .setTextureState(textures(page, variant))
                 .setLightmapState(RenderStateShard.LIGHTMAP);
-        //? if >=1.21.6
         if ((variant & LIVE) != 0) state.setOutputState(LIVE_OUTPUT);
         return ofVariant[page] = RenderType.create(name, 1536, pipeline(variant), state.createCompositeState(false));
         *///?}
@@ -363,7 +362,7 @@ public final class OctahedralImpostors {
      * texture ({@link LiveTiles}), for the options set now; only where the live tiles are drawn.
      */
     static RenderType liveType(int page, int layout) {
-        //? if >=1.21.6 {
+        //? if >=1.21.5 {
         return typeOf(page, variant(layout) | LIVE);
         //?} else
         /*throw new UnsupportedOperationException("no live tiles on this version");*/
