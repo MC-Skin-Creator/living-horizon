@@ -32,6 +32,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class MobGridBenchmarkTest {
     private static final double RANGE = 2048;
     private static final String OVERWORLD = "minecraft:overworld";
+    /** Seconds played by {@link #play}, after a warm-up. */
+    private static final int SECONDS = 60;
+    private static final int WARM_UP = 20;
+    /** How far round a player the server simulates mobs, in blocks: a simulation distance of 10 chunks. */
+    private static final double LOADED_REACH = 160;
     /** Mobs in the chunks loaded round 9 players, seen again at each refresh. */
     private static final int LOADED = 5_000;
     private static final String WORN = "{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}";
@@ -69,8 +74,89 @@ class MobGridBenchmarkTest {
             for (int times : new int[] {5, 25}) {
                 results.add(run("real server grown x" + times + " (no limit)", grown(saved.mobs(), times, random), players));
             }
+            played.add(play("real server: its " + saved.mobs().size() + " mobs, its " + players.size() + " players",
+                    saved.mobs(), players, random));
+            played.add(play("real server grown x5 (no limit)", grown(saved.mobs(), 5, random), players, random));
         }
+        played.add(play("9 players far apart, 20,000 mobs (the default)", around(apart, 20_000, 800, random), apart, random));
         report(results);
+    }
+
+    private final List<Played> played = new ArrayList<>();
+
+    /** Thirty seconds of a server, sent whole every five seconds or square by square every second. */
+    private record Played(String name, int mobs, int viewers, double bytesWhole, double bytesSquares,
+            double msWhole, double msSquares, int loaded) {
+    }
+
+    /**
+     * Plays {@link #SECONDS} seconds of a server: every second the mobs within {@link #LOADED_REACH}
+     * of a player (those the server simulates) move, a third of them by a couple of blocks, and the
+     * players walk on. Each player is sent either everything every five seconds, as before, or what
+     * changed every second. Answers the bytes a player is sent per second, and the server's time
+     * per second for the messages, on average.
+     */
+    private static Played play(String name, List<PositionsMessage.Mob> list, List<Viewer> start, Random random) {
+        RememberedMobs whole = new RememberedMobs(), squares = new RememberedMobs();
+        for (PositionsMessage.Mob mob : list) {
+            whole.put(mob);
+            squares.put(mob);
+        }
+        List<SquareSync> syncs = new ArrayList<>();
+        for (int i = 0; i < start.size(); i++) syncs.add(new SquareSync());
+        List<Viewer> viewers = new ArrayList<>(start);
+        long bytesWhole = 0, bytesSquares = 0, nanosWhole = 0, nanosSquares = 0;
+        int loaded = 0;
+        for (int second = -WARM_UP; second < SECONDS; second++) {
+            boolean counted = second >= 0;
+            // Those the server simulates now, moved.
+            List<PositionsMessage.Mob> moved = new ArrayList<>();
+            for (PositionsMessage.Mob mob : whole.values()) {
+                if (!nearAny(mob, viewers)) continue;
+                if (counted && second == 0) loaded++;
+                if (random.nextInt(3) != 0) continue;
+                moved.add(new PositionsMessage.Mob(mob.id(), mob.x() + random.nextGaussian() * 2, mob.y(),
+                        mob.z() + random.nextGaussian() * 2, mob.kind(), mob.dimension(), mob.baby(), mob.variant(),
+                        mob.extra()));
+            }
+            for (PositionsMessage.Mob mob : moved) {
+                whole.putLast(mob);
+                squares.putLast(mob);
+            }
+            // Before: everything, to a fifth of the players each second.
+            long started = System.nanoTime();
+            for (int i = 0; i < viewers.size(); i++) {
+                if ((i + second) % 5 != 0) continue;
+                byte[] message = fullUpdateAfter(whole, viewers.get(i));
+                if (counted) bytesWhole += message.length;
+            }
+            if (counted) nanosWhole += System.nanoTime() - started;
+            // Now: what changed, to every player.
+            started = System.nanoTime();
+            for (int i = 0; i < viewers.size(); i++) {
+                Viewer viewer = viewers.get(i);
+                byte[] message = syncs.get(i).next(squares, viewer.dimension(), viewer.x(), viewer.z(), RANGE);
+                if (counted && message != null) bytesSquares += message.length;
+            }
+            if (counted) nanosSquares += System.nanoTime() - started;
+            // The players walk on, each their own way.
+            for (int i = 0; i < viewers.size(); i++) {
+                Viewer viewer = viewers.get(i);
+                double angle = i * 2.4;
+                viewers.set(i, new Viewer(viewer.dimension(), viewer.x() + Math.cos(angle) * 4, viewer.z() + Math.sin(angle) * 4));
+            }
+        }
+        double perPlayerSecond = (double) SECONDS * viewers.size();
+        return new Played(name, list.size(), viewers.size(), bytesWhole / perPlayerSecond, bytesSquares / perPlayerSecond,
+                nanosWhole / 1e6 / SECONDS, nanosSquares / 1e6 / SECONDS, loaded);
+    }
+
+    private static boolean nearAny(PositionsMessage.Mob mob, List<Viewer> viewers) {
+        for (Viewer viewer : viewers) {
+            double dx = mob.x() - viewer.x(), dz = mob.z() - viewer.z();
+            if (viewer.dimension().equals(mob.dimension()) && dx * dx + dz * dz <= LOADED_REACH * LOADED_REACH) return true;
+        }
+        return false;
     }
 
     /** {@code count} mobs spread round the viewers. */
@@ -222,7 +308,7 @@ class MobGridBenchmarkTest {
         return System.nanoTime() - started;
     }
 
-    private static void report(List<Result> results) throws IOException {
+    private void report(List<Result> results) throws IOException {
         StringBuilder text = new StringBuilder();
         text.append("| Case | Mobs | Players | Full update per player, before | After | Gain "
                 + "| Finding the mobs alone, before | After | Mobs sent per player, before / after "
@@ -234,6 +320,16 @@ class MobGridBenchmarkTest {
                     r.name(), r.mobs(), r.viewers(), r.before(), r.after(), r.before() / Math.max(r.after(), 1e-6),
                     r.findBefore(), r.findAfter(), r.sentBefore(), r.sentAfter(), r.refreshBefore(), r.refreshAfter(),
                     r.cycleBefore(), r.cycleAfter(), r.cycleBefore() / Math.max(r.cycleAfter(), 1e-6)));
+        }
+        if (!played.isEmpty()) {
+            text.append("\n| Played for a minute | Mobs | Players | Loaded mobs | Sent per player, whole every 5 s "
+                    + "| Squares every second | Less | Server, whole every 5 s | Squares every second |\n");
+            text.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
+            for (Played p : played) {
+                text.append(String.format(Locale.ROOT, "| %s | %,d | %d | %,d | %.1f kB/s | %.1f kB/s | x%.1f | %.2f ms/s | %.2f ms/s |%n",
+                        p.name(), p.mobs(), p.viewers(), p.loaded(), p.bytesWhole() / 1000, p.bytesSquares() / 1000,
+                        p.bytesWhole() / Math.max(p.bytesSquares(), 1e-6), p.msWhole(), p.msSquares()));
+            }
         }
         System.out.println(text);
         Path out = Path.of("build", "reports", "mob-grid-bench.md");

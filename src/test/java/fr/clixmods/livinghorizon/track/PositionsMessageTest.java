@@ -26,7 +26,7 @@ class PositionsMessageTest {
     private static final String NETHER = "minecraft:the_nether";
 
     /** Steve, online in the nether, at (1.5, 64, -2), facing 90 degrees. */
-    private static final String STEVE = "00000006" + "00000003" + "00"
+    private static final String STEVE = "00000007" + "00000003" + "00"
             // The dimensions: one, by its id.
             + "01" + "0014" + hex(NETHER)
             // One player, 37 bytes: name, x, y, z, yaw, dimension 0, online.
@@ -34,7 +34,7 @@ class PositionsMessageTest {
             + "42b40000" + "00" + "01";
 
     /** A baby horse (kind 1, variant 513) in the overworld, sent around (0, 0), 2048 blocks. */
-    private static final String HORSE_AROUND = "00000006" + "00000003" + "01"
+    private static final String HORSE_AROUND = "00000007" + "00000003" + "01"
             + "01" + "0013" + hex(OVERWORLD)
             // The circle, 25 bytes: dimension 0, x, z, radius.
             + "19" + "00" + "0000000000000000" + "0000000000000000" + "40a0000000000000"
@@ -46,7 +46,7 @@ class PositionsMessageTest {
      * Alex gliding with an elytra in the overworld, at (0, 120, 0), facing 0 and looking 15 degrees
      * down: the flag version 3 leaves unread, and the pitch at the end of the record, which it skips.
      */
-    private static final String ALEX_GLIDING = "00000006" + "00000003" + "00"
+    private static final String ALEX_GLIDING = "00000007" + "00000003" + "00"
             + "01" + "0013" + hex(OVERWORLD)
             // One player, 40 bytes: name, x, y, z, yaw, dimension 0, online and gliding, pitch.
             + "01" + "28" + "0004" + hex("Alex") + "0000000000000000" + "405e000000000000" + "0000000000000000"
@@ -117,12 +117,12 @@ class PositionsMessageTest {
     @Test
     void readsALaterVersionThatOnlyAddsFields() {
         String record = STEVE.substring(STEVE.indexOf("0005" + hex("Steve")));
-        String later = "00000007" + "00000003" + "00" + "01" + "0014" + hex(NETHER)
+        String later = "00000008" + "00000003" + "00" + "01" + "0014" + hex(NETHER)
                 + "01" + "28" + record + "abcdef" + "0102030405";
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(later));
         assertNotNull(read);
         assertEquals(List.of(STEVE_PLAYER), read.players());
-        assertTrue(new PositionsMessage.Format(7, 3).readableBy(PositionsMessage.VERSION));
+        assertTrue(new PositionsMessage.Format(8, 3).readableBy(PositionsMessage.VERSION));
     }
 
     /**
@@ -155,10 +155,10 @@ class PositionsMessageTest {
     @Test
     void refusesAVersionItCannotRead() {
         byte[] message = bytes(STEVE);
-        message[7] = 7;
+        message[7] = 8;
         assertNull(PositionsMessage.read(message));
         PositionsMessage.Format format = PositionsMessage.format(message);
-        assertEquals(new PositionsMessage.Format(6, 7), format);
+        assertEquals(new PositionsMessage.Format(7, 8), format);
         assertFalse(format.readableBy(PositionsMessage.VERSION));
         assertFalse(new PositionsMessage.Format(1, 1).readableBy(PositionsMessage.VERSION));
     }
@@ -255,7 +255,7 @@ class PositionsMessageTest {
     @Test
     void saysWhetherOfflinePlayersAreListed() {
         String steve = STEVE.substring(STEVE.indexOf("0005" + hex("Steve")) - 2);
-        String unlisted = "00000006" + "00000003" + "02" + "01" + "0014" + hex(NETHER)
+        String unlisted = "00000007" + "00000003" + "02" + "01" + "0014" + hex(NETHER)
                 // Which part: the first of one, then not listed.
                 + "03" + "00" + "01" + "00"
                 + "01" + steve;
@@ -376,6 +376,39 @@ class PositionsMessageTest {
             assertTrue(java.util.Arrays.equals(PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, bare, limit),
                     PositionsMessage.mobs(OVERWORLD, 0, 0, 2048, kept, limit)), "limit " + limit);
         }
+    }
+
+    /** Squares read back as written, kept records or not; the exact bytes of a small one. */
+    @Test
+    void writesAndReadsSquares() {
+        PositionsMessage.Mob horse = new PositionsMessage.Mob(HORSE, 1.5, 70, -2.5, 1, OVERWORLD, true, 513,
+                "{SaddleItem:{id:\"minecraft:saddle\"}}");
+        List<byte[]> kept = new ArrayList<>();
+        kept.add(PositionsMessage.ownRecord(horse));
+        List<byte[]> none = new ArrayList<>();
+        none.add(null);
+        List<PositionsMessage.SquareOut> squares = List.of(PositionsMessage.SquareOut.drop(3, -4),
+                new PositionsMessage.SquareOut(0, -1, false, List.of(horse), kept),
+                new PositionsMessage.SquareOut(-2, 7, false, List.of(), List.of()));
+        PositionsMessage.SquaresWritten written = PositionsMessage.squares(OVERWORLD, 128, true, squares);
+        assertEquals(3, written.sent());
+        List<PositionsMessage.SquareOut> encodedHere = List.of(squares.get(0),
+                new PositionsMessage.SquareOut(0, -1, false, List.of(horse), none), squares.get(2));
+        assertEquals(HexFormat.of().formatHex(written.data()),
+                HexFormat.of().formatHex(PositionsMessage.squares(OVERWORLD, 128, true, encodedHere).data()));
+        PositionsMessage.Squares read = PositionsMessage.read(written.data()).squares();
+        assertEquals(OVERWORLD, read.dimension());
+        assertEquals(128, read.size());
+        assertTrue(read.full());
+        assertEquals(List.of(
+                new PositionsMessage.Square(3, -4, PositionsMessage.SquareState.DROPPED, List.of()),
+                new PositionsMessage.Square(0, -1, PositionsMessage.SquareState.WHOLE, List.of(horse)),
+                new PositionsMessage.Square(-2, 7, PositionsMessage.SquareState.WHOLE, List.of())), read.squares());
+        byte[] small = PositionsMessage.squares(OVERWORLD, 128, false, List.of(PositionsMessage.SquareOut.drop(1, 2))).data();
+        // Versions, the kind, the table, the head (its length, the dimension, 128, not full), one square (dropped, no mob).
+        assertEquals("00000007" + "00000003" + "04" + "01" + "0013" + hex(OVERWORLD)
+                + "04" + "00" + "8001" + "00"
+                + "01" + "0a" + "00000001" + "00000002" + "02" + "00", HexFormat.of().formatHex(small));
     }
 
     @Test
