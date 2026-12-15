@@ -2,14 +2,19 @@ name: build
 
 # Only pull requests trigger it: main is built by the release workflow on the same
 # commit, and a push trigger as well would run every commit twice once a PR is open.
-# Closing is listened to as well: merging a feature/ or fix/ branch cancels its run
-# still in progress, which the merge made pointless. Every job skips on that event.
+# Closing is listened to as well: merging a feature/, fix/ or hotfix/ branch cancels its
+# run still in progress, which the merge made pointless. Every job skips on that event.
 # Labels are listened to for the `build`, `testing` and `testing-ping` labels alone: adding
-# one starts the full build without a new push, removing it falls back to the tests. Any
-# other label, and any label on a pull request into main (always built in full), runs nothing.
+# one starts the full build without a new push, removing it falls back to the tests. Into
+# main (always built in full), adding `build` starts the full build again and anything else
+# runs nothing. Any other label runs nothing.
+# Editing is listened to for a new base alone: a pull request turned towards main for a
+# hotfix (or back to develop) is built for its new base, without a new push; a push made
+# while it pointed at a base it conflicted with started nothing, GitHub runs no workflow on
+# a pull request that does not merge. A new title or description runs nothing.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed, labeled, unlabeled]
+    types: [opened, synchronize, reopened, closed, labeled, unlabeled, edited]
 
 # By default a pull request runs the tests only: the unit tests of every Minecraft
 # version (one Fabric node each, no jar) and the changelog check. Into main
@@ -32,18 +37,22 @@ permissions:
   contents: read
 
 # A newer push to the same branch or PR makes the run in progress obsolete, and so do
-# merging a feature/ or fix/ branch and adding or removing the `build`, `testing` or
-# `testing-ping` label. Any other close (develop into main, a PR closed unmerged) and any
-# other label (or any label into main) take a group of their own, so that they cancel nothing.
+# merging a feature/, fix/ or hotfix/ branch, adding or removing the `build`, `testing` or
+# `testing-ping` label, and a new base. Any other close (develop into main, a PR closed
+# unmerged), any other label (or, into main, any label but `build` added) and any other
+# edit take a group of their own, so that they cancel nothing.
 concurrency:
   group: >-
     ${{ ((github.event.action == 'closed'
     && !(github.event.pull_request.merged
-    && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/'))))
+    && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/')
+    || startsWith(github.head_ref, 'hotfix/'))))
     || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
     && ((github.event.label.name != 'build' && github.event.label.name != 'testing'
     && github.event.label.name != 'testing-ping')
-    || github.base_ref == 'main')))
+    || (github.base_ref == 'main'
+    && !(github.event.action == 'labeled' && github.event.label.name == 'build'))))
+    || (github.event.action == 'edited' && !github.event.changes.base))
     && format('{0}-idle-{1}', github.workflow, github.run_id)
     || format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: true
@@ -55,13 +64,15 @@ jobs:
   # Modrinth, CurseForge and Discord.
   changelog:
     # Nothing on a close, nor on a label other than `build`, `testing` or `testing-ping`,
-    # nor on any label into main.
+    # nor into main on any label but `build` added, nor on an edit that keeps the base.
     if: >-
       github.event.action != 'closed'
+      && (github.event.action != 'edited' || github.event.changes.base)
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
       || ((github.event.label.name == 'build' || github.event.label.name == 'testing'
       || github.event.label.name == 'testing-ping')
-      && github.base_ref != 'main'))
+      && (github.base_ref != 'main'
+      || (github.event.action == 'labeled' && github.event.label.name == 'build'))))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -84,13 +95,15 @@ jobs:
   # `build`, `testing` or `testing-ping` label.
   version:
     # Nothing on a close, nor on a label other than `build`, `testing` or `testing-ping`,
-    # nor on any label into main.
+    # nor into main on any label but `build` added, nor on an edit that keeps the base.
     if: >-
       github.event.action != 'closed'
+      && (github.event.action != 'edited' || github.event.changes.base)
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
       || ((github.event.label.name == 'build' || github.event.label.name == 'testing'
       || github.event.label.name == 'testing-ping')
-      && github.base_ref != 'main'))
+      && (github.base_ref != 'main'
+      || (github.event.action == 'labeled' && github.event.label.name == 'build'))))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}

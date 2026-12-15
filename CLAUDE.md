@@ -233,7 +233,12 @@ the changelog check and the unit tests of every Minecraft version (`:<version>:c
 Fabric node, one runner each, no jar), so every version's branches compile and pass. A pull request into `main` (the release one), or one carrying the
 **`build` label**, builds and tests every Stonecutter target instead and attaches the jars
 as 14-day workflow artifacts: adding the label starts that run without a new push, removing
-it goes back to the tests, any other label runs nothing. A pull request that
+it goes back to the tests, any other label runs nothing. Into `main` the label starts the full
+build again, and a new base (a pull request turned towards `main` for a hotfix) starts the
+run for that base: GitHub runs nothing on a push to a pull request that conflicts with its
+base, so a branch rebuilt on `main` and pushed before its base changed got no run. A hotfix
+is a branch from `main`, its pull request into `main`; `sync-develop` brings it into
+`develop` once released. A pull request that
 only changes Markdown files and the LICENSE skips the tests and targets (the changelog is
 still checked). CI is what checks a change; a pull request is not done until it is green.
 
