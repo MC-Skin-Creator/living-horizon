@@ -30,7 +30,7 @@ public final class Egg24 {
         double above = context.computeOnClient(minecraft -> at.y - minecraft.player.getEyeY());
         Scene.log("eggs2 ee24 at " + at + ", " + (int) across + " blocks across, " + (int) above + " above, "
                 + (int) Math.round(scale) + " times a phantom");
-        if (across < 150) throw new AssertionError("ee24 only " + (int) across + " blocks across");
+        if (across < 120) throw new AssertionError("ee24 only " + (int) across + " blocks across");
         if (above < 60) throw new AssertionError("ee24 only " + (int) above + " blocks above the eye");
         context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, at.x, at.y, at.z));
         context.waitTicks(3);

@@ -47,7 +47,7 @@ public final class GiantPhantom implements Egg {
     /** Blocks per tick it flies; blocks per tick it climbs as it leaves. */
     private static final double SPEED = 0.55, CLIMB = 0.35;
     /** Blocks across within which the player is too close. */
-    private static final double NEAR = 160;
+    private static final double NEAR = 120;
     /** Ticks it circles, at least and the spread; the most it may take to leave. */
     private static final int CIRCLE = 2400, CIRCLE_MORE = 2400, LEAVING = 1600;
     /** Rare: about once in an hour of play. */
