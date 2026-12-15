@@ -209,6 +209,14 @@ final class OverrideBake implements BakeBackend {
         if (liveProjection == null) liveProjection = new CachedOrthoProjectionMatrixBuffer("living horizon live impostors", -1000f, 1000f, true);
         RenderSystem.setProjectionMatrix(liveProjection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
         //?}
+        // Before 1.21.11 the shader textures the tiles' render types set (a page, its normal map or table, the
+        // lightmap) are given back as they were: the game's texture states never clear them, and the next draw
+        // binds every one it finds, Iris's sky and batched entities too. A page closed meanwhile was bound.
+        // From 1.21.11 a render type binds its textures into its own pass, and the game keeps none.
+        //? if <1.21.11 {
+        /*GpuTextureView[] shaderTextures = new GpuTextureView[3];
+        for (int unit = 0; unit < shaderTextures.length; unit++) shaderTextures[unit] = RenderSystem.getShaderTexture(unit);
+        *///?}
         // The world's light: a sheet with normal maps is lit as the figure would be in the world.
         minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.LEVEL);
         try {
@@ -217,6 +225,8 @@ final class OverrideBake implements BakeBackend {
         } finally {
             // What the GUI pass draws next expects the game's own light.
             minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+            //? if <1.21.11
+            /*for (int unit = 0; unit < shaderTextures.length; unit++) RenderSystem.setShaderTexture(unit, shaderTextures[unit]);*/
         }
     }
 
