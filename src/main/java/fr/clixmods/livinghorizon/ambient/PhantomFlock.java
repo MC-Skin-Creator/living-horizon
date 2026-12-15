@@ -36,7 +36,7 @@ public final class PhantomFlock implements Egg {
     private static final double ABOVE = 45, ABOVE_MORE = 45;
     /** Phantoms, at least and the spread; times a phantom's size. */
     private static final int LEAST = 8, MORE = 8;
-    private static final double SCALE = 2.5;
+    private static final double SCALE = 3.5;
     /** Blocks per tick the flock flies; radians a tick its way bends at most. */
     private static final double SPEED = 0.6, BEND = 0.0015;
     /** Blocks between two places in the flock, behind and to each side; blocks a phantom weaves about its place. */

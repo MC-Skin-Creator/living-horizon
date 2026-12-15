@@ -59,7 +59,7 @@ public final class Egg26 {
         if (across < 95) throw new AssertionError("ee26 only " + (int) across + " blocks off");
         context.runOnClient(minecraft -> {
             Aim.lookAt(minecraft.player, at.x, at.y + 0.6, at.z);
-            minecraft.options.fov().set(10);
+            minecraft.options.fov().set(30);
         });
         context.waitTicks(10);
         Scene.screenshot(context, scenario, "ee26-scoped");
