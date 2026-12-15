@@ -35,11 +35,7 @@ public final class Egg26 {
 
     private static void parts(ClientGameTestContext context, TestSingleplayerContext world, Scenario scenario) {
         Scene.command(world, "time set noon");
-        // A lake ahead, one block deep, in rows the fill command takes.
-        for (int z = 100; z <= 220; z += 40) {
-            Scene.command(world, "execute at @p run fill ~-70 ~-1 ~" + z + " ~70 ~-1 ~" + Math.min(220, z + 39) + " minecraft:water");
-        }
-        context.waitTicks(40);
+        Aim.lake(context, world, 26000, 100, 220, 70);
         context.runOnClient(minecraft -> {
             minecraft.player.setYRot(0f);
             minecraft.player.setXRot(0f);

@@ -1,6 +1,8 @@
 package fr.clixmods.livinghorizon.gametest.scenario.eggs;
 
+import fr.clixmods.livinghorizon.gametest.Scene;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -33,5 +35,21 @@ final class Aim {
     /** Blocks across from the player to {@code at}. */
     static double across(LocalPlayer player, Vec3 at) {
         return Math.hypot(at.x - player.getX(), at.z - player.getZ());
+    }
+
+    /**
+     * A lake one block deep in the flat world, {@code from} to {@code to} blocks ahead (south) of
+     * {@code (x, 0)} and {@code half} to each side. Filled from its middle, where the server
+     * holds its chunks: from {@code (x, 0)} the fill of its far rows fails without a word.
+     * The player is back at {@code (x, 0)} after.
+     */
+    static void lake(ClientGameTestContext context, TestSingleplayerContext world, int x, int from, int to, int half) {
+        Scene.command(world, "tp @a " + x + " -60 " + (from + to) / 2 + " 0 0");
+        context.waitTicks(100);
+        for (int z = from; z <= to; z += 30) {
+            Scene.command(world, "fill " + (x - half) + " -61 " + z + " " + (x + half) + " -61 " + Math.min(to, z + 29) + " minecraft:water");
+        }
+        Scene.command(world, "tp @a " + x + " -60 0 0 0");
+        context.waitTicks(100);
     }
 }

@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Easter egg 28, called, facing a wide lake made 150 to 230 blocks ahead: its arms rise out of
+ * Easter egg 28, called, facing a wide lake made 140 to 230 blocks ahead: its arms rise out of
  * the water there, stand a while, and sink back.
  */
 public final class Egg28 {
@@ -22,10 +22,7 @@ public final class Egg28 {
 
     public static void run(ClientGameTestContext context, TestSingleplayerContext world, Scenario scenario) {
         Scene.command(world, "time set noon");
-        for (int z = 150; z <= 230; z += 40) {
-            Scene.command(world, "execute at @p run fill ~-120 ~-1 ~" + z + " ~120 ~-1 ~" + Math.min(230, z + 39) + " minecraft:water");
-        }
-        context.waitTicks(40);
+        Aim.lake(context, world, 28000, 140, 230, 90);
         context.runOnClient(minecraft -> {
             minecraft.player.setYRot(0f);
             minecraft.player.setXRot(0f);
