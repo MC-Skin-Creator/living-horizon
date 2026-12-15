@@ -26,13 +26,14 @@ import java.util.Set;
 /**
  * The video memory F3 says the simplified images take ({@link ImpostorAtlas#videoMemory}) against
  * what OpenGL says their textures and buffers take, level by level: every texture the mod names under
- * {@code livinghorizon:impostors/} (pages, normal maps, tables, previews), the targets the views are
+ * {@code livinghorizon:impostors/} (pages, normal maps, glow layers, tables, previews), the targets the views are
  * drawn in and the picture thread's own. Taken with mobs pictured, with the impostor screen open (its
  * previews), once it closed, and after Normal Map was turned off (pages of another layout). With the
  * game on OpenGL only. Screenshot {@code videomemory-f3}: the line in F3 (the mod's panel before 1.21.9).
  */
 public final class VideoMemoryScenario implements Scenario {
-    private static final String[] MOBS = {"cow", "pig", "villager", "sheep", "horse"};
+    /** The spider's eyes glow: its page gets a glow layer, counted with the pages. */
+    private static final String[] MOBS = {"cow", "pig", "villager", "sheep", "horse", "spider"};
 
     @Override
     public String name() {
@@ -47,13 +48,18 @@ public final class VideoMemoryScenario implements Scenario {
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             double ground = context.computeOnClient(minecraft -> minecraft.player.getY());
+            // The spider stays.
+            Scene.command(world, "difficulty easy");
             for (int i = 0; i < MOBS.length; i++) {
-                Scene.command(world, String.format(Locale.ROOT, "summon %s %.1f %.2f 24 {NoAI:1b,Rotation:[160f,0f]}",
+                Scene.command(world, String.format(Locale.ROOT, "summon %s %.1f %.2f 24 {NoAI:1b,PersistenceRequired:1b,Rotation:[160f,0f]}",
                         MOBS[i], (i - MOBS.length / 2) * 2.5, ground));
             }
             Scene.command(world, String.format(Locale.ROOT, "tp @p 0.5 %.2f 4.5 0 10", ground));
             waitForPictures(context);
             compare(context, "pictured");
+            if (context.computeOnClient(VideoMemoryScenario::glowLayers) == 0) {
+                throw new AssertionError("The spider's page has no glow layer to count");
+            }
 
             context.runOnClient(minecraft -> minecraft.setScreen(new ImpostorScreen(null)));
             context.waitTicks(60);
@@ -219,6 +225,15 @@ public final class VideoMemoryScenario implements Scenario {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("The backend's read-back buffers could not be counted", e);
         }
+    }
+
+    /** The pages' glow layers the mod has registered. */
+    private static int glowLayers(Minecraft minecraft) {
+        int layers = 0;
+        for (Object name : registered(minecraft).keySet()) {
+            if (name.toString().startsWith(LivingHorizonClient.MOD_ID + ":impostors/") && name.toString().endsWith("_glow")) layers++;
+        }
+        return layers;
     }
 
     @SuppressWarnings("unchecked")
