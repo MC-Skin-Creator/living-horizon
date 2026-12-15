@@ -511,9 +511,17 @@ come back, add it here in the same pull request: this file is what the next sess
   empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DhDepth.frame`
   combines the two from 26.2 only; older versions keep OpenGL's -1..1.
 - **Octahedral pictures jumping from one frame to the next under a shader pack** (they turn smoothly
-  without one): a pack draws them as classic pictures. On 26.4 our shader blends them into the live
-  tiles first (`LiveTiles`, `docs/technical.md`, "Live tiles"); elsewhere, or once drawing them failed
-  ("Drawing the live tiles failed" in the log), the pack draws the nearest frame. A figure a model
+  without one): a pack draws them as classic pictures. On every version our shader blends them into
+  the live tiles first (`LiveTiles`, `docs/technical.md`, "Live tiles"); once drawing them failed
+  ("Drawing the live tiles failed" in the log), the pack draws the nearest frame for the rest of the
+  game. They are drawn by the version's backend (`BakeBackend.drawLive`), before the bakes: in the GUI
+  pass from 1.21.6 (`GuiRendererMixin`; `OverrideBake`: its own render pass from 26.3, a render type
+  whose output is a target round the live texture before), at the start of the next frame before
+  (`GameRendererMixin`, `render` HEAD; `DeviceBake` on 1.21.5, the same output; `GlBake` before, its
+  target standing in for the main one, `ImpostorAtlas.drawing`). Tiles empty and the figures gone on
+  1.21.2 to 1.21.4: a live `ShaderProgram` that did not compile, which the game draws nothing with and
+  says nothing of (`OctahedralImpostors.typeOf` asks `getProgram` and throws). A tile drawn on screen
+  instead: the live target not handed out while it draws (`liveTarget`, `drawing`). A figure a model
   for one frame as it becomes a picture: its tile is drawn after the world, for the next frame. The
   `octaswitch` scenario's `steps` line says it: the largest step far above the median is a jump.
   Pictures there blinking now and then into their model or nothing: a tile is its figure's by id, not
@@ -522,8 +530,12 @@ come back, add it here in the same pull request: this file is what the next sess
   when the texture is full, the longest unclaimed first (`LiveSlots.IDLE`); a mob the game left to the
   mod gets its model from the mod. "PreparedFrame already in use" as a world opens: tiles drawn on a
   frame with no world (a menu), from slots given back meanwhile; they are drawn only after the world's
-  extraction (`ImpostorRenderer.takeExtracted`). The `liveflicker` scenario counts the blinks by cause,
-  and goes through the title screen and back.
+  extraction (`ImpostorRenderer.takeExtracted`), and before 1.21.6 only while a world is open. The
+  `liveflicker` scenario counts the blinks by cause, and goes through the title screen and back; on
+  lavapipe (`LH_GRAPHICS=vulkan`) *Skip Hidden Mobs* adds blinks of its own, pack or not: read the
+  model and nothing causes. Run `octaswitch,liveflicker,videomemory` with `--shaders`, with OpenGL and
+  with Vulkan from 26.3 (Iris for 26.2 has no Vulkan); the client game tests start at 1.21.4, so check
+  an older version by hand (`runClient`, Iris and Sodium in `-Dfabric.addMods`, a villager to walk round).
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.
@@ -563,6 +575,11 @@ come back, add it here in the same pull request: this file is what the next sess
   entity distance, since a mob the game draws itself is never an impostor; closer, the counts
   stay 0 and say nothing. On 26.3 the game's copy of a depth texture fails ("No color buffer")
   and blackened the screen: `OverrideBake.readDepth` reads it straight from OpenGL.
+- **Octahedral pictures without their depth on 1.21.5** (no parallax, flat normal maps; "out of
+  bounds PBO access" or `GL_INVALID_OPERATION` from `glGetTextureImage` in the log; views drawn on
+  the game's thread, as when the picture thread's context is refused under Iris on Xvfb): the game
+  leaves its last read-back buffer bound for pixel reads, and its last copy's row length set.
+  `DeviceBake.readDepth` clears that state for the read and puts it back.
 - **Far terrain depth lost under shaders from 26.2** (depth view empty or uniform, nothing
   hidden behind the far terrain, only with a pack on): Iris's shadow pass draws its entities
   through the same `PreparedFrame.executeSolid` / `executeTranslucent` steps as the world,

@@ -27,8 +27,8 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Octahedral pictures under a shader pack as a player meets them ({@code run.sh liveflicker --shaders <pack>};
- * on 26.4, where they are drawn through live tiles): villagers and cows, a few walking, from just past
+ * Octahedral pictures under a shader pack as a player meets them ({@code run.sh liveflicker --shaders <pack>},
+ * drawn through live tiles on every version): villagers and cows, a few walking, from just past
  * Simplification Distance to copies the server no longer sends, a crowd close by and mobs behind the
  * player. The camera walks towards them and back while strafing, sprints, turns round, and the crowd is
  * pictured large enough to fill the live texture; then every picture is made again, and the pack loaded again.

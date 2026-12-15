@@ -1120,12 +1120,12 @@ camera, folds the way to the camera onto the grid and picks the frames:
   packed page's alpha or the normal map's blue), as the page's sampler read it before: the nearest
   texel magnified, two levels blended farther (read at one level only, a texel here and there moved
   across the figure); kept in the rectangle within 3 texels, the depth the tile's bled border held,
-  and the frame's plane farther. Under a shader pack, which draws the nearest frame through the
-  game's sampler (`ImpostorRenderer.quad`), the quad covers the frame's rectangle, `INSET` in, from
-  the rectangles kept on the CPU (`Sheet.rects`); those sheets keep `TrimmedFrames.MARGIN` round the
-  figure, so that the sampler never reaches the next rectangle, and a sheet baked for the other path
-  is left out the frame a pack comes on or goes (`Sheet.forShader`). A palette was the only thing
-  that trimmed a sheet before: a resource pack of many shades, *Normal Map* off or a shader pack lost
+  and the frame's plane farther. Where a shader pack draws the nearest frame through the game's
+  sampler (without live tiles, below: `ImpostorRenderer.quad`), the quad covers the frame's
+  rectangle, `INSET` in, from the rectangles kept on the CPU (`Sheet.rects`); those sheets keep
+  `TrimmedFrames.MARGIN` round the figure, so that the sampler never reaches the next rectangle, and
+  a sheet baked for the other path is left out the frame a pack comes on or goes (`Sheet.forShader`).
+  A palette was the only thing that trimmed a sheet before: a resource pack of many shades, *Normal Map* off or a shader pack lost
   the trimming, and with frames a whole tile each a sheet took four times v0.20.0's. An octahedral
   sheet's bake sets aside half its frames' rows (`room`), and once
   trimmed the sheet takes the first run it fits, often a gap another left: set aside whole and kept
@@ -1143,67 +1143,114 @@ Then the light where the figure stands and the fog, as `entity.fsh` does. A mode
 to a picture's angle before the switch (`impostorTurn`): the picture shows the way it faces.
 
 **Under a shader pack** the pack draws every entity with its own shaders, which know nothing of
-ours. The nearest frame is picked on the CPU (`ImpostorViews.pick`) and drawn through the classic
-render type, turned to the camera and leant (`ImpostorLean`), its normal map in the pack's packing
-(`ImpostorPixels.normals`) when the pack reads normal maps. No blending, parallax or strips there. Its
-octahedral sheets have keys of their own (baked for the pack or for our shader), so a pack turned
-on or off throws away only the classic sheets, whose normal maps depend on it (`keepOctahedral`):
-turned back, the octahedral ones are still there.
+ours, so our shader first draws the octahedral figures into tiles the pack draws (*Live tiles*,
+below). Only where our shader is missing or drawing the tiles failed is the nearest frame picked on
+the CPU (`ImpostorViews.pick`) and drawn through the classic render type, turned to the camera and
+leant (`ImpostorLean`), its normal map in the pack's packing (`ImpostorPixels.normals`) when the
+pack reads normal maps. No blending, parallax or strips there. Its octahedral sheets have keys of
+their own (baked for the pack or for our shader), so a pack turned on or off throws away only the
+classic sheets, whose normal maps depend on it (`keepOctahedral`): turned back, the octahedral ones
+are still there.
 
-**Live tiles** (26.4 for now, `LiveTiles`, `BakeBackend.drawsLive`): under a pack the sheets stay our
-shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a pack on",
-read once in `settle`), and our shader draws each figure into a tile of a texture of the mod's own,
-`livinghorizon:impostors/live` (1024 square, one level, read texel by texel), as it would on screen:
-the `LIVE` define of `octahedral_impostor_renderpearl` places the corners at the tile through an
-orthographic projection, while the point of the quad stays the billboard square (`octaCorner`), so
-the frames, weights, parallax and normal-mapped light (the world's, `Lighting.Entry.LEVEL`) are
-worked out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the
-alpha on the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The
-pack then draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the
-same square, leant by `ImpostorLean`). The tiles are drawn in the GUI pass, before the bakes
-(`GuiRendererMixin`), which may give a sheet's rows to another, and only after a frame that extracted
-the world (a menu or a loading screen gives them back: `ImpostorRenderer.takeExtracted`), in a pass
-of colour alone that clears nothing (`OverrideBake.drawLive`), so a frame draws its figures from the
-tiles drawn before. A tile is its figure's by id (`LiveSlots`, claimed with the figure's UUID, the
-slot kept on `GhostRenderer.Shown` to find it at once), so a copy and its real mob, or a puppet made
-again, share it; what it shows stays until it is drawn again, so a figure back in view after a few
-frames is drawn from its last picture; one that changes size class is drawn from its old tile until
-the new one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the tile was drawn
-from (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed for longest give way
-to a newcomer, a tier at a time until one fits (`LiveSlots.IDLE`: 60 frames, then 16, 4 and 1), never
+**Live tiles** (`LiveTiles`, on every version: `BakeBackend.drawsLive`): under a pack the sheets
+stay our shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a
+pack on", read once in `settle`), and our shader draws each figure into a tile of a texture of the
+mod's own, `livinghorizon:impostors/live` (1024 square, one level, read texel by texel), as it would
+on screen: its `LIVE` variant (`OctahedralImpostors.LIVE`, `liveType`) places the corners at the
+tile through an orthographic projection, while the point of the quad stays the billboard square
+(`octaCorner`), so the frames, weights, parallax and normal-mapped light (the world's) are worked
+out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the alpha on
+the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The pack then
+draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the same square,
+leant by `ImpostorLean`); from 1.21.9 to 26.1, where impostors have outlines, one drawn from its
+tile is outlined through that tile's cut-out (`ImpostorRenderer.drawOutlines`). The tiles are drawn
+once a frame, before the bakes, which may give a sheet's rows to another: in the GUI pass from
+1.21.6 (`GuiRendererMixin`, at the end of `preparePictureInPicture`), from that frame's figures;
+before, at the start of the next frame (`GameRendererMixin`, `render` HEAD), from the frame before's
+(`ImpostorRenderer.FRAME` is emptied by the next extraction only). Either way a frame draws its
+figures from the tiles drawn before it, and tiles are drawn only after a frame that extracted the
+world (a menu or a loading screen gives them back: `ImpostorRenderer.takeExtracted`; before 1.21.6 a
+world left in between too). Before 1.21.6 a tick runs between a figure's lookup and its tile: a
+board keeps the sheets' generation (`ImpostorAtlas.generation`) and is skipped once a reset threw
+its sheet away (`submitLive`). Each backend draws them in colour alone, into a texture cleared once
+as it is made and never again, through an orthographic projection in its pixels (y down), with the
+world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
+
+- **From 26.3** (`OverrideBake`): a render pass of its own on the live texture (`livePass`: from 26.4
+  with the layout `RenderPassLayouts.COLOR_ONLY`, none on 26.3), from a storage of its own through
+  the feature dispatcher.
+- **1.21.6 to 26.2** (`OverrideBake`): each render type opens a pass of its own, on its output's
+  target. The live one's output (`OctahedralImpostors.LIVE_OUTPUT`: an `OutputTarget` set with
+  `RenderSetup.setOutputTarget` from 1.21.11, an `OutputStateShard` on the composite state before,
+  whose `setOutputState` the access widener opens) is a target of colour alone round the live
+  texture (`OverrideBake.LiveTarget`), handed out by `BakeBackend.liveTarget` only while the tiles
+  are drawn, the output overrides set aside meanwhile. The figures go through a storage of its own
+  on 26.2, the feature dispatcher's then `endBatch` from 1.21.9 to 26.1, the game's buffer source
+  before. The live pipeline has no depth (`NO_DEPTH_TEST` and no depth write up to 1.21.11, no depth
+  stencil state from 26.1): the game's checks want a depth texture otherwise, and Vulkan binds a
+  pipeline in a pass without depth only when it has no depth state.
+- **1.21.5** (`DeviceBake`): the same `OutputStateShard` round a target of its own
+  (`DeviceBake.LiveTarget`; the access widener opens `setOutputState` from 1.21.5), filled through
+  the game's buffer source at the start of the frame, with an identity model view and the level's
+  light (`Lighting.setupLevel`, `setupNetherLevel` where the light is constant).
+- **Before 1.21.5** (`GlBake`): plain OpenGL into a `TextureTarget` without depth that owns the live
+  texture and stands in for the main target meanwhile (`ImpostorAtlas.drawing`, which
+  `MinecraftMixin` hands out: from 1.21.2 every render type binds the main target as it is set up;
+  before, `MAIN_TARGET` binds nothing and the target bound by `bindWrite` takes them), with an
+  identity model view and the level's light, along the world's axes before 1.20.5
+  (`Lighting.setupLevel(new Matrix4f())`). Making or deleting a target leaves no framebuffer bound,
+  so the one bound before is bound again. The target stays out of `GlBake`'s own, so the live
+  texture is counted once (`LiveTiles.memory`).
+
+A tile is its figure's by id (`LiveSlots`, claimed with the figure's UUID, the slot kept on
+`GhostRenderer.Shown` to find it at once), so a copy and its real mob, or a puppet made again, share
+it; what it shows stays until it is drawn again, so a figure back in view after a few frames is
+drawn from its last picture; one that changes size class is drawn from its old tile until the new
+one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the tile was drawn from
+(`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed for longest give way to a
+newcomer, a tier at a time until one fits (`LiveSlots.IDLE`: 60 frames, then 16, 4 and 1), never
 those claimed in the last frame, so a figure hidden a moment behind a hill keeps its own; a figure
-keeps its tile (drawn as large as it holds), one without is its model. Only a figure new to its tiles is a model for a frame, and a mob the game
-left to the mod is then drawn as its model by the mod (`GhostRenderer.forced`), which draws nothing
-out of view, so nothing out of view takes a tile. The `liveflicker` scenario counts, frame by frame
-and by cause, each figure drawn otherwise than from its tile (`LiveTrace`). The read-back rows run
-bottom up on OpenGL and Vulkan alike (`BakeBackend.liveFlipped`). The pack gets no normal map for a
-tile: `IrisNormals` registers its loader for the pages' class, and the live texture is another
-(`OverrideBake.LiveTexture`), so the pack lights each tile as a flat picture over the light our shader
-gave it. *Shader Lighting* (`impostorShading`, `relief`) then changes only the classic pictures; the
+keeps its tile (drawn as large as it holds), one without is its model. Only a figure new to its
+tiles is a model for a frame, and a mob the game left to the mod is then drawn as its model by the
+mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
+The `liveflicker` scenario counts, frame by frame and by cause, each figure drawn otherwise than
+from its tile (`LiveTrace`). The read-back rows run bottom up on OpenGL and Vulkan alike
+(`BakeBackend.liveFlipped`). The pack gets no normal map for a tile: `IrisNormals` registers its
+loader for the pages' class, and the live texture is another (each backend's `LiveTexture`, never a
+`PageTexture`), so the pack lights each tile as a flat picture over the light our shader gave it.
+*Shader Lighting* (`impostorShading`, `relief`) then changes only the classic pictures; the
 octahedral ones follow *Normal Map* (`impostorOctaNormals`), as without a pack. A normal map of the
-tiles would need one drawn beside them, which there is not. Where the backend draws none, or
-once drawing them threw (logged once), the pack draws the nearest frame as above. The `octaswitch`
-scenario logs how much the picture changes per 3 degrees and saves the tiles.
+tiles would need one drawn beside them, which there is not. Once drawing them threw (logged once),
+the pack draws the nearest frame as above for the rest of the game. With Vulkan a pack is on from
+26.3 only: Iris for 26.2 draws with OpenGL alone. The `octaswitch` scenario logs how much the
+picture changes per 3 degrees and saves the tiles; like every client game test it runs from 1.21.4,
+and the older versions are checked by hand (`runClient` with Iris and Sodium).
 
 On every version, the shader too (`OctahedralImpostors.supported()`). 1.21.6 to 26.2 share
 `octahedral_impostor` (the includes it reads are the same there), whose normal map is a sampler up
 to 26.1 and a bind group on 26.2; before 1.21.11 its render type is built from a composite state,
 opened by the access widener. 26.3's shaders take their includes and locations another way
 (`octahedral_impostor_renderpearl`). From 1.20.1 to 1.21.5 `octahedral_impostor_legacy` reads the
-game's plain uniforms: a pipeline on 1.21.5, a `ShaderProgram` the game makes when asked from
-1.21.2 (`octahedral_impostor_program.json`), and before that a `ShaderInstance` the game makes with
-its own as resources load, registered by `Events.shader` (`octahedral_impostor_legacy.json`). The
-variant is the define `VARIANT` where the game takes defines, a uniform set by the render type's
-texturing state before. Before 1.20.5 the entities' vertices come turned with the camera:
-`IViewRotMat` turns them back, and the normals into the lights' space. Before 1.21.2 the game
-resolves no other mod's include, so the build writes `octahedral_impostor.glsl` into the legacy
-shaders, and each jar holds only the shaders its version reads (`gradle/target.gradle.kts`): from
-1.21.2 the game resolves every mod's includes as resources load, and the 1.21.6 ones' made it drop
-every resource pack. `DeviceBake` (1.21.5) and `GlBake` (before) read each view's depth straight
-from OpenGL for the octahedral normal maps (`readsDepth`), lit evenly (before 1.20.5, whose light
-shader makes the directions of unit length, from the camera's side). Not done yet: outlines
-(debug boxes) of octahedral figures drawn by the shader, and a camera below a figure (it sees the
-horizon's frames).
+game's plain uniforms: a pipeline on 1.21.5, a `ShaderProgram` the game makes when asked from 1.21.2
+(`octahedral_impostor_program.json`), and before that a `ShaderInstance` the game makes with its own
+as resources load, registered by `Events.shader` (`octahedral_impostor_legacy.json`). The variant is
+the define `VARIANT` where the game takes defines, a uniform set by the render type's texturing
+state before, the live types' with `LIVE` (32) added. The live paths are behind `#ifdef LIVE` from
+1.21.6 and under `(Variant & 32) != 0` in the legacy shader, where the quad's corner comes from
+`UV1.x` and the tile's pixel from `UV2` and `UV1.y`. From 1.21.2 to 1.21.4 the game draws nothing
+with a `ShaderProgram` that did not compile, and says nothing: `OctahedralImpostors.typeOf` asks
+`ShaderManager.getProgram` for a live variant first and throws, which turns the tiles off. Before
+1.20.5 the entities' vertices come turned with the camera: `IViewRotMat` turns them back, and the
+normals into the lights' space; not on the live path, whose vertices come at an identity pose, along
+the world's axes. Before 1.21.2 the game resolves no other mod's include, so the build writes
+`octahedral_impostor.glsl` into the legacy shaders, and each jar holds only the shaders its version
+reads (`gradle/target.gradle.kts`): from 1.21.2 the game resolves every mod's includes as resources
+load, and the 1.21.6 ones' made it drop every resource pack. `DeviceBake` (1.21.5) and `GlBake`
+(before) read each view's depth straight from OpenGL for the octahedral normal maps (`readsDepth`),
+lit evenly (before 1.20.5, whose light shader makes the directions of unit length, from the camera's
+side). Not done yet: outlines (debug boxes) of octahedral figures the shader draws on screen (one
+drawn from its live tile has its tile's), and a camera below a figure (it sees the horizon's
+frames).
 
 The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
 Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
@@ -1365,8 +1412,8 @@ spyglass is its model, not a magnified picture.
   registered for the page textures' class (`compat/IrisNormals`, its loader registry, not its
   API), which answers with a texture that only borrows the normal map, since Iris closes what
   it is handed when it reloads. A sheet then has twice the levels, saved under a fingerprint
-  of its own, and takes twice the memory in the budgets below. On 26.4 only the classic sheets
-  get one: the octahedral ones reach the pack through the live tiles, which have none (*Live tiles*).
+  of its own, and takes twice the memory in the budgets below. Only the classic sheets get one:
+  the octahedral ones reach the pack through the live tiles, which have none (*Live tiles*).
   A pack that reads no normal map
   keeps the pictures the game shades: lit evenly, they came out brighter than their models.
   From 26.3 the game's copy of a depth texture reads a colour buffer that is not there (an
@@ -1398,7 +1445,8 @@ spyglass is its model, not a magnified picture.
 
 Each range has a backend of its own (`BakeBackend`: `OverrideBake` from 1.21.6, `DeviceBake` on
 1.21.5, `GlBake` before), in a file wrapped whole in a Stonecutter guard: it makes the page
-textures, draws and reads back the views, and writes a sheet into its page. Everything else
+textures, draws and reads back the views, writes a sheet into its page, and makes and draws the
+live tiles under a shader pack, where and when the views are drawn (*Live tiles*). Everything else
 (the queue, the rows, staging a figure, what is done with the pictures) is shared in
 `ImpostorAtlas`. Up to 1.21.5 the memory a sheet is written from is freed once a fence says the GPU
 is past the write (`DeviceBake.upload`, `GlBake.freeOnceRead`): AMD's driver reads it after the call
@@ -2464,7 +2512,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 | `impostorBirds` | Simplified Birds | `classic` | `off`, `classic` | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
 | `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles and mannequins drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
 | `impostorPlayers` | Simplified Players | `octahedral` | `off`, `classic`, `octahedral` | Distant players become impostors too; off, they keep their whole model at any distance |
-| `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; on 26.4 the classic pictures only (the octahedral ones go through the live tiles) |
+| `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
 | `impostorPixels` | Simplification Size | `10` pixels | 0 to 64 | A figure shorter than this on screen is an impostor too, even closer than `impostorDistance` (`0`: the distance alone) |
 | `impostorMobMemory` | Mob Picture Memory | `1024` MB | 64 to 4096 | Video memory the mobs' pictures may take, apart from the players' |
