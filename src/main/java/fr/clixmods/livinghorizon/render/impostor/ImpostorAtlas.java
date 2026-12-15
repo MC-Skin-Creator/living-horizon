@@ -873,6 +873,14 @@ public final class ImpostorAtlas {
     private ImpostorAtlas() {
     }
 
+    /**
+     * Bumped by every reset ({@link #settle}): a sheet looked up before it may be on a page thrown away,
+     * or on rows given to another. For the live tiles, drawn from figures looked up earlier.
+     */
+    static int generation() {
+        return generation;
+    }
+
     /** The game's textures were reloaded: every picture may be out of date. */
     public static void invalidate() {
         dirty = true;

@@ -57,6 +57,8 @@ public final class ImpostorRenderer {
         float tileScale = 1f;
         /** Where its tile is drawn in the GUI pass: its corner (x, y << 16) and pixels along a side. */
         int tileOrigin, tilePixels;
+        /** The pictures' generation its sheet was looked up in ({@link ImpostorAtlas#generation()}). */
+        int generation;
     }
 
     /**
@@ -228,6 +230,7 @@ public final class ImpostorRenderer {
         board.yaw = yaw;
         board.lit = lit;
         board.live = live;
+        board.generation = ImpostorAtlas.generation();
         // Where the tile it is drawn from is read, worked out now: the slots change only as figures claim them.
         board.fromTile = live >= 0 && from >= 0;
         if (board.fromTile) {
@@ -490,6 +493,9 @@ public final class ImpostorRenderer {
             Billboard board = FRAME.get(i);
             // Where it is drawn worked out here, before the game prepares the batch: nothing may throw there.
             if (board.live < 0 || !LiveTiles.held(board.live)) continue;
+            // Its sheet thrown away since it was looked up (a reload, before 1.21.6 a tick between the two):
+            // its page gone, or its rows another's. Its tile is drawn again from the next frame's.
+            if (board.generation != ImpostorAtlas.generation()) continue;
             board.tileOrigin = LiveTiles.x(board.live) | LiveTiles.y(board.live) << 16;
             board.tilePixels = LiveTiles.pixels(board.live);
             // Drawn once, by the first figure of its owner this frame (a copy and its mob both pictured).
