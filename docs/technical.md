@@ -1200,10 +1200,16 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
   identity model view and the level's light, along the world's axes before 1.20.5
   (`Lighting.setupLevel(new Matrix4f())`). Making or deleting a target leaves no framebuffer bound,
   so the one bound before is bound again. The target stays out of `GlBake`'s own, so the live
-  texture is counted once (`LiveTiles.memory`). The game's shader textures 0 to 2, which the tiles'
-  render types set to a page, its normal map or table and the lightmap, are given back as they were:
-  Iris binds them for each shader of its own, the sky's first, and a page the bakes threw away right
-  after (a resource reload) left a deleted name there, on which the driver crashed.
+  texture is counted once (`LiveTiles.memory`).
+
+Up to 1.21.10 the tiles' render types set the game's shader textures 0 to 2 (a page, its normal map
+or table, the lightmap), which its texture states never clear, and the next draw binds whatever it
+finds there: before 1.21.5 Iris binds them for each shader of its own, the sky's first; from 1.21.5
+the game's render types bind every one into their pass, as Iris's batched entities (up to 1.21.8)
+and its sky horizon (1.21.6 to 1.21.10) do. A page the bakes threw away right after (a resource
+reload) left a deleted name there, on which the driver crashed (1.20.4). Each `drawLive` gives them
+back as they were: a texture name before 1.21.5, a `GpuTexture` on 1.21.5, a `GpuTextureView` from
+1.21.6. From 1.21.11 a render type binds its textures into its own pass, and the game keeps none.
 
 A tile is its figure's by id (`LiveSlots`, claimed with the figure's UUID, the slot kept on
 `GhostRenderer.Shown` to find it at once), so a copy and its real mob, or a puppet made again, share

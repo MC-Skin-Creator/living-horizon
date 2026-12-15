@@ -584,8 +584,11 @@ come back, add it here in the same pull request: this file is what the next sess
   `glBindTextureUnit`, from Iris's `ExtendedShader.apply` as it draws the sky; seen on 1.20.4 with
   Iris 1.6.17): Iris binds the game's shader textures 0 to 2 for each shader of its own, and the live
   tiles' render types had left a page's name there, which the reset following the reload deleted.
-  `GlBake.drawLive` gives them back as they were; anything else that draws with the mod's render
-  types outside the world's draw must do the same. The `livereload` scenario reloads under a pack.
+  Up to 1.21.10 the game keeps those textures (a `GpuTexture` on 1.21.5, a view from 1.21.6), no
+  texture state clears them and the next draw binds whatever is there, Iris's batched entities and
+  sky horizon too: every `drawLive` (`GlBake`, `DeviceBake`, `OverrideBake` to 1.21.10) gives them back
+  as they were; anything else that draws with the mod's render types outside the world's draw must
+  do the same. From 1.21.11 the game keeps none. The `livereload` scenario reloads under a pack.
 - **Far terrain depth lost under shaders from 26.2** (depth view empty or uniform, nothing
   hidden behind the far terrain, only with a pack on): Iris's shadow pass draws its entities
   through the same `PreparedFrame.executeSolid` / `executeTranslucent` steps as the world,
