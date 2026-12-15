@@ -201,9 +201,7 @@ final class DeviceBake implements BakeBackend {
                     break;
                 }
                 if (batch.depths != null && target.getDepthTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) {
-                    float[] depth = new float[render * render];
-                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(gl.glId(), depth);
-                    batch.depths[view] = ImpostorPixels.heights(depth, false);
+                    batch.depths[view] = ImpostorPixels.heights(readDepth(gl, render), false);
                 }
                 boolean last = view == batch.views - 1;
                 encoder.copyTextureToBuffer(target.getColorTexture(), batch.buffer, batch.bytes * view,
@@ -219,6 +217,36 @@ final class DeviceBake implements BakeBackend {
             Lighting.setupFor3DItems();
         }
         return batch.next >= batch.views;
+    }
+
+    /^*
+     * The depth of a view just drawn, bottom row first, straight from OpenGL, into memory of ours. The
+     * game leaves the last read-back buffer it made bound for pixel reads (the read then went into that
+     * buffer, past its end: an OpenGL error, and no depth), and its last copy's row length set. The pack
+     * state OpenGL reads it with is put back as it was found.
+     ^/
+    private static float[] readDepth(com.mojang.blaze3d.opengl.GlTexture depth, int render) {
+        float[] out = new float[render * render];
+        int pack = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        int alignment = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT);
+        int rowLength = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH);
+        int skipPixels = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_PIXELS);
+        int skipRows = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_ROWS);
+        try {
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT, 4);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_PIXELS, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_ROWS, 0);
+            fr.clixmods.livinghorizon.compat.GlCalls.readDepth(depth.glId(), out);
+        } finally {
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT, alignment);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, rowLength);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_PIXELS, skipPixels);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_ROWS, skipRows);
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, pack);
+        }
+        return out;
     }
 
     /^* The views are read back: their pixels go on to the batch's read back. ^/
