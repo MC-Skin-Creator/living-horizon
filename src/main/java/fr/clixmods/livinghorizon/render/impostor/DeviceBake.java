@@ -359,6 +359,11 @@ final class DeviceBake implements BakeBackend {
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         // Whatever is still pending goes where it belongs, before the live tiles' render types are filled.
         buffers.endBatch();
+        // The shader textures the tiles' render types set (a page, its normal map or table, the lightmap),
+        // given back as they were: the game's texture states never clear them, and the next draw binds every
+        // one it finds, Iris's batched entities too. A page closed meanwhile (a resource reload) was bound.
+        GpuTexture[] shaderTextures = new GpuTexture[3];
+        for (int unit = 0; unit < shaderTextures.length; unit++) shaderTextures[unit] = RenderSystem.getShaderTexture(unit);
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         RenderSystem.backupProjectionMatrix();
         modelView.pushMatrix().identity();
@@ -378,6 +383,7 @@ final class DeviceBake implements BakeBackend {
             modelView.popMatrix();
             RenderSystem.restoreProjectionMatrix();
             Lighting.setupFor3DItems();
+            for (int unit = 0; unit < shaderTextures.length; unit++) RenderSystem.setShaderTexture(unit, shaderTextures[unit]);
         }
     }
 
