@@ -99,10 +99,13 @@ What breaks it:
 ## Sharing positions from the server
 
 A server with the mod tells the clients that have the mod where everyone is
-(`track/PositionPublisher`). It uses the mod's own network channel,
-`livinghorizon:positions` (`platform/Network`, on the loader's networking: Fabric's payloads,
-a named channel before 1.20.5; NeoForge's; Forge's channels, its `NetworkRegistry` before
-1.20.2). Nothing goes through the scoreboard or any other part of the
+(`track/PositionPublisher`). It uses the mod's own network channels,
+`livinghorizon:positions` and `livinghorizon:mob_squares` (`platform/Network`, on the loader's
+networking: Fabric's payloads, a named channel before 1.20.5; NeoForge's; Forge's channels, its
+`NetworkRegistry` before 1.20.2). The second carries the mobs square by square (see
+[Mobs square by square](#mobs-square-by-square)); only a client of version 7 of the messages
+opens it, and each loader tells the server which channels a client opened
+(`Network.canSendSquares`), so that nothing has to come back from the client. Nothing goes through the scoreboard or any other part of the
 world, and a player without the mod is sent nothing.
 
 A server without the mod sends nothing either. Ten seconds after joining a server (never a
@@ -139,6 +142,49 @@ checks it.
     none. A kind of message older versions leave unread.
 - **At once, to a player who joins**: all of it, without waiting for the next five seconds.
 
+A client that opened the squares' channel is not sent the remembered mobs every five seconds:
+it is sent what changed among them every second, square by square (below). The seed's animals
+are worked out for it every five seconds still, and go with their squares.
+
+### Mobs square by square
+
+The remembered mobs are kept in a grid of 64-block squares per dimension
+(`track/RememberedMobs`), and each square has a stamp that changes whenever a mob comes into it,
+leaves it, is forgotten, or changes: its look, or where it stands by more than two blocks
+(`RememberedMobs.STEP`) since the stamp last changed for it, so that a mob grazing or treading
+water is not sent again every second. The mobs that change are those the server simulates,
+round the players: every other remembered mob is in a chunk not loaded and stays as it is.
+
+`track/SquareSync` keeps, for each player sent squares, the stamp of each square they were last
+sent, and every second (each refresh of the mobs) sends them only:
+
+- the squares within 2048 blocks of them whose stamp changed since, or whose share of the
+  seed's animals changed, each whole (`SquareState.WHOLE`): it replaces what they had of it, and
+  a mob they had from it that is not in it any more is gone, unless another square brought it
+  since (it walked into it);
+- the squares that came within their reach, empty ones too, so that a mob they remember there
+  that died is forgotten;
+- the word that a square left their reach (`DROPPED`): they forget it, and its mobs are only out
+  of reach.
+
+The squares that changed are found in the grid's log of changes (`RememberedMobs.changedSince`),
+from the stamp the player was last sent up to, not by looking at every square in their reach; the
+log forgets what every player was sent (`forgetChanges`). Every square in reach is looked at only
+when the player joins, changes dimension or square, or after a message that did not hold
+everything. A message is held to 1 MiB: the squares go nearest first, and those left out wait for
+the next one; a square too large for a message of its own goes in part (`PART`), and the client
+takes nothing left out of it for gone. A player who joins, changes dimension, or is sent
+everything again after the owner's settings changed gets a message that starts from nothing
+(`full`). Where no mob is shared for them (a hidden dimension, `shareMobs` off) they are told so
+once, and keep what they remember.
+
+The client keeps the squares it was sent in `track/SharedPositions`: a remembered mob of the
+server's is gone when the square it stands in came whole without it (`covers`), as the circle of
+the older message says. `MobGridBenchmarkTest` plays a minute of a server (the mobs within 160
+blocks of a player move, a third of them by a couple of blocks a second, the players walk on):
+with the real file of a server of 9 players and 4000 mobs, each player is sent 4.9 kB a second
+instead of 15.4, the mobs a second old at most instead of five, for 0.6 ms of the server's time a
+second.
 The messages (`track/PositionsMessage`) are written with plain Java streams, the same on
 every loader and version. The client keeps what it receives in `track/SharedPositions`.
 
@@ -167,7 +213,10 @@ its last part has come, and drops a list whose parts come out of order. Players 
 not fit are sent by their position alone, then left out, the first in the list kept, so the
 nearest come first. Mobs that do not fit leave out the farthest, and the circle they were
 chosen in shrinks so that the client does not take those left out for gone.
-`PositionsMessageTest` holds the exact bytes of three messages: a change to the layout fails
+Version 7 adds the kind `SQUARES`, sent on its own channel: a head (the dimension, the side of
+a square, whether the client starts from nothing), then a record per square (its corner, whether
+it is whole, in part or dropped, then its mobs, each one's record after its length).
+`PositionsMessageTest` holds the exact bytes of four messages: a change to the layout fails
 it, and is a new version.
 
 ### Where it runs
@@ -196,8 +245,9 @@ the game's but a team's name:
 
 - `maxSharedMobs` (20000) bounds the mobs the server remembers, saves and shares, those seen
   longest ago forgotten first; -1 is no limit, below it is read as -1. `track/RememberedMobs`
-  keeps them in that order and in a grid of 128-block squares per dimension, one slot per mob
-  (a mob seen again in its square touches the grid not at all): a player's full update looks
+  keeps them in that order and in a grid of 64-block squares per dimension, one slot per mob
+  (a mob seen again in its square touches only its square's stamp, see
+  [Mobs square by square](#mobs-square-by-square)): a player's full update looks
   at the squares within 2048 blocks only, or at the squares holding mobs when there are fewer,
   the nearest first, and the message is filled square by square in one pass
   (`PositionsMessage.mobs(dimension, x, z, radius, cells)`). Full at the game's 1 MiB, it stops,
