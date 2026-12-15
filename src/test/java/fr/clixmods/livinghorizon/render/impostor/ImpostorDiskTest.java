@@ -140,6 +140,22 @@ class ImpostorDiskTest {
     }
 
     @Test
+    void keepsAGlowLayerApart() throws IOException {
+        int[][] levels = sheet(), glow = sheet();
+        glow[0][0] = 0xFF00FF00;
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            ImpostorDisk.encode(out, 2.5, FEET, ImpostorDisk.SCALE, levels, glow, BAKED_AT, WORLD);
+        }
+        ImpostorDisk.Stored stored = decoded(bytes.toByteArray());
+        assertNotNull(stored);
+        assertEquals(levels.length, stored.levels().length);
+        assertNotNull(stored.glow());
+        for (int level = 0; level < glow.length; level++) assertArrayEquals(glow[level], stored.glow()[level]);
+        assertNull(decoded(encoded(2.5, ImpostorDisk.SCALE, levels)).glow(), "nothing glows: no layer");
+    }
+
+    @Test
     void ignoresAnotherFormat() throws IOException {
         byte[] data = encoded(2.5, ImpostorDisk.SCALE, sheet());
         data[7]++;

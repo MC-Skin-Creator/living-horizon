@@ -675,10 +675,11 @@ public final class ImpostorAtlas {
      * pictures with the normal map meant for the mod's shader, lit wrong until baked again.
      */
     private record Look(String type, long pixels) {
-        static Look of(ImpostorKey key, int[][] levels) {
+        static Look of(ImpostorKey key, int[][] levels, int @Nullable [][] glow) {
             long pixels = ImpostorPixels.hash(levels[0]);
             // Its normal map, its glow layer, each from its largest level.
             for (int first = MIPS; first < levels.length; first += MIPS) pixels = pixels * 31 + ImpostorPixels.hash(levels[first]);
+            if (glow != null) pixels = pixels * 31 + ImpostorPixels.hash(glow[0]);
             ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
             if (octa != null) pixels = pixels * 31 + (octa.shader() ? 1 : 0) + (octa.normals() ? 2 : 0);
             return new Look(key.type(), pixels);
@@ -1270,7 +1271,8 @@ public final class ImpostorAtlas {
         Loaded loaded;
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
-            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(loaded.key), tall(loaded.key))) {
+            if (loaded.stored == null || !ImpostorPixels.fits(loaded.stored.levels(), levels(loaded.key), tall(loaded.key))
+                    || loaded.stored.glow() != null && !ImpostorPixels.fits(loaded.stored.glow(), MIPS, tall(loaded.key))) {
                 ImpostorDisk.forget(loaded.key);
                 queue(loaded.bake());
                 continue;
@@ -1285,7 +1287,8 @@ public final class ImpostorAtlas {
             try {
                 float feet = Float.isNaN(loaded.stored.feet()) ? feet(loaded.key) : loaded.stored.feet();
                 ImpostorKey.Octahedral octa = ImpostorKey.octahedral(loaded.key);
-                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels(), octa == null ? 0 : octa.grid());
+                place(loaded.key, index, loaded.stored.worldSize(), feet, loaded.stored.levels(), loaded.stored.glow(),
+                        octa == null ? 0 : octa.grid());
                 if (ALLOCATOR.contains(loaded.key)) {
                     ORIGINS.put(loaded.key, new Origin(Source.DISK, loaded.stored.bakedAt(), loaded.stored.world()));
                 }
@@ -1811,16 +1814,16 @@ public final class ImpostorAtlas {
             ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
             deferred = true;
             PIXELS.execute(() -> {
-                int[][] levels = null;
+                int[][] levels = null, glow = null;
                 Throwable failure = null;
                 try {
                     levels = levels(request, pictures, depths, normals, reliefNow, octa);
-                    int[][] glow = lit == null ? null : ImpostorPixels.glow(lit);
-                    if (glow != null) levels = followed(levels, laidOut(request, glow, true));
+                    int[][] glowing = lit == null ? null : ImpostorPixels.glow(lit);
+                    if (glowing != null) glow = laidOut(request, glowing, true);
                 } catch (RuntimeException | LinkageError error) {
                     failure = error;
                 }
-                PICTURED.add(new Pictured(request, index, size, levels, generation, failure));
+                PICTURED.add(new Pictured(request, index, size, levels, glow, generation, failure));
             });
         } catch (RuntimeException | LinkageError error) {
             if (generation == ImpostorAtlas.generation) fail(error);
@@ -1832,9 +1835,12 @@ public final class ImpostorAtlas {
         }
     }
 
-    /** A sheet's levels worked out off the render thread ({@link #storeSheet}), to place on it ({@link #finish}). */
-    private record Pictured(Request request, int index, double size, int @Nullable [][] levels, int generation,
-                            @Nullable Throwable failure) {
+    /**
+     * A sheet's levels worked out off the render thread ({@link #storeSheet}), to place on it ({@link #finish}),
+     * and those of its glow layer, kept apart: null when nothing on it glows.
+     */
+    private record Pictured(Request request, int index, double size, int @Nullable [][] levels, int @Nullable [][] glow,
+                            int generation, @Nullable Throwable failure) {
     }
 
     private static final Queue<Pictured> PICTURED = new ConcurrentLinkedQueue<>();
@@ -1875,7 +1881,7 @@ public final class ImpostorAtlas {
         return ImpostorPixels.stack(sheet, ImpostorViews.TILE, tall);
     }
 
-    /** A sheet's levels, then {@code more} of them. */
+    /** A sheet's levels, then {@code more} of them: its normal map's after its colours. */
     private static int[][] followed(int[][] levels, int[][] more) {
         int[][] all = Arrays.copyOf(levels, levels.length + more.length);
         System.arraycopy(more, 0, all, levels.length, more.length);
@@ -1898,7 +1904,7 @@ public final class ImpostorAtlas {
                 fail(done.failure);
                 return;
             }
-            if (done.levels == null || !place(key, index, done.size, request.feet(), done.levels, request.grid())) return;
+            if (done.levels == null || !place(key, index, done.size, request.feet(), done.levels, done.glow, request.grid())) return;
             placed++;
             BAKING.remove(index);
             if (request.walk == 0 && request.puppet != null) BAKED_FROM.put(key, request.puppet.getUUID());
@@ -1907,7 +1913,7 @@ public final class ImpostorAtlas {
             long now = System.currentTimeMillis();
             String world = world();
             if (ALLOCATOR.contains(key)) ORIGINS.put(key, new Origin(kept ? Source.SAVED : Source.TEMPORARY, now, world));
-            if (kept) ImpostorDisk.write(key, done.size, request.feet(), done.levels, now, world);
+            if (kept) ImpostorDisk.write(key, done.size, request.feet(), done.levels, done.glow, now, world);
         } catch (RuntimeException | LinkageError error) {
             fail(error);
         } finally {
@@ -1917,13 +1923,15 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * Writes a sheet's levels, its views side by side, into its row: it can be used. The same
-     * pixels as a sheet of its kind already baked: it shares that one, and its row is freed.
+     * Writes a sheet's levels, its views side by side, into its row, and those of its glow layer
+     * ({@code glow}, null when nothing glows) into the page's: it can be used. The same pixels as a
+     * sheet of its kind already baked: it shares that one, and its row is freed.
      */
-    private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels, int grid) {
+    private static boolean place(ImpostorKey key, int index, double size, float feet, int[][] levels,
+                                 int @Nullable [][] glow, int grid) {
         AbstractTexture page = ALLOCATOR.texture(index);
         if (page == null) return false;
-        Look look = Look.of(key, levels);
+        Look look = Look.of(key, levels, glow);
         ImpostorKey same = LOOKS.get(look);
         if (same != null && !same.equals(key) && ALLOCATOR.contains(same)) {
             ALIASES.put(key, same);
@@ -1939,11 +1947,10 @@ public final class ImpostorAtlas {
         // Tiles down its row: several for an octahedral sheet.
         int tall = Math.max(1, levels[0].length / (ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE));
         write(page, row, tall, levels, 0);
-        int own = levels(key), number = index / SheetAllocator.ROWS;
-        if (own == 2 * MIPS) write(normalsPage(number, page), row, tall, levels, MIPS);
-        boolean glows = levels.length > own;
-        if (glows) write(glowPage(number), row, tall, levels, own);
-        GLOWING.set(index, glows);
+        int number = index / SheetAllocator.ROWS;
+        if (levels.length == 2 * MIPS) write(normalsPage(number, page), row, tall, levels, MIPS);
+        if (glow != null) write(glowPage(number), row, tall, glow, 0);
+        GLOWING.set(index, glow != null);
         AWAITED.remove(key);
         Sheet placed = ALLOCATOR.put(key, index, size, feet, grid);
         // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).

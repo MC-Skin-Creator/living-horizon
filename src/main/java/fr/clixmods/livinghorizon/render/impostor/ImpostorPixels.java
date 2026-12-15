@@ -115,8 +115,8 @@ public final class ImpostorPixels {
 
     /** The same, for a sheet one tile tall or {@code tall} tiles (an octahedral one), every level alike. */
     public static boolean fits(int[][] levels, int count, int tall) {
-        // A figure with glowing parts has the levels of its glow layer after the others.
-        if (levels.length != count && levels.length != count + ImpostorAtlas.MIPS || levels[0] == null) return false;
+        // A figure's glow layer is kept apart, and checked on its own as a set of ImpostorAtlas.MIPS.
+        if (levels.length != count || levels[0] == null) return false;
         int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE;
         int rows = levels[0].length == base ? 1 : levels[0].length == base * tall ? tall : 0;
         if (rows == 0) return false;

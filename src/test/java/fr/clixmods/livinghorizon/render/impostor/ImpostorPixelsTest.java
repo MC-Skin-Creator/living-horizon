@@ -210,13 +210,14 @@ class ImpostorPixelsTest {
     }
 
     @Test
-    void aSheetWithAGlowLayerFits() {
+    void aGlowLayerFitsAsASheetOfItsOwn() {
         int[][] levels = new int[3 * ImpostorAtlas.MIPS][];
         for (int level = 0; level < levels.length; level++) {
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
             levels[level] = new int[tile * ImpostorViews.VIEWS * tile];
         }
-        assertTrue(ImpostorPixels.fits(levels, 2 * ImpostorAtlas.MIPS));
-        assertFalse(ImpostorPixels.fits(levels, ImpostorAtlas.MIPS));
+        // Kept apart from the colours and the normal map: three sets are no sheet.
+        assertFalse(ImpostorPixels.fits(levels, 2 * ImpostorAtlas.MIPS));
+        assertTrue(ImpostorPixels.fits(java.util.Arrays.copyOf(levels, ImpostorAtlas.MIPS), ImpostorAtlas.MIPS));
     }
 }

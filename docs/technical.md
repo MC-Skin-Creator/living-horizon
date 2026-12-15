@@ -1253,7 +1253,9 @@ spyglass is its model, not a magnified picture.
   pages with such a figure. It is drawn over the picture at full light, a hair nearer: by the
   octahedral shader (`GLOW`), or as the game draws a spider's eyes for classic pictures and packs.
   Glints and a charged creeper's swirl stay in the picture alone. A figure drawn on the game's
-  thread has no glow layer. On disk its levels follow the others. The `nightglow` scenario checks it.
+  thread has no glow layer. Its levels are kept apart from the colours and the normal map, in memory
+  and on disk (after them, counted on their own), so that how many levels a sheet has always says how
+  it is laid out. The `nightglow` scenario checks it.
 - **Normal maps** (`impostorShading`, from 1.21.6). Under a pack that samples normal maps
   (Iris's `shouldBindPBR`: Photon with *Normal Mapping*, labPBR packs), the pictures are baked
   lit evenly (two opposite lights far stronger than the cap, `ImpostorAtlas.EVEN_0`) and each
