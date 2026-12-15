@@ -382,6 +382,11 @@ final class GlBake implements BakeBackend {
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         // Whatever is still pending goes where it belongs, before our target stands in.
         buffers.endBatch();
+        // The shader textures the tiles' render types set (a page, its normal map or table, the lightmap),
+        // given back as they were: a page thrown away before the next draw sets them again left its name
+        // there, which Iris binds for each shader of its own (units 0 to 2), the sky's first: a crash.
+        int[] shaderTextures = new int[3];
+        for (int unit = 0; unit < shaderTextures.length; unit++) shaderTextures[unit] = RenderSystem.getShaderTexture(unit);
         Matrix4f ortho = new Matrix4f().setOrtho(0f, target.width, target.height, 0f, -1000f, 1000f);
         //? if >=1.20.5 {
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
@@ -430,6 +435,7 @@ final class GlBake implements BakeBackend {
             //RenderSystem.applyModelViewMatrix();
             minecraft.getMainRenderTarget().bindWrite(true);
             Lighting.setupFor3DItems();
+            for (int unit = 0; unit < shaderTextures.length; unit++) RenderSystem.setShaderTexture(unit, shaderTextures[unit]);
         }
     }
 
