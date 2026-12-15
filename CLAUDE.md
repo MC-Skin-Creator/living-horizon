@@ -220,7 +220,12 @@ the changelog check and the unit tests of every Minecraft version (`:<version>:c
 Fabric node, one runner each, no jar), so every version's branches compile and pass. A pull request into `main` (the release one), or one carrying the
 **`build` label**, builds and tests every Stonecutter target instead and attaches the jars
 as 14-day workflow artifacts: adding the label starts that run without a new push, removing
-it goes back to the tests, any other label runs nothing. A pull request that
+it goes back to the tests, any other label runs nothing. Into `main` the label starts the full
+build again, and a new base (a pull request turned towards `main` for a hotfix) starts the
+run for that base: GitHub runs nothing on a push to a pull request that conflicts with its
+base, so a branch rebuilt on `main` and pushed before its base changed got no run. A hotfix
+is a branch from `main`, its pull request into `main`; `sync-develop` brings it into
+`develop` once released. A pull request that
 only changes Markdown files and the LICENSE skips the tests and targets (the changelog is
 still checked). CI is what checks a change; a pull request is not done until it is green.
 
@@ -703,6 +708,12 @@ come back, add it here in the same pull request: this file is what the next sess
   through the renderer and tells it itself (`EtfLink.drawing`); an EMF pack that walks the legs
   reads its limb speed from there too (legs still, arms swinging, before 1.21.2). The `entityfeatures` scenario
   checks it: `run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations`.
+- **A crash in `getRootVehicle` or another walk of a passenger's vehicles** (`entity` is null, under
+  `GhostRenderer.drawState`; Hybrid Aquatic's `PlayerRenderer` hook, NeoForge 1.21.1, a far player
+  drawn on its mount): an entity said it was a passenger while it had no vehicle. A figure drawn seated rides nothing the game
+  knows of, and never says otherwise (no `isPassenger` override, no mixin into it): the render
+  state carries the pose (`Posture.seat`, and `LivingEntityRendererMixin` before 1.21.2), and an
+  Entity Model Features pack, which asks the entity, is told by `EmfMathMixin` (`EmfLink.animatesSeated`, `Posture.drawnSeated`).
 - **GeckoLib mobs on 1.21.2 to 1.21.8** (a crash under `GhostRenderer.state`, every distant one
   drawn as the same mob, or the eight views of its picture all facing one way): GeckoLib's
   `createRenderState()` returns null (4 and 5), and GeckoLib 4's `render` draws the entity it
