@@ -38,7 +38,28 @@ import java.util.function.Predicate;
  */
 final class RememberedMobs {
     /** The side of a square of the grid, in blocks. */
-    static final int CELL = 128;
+    static final int CELL = 64;
+    /**
+     * How far a mob moves, in blocks, before its square counts as changed for the players sent
+     * squares ({@link SquareSync}): a mob treading water or grazing is not sent again every second.
+     */
+    static final double STEP = 2;
+
+    /** Counts the changes: a square's {@link Square#stamp} is the count of its last one. */
+    private long clock;
+    /**
+     * The squares that changed, in the order they did, from the oldest change a player sent
+     * squares may still not have been sent ({@link #forgetChanges}): so that each is sent what
+     * changed without looking at every square in their reach.
+     */
+    private final ArrayList<Change> changes = new ArrayList<>();
+    /** Changes before this one were forgotten. */
+    private int firstChange;
+    private long forgotten;
+
+    /** A square that changed: its dimension, its {@link #key} and the stamp it was given. */
+    record Change(String dimension, long key, long stamp) {
+    }
 
     private final LinkedHashMap<UUID, Slot> order = new LinkedHashMap<>();
     /** By dimension, then by square ({@link #key}). */
@@ -68,6 +89,8 @@ final class RememberedMobs {
 
     private static final class Slot {
         PositionsMessage.Mob mob;
+        /** The mob as its square's stamp last counted it: what it changes from. */
+        PositionsMessage.Mob stamped;
         Square square;
         /** Its place in {@link Square#slots}. */
         int index;
@@ -81,12 +104,41 @@ final class RememberedMobs {
 
         Slot(PositionsMessage.Mob mob) {
             this.mob = mob;
+            this.stamped = mob;
         }
     }
 
-    private record Square(String dimension, int cx, int cz, ArrayList<Slot> slots) {
+    private static final class Square {
+        final String dimension;
+        final int cx, cz;
+        final ArrayList<Slot> slots = new ArrayList<>();
+        /** The {@link #clock} of its last change: a mob in or out, or one that changed more than a step. */
+        long stamp;
+
+        Square(String dimension, int cx, int cz) {
+            this.dimension = dimension;
+            this.cx = cx;
+            this.cz = cz;
+        }
+
         boolean holds(PositionsMessage.Mob mob) {
             return cx == cell(mob.x()) && cz == cell(mob.z()) && dimension.equals(mob.dimension());
+        }
+
+        String dimension() {
+            return dimension;
+        }
+
+        int cx() {
+            return cx;
+        }
+
+        int cz() {
+            return cz;
+        }
+
+        ArrayList<Slot> slots() {
+            return slots;
         }
     }
 
@@ -150,13 +202,15 @@ final class RememberedMobs {
         Long2ObjectMap<Square> squares = grid.get(dimension);
         if (squares == null) return;
         for (Iterator<Square> i = squares.values().iterator(); i.hasNext(); ) {
-            ArrayList<Slot> slots = i.next().slots();
+            Square square = i.next();
+            ArrayList<Slot> slots = square.slots();
             // From the end: the last slot, moved into the place of one that leaves, was looked at already.
             for (int s = slots.size() - 1; s >= 0; s--) {
                 Slot slot = slots.get(s);
                 if (!gone.test(slot.mob)) continue;
                 order.remove(slot.mob.id());
                 cut(slot);
+                touch(square);
             }
             if (slots.isEmpty()) i.remove();
         }
@@ -258,7 +312,7 @@ final class RememberedMobs {
     }
 
     /** How near to a point a square comes: 0 inside it. */
-    private static double nearest(int cx, double x, int cz, double z) {
+    static double nearest(int cx, double x, int cz, double z) {
         double dx = Math.max(0, Math.max(cx * (double) CELL - x, x - (cx + 1) * (double) CELL));
         double dz = Math.max(0, Math.max(cz * (double) CELL - z, z - (cz + 1) * (double) CELL));
         return Math.hypot(dx, dz);
@@ -270,7 +324,13 @@ final class RememberedMobs {
         if (slot.mob.equals(mob)) return;
         slot.mob = mob;
         slot.record = null;
-        if (slot.square.holds(mob)) return;
+        if (slot.square.holds(mob)) {
+            if (changed(slot.stamped, mob)) {
+                slot.stamped = mob;
+                touch(slot.square);
+            }
+            return;
+        }
         leave(slot);
         enter(slot);
     }
@@ -279,7 +339,9 @@ final class RememberedMobs {
         PositionsMessage.Mob mob = slot.mob;
         int cx = cell(mob.x()), cz = cell(mob.z());
         Square square = grid.computeIfAbsent(mob.dimension(), d -> new Long2ObjectOpenHashMap<>())
-                .computeIfAbsent(key(cx, cz), k -> new Square(mob.dimension(), cx, cz, new ArrayList<>()));
+                .computeIfAbsent(key(cx, cz), k -> new Square(mob.dimension(), cx, cz));
+        touch(square);
+        slot.stamped = mob;
         slot.square = square;
         slot.index = square.slots().size();
         square.slots().add(slot);
@@ -289,6 +351,7 @@ final class RememberedMobs {
     private void leave(Slot slot) {
         Square square = slot.square;
         cut(slot);
+        touch(square);
         if (!square.slots().isEmpty()) return;
         Long2ObjectMap<Square> squares = grid.get(square.dimension());
         squares.remove(key(square.cx(), square.cz()));
@@ -306,11 +369,81 @@ final class RememberedMobs {
         slot.square = null;
     }
 
+    /** A change in a square: a new stamp, written down. */
+    private void touch(Square square) {
+        square.stamp = ++clock;
+        changes.add(new Change(square.dimension, key(square.cx, square.cz), square.stamp));
+    }
+
+    /** The count of the changes so far: a player sent everything up to now is sent what changed after it next. */
+    long clock() {
+        return clock;
+    }
+
+    /**
+     * The squares of {@code dimension} that changed after {@code since}, once or more each; null
+     * when changes that far back were forgotten.
+     */
+    @Nullable List<Change> changedSince(String dimension, long since) {
+        if (since < forgotten) return null;
+        List<Change> found = new ArrayList<>();
+        // From the newest back to the first one after {@code since}.
+        for (int i = changes.size() - 1; i >= firstChange; i--) {
+            Change change = changes.get(i);
+            if (change.stamp() <= since) break;
+            if (change.dimension().equals(dimension)) found.add(change);
+        }
+        return found;
+    }
+
+    /** Forgets the changes up to {@code stamp}, which every player has been sent. */
+    void forgetChanges(long stamp) {
+        while (firstChange < changes.size() && changes.get(firstChange).stamp() <= stamp) firstChange++;
+        forgotten = Math.max(forgotten, Math.min(stamp, clock));
+        // Moved down once half of it is forgotten, rather than at every change.
+        if (firstChange > 1024 && firstChange * 2 > changes.size()) {
+            changes.subList(0, firstChange).clear();
+            firstChange = 0;
+        }
+    }
+
+    /** Whether a mob changed enough since {@code before} for its square to be sent again: anything but a short step. */
+    private static boolean changed(PositionsMessage.Mob before, PositionsMessage.Mob now) {
+        double dx = now.x() - before.x(), dy = now.y() - before.y(), dz = now.z() - before.z();
+        if (dx * dx + dy * dy + dz * dz > STEP * STEP) return true;
+        return now.kind() != before.kind() || now.baby() != before.baby() || now.variant() != before.variant()
+                || !java.util.Objects.equals(now.extra(), before.extra());
+    }
+
+    /**
+     * The stamp of a square ({@link Square#stamp}): it changes whenever what it holds does, by
+     * more than a step; 0 for a square holding no mob.
+     */
+    long stamp(String dimension, int cx, int cz) {
+        Square square = square(dimension, cx, cz);
+        return square != null ? square.stamp : 0;
+    }
+
+    /** What a square holds, every mob of it, with their records as a message carries them; nothing for an empty one. */
+    void fill(String dimension, int cx, int cz, List<PositionsMessage.Mob> mobs, List<byte[]> records) {
+        Square square = square(dimension, cx, cz);
+        if (square == null) return;
+        for (Slot slot : square.slots()) {
+            mobs.add(slot.mob);
+            records.add(slot.record());
+        }
+    }
+
+    private @Nullable Square square(String dimension, int cx, int cz) {
+        Long2ObjectMap<Square> squares = grid.get(dimension);
+        return squares != null ? squares.get(key(cx, cz)) : null;
+    }
+
     static int cell(double coordinate) {
         return (int) Math.floor(coordinate / CELL);
     }
 
-    private static long key(int cx, int cz) {
+    static long key(int cx, int cz) {
         return (long) cx << 32 | (cz & 0xFFFFFFFFL);
     }
 }
