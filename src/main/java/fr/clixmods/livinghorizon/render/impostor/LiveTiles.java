@@ -125,6 +125,13 @@ public final class LiveTiles {
         }
     }
 
+    //? if <26.3 {
+    /** The target the tiles are being drawn into, for their render type's output ({@link BakeBackend#liveTarget}). */
+    static com.mojang.blaze3d.pipeline.@Nullable RenderTarget target() {
+        return ImpostorAtlas.backend().liveTarget();
+    }
+    //?}
+
     /** The render type a shader pack draws the tiles with: a classic picture's, on the live texture. */
     static RenderType type() {
         if (type != null) return type;

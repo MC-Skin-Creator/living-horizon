@@ -124,7 +124,7 @@ interface BakeBackend {
     /**
      * Whether this backend draws the live tiles ({@link LiveTiles}): the octahedral figures blended
      * by the mod's shader into a texture a shader pack then draws. Only the game's GPU device from
-     * 26.3 for now, OpenGL or Vulkan; elsewhere a pack draws the nearest frame.
+     * 26.2 for now, OpenGL or Vulkan; elsewhere a pack draws the nearest frame.
      */
     default boolean drawsLive() {
         return false;
@@ -146,6 +146,17 @@ interface BakeBackend {
     default void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
         throw new UnsupportedOperationException("this backend draws no live tiles");
     }
+
+    //? if <26.3 {
+    /**
+     * The target the live tiles are being drawn into, the output of their render type
+     * ({@link OctahedralImpostors#liveType}): before 26.3 a render type opens a pass of its own, on its
+     * output's target. Only while {@link #drawLive} draws; null otherwise, and from a backend that draws none.
+     */
+    default com.mojang.blaze3d.pipeline.@Nullable RenderTarget liveTarget() {
+        return null;
+    }
+    //?}
 
     /**
      * Whether a texture drawn into with that projection keeps the top of the picture at the

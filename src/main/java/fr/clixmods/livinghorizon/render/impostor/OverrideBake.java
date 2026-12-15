@@ -151,8 +151,8 @@ final class OverrideBake implements BakeBackend {
         return new PageTexture(label, width, height, mips);
     }
 
-    // The live tiles (LiveTiles), from 26.3 for now: drawn in colour alone into a texture of the mod's own.
-    //? if >=26.3 {
+    // The live tiles (LiveTiles), from 26.2 for now: drawn in colour alone into a texture of the mod's own.
+    //? if >=26.2 {
     /*/^* The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. ^/
     private static final class LiveTexture extends AbstractTexture {
         LiveTexture(String label, int width, int height) {
@@ -209,6 +209,58 @@ final class OverrideBake implements BakeBackend {
              RenderPass pass = livePass(encoder, live.getTextureView())) {
             RenderSystem.bindDefaultUniforms(pass);
             FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        }
+    }
+    *///?} elif >=26.2 {
+    /*/^*
+     * A target of colour alone round the live texture: the output of the live tiles' render type
+     * (before 26.3 each render type opens a pass of its own, on its output's target), with no depth,
+     * so nothing is tested against the screen's, nor clipped to its size. The texture stays the live one's.
+     ^/
+    private static final class LiveTarget extends com.mojang.blaze3d.pipeline.RenderTarget {
+        final AbstractTexture of;
+
+        LiveTarget(AbstractTexture of) {
+            super("living horizon live impostors", false, COLOR);
+            this.of = of;
+            GpuTexture texture = of.getTexture();
+            width = texture.getWidth(0);
+            height = texture.getHeight(0);
+            colorTexture = texture;
+            colorTextureView = of.getTextureView();
+        }
+
+        @Override
+        public void destroyBuffers() {
+            // Not its own: closed with the live texture.
+            colorTexture = null;
+            colorTextureView = null;
+        }
+    }
+
+    /^* The target round the live texture last drawn into, and whether it is being drawn into now. ^/
+    private @Nullable LiveTarget liveTarget;
+    private boolean drawingLive;
+
+    @Override
+    public com.mojang.blaze3d.pipeline.@Nullable RenderTarget liveTarget() {
+        return drawingLive ? liveTarget : null;
+    }
+
+    /^* What {@link #drawLive} was handed, each render type drawing into the live texture as its output. ^/
+    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live) {
+        if (liveTarget == null || liveTarget.of != live) liveTarget = new LiveTarget(live);
+        // The output's own texture, whatever another drawing left behind.
+        GpuTextureView colour = RenderSystem.outputColorTextureOverride, depth = RenderSystem.outputDepthTextureOverride;
+        RenderSystem.outputColorTextureOverride = null;
+        RenderSystem.outputDepthTextureOverride = null;
+        drawingLive = true;
+        try {
+            minecraft.gameRenderer.getFeatureRenderDispatcher().renderAllFeatures(liveStorage);
+        } finally {
+            drawingLive = false;
+            RenderSystem.outputColorTextureOverride = colour;
+            RenderSystem.outputDepthTextureOverride = depth;
         }
     }
     *///?}
