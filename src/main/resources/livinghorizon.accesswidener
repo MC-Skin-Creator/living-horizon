@@ -146,6 +146,12 @@ accessible method net/minecraft/client/renderer/RenderType$CompositeState$Compos
 accessible method net/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder setLightmapState (Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;)Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;
 accessible field net/minecraft/client/renderer/RenderStateShard LIGHTMAP Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;
 
+# The render type that draws the live tiles (OctahedralImpostors.liveType) before 1.21.11: its output
+# is a target of colour alone round the live texture, set in its composite state.
+# @since 1.21.6
+# @until 1.21.10
+accessible method net/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder setOutputState (Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;)Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;
+
 # The octahedral impostors' render type before 1.21.5 (OctahedralImpostors.type): a shader of the
 # mod's, its page and normal map, and the lightmap, in a composite state only the game's code builds.
 # @until 1.21.4

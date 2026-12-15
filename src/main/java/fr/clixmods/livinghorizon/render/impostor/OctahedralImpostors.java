@@ -213,10 +213,14 @@ public final class OctahedralImpostors {
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
         if ((variant & PACKED) != 0) builder.withShaderDefine("PACKED");
         if ((variant & NORMALS) != 0) builder.withShaderDefine("NORMALS");
-        //? if >=26.2 {
-        /*// Into a live tile, through a target of colour alone: nothing tested against a depth, nothing blended.
-        if ((variant & LIVE) != 0) builder.withShaderDefine("LIVE").withDepthStencilState(java.util.Optional.empty());
-        *///?}
+        // Into a live tile, through a target of colour alone: nothing tested against a depth, nothing blended.
+        if ((variant & LIVE) != 0) {
+            builder.withShaderDefine("LIVE");
+            //? if >=26.1 {
+            /*builder.withDepthStencilState(java.util.Optional.empty());
+            *///?} else
+            builder.withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false);
+        }
         //?} else {
         /*// The game's plain uniforms in 1.21.5: the variant is one define, read as a number.
         builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_legacy"))
@@ -234,13 +238,16 @@ public final class OctahedralImpostors {
 
     private static RenderType[][] types = new RenderType[VARIANTS][16];
 
-    //? if >=26.2 {
-    /*/^*
+    /**
      * Where the live tiles are drawn ({@link LiveTiles}): a target of colour alone round the live texture,
      * which the backend hands out while it draws them. A render type opens a pass of its own on its output.
-     ^/
+     */
+    //? if >=1.21.11 {
     private static final net.minecraft.client.renderer.rendertype.OutputTarget LIVE_OUTPUT =
             new net.minecraft.client.renderer.rendertype.OutputTarget("livinghorizon_live_tiles", LiveTiles::target);
+    //?} elif >=1.21.6 {
+    /*private static final RenderStateShard.OutputStateShard LIVE_OUTPUT =
+            new RenderStateShard.OutputStateShard("livinghorizon_live_tiles", LiveTiles::target);
     *///?}
 
     private static RenderType typeOf(int page, int variant) {
@@ -254,15 +261,15 @@ public final class OctahedralImpostors {
                 .withTexture("Sampler0", colours(page, variant))
                 .withTexture("Sampler1", ImpostorAtlas.normalsId(page))
                 .useLightmap();
-        //? if >=26.2
-        /*if ((variant & LIVE) != 0) setup.setOutputTarget(LIVE_OUTPUT);*/
+        if ((variant & LIVE) != 0) setup.setOutputTarget(LIVE_OUTPUT);
         return ofVariant[page] = RenderType.create(name, setup.createRenderSetup());
         //?} else {
-        /*RenderType.CompositeState state = RenderType.CompositeState.builder()
+        /*RenderType.CompositeState.CompositeStateBuilder state = RenderType.CompositeState.builder()
                 .setTextureState(textures(page, variant))
-                .setLightmapState(RenderStateShard.LIGHTMAP)
-                .createCompositeState(false);
-        return ofVariant[page] = RenderType.create(name, 1536, pipeline(variant), state);
+                .setLightmapState(RenderStateShard.LIGHTMAP);
+        //? if >=1.21.6
+        if ((variant & LIVE) != 0) state.setOutputState(LIVE_OUTPUT);
+        return ofVariant[page] = RenderType.create(name, 1536, pipeline(variant), state.createCompositeState(false));
         *///?}
     }
     //?} elif >=1.21.2 {
@@ -356,10 +363,10 @@ public final class OctahedralImpostors {
      * texture ({@link LiveTiles}), for the options set now; only where the live tiles are drawn.
      */
     static RenderType liveType(int page, int layout) {
-        //? if >=26.2 {
-        /*return typeOf(page, variant(layout) | LIVE);
-        *///?} else
-        throw new UnsupportedOperationException("no live tiles on this version");
+        //? if >=1.21.6 {
+        return typeOf(page, variant(layout) | LIVE);
+        //?} else
+        /*throw new UnsupportedOperationException("no live tiles on this version");*/
     }
 
     // The page (its glow layer for GLOW) as Sampler0 and, whatever the variant, what is registered under

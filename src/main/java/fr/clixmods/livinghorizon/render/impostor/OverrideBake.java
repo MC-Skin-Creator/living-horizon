@@ -151,9 +151,8 @@ final class OverrideBake implements BakeBackend {
         return new PageTexture(label, width, height, mips);
     }
 
-    // The live tiles (LiveTiles), from 26.2 for now: drawn in colour alone into a texture of the mod's own.
-    //? if >=26.2 {
-    /*/^* The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. ^/
+    // The live tiles (LiveTiles): drawn in colour alone into a texture of the mod's own.
+    /** The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. */
     private static final class LiveTexture extends AbstractTexture {
         LiveTexture(String label, int width, int height) {
             GpuDevice device = RenderSystem.getDevice();
@@ -161,15 +160,28 @@ final class OverrideBake implements BakeBackend {
             texture = device.createTexture(label, GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST
                     | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT, COLOR, width, height, 1, 1);
             textureView = device.createTextureView(texture);
+            //? if >=1.21.11 {
             sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-            device.createCommandEncoder().clearColorTexture(texture, new Vector4f(0f));
+            //?} else {
+            /*texture.setAddressMode(AddressMode.CLAMP_TO_EDGE);
+            texture.setTextureFilter(FilterMode.NEAREST, false);
+            *///?}
+            //? if >=26.2 {
+            /*device.createCommandEncoder().clearColorTexture(texture, new Vector4f(0f));
+            *///?} else
+            device.createCommandEncoder().clearColorTexture(texture, 0);
         }
     }
 
-    /^* What the live tiles are handed to the game in, and their projection, in the live texture's pixels. ^/
-    private final SubmitNodeStorage liveStorage = new SubmitNodeStorage();
+    /** The live tiles' projection, in the live texture's pixels, y down; from 26.2, what they are handed to the game in. */
+    //? if >=26.2 {
+    /*private final SubmitNodeStorage liveStorage = new SubmitNodeStorage();
     private final Projection liveOrtho = new Projection();
     private @Nullable ProjectionMatrixBuffer liveProjection;
+    *///?} elif >=26.1 {
+    /*private @Nullable ProjectionMatrixBuffer liveProjection;
+    *///?} else
+    private @Nullable CachedOrthoProjectionMatrixBuffer liveProjection;
 
     @Override
     public boolean drawsLive() {
@@ -184,25 +196,34 @@ final class OverrideBake implements BakeBackend {
     @Override
     public void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
         GpuTexture texture = live.getTexture();
-        if (liveProjection == null) liveProjection = new ProjectionMatrixBuffer("living horizon live impostors");
-        liveOrtho.setupOrtho(-1000f, 1000f, texture.getWidth(0), texture.getHeight(0), true);
+        int width = texture.getWidth(0), height = texture.getHeight(0);
+        //? if >=26.2 {
+        /*if (liveProjection == null) liveProjection = new ProjectionMatrixBuffer("living horizon live impostors");
+        liveOrtho.setupOrtho(-1000f, 1000f, width, height, true);
         RenderSystem.setProjectionMatrix(liveProjection.getBuffer(liveOrtho), ProjectionType.ORTHOGRAPHIC);
+        *///?} elif >=26.1 {
+        /*if (liveProjection == null) liveProjection = new ProjectionMatrixBuffer("living horizon live impostors");
+        RenderSystem.setProjectionMatrix(liveProjection.getBuffer(new Matrix4f().setOrtho(0f, width, height, 0f, -1000f, 1000f)),
+                ProjectionType.ORTHOGRAPHIC);
+        *///?} else {
+        if (liveProjection == null) liveProjection = new CachedOrthoProjectionMatrixBuffer("living horizon live impostors", -1000f, 1000f, true);
+        RenderSystem.setProjectionMatrix(liveProjection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
+        //?}
         // The world's light: a sheet with normal maps is lit as the figure would be in the world.
         minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.LEVEL);
         try {
-            drawing.accept(new Sink(liveStorage));
             // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
-            drawLiveStorage(minecraft, live);
+            drawLiveStorage(minecraft, live, drawing);
         } finally {
             // What the GUI pass draws next expects the game's own light.
             minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         }
     }
-    *///?}
 
     //? if >=26.3 {
-    /*/^* What {@link #drawLive} was handed, drawn in a render pass of colour alone on the live texture. ^/
-    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live) {
+    /*/^* What {@code drawing} hands over, drawn in a render pass of colour alone on the live texture. ^/
+    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        drawing.accept(new Sink(liveStorage));
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
         try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(liveStorage);
@@ -211,17 +232,20 @@ final class OverrideBake implements BakeBackend {
             FeatureRenderDispatcher.renderAllFeatures(pass, frame);
         }
     }
-    *///?} elif >=26.2 {
-    /*/^*
+    *///?} else {
+    /**
      * A target of colour alone round the live texture: the output of the live tiles' render type
      * (before 26.3 each render type opens a pass of its own, on its output's target), with no depth,
      * so nothing is tested against the screen's, nor clipped to its size. The texture stays the live one's.
-     ^/
+     */
     private static final class LiveTarget extends com.mojang.blaze3d.pipeline.RenderTarget {
         final AbstractTexture of;
 
         LiveTarget(AbstractTexture of) {
-            super("living horizon live impostors", false, COLOR);
+            //? if >=26.2 {
+            /*super("living horizon live impostors", false, COLOR);
+            *///?} else
+            super("living horizon live impostors", false);
             this.of = of;
             GpuTexture texture = of.getTexture();
             width = texture.getWidth(0);
@@ -238,7 +262,7 @@ final class OverrideBake implements BakeBackend {
         }
     }
 
-    /^* The target round the live texture last drawn into, and whether it is being drawn into now. ^/
+    /** The target round the live texture last drawn into, and whether it is being drawn into now. */
     private @Nullable LiveTarget liveTarget;
     private boolean drawingLive;
 
@@ -247,8 +271,8 @@ final class OverrideBake implements BakeBackend {
         return drawingLive ? liveTarget : null;
     }
 
-    /^* What {@link #drawLive} was handed, each render type drawing into the live texture as its output. ^/
-    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live) {
+    /** What {@code drawing} hands over, each render type drawing into the live texture as its output. */
+    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
         if (liveTarget == null || liveTarget.of != live) liveTarget = new LiveTarget(live);
         // The output's own texture, whatever another drawing left behind.
         GpuTextureView colour = RenderSystem.outputColorTextureOverride, depth = RenderSystem.outputDepthTextureOverride;
@@ -256,14 +280,27 @@ final class OverrideBake implements BakeBackend {
         RenderSystem.outputDepthTextureOverride = null;
         drawingLive = true;
         try {
+            //? if >=26.2 {
+            /*drawing.accept(new Sink(liveStorage));
             minecraft.gameRenderer.getFeatureRenderDispatcher().renderAllFeatures(liveStorage);
+            *///?} elif >=1.21.9 {
+            FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+            drawing.accept(new Sink(features.getSubmitNodeStorage()));
+            features.renderAllFeatures();
+            // Drawn now, while the render type's output is the live texture.
+            minecraft.renderBuffers().bufferSource().endBatch();
+            //?} else {
+            /*MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+            drawing.accept(new Sink(buffers));
+            buffers.endBatch();
+            *///?}
         } finally {
             drawingLive = false;
             RenderSystem.outputColorTextureOverride = colour;
             RenderSystem.outputDepthTextureOverride = depth;
         }
     }
-    *///?}
+    //?}
 
     // From 26.4 a pass names the layout of its attachments: a colour target alone here.
     //? if >=26.4 {
