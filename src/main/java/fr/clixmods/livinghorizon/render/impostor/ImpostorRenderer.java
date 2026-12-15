@@ -261,6 +261,12 @@ public final class ImpostorRenderer {
                     liveBatch = BATCHES.get(batches++);
                 }
                 liveBatch.boards.add(board);
+                //? if >=1.21.9 && <26.2 {
+                if (board.outline != 0) {
+                    if (outlinePose == null) outlinePose = pose.last().copy();
+                    OUTLINED.add(new Outlined(outlinePose, board));
+                }
+                //?}
                 PolygonStats.impostor();
                 continue;
             }
@@ -341,7 +347,9 @@ public final class ImpostorRenderer {
         for (Outlined outlined : OUTLINED) {
             Billboard board = outlined.board;
             buffers.setColor(board.outline);
-            quad(outlined.at, buffers.getBuffer(ImpostorAtlas.type(board.sheet.page())), board, false);
+            // Under a shader pack, through the cutout of the live tile it is drawn from.
+            if (board.live >= 0) liveQuad(outlined.at, buffers.getBuffer(LiveTiles.type()), board);
+            else quad(outlined.at, buffers.getBuffer(ImpostorAtlas.type(board.sheet.page())), board, false);
         }
         OUTLINED.clear();
         //?}
