@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -78,7 +79,10 @@ public final class OctaSwitchScenario implements Scenario {
                     }
                 }
                 steps(shots, pictured ? "pictures" : "models");
-                if (pictured) saveLive(context);
+                if (pictured) {
+                    saveLive(context);
+                    outline(context);
+                }
             }
             context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         }
@@ -125,6 +129,36 @@ public final class OctaSwitchScenario implements Scenario {
     private static boolean figure(int rgb) {
         int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
         return r > g + 6 && r > b;
+    }
+
+    /**
+     * The picture's glow outline where the game lets one in ({@link ImpostorRenderer#OUTLINES}): under a
+     * shader pack, through the cutout of the live tile it is drawn from. Logs its pixels round the villager,
+     * and fails there when it has none. Without a pack the mod's shader draws it, and gives it no outline.
+     */
+    private void outline(ClientGameTestContext context) {
+        Scene.configure(context, c -> c.outlineImpostors = true);
+        context.waitTicks(10);
+        Path shot = Scene.screenshot(context, this, "outline");
+        Scene.configure(context, c -> c.outlineImpostors = false);
+        int pixels = 0;
+        try {
+            BufferedImage image = ImageIO.read(shot.toFile());
+            int margin = 10;
+            for (int y = Math.max(0, BOX[1] - margin); y < Math.min(image.getHeight(), BOX[1] + BOX[3] + margin); y++) {
+                for (int x = Math.max(0, BOX[0] - margin); x < Math.min(image.getWidth(), BOX[0] + BOX[2] + margin); x++) {
+                    int rgb = image.getRGB(x, y), r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+                    // The outline's magenta: red and blue high, green well under both.
+                    if (r > 180 && b > 180 && g < Math.min(r, b) - 70) pixels++;
+                }
+            }
+        } catch (IOException e) {
+            throw new AssertionError("Could not read the outline screenshot back", e);
+        }
+        boolean live = context.computeOnClient(minecraft -> ImpostorAtlas.octahedralLive());
+        Scene.log(String.format(Locale.ROOT, "octaswitch outline: %d pixels round the picture (outlines %b, live %b)",
+                pixels, ImpostorRenderer.OUTLINES, live));
+        if (ImpostorRenderer.OUTLINES && live && pixels == 0) throw new AssertionError("The picture drawn from its live tile has no glow outline");
     }
 
     /** What the live texture holds now, saved upright next to the screenshots: nothing without a shader pack. */
