@@ -72,8 +72,15 @@ public final class ImpostorRenderer {
         /** Whether one of them has a glow layer, drawn by {@link #glow}. */
         boolean glows;
         /**
-         * The kind of its figures when they give themselves light: a page's figures of such a kind have a
-         * batch of their own per kind ({@link #litBatch}).
+         * Whether one of them is drawn from the page: the others are drawn from their live tiles, and are
+         * there for their glow layer alone.
+         */
+        boolean pictures;
+        /** Whether its figures are drawn from their live tiles ({@link LiveTiles}), whatever their page. */
+        boolean live;
+        /**
+         * The kind of its figures when they give themselves light: a page's figures of such a kind, or
+         * those drawn from live tiles, have a batch of their own per kind ({@link #litBatch}, {@link #liveBatch}).
          */
         @Nullable EntityType<?> lit;
         /** Its slot of {@link #byPage}, for a batch of one kind that gives itself light; -1 otherwise. */
@@ -88,9 +95,15 @@ public final class ImpostorRenderer {
 
         private void write(PoseStack.Pose at, VertexConsumer out, boolean glow) {
             for (Billboard board : boards) {
+                if (live) {
+                    liveQuad(at, out, board);
+                    continue;
+                }
                 if (glow && !ImpostorAtlas.glows(board.sheet)) continue;
                 if (board.live >= 0) {
-                    if (!glow) liveQuad(at, out, board);
+                    // Drawn from its live tile: its glow layer alone is drawn from the page, the frame nearest
+                    // the camera, as a shader pack draws it without live tiles.
+                    if (glow) quad(at, out, board, true);
                     continue;
                 }
                 if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
@@ -102,6 +115,8 @@ public final class ImpostorRenderer {
         void clear() {
             boards.clear();
             glows = false;
+            pictures = false;
+            live = false;
             lit = null;
             slot = -1;
         }
@@ -150,13 +165,16 @@ public final class ImpostorRenderer {
     /** The batch of each page in the submission going on, null for a page with none yet. */
     private static PageBatch[] byPage = new PageBatch[16];
     /**
+     * The batches of the live tiles in the submission going on: one for the figures that give themselves
+     * no light, one for each kind that does, for a shader pack to light it up as it does the mob.
+     */
+    private static final List<PageBatch> LIVE_BY_KIND = new ArrayList<>();
+    /**
      * The batches of the figures that give themselves light in the submission going on, one per page and
      * kind: the pages are shared among kinds, and a shader pack lights a whole batch up as the kind it is
      * told, a cow beside a blaze too.
      */
     private static final List<PageBatch> LIT_BY_PAGE = new ArrayList<>();
-    /** The batch of the live tiles in the submission going on, null for none yet. */
-    private static @Nullable PageBatch liveBatch;
 
     /** The live tiles of this frame, a batch per page, handed to the game in the GUI pass ({@link LiveTiles}). */
     private static final class LiveBatch implements Sink.Geometry {
@@ -256,14 +274,11 @@ public final class ImpostorRenderer {
             Billboard board = FRAME.get(i);
             double across = Math.sqrt(board.x * board.x + board.z * board.z);
             if (across < 1e-3) continue;
-            if (board.live >= 0) {
+            boolean fromLive = board.live >= 0;
+            if (fromLive) {
                 // Its tile drawn from an earlier frame's camera: the model is drawn this frame until one is.
                 if (!board.fromTile) continue;
-                if (liveBatch == null) {
-                    if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
-                    liveBatch = BATCHES.get(batches++);
-                }
-                liveBatch.boards.add(board);
+                liveBatch(board.lit).boards.add(board);
                 //? if >=1.21.9 && <26.2 {
                 if (board.outline != 0) {
                     if (outlinePose == null) outlinePose = pose.last().copy();
@@ -271,11 +286,13 @@ public final class ImpostorRenderer {
                 }
                 //?}
                 PolygonStats.impostor();
+                // With a glow layer, into its page's batch too, which draws that layer alone over the tile.
+                if (!ImpostorAtlas.glows(board.sheet)) continue;
+            } else if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) {
+                // A sheet baked for the octahedral shader (packed texels, frames trimmed to the texel) or for a
+                // shader pack's sampler: left out the frame the other one took over.
                 continue;
             }
-            // A sheet baked for the octahedral shader (packed texels, frames trimmed to the texel) or for a
-            // shader pack's sampler: left out the frame the other one took over.
-            if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
             // The camera's right along the ground: forward is (x, z), and right is forward x up.
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
@@ -283,7 +300,7 @@ public final class ImpostorRenderer {
             // An octahedral sheet is drawn by a render type of its own, its page's number doubled.
             int page = board.sheet.page() * 2 + (shaded(board.sheet) ? 1 : 0);
             PageBatch batch;
-            if (board.lit != null) {
+            if (board.lit != null && !fromLive) {
                 // A kind that gives itself light, in a batch of its own: a page holds several kinds.
                 batch = litBatch(page, board.lit);
             } else {
@@ -296,6 +313,8 @@ public final class ImpostorRenderer {
             }
             batch.boards.add(board);
             batch.glows |= ImpostorAtlas.glows(board.sheet);
+            if (fromLive) continue;
+            batch.pictures = true;
             //? if >=1.21.9 && <26.2 {
             if (board.outline != 0 && !shaded(board.sheet)) {
                 if (outlinePose == null) outlinePose = pose.last().copy();
@@ -306,23 +325,27 @@ public final class ImpostorRenderer {
         }
         for (int i = first; i < batches; i++) {
             PageBatch batch = BATCHES.get(i);
-            if (batch == liveBatch) {
-                liveBatch = null;
+            if (batch.live) {
+                int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
                 collector.draw(pose, LiveTiles.type(), batch);
+                IrisEntity.end(before);
                 continue;
             }
             ImpostorAtlas.Sheet sheet = batch.boards.get(0).sheet;
             int page = sheet.page();
             byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
             boolean shaded = shaded(sheet);
-            int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
-            collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
-            IrisEntity.end(before);
+            if (batch.pictures) {
+                int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
+                collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
+                IrisEntity.end(before);
+            }
             if (batch.glows) {
                 collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page, sheet.layout()) : ImpostorAtlas.glowType(page),
                         batch.glow);
             }
         }
+        LIVE_BY_KIND.clear();
         LIT_BY_PAGE.clear();
     }
 
@@ -336,6 +359,19 @@ public final class ImpostorRenderer {
         batch.slot = slot;
         batch.lit = lit;
         LIT_BY_PAGE.add(batch);
+        return batch;
+    }
+
+    /** The batch of the live tiles of the figures of kind {@code lit} (null: those that give themselves no light). */
+    private static PageBatch liveBatch(@Nullable EntityType<?> lit) {
+        for (PageBatch batch : LIVE_BY_KIND) {
+            if (batch.lit == lit) return batch;
+        }
+        if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
+        PageBatch batch = BATCHES.get(batches++);
+        batch.live = true;
+        batch.lit = lit;
+        LIVE_BY_KIND.add(batch);
         return batch;
     }
 

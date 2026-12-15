@@ -1398,6 +1398,10 @@ spyglass is its model, not a magnified picture.
   and the lit pixels go into a texture beside the page (`ImpostorAtlas.glowId`), made only for the
   pages with such a figure. It is drawn over the picture at full light, a hair nearer: by the
   octahedral shader (`GLOW`), or as the game draws a spider's eyes for classic pictures and packs.
+  An octahedral figure drawn from its live tile under a pack gets the frame nearest the camera of its
+  glow layer over the tile, as without live tiles (`ImpostorRenderer`: the board goes into its page's
+  batch for that layer alone), and the tiles are handed over in a batch per kind that gives itself
+  light, each under that kind's number.
   Glints and a charged creeper's swirl stay in the picture alone. A figure drawn on the game's
   thread has no glow layer. Its levels are kept apart from the colours and the normal map, in memory
   and on disk (after them, counted on their own), so that how many levels a sheet has always says how
