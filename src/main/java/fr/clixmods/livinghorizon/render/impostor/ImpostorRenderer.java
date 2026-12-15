@@ -60,8 +60,13 @@ public final class ImpostorRenderer {
         final List<Billboard> boards = new ArrayList<>();
         /** Whether one of them has a glow layer, drawn by {@link #glow}. */
         boolean glows;
-        /** The kind of its figures, which share a page, when they give themselves light. */
+        /**
+         * The kind of its figures when they give themselves light: a page's figures of such a kind have a
+         * batch of their own per kind ({@link #litBatch}).
+         */
         @Nullable EntityType<?> lit;
+        /** Its slot of {@link #byPage}, for a batch of one kind that gives itself light; -1 otherwise. */
+        int slot = -1;
         /** The glow layers of the figures that have one, over their pictures. */
         final Sink.Geometry glow = (at, out) -> write(at, out, true);
 
@@ -83,6 +88,7 @@ public final class ImpostorRenderer {
             boards.clear();
             glows = false;
             lit = null;
+            slot = -1;
         }
     }
 
@@ -128,6 +134,12 @@ public final class ImpostorRenderer {
     private static int batches;
     /** The batch of each page in the submission going on, null for a page with none yet. */
     private static PageBatch[] byPage = new PageBatch[16];
+    /**
+     * The batches of the figures that give themselves light in the submission going on, one per page and
+     * kind: the pages are shared among kinds, and a shader pack lights a whole batch up as the kind it is
+     * told, a cow beside a blaze too.
+     */
+    private static final List<PageBatch> LIT_BY_PAGE = new ArrayList<>();
 
     private ImpostorRenderer() {
     }
@@ -202,15 +214,20 @@ public final class ImpostorRenderer {
             up(board, board.up);
             // An octahedral sheet is drawn by a render type of its own, its page's number doubled.
             int page = board.sheet.page() * 2 + (shaded(board.sheet) ? 1 : 0);
-            if (page >= byPage.length) byPage = Arrays.copyOf(byPage, Math.max(page + 1, byPage.length * 2));
-            PageBatch batch = byPage[page];
-            if (batch == null) {
-                if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
-                byPage[page] = batch = BATCHES.get(batches++);
+            PageBatch batch;
+            if (board.lit != null) {
+                // A kind that gives itself light, in a batch of its own: a page holds several kinds.
+                batch = litBatch(page, board.lit);
+            } else {
+                if (page >= byPage.length) byPage = Arrays.copyOf(byPage, Math.max(page + 1, byPage.length * 2));
+                batch = byPage[page];
+                if (batch == null) {
+                    if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
+                    byPage[page] = batch = BATCHES.get(batches++);
+                }
             }
             batch.boards.add(board);
             batch.glows |= ImpostorAtlas.glows(board.sheet);
-            if (board.lit != null) batch.lit = board.lit;
             //? if >=1.21.9 && <26.2 {
             if (board.outline != 0 && !shaded(board.sheet)) {
                 if (outlinePose == null) outlinePose = pose.last().copy();
@@ -233,6 +250,20 @@ public final class ImpostorRenderer {
                         batch.glow);
             }
         }
+        LIT_BY_PAGE.clear();
+    }
+
+    /** The batch of the figures of kind {@code lit}, which gives itself light, on the page of {@link #byPage} slot {@code slot}. */
+    private static PageBatch litBatch(int slot, EntityType<?> lit) {
+        for (PageBatch batch : LIT_BY_PAGE) {
+            if (batch.slot == slot && batch.lit == lit) return batch;
+        }
+        if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
+        PageBatch batch = BATCHES.get(batches++);
+        batch.slot = slot;
+        batch.lit = lit;
+        LIT_BY_PAGE.add(batch);
+        return batch;
     }
 
     /**

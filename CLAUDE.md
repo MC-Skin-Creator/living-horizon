@@ -940,7 +940,9 @@ come back, add it here in the same pull request: this file is what the next sess
   textures through the page's glow layer (`ImpostorAtlas.glows`), which only the picture thread draws:
   none with *Picture Thread* off, nor for a render type whose adapter does not say it `glows`
   (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/IrisEntity`) not read,
-  the log says so. The `nightglow` scenario checks it.
+  the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
+  several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
+  The `nightglow` scenario checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
