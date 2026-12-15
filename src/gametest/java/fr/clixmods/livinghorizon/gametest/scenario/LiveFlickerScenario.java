@@ -400,8 +400,18 @@ public final class LiveFlickerScenario implements Scenario {
                     pending.decrementAndGet();
                 }
             });
-            //?} else
-            /*pending.decrementAndGet();*/
+            //?} else {
+            /*// Read back at once before 1.21.5: the main target still holds the frame just drawn.
+            try (com.mojang.blaze3d.platform.NativeImage image = net.minecraft.client.Screenshot.takeScreenshot(minecraft.getMainRenderTarget())) {
+                Files.createDirectories(path.getParent());
+                image.writeToFile(path);
+                frames[slot] = frame;
+            } catch (IOException e) {
+                Scene.log("liveflicker: could not keep frame " + frame + ": " + e);
+            } finally {
+                pending.decrementAndGet();
+            }
+            *///?}
         }
 
         /** Waits for every frame asked for to be written. */
