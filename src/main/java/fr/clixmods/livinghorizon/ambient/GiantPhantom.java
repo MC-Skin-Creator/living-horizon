@@ -20,32 +20,39 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * Easter egg 24: now and then, by day or by night, very far off and very high, a phantom the
- * size of a cloud crosses the sky, slowly, from one side of the horizon to the other, its wings
- * beating, rising and falling a little on its way. It stays in sight a long while, then is gone
- * past the far side. It never comes near: gone if the player comes closer. Only on this screen.
+ * Easter egg 24: now and then, by day or by night, far off and high, a phantom the size of a
+ * cloud flies across the sky and on away from the player, its wings beating, rising and falling a
+ * little on its way: it stays in sight a long while, smaller and smaller, and is gone after two
+ * minutes, or once it is a speck or lost in the haze. It never comes near: gone if the player
+ * comes closer. Only on this screen.
  *
  * <p>It is the game's own phantom, drawn by its renderer, {@link #size} times as big, high above
- * the player, a few tens of degrees over the horizon. Its way is a straight line across the land
- * drawn and clear of fog ({@link Sight#reach}), from where the haze ends to where it ends again
- * on the far side, its height included.
+ * the player, a few tens of degrees over the horizon where it comes. How long it stays in sight
+ * depends on how far the land is drawn and clear of fog ({@link Sight#reach}): a minute or two
+ * with a far-terrain mod, less without.
  *
  * <p>Secret: nothing a player reads (settings, README, changelog) says what it is.
  */
 public final class GiantPhantom implements Egg {
     private static final int NUMBER = 24;
-    /** Blocks across from the player the nearest point of its way is, at least and at most; its share of how far the land is drawn. */
-    private static final double MIN = 140, MAX = 700, PASS_SHARE = 0.45, PASS_MORE = 0.2;
+    /** Blocks across from the player it comes at, at least; its share of how far the land is drawn. */
+    private static final double MIN = 130, START_SHARE = 0.3, START_MORE = 0.15;
     /**
-     * Degrees above the horizon it flies at its nearest, seen from the player, at least and the
-     * spread; blocks above their eye at least; its share of how far the land is drawn at most, for the fog.
+     * Degrees above the horizon it comes at, seen from the player, at least and the spread;
+     * blocks above their eye at least; its share of how far the land is drawn at most, for the fog.
      */
-    private static final double ELEVATION = 22, ELEVATION_MORE = 14, ABOVE = 90, HIGHEST = 0.8;
+    private static final double ELEVATION = 25, ELEVATION_MORE = 12, ABOVE = 90, HIGHEST = 0.6;
+    /** Degrees its way turns out from straight across, away from the player, at least and the spread. */
+    private static final double OUTWARD = 10, OUTWARD_MORE = 15;
     /** Times a phantom's size, at least and the spread. */
     private static final double SCALE = 22, SCALE_MORE = 14;
-    /** Blocks per tick it flies, at least; ticks its crossing takes at most, faster on a longer way. */
-    private static final double SPEED = 0.45;
-    private static final int LONGEST = 3600;
+    /**
+     * Blocks per tick it flies, per block of how far the land is drawn, and at least and at most:
+     * the farther it can be seen, the faster, so that it stays in sight about as long; blocks per tick it climbs.
+     */
+    private static final double SPEED_SHARE = 0.0025, SPEED_MIN = 0.5, SPEED_MAX = 1.2, CLIMB = 0.08;
+    /** Ticks it flies at most: two minutes. */
+    private static final int LIFE = 2400;
     /** Blocks across within which the player is too close; how far the land is drawn, at least, for it to come. */
     private static final double NEAR = 100, LEAST = 200;
     /** Rare: about once in an hour of play. */
@@ -56,9 +63,9 @@ public final class GiantPhantom implements Egg {
     private @Nullable ClientLevel level;
     private @Nullable Phantom phantom;
     private boolean called;
-    private int age, length, idle;
-    /** Where its way starts, its heading in radians as the game counts yaw, its speed and height. */
-    private double scale = 1, fromX, fromZ, heading, speed, height, x, y, z;
+    private int age, idle;
+    /** Where its way starts, its heading in radians as the game counts yaw, and its height there. */
+    private double scale = 1, fromX, fromZ, heading, height, speed, x, y, z;
 
     GiantPhantom(EggCalendar calendar) {
         this.calendar = calendar;
@@ -84,11 +91,6 @@ public final class GiantPhantom implements Egg {
         return phantom != null ? scale : 0;
     }
 
-    /** For the game tests: ticks its whole crossing takes. */
-    public int crossing() {
-        return phantom != null ? length : 0;
-    }
-
     @Override
     public List<? extends Entity> figures() {
         Phantom shown = phantom;
@@ -101,9 +103,9 @@ public final class GiantPhantom implements Egg {
     }
 
     /**
-     * Sets it on its way across the sky, from the haze on one side: by chance its way anywhere
-     * around; or because the player asked ({@code called}: across in front of them; called
-     * again, it starts over). False if the easter eggs are off or the land is not drawn far enough.
+     * Sets it on its way across the sky and away: by chance anywhere around; or because the
+     * player asked ({@code called}: in front of them; called again, it starts over). False if the
+     * easter eggs are off or the land is not drawn far enough.
      */
     @Override
     public boolean summon(ClientLevel current, LocalPlayer self, boolean called) {
@@ -115,19 +117,17 @@ public final class GiantPhantom implements Egg {
             if (called) EggLog.nowhere(NUMBER);
             return false;
         }
-        // Its nearest point, and from there as far as the land is drawn on both sides.
-        double pass = Mth.clamp(far * (PASS_SHARE + random.nextDouble() * PASS_MORE), Math.max(MIN, NEAR + 20), MAX);
+        double across = Math.max(Math.max(MIN, NEAR + 20), far * (START_SHARE + random.nextDouble() * START_MORE));
         double look = Math.toRadians(self.getYRot());
         double bearing = called ? look + (random.nextDouble() * 2 - 1) * 0.3 : random.nextDouble() * Math.PI * 2;
-        double mx = self.getX() - Math.sin(bearing) * pass, mz = self.getZ() + Math.cos(bearing) * pass;
-        double half = Math.sqrt(Math.max(1, far * far - pass * pass));
-        heading = bearing + (random.nextBoolean() ? 1 : -1) * Math.PI / 2;
-        fromX = mx + Math.sin(heading) * half;
-        fromZ = mz - Math.cos(heading) * half;
+        fromX = self.getX() - Math.sin(bearing) * across;
+        fromZ = self.getZ() + Math.cos(bearing) * across;
+        // Across the view one way or the other, turned out away from the player.
+        int side = random.nextBoolean() ? 1 : -1;
+        heading = bearing + side * (Math.PI / 2 - Math.toRadians(OUTWARD + random.nextDouble() * OUTWARD_MORE));
         double elevation = Math.toRadians(ELEVATION + random.nextDouble() * ELEVATION_MORE);
-        height = self.getEyeY() + Mth.clamp(Math.tan(elevation) * pass, ABOVE, far * HIGHEST);
-        speed = Math.max(SPEED, 2 * half / LONGEST);
-        length = (int) Math.ceil(2 * half / speed);
+        height = self.getEyeY() + Mth.clamp(Math.tan(elevation) * across, ABOVE, far * HIGHEST);
+        speed = Mth.clamp(far * SPEED_SHARE, SPEED_MIN, SPEED_MAX);
         Phantom made = Puppets.create(EntityType.PHANTOM, current);
         if (made == null) return false;
         if (!called) calendar.shown(NUMBER);
@@ -156,9 +156,10 @@ public final class GiantPhantom implements Egg {
             }
             return;
         }
-        // Across to the haze on the far side, or lost in the sky; never near.
-        if (++age > length || Math.hypot(x - self.getX(), z - self.getZ()) < NEAR
-                || tiny(self.getEyePosition().distanceTo(new Vec3(x, y, z)))) {
+        // Two minutes, a speck, or lost in the haze, which the game lays as a cylinder; never near.
+        double across = Math.hypot(x - self.getX(), z - self.getZ());
+        if (++age > LIFE || across < NEAR || tiny(self.getEyePosition().distanceTo(new Vec3(x, y, z)))
+                || Math.max(across, Math.abs(y - self.getEyeY())) > Sight.reach() * 1.25) {
             clear();
             return;
         }
@@ -170,8 +171,8 @@ public final class GiantPhantom implements Egg {
     }
 
     /**
-     * On along its way, which bends a little from side to side, rising and falling slowly as it
-     * goes. Turned where it flies, its nose up as it rises.
+     * On along its way, which bends a little from side to side, climbing slowly and rising and
+     * falling a little as it goes. Turned where it flies, its nose up as it rises.
      */
     private void place(Phantom made) {
         double along = age * speed;
@@ -179,7 +180,7 @@ public final class GiantPhantom implements Egg {
         double fx = -Math.sin(heading), fz = Math.cos(heading);
         x = fromX + fx * along + fz * side;
         z = fromZ + fz * along - fx * side;
-        y = height + rise;
+        y = height + age * CLIMB + rise;
         // Where it flies this tick: on along its way, and the way its bend takes it.
         double drift = Math.cos(age * 0.003) * 18 * 0.003;
         double vx = fx * speed + fz * drift, vz = fz * speed - fx * drift;
@@ -187,7 +188,7 @@ public final class GiantPhantom implements Egg {
         made.setPos(x, y, z);
         made.setYRot(yaw);
         made.yBodyRot = made.yHeadRot = yaw;
-        made.setXRot((float) -Math.toDegrees(Math.atan2(Math.cos(age * 0.005) * 10 * 0.005, speed)));
+        made.setXRot((float) -Math.toDegrees(Math.atan2(CLIMB + Math.cos(age * 0.005) * 10 * 0.005, speed)));
     }
 
     /** Its wings, some two phantoms across, under two pixels: lost in the sky. */
