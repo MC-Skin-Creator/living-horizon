@@ -124,7 +124,7 @@ interface BakeBackend {
     /**
      * Whether this backend draws the live tiles ({@link LiveTiles}): the octahedral figures blended
      * by the mod's shader into a texture a shader pack then draws. Only the game's GPU device from
-     * 26.4 for now; elsewhere a pack draws the nearest frame.
+     * 26.3 for now, OpenGL or Vulkan; elsewhere a pack draws the nearest frame.
      */
     default boolean drawsLive() {
         return false;

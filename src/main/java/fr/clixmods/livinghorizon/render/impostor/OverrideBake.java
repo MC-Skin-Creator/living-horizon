@@ -151,8 +151,8 @@ final class OverrideBake implements BakeBackend {
         return new PageTexture(label, width, height, mips);
     }
 
-    // The live tiles (LiveTiles), from 26.4 for now: a pass of colour alone on a texture of the mod's own.
-    //? if >=26.4 {
+    // The live tiles (LiveTiles), from 26.3 for now: drawn in colour alone into a texture of the mod's own.
+    //? if >=26.3 {
     /*/^* The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. ^/
     private static final class LiveTexture extends AbstractTexture {
         LiveTexture(String label, int width, int height) {
@@ -191,20 +191,37 @@ final class OverrideBake implements BakeBackend {
         minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.LEVEL);
         try {
             drawing.accept(new Sink(liveStorage));
-            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
             // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
-            try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(liveStorage);
-                 RenderPass pass = encoder.createRenderPass(() -> "living horizon live impostors",
-                         net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, live.getTextureView(),
-                         Optional.empty())) {
-                RenderSystem.bindDefaultUniforms(pass);
-                FeatureRenderDispatcher.renderAllFeatures(pass, frame);
-            }
+            drawLiveStorage(minecraft, live);
         } finally {
             // What the GUI pass draws next expects the game's own light.
             minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
         }
+    }
+    *///?}
+
+    //? if >=26.3 {
+    /*/^* What {@link #drawLive} was handed, drawn in a render pass of colour alone on the live texture. ^/
+    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live) {
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+        try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(liveStorage);
+             RenderPass pass = livePass(encoder, live.getTextureView())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        }
+    }
+    *///?}
+
+    // From 26.4 a pass names the layout of its attachments: a colour target alone here.
+    //? if >=26.4 {
+    /*private static RenderPass livePass(CommandEncoder encoder, GpuTextureView colour) {
+        return encoder.createRenderPass(() -> "living horizon live impostors",
+                net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, colour, Optional.empty());
+    }
+    *///?} elif >=26.3 {
+    /*private static RenderPass livePass(CommandEncoder encoder, GpuTextureView colour) {
+        return encoder.createRenderPass(() -> "living horizon live impostors", colour, Optional.empty());
     }
     *///?}
 
