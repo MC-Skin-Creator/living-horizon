@@ -1095,8 +1095,8 @@ camera, folds the way to the camera onto the grid and picks the frames:
   the shader reads by the normal map's name. Half the memory of the colours and a normal map. A
   frame's colours are those of the figure's textures (crisp levels), 3 to 116 for most of the game's
   mobs; a look of more (see-through layers blended over others, a skin of many shades: the creeper's
-  576; most mobs of a painted resource pack, Default HD 128x's pig 5 885) is not packed
-  (`MANY_COLOURS`): its row is given back once its pixels are worked out and it is placed on a page
+  576; most mobs of a painted resource pack, Default HD 128x's pig 5 885), or one with a glow layer
+  (below), is not packed (`MANY_COLOURS`): its row is given back once its pixels are worked out and it is placed on a page
   with normal maps, trimmed all the same. Each layout (`PLAIN`, `NORMAL_MAPPED`, `PACKED`) has pages
   of its own, and the variant of the shader follows the page, never the options alone. Sheets saved
   before are trimmed, and packed where they may be, as they are read (`ImpostorDisk.trimmed`). The
@@ -1314,7 +1314,10 @@ spyglass is its model, not a magnified picture.
   Glints and a charged creeper's swirl stay in the picture alone. A figure drawn on the game's
   thread has no glow layer. Its levels are kept apart from the colours and the normal map, in memory
   and on disk (after them, counted on their own), so that how many levels a sheet has always says how
-  it is laid out. The `nightglow` scenario checks it.
+  it is laid out. On an octahedral sheet it is cut by the rectangles of the trimmed frames and put
+  where they went (`TrimmedFrames.cut`), and the sheet is never packed: the `GLOW` variant reads the
+  glow's colours where the others read the page's, and the depth and normals beside them. The
+  `nightglow` scenario checks it.
 - **Normal maps** (`impostorShading`, from 1.21.6). Under a pack that samples normal maps
   (Iris's `shouldBindPBR`: Photon with *Normal Mapping*, labPBR packs), the pictures are baked
   lit evenly (two opposite lights far stronger than the cap, `ImpostorAtlas.EVEN_0`) and each
@@ -1525,10 +1528,12 @@ that a mob met in an earlier game is read back rather than baked.
   which lines changed when an older folder is thrown away ("the saved mob pictures of ... are
   thrown away").
 - Each file holds when and in which world or server its sheet was baked, and how far down its
-  tiles the figure's origin stands (file `FORMAT` 6, which may hold any octahedral sheet trimmed,
-  its table a level of its own after its colours and normal map, read by no older game; a file of 5
-  still reads, its packed sheets as they are and its others trimmed as they are read, one of 4 too,
-  one of 3, its origin where its kind puts it, and one of 2, its date unknown). The impostor screen shows it under each name, with
+  tiles the figure's origin stands (file `FORMAT` 7, which may hold any octahedral sheet trimmed,
+  its table a level of its own after its colours and normal map, and a glow layer after them,
+  counted on its own, read by no older game; a file of 6 still reads, its packed sheets as they are
+  and its others trimmed as they are read, one of 5 or 4 too (a sheet of 4 with its glow layer after
+  its other levels fits no sheet and is baked again), one of 3, its origin where its kind puts it,
+  and one of 2, its date unknown). The impostor screen shows it under each name, with
   where the pictures come from (`ImpostorAtlas.Origin`): *Shared*, read back from disk; *New*,
   baked in this game and saved; *Not saved* (players, riders).
 - A sheet read back is checked against the size of a sheet (`ImpostorDisk.decode`) before

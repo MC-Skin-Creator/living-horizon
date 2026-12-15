@@ -822,8 +822,10 @@ come back, add it here in the same pull request: this file is what the next sess
   (`Sheet.layout`), never from the options of the moment: drawn by the classic render type, the
   palette's place read as red and the depth as alpha. The screens show a packed page through
   `ImpostorPreview`, which reads it back (the pages are created as copy sources from 1.21.6) with its
-  tables; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours is
-  not packed (`MANY_COLOURS`) and keeps its normal map apart. Every octahedral sheet's frames are
+  tables; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours, or
+  one with a glow layer (`ImpostorAtlas.glows`: its shader reads the depth beside the glow's colours),
+  is not packed (`MANY_COLOURS`) and keeps its normal map apart; its glow layer is cut by the frames'
+  rectangles (`TrimmedFrames.cut`). Every octahedral sheet's frames are
   trimmed and packed together (`TrimmedFrames`), packed or not, under a shader pack too: a frame cut
   short at an edge, or haloed, is its rectangle (`octaRect`, `octaTrimmedTexel`, `octaTrimmedDepth`;
   beside a normal map, in its alpha: `octaNormalMapRect`; under a pack, `ImpostorRenderer.quad` and

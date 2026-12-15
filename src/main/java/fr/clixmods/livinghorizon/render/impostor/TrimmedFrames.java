@@ -153,6 +153,32 @@ public final class TrimmedFrames {
         return out;
     }
 
+    /**
+     * An octahedral sheet's glow layer ({@link ImpostorAtlas#MIPS} levels, frames a tile each) cut by
+     * the rectangles of its sheet once trimmed ({@code sheet}, its table last) and put where they went,
+     * in a strip as tall as the sheet's: the shaders and the pictures a shader pack draws read it at the
+     * same texels as the colours, empty elsewhere. As it is when the sheet is not trimmed.
+     */
+    public static int[][] cut(int[][] glow, int[][] sheet, int frames) {
+        if (!trimmed(sheet)) return glow;
+        int mips = ImpostorAtlas.MIPS, tile = ImpostorViews.TILE, wide = tile * ImpostorViews.VIEWS;
+        int[] row = sheet[sheet.length - 1];
+        int rows = Math.max(1, sheet[0].length / (wide * tile));
+        int[][] out = new int[mips][];
+        for (int level = 0; level < mips; level++) {
+            int side = tile >> level, w = wide >> level;
+            int[] from = glow[level], to = out[level] = new int[w * side * rows];
+            for (int frame = 0; frame < frames; frame++) {
+                int[] r = rect(row[PackedTexels.COLOURS + frame]);
+                if (r == null) continue;
+                int sx = (ImpostorViews.frameX(frame) + r[0]) >> level, sy = (ImpostorViews.frameY(frame) + r[1]) >> level;
+                int dx = r[4] >> level, dy = r[5] >> level, bw = r[2] >> level, bh = r[3] >> level;
+                for (int y = 0; y < bh; y++) System.arraycopy(from, (sy + y) * w + sx, to, (dy + y) * w + dx, bw);
+            }
+        }
+        return out;
+    }
+
     private static int height(int[] box) {
         return box == null ? -1 : box[3] - box[1];
     }

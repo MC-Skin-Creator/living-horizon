@@ -191,8 +191,9 @@ public final class ImpostorDisk {
         if (octa == null || TrimmedFrames.trimmed(stored.levels()) || count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
             return stored;
         }
-        return new Stored(stored.worldSize(), TrimmedFrames.sheet(octa, stored.levels(), octa.normals() && stored.glow() == null),
-                stored.glow(), stored.bakedAt(), stored.world(), stored.feet());
+        int[][] levels = TrimmedFrames.sheet(octa, stored.levels(), octa.normals() && stored.glow() == null);
+        int[][] glow = stored.glow() == null ? null : TrimmedFrames.cut(stored.glow(), levels, ImpostorViews.frames(octa.grid()));
+        return new Stored(stored.worldSize(), levels, glow, stored.bakedAt(), stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */

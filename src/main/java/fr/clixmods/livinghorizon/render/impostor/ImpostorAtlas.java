@@ -1399,7 +1399,7 @@ public final class ImpostorAtlas {
         while ((loaded = LOADED.poll()) != null) {
             if (loaded.generation != generation) continue;
             if (loaded.stored == null || !fits(loaded.key, loaded.stored.levels())
-                    || loaded.stored.glow() != null && !ImpostorPixels.fits(loaded.stored.glow(), MIPS, tall(loaded.key))) {
+                    || loaded.stored.glow() != null && !glowFits(loaded.stored.glow(), loaded.stored.levels())) {
                 ImpostorDisk.forget(loaded.key);
                 queue(loaded.bake());
                 continue;
@@ -1956,6 +1956,8 @@ public final class ImpostorAtlas {
                     if (glowing != null) glow = laidOut(request, glowing, true);
                     // A glow layer is drawn with the depth and normals beside its colours: never packed.
                     if (octa != null) levels = TrimmedFrames.sheet(octa, levels, pack && glow == null);
+                    // Read where the colours are: cut by the same rectangles.
+                    if (octa != null && glow != null) glow = TrimmedFrames.cut(glow, levels, ImpostorViews.frames(request.grid()));
                 } catch (RuntimeException | LinkageError error) {
                     failure = error;
                 }
@@ -2017,6 +2019,15 @@ public final class ImpostorAtlas {
         int[][] sheet = glow ? ImpostorPixels.glowSheet(views, render, ImpostorViews.TILE, MIPS)
                 : ImpostorPixels.sheet(views, render, ImpostorViews.TILE, MIPS, request.octahedral());
         return ImpostorPixels.stack(sheet, ImpostorViews.TILE, tall);
+    }
+
+    /** Whether a glow layer read from disk fits its sheet's levels: as many texels at each level as its colours. */
+    private static boolean glowFits(int[][] glow, int[][] levels) {
+        if (glow.length != MIPS) return false;
+        for (int level = 0; level < MIPS; level++) {
+            if (glow[level] == null || glow[level].length != levels[level].length) return false;
+        }
+        return true;
     }
 
     /** A sheet's levels, then {@code more} of them: its normal map's after its colours. */

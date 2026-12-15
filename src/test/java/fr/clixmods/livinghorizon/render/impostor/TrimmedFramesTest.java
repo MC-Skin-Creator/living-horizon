@@ -175,6 +175,31 @@ class TrimmedFramesTest {
     }
 
     @Test
+    void aGlowLayerIsCutByTheColoursRectangles() {
+        int mips = ImpostorAtlas.MIPS;
+        int[][] levels = java.util.Arrays.copyOf(colourSheet(), mips);
+        int[][] trimmed = TrimmedFrames.trim(levels, new int[]{0}, null, FRAMES, 0);
+        // What glows: every other shown texel, at each level.
+        int[][] glow = new int[mips][];
+        for (int level = 0; level < mips; level++) {
+            glow[level] = new int[levels[level].length];
+            for (int i = 0; i < glow[level].length; i++) {
+                if (levels[level][i] >>> 24 != 0 && i % 2 == 0) glow[level][i] = 0xFF00FF00 | i % 200;
+            }
+        }
+        int[][] cut = TrimmedFrames.cut(glow, trimmed, FRAMES);
+        assertEquals(mips, cut.length);
+        for (int level = 0; level < mips; level++) assertEquals(trimmed[level].length, cut[level].length, "level " + level);
+        // Read back where it was, as the colours are: the same texels glow.
+        int[] back = TrimmedFrames.untrim(cut[0], trimmed[mips], FRAMES, TALL, 0);
+        for (int i = 0; i < back.length; i++) {
+            if (levels[0][i] >>> 24 != 0) assertEquals(glow[0][i], back[i], "texel " + i);
+        }
+        // An untrimmed sheet keeps its glow layer as it is.
+        assertTrue(glow == TrimmedFrames.cut(glow, levels, FRAMES));
+    }
+
+    @Test
     void aMarginKeepsTheFigureClearOfItsRectanglesEdges() {
         int mips = ImpostorAtlas.MIPS, margin = TrimmedFrames.MARGIN, tile = ImpostorViews.TILE;
         int[][] levels = java.util.Arrays.copyOf(colourSheet(), mips);
