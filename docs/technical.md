@@ -1077,7 +1077,7 @@ camera, folds the way to the camera onto the grid and picks the frames:
   through `ImpostorPixels.CUT`, 0.1, at half coverage: none at 0, all at 1), and the figure is kept
   where they cover half: one frame alone is cut where the game cuts a classic picture, and a frame
   weighing little leaves no fringe round the others. The `octafront` scenario checks it.
-- Each frame is read texel by texel (`octaTexel`, `texelFetch`), from the mip level whose texels are
+- Each frame is read texel by texel (`octaTrimmedTexel`, `texelFetch`), from the mip level whose texels are
   nearest a pixel's size on screen, rounded to the finer one, worked out from the frame's plane: as
   the game reads a model's texture, never blended with the texels round it nor with another level.
   The levels of an octahedral sheet's colours are crisp (`ImpostorPixels.crisp`): each pixel the colour

@@ -810,7 +810,7 @@ come back, add it here in the same pull request: this file is what the next sess
   pixels, four to a tile. A frame is a whole tile now (`ImpostorViews.FRAME`), as a classic view.
   Octahedral pictures blurred next to the model (low resolution texels gone soft): their levels were
   averaged and the shader filtered them. Their colours are crisp (`ImpostorPixels.crisp`) and read
-  whole (`octaTexel`); `octafront` checks their sharpness against the models'.
+  whole (`octaTrimmedTexel`); `octafront` checks their sharpness against the models'.
 - **Every simplified image made again when a shader pack is turned on or off**: the pack decides
   whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
   sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
