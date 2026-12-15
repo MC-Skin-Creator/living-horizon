@@ -9,8 +9,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Easter egg 24, called, at noon: the giant comes far off and high, circles, and is gone as the
- * player comes near.
+ * Easter egg 24, called, at noon: the giant comes far off and high, crosses the sky in a nearly
+ * straight line for a long while, and is gone as the player comes near.
  */
 public final class Egg24 {
     private Egg24() {
@@ -35,22 +35,35 @@ public final class Egg24 {
         context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, at.x, at.y, at.z));
         context.waitTicks(3);
         Scene.screenshot(context, scenario, "ee24-sky");
-        // It circles: in five seconds it moved, and stayed as far.
-        context.waitTicks(100);
-        Vec3 later = context.computeOnClient(minecraft -> egg().position());
-        if (later == null) throw new AssertionError("ee24 gone within five seconds");
-        double flown = later.distanceTo(at);
-        Scene.log("eggs2 ee24 flew " + (int) flown + " blocks in five seconds");
-        if (flown < 20) throw new AssertionError("ee24 does not fly: " + (int) flown + " blocks");
+        // It crosses: farther from where it came every five seconds, on a nearly straight line, and still there after twenty.
+        int crossing = context.computeOnClient(minecraft -> egg().crossing());
+        Scene.log("eggs2 ee24 crosses in " + crossing / 20 + " seconds");
+        if (crossing < 600) throw new AssertionError("ee24 crosses in only " + crossing / 20 + " seconds");
+        Vec3 later = at;
+        double gone = 0;
+        for (int shot = 0; shot < 4; shot++) {
+            context.waitTicks(100);
+            Vec3 now = context.computeOnClient(minecraft -> egg().position());
+            if (now == null) throw new AssertionError("ee24 gone after " + (shot + 1) * 5 + " seconds");
+            double from = Math.hypot(now.x - at.x, now.z - at.z);
+            Scene.log("eggs2 ee24 " + (int) from + " blocks from where it came");
+            if (from < gone + 15) throw new AssertionError("ee24 does not fly on: " + (int) from + " blocks from where it came");
+            gone = from;
+            later = now;
+        }
+        double straight = gone / (4 * 100 * 0.45);
+        Scene.log("eggs2 ee24 straight: " + Math.round(straight * 100) + " %");
+        if (straight < 0.9) throw new AssertionError("ee24 does not fly straight: " + Math.round(straight * 100) + " %");
+        Vec3 last = later;
         context.runOnClient(minecraft -> {
-            Aim.lookAt(minecraft.player, later.x, later.y, later.z);
+            Aim.lookAt(minecraft.player, last.x, last.y, last.z);
             minecraft.options.fov().set(30);
         });
         context.waitTicks(3);
         Scene.screenshot(context, scenario, "ee24-zoom");
         context.runOnClient(minecraft -> minecraft.options.fov().set(70));
         // Under it: gone.
-        Scene.command(world, "tp @a " + later.x + " ~ " + later.z);
+        Scene.command(world, "tp @a " + last.x + " ~ " + last.z);
         context.waitTicks(20);
         if (context.computeOnClient(minecraft -> egg().busy())) throw new AssertionError("ee24 stays with the player under it");
     }
