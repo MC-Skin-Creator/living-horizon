@@ -22,7 +22,7 @@ import java.util.function.Consumer;
  * picture, one plain quad, and lights, fogs and cuts it out as it does those.
  *
  * <p>The tiles are drawn where the pictures are baked and the pack leaves the game's drawing alone:
- * in the GUI pass from 1.21.6, at the start of the next frame before (1.21.5). So a frame draws its
+ * in the GUI pass from 1.21.6, at the start of the next frame before (1.21.2 to 1.21.5). So a frame draws its
  * figures from the tiles of the frame before: what a
  * tile shows depends on where the camera stands, never on where it looks, and changes little in a
  * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}), and what was drawn

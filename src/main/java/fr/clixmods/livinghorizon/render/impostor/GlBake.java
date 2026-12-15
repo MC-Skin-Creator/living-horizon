@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL32C;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
@@ -301,6 +302,137 @@ final class GlBake implements BakeBackend {
         }
         return BakeThread.submit(batch.meshes, moves, columns * render, rows * render, render, columns,
                 ImpostorAtlas.normalMaps(request), ImpostorAtlas.evenLight(request), batch.readBack);
+    }
+
+    // The live tiles (LiveTiles): drawn at the start of the frame, as the views are, into a texture of
+    // the mod's own, from the world's figures of the frame before.
+    /^*
+     * The texture the live tiles are drawn into: the colour of a target of its own, with no depth (nothing
+     * tested against the screen's), one level, NEAREST and clamped to its edge, read texel by texel as the
+     * mod's shader reads a page. Never a {@link PageTexture}: Iris finds a page's normal map by its class
+     * ({@code IrisNormals}), and a tile has none. Its target owns the texture, deleted with it.
+     ^/
+    private static final class LiveTexture extends AbstractTexture {
+        final RenderTarget target;
+
+        LiveTexture(int width, int height) {
+            // Making a target leaves no framebuffer bound: the one bound before is bound again.
+            int bound = GlStateManager.getBoundFramebuffer();
+            try {
+                //? if >=1.21.2 {
+                target = new TextureTarget(width, height, false);
+                //?} else
+                //target = new TextureTarget(width, height, false, Minecraft.ON_OSX);
+                target.setClearColor(0f, 0f, 0f, 0f);
+                //? if >=1.21.2 {
+                target.clear();
+                //?} else
+                //target.clear(Minecraft.ON_OSX);
+            } finally {
+                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+            }
+            id = target.getColorTextureId();
+        }
+
+        @Override
+        public void releaseId() {
+            if (!RenderSystem.isOnRenderThread()) {
+                RenderSystem.recordRenderCall(this::releaseId);
+                return;
+            }
+            if (id == -1) return;
+            // Deleting a target leaves no framebuffer bound: the one bound before, unless it was this one.
+            int bound = GlStateManager.getBoundFramebuffer(), own = target.frameBufferId;
+            target.destroyBuffers();
+            id = -1;
+            if (bound != own) GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, bound);
+        }
+
+        //? if <1.21.4 {
+        /^@Override
+        public void load(ResourceManager manager) {
+        }
+        ^///?}
+    }
+
+    /^*
+     * From 1.21.2. Before, the octahedral shader's render types share one shader and take the variant as a
+     * uniform; their live variant is not made yet ({@link OctahedralImpostors#liveType}).
+     ^/
+    @Override
+    public boolean drawsLive() {
+        //? if >=1.21.2 {
+        return true;
+        //?} else
+        //return false;
+    }
+
+    @Override
+    public AbstractTexture createLive(String label, int width, int height) {
+        return new LiveTexture(width, height);
+    }
+
+    /^*
+     * Draws the live tiles at the start of the frame, as the views are drawn: into the live texture's
+     * target, which the game takes for its main one meanwhile ({@link ImpostorAtlas#drawing()}), since
+     * every render type binds the main target as it is set up; the world's light along the world's axes,
+     * as the figures' vertices come (an identity model view).
+     ^/
+    @Override
+    public void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<fr.clixmods.livinghorizon.render.Sink> drawing) {
+        RenderTarget target = ((LiveTexture) live).target;
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        // Whatever is still pending goes where it belongs, before our target stands in.
+        buffers.endBatch();
+        Matrix4f ortho = new Matrix4f().setOrtho(0f, target.width, target.height, 0f, -1000f, 1000f);
+        //? if >=1.20.5 {
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix().identity();
+        //?} else {
+        /^PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.setIdentity();
+        ^///?}
+        //? if <1.21.2
+        //RenderSystem.applyModelViewMatrix();
+        RenderSystem.backupProjectionMatrix();
+        ImpostorAtlas.drawing(target);
+        try {
+            //? if >=1.21.2 {
+            RenderSystem.setProjectionMatrix(ortho, ProjectionType.ORTHOGRAPHIC);
+            //?} else {
+            /^RenderSystem.setProjectionMatrix(ortho, VertexSorting.ORTHOGRAPHIC_Z);
+            ^///?}
+            // The world's light, as the game sets it for its entities: a sheet with normal maps is lit as
+            // the figure would be in the world.
+            boolean nether = minecraft.level != null && minecraft.level.effects().constantAmbientLight();
+            //? if >=1.20.5 {
+            if (nether) Lighting.setupNetherLevel();
+            else Lighting.setupLevel();
+            //?} else {
+            /^if (nether) Lighting.setupNetherLevel(new Matrix4f());
+            else Lighting.setupLevel(new Matrix4f());
+            ^///?}
+            target.bindWrite(true);
+            try {
+                // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
+                drawing.accept(new fr.clixmods.livinghorizon.render.Sink(buffers));
+            } finally {
+                // Into the live texture even when the drawing threw: nothing of it is left for the game's next draw.
+                buffers.endBatch();
+            }
+        } finally {
+            ImpostorAtlas.drawing(null);
+            RenderSystem.restoreProjectionMatrix();
+            //? if >=1.20.5 {
+            modelView.popMatrix();
+            //?} else
+            //modelView.popPose();
+            //? if <1.21.2
+            //RenderSystem.applyModelViewMatrix();
+            minecraft.getMainRenderTarget().bindWrite(true);
+            Lighting.setupFor3DItems();
+        }
     }
 
     @Override
