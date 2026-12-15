@@ -388,7 +388,7 @@ public final class LiveFlickerScenario implements Scenario {
             frames[slot] = -1;
             pending.incrementAndGet();
             Path path = folder().resolve("ring-" + slot + ".png");
-            //? if >=1.21.11 {
+            //? if >=1.21.5 {
             net.minecraft.client.Screenshot.takeScreenshot(minecraft.getMainRenderTarget(), image -> {
                 try (image) {
                     Files.createDirectories(path.getParent());
