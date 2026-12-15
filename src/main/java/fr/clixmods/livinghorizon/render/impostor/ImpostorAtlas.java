@@ -782,8 +782,8 @@ public final class ImpostorAtlas {
     /**
      * The tables of each plain or packed page, by its number: a row of {@link TrimmedFrames#ROW} beside
      * each tile row, in each of a sheet's rows its palette (packed) and its frames' rectangles. Kept out
-     * of {@link #NORMALS}: Iris is never handed one, and the octahedral shader is never on with a
-     * shader pack.
+     * of {@link #NORMALS}: Iris is never handed one as a page's normal map ({@link #normalsOf}); under a
+     * pack the octahedral shader reads it only to draw the live tiles ({@link LiveTiles}).
      */
     private static final Map<Integer, AbstractTexture> TABLES = new HashMap<>();
 
