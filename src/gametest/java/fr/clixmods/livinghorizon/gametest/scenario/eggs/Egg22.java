@@ -44,7 +44,7 @@ public final class Egg22 {
             if (across < 60 || across > 400) throw new AssertionError("ee22 " + (int) across + " blocks across");
             if (saucer().busy()) throw new AssertionError("ee22 holds the other easter eggs back");
             if (!saucer().inSight()) throw new AssertionError("ee22 not in sight in an open sky");
-            lookAt(player, still.x, still.y, still.z);
+            Aim.lookAt(player, still.x, still.y, still.z);
             // A little beside it, so that the crosshair does not hide it.
             player.setYRot(player.getYRot() + 4f);
             minecraft.options.fov().set(70);
@@ -79,11 +79,5 @@ public final class Egg22 {
             context.waitTick();
         }
         throw new AssertionError("ee22 did not come at night");
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

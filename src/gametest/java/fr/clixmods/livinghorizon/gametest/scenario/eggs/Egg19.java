@@ -47,7 +47,7 @@ public final class Egg19 {
         context.runOnClient(minecraft -> {
             double across = Math.hypot(fire.x - minecraft.player.getX(), fire.z - minecraft.player.getZ());
             Scene.log("eggs2 ee19 at " + fire + ", " + (int) across + " blocks, " + (fire.y - feet) + " above the player");
-            lookAt(minecraft.player, fire.x, fire.y + 1.5, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y + 1.5, fire.z);
             minecraft.options.fov().set(30);
         });
         // The highest in sight: on the mound, never on the flat ground round it.
@@ -68,7 +68,7 @@ public final class Egg19 {
         context.waitTicks(10);
         context.runOnClient(minecraft -> {
             if (!campfire().burning()) throw new AssertionError("ee19 out at 60 blocks");
-            lookAt(minecraft.player, fire.x, fire.y + 2.5, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y + 2.5, fire.z);
         });
         context.waitTicks(20);
         Scene.screenshot(context, scenario, "ee19-close");
@@ -79,7 +79,7 @@ public final class Egg19 {
         context.runOnClient(minecraft -> {
             if (campfire().burning()) throw new AssertionError("ee19 still burning with the player next to it");
             if (!campfire().ash()) throw new AssertionError("ee19 left no ash");
-            lookAt(minecraft.player, fire.x, fire.y, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y, fire.z);
             minecraft.options.fov().set(70);
         });
         Scene.screenshot(context, scenario, "ee19-ash");
@@ -107,12 +107,6 @@ public final class Egg19 {
             context.waitTick();
         }
         throw new AssertionError("ee19 found no place");
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 
     /**

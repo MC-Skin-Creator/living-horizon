@@ -46,7 +46,7 @@ public final class Egg23 {
             double across = Math.hypot(at.x - player.getX(), at.z - player.getZ());
             Scene.log("eggs2 ee23 at " + at + ", " + (int) across + " blocks across, " + (int) Math.round(scale) + " times a creeper");
             if (across < RIDGE + 20) throw new AssertionError("ee23 at " + (int) across + " blocks, not behind the ridge");
-            lookAt(player, at.x, at.y + 1.7 * scale * 0.7, at.z);
+            Aim.lookAt(player, at.x, at.y + 1.7 * scale * 0.7, at.z);
         });
         context.waitTicks(5);
         Scene.screenshot(context, scenario, "ee23-ridge");
@@ -71,7 +71,7 @@ public final class Egg23 {
             farthest = Math.max(farthest, Math.hypot(now.x - at.x, now.z - at.z));
             double across = context.computeOnClient(minecraft -> Math.hypot(now.x - minecraft.player.getX(), now.z - minecraft.player.getZ()));
             if (across < 100) throw new AssertionError("ee23 came " + (int) across + " blocks near");
-            context.runOnClient(minecraft -> lookAt(minecraft.player, now.x, now.y + 1.7 * scale * 0.5, now.z));
+            context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, now.x, now.y + 1.7 * scale * 0.5, now.z));
             context.waitTicks(2);
             Scene.screenshot(context, scenario, "ee23-later" + shot);
         }
@@ -86,11 +86,5 @@ public final class Egg23 {
             context.waitTick();
         }
         throw new AssertionError("ee23 found no place behind the ridge");
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }
