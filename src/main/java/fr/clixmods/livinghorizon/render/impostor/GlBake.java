@@ -356,15 +356,13 @@ final class GlBake implements BakeBackend {
     }
 
     /^*
-     * From 1.21.2. Before, the octahedral shader's render types share one shader and take the variant as a
-     * uniform; their live variant is not made yet ({@link OctahedralImpostors#liveType}).
+     * On every version of this backend. Before 1.21.2 the octahedral shader's render types share one
+     * shader and set the variant as a uniform, each as it is set up: the live one's too
+     * ({@link OctahedralImpostors#liveType}).
      ^/
     @Override
     public boolean drawsLive() {
-        //? if >=1.21.2 {
         return true;
-        //?} else
-        //return false;
     }
 
     @Override

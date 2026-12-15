@@ -369,10 +369,7 @@ public final class OctahedralImpostors {
      * texture ({@link LiveTiles}), for the options set now; only where the live tiles are drawn.
      */
     static RenderType liveType(int page, int layout) {
-        //? if >=1.21.2 {
         return typeOf(page, variant(layout) | LIVE);
-        //?} else
-        /*throw new UnsupportedOperationException("no live tiles on this version");*/
     }
 
     // The page (its glow layer for GLOW) as Sampler0 and, whatever the variant, what is registered under
