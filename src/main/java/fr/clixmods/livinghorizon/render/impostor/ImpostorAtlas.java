@@ -255,7 +255,7 @@ public final class ImpostorAtlas {
 
     /**
      * Bytes of video memory the pages of the players, or of the mobs, take now: each page made,
-     * with its normal map once made and its table. On the render thread.
+     * with its normal map and its glow layer once made, and its table. On the render thread.
      */
     public static long loaded(boolean players) {
         long bytes = 0;
@@ -264,19 +264,21 @@ public final class ImpostorAtlas {
             if (width == 0 || ALLOCATOR.players(number) != players) continue;
             bytes += textureBytes(width, height, MIPS);
             if (NORMALS.containsKey(number)) bytes += textureBytes(width, height, MIPS);
+            if (GLOWS.containsKey(number)) bytes += textureBytes(width, height, MIPS);
             if (TABLES.containsKey(number)) bytes += textureBytes(TrimmedFrames.ROW, height / ImpostorViews.TILE, 1);
         }
         return bytes;
     }
 
     /**
-     * Bytes of video memory a sheet's rows take on its page: its colours, and its normal map's and
-     * table's rows when its page has them.
+     * Bytes of video memory a sheet's rows take on its page: its colours, and its normal map's, glow
+     * layer's and table's rows when its page has them.
      */
     public static long bytes(Sheet sheet) {
         int number = sheet.page(), rows = ALLOCATOR.run(sheet.index());
         long bytes = rows * ROW_BYTES;
         if (NORMALS.containsKey(number)) bytes += rows * ROW_BYTES;
+        if (GLOWS.containsKey(number)) bytes += rows * ROW_BYTES;
         if (TABLES.containsKey(number)) bytes += rows * TABLE_ROW_BYTES;
         return bytes;
     }

@@ -840,7 +840,7 @@ come back, add it here in the same pull request: this file is what the next sess
   the list again. The `videomemory` scenario checks the entry is on.
 - **Video memory of the impostors in F3 wrong** (the line *impostor video memory* against what a
   GPU tool shows): it counts the textures and buffers that exist, never the settings
-  (`ImpostorAtlas.videoMemory`): the pages with their normal maps and tables (`loaded`), the impostor
+  (`ImpostorAtlas.videoMemory`): the pages with their normal maps, glow layers and tables (`loaded`), the impostor
   screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
   targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`). Anything new
   the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
