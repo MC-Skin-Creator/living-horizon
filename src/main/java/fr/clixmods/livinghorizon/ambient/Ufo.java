@@ -422,7 +422,7 @@ public final class Ufo {
         }
     }
 
-    private static void vertex(PoseStack.Pose at, VertexConsumer out, float x, float y, float z,
+    static void vertex(PoseStack.Pose at, VertexConsumer out, float x, float y, float z,
                                int r, int g, int b, int a, int light, float nx, float ny, float nz) {
         out.addVertex(at, x, y, z)
                 .setColor(r, g, b, a)

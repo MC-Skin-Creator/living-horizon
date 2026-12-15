@@ -299,7 +299,7 @@ public final class Ambience {
     private final GhostVillager ghostVillager = new GhostVillager(calendar);
     private final Sect sect = new Sect(calendar);
     private final Statue statue = new Statue(calendar);
-    private final Watcher watcher = new Watcher(calendar);
+    private final Watcher watcher = new Watcher(calendar, 11, false);
     private final Glider glider = new Glider(calendar);
     private final SkyLanterns skyLanterns = new SkyLanterns(calendar);
     private final Herd herd = new Herd(calendar);
@@ -310,9 +310,16 @@ public final class Ambience {
     private final Fireworks fireworks = new Fireworks(calendar);
     private final HighSaucer highSaucer = new HighSaucer(calendar);
     private final Titan titan = new Titan(calendar);
+    private final GiantPhantom giantPhantom = new GiantPhantom(calendar);
+    private final PhantomFlock phantomFlock = new PhantomFlock(calendar);
+    private final Watcher boatWatcher = new Watcher(calendar, 26, true);
+    private final Meteor meteor = new Meteor(calendar);
+    private final Kraken kraken = new Kraken(calendar);
+    private final DragonPass dragonPass = new DragonPass(calendar);
     /** The easter eggs from 9 on, in their order: 14 and 20 are no more. */
     private final List<Egg> more = List.of(sect, statue, watcher, glider, skyLanterns, herd, lostPet,
-            seaCreature, birdShape, campfire, fireworks, highSaucer, titan);
+            seaCreature, birdShape, campfire, fireworks, highSaucer, titan, giantPhantom, phantomFlock, boatWatcher,
+            meteor, kraken, dragonPass);
 
     /** When the easter eggs may come, per world. */
     public EggCalendar calendar() {
@@ -422,6 +429,36 @@ public final class Ambience {
     /** Easter egg 23. */
     public Titan titan() {
         return titan;
+    }
+
+    /** Easter egg 24. */
+    public GiantPhantom giantPhantom() {
+        return giantPhantom;
+    }
+
+    /** Easter egg 25. */
+    public PhantomFlock phantomFlock() {
+        return phantomFlock;
+    }
+
+    /** Easter egg 26. */
+    public Watcher boatWatcher() {
+        return boatWatcher;
+    }
+
+    /** Easter egg 27. */
+    public Meteor meteor() {
+        return meteor;
+    }
+
+    /** Easter egg 28. */
+    public Kraken kraken() {
+        return kraken;
+    }
+
+    /** Easter egg 29. */
+    public DragonPass dragonPass() {
+        return dragonPass;
     }
 
     /** The easter eggs from 9 on. */
