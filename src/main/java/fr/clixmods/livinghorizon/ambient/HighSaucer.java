@@ -4,13 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.render.DepthFar;
-import fr.clixmods.livinghorizon.compat.ShaderPacks;
 import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -44,16 +41,8 @@ public final class HighSaucer implements Egg {
     /** Away at dawn: blocks per tick it gains, up to its speed; blocks it climbs for each it goes out. */
     private static final double AWAY_GAIN = 0.03, AWAY_SPEED = 6, AWAY_RISE = 0.6;
     private static final int AWAY_LONGEST = 3000;
-    /**
-     * Blocks from the camera it is drawn at, smaller in proportion, the same on screen: out there the
-     * game's fog would paint it the colour of the night sky. Whatever stands between is looked for
-     * once a second instead ({@link Sight}), as the depth would not hide it.
-     */
-    private static final double DRAWN_AT = 24;
     /** Ticks between two looks for what stands between it and the player. */
     private static final int LOOK_EVERY = 20;
-    //? if >=1.21.11
-    private static final RenderType PLAIN = RenderTypes.debugQuads();
     /** Pixels across its light stays at least, its core and its halo; blocks across them up close. */
     private static final float CORE_PIXELS = 3.5f, HALO_PIXELS = 9f, CORE = 1.4f, HALO = 5f;
 
@@ -249,7 +238,8 @@ public final class HighSaucer implements Egg {
         double pz = Mth.lerp(partial, zo, z) - camera.z;
         double distance = Math.sqrt(px * px + py * py + pz * pz);
         double perPixel = 1.0 / DepthFar.pixelsPerRadian(minecraft);
-        float pull = distance > DRAWN_AT ? (float) (DRAWN_AT / distance) : 1f;
+        // Near the camera, the same on screen, out of the fog: what stands between is looked for instead (look).
+        float pull = distance > SkyGlow.DRAWN_AT ? (float) (SkyGlow.DRAWN_AT / distance) : 1f;
         float spinNow = Mth.lerp(partial, spinO, spin), tiltNow = Mth.lerp(partial, tiltO, tilt);
         pose.pushPose();
         pose.translate((float) (px * pull), (float) (py * pull), (float) (pz * pull));
@@ -260,52 +250,15 @@ public final class HighSaucer implements Egg {
         float halo = (float) Math.max(HALO, distance * HALO_PIXELS * perPixel);
         float pulse = 0.75f + 0.25f * (float) Math.sin((age + partial) * 0.08);
         pose.translate(0f, -2.4f, 0f);
-        boolean plain = plain();
-        collector.draw(pose, plain ? lightType() : Ufo.GLOW, (at, out) -> light(at, out, core, halo, pulse, plain));
+        boolean plain = SkyGlow.plain();
+        collector.draw(pose, SkyGlow.type(plain), (at, out) -> light(at, out, core, halo, pulse, plain));
         pose.popPose();
         if (called) CalledBeam.submit(pose, camera, collector, px + camera.x, py + camera.y, pz + camera.z);
     }
 
-    /**
-     * Whether its light is drawn as the game's debug quads, never fogged, which the night's fog
-     * would dim to a speck of the sky's colour: from 1.21.11, without a shader pack (Iris gives
-     * them no program of the pack, as {@code DistancePreview} found). The glowing type otherwise.
-     */
-    private static boolean plain() {
-        //? if >=1.21.11 {
-        return !ShaderPacks.packPrograms();
-        //?} else {
-        /*return false;
-        *///?}
-    }
-
-    private static RenderType lightType() {
-        //? if >=1.21.11 {
-        return PLAIN;
-        //?} else {
-        /*return Ufo.GLOW;
-        *///?}
-    }
-
     /** A pale green light: a bright core in a faint halo, both glowing. */
     private static void light(PoseStack.Pose at, VertexConsumer out, float core, float halo, float pulse, boolean plain) {
-        cube(at, out, core / 2, 215, 255, 225, Math.round(235 * pulse), plain);
-        cube(at, out, halo / 2, 150, 255, 180, Math.round(55 * pulse), plain);
-    }
-
-    /** A cube {@code r} from its middle to each face, glowing; a position and a colour only when {@code plain}. */
-    private static void cube(PoseStack.Pose at, VertexConsumer out, float r, int red, int green, int blue, int alpha, boolean plain) {
-        if (!plain) {
-            Ufo.box(at, out, -r, -r, -r, r, r, r, red, green, blue, alpha, Ufo.BRIGHT);
-            return;
-        }
-        // The six faces, each corner once; no face is culled.
-        float[][] faces = {
-                {-r, r, -r, -r, r, r, r, r, r, r, r, -r}, {-r, -r, -r, r, -r, -r, r, -r, r, -r, -r, r},
-                {-r, -r, -r, -r, r, -r, r, r, -r, r, -r, -r}, {-r, -r, r, r, -r, r, r, r, r, -r, r, r},
-                {-r, -r, -r, -r, -r, r, -r, r, r, -r, r, -r}, {r, -r, -r, r, r, -r, r, r, r, r, -r, r}};
-        for (float[] f : faces) {
-            for (int k = 0; k < 12; k += 3) out.addVertex(at, f[k], f[k + 1], f[k + 2]).setColor(red, green, blue, alpha);
-        }
+        SkyGlow.cube(at, out, 0, 0, 0, core / 2, 215, 255, 225, Math.round(235 * pulse), plain);
+        SkyGlow.cube(at, out, 0, 0, 0, halo / 2, 150, 255, 180, Math.round(55 * pulse), plain);
     }
 }

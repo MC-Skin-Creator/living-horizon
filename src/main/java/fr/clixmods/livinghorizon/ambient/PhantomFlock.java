@@ -187,7 +187,7 @@ public final class PhantomFlock implements Egg {
             made.setPos(px, py, pz);
             made.setYRot(yaw);
             made.yBodyRot = made.yHeadRot = yaw;
-            made.setXRot((float) -Math.toDegrees(Math.atan2(py - made.yo, SPEED)) * (first ? 0 : 1));
+            made.setXRot(first ? 0f : (float) -Math.toDegrees(Math.atan2(py - made.yo, SPEED)));
             if (first) {
                 made.setOldPosAndRot();
                 made.yBodyRotO = made.yBodyRot;
