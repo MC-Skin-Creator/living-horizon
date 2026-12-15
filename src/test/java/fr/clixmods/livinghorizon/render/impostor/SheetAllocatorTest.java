@@ -83,7 +83,7 @@ class SheetAllocatorTest {
         assertEquals(1, pig);
         assertEquals(2, cow2);
         assertEquals(1, opened.size());
-        assertEquals(FIRST, opened.getFirst().tiles());
+        assertEquals(FIRST, opened.get(0).tiles());
     }
 
     @Test
@@ -133,7 +133,7 @@ class SheetAllocatorTest {
         now += SheetAllocator.IN_USE + 1;
         int index = place(new Key(COW, 100, 1, 0));
         assertTrue(index >= 0);
-        assertTrue(opened.getFirst().released);
+        assertTrue(opened.get(0).released);
         assertEquals(0, allocator.layout(index / STRIDE));
         assertEquals(FIRST, dropped.size());
     }
@@ -146,7 +146,7 @@ class SheetAllocatorTest {
         now += SheetAllocator.IN_USE + 1;
         int index = place(new Key(COW, 100, 1, 0));
         assertTrue(index >= 0);
-        assertTrue(opened.getFirst().released);
+        assertTrue(opened.get(0).released);
         assertEquals(0, allocator.layout(index / STRIDE));
         assertEquals(FIRST, dropped.size());
         assertTrue(dropped.stream().anyMatch(key -> key.type().equals(PIG)));
@@ -170,7 +170,7 @@ class SheetAllocatorTest {
         allocator.removeIf(key -> true);
         int pig = place(new Key(PIG, 0));
         assertTrue(pig >= 0);
-        assertTrue(opened.getFirst().released);
+        assertTrue(opened.get(0).released);
         assertEquals(0, allocator.layout(pig / STRIDE));
     }
 
@@ -181,7 +181,7 @@ class SheetAllocatorTest {
         now += SheetAllocator.IN_USE + 1;
         allocator.touch(new Key(COW, FIRST - 1, 1, 1));
         assertEquals(-1, place(new Key(COW, 100, 1, 0)));
-        assertFalse(opened.getFirst().released);
+        assertFalse(opened.get(0).released);
         assertTrue(dropped.isEmpty());
     }
 
@@ -223,7 +223,7 @@ class SheetAllocatorTest {
     @Test
     void aSheetThatFitsNowhereOpensAPageTallEnough() {
         assertEquals(0, place(new Key(COW, 0, 40)));
-        assertEquals(40, opened.getFirst().tiles());
+        assertEquals(40, opened.get(0).tiles());
     }
 
     @Test
