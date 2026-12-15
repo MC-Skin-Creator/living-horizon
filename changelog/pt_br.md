@@ -2,6 +2,13 @@
 
 ## Próxima versão
 
+## 0.20.1 — 2026-12-15
+
+### Cliente
+
+#### Correções
+- **Travamento com jogadores sentados corrigido** — O jogo não trava mais quando um jogador sentado ou montado aparece ao longe junto com alguns outros mods, como o Hybrid Aquatic. (Minecraft 1.20.1 a 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Cliente

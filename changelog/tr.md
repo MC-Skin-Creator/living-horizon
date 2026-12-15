@@ -2,6 +2,13 @@
 
 ## Sonraki sürüm
 
+## 0.20.1 — 2026-12-15
+
+### İstemci
+
+#### Düzeltmeler
+- **Oturan oyuncularla çökme düzeltildi** — Hybrid Aquatic gibi bazı başka modlar yüklüyken uzakta oturan ya da bir bineğe binmiş bir oyuncu göründüğünde oyun artık çökmüyor. (Minecraft 1.20.1 ile 1.21.1 arası.)
+
 ## 0.20.0 — 2026-12-06
 
 ### İstemci

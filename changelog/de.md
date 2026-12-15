@@ -2,6 +2,13 @@
 
 ## Nächste Version
 
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Behoben
+- **Absturz mit sitzenden Spielern behoben** — Das Spiel stürzt nicht mehr ab, wenn in der Ferne ein sitzender oder reitender Spieler ins Blickfeld kommt und bestimmte andere Mods wie Hybrid Aquatic installiert sind. (Minecraft 1.20.1 bis 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client

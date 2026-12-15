@@ -2,6 +2,13 @@
 
 ## Prochaine version
 
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Corrections
+- **Plantage avec les joueurs assis corrigé** — Le jeu ne plante plus lorsqu'un joueur assis ou sur une monture apparaît au loin avec certains autres mods, comme Hybrid Aquatic. (Minecraft 1.20.1 à 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client

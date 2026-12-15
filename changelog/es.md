@@ -2,6 +2,13 @@
 
 ## Próxima versión
 
+## 0.20.1 — 2026-12-15
+
+### Cliente
+
+#### Correcciones
+- **Cierre inesperado con jugadores sentados corregido** — El juego ya no se cierra inesperadamente cuando aparece a lo lejos un jugador sentado o montado junto con algunos otros mods, como Hybrid Aquatic. (Minecraft 1.20.1 a 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Cliente

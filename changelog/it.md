@@ -2,6 +2,13 @@
 
 ## Prossima versione
 
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Correzioni
+- **Arresto anomalo con giocatori seduti risolto** — Il gioco non si arresta più quando in lontananza compare un giocatore seduto o in sella insieme ad alcune altre mod, come Hybrid Aquatic. (Minecraft da 1.20.1 a 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client

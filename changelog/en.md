@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Fixed
+- **Crash with seated players fixed** — The game no longer crashes when a player sitting or riding in the distance comes into view alongside some other mods, such as Hybrid Aquatic. (Minecraft 1.20.1 to 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client

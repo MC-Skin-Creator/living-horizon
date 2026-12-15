@@ -2,6 +2,13 @@
 
 ## Następna wersja
 
+## 0.20.1 — 2026-12-15
+
+### Klient
+
+#### Poprawki
+- **Naprawiono awarię z siedzącymi graczami** — Gra nie ulega już awarii, gdy w oddali pojawia się siedzący lub jadący wierzchem gracz przy niektórych innych modach, takich jak Hybrid Aquatic. (Minecraft od 1.20.1 do 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Klient
