@@ -1200,7 +1200,10 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
   identity model view and the level's light, along the world's axes before 1.20.5
   (`Lighting.setupLevel(new Matrix4f())`). Making or deleting a target leaves no framebuffer bound,
   so the one bound before is bound again. The target stays out of `GlBake`'s own, so the live
-  texture is counted once (`LiveTiles.memory`).
+  texture is counted once (`LiveTiles.memory`). The game's shader textures 0 to 2, which the tiles'
+  render types set to a page, its normal map or table and the lightmap, are given back as they were:
+  Iris binds them for each shader of its own, the sky's first, and a page the bakes threw away right
+  after (a resource reload) left a deleted name there, on which the driver crashed.
 
 A tile is its figure's by id (`LiveSlots`, claimed with the figure's UUID, the slot kept on
 `GhostRenderer.Shown` to find it at once), so a copy and its real mob, or a puppet made again, share
