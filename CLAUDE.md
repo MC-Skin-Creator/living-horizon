@@ -1159,6 +1159,17 @@ come back, add it here in the same pull request: this file is what the next sess
   the server every tick (`octawalk`) trips it every run, the log saying "Detected interfacing with
   packets at a lower level": run it with `-Dfabric.client.gametest.disableNetworkSynchronizer=true`
   in `JAVA_TOOL_OPTIONS`.
+- **A mob a single player game test summoned missing, under a shader pack** (an empty field where
+  the villager should stand, no live tile in use, "no live texture"; gone from the server too, no
+  death in the log; seen on 1.21.10, fine without a pack): the server never loaded the chunks round
+  the player. Fabric's client game tests hold the server after each tick until the client's frame is
+  drawn, which eats the time the game leaves for chunk work (`waitUntilNextTick`): under a pack a frame
+  takes longer than a tick, that work never runs, and the player's chunk tickets, which it adds a few
+  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerChunkTasks`
+  does that work at the end of each tick of a single player world's server, and `Scene.flatWorld`
+  fails when the server ticks no chunk round the player. It came and went with how fast the first
+  frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
+  same commit's next run failed): a bisect of it says nothing.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
