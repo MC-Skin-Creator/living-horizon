@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario.eggs;
 
-import fr.clixmods.livinghorizon.ambient.DragonPass;
+import fr.clixmods.livinghorizon.ambient.GatePass;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -16,7 +16,7 @@ public final class Egg29 {
     private Egg29() {
     }
 
-    private static DragonPass egg() {
+    private static GatePass egg() {
         return FarPlayerTracker.get().ambience().dragonPass();
     }
 
