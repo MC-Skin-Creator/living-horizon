@@ -189,7 +189,7 @@ public final class GatePass implements Egg {
         age++;
         if (emerged < 0 && age >= OPEN) {
             // Out of the first gate, once it is open.
-            LivingEntity made = Puppets.create(kind == Kind.END ? EntityType.ENDER_DRAGON : EntityType.GHAST, current);
+            LivingEntity made = kind == Kind.END ? Puppets.create(EntityType.ENDER_DRAGON, current) : Puppets.create(EntityType.GHAST, current);
             if (made == null) {
                 clear();
                 return;
