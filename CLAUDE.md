@@ -274,8 +274,9 @@ call goes to a forum channel (the webhook in `DISCORD_WEBHOOK_TESTERS`, a secret
 changelog; its comment lists the placeholders): one post per X.Y.Z, opened with the whole Unreleased
 changelog in English, then a reply per later build with the entries added or changed since the
 build before. The post's id is kept in the pre-release's notes (`<!-- discord-thread: … -->`),
-where the next build of that version finds it. A pre-release whose X.Y.Z is released is
-removed (its tag stays). Pre-releases are never "Latest" and never go to Modrinth, CurseForge
+where the next build of that version finds it. **Never delete a pre-release, a testing release or its tag**,
+by hand or from a workflow, even once its X.Y.Z is released: a workflow step that removed them
+deleted every testing version. Pre-releases are never "Latest" and never go to Modrinth, CurseForge
 or Nexus Mods.
 
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
