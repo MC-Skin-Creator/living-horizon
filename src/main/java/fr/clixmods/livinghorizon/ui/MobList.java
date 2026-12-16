@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.ui;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import com.google.common.reflect.TypeToken;
+import fr.clixmods.livinghorizon.track.CreatureTypes;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.track.Vehicles;
 import net.minecraft.client.Minecraft;
@@ -85,7 +86,7 @@ public final class MobList {
      * excepted. Boats, vehicles and mannequins go under the entities' tab.
      */
     public static boolean creature(EntityType<?> type) {
-        return MobKinds.creature(type);
+        return CreatureTypes.is(type);
     }
 
     /** A living kind of {@link #all}, mannequins included: not a boat nor another vehicle. */

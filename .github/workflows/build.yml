@@ -17,7 +17,7 @@ on:
     types: [opened, synchronize, reopened, closed, labeled, unlabeled, edited]
 
 # By default a pull request runs the tests only: the unit tests of every Minecraft
-# version (one Fabric node each, no jar) and the changelog check. Into main
+# version (one Fabric node each, no jar), the server plugins' tests and the changelog check. Into main
 # (the release pull request), or into any branch with the `build`, `testing` or
 # `testing-ping` label, it compiles and tests every Minecraft target instead and attaches the jars as short-lived workflow
 # artifacts, so a PR can be test-installed before it merges.
@@ -233,6 +233,71 @@ jobs:
           path: versions/${{ matrix.node }}/build/reports/tests/test
           retention-days: 7
 
+  # The server plugins (plugins/, a Gradle build apart from the Stonecutter nodes): their
+  # tests, the mod's tests of the code they share run against their copy, and a compile
+  # against the newest server API. On every pull request that changes code, being quick (no
+  # game is set up); with the full build, their jar is attached for the release to take.
+  plugins:
+    needs: version
+    if: needs.version.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore the Gradle cache
+        uses: ./.github/actions/gradle-cache
+        with:
+          node: shared
+
+      - name: Stamp the version
+        if: needs.version.outputs.version != ''
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          sed -i "s/^mod\.version = .*/mod.version = \"${VERSION}\"/" stonecutter.properties.toml
+          grep '^mod.version' stonecutter.properties.toml
+
+      - name: Set up JDKs
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # The plugin is built for Java 17; the newest server API is read with 25; 21 runs Gradle.
+          java-version: |
+            25
+            17
+            21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Build
+        run: .github/scripts/gradle.sh -p plugins build
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-plugins
+          path: plugins/*/build/reports/tests/test
+          retention-days: 7
+
+      - name: Upload jar
+        if: needs.version.outputs.full == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: livinghorizon-plugin
+          path: |
+            plugins/*/build/libs/livinghorizon-plugin-*.jar
+            !plugins/*/build/libs/*-sources.jar
+          if-no-files-found: error
+          retention-days: 14
+
   # Into main, or with the `build`, `testing` or `testing-ping` label: every target, its tests and its jar.
   build:
     needs: version
@@ -391,7 +456,7 @@ jobs:
   # `testing-ping` label): the release then builds itself. Skipped as well when only
   # documentation changed.
   prebuilt:
-    needs: [version, build]
+    needs: [version, build, plugins]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
 

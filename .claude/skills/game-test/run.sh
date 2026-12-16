@@ -26,6 +26,8 @@ WITH_SODIUM=0
 SHADERS=""
 WITH=()
 PACKS=()
+PAPER=0
+EULA=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --sodium) WITH_SODIUM=1 ;;
@@ -33,6 +35,10 @@ while [ $# -gt 0 ]; do
             SHADERS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift ;;
         --with) IFS=, read -ra list <<<"$2"; WITH+=("${list[@]}"); shift ;;
         --pack) IFS=, read -ra list <<<"$2"; PACKS+=("${list[@]}"); shift ;;
+        # A Paper server with the plugin, for the paperserver scenario; --eula accepts the
+        # Minecraft EULA in its folder, only ever with the user's own consent.
+        --paper) PAPER=1 ;;
+        --eula) EULA=1 ;;
     esac
     shift
 done
@@ -113,6 +119,39 @@ if [ ${#PACKS[@]} -gt 0 ]; then
         cp "$PACKS_DIR/$project.zip" "$PACKS_DIR/on/"
     done
     MOD_ARGS+=("-Plh.resourcepacks=$PACKS_DIR/on")
+fi
+
+if [ "$PAPER" = 1 ]; then
+    # Paper's latest stable build for the node's game version, the plugin built from plugins/, and
+    # the server's settings: a flat world, offline, its console open to the scenario (RCON).
+    PAPER_DIR="$ROOT/build/game-test-paper/$GAME_VERSION"
+    mkdir -p "$PAPER_DIR/plugins"
+    if [ ! -s "$PAPER_DIR/paper.jar" ]; then
+        url="$(curl -sS "https://fill.papermc.io/v3/projects/paper/versions/$GAME_VERSION/builds" | python3 -c 'import json,sys
+builds = [b for b in json.load(sys.stdin) if b["channel"] == "STABLE"]
+print(builds[0]["downloads"]["server:default"]["url"] if builds else "")')"
+        [ -n "$url" ] && curl -sSfL -o "$PAPER_DIR/paper.jar" "$url" || { echo "game-test: no Paper build for $GAME_VERSION"; exit 2; }
+    fi
+    (cd "$ROOT" && ./gradlew -p plugins jar --console=plain -q) || { echo "game-test: the plugin does not build"; exit 2; }
+    rm -f "$PAPER_DIR"/plugins/livinghorizon-plugin-*.jar
+    cp "$ROOT"/plugins/paper/build/libs/livinghorizon-plugin-*[0-9].jar "$PAPER_DIR/plugins/"
+    # A new world every run: the scenario writes the world's file before the server starts.
+    rm -rf "$PAPER_DIR/world" "$PAPER_DIR/world_nether" "$PAPER_DIR/world_the_end" "$PAPER_DIR/server.log"
+    cat >"$PAPER_DIR/server.properties" <<'PROPS'
+server-port=25590
+online-mode=false
+enable-rcon=true
+rcon.port=25591
+rcon.password=livinghorizon
+level-type=minecraft\:flat
+generate-structures=false
+spawn-protection=0
+difficulty=peaceful
+view-distance=4
+simulation-distance=4
+PROPS
+    if [ "$EULA" = 1 ]; then echo "eula=true" >"$PAPER_DIR/eula.txt"; fi
+    MOD_ARGS+=("-Plh.paper=$PAPER_DIR")
 fi
 
 command -v xvfb-run >/dev/null || { echo "game-test: xvfb-run is missing (apt-get install xvfb)"; exit 2; }

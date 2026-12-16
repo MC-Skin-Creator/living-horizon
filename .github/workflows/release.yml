@@ -222,6 +222,15 @@ jobs:
   # version in each language that has a webhook secret (DISCORD_WEBHOOK_EN / _FR, or
   # DISCORD_WEBHOOK alone for English), pinging the role whose ID is in the
   # DISCORD_ROLE_EN / _FR or DISCORD_ROLE variable (@Updates when unset).
+  # The server plugin alone, on PaperMC's Hangar.
+  hangar:
+    needs: [version, release]
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      platform: hangar
+    secrets: inherit
+
   announce:
     needs: [version, release]
     runs-on: ubuntu-latest

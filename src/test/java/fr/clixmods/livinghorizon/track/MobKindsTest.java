@@ -51,4 +51,12 @@ class MobKindsTest {
         for (int kind = 1; kind <= MobKinds.TYPES.size(); kind++) assertEquals(kind, MobKinds.kind(MobKinds.type(kind)));
         assertEquals(0, MobKinds.kind("minecraft:zombie"));
     }
+
+    /** Real mobs are shared by their number; a kind guessed only, or unknown, is not shared. */
+    @Test
+    void sharedKindLeavesOutTheGuessedOnly() {
+        assertEquals(1, MobKinds.sharedKind("minecraft:horse"));
+        assertEquals(0, MobKinds.sharedKind("minecraft:enderman"));
+        assertEquals(0, MobKinds.sharedKind("minecraft:zombie"));
+    }
 }

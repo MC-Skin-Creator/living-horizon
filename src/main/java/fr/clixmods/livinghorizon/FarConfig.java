@@ -198,7 +198,7 @@ public final class FarConfig {
 
     /**
      * Boats, vehicles and mannequins met on the way stay where they were, apart from the mobs:
-     * the other tab of the list of mobs ({@link fr.clixmods.livinghorizon.track.MobKinds#creature}).
+     * the other tab of the list of mobs ({@link fr.clixmods.livinghorizon.track.CreatureTypes#is}).
      */
     public boolean distantEntities = true;
 
