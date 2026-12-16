@@ -8,8 +8,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -179,7 +181,38 @@ public final class Scene {
         command(world, "time set noon");
         command(world, "tp @a 0 ~ 0 0 0");
         context.waitTicks(5);
+        waitForServerChunks(context, world);
         return world;
+    }
+
+    /** Chunks along each side of the player the server must tick before a scenario summons anything. */
+    private static final int SERVER_CHUNKS = 2;
+
+    /**
+     * Waits until the server ticks the chunks round the player, their mobs with them: a mob summoned
+     * in a chunk whose mobs it has not loaded is never ticked nor sent to the client, and the scenario
+     * looking for it sees nothing. Fails when it never does ({@link ServerChunkTasks}).
+     */
+    private static void waitForServerChunks(ClientGameTestContext context, TestSingleplayerContext world) {
+        for (int waited = 0; ; waited += 5) {
+            String missing = world.getServer().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
+                BlockPos at = server.getPlayerList().getPlayers().get(0).blockPosition();
+                for (int dz = -SERVER_CHUNKS; dz <= SERVER_CHUNKS; dz++) {
+                    for (int dx = -SERVER_CHUNKS; dx <= SERVER_CHUNKS; dx++) {
+                        BlockPos chunk = at.offset(dx * 16, 0, dz * 16);
+                        if (!level.isPositionEntityTicking(chunk)) return (chunk.getX() >> 4) + ", " + (chunk.getZ() >> 4);
+                    }
+                }
+                return null;
+            });
+            if (missing == null) return;
+            if (waited >= 400) {
+                throw new AssertionError("The server never ticked the chunk " + missing + " round the player: a mob summoned there"
+                        + " would never be sent");
+            }
+            context.waitTicks(5);
+        }
     }
 
     /**

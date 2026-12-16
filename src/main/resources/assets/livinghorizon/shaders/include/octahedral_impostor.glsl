@@ -21,6 +21,13 @@ float octaCoverage(float alpha) {
     return alpha < OCTA_CUTOUT ? 0.5 * alpha / OCTA_CUTOUT : 0.5 + 0.5 * (alpha - OCTA_CUTOUT) / (1.0 - OCTA_CUTOUT);
 }
 
+// The alpha a coverage is stored as (octaCoverage's inverse): half at the cut, so that a shader pack
+// cutting a live tile (LiveTiles) where it cuts a classic picture cuts it where the mod's shader would.
+float octaCutoutAlpha(float coverage) {
+    coverage = clamp(coverage, 0.0, 1.0);
+    return coverage < 0.5 ? 2.0 * coverage * OCTA_CUTOUT : OCTA_CUTOUT + (2.0 * coverage - 1.0) * (1.0 - OCTA_CUTOUT);
+}
+
 // A direction from the figure, given by its angle round in the game's yaw (0 south, 90 west).
 vec3 octaYawDirection(float angle, float across, float up) {
     return vec3(-sin(angle) * across, up, cos(angle) * across);

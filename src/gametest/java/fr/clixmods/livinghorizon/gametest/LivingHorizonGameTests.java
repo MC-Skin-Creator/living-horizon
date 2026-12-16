@@ -52,6 +52,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaSwitchScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.LiveFlickerScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.LiveReloadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.NightGlowScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
@@ -161,6 +163,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ClosedTexturesScenario(),
             new OctaOptionsScenario(),
             new OctaSwitchScenario(),
+            new LiveFlickerScenario(),
+            new LiveReloadScenario(),
             new OctaFullScenario(),
             new VideoMemoryScenario(),
             OctaOptionsScenario.underShaders(),
@@ -277,6 +281,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
                 throw new AssertionError("Unknown scenario '" + name + "', known: " + known);
             }
         }
+        ServerChunkTasks.register();
         Scene.shaderPack(context);
         Scene.resourcePacks(context);
         for (Scenario scenario : SCENARIOS) {

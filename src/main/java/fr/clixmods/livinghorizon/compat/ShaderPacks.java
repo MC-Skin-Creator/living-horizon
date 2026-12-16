@@ -101,8 +101,11 @@ public final class ShaderPacks {
         return shadowsFromFarDepth(ShaderPipelines.active());
     }
 
-    /** The fraction of the screen the pack draws the world to, from the bottom left corner: 1 without a pack. */
-    static float renderScale() {
+    /**
+     * The fraction of the screen the pack draws the world to, from the bottom left corner: 1 without a
+     * pack. The impostors' live tiles are drawn that much smaller.
+     */
+    public static float renderScale() {
         return renderScale(ShaderPipelines.active());
     }
 

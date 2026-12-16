@@ -17,6 +17,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.TextureFormat;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogParameters;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -200,9 +201,7 @@ final class DeviceBake implements BakeBackend {
                     break;
                 }
                 if (batch.depths != null && target.getDepthTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl) {
-                    float[] depth = new float[render * render];
-                    fr.clixmods.livinghorizon.compat.GlCalls.readDepth(gl.glId(), depth);
-                    batch.depths[view] = ImpostorPixels.heights(depth, false);
+                    batch.depths[view] = ImpostorPixels.heights(readDepth(gl, render), false);
                 }
                 boolean last = view == batch.views - 1;
                 encoder.copyTextureToBuffer(target.getColorTexture(), batch.buffer, batch.bytes * view,
@@ -218,6 +217,36 @@ final class DeviceBake implements BakeBackend {
             Lighting.setupFor3DItems();
         }
         return batch.next >= batch.views;
+    }
+
+    /^*
+     * The depth of a view just drawn, bottom row first, straight from OpenGL, into memory of ours. The
+     * game leaves the last read-back buffer it made bound for pixel reads (the read then went into that
+     * buffer, past its end: an OpenGL error, and no depth), and its last copy's row length set. The pack
+     * state OpenGL reads it with is put back as it was found.
+     ^/
+    private static float[] readDepth(com.mojang.blaze3d.opengl.GlTexture depth, int render) {
+        float[] out = new float[render * render];
+        int pack = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        int alignment = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT);
+        int rowLength = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH);
+        int skipPixels = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_PIXELS);
+        int skipRows = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_ROWS);
+        try {
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT, 4);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_PIXELS, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_ROWS, 0);
+            fr.clixmods.livinghorizon.compat.GlCalls.readDepth(depth.glId(), out);
+        } finally {
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ALIGNMENT, alignment);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, rowLength);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_PIXELS, skipPixels);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_SKIP_ROWS, skipRows);
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, pack);
+        }
+        return out;
     }
 
     /^* The views are read back: their pixels go on to the batch's read back. ^/
@@ -263,6 +292,99 @@ final class DeviceBake implements BakeBackend {
         }
         return BakeThread.submit(batch.meshes, moves, columns * render, rows * render, render, columns,
                 ImpostorAtlas.normalMaps(request), ImpostorAtlas.evenLight(request), batch.readBack);
+    }
+
+    // The live tiles (LiveTiles): drawn in colour alone into a texture of the mod's own.
+    /^* The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. ^/
+    private static final class LiveTexture extends AbstractTexture {
+        LiveTexture(String label, int width, int height) {
+            GpuDevice device = RenderSystem.getDevice();
+            texture = device.createTexture(label, COLOR, width, height, 1);
+            texture.setAddressMode(AddressMode.CLAMP_TO_EDGE);
+            texture.setTextureFilter(FilterMode.NEAREST, false);
+            device.createCommandEncoder().clearColorTexture(texture, 0);
+        }
+    }
+
+    /^*
+     * A target of colour alone round the live texture: the output of the live tiles' render type
+     * (each render type opens a pass of its own, on its output's target), with no depth, so nothing is
+     * tested against the screen's, nor clipped to its size. The texture stays the live one's.
+     ^/
+    private static final class LiveTarget extends RenderTarget {
+        final AbstractTexture of;
+
+        LiveTarget(AbstractTexture of) {
+            super("living horizon live impostors", false);
+            this.of = of;
+            GpuTexture texture = of.getTexture();
+            width = viewWidth = texture.getWidth(0);
+            height = viewHeight = texture.getHeight(0);
+            colorTexture = texture;
+        }
+
+        @Override
+        public void destroyBuffers() {
+            // Not its own: closed with the live texture.
+            colorTexture = null;
+        }
+    }
+
+    /^* The target round the live texture last drawn into, and whether it is being drawn into now. ^/
+    private @Nullable LiveTarget liveTarget;
+    private boolean drawingLive;
+
+    @Override
+    public boolean drawsLive() {
+        return true;
+    }
+
+    @Override
+    public AbstractTexture createLive(String label, int width, int height) {
+        return new LiveTexture(label, width, height);
+    }
+
+    @Override
+    public @Nullable RenderTarget liveTarget() {
+        return drawingLive ? liveTarget : null;
+    }
+
+    /^*
+     * Draws the live tiles at the start of the frame, as the views are drawn: the world's figures of
+     * the frame before, each render type into the live texture as its output, the main target left alone.
+     ^/
+    @Override
+    public void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        if (liveTarget == null || liveTarget.of != live) liveTarget = new LiveTarget(live);
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        // Whatever is still pending goes where it belongs, before the live tiles' render types are filled.
+        buffers.endBatch();
+        // The shader textures the tiles' render types set (a page, its normal map or table, the lightmap),
+        // given back as they were: the game's texture states never clear them, and the next draw binds every
+        // one it finds, Iris's batched entities too. A page closed meanwhile (a resource reload) was bound.
+        GpuTexture[] shaderTextures = new GpuTexture[3];
+        for (int unit = 0; unit < shaderTextures.length; unit++) shaderTextures[unit] = RenderSystem.getShaderTexture(unit);
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        RenderSystem.backupProjectionMatrix();
+        modelView.pushMatrix().identity();
+        drawingLive = true;
+        try {
+            RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0f, liveTarget.width, liveTarget.height, 0f, -1000f, 1000f),
+                    ProjectionType.ORTHOGRAPHIC);
+            // The world's light, as the game sets it for its entities: a sheet with normal maps is lit as
+            // the figure would be in the world.
+            if (minecraft.level != null && minecraft.level.effects().constantAmbientLight()) Lighting.setupNetherLevel();
+            else Lighting.setupLevel();
+            // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
+            drawing.accept(new Sink(buffers));
+            buffers.endBatch();
+        } finally {
+            drawingLive = false;
+            modelView.popMatrix();
+            RenderSystem.restoreProjectionMatrix();
+            Lighting.setupFor3DItems();
+            for (int unit = 0; unit < shaderTextures.length; unit++) RenderSystem.setShaderTexture(unit, shaderTextures[unit]);
+        }
     }
 
     @Override

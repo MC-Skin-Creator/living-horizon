@@ -4,6 +4,9 @@
 // The four vertices of a figure, or of each of its bands, carry the same values but their corner:
 // this shader places the corner, square to the camera, and picks the frames of the figure's
 // hemi-octahedron round the camera's direction. BLEND: the three round it, weighted; else the nearest.
+// LIVE: the figure's tile in the live texture (render/impostor/LiveTiles), for a shader pack to draw:
+// the corner goes to the tile, while the point of the quad stays where it is on screen, so that the
+// frames, their weights and the parallax are worked out as on screen.
 
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
@@ -17,7 +20,9 @@ in vec4 Color;
 // x: blocks along a side of a frame; y: the sheet's first tile row + 256 * (tile rows of the page - 1) + 65536 * its own.
 in vec2 UV0;
 // x: the corner (0 to 3) + 4 * the band's first strip; y: its left column, its right one * 16, its strips * 256.
+// LIVE: x the corner, y the pixels along a side of the tile.
 in ivec2 UV1;
+// LIVE: where the tile starts in the live texture, in pixels from its left and top.
 in ivec2 UV2;
 in vec3 Normal;
 
@@ -50,8 +55,14 @@ void main() {
     yaw = radians((floor(Color.r * 255.0 + 0.5) * 256.0 + floor(Color.g * 255.0 + 0.5)) / 65536.0 * 360.0);
     middleSize = vec4(middle, size);
 
+#ifdef LIVE
+    // The whole quad, as the shader pack draws it (ImpostorRenderer.liveQuad).
+    int corner = UV1.x;
+    vec3 position = octaCorner(middle, corner, 0, 8, 0, 15, size);
+#else
     int band = UV1.y;
     vec3 position = octaCorner(middle, UV1.x % 4, UV1.x / 4, band / 256, band % 16, band / 16 % 16, size);
+#endif
 #ifdef BLEND
     octaPick(-normalize(middle), yaw, grid, true, frames, weights);
 #else
@@ -59,8 +70,19 @@ void main() {
 #endif
     worldPos = position;
 
+#ifdef LIVE
+    // In the live texture's pixels (an orthographic projection, y down): the top of the quad at the
+    // top of the tile. No fog nor light where the figure stands: the pack adds its own.
+    bool right = corner == 1 || corner == 2, top = corner >= 2;
+    vec2 pixel = vec2(UV2) + vec2(right ? 1.0 : 0.0, top ? 0.0 : 1.0) * float(UV1.y);
+    gl_Position = ProjMat * vec4(pixel, 0.0, 1.0);
+    sphericalVertexDistance = 0.0;
+    cylindricalVertexDistance = 0.0;
+    lightMapColor = vec4(1.0);
+#else
     gl_Position = ProjMat * ModelViewMat * vec4(position, 1.0);
     sphericalVertexDistance = fog_spherical_distance(position);
     cylindricalVertexDistance = fog_cylindrical_distance(position);
     lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
+#endif
 }

@@ -5,6 +5,9 @@
 // Blends the frames the vertex shader picked, each read where the line of sight meets it (PARALLAX:
 // moved to where its depth puts the surface), lights their normal maps as the game lights a model
 // (NORMALS), then adds the light where the figure stands and the fog, as the game's entity shader does.
+// LIVE: into the figure's tile of the live texture instead (render/impostor/LiveTiles), which a
+// shader pack draws as a classic picture: no fog nor light where it stands, the pack adds its own,
+// and nothing cut out, the coverage kept in the alpha on the pages' ramp, where the pack cuts it.
 
 #include <minecraft:light.glsl>
 #include <minecraft:fog.glsl>
@@ -109,9 +112,17 @@ void main() {
     }
     vec4 color = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
 #else
+#ifdef LIVE
+    // Every texel written, the empty ones clear: the pack cuts where the coverage is under half.
+    if (colour.a <= 0.0 || total <= 0.0) {
+        fragColor = vec4(0.0);
+        return;
+    }
+#else
     if (covered < 0.5 * total || colour.a <= 0.0) {
         discard;
     }
+#endif
     vec4 color = vec4(colour.rgb / colour.a, 1.0);
 #ifdef NORMALS
     vec3 n = length(normal.xyz) < 1e-4 ? vec3(0.0, 1.0, 0.0) : normalize(normal.xyz);
@@ -119,6 +130,10 @@ void main() {
     color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
 #endif
     // Without normal maps the frames carry the game's shading already.
+#ifdef LIVE
+    fragColor = vec4(color.rgb, octaCutoutAlpha(covered / total));
+    return;
+#endif
     color *= ColorModulator;
     color *= lightMapColor;
 #endif
