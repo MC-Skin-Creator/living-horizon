@@ -1169,7 +1169,9 @@ come back, add it here in the same pull request: this file is what the next sess
   does that work at the end of each tick of a single player world's server, and `Scene.flatWorld`
   fails when the server ticks no chunk round the player. It came and went with how fast the first
   frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
-  same commit's next run failed): a bisect of it says nothing.
+  same commit's next run failed): a bisect of it says nothing. Every version is starved: without
+  `ServerChunkTasks` that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
+  villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed).
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
