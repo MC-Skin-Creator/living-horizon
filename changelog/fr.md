@@ -2,6 +2,15 @@
 
 ## Prochaine version
 
+## 0.21.0 — 2026-12-16
+
+### Client
+
+#### Corrections
+- **Plus de créatures au loin figées à côté des vraies** — Une fois que Living Horizon avait mémorisé beaucoup de créatures (un monde exploré depuis un moment, ou un serveur qui en partage beaucoup), certaines copies pouvaient rester figées sur place pour toujours, en jouant leur animation, même juste à côté de la vraie créature. Elles disparaissent maintenant comme prévu.
+- **Les créatures devinées ne s'empilent plus au même endroit** — Les créatures devinées des terres inexplorées ne se tiennent plus à deux ou trois exactement au même endroit, ce qui ressemblait à une seule créature affichée plusieurs fois, chacune avec sa propre animation. Elles se tiennent maintenant côte à côte, comme les vraies une fois qu'elles se sont écartées. Elles ne se tiennent plus non plus juste sur la vraie créature dans les terres explorées depuis, par exemple après un passage dans une autre dimension.
+- **Plus de créatures au loin affichées en double** — Une créature qu'un autre mod remplaçait ou retirait du monde à son apparition pouvait rester affichée au loin pour toujours, à côté de la vraie, même après *Tout oublier*. Elle disparaît maintenant aussitôt.
+
 ## 0.20.1 — 2026-12-15
 
 ### Client

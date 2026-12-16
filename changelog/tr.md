@@ -2,6 +2,15 @@
 
 ## Sonraki sürüm
 
+## 0.21.0 — 2026-12-16
+
+### İstemci
+
+#### Düzeltmeler
+- **Uzaktaki canlılar artık gerçeklerinin yanında donup kalmıyor** — Living Horizon çok sayıda canlıyı hatırladığında (bir süredir keşfedilen bir dünya ya da çok sayıda canlı paylaşan bir sunucu), bazı kopyalar gerçek canlının hemen yanında bile, animasyonlarını oynatarak sonsuza dek yerlerinde donup kalabiliyordu. Artık olması gerektiği gibi kayboluyorlar.
+- **Tahmini canlılar artık aynı yerde üst üste durmuyor** — Keşfedilmemiş topraklardaki tahmini canlılar artık ikişer üçer tam olarak aynı yerde durmuyor; bu, her biri kendi animasyonunu oynayan, birkaç kez gösterilmiş tek bir canlı gibi görünüyordu. Artık gerçekleri dağıldıktan sonra olduğu gibi yan yana duruyorlar. Ayrıca o zamandan beri keşfedilmiş topraklarda, örneğin başka bir boyuta yapılan bir yolculuktan sonra, gerçek canlının tam üstünde durmuyorlar.
+- **Uzaktaki canlılar artık iki kez görünmüyor** — Başka bir modun ortaya çıktığı anda değiştirdiği ya da dünyaya almadığı bir canlı, *Tümünü Unut* sonrasında bile uzakta gerçeğinin yanında sonsuza dek çizili kalabiliyordu. Artık hemen kayboluyor.
+
 ## 0.20.1 — 2026-12-15
 
 ### İstemci

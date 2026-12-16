@@ -2,6 +2,15 @@
 
 ## Próxima versão
 
+## 0.21.0 — 2026-12-16
+
+### Cliente
+
+#### Correções
+- **Chega de criaturas distantes congeladas ao lado das verdadeiras** — Depois que o Living Horizon memorizava muitas criaturas (um mundo explorado há um tempo, ou um servidor que compartilha muitas), algumas cópias podiam ficar congeladas no lugar para sempre, fazendo sua animação, mesmo bem ao lado da criatura verdadeira. Agora elas somem como deveriam.
+- **Criaturas adivinhadas não ficam mais empilhadas no mesmo lugar** — As criaturas adivinhadas das terras inexploradas não aparecem mais em duas ou três exatamente no mesmo lugar, o que parecia uma só criatura mostrada várias vezes, cada uma com a própria animação. Agora elas ficam lado a lado, como as de verdade depois de se afastarem. Elas também não ficam mais bem em cima da criatura verdadeira em terras exploradas desde então, por exemplo depois de uma viagem a outra dimensão.
+- **Chega de criaturas distantes duplicadas** — Uma criatura que outro mod substituía ou deixava fora do mundo ao aparecer podia ficar desenhada para sempre ao longe, ao lado da verdadeira, mesmo depois de *Esquecer tudo*. Agora ela some na hora.
+
 ## 0.20.1 — 2026-12-15
 
 ### Cliente
