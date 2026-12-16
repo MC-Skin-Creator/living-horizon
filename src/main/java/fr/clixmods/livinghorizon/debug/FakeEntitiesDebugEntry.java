@@ -27,9 +27,9 @@ import java.util.List;
 
 /**
  * The F3 screen's line for the mod's own entities: how many polygons the distant players
- * and mobs cost, and how many of them are impostors; and how many birds are drawn, as models
- * or as pictures. The game's own entities are not in it. A group under its title: the group's
- * own from 26.4, a first line before.
+ * and mobs cost, and how many of them are impostors; how many birds are drawn, as models
+ * or as pictures; and the video memory the impostors take now. The game's own entities are not in it.
+ * A group under its title: the group's own from 26.4, a first line before.
  */
 public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
     private static final String TITLE = "livinghorizon.debug.f3.title.entities";
@@ -56,6 +56,7 @@ public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
         if (config.anyDistant() && config.anyImpostors() || config.birdImpostors()) {
             lines.add(I18n.get(ImpostorAtlas.failed() ? "livinghorizon.debug.f3.impostorsFailed"
                     : "livinghorizon.debug.f3.impostors", ImpostorAtlas.sheets(), ImpostorAtlas.waiting()));
+            lines.add(DebugHud.memoryLine());
         }
         //? if >=26.4 {
         /*displayer.addToGroup(GROUP, lines);

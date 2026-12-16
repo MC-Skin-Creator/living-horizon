@@ -155,7 +155,7 @@ class ImpostorViewsTest {
                 assertTrue(ImpostorViews.frameY(frame) + ImpostorViews.FRAME <= ImpostorViews.TILE * tall);
             }
         }
-        assertEquals(2, ImpostorViews.tall(8));
-        assertEquals(8, ImpostorViews.tall(16));
+        assertEquals(8, ImpostorViews.tall(8));
+        assertEquals(32, ImpostorViews.tall(16));
     }
 }

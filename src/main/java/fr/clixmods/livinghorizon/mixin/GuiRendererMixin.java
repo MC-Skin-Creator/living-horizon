@@ -7,6 +7,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 //?}
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,6 +23,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GuiRendererMixin {
     @Inject(method = "preparePictureInPicture", at = @At("TAIL"))
     private void livinghorizon$bakeImpostors(CallbackInfo ci) {
+        // Under a shader pack, the octahedral figures of this frame blended into their tiles, for the next:
+        // before the bakes, which may give the rows of a sheet drawn this frame to another.
+        LiveTiles.render();
         ImpostorAtlas.bakePending();
     }
 
