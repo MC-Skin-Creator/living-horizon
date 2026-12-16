@@ -150,6 +150,10 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   machine with few cores llvmpipe spends them all blurring the loading screen, the server
   runs in step with the client, and "Timeout loading world" ends the run. Raise the
   render distance after `flatWorld`, not before, for the same reason.
+- **The server's chunks under a shader pack.** The client game tests hold the server until each
+  frame is drawn, and a frame under a pack takes the time the game leaves for its chunk work:
+  `ServerChunkTasks` does it at the end of each tick of a single player world, and `flatWorld` waits
+  until the server ticks the chunks round the player. A mob summoned where it does not is never sent.
 - **Options' bounds.** An option set out of its range is ignored: the field of view goes
   from 30 to 110, so 30 is the closest zoom.
 

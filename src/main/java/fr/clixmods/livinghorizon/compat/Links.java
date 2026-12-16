@@ -48,12 +48,17 @@ public final class Links {
         }
     }
 
-    /** A public method some versions do not have: null there. */
+    /**
+     * A public method some versions do not have: null there, and null too when its class cannot be
+     * read without a mod that is not installed. Looking up one method reads every method of the
+     * class: Iris 1.12's {@code DHCompatInternal} names classes of Distant Horizons' in some of them,
+     * and without Distant Horizons the lookup threw {@code NoClassDefFoundError} as the game started.
+     */
     static @Nullable Method optionalMethod(@Nullable Class<?> owner, String name, Class<?>... parameters) {
         if (owner == null) return null;
         try {
             return owner.getMethod(name, parameters);
-        } catch (NoSuchMethodException e) {
+        } catch (NoSuchMethodException | LinkageError e) {
             return null;
         }
     }
@@ -72,7 +77,7 @@ public final class Links {
         if (owner == null) return null;
         try {
             return owner.getField(name);
-        } catch (NoSuchFieldException e) {
+        } catch (NoSuchFieldException | LinkageError e) {
             return null;
         }
     }

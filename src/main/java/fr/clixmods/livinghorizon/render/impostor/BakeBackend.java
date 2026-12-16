@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.jspecify.annotations.Nullable;
@@ -70,7 +71,22 @@ interface BakeBackend {
     }
 
     /** A new page texture with {@link ImpostorAtlas#MIPS} levels, empty at each. */
-    AbstractTexture create(String label, int width, int height);
+    default AbstractTexture create(String label, int width, int height) {
+        return create(label, width, height, ImpostorAtlas.MIPS);
+    }
+
+    /**
+     * A new texture laid out as a page, with {@code mips} levels, empty at each: a packed page's
+     * palettes and the impostor screen's pictures have one.
+     */
+    AbstractTexture create(String label, int width, int height, int mips);
+
+    /**
+     * What a texture made by {@link #create} holds at {@code level}, {@code width} by
+     * {@code height} texels, rows as {@link #write} writes them, handed to {@code done} on the render
+     * thread, now or frames later; null when it could not be read. For the impostor screen.
+     */
+    void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done);
 
     /**
      * Draws a figure's {@link ImpostorViews#VIEWS} views, each {@code request.render()} pixels
@@ -104,6 +120,62 @@ interface BakeBackend {
 
     /** Writes a strip of pixels into one level of a page, top row first. */
     void write(AbstractTexture page, int level, int x, int y, int width, int height, int[] pixels);
+
+    /**
+     * Whether this backend draws the live tiles ({@link LiveTiles}): the octahedral figures blended
+     * by the mod's shader into a texture a shader pack then draws. Every version's backend does: plain
+     * OpenGL up to 1.21.4, the game's GPU device from 1.21.5 (OpenGL, or Vulkan from 26.2). Without it,
+     * or once drawing them failed, a pack draws the nearest frame.
+     */
+    default boolean drawsLive() {
+        return false;
+    }
+
+    /**
+     * A texture the live tiles are drawn into, {@code width} by {@code height}, one level, read
+     * texel by texel; null from a backend that draws none ({@link #drawsLive}).
+     */
+    default @Nullable AbstractTexture createLive(String label, int width, int height) {
+        return null;
+    }
+
+    /**
+     * Draws into {@code live} what {@code drawing} hands the sink, with an orthographic projection
+     * in its pixels (y down) and the light of the world; what it held elsewhere stays. On the
+     * render thread, once a frame the world is drawn: in the GUI pass from 1.21.6, at the start of
+     * the next frame before.
+     */
+    default void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        throw new UnsupportedOperationException("this backend draws no live tiles");
+    }
+
+    //? if <26.3 {
+    /**
+     * The target the live tiles are being drawn into, the output of their render type
+     * ({@link OctahedralImpostors#liveType}): before 26.3 a render type opens a pass of its own, on its
+     * output's target. Only while {@link #drawLive} draws; null otherwise, and from a backend that draws none.
+     */
+    default com.mojang.blaze3d.pipeline.@Nullable RenderTarget liveTarget() {
+        return null;
+    }
+    //?}
+
+    /**
+     * Whether a texture drawn into with that projection keeps the top of the picture at the
+     * bottom of its rows, its v running the other way: a picture read back comes bottom row first.
+     */
+    default boolean liveFlipped() {
+        return true;
+    }
+
+    /**
+     * Bytes of video memory this backend holds now to draw and read back views: the targets they
+     * are drawn in (kept, one per size) and the read-back buffers the game has not closed yet. Not
+     * the pages, which {@link ImpostorAtlas} counts. On the render thread.
+     */
+    default long memory() {
+        return 0;
+    }
 
     /** The backend of this game version. */
     static BakeBackend of() {

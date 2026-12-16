@@ -274,8 +274,9 @@ call goes to a forum channel (the webhook in `DISCORD_WEBHOOK_TESTERS`, a secret
 changelog; its comment lists the placeholders): one post per X.Y.Z, opened with the whole Unreleased
 changelog in English, then a reply per later build with the entries added or changed since the
 build before. The post's id is kept in the pre-release's notes (`<!-- discord-thread: … -->`),
-where the next build of that version finds it. A pre-release whose X.Y.Z is released is
-removed (its tag stays). Pre-releases are never "Latest" and never go to Modrinth, CurseForge
+where the next build of that version finds it. **Never delete a pre-release, a testing release or its tag**,
+by hand or from a workflow, even once its X.Y.Z is released: a workflow step that removed them
+deleted every testing version. Pre-releases are never "Latest" and never go to Modrinth, CurseForge
 or Nexus Mods.
 
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
@@ -510,6 +511,37 @@ come back, add it here in the same pull request: this file is what the next sess
   Distant Horizons reports (`getDepthRange`, `getDepthDirection`: reversed and 0..1 on 26.2,
   empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DhDepth.frame`
   combines the two from 26.2 only; older versions keep OpenGL's -1..1.
+- **Octahedral pictures jumping from one frame to the next under a shader pack** (they turn smoothly
+  without one): a pack draws them as classic pictures. On every version our shader blends them into
+  the live tiles first (`LiveTiles`, `docs/technical.md`, "Live tiles"); once drawing them failed
+  ("Drawing the live tiles failed" in the log), the pack draws the nearest frame for the rest of the
+  game. They are drawn by the version's backend (`BakeBackend.drawLive`), before the bakes: in the GUI
+  pass from 1.21.6 (`GuiRendererMixin`; `OverrideBake`: its own render pass from 26.3, a render type
+  whose output is a target round the live texture before), at the start of the next frame before
+  (`GameRendererMixin`, `render` HEAD; `DeviceBake` on 1.21.5, the same output; `GlBake` before, its
+  target standing in for the main one, `ImpostorAtlas.drawing`). Tiles empty and the figures gone on
+  1.21.2 to 1.21.4: a live `ShaderProgram` that did not compile, which the game draws nothing with and
+  says nothing of (`OctahedralImpostors.typeOf` asks `getProgram` and throws). A tile drawn on screen
+  instead: the live target not handed out while it draws (`liveTarget`, `drawing`). A figure a model
+  for one frame as it becomes a picture: its tile is drawn after the world, for the next frame. The
+  `octaswitch` scenario's `steps` line says it: the largest step far above the median is a jump.
+  Pictures there blinking now and then into their model or nothing: a tile is its figure's by id, not
+  its entity's (a copy handing over to its mob), keeps what it shows while its figure is out of view,
+  stands in while one of another size is first drawn, and only tiles unclaimed last frame give way
+  when the texture is full, the longest unclaimed first (`LiveSlots.IDLE`); a mob the game left to the
+  mod gets its model from the mod. "PreparedFrame already in use" as a world opens: tiles drawn on a
+  frame with no world (a menu), from slots given back meanwhile; they are drawn only after the world's
+  extraction (`ImpostorRenderer.takeExtracted`), and before 1.21.6 only while a world is open. The
+  `liveflicker` scenario counts the blinks by cause, and goes through the title screen and back; on
+  lavapipe (`LH_GRAPHICS=vulkan`) *Skip Hidden Mobs* adds blinks of its own, pack or not: read the
+  model and nothing causes. Run `octaswitch,liveflicker,videomemory` with `--shaders`, with OpenGL and
+  with Vulkan from 26.3 (Iris for 26.2 has no Vulkan); the client game tests start at 1.21.4, so check
+  an older version by hand (`runClient`, Iris and Sodium in `-Dfabric.addMods`, a villager to walk round).
+- **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
+  com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
+  reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.
+  `Links.optionalMethod` and `optionalField` take a class that does not link for one without it;
+  anything else that looks into another mod's classes by reflection goes through them.
 - **The game aborts on a Mac, no crash report** (macOS writes one with `jni_FatalError` on the
   render thread, from LWJGL; the log says "a function that is not available in the current
   context was called"): an OpenGL call past 4.1, which macOS never goes past. Every such call
@@ -544,6 +576,20 @@ come back, add it here in the same pull request: this file is what the next sess
   entity distance, since a mob the game draws itself is never an impostor; closer, the counts
   stay 0 and say nothing. On 26.3 the game's copy of a depth texture fails ("No color buffer")
   and blackened the screen: `OverrideBake.readDepth` reads it straight from OpenGL.
+- **Octahedral pictures without their depth on 1.21.5** (no parallax, flat normal maps; "out of
+  bounds PBO access" or `GL_INVALID_OPERATION` from `glGetTextureImage` in the log; views drawn on
+  the game's thread, as when the picture thread's context is refused under Iris on Xvfb): the game
+  leaves its last read-back buffer bound for pixel reads, and its last copy's row length set.
+  `DeviceBake.readDepth` clears that state for the read and puts it back.
+- **The game aborting in the driver under a shader pack after F3+T, before 1.21.5** (`SIGSEGV` under
+  `glBindTextureUnit`, from Iris's `ExtendedShader.apply` as it draws the sky; seen on 1.20.4 with
+  Iris 1.6.17): Iris binds the game's shader textures 0 to 2 for each shader of its own, and the live
+  tiles' render types had left a page's name there, which the reset following the reload deleted.
+  Up to 1.21.10 the game keeps those textures (a `GpuTexture` on 1.21.5, a view from 1.21.6), no
+  texture state clears them and the next draw binds whatever is there, Iris's batched entities and
+  sky horizon too: every `drawLive` (`GlBake`, `DeviceBake`, `OverrideBake` to 1.21.10) gives them back
+  as they were; anything else that draws with the mod's render types outside the world's draw must
+  do the same. From 1.21.11 the game keeps none. The `livereload` scenario reloads under a pack.
 - **Far terrain depth lost under shaders from 26.2** (depth view empty or uniform, nothing
   hidden behind the far terrain, only with a pack on): Iris's shadow pass draws its entities
   through the same `PreparedFrame.executeSolid` / `executeTranslucent` steps as the world,
@@ -752,8 +798,8 @@ come back, add it here in the same pull request: this file is what the next sess
   `ImpostorKey` leaves out what never shows (positions, times, owners, names, sound variants,
   an item's damage), names variants by their registry key so that a sheet is found again in
   the next world, and learns per kind of mob the values seen changing again and again
-  (`RESTLESS`). `SheetAllocator` gives each kind of figure pages of its own (`Page`), keeps the
-  mobs' sheets, throws the players' away once unused, and never evicts a sheet drawn or asked
+  (`RESTLESS`). `SheetAllocator` shares its pages (`Page`) among every kind of a budget and layout, a
+  sheet a run of tile rows (`index` is `page * STRIDE + row`), keeps the mobs' sheets, throws the players' away once unused, and never evicts a sheet drawn or asked
   for within `IN_USE`; `SheetAllocatorTest` checks it without the game. `ImpostorDisk` keeps the mobs' sheets on disk under a fingerprint
   (game, resource packs, mods): a sheet never read back from disk means its key is not
   stable across games (an identity hash in `ImpostorKey.stable`). The `sharing` scenario
@@ -800,10 +846,53 @@ come back, add it here in the same pull request: this file is what the next sess
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
   walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
   (`ImpostorAtlas.WALK_GRID`).
+- **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
+  far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
+  as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
+  which ate part of a pixel off every edge at each mip level. They blend the frames' coverages read
+  back from that ramp and keep half (`octaCoverage`, in `include/octahedral_impostor.glsl`); a flat 0.1
+  showed a fringe of the frame weighing least. `OctahedralCutoutTest` and the `octafront` scenario
+  check it. A face lost up close (a villager's eyes and nose, a pig's snout) was the frames' size: 32
+  pixels, four to a tile. A frame is a whole tile now (`ImpostorViews.FRAME`), as a classic view.
+  Octahedral pictures blurred next to the model (low resolution texels gone soft): their levels were
+  averaged and the shader filtered them. Their colours are crisp (`ImpostorPixels.crisp`) and read
+  whole (`octaTrimmedTexel`); `octafront` checks their sharpness against the models'.
 - **Every simplified image made again when a shader pack is turned on or off**: the pack decides
   whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
   sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
   says what they were baked for.
+- **Octahedral pictures as squares of flat colour, or missing from the impostor screen** (with
+  *Normal Map* on, the mod's shader): their pages are packed (`ImpostorAtlas.PACKED`, `PackedTexels`),
+  a texel holding a colour's place in a palette, the normal, the alpha and the depth. Only the
+  `PACKED` variant of the octahedral shader reads them, chosen from the sheet's page
+  (`Sheet.layout`), never from the options of the moment: drawn by the classic render type, the
+  palette's place read as red and the depth as alpha. The screens show a packed page through
+  `ImpostorPreview`, which reads it back (the pages are created as copy sources from 1.21.6) with its
+  tables; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours, or
+  one with a glow layer (`ImpostorAtlas.glows`: its shader reads the depth beside the glow's colours),
+  is not packed (`MANY_COLOURS`) and keeps its normal map apart; its glow layer is cut by the frames'
+  rectangles (`TrimmedFrames.cut`). Every octahedral sheet's frames are
+  trimmed and packed together (`TrimmedFrames`), packed or not, under a shader pack too: a frame cut
+  short at an edge, or haloed, is its rectangle (`octaRect`, `octaTrimmedTexel`, `octaTrimmedDepth`;
+  beside a normal map, in its alpha: `octaNormalMapRect`; under a pack, `ImpostorRenderer.quad` and
+  `TrimmedFrames.MARGIN`); anything that reads a sheet's frames at their tile's place (`frameX`,
+  `frameY`) must go through `TrimmedFrames.untrim` or `Sheet.rects`. Nothing but the palette may
+  depend on a sheet's colours fitting one: with a resource pack of many shades (Default HD 128x) most
+  mobs do not, and a sheet that lost its trimming with its palette took four times v0.20.0's memory.
+- **The mod's lines missing from F3 on 26.x** (polygons, impostors, their video memory; there from
+  1.21.9 to 1.21.11): from 26.1 the game loads F3's lines in `DebugScreenEntryList.load`, which returns
+  early when it has no file of them (a first game) and builds the list shown before it returns.
+  `DebugScreenEntryListMixin` adds the mod's entry at every return (`RETURN`, never `TAIL`) and builds
+  the list again. The `videomemory` scenario checks the entry is on.
+- **Video memory of the impostors in F3 wrong** (the line *impostor video memory* against what a
+  GPU tool shows): it counts the textures and buffers that exist, never the settings
+  (`ImpostorAtlas.videoMemory`): the pages with their normal maps, glow layers and tables (`loaded`), the impostor
+  screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
+  targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`), and the live
+  tiles' texture under a shader pack (`LiveTiles.memory`). Anything new
+  the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
+  `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
+  OpenGL's own sizes, level by level.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
@@ -898,7 +987,9 @@ come back, add it here in the same pull request: this file is what the next sess
   textures through the page's glow layer (`ImpostorAtlas.glows`), which only the picture thread draws:
   none with *Picture Thread* off, nor for a render type whose adapter does not say it `glows`
   (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/IrisEntity`) not read,
-  the log says so. The `nightglow` scenario checks it.
+  the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
+  several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
+  The `nightglow` scenario checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
@@ -1065,7 +1156,23 @@ come back, add it here in the same pull request: this file is what the next sess
   a row sometimes not), with no error of the mod's in the log: run the scenario again, alone. What
   helped: the server's messages go out from the head of `tickServer`, flushed with that tick, and
   the host's game hands its test players over through a field the publisher reads
-  (`offerTestPlayers`), never a task in the server's queue.
+  (`offerTestPlayers`), never a task in the server's queue. A scenario that moves entities from
+  the server every tick (`octawalk`) trips it every run, the log saying "Detected interfacing with
+  packets at a lower level": run it with `-Dfabric.client.gametest.disableNetworkSynchronizer=true`
+  in `JAVA_TOOL_OPTIONS`.
+- **A mob a single player game test summoned missing, under a shader pack** (an empty field where
+  the villager should stand, no live tile in use, "no live texture"; gone from the server too, no
+  death in the log; seen on 1.21.10, fine without a pack): the server never loaded the chunks round
+  the player. Fabric's client game tests hold the server after each tick until the client's frame is
+  drawn, which eats the time the game leaves for chunk work (`waitUntilNextTick`): under a pack a frame
+  takes longer than a tick, that work never runs, and the player's chunk tickets, which it adds a few
+  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerChunkTasks`
+  does that work at the end of each tick of a single player world's server, and `Scene.flatWorld`
+  fails when the server ticks no chunk round the player. It came and went with how fast the first
+  frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
+  same commit's next run failed): a bisect of it says nothing. Every version is starved: without
+  `ServerChunkTasks` that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
+  villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed).
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,

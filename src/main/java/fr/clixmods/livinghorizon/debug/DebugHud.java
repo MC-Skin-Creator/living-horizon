@@ -12,6 +12,7 @@ import fr.clixmods.livinghorizon.debug.panel.Panel;
 import fr.clixmods.livinghorizon.debug.panel.PanelCanvas;
 import fr.clixmods.livinghorizon.debug.panel.PanelLayout;
 import fr.clixmods.livinghorizon.render.Occlusion;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import net.minecraft.client.KeyMapping;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -356,5 +358,24 @@ public final class DebugHud {
                 FarDepth.state(), FarDepth.mergedLastFrame(), LodWorld.threads(), LodWorld.pending(), LodWorld.columnsKnown(),
                 config.hideOccludedMobs, Occlusion.hiddenCount(), OcclusionQueries.state(),
                 reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, sections, allocated);
+    }
+
+    /**
+     * The video memory the simplified images take now, as the textures and buffers that exist say
+     * ({@link ImpostorAtlas#videoMemory}), in megabytes, beside what the settings allow the mobs and
+     * the players: for F3. On the render thread.
+     */
+    static String memoryLine() {
+        ImpostorAtlas.VideoMemory memory = ImpostorAtlas.videoMemory();
+        return I18n.get("livinghorizon.debug.f3.impostorMemory", megabytes(memory.total()), megabytes(memory.mobs()),
+                megabytes(ImpostorAtlas.memoryLimit(false)), megabytes(memory.players()),
+                megabytes(ImpostorAtlas.memoryLimit(true)), megabytes(memory.previews()), megabytes(memory.baking()));
+    }
+
+    /** Bytes as megabytes, a decimal below ten and none for nothing: "0", "4.7", "512". */
+    private static String megabytes(long bytes) {
+        if (bytes == 0) return "0";
+        double value = bytes / (1024.0 * 1024.0);
+        return value < 10 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf(Math.round(value));
     }
 }

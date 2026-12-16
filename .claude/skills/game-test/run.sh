@@ -124,12 +124,13 @@ export SDL_VIDEO_FORCE_EGL=1
 
 cd "$ROOT"
 status=1
-# Maven Central sometimes answers 429 (too many requests): a failed resolve is tried again.
+# Maven Central sometimes answers 429 (too many requests): a failed resolve is tried again. Never on
+# a bare "429": the game's log has it in names (net/minecraft/class_429), and a failed scenario ran three times.
 for attempt in 1 2 3; do
     xvfb-run -a -s "-screen 0 ${LH_XVFB_SCREEN:-1280x720x24}" \
         ./gradlew "${LH_NODE:+:$LH_NODE:}runClientGameTest" --no-daemon ${LH_NODE:+--configure-on-demand} "-Plh.scenario=$SCENARIO" ${LH_GRAPHICS:+-Plh.graphics=$LH_GRAPHICS} ${LH_VK_VALIDATION:+-Plh.vulkanValidation=true} "${MOD_ARGS[@]}" >"$LOG" 2>&1
     status=$?
-    if [ $status -eq 0 ] || ! grep -q -E "Could not (resolve|GET|download)|429" "$LOG"; then break; fi
+    if [ $status -eq 0 ] || ! grep -q -E "Could not (resolve|GET|HEAD|download)|status code 429|Too Many Requests" "$LOG"; then break; fi
     echo "game-test: dependency download failed, trying again ($attempt)"
     sleep $((attempt * 20))
 done
