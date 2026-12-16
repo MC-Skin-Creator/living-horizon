@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Method;
@@ -289,6 +290,16 @@ final class IrisPipeline implements ShaderPipeline {
     @Override
     public void handNormalMaps(Class<?> type, Function<Object, @Nullable Object> normals) {
         IrisNormals.register(type, normals);
+    }
+
+    @Override
+    public int beginEntity(EntityType<?> type) {
+        return packOn() ? IrisEntity.begin(type) : NO_ENTITY;
+    }
+
+    @Override
+    public void endEntity(int before) {
+        IrisEntity.end(before);
     }
 
     /** For {@code /livinghorizon lod}. */

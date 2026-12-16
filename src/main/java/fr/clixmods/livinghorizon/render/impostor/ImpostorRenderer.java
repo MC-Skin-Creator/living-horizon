@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.IrisEntity;
+import fr.clixmods.livinghorizon.compat.ShaderPacks;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -326,9 +326,9 @@ public final class ImpostorRenderer {
         for (int i = first; i < batches; i++) {
             PageBatch batch = BATCHES.get(i);
             if (batch.live) {
-                int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
+                int before = batch.lit == null ? ShaderPacks.NO_ENTITY : ShaderPacks.beginEntity(batch.lit);
                 collector.draw(pose, LiveTiles.type(), batch);
-                IrisEntity.end(before);
+                ShaderPacks.endEntity(before);
                 continue;
             }
             ImpostorAtlas.Sheet sheet = batch.boards.get(0).sheet;
@@ -336,9 +336,9 @@ public final class ImpostorRenderer {
             byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
             boolean shaded = shaded(sheet);
             if (batch.pictures) {
-                int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
+                int before = batch.lit == null ? ShaderPacks.NO_ENTITY : ShaderPacks.beginEntity(batch.lit);
                 collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
-                IrisEntity.end(before);
+                ShaderPacks.endEntity(before);
             }
             if (batch.glows) {
                 collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page, sheet.layout()) : ImpostorAtlas.glowType(page),
