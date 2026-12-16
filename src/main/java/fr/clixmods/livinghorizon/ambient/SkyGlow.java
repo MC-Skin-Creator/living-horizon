@@ -77,7 +77,7 @@ final class SkyGlow {
             if (plain) {
                 out.addVertex(at, p[0], p[1], p[2]).setColor(red, green, blue, alpha);
             } else {
-                Ufo.vertex(at, out, p[0], p[1], p[2], red, green, blue, alpha, Ufo.BRIGHT, 0, 1, 0);
+                Ufo.point(at, out, p[0], p[1], p[2], red, green, blue, alpha, Ufo.BRIGHT, 0, 1, 0);
             }
         }
     }
