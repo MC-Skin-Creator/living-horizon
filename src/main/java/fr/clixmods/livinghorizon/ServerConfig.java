@@ -37,6 +37,10 @@ public final class ServerConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
     /** The farthest {@link #seedMobRange}. */
     public static final int MAX_SEED_MOB_RANGE = 2048;
+    /** {@link #maxSharedMobs} when the owner sets no limit. */
+    public static final int UNLIMITED = -1;
+    /** The default {@link #maxSharedMobs}. */
+    public static final int DEFAULT_MAX_SHARED_MOBS = 20000;
 
     /** Online players shared past the server's view distance. */
     public boolean sharePlayers = true;
@@ -58,6 +62,11 @@ public final class ServerConfig {
     public boolean offlineInTabList = true;
     /** Remembered mobs shared past the server's view distance. */
     public boolean shareMobs = true;
+    /**
+     * How many mobs the server remembers, keeps in its file and shares, those seen longest ago
+     * forgotten first; {@link #UNLIMITED} (-1) for no limit.
+     */
+    public int maxSharedMobs = DEFAULT_MAX_SHARED_MOBS;
     /**
      * The animals the world puts in the chunks not generated yet, worked out from the seed,
      * shared with the remembered mobs ({@code track/SeedMobs}).
@@ -90,6 +99,7 @@ public final class ServerConfig {
     /** Values a hand made out of range, put back in it. */
     private void tidy() {
         if (playerRange < 0) playerRange = 0;
+        if (maxSharedMobs < UNLIMITED) maxSharedMobs = UNLIMITED;
         seedMobRange = Math.max(0, Math.min(seedMobRange, MAX_SEED_MOB_RANGE));
         if (hiddenPlayers == null) hiddenPlayers = new ArrayList<>();
         if (hiddenDimensions == null) hiddenDimensions = new ArrayList<>();

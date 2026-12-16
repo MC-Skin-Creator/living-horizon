@@ -36,7 +36,25 @@ class ServerConfigTest {
         assertTrue(written.get("seedMobs").getAsBoolean());
         assertEquals(512, written.get("seedMobRange").getAsInt());
         assertFalse(written.get("shareSeed").getAsBoolean());
+        assertEquals(20000, written.get("maxSharedMobs").getAsInt());
         assertFalse(watched.refresh());
+    }
+
+    @Test
+    void readsTheLimitOfTheSharedMobs() throws Exception {
+        Path file = folder.resolve(ServerConfig.FILE);
+        // A file from before the setting: the default, written in.
+        Files.writeString(file, "{\"shareMobs\": true}");
+        ServerConfig.Watched watched = new ServerConfig.Watched(file);
+        watched.refresh();
+        assertEquals(ServerConfig.DEFAULT_MAX_SHARED_MOBS, watched.get().maxSharedMobs);
+        assertEquals(20000, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("maxSharedMobs").getAsInt());
+        for (int[] value : new int[][] {{-1, -1}, {0, 0}, {123456, 123456}, {-7, ServerConfig.UNLIMITED}}) {
+            Files.writeString(file, "{\"maxSharedMobs\": " + value[0] + "}");
+            Files.setLastModifiedTime(file, FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 5000));
+            watched.refresh();
+            assertEquals(value[1], watched.get().maxSharedMobs, "read from " + value[0]);
+        }
     }
 
     @Test

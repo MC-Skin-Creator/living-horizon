@@ -39,6 +39,20 @@ class PositionsFileTest {
         assertEquals(mobs, read.mobs());
     }
 
+    /** With no limit on the mobs a server remembers, the file keeps every one, past what a message carries. */
+    @Test
+    void keepsAnyNumberOfMobs() {
+        List<PositionsMessage.Mob> mobs = new java.util.ArrayList<>();
+        for (int i = 0; i < 50_000; i++) {
+            mobs.add(new PositionsMessage.Mob(new UUID(2, i), i, 64, -i, 1 + i % 5, "minecraft:overworld", false, i % 7,
+                    "{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}"));
+        }
+        byte[] saved = PositionsMessage.saved(List.of(), mobs);
+        PositionsMessage.Saved read = PositionsMessage.readSaved(saved);
+        assertNotNull(read);
+        assertEquals(mobs, read.mobs());
+    }
+
     /**
      * Files saved before the dimensions had their names: version 2, the messages' version then.
      * A player or a mob it put in 3, any dimension of a mod, is left out: the server reads the
