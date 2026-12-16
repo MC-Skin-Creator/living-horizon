@@ -2,6 +2,22 @@
 
 ## Próxima versión
 
+## 0.21.0 — 2026-12-16
+
+### Cliente
+
+#### Correcciones
+- **Se acabaron las criaturas lejanas congeladas junto a las reales** — Cuando Living Horizon había memorizado muchas criaturas (un mundo explorado desde hace tiempo, o un servidor que comparte muchas), algunas copias podían quedarse congeladas en su sitio para siempre, reproduciendo su animación, incluso justo al lado de la criatura real. Ahora desaparecen como deben.
+- **Las criaturas adivinadas ya no se amontonan en el mismo sitio** — Las criaturas adivinadas de las tierras sin explorar ya no aparecen de dos en dos o de tres en tres exactamente en el mismo sitio, lo que parecía una sola criatura mostrada varias veces, cada una con su propia animación. Ahora están una al lado de otra, como las reales una vez que se separan. Tampoco aparecen ya justo encima de la criatura real en tierras exploradas desde entonces, por ejemplo tras un viaje a otra dimensión.
+- **Se acabaron las criaturas lejanas duplicadas** — Una criatura que otro mod reemplazaba o dejaba fuera del mundo al aparecer podía quedarse dibujada para siempre a lo lejos, junto a la real, incluso después de *Olvidar todo*. Ahora desaparece al instante.
+
+## 0.20.1 — 2026-12-15
+
+### Cliente
+
+#### Correcciones
+- **Cierre inesperado con jugadores sentados corregido** — El juego ya no se cierra inesperadamente cuando aparece a lo lejos un jugador sentado o montado junto con algunos otros mods, como Hybrid Aquatic. (Minecraft 1.20.1 a 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Cliente

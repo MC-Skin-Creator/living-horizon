@@ -147,7 +147,13 @@ public final class LivingHorizonCommand {
                                     source.apply(c.getSource()).feedback(Component.translatable("livinghorizon.debug.reset"));
                                     return 1;
                                 }))
-                                .then(offlineTests(source)))
+                                .then(offlineTests(source))
+                                // The copies drawn around the player, with what decides whether they go.
+                                .then(LiteralArgumentBuilder.<S>literal("copies")
+                                        .executes(c -> copies(source.apply(c.getSource()), 32))
+                                        .then(RequiredArgumentBuilder.<S, Integer>argument("radius", IntegerArgumentType.integer(1, 512))
+                                                .executes(c -> copies(source.apply(c.getSource()),
+                                                        IntegerArgumentType.getInteger(c, "radius"))))))
                         .then(LiteralArgumentBuilder.<S>literal("foresee")
                                 .executes(c -> foresee(source.apply(c.getSource()), FarConfig.get().foreseeRadius))
                                 .then(RequiredArgumentBuilder.<S, Integer>argument("radius",
@@ -510,6 +516,31 @@ public final class LivingHorizonCommand {
      * of Voxy or Distant Horizons. Aim at a far mountain: the answer is how far the first
      * block they know along that line is.
      */
+    /**
+     * The copies drawn within {@code radius} blocks of the player, nearest first: guessed, shared or
+     * seen, where they stand and were remembered, and why they are still drawn. Also written to the
+     * log, whole, to be sent with a report.
+     */
+    private static int copies(Source source, int radius) {
+        Player self = source.player();
+        Minecraft client = source.client();
+        if (self == null || client.level == null) return 0;
+        List<String> lines = FarPlayerTracker.get().mobs().describeNear(client.level, self.getX(), self.getZ(), radius);
+        if (lines.isEmpty()) {
+            source.feedback(Component.translatable("livinghorizon.copies.none", radius));
+            return 0;
+        }
+        source.feedback(Component.translatable("livinghorizon.copies.count", lines.size(), radius));
+        LivingHorizonClient.LOGGER.info("Living Horizon: {} copies drawn within {} blocks of {} {} {}", lines.size(), radius,
+                Math.round(self.getX()), Math.round(self.getY()), Math.round(self.getZ()));
+        for (int i = 0; i < lines.size(); i++) {
+            LivingHorizonClient.LOGGER.info("Living Horizon: copy {}: {}", i + 1, lines.get(i));
+            // The chat shows the nearest; the log has them all.
+            if (i < 8) source.feedback(Component.translatable("livinghorizon.copies.line", lines.get(i)));
+        }
+        return lines.size();
+    }
+
     private static int lod(Source source) {
         LodWorld.Status status = LodWorld.status();
         if (!status.loaded()) {

@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 //?} elif neoforge {
 /*import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -52,6 +53,7 @@ import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.minecraftforge.eventbus.api.listener.Priority;
 *///?} elif forge {
 /*import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 *///?}
 
@@ -231,16 +233,19 @@ public final class Events {
         //? if fabric || quilt {
         ClientEntityEvents.ENTITY_LOAD.register(listener::accept);
         //?} elif neoforge {
-        /*NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> {
+        /*// Last, and only if no other mod cancelled it: a cancelled arrival never leaves again.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, EntityJoinLevelEvent.class, event -> {
             if (event.getLevel() instanceof ClientLevel level) listener.accept(event.getEntity(), level);
         });
         *///?} elif forge && >=1.21.6 {
         /*// The event can be cancelled; a listener that never cancels it says so by its priority.
-        EntityJoinLevelEvent.BUS.addListener(Priority.NORMAL, event -> {
+        // Last: a later listener's cancel stops the event before it, and a cancelled arrival never leaves.
+        EntityJoinLevelEvent.BUS.addListener(Priority.LOWEST, event -> {
             if (event.getLevel() instanceof ClientLevel level) listener.accept(event.getEntity(), level);
         });
         *///?} elif forge {
-        /*MinecraftForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
+        /*// Last, and only if no other mod cancelled it: a cancelled arrival never leaves again.
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, EntityJoinLevelEvent.class, (EntityJoinLevelEvent event) -> {
             if (event.getLevel() instanceof ClientLevel level) listener.accept(event.getEntity(), level);
         });
         *///?}

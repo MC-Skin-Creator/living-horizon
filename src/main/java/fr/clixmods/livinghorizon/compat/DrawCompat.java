@@ -29,6 +29,15 @@ interface DrawCompat extends CreatureCompat {
     }
 
     /**
+     * Whether the figure its mod is animating right now is one the mod draws seated, which the entity
+     * does not say (it rides nothing the game knows of): asked by its mod as it reads whether the
+     * entity rides. Any true wins.
+     */
+    default boolean animatesSeated() {
+        return false;
+    }
+
+    /**
      * Draws now what its mod queued to draw later, with the target and matrices in use: after each
      * view of a picture is baked, and after the far figures, before the far terrain's depth is
      * taken back.

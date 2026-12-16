@@ -58,7 +58,6 @@ import java.util.HashMap;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -443,6 +442,47 @@ public final class MobMemory {
             }
         }
         return new Stats(mobs.size(), met, shared, guessed, shown.size(), built, waiting, reading, lastBuilds, lastCandidates, file);
+    }
+
+    /**
+     * For {@code /livinghorizon debug copies}: every copy drawn within {@code radius} blocks across
+     * of the player, with what decides whether it goes: guessed, shared by the server or seen; where
+     * it was remembered and where it is drawn; whether its chunk is loaded; whether a real mob with
+     * its id is sent, and in the world; walking up to it, stranded; and how close a copy of its kind
+     * is forgotten when its mob is missing. Nearest first. Technical English, as the log is.
+     */
+    public List<String> describeNear(ClientLevel level, double x, double z, double radius) {
+        List<Remembered> near = new ArrayList<>();
+        for (Remembered mob : shown()) {
+            Entity puppet = mob.puppet();
+            if (puppet != null && Math.hypot(puppet.getX() - x, puppet.getZ() - z) <= radius) near.add(mob);
+        }
+        near.sort(Comparator.comparingDouble((Remembered mob) -> Math.hypot(mob.puppet.getX() - x, mob.puppet.getZ() - z)));
+        List<String> lines = new ArrayList<>(near.size());
+        for (Remembered mob : near) {
+            Entity puppet = mob.puppet;
+            Entity real = live.get(mob.id);
+            String kind = SeedDraws.foreseen(mob.id) ? "guessed" : mob.fromPack ? "shared by the server" : "seen";
+            boolean held = level.getChunkSource().hasChunk(Mth.floor(mob.x) >> 4, Mth.floor(mob.z) >> 4);
+            double range = nearRange(type(mob));
+            double across = Math.hypot(mob.x - x, mob.z - z);
+            lines.add(String.format(java.util.Locale.ROOT,
+                    "%s %s, id %s: drawn at %.1f %.1f %.1f (%.0f blocks), remembered at %.1f %.1f %.1f (%.1f off), "
+                            + "its chunk %s; real one %s%s%s; forgotten when missing within %.0f blocks (%s, %d looks)%s",
+                    mob.type, kind, mob.id, puppet.getX(), puppet.getY(), puppet.getZ(),
+                    Math.hypot(puppet.getX() - x, puppet.getZ() - z), mob.x, mob.y, mob.z,
+                    Math.hypot(puppet.getX() - mob.x, puppet.getZ() - mob.z), held ? "loaded" : "not loaded",
+                    real == null ? "not sent" : inWorld(level, real) ? "sent, in the world" : "sent, NOT in the world",
+                    mob.handover != null ? ", walking up to it" : "", stranded.containsKey(mob.id) ? ", stranded" : "",
+                    range, across < range ? "inside" : "outside", mob.missingChecks,
+                    mob.world == null || mob.world != world ? ", OTHER WORLD" : ""));
+        }
+        return lines;
+    }
+
+    /** Whether the level holds this very entity: one told arriving may never have joined it. */
+    static boolean inWorld(ClientLevel level, Entity entity) {
+        return !entity.isRemoved() && level.getEntity(entity.getId()) == entity;
     }
 
     /** The mobs and boats the server sends right now. */
@@ -987,11 +1027,17 @@ public final class MobMemory {
         for (Remembered mob : mobs.values()) {
             if (!SeedDraws.foreseen(mob.id)) met++;
         }
-        for (Iterator<Remembered> it = mobs.values().iterator(); met > MAX_REMEMBERED && it.hasNext(); ) {
-            if (SeedDraws.foreseen(it.next().id)) continue;
-            it.remove();
+        if (met <= MAX_REMEMBERED) return;
+        // Forgotten as any other: one drawn now goes from the screen too. Only taken out of the map,
+        // its copy stayed drawn for good, and nothing could forget it any more (issue #502).
+        List<UUID> oldest = new ArrayList<>();
+        for (Remembered mob : mobs.values()) {
+            if (met <= MAX_REMEMBERED) break;
+            if (SeedDraws.foreseen(mob.id)) continue;
+            oldest.add(mob.id);
             met--;
         }
+        oldest.forEach(this::forget);
     }
 
     /**
@@ -1111,6 +1157,14 @@ public final class MobMemory {
             // Of a level left and never unloaded: drawn nowhere, least of all at its old place here.
             if (entity.level() != level) {
                 it.remove();
+                continue;
+            }
+            // Never in the world, or out of it without a word: another mod cancelled its arrival
+            // after this one was told (a pig replaced by its own), and it would be drawn forever.
+            if (!inWorld(level, entity)) {
+                it.remove();
+                Remembered joined = joining.remove(entity);
+                if (joined != null) joined.handover = null;
                 continue;
             }
             if (entity.isPassenger()) riders.put(entity.getUUID(), entity.getRootVehicle().getUUID());
@@ -2111,6 +2165,18 @@ public final class MobMemory {
     /** Picks from a {@link Choice}: any thread, the game's world never asked. */
     private Picked pick(Choice c) {
         List<Remembered> creatures = new ArrayList<>(), others = new ArrayList<>();
+        // A chunk where a real mob is known, seen here or shared by the server, is generated: its
+        // own animals are there, never those guessed. Without this a guess the server took for
+        // unexplored (generated since its last save, or while nobody was in the dimension) stood
+        // exactly on the real animal the chunk was born with, for good (issue #502).
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet real = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        if (c.seedMobs) {
+            for (Remembered mob : c.all) {
+                if (SeedDraws.foreseen(mob.id) || !mob.dimension.equals(c.dimension) || mob.world == null
+                        || mob.world != c.world) continue;
+                real.add(chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4));
+            }
+        }
         for (Remembered mob : c.all) {
             if (!mob.dimension.equals(c.dimension) || mob.world == null || mob.world != c.world
                     || c.sent.contains(mob.id) || c.carried.contains(mob.id)) continue;
@@ -2123,9 +2189,9 @@ public final class MobMemory {
             double dx = mob.x - c.x, dy = mob.y - c.y, dz = mob.z - c.z;
             mob.distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // Only a chunk within the render distance can be held: no lookup for those past it.
-            if (SeedDraws.foreseen(mob.id) && (!c.seedMobs || mob.distance < c.renderBlocks + 64
-                    && c.held.contains(chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4)))) {
-                continue;
+            if (SeedDraws.foreseen(mob.id)) {
+                long chunk = chunkKey((int) Math.floor(mob.x) >> 4, (int) Math.floor(mob.z) >> 4);
+                if (!c.seedMobs || real.contains(chunk) || mob.distance < c.renderBlocks + 64 && c.held.contains(chunk)) continue;
             }
             (creature ? creatures : others).add(mob);
         }
@@ -2148,8 +2214,11 @@ public final class MobMemory {
         if (!c.dimension.equals(dimension) || c.world != world) return;
         List<Remembered> chosen = new ArrayList<>(picked.chosen.size());
         for (Remembered mob : picked.chosen) if (!mob.gone) chosen.add(mob);
-        // Met after the copy was taken, and so not in it: kept until the next choice.
-        for (Remembered mob : shown()) if (mob.snapshotIn != c.number && !mob.gone) chosen.add(mob);
+        // Met after the copy was taken, and so not in it: kept until the next choice. Only while the
+        // memory still holds it: one it let go without a word would be kept at every choice, forever.
+        for (Remembered mob : shown()) {
+            if (mob.snapshotIn != c.number && !mob.gone && mobs.get(mob.id) == mob) chosen.add(mob);
+        }
         // Those no longer drawn let their copy go: marked by this choice's number, no set of thousands.
         int choice = ++choices;
         for (Remembered mob : chosen) mob.chosenIn = choice;
