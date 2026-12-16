@@ -57,6 +57,12 @@ import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.EndReturnScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DuplicatesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ReplacedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MannequinsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MinecartsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MoreEggsScenario;
@@ -238,6 +244,12 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new PerchersScenario(),
             new BirdCommandScenario(),
             new LanShareScenario(),
+            new EndReturnScenario(),
+            new TrimmedCopiesScenario(),
+            new StackedGuessesScenario(),
+            new ServerGhostsScenario(),
+            new ReplacedMobsScenario(),
+            new DuplicatesScenario(),
             new DedicatedServerScenario(),
             new ServerWithoutModScenario(),
             new HandoverScenario(),

@@ -1112,6 +1112,28 @@ come back, add it here in the same pull request: this file is what the next sess
   the messages' table of dimensions, `RestingPlayers.Spot`), never by a number, which cannot
   tell two mods' dimensions apart: message format 2 and the resting file's layout 1 gave them
   all 3, and their readers leave those out.
+- **A distant mob drawn twice, forever** (beside the real one, through *Forget All* and with
+  *Show Guessed Mobs* off; issue #502): a real mob the mod was told arrived and that never joined
+  the world. On Forge and NeoForge another mod may cancel the join event after this mod read it,
+  and nothing ever says it left. The join is read last and only uncancelled, and the tick drops from
+  `MobMemory.live` whatever the level does not hold (`inWorld`). The `replacedmobs` scenario checks it.
+- **Copies frozen for good, even beside their real mob** (standing still, playing their animation,
+  never forgotten, gone only with *Show Mobs* off; issue #502, since 0.20): a copy drawn while the
+  memory let its mob go without marking it gone. The choice keeps the shown copies a snapshot did
+  not hold (met since), so such a one was kept at every choice, out of reach of `reconcile` and of
+  its real mob. `trim` (past `MAX_REMEMBERED`, 2000: a server sharing 4000 trims all the time) now
+  forgets through `forget`, and `apply` keeps only copies the memory still holds. Anything that
+  takes a mob out of `mobs` goes through `forget`. The `trimmedcopies` scenario checks it.
+- **Guessed mobs stacked on one spot** (two or three copies of one kind on each other, standing
+  still, each playing its own animation; issue #502): the game places a group's members a few
+  blocks apart at random, often none, and its pushing parts them on their first tick. Copies never
+  push. `SeedDraws.apart` pushes the animals of a chunk off each other as it draws them, the same
+  way on the server and the client; `Foresight`'s file is version 2 so that stacked ones saved
+  before are foreseen again. `SeedDrawsTest` and the `stackedguesses` scenario check it.
+  A guessed mob standing exactly on the real one (0 blocks apart; after a trip to the End and a
+  respawn, now and then): the server took its chunk for unexplored, generated since its last save
+  or while nobody was in the dimension. `MobMemory.pick` never draws a guess in a chunk where a real
+  mob is remembered or shared; the `endreturn` scenario checks it, several runs (it comes and goes).
 - **Mobs of the Overworld drawn in the Nether** (issue #343: squids in the Nether's air, at their
   Overworld coordinates): Forge and NeoForge never unload the old level's entities as the dimension
   changes, so they stayed among the live mobs `GhostRenderer` draws past the entity distance; and

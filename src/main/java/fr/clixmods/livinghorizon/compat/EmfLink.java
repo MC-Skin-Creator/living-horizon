@@ -119,6 +119,25 @@ final class EmfLink extends ReflectiveCompat implements LookCompat, DrawCompat {
         }
     }
 
+    /**
+     * Whether the entity EMF is animating now is one the mod draws seated, riding nothing: asked by
+     * EMF as it reads whether the entity rides. False without EMF.
+     */
+    public static boolean animatesSeated() {
+        if (!looked) find();
+        MethodHandle now = animated, entityOf = animatedEntity;
+        if (now == null || entityOf == null) return false;
+        try {
+            Object state = now.invoke();
+            // EMF's entity is the entity itself, which its mixin gives EMF's interface.
+            return state != null && entityOf.invoke(state) instanceof Entity entity && Posture.drawnSeated(entity);
+        } catch (Throwable error) {
+            broken(error);
+            animated = null;
+            return false;
+        }
+    }
+
     /** Resource packs were reloaded: their models, and the pickers of their variants, are new. */
     @Override
     public void reloaded() {

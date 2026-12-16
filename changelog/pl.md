@@ -2,6 +2,22 @@
 
 ## Następna wersja
 
+## 0.21.0 — 2026-12-16
+
+### Klient
+
+#### Poprawki
+- **Koniec z dalekimi stworzeniami zastygłymi obok prawdziwych** — Gdy Living Horizon zapamiętał wiele stworzeń (świat zwiedzany od dłuższego czasu albo serwer, który dzieli się wieloma), niektóre kopie mogły na zawsze zastygnąć w miejscu, odtwarzając swoją animację, nawet tuż obok prawdziwego stworzenia. Teraz znikają tak, jak powinny.
+- **Zgadnięte stworzenia nie stoją już jedno na drugim** — Zgadnięte stworzenia na niezbadanych terenach nie stoją już po dwa lub trzy dokładnie w tym samym miejscu, co wyglądało jak jedno stworzenie pokazane kilka razy, każde z własną animacją. Teraz stoją obok siebie, jak prawdziwe, gdy już się rozejdą. Nie stoją też już dokładnie na prawdziwym stworzeniu na terenach zbadanych od tamtej pory, na przykład po wyprawie do innego wymiaru.
+- **Koniec z podwójnie widocznymi dalekimi stworzeniami** — Stworzenie, które inny mod zastępował lub zatrzymywał poza światem przy jego pojawieniu się, mogło na zawsze zostać widoczne w oddali obok prawdziwego, nawet po *Zapomnij wszystko*. Teraz znika od razu.
+
+## 0.20.1 — 2026-12-15
+
+### Klient
+
+#### Poprawki
+- **Naprawiono awarię z siedzącymi graczami** — Gra nie ulega już awarii, gdy w oddali pojawia się siedzący lub jadący wierzchem gracz przy niektórych innych modach, takich jak Hybrid Aquatic. (Minecraft od 1.20.1 do 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Klient

@@ -2,6 +2,22 @@
 
 ## Nächste Version
 
+## 0.21.0 — 2026-12-16
+
+### Client
+
+#### Behoben
+- **Keine fernen Kreaturen mehr, die neben den echten erstarrt bleiben** — Sobald Living Horizon sich viele Kreaturen gemerkt hatte (eine länger erkundete Welt oder ein Server, der viele teilt), konnten manche Kopien für immer erstarrt an ihrem Platz stehen bleiben und ihre Animation abspielen, selbst direkt neben der echten Kreatur. Sie verschwinden jetzt wie vorgesehen.
+- **Erratene Kreaturen stehen nicht mehr übereinander** — Erratene Kreaturen in unerkundetem Land stehen nicht mehr zu zweit oder zu dritt genau an derselben Stelle, was wie eine einzige, mehrfach angezeigte Kreatur aussah, jede mit ihrer eigenen Animation. Sie stehen jetzt nebeneinander, wie die echten, sobald sie auseinandergegangen sind. Sie stehen auch nicht mehr genau auf der echten Kreatur in Land, das seither erkundet wurde, etwa nach einem Ausflug in eine andere Dimension.
+- **Keine doppelt angezeigten fernen Kreaturen mehr** — Eine Kreatur, die ein anderer Mod beim Erscheinen ersetzte oder aus der Welt fernhielt, konnte für immer in der Ferne neben der echten angezeigt bleiben, selbst nach *Alles vergessen*. Sie verschwindet jetzt sofort.
+
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Behoben
+- **Absturz mit sitzenden Spielern behoben** — Das Spiel stürzt nicht mehr ab, wenn in der Ferne ein sitzender oder reitender Spieler ins Blickfeld kommt und bestimmte andere Mods wie Hybrid Aquatic installiert sind. (Minecraft 1.20.1 bis 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client
