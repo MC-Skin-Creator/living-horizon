@@ -208,4 +208,98 @@ class SharedPositionsTest {
             TagParser.parseCompoundFully(MobKinds.nbt(type, 3, true));
         }
     }
+
+    // --- Squares --------------------------------------------------------------------------
+
+    private static PositionsMessage.Mob mobAt(UUID id, double x, double z) {
+        return new PositionsMessage.Mob(id, x, 64, z, 1, OVERWORLD, false, 0);
+    }
+
+    private static PositionsMessage.SquareOut square(int cx, int cz, PositionsMessage.Mob... mobs) {
+        List<byte[]> records = new java.util.ArrayList<>();
+        for (int i = 0; i < mobs.length; i++) records.add(null);
+        return new PositionsMessage.SquareOut(cx, cz, false, List.of(mobs), records);
+    }
+
+    private static byte[] squares(boolean full, PositionsMessage.SquareOut... squares) {
+        return PositionsMessage.squares(OVERWORLD, 128, full, List.of(squares)).data();
+    }
+
+    /** A client sent squares, playing in the overworld. */
+    private static SharedPositions inSquares() {
+        SharedPositions shared = new SharedPositions();
+        shared.receive(PositionsMessage.players(List.of(
+                new PositionsMessage.Player("Steve", 0, 64, 0, 0f, OVERWORLD, false, false, null))));
+        return shared;
+    }
+
+    @Test
+    void keepsTheSquaresItWasSent() {
+        SharedPositions shared = inSquares();
+        shared.receive(squares(true, square(0, 0, mobAt(HORSE, 10, 10)), square(1, 0)));
+        assertNotNull(shared.readMob(HORSE));
+        assertTrue(shared.covers(OVERWORLD, 50, 50));
+        assertTrue(shared.covers(OVERWORLD, 200, 50), "an empty square sent is covered");
+        assertFalse(shared.covers(OVERWORLD, 50, 300), "a square never sent is not");
+        assertFalse(shared.covers(NETHER, 50, 50));
+        // Another square alone: the first one stays.
+        shared.receive(squares(false, square(2, 0, mobAt(GHAST, 300, 10))));
+        assertNotNull(shared.readMob(HORSE));
+        assertNotNull(shared.readMob(GHAST));
+        // The first one again, without the horse: it is gone, the ghast stays.
+        shared.receive(squares(false, square(0, 0)));
+        assertNull(shared.readMob(HORSE));
+        assertNotNull(shared.readMob(GHAST));
+        assertTrue(shared.covers(OVERWORLD, 50, 50));
+    }
+
+    /** A mob that walked into the next square stays, whichever of the two comes first. */
+    @Test
+    void keepsAMobThatWalkedIntoAnotherSquare() {
+        SharedPositions shared = inSquares();
+        shared.receive(squares(true, square(0, 0, mobAt(HORSE, 120, 10))));
+        shared.receive(squares(false, square(1, 0, mobAt(HORSE, 130, 10)), square(0, 0)));
+        assertEquals(130, shared.readMob(HORSE).x(), 1e-9);
+        shared.receive(squares(false, square(0, 0, mobAt(HORSE, 120, 10))));
+        shared.receive(squares(false, square(0, 0)));
+        assertNull(shared.readMob(HORSE), "left the square it was last brought by");
+    }
+
+    @Test
+    void forgetsADroppedSquareWithoutTakingItsMobsForGone() {
+        SharedPositions shared = inSquares();
+        shared.receive(squares(true, square(0, 0, mobAt(HORSE, 10, 10))));
+        shared.receive(squares(false, PositionsMessage.SquareOut.drop(0, 0)));
+        assertNull(shared.readMob(HORSE));
+        assertFalse(shared.covers(OVERWORLD, 10, 10), "out of reach, not gone");
+    }
+
+    @Test
+    void coversNoPartOfASquare() {
+        SharedPositions shared = inSquares();
+        List<PositionsMessage.Mob> crowd = new java.util.ArrayList<>();
+        List<byte[]> records = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            crowd.add(mobAt(new UUID(7, i), 10 + i * 0.1, 10));
+            records.add(null);
+        }
+        shared.receive(PositionsMessage.squares(OVERWORLD, 128, true,
+                List.of(new PositionsMessage.SquareOut(0, 0, false, crowd, records)), 4_000).data());
+        assertFalse(shared.covers(OVERWORLD, 10, 10), "what was left out of it is not gone");
+        assertNotNull(shared.readMob(new UUID(7, 0)));
+    }
+
+    @Test
+    void startsAgainWhenToldTo() {
+        SharedPositions shared = inSquares();
+        shared.receive(squares(true, square(0, 0, mobAt(HORSE, 10, 10))));
+        shared.receive(squares(true, square(5, 5)));
+        assertNull(shared.readMob(HORSE));
+        assertFalse(shared.covers(OVERWORLD, 10, 10));
+        // A server that sends the mobs whole again: the squares are forgotten.
+        shared.receive(squares(true, square(0, 0, mobAt(HORSE, 10, 10))));
+        shared.receive(PositionsMessage.mobs(new PositionsMessage.Mobs(List.of(), OVERWORLD, 1000, 1000, 10)));
+        assertNull(shared.readMob(HORSE));
+        assertFalse(shared.covers(OVERWORLD, 10, 10));
+    }
 }

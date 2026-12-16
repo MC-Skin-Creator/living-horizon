@@ -18,8 +18,13 @@ public final class ClientNetwork {
         //? if fabric || quilt {
         //? if >=1.20.5 {
         ClientPlayNetworking.registerGlobalReceiver(Network.Payload.TYPE, (payload, context) -> Network.receive(payload.data()));
-        //?} else
-        /*ClientPlayNetworking.registerGlobalReceiver(Network.ID, (client, handler, buf, sender) -> Network.receive(buf.readByteArray()));*/
+        ClientPlayNetworking.registerGlobalReceiver(Network.SquaresPayload.TYPE,
+                (payload, context) -> Network.receive(payload.data()));
+        //?} else {
+        /*ClientPlayNetworking.registerGlobalReceiver(Network.ID, (client, handler, buf, sender) -> Network.receive(buf.readByteArray()));
+        ClientPlayNetworking.registerGlobalReceiver(Network.SQUARES_ID,
+                (client, handler, buf, sender) -> Network.receive(buf.readByteArray()));
+        *///?}
         //?}
     }
 }

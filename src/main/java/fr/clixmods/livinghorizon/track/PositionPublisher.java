@@ -79,8 +79,6 @@ public final class PositionPublisher {
     private static final int LOOK_EVERY = 5;
     /** How far around a player the mobs sent to them reach, in blocks. */
     private static final double MOB_RANGE = 2048;
-    /** Bounds the file and the messages; the mobs seen longest ago go first. */
-    private static final int MAX_MOBS = 4000;
     /** Players sent with how they look and what they ride, the nearest first; the others are known by their position. */
     private static final int MAX_LOOKS = 64;
     /** Publications between two reads of a mob's saved data: thirty seconds. */
@@ -128,7 +126,9 @@ public final class PositionPublisher {
     /** Which mount {@link #riding} saved, by name: it is saved again when it changes, and every few seconds. */
     private final Map<String, UUID> ridden = new HashMap<>();
     /** Every remembered mob, the one seen longest ago first. */
-    private final LinkedHashMap<UUID, PositionsMessage.Mob> mobs = new LinkedHashMap<>();
+    private final RememberedMobs mobs = new RememberedMobs();
+    /** What each player sent the mobs square by square has of them, by id. */
+    private final Map<UUID, SquareSync> squareSyncs = new HashMap<>();
     /** What was last read of each mob's saved data. */
     private final Map<UUID, Read> reads = new HashMap<>();
     /** The animals of the chunks not generated yet, from the seed: shared with the mobs, never saved. */
@@ -215,13 +215,16 @@ public final class PositionPublisher {
         update(online, config);
         // A player who just joined is sent the mobs as they are now, not as they were a few seconds ago;
         // one due for everything, as they were a second ago at most.
-        boolean joined = false, due = false;
+        // A player sent squares is sent what changed every second: the mobs are looked at as often.
+        boolean joined = false, due = false, squares = false;
         for (ServerPlayer player : online) {
             if (!Network.canSend(player)) continue;
             joined |= !greeted.contains(player.getUUID());
             due |= due(player);
+            squares |= Network.canSendSquares(player);
         }
-        if (joined || due && runs - refreshed >= REFRESH_GAP) {
+        boolean refreshing = joined || (due || squares) && runs - refreshed >= REFRESH_GAP;
+        if (refreshing) {
             refreshed = runs;
             timed(Profile.Section.PUBLISH_MOBS, this::refreshMobs);
             timed(Profile.Section.PUBLISH_FORESEE, () -> foresee(online, config, rules));
@@ -229,13 +232,16 @@ public final class PositionPublisher {
         timed(Profile.Section.PUBLISH_MOBS, this::readSome);
 
         long[] sentBytes = {0};
-        timed(Profile.Section.PUBLISH_SEND, () -> sentBytes[0] = send(online, config, rules));
+        timed(Profile.Section.PUBLISH_SEND, () -> sentBytes[0] = send(online, config, rules, refreshing));
         if (++runs % SAVE_EVERY == 0 && dirty) saveLater();
         return sentBytes[0];
     }
 
-    /** The messages of this publication, to every player online with the mod; answers the bytes sent. */
-    private long send(List<ServerPlayer> online, ServerConfig config, ShareRules rules) {
+    /**
+     * The messages of this publication, to every player online with the mod; answers the bytes
+     * sent. {@code refreshed}: the mobs were just looked at, and what changed goes to those sent squares.
+     */
+    private long send(List<ServerPlayer> online, ServerConfig config, ShareRules rules, boolean refreshed) {
         long sentBytes = 0;
         Set<UUID> sent = new HashSet<>();
         List<PositionsMessage.Player> shown = onlinePlayers();
@@ -245,20 +251,31 @@ public final class PositionPublisher {
             if (!Network.canSend(player)) continue;
             sent.add(player.getUUID());
             ShareRules.Viewer viewer = viewer(player);
-            if (due(player) || !greeted.contains(player.getUUID())) {
+            boolean joined = !greeted.contains(player.getUUID());
+            boolean everything = due(player) || joined;
+            // A client that reads squares is sent the mobs that changed, every second; an older one all of them every few.
+            SquareSync squares = Network.canSendSquares(player)
+                    ? squareSyncs.computeIfAbsent(player.getUUID(), id -> new SquareSync()) : null;
+            if (squares != null && joined) squares.reset();
+            if (everything) {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
                         withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList);
-                byte[] around = PositionsMessage.mobs(
-                        rules.mobs(viewer.dimension()) ? mobsAround(player, config) : noMobs(player));
-                sentBytes += everyone.length + around.length;
+                sentBytes += everyone.length;
                 Network.send(player, everyone);
                 for (byte[] part : offline) {
                     sentBytes += part.length;
                     Network.send(player, part);
                 }
-                Network.send(player, around);
+                if (squares != null) {
+                    squares.seeds(viewer.dimension(), rules.mobs(viewer.dimension()) ? seedsAround(player, config) : List.of());
+                } else {
+                    byte[] around = rules.mobs(viewer.dimension()) ? mobsAround(player, config)
+                            : PositionsMessage.mobs(noMobs(player));
+                    sentBytes += around.length;
+                    Network.send(player, around);
+                }
                 if (seed == null) seed = PositionsMessage.seed(seed(config, rules));
                 sentBytes += seed.length;
                 Network.send(player, seed);
@@ -271,8 +288,23 @@ public final class PositionPublisher {
                 sentBytes += own.length;
                 Network.send(player, own);
             }
+            if (squares != null && (refreshed || everything)) {
+                String dimension = viewer.dimension();
+                byte[] changed = rules.mobs(dimension)
+                        ? squares.next(mobs, dimension, player.getX(), player.getZ(), MOB_RANGE)
+                        : squares.none(dimension);
+                if (changed != null) {
+                    sentBytes += changed.length;
+                    Network.sendSquares(player, changed);
+                }
+            }
         }
         greeted = sent;
+        squareSyncs.keySet().retainAll(sent);
+        // The changes every player sent squares has been sent are not needed any more.
+        long upTo = mobs.clock();
+        for (SquareSync squares : squareSyncs.values()) upTo = Math.min(upTo, squares.upTo());
+        mobs.forgetChanges(upTo);
         return sentBytes;
     }
 
@@ -474,14 +506,12 @@ public final class PositionPublisher {
                 // Its saved data now and then only, each mob at its own time: what it wears seldom changes.
                 if (read == null || runs - read.at() >= MOB_READ_EVERY + (id.hashCode() & 63)) due.putIfAbsent(id, entity);
                 // Moved to the end: the mob seen longest ago comes first, and goes first.
-                mobs.remove(id);
-                mobs.put(id, read != null ? mob(entity, kind, dimension, read.variant(), read.extra())
+                mobs.putLast(read != null ? mob(entity, kind, dimension, read.variant(), read.extra())
                         : mob(entity, kind, dimension, known.variant(), known.extra()));
                 dirty = true;
             }
             // Its chunk is loaded and it is not there: dead, despawned, or gone through a portal.
-            mobs.values().removeIf(mob -> mob.dimension().equals(dimension) && !seen.contains(mob.id())
-                    && level.areEntitiesLoaded(chunk(mob.x(), mob.z())));
+            mobs.removeIf(dimension, mob -> !seen.contains(mob.id()) && level.areEntitiesLoaded(chunk(mob.x(), mob.z())));
         }
         trimMobs();
         unread.keySet().retainAll(seen);
@@ -508,15 +538,16 @@ public final class PositionPublisher {
             Read read = read(entity, level, EntityType.getKey(entity.getType()).toString());
             reads.put(id, read);
             // A mob read again keeps its place; one read for the first time comes last, as just seen.
-            mobs.put(id, mob(entity, kindOf(entity.getType()), SharedPositions.dimensionId(level.dimension()),
+            mobs.put(mob(entity, kindOf(entity.getType()), SharedPositions.dimensionId(level.dimension()),
                     read.variant(), read.extra()));
             dirty = true;
         }
         return budget;
     }
 
+    /** Forgets the mobs seen longest ago past the owner's {@code maxSharedMobs}, which bounds the file too. */
     private void trimMobs() {
-        while (mobs.size() > MAX_MOBS) mobs.remove(mobs.keySet().iterator().next());
+        mobs.trim(settings.get().maxSharedMobs);
         reads.keySet().retainAll(mobs.keySet());
     }
 
@@ -550,17 +581,23 @@ public final class PositionPublisher {
         return new Read(variant, extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
     }
 
-    private PositionsMessage.Mobs mobsAround(ServerPlayer player, ServerConfig config) {
+    /**
+     * The message of the mobs within {@link #MOB_RANGE} of a player, the remembered ones and the
+     * seed's: only the squares of the grid near them are looked at, the nearest first.
+     */
+    private byte[] mobsAround(ServerPlayer player, ServerConfig config) {
         String dimension = SharedPositions.dimensionId(player.level().dimension());
-        PositionsMessage.Mobs around = new PositionsMessage.Mobs(new ArrayList<>(), dimension,
-                player.getX(), player.getZ(), MOB_RANGE);
-        for (PositionsMessage.Mob mob : mobs.values()) {
-            if (around.covers(mob.dimension(), mob.x(), mob.z())) around.mobs().add(mob);
-        }
+        return PositionsMessage.mobs(dimension, player.getX(), player.getZ(), MOB_RANGE,
+                mobs.around(dimension, player.getX(), player.getZ(), MOB_RANGE, seedsAround(player, config)));
+    }
+
+    /** The animals foreseen from the seed round a player, when the owner shares them. */
+    private List<PositionsMessage.Mob> seedsAround(ServerPlayer player, ServerConfig config) {
+        List<PositionsMessage.Mob> seeds = new ArrayList<>();
         if (config.seedMobs) {
-            seeded.addAround((ServerLevel) player.level(), player.getX(), player.getZ(), config.seedMobRange, around.mobs());
+            seeded.addAround((ServerLevel) player.level(), player.getX(), player.getZ(), config.seedMobRange, seeds);
         }
-        return around;
+        return seeds;
     }
 
     /**
@@ -702,7 +739,7 @@ public final class PositionPublisher {
                         player.yaw(), player.dimension(), false, player.mount() != null, null, player.mount(),
                         player.look(), player.lastSeen(), false));
             }
-            for (PositionsMessage.Mob mob : saved.mobs()) mobs.put(mob.id(), mob);
+            for (PositionsMessage.Mob mob : saved.mobs()) mobs.put(mob);
             // An older file may have left players out (version 2 those in a dimension of a mod): playerdata names them.
             return format == null || format.version() >= PositionsMessage.FILE_VERSION;
         } catch (IOException e) {
