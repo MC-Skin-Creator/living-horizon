@@ -752,8 +752,8 @@ come back, add it here in the same pull request: this file is what the next sess
   `ImpostorKey` leaves out what never shows (positions, times, owners, names, sound variants,
   an item's damage), names variants by their registry key so that a sheet is found again in
   the next world, and learns per kind of mob the values seen changing again and again
-  (`RESTLESS`). `SheetAllocator` gives each kind of figure pages of its own (`Page`), keeps the
-  mobs' sheets, throws the players' away once unused, and never evicts a sheet drawn or asked
+  (`RESTLESS`). `SheetAllocator` shares its pages (`Page`) among every kind of a budget and layout, a
+  sheet a run of tile rows (`index` is `page * STRIDE + row`), keeps the mobs' sheets, throws the players' away once unused, and never evicts a sheet drawn or asked
   for within `IN_USE`; `SheetAllocatorTest` checks it without the game. `ImpostorDisk` keeps the mobs' sheets on disk under a fingerprint
   (game, resource packs, mods): a sheet never read back from disk means its key is not
   stable across games (an identity hash in `ImpostorKey.stable`). The `sharing` scenario
@@ -800,10 +800,52 @@ come back, add it here in the same pull request: this file is what the next sess
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
   walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
   (`ImpostorAtlas.WALK_GRID`).
+- **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
+  far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
+  as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
+  which ate part of a pixel off every edge at each mip level. They blend the frames' coverages read
+  back from that ramp and keep half (`octaCoverage`, in `include/octahedral_impostor.glsl`); a flat 0.1
+  showed a fringe of the frame weighing least. `OctahedralCutoutTest` and the `octafront` scenario
+  check it. A face lost up close (a villager's eyes and nose, a pig's snout) was the frames' size: 32
+  pixels, four to a tile. A frame is a whole tile now (`ImpostorViews.FRAME`), as a classic view.
+  Octahedral pictures blurred next to the model (low resolution texels gone soft): their levels were
+  averaged and the shader filtered them. Their colours are crisp (`ImpostorPixels.crisp`) and read
+  whole (`octaTrimmedTexel`); `octafront` checks their sharpness against the models'.
 - **Every simplified image made again when a shader pack is turned on or off**: the pack decides
   whether the pictures carry normal maps (`ImpostorAtlas.relief`), and a change used to clear every
   sheet. Only the classic ones depend on it; `keepOctahedral` keeps the octahedral sheets, whose key
   says what they were baked for.
+- **Octahedral pictures as squares of flat colour, or missing from the impostor screen** (with
+  *Normal Map* on, the mod's shader): their pages are packed (`ImpostorAtlas.PACKED`, `PackedTexels`),
+  a texel holding a colour's place in a palette, the normal, the alpha and the depth. Only the
+  `PACKED` variant of the octahedral shader reads them, chosen from the sheet's page
+  (`Sheet.layout`), never from the options of the moment: drawn by the classic render type, the
+  palette's place read as red and the depth as alpha. The screens show a packed page through
+  `ImpostorPreview`, which reads it back (the pages are created as copy sources from 1.21.6) with its
+  tables; the game tests wait for it (`ImpostorPreview.ready`). A look of more than 256 colours, or
+  one with a glow layer (`ImpostorAtlas.glows`: its shader reads the depth beside the glow's colours),
+  is not packed (`MANY_COLOURS`) and keeps its normal map apart; its glow layer is cut by the frames'
+  rectangles (`TrimmedFrames.cut`). Every octahedral sheet's frames are
+  trimmed and packed together (`TrimmedFrames`), packed or not, under a shader pack too: a frame cut
+  short at an edge, or haloed, is its rectangle (`octaRect`, `octaTrimmedTexel`, `octaTrimmedDepth`;
+  beside a normal map, in its alpha: `octaNormalMapRect`; under a pack, `ImpostorRenderer.quad` and
+  `TrimmedFrames.MARGIN`); anything that reads a sheet's frames at their tile's place (`frameX`,
+  `frameY`) must go through `TrimmedFrames.untrim` or `Sheet.rects`. Nothing but the palette may
+  depend on a sheet's colours fitting one: with a resource pack of many shades (Default HD 128x) most
+  mobs do not, and a sheet that lost its trimming with its palette took four times v0.20.0's memory.
+- **The mod's lines missing from F3 on 26.x** (polygons, impostors, their video memory; there from
+  1.21.9 to 1.21.11): from 26.1 the game loads F3's lines in `DebugScreenEntryList.load`, which returns
+  early when it has no file of them (a first game) and builds the list shown before it returns.
+  `DebugScreenEntryListMixin` adds the mod's entry at every return (`RETURN`, never `TAIL`) and builds
+  the list again. The `videomemory` scenario checks the entry is on.
+- **Video memory of the impostors in F3 wrong** (the line *impostor video memory* against what a
+  GPU tool shows): it counts the textures and buffers that exist, never the settings
+  (`ImpostorAtlas.videoMemory`): the pages with their normal maps, glow layers and tables (`loaded`), the impostor
+  screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
+  targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`). Anything new
+  the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
+  `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
+  OpenGL's own sizes, level by level.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
   `GhostRenderer.pictureInstead` notes their turn and `EntityRendererTurnMixin` applies it to the
@@ -898,7 +940,9 @@ come back, add it here in the same pull request: this file is what the next sess
   textures through the page's glow layer (`ImpostorAtlas.glows`), which only the picture thread draws:
   none with *Picture Thread* off, nor for a render type whose adapter does not say it `glows`
   (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/IrisEntity`) not read,
-  the log says so. The `nightglow` scenario checks it.
+  the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
+  several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
+  The `nightglow` scenario checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
@@ -1065,7 +1109,10 @@ come back, add it here in the same pull request: this file is what the next sess
   a row sometimes not), with no error of the mod's in the log: run the scenario again, alone. What
   helped: the server's messages go out from the head of `tickServer`, flushed with that tick, and
   the host's game hands its test players over through a field the publisher reads
-  (`offerTestPlayers`), never a task in the server's queue.
+  (`offerTestPlayers`), never a task in the server's queue. A scenario that moves entities from
+  the server every tick (`octawalk`) trips it every run, the log saying "Detected interfacing with
+  packets at a lower level": run it with `-Dfabric.client.gametest.disableNetworkSynchronizer=true`
+  in `JAVA_TOOL_OPTIONS`.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,

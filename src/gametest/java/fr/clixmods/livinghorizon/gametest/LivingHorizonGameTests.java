@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkWorldScenario;
@@ -48,11 +49,16 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSharingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaFullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaSwitchScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.NightGlowScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaFrontScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaOrbitScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
@@ -144,12 +150,19 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OptionsButtonScenario(),
             new OctahedralScenario(),
             new MixedPicturesScenario(),
+            new OctaFrontScenario(),
+            OctaFrontScenario.hard(),
+            new OctaOrbitScenario(),
+            new OctaWalkScenario(),
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
             new NightGlowScenario(),
             new ClosedTexturesScenario(),
             new OctaOptionsScenario(),
+            new OctaSwitchScenario(),
+            new OctaFullScenario(),
+            new VideoMemoryScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),

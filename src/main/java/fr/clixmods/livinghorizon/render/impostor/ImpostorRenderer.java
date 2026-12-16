@@ -60,8 +60,13 @@ public final class ImpostorRenderer {
         final List<Billboard> boards = new ArrayList<>();
         /** Whether one of them has a glow layer, drawn by {@link #glow}. */
         boolean glows;
-        /** The kind of its figures, which share a page, when they give themselves light. */
+        /**
+         * The kind of its figures when they give themselves light: a page's figures of such a kind have a
+         * batch of their own per kind ({@link #litBatch}).
+         */
         @Nullable EntityType<?> lit;
+        /** Its slot of {@link #byPage}, for a batch of one kind that gives itself light; -1 otherwise. */
+        int slot = -1;
         /** The glow layers of the figures that have one, over their pictures. */
         final Sink.Geometry glow = (at, out) -> write(at, out, true);
 
@@ -73,6 +78,7 @@ public final class ImpostorRenderer {
         private void write(PoseStack.Pose at, VertexConsumer out, boolean glow) {
             for (Billboard board : boards) {
                 if (glow && !ImpostorAtlas.glows(board.sheet)) continue;
+                if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
                 if (shaded(board.sheet)) octahedral(at, out, board, glow);
                 else quad(at, out, board, glow);
             }
@@ -82,6 +88,7 @@ public final class ImpostorRenderer {
             boards.clear();
             glows = false;
             lit = null;
+            slot = -1;
         }
     }
 
@@ -127,6 +134,12 @@ public final class ImpostorRenderer {
     private static int batches;
     /** The batch of each page in the submission going on, null for a page with none yet. */
     private static PageBatch[] byPage = new PageBatch[16];
+    /**
+     * The batches of the figures that give themselves light in the submission going on, one per page and
+     * kind: the pages are shared among kinds, and a shader pack lights a whole batch up as the kind it is
+     * told, a cow beside a blaze too.
+     */
+    private static final List<PageBatch> LIT_BY_PAGE = new ArrayList<>();
 
     private ImpostorRenderer() {
     }
@@ -192,21 +205,29 @@ public final class ImpostorRenderer {
             Billboard board = FRAME.get(i);
             double across = Math.sqrt(board.x * board.x + board.z * board.z);
             if (across < 1e-3) continue;
+            // A sheet baked for the octahedral shader (packed texels, frames trimmed to the texel) or for a
+            // shader pack's sampler: left out the frame the other one took over.
+            if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
             // The camera's right along the ground: forward is (x, z), and right is forward x up.
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
             up(board, board.up);
             // An octahedral sheet is drawn by a render type of its own, its page's number doubled.
             int page = board.sheet.page() * 2 + (shaded(board.sheet) ? 1 : 0);
-            if (page >= byPage.length) byPage = Arrays.copyOf(byPage, Math.max(page + 1, byPage.length * 2));
-            PageBatch batch = byPage[page];
-            if (batch == null) {
-                if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
-                byPage[page] = batch = BATCHES.get(batches++);
+            PageBatch batch;
+            if (board.lit != null) {
+                // A kind that gives itself light, in a batch of its own: a page holds several kinds.
+                batch = litBatch(page, board.lit);
+            } else {
+                if (page >= byPage.length) byPage = Arrays.copyOf(byPage, Math.max(page + 1, byPage.length * 2));
+                batch = byPage[page];
+                if (batch == null) {
+                    if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
+                    byPage[page] = batch = BATCHES.get(batches++);
+                }
             }
             batch.boards.add(board);
             batch.glows |= ImpostorAtlas.glows(board.sheet);
-            if (board.lit != null) batch.lit = board.lit;
             //? if >=1.21.9 && <26.2 {
             if (board.outline != 0 && !shaded(board.sheet)) {
                 if (outlinePose == null) outlinePose = pose.last().copy();
@@ -222,10 +243,27 @@ public final class ImpostorRenderer {
             byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
             boolean shaded = shaded(sheet);
             int before = batch.lit == null ? IrisEntity.NONE : IrisEntity.begin(batch.lit);
-            collector.draw(pose, shaded ? OctahedralImpostors.type(page) : ImpostorAtlas.type(page), batch);
+            collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
             IrisEntity.end(before);
-            if (batch.glows) collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page) : ImpostorAtlas.glowType(page), batch.glow);
+            if (batch.glows) {
+                collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page, sheet.layout()) : ImpostorAtlas.glowType(page),
+                        batch.glow);
+            }
         }
+        LIT_BY_PAGE.clear();
+    }
+
+    /** The batch of the figures of kind {@code lit}, which gives itself light, on the page of {@link #byPage} slot {@code slot}. */
+    private static PageBatch litBatch(int slot, EntityType<?> lit) {
+        for (PageBatch batch : LIT_BY_PAGE) {
+            if (batch.slot == slot && batch.lit == lit) return batch;
+        }
+        if (batches == BATCHES.size()) BATCHES.add(new PageBatch());
+        PageBatch batch = BATCHES.get(batches++);
+        batch.slot = slot;
+        batch.lit = lit;
+        LIT_BY_PAGE.add(batch);
+        return batch;
     }
 
     /**
@@ -272,25 +310,53 @@ public final class ImpostorRenderer {
     private static void quad(PoseStack.Pose at, VertexConsumer out, Billboard board, boolean glow) {
         float rightX = board.rightX, rightZ = board.rightZ;
         float[] up = board.up;
-        float half = (float) board.size * (0.5f - INSET);
-        float feet = board.sheet.feet();
-        float bottom = -(1 - feet - INSET) * (float) board.size;
-        float top = (feet - INSET) * (float) board.size;
+        ImpostorAtlas.Sheet sheet = board.sheet;
+        float size = (float) board.size;
+        float feet = sheet.feet();
+        // The whole tile's edges, INSET in: the lean is worked out from them.
+        float bottom = -(1 - feet - INSET) * size;
+        float top = (feet - INSET) * size;
+        float left = -(0.5f - INSET) * size, right = (0.5f - INSET) * size, low = bottom, high = top;
         // A tile of the page, the top of the picture at the top.
-        float uSpan = board.sheet.uSpan(), vSpan = board.sheet.vSpan(), uLeft = board.sheet.u(board.view), vUp = board.sheet.v();
-        if (board.sheet.octahedral()) {
-            // Under a shader pack: the frame nearest the camera, picked here, as the shader would pick it.
-            int frame = ImpostorViews.pick(board.sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS)[0];
-            uLeft = board.sheet.frameU(frame);
-            vUp = board.sheet.frameV(frame);
-            uSpan = board.sheet.frameUSpan();
-            vSpan = board.sheet.frameVSpan();
-        }
+        float uSpan = sheet.uSpan(), vSpan = sheet.vSpan(), uLeft = sheet.u(board.view), vUp = sheet.v();
         float u0 = uLeft + INSET * uSpan, u1 = u0 + (1f - 2 * INSET) * uSpan;
         float vTop = vUp + INSET * vSpan, vBottom = vUp + (1f - INSET) * vSpan;
-        float lx = -rightX * half, lz = -rightZ * half, rx = rightX * half, rz = rightZ * half;
-        float bx = up[0] * bottom, by = up[1] * bottom, bz = up[2] * bottom;
-        float tx = up[0] * top, ty = up[1] * top, tz = up[2] * top;
+        if (sheet.octahedral()) {
+            // Under a shader pack: the frame nearest the camera, picked here, as the shader would pick it.
+            int frame = ImpostorViews.pick(sheet.grid(), board.yaw, -board.x, -board.y, -board.z, WEIGHTS)[0];
+            int[] rects = sheet.rects();
+            if (rects == null) {
+                uSpan = sheet.frameUSpan();
+                vSpan = sheet.frameVSpan();
+                u0 = sheet.frameU(frame) + INSET * uSpan;
+                u1 = u0 + (1f - 2 * INSET) * uSpan;
+                vTop = sheet.frameV(frame) + INSET * vSpan;
+                vBottom = sheet.frameV(frame) + (1f - INSET) * vSpan;
+            } else {
+                // Its frame trimmed (TrimmedFrames): the quad covers its rectangle, INSET in, and reads
+                // it where it went; the margin round the figure keeps the sampler inside it.
+                int texel = rects[frame];
+                if ((texel & TrimmedFrames.EMPTY) != 0) return;
+                float tile = ImpostorViews.TILE, step = TrimmedFrames.STEP;
+                float x0 = (texel & 7) * step, y0 = (texel >> 3 & 7) * step;
+                float w = ((texel >> 6 & 7) + 1) * step, h = ((texel >> 9 & 7) + 1) * step;
+                float dx = (texel >> 12 & 63) * step, dy = (texel >> 18 & 255) * step;
+                float a0 = x0 / tile + INSET, a1 = (x0 + w) / tile - INSET, b0 = y0 / tile + INSET, b1 = (y0 + h) / tile - INSET;
+                if (a1 <= a0 || b1 <= b0) return;
+                left = (a0 - 0.5f) * size;
+                right = (a1 - 0.5f) * size;
+                high = (feet - b0) * size;
+                low = (feet - b1) * size;
+                float pageWidth = sheet.pageWidth(), pageHeight = sheet.pageHeight();
+                u0 = (dx + a0 * tile - x0) / pageWidth;
+                u1 = (dx + a1 * tile - x0) / pageWidth;
+                vTop = sheet.v() + (dy + b0 * tile - y0) / pageHeight;
+                vBottom = sheet.v() + (dy + b1 * tile - y0) / pageHeight;
+            }
+        }
+        float lx = rightX * left, lz = rightZ * left, rx = rightX * right, rz = rightZ * right;
+        float bx = up[0] * low, by = up[1] * low, bz = up[2] * low;
+        float tx = up[0] * high, ty = up[1] * high, tz = up[2] * high;
         float[] corners = CORNERS;
         corners[0] = lx + bx;
         corners[1] = by;
@@ -335,7 +401,9 @@ public final class ImpostorRenderer {
         float pull = glow ? GLOW_PULL : 1f;
         float x = (float) board.x * pull, y = (float) board.y * pull, z = (float) board.z * pull;
         int yaw = (int) Math.round(Math.floorMod(Math.round(board.yaw * 1000.0), 360_000L) / 360_000.0 * 65536.0) & 0xFFFF;
-        float code = sheet.row() + 64 * (sheet.rows() + 64 * sheet.tall());
+        // Where its rows are on the page: its first row, the page's rows less one, and its own rows,
+        // 8 bits, 8 bits, the rest (at most 2.2 million: whole in a float).
+        float code = sheet.row() + 256 * (sheet.tiles() - 1) + 65536 * sheet.tall();
         // A glow layer is few pixels: the whole quad, without the bands of the figure's outline.
         long[] bands = !glow && FarConfig.get().impostorOctaBands ? ImpostorAtlas.bands(sheet) : null;
         if (bands == null) {

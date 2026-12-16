@@ -69,27 +69,30 @@ public final class ImpostorViews {
         return Math.max(height * 1.5, width * 1.9);
     }
 
-    /** Pixels along a side of an octahedral frame: four of them fill one tile, two by two. */
-    public static final int FRAME = TILE / 2;
+    /**
+     * Pixels along a side of an octahedral frame: a whole tile, as many as a classic view has. At half
+     * a tile, four to a tile, a face (a villager's eyes and nose, a pig's snout) was lost in a blur.
+     */
+    public static final int FRAME = TILE;
 
     /** Frames of an octahedral sheet of {@code grid} frames a side. */
     public static int frames(int grid) {
         return grid * grid;
     }
 
-    /** Rows of tiles an octahedral sheet of {@code grid} frames a side takes: eight tiles a row, four frames a tile. */
+    /** Rows of tiles an octahedral sheet of {@code grid} frames a side takes: a frame a tile, eight tiles a row. */
     public static int tall(int grid) {
-        return Math.max(1, (frames(grid) + 4 * VIEWS - 1) / (4 * VIEWS));
+        return Math.max(1, (frames(grid) + VIEWS - 1) / VIEWS);
     }
 
     /** Where frame {@code frame} starts in its sheet at level 0, in pixels from its left. */
     public static int frameX(int frame) {
-        return (frame / 4 % VIEWS) * TILE + frame % 2 * FRAME;
+        return frame % VIEWS * FRAME;
     }
 
     /** Where frame {@code frame} starts in its sheet at level 0, in pixels from its top. */
     public static int frameY(int frame) {
-        return frame / 4 / VIEWS * TILE + frame / 2 % 2 * FRAME;
+        return frame / VIEWS * FRAME;
     }
 
     /**

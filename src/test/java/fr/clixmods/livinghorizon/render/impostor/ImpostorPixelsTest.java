@@ -210,13 +210,31 @@ class ImpostorPixelsTest {
     }
 
     @Test
-    void aSheetWithAGlowLayerFits() {
+    void aGlowLayerFitsAsASheetOfItsOwn() {
         int[][] levels = new int[3 * ImpostorAtlas.MIPS][];
         for (int level = 0; level < levels.length; level++) {
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
             levels[level] = new int[tile * ImpostorViews.VIEWS * tile];
         }
-        assertTrue(ImpostorPixels.fits(levels, 2 * ImpostorAtlas.MIPS));
-        assertFalse(ImpostorPixels.fits(levels, ImpostorAtlas.MIPS));
+        // Kept apart from the colours and the normal map: three sets are no sheet.
+        assertFalse(ImpostorPixels.fits(levels, 2 * ImpostorAtlas.MIPS));
+        assertTrue(ImpostorPixels.fits(java.util.Arrays.copyOf(levels, ImpostorAtlas.MIPS), ImpostorAtlas.MIPS));
+    }
+
+    @Test
+    void crispLevelsKeepATexelsColourWhole() {
+        // Two texels side by side, each two pixels wide at 4 by 4: halved, every pixel is one of them.
+        int red = 0xFF0000FF, blue = 0xFFFF0000;
+        int[] picture = new int[16];
+        for (int i = 0; i < 16; i++) picture[i] = i % 4 < 2 ? red : blue;
+        // Shifted by one pixel, so that each pixel of the half straddles both, as an edge of a texel does.
+        int[] shifted = new int[16];
+        for (int i = 0; i < 16; i++) shifted[i] = i % 4 == 0 || i % 4 == 3 ? red : blue;
+        for (int pixel : ImpostorPixels.crisp(shifted, 4)) assertTrue(pixel == red || pixel == blue, Integer.toHexString(pixel));
+        for (int pixel : ImpostorPixels.halve(shifted, 4)) assertTrue(pixel != red && pixel != blue, Integer.toHexString(pixel));
+        // The outline's coverage stays averaged.
+        int[] edge = {red, 0, red, 0};
+        assertEquals(128, ImpostorPixels.crisp(edge, 2)[0] >>> 24, 1);
+        assertEquals(red & 0xFFFFFF, ImpostorPixels.crisp(edge, 2)[0] & 0xFFFFFF);
     }
 }
