@@ -176,6 +176,7 @@ jobs:
 
       - name: Find the version's post
         # The newest other pre-release of the same X.Y.Z that carries a post's id.
+        # Failing that, the post .github/discord/posts.txt names for that X.Y.Z.
         id: previous
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,6 +194,16 @@ jobs:
               break
             fi
           done < releases.tsv
+          # None found: a post named by hand for this version, if any.
+          if ! grep -q '^thread=' "$GITHUB_OUTPUT"; then
+            while read -r version thread since; do
+              if [ "$version" = "$base" ]; then
+                echo "Post ${thread}, named for ${base} in posts.txt."
+                { echo "thread=${thread}"; echo "since=${since}"; } >> "$GITHUB_OUTPUT"
+                break
+              fi
+            done < <(grep -v '^#' .github/discord/posts.txt)
+          fi
 
       - name: Call the testers
         id: call
