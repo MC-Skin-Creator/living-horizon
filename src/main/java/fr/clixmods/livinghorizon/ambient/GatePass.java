@@ -107,12 +107,13 @@ public final class GatePass implements Egg {
         return active;
     }
 
-    /** Where the creature is while it flies; where the first gate is before. */
+    /** Where the creature is while it flies; where the first gate is before, the second after. */
     @Override
     public @Nullable Vec3 position() {
         if (!active) return null;
         LivingEntity flying = creature;
-        return flying != null ? flying.position() : new Vec3(ax, ay, az);
+        if (flying != null) return flying.position();
+        return entered >= 0 ? new Vec3(bx, by, bz) : new Vec3(ax, ay, az);
     }
 
     /** For the game tests: whether the creature is out between the gates. */
