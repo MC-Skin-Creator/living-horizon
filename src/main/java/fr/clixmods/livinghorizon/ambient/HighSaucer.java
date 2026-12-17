@@ -19,8 +19,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Easter egg 22: every other night, a while after dusk, the saucer of easter egg 1 comes to a stop
  * somewhere very high in the sky, far off, and stays there, still, a small light glowing under
- * it, until dawn, when it is off. Anywhere around: only a player who looks up the right way,
- * or sweeps the sky with a spyglass, sees it. Only on this screen.
+ * it, for two minutes, then is off; at dawn sooner. Anywhere around: only a player who looks
+ * up the right way, or sweeps the sky with a spyglass, sees it. Only on this screen.
  *
  * <p>It is above the highest block the world can hold, so never in the ground, and no farther
  * across than the terrain is drawn and clear of fog ({@link Sight#reach}). Its light stays a few
@@ -33,12 +33,12 @@ public final class HighSaucer implements Egg {
     /** Blocks across from the player it stops at, at least and at most, inside the clear terrain. */
     private static final double MIN = 250, MAX = 1200;
     /** Blocks above the highest block the world can hold it hovers at, at least, and the spread above that. */
-    private static final double ABOVE_TOP = 30, HIGHER = 120;
+    private static final double ABOVE_TOP = 200, HIGHER = 300;
     /** Ticks of night before it comes, at least and the spread after that. */
     private static final int EARLIEST = 200, SPREAD = 2400;
-    /** Ticks it takes to come to a stop; ticks a show called by day lasts before it is off. */
-    private static final int ARRIVE = 200, CALLED_STAY = 2400;
-    /** Away at dawn: blocks per tick it gains, up to its speed; blocks it climbs for each it goes out. */
+    /** Ticks it takes to come to a stop; ticks it stays still before it is off: two minutes. */
+    private static final int ARRIVE = 200, STAY = 2400;
+    /** Away: blocks per tick it gains, up to its speed; blocks it climbs for each it goes out. */
     private static final double AWAY_GAIN = 0.03, AWAY_SPEED = 6, AWAY_RISE = 0.6;
     private static final int AWAY_LONGEST = 3000;
     /** Ticks between two looks for what stands between it and the player. */
@@ -58,7 +58,7 @@ public final class HighSaucer implements Egg {
     /** Ticks since it came; ticks since it left. */
     private int age, away;
     private final EggCalendar calendar;
-    /** Where it stops; where it came from; its way off at dawn. */
+    /** Where it stops; where it came from; its way off. */
     private double stopX, stopY, stopZ, fromX, fromY, fromZ, awayX, awayZ, out, speed;
     private double x, y, z, xo, yo, zo;
     private float spin, spinO, tilt, tiltO, heading;
@@ -169,8 +169,8 @@ public final class HighSaucer implements Egg {
         spinO = spin;
         tiltO = tilt;
         spin += 1.5f;
-        if (!leaving && !night && (!called || age > CALLED_STAY)) {
-            // Dawn, or a show called by day over: off another way.
+        if (!leaving && (age > ARRIVE + STAY || !night && !called)) {
+            // Its two minutes over, or dawn: off another way.
             leaving = true;
             double way = random.nextDouble() * Math.PI * 2;
             awayX = Math.sin(way);
