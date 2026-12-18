@@ -351,9 +351,12 @@ public final class BakeReplay {
         // The view's own turn of the normals: the moves only ever turn, mirror or scale alike.
         Matrix3f turn = new Matrix3f(move).normal();
         PoseStack identity = new PoseStack();
+        // Each mesh after the one kept before it, as the game drew them: a layer handed in the same
+        // order as the skin under it was drawn under it, as often as not (villagers without clothes).
+        int order = 0;
         for (Mesh mesh : meshes) {
             if (mesh.count == 0) continue;
-            sink.draw(identity, mesh.type, (at, out) -> {
+            sink.drawInOrder(order++, identity, mesh.type, (at, out) -> {
                 Vector3f point = new Vector3f(), normal = new Vector3f();
                 for (int i = 0; i < mesh.count; i++) {
                     point.set(mesh.positions[3 * i], mesh.positions[3 * i + 1], mesh.positions[3 * i + 2]);
