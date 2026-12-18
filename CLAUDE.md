@@ -284,6 +284,11 @@ by hand or from a workflow, even once its X.Y.Z is released: a workflow step tha
 deleted every testing version. Pre-releases are never "Latest" and never go to Modrinth, CurseForge
 or Nexus Mods.
 
+A pre-release's number says nothing of what it holds next to a stable release: `v0.22.0-dev.1335`
+was published from a `develop` that `main`'s `v0.21.0` had not reached yet, and lacked its
+fixes. Asked whether a player's build has a fix, check its tag's commit
+(`git merge-base --is-ancestor <fix> v<version>`), never compare the numbers.
+
 Every workflow runs Gradle through `.github/scripts/gradle.sh`: an attempt is stopped once it
 has done nothing for 5 minutes (no log line, no byte written, no CPU for Java) or after 25
 minutes, and one stopped that way or ended by a failed download is tried again, three times
