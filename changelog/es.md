@@ -2,6 +2,15 @@
 
 ## Próxima versión
 
+## 0.21.1 — 2026-12-18
+
+### Cliente
+
+#### Correcciones
+- **Criaturas ocultas omitidas de nuevo con Distant Horizons** — Con *Omitir criaturas ocultas*, las criaturas lejanas detrás de las colinas de Distant Horizons vuelven a omitirse, en lugar de dibujarse todas inútilmente aunque no pudieras verlas. Así recuperas los fotogramas por segundo que costaban. (Minecraft 26.3 con OpenGL, sin shaders.)
+- **Agua estable con Distant Horizons** — El agua en el borde de la distancia de renderizado ahora se ve igual con Living Horizon que sin él, en lugar de parpadear contra el agua de Distant Horizons. (Minecraft 26.3, sin Iris.)
+- **Las criaturas ocultas siguen omitidas en movimiento** — Con *Omitir criaturas ocultas*, las criaturas lejanas detrás de colinas y construcciones ahora siguen omitidas cuando giras rápido la cámara o te mueves, en lugar de volver a dibujarse un instante aunque no pudieras verlas. Esto evita caídas innecesarias de fotogramas por segundo.
+
 ## 0.21.0 — 2026-12-16
 
 ### Cliente

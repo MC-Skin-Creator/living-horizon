@@ -2,6 +2,15 @@
 
 ## Nächste Version
 
+## 0.21.1 — 2026-12-18
+
+### Client
+
+#### Behoben
+- **Verdeckte Kreaturen mit Distant Horizons wieder ausgelassen** — Mit *Verdeckte auslassen* werden entfernte Kreaturen hinter den Hügeln von Distant Horizons wieder ausgelassen, statt alle unnötig gezeichnet zu werden, obwohl du sie nicht sehen konntest. So bekommst du die Bildrate zurück, die sie gekostet haben. (Minecraft 26.3 mit OpenGL, ohne Shader.)
+- **Ruhiges Wasser mit Distant Horizons** — Wasser am Rand der Sichtweite sieht mit Living Horizon jetzt genauso aus wie ohne, statt gegen das Wasser von Distant Horizons zu flackern. (Minecraft 26.3, ohne Iris.)
+- **Verdeckte Kreaturen bleiben in Bewegung ausgelassen** — Mit *Verdeckte auslassen* bleiben entfernte Kreaturen hinter Hügeln und Gebäuden jetzt ausgelassen, wenn du die Kamera schnell drehst oder dich bewegst, statt kurz wieder gezeichnet zu werden, obwohl du sie nicht sehen konntest. Das vermeidet unnötige Einbrüche der Bildrate.
+
 ## 0.21.0 — 2026-12-16
 
 ### Client

@@ -2,6 +2,15 @@
 
 ## Sonraki sürüm
 
+## 0.21.1 — 2026-12-18
+
+### İstemci
+
+#### Düzeltmeler
+- **Gizli canlılar Distant Horizons ile yeniden atlanıyor** — *Gizli Canlıları Atla* açıkken Distant Horizons'ın tepelerinin arkasındaki uzak canlılar, siz onları göremediğiniz hâlde hepsi boşuna çizilmek yerine yeniden atlanıyor. Böylece harcadıkları kare hızını geri kazanırsınız. (OpenGL ile Minecraft 26.3, shader olmadan.)
+- **Distant Horizons ile sabit su** — Görüş mesafesinin kenarındaki su artık Distant Horizons'ın suyuna karşı titremek yerine Living Horizon ile de onsuz olduğu gibi görünüyor. (Minecraft 26.3, Iris olmadan.)
+- **Gizli canlılar hareket ederken de atlanıyor** — *Gizli Canlıları Atla* açıkken tepelerin ve yapıların arkasındaki uzak canlılar, kamerayı hızlı çevirdiğinizde veya hareket ettiğinizde, siz onları göremediğiniz hâlde bir anlığına yeniden çizilmek yerine artık atlanmış kalıyor. Bu, gereksiz kare hızı düşüşlerini önler.
+
 ## 0.21.0 — 2026-12-16
 
 ### İstemci

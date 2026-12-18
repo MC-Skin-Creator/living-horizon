@@ -2,6 +2,15 @@
 
 ## Prossima versione
 
+## 0.21.1 — 2026-12-18
+
+### Client
+
+#### Correzioni
+- **Creature nascoste di nuovo saltate con Distant Horizons** — Con *Salta creature nascoste*, le creature lontane dietro le colline di Distant Horizons vengono di nuovo saltate, invece di essere disegnate tutte inutilmente anche se non potevi vederle. Recuperi così i fotogrammi al secondo che costavano. (Minecraft 26.3 con OpenGL, senza shader.)
+- **Acqua stabile con Distant Horizons** — L'acqua al limite della distanza di visibilità ora appare uguale con Living Horizon e senza, invece di sfarfallare contro l'acqua di Distant Horizons. (Minecraft 26.3, senza Iris.)
+- **Creature nascoste sempre saltate in movimento** — Con *Salta creature nascoste*, le creature lontane dietro colline e costruzioni ora restano saltate quando giri velocemente la visuale o ti sposti, invece di essere ridisegnate per un istante anche se non potevi vederle. Questo evita cali inutili di fotogrammi al secondo.
+
 ## 0.21.0 — 2026-12-16
 
 ### Client
