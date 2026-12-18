@@ -510,6 +510,13 @@ come back, add it here in the same pull request: this file is what the next sess
   drawn. `FarDepthGpu` reads them straight from the texture (`GlCalls.readColour`). Any other colour read
   back with OpenGL on 26.3 needs the same. The `dhhidden` scenario checks it (`--sodium --with distanthorizons`,
   Fabric Loader 0.19.5).
+- **Hidden mobs drawn again for a moment as the camera turns fast or the player moves** (their boxes
+  flash to copy; nothing to see on screen): the GPU answers a few frames late and says nothing of a mob
+  out of view, and one without a recent answer was drawn; on 26.3's GPU path a box outside the screen
+  even answered "visible". `Sighting` keeps the last word instead: a hidden mob, and one
+  never answered, stay hidden until answered, 250 ms at most, so a GPU that stops answering never hides
+  them for good. A copy that takes over from its mob (`tookOver`) is drawn at once, any old
+  answer dropped, or it would blink. `SightingTest` and the `dhhidden` scenario check it.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

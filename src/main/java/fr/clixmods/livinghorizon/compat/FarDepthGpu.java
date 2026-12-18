@@ -378,7 +378,7 @@ public final class FarDepthGpu {
         }
     }
 
-    /^* The GPU has answered: one pixel per mob, its number in red and green, visible in blue. ^/
+    /^* The GPU has answered: one pixel per mob, its number in red and green, visible in blue, half of it outside the screen. ^/
     private static void readBack(int slot) {
         try {
             GpuBuffer buffer = READBACK_BUFFERS[slot];
@@ -390,7 +390,9 @@ public final class FarDepthGpu {
                 for (int i = 0; i < n; i++) {
                     int index = (data.get(4 * i) & 0xFF) | (data.get(4 * i + 1) & 0xFF) << 8;
                     if (index >= n) continue;
-                    OcclusionQueries.answer(keys[index], (data.get(4 * i + 2) & 0xFF) >= 128, READBACK_FRAMES[slot]);
+                    int seen = data.get(4 * i + 2) & 0xFF;
+                    if (seen > 64 && seen < 192) OcclusionQueries.offScreen(keys[index], READBACK_FRAMES[slot]);
+                    else OcclusionQueries.answer(keys[index], seen >= 192, READBACK_FRAMES[slot]);
                 }
             }
         } catch (Throwable e) {
