@@ -6,7 +6,6 @@ import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -48,14 +47,14 @@ public final class Egg17 {
         until(context, BACK);
         context.runOnClient(minecraft -> {
             Vec3 now = egg().position();
-            lookAt(minecraft.player, now.x, now.y + 1, now.z);
+            Aim.lookAt(minecraft.player, now.x, now.y + 1, now.z);
         });
         Scene.screenshot(context, scenario, "ee17-back");
 
         until(context, TAIL);
         context.runOnClient(minecraft -> {
             Vec3 now = egg().position();
-            lookAt(minecraft.player, now.x, now.y + 4, now.z);
+            Aim.lookAt(minecraft.player, now.x, now.y + 4, now.z);
         });
         Scene.screenshot(context, scenario, "ee17-tail");
 
@@ -114,11 +113,5 @@ public final class Egg17 {
                 throw new AssertionError(egg + " not over water at " + at);
             }
         });
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

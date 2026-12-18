@@ -6,7 +6,6 @@ import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -48,7 +47,7 @@ public final class Egg18 {
         Vec3 now = context.computeOnClient(minecraft -> {
             Vec3 at = egg().position();
             if (at == null) throw new AssertionError("ee18 gone halfway");
-            lookAt(minecraft.player, at.x, at.y, at.z);
+            Aim.lookAt(minecraft.player, at.x, at.y, at.z);
             minecraft.options.fov().set(30);
             return at;
         });
@@ -59,7 +58,7 @@ public final class Egg18 {
         context.waitTicks(20);
         context.runOnClient(minecraft -> {
             Vec3 at = egg().position();
-            if (at != null) lookAt(minecraft.player, at.x, at.y, at.z);
+            if (at != null) Aim.lookAt(minecraft.player, at.x, at.y, at.z);
         });
         Scene.screenshot(context, scenario, "ee18-flying");
 
@@ -73,11 +72,5 @@ public final class Egg18 {
         if (busy) throw new AssertionError("ee18 still crossing after " + (320 + CROSSING) + " ticks");
         Scene.log("eggs2 ee18 gone " + (320 + waited) + " ticks after it came");
         context.runOnClient(minecraft -> minecraft.options.fov().set(70));
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

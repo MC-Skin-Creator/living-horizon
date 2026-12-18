@@ -148,6 +148,20 @@ public final class Puppets {
     }
 
     /**
+     * One tick of the ender dragon's own flight, which its renderer reads: its wings beat and its
+     * neck and tail follow the way it went ({@link MobGait#pose}). Moved since the last tick
+     * (its old position kept), as it flies. Does nothing to any other mob.
+     */
+    public static void flap(LivingEntity entity) {
+        MobGait.WALK.pose(entity, false, false, true);
+    }
+
+    /** Forgets the way the ender dragon flew, now that it was put somewhere at once. Does nothing to any other mob. */
+    public static void placed(LivingEntity entity) {
+        MobGait.moved(entity);
+    }
+
+    /**
      * Moves the legs as if the entity had walked this much; {@code scale} speeds a baby's
      * up, which the renderer itself did before 1.21.2.
      */

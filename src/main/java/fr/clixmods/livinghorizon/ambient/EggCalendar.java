@@ -33,7 +33,7 @@ public final class EggCalendar {
      * The first day each easter egg may come by chance, by number; the daily ones' (3, 4, 5)
      * are drawn per world, 14 and 20 are no more, 21 keeps to dates of its own and 22 comes every other night.
      */
-    private static final int[] FIRST = {0, 3, 5, 0, 0, 0, 6, 8, 4, 5, 4, 3, 2, 6, 3, 2, 7, 3, 2, 3, 5, 0, 0, 4};
+    private static final int[] FIRST = {0, 3, 5, 0, 0, 0, 6, 8, 4, 5, 4, 3, 2, 6, 3, 2, 7, 3, 2, 3, 5, 0, 0, 4, 5, 3, 4, 2, 5, 7, 6, 4};
     /** The daily easter eggs, by number. */
     private static final int[] DAILY = {3, 4, 5};
 
@@ -58,6 +58,9 @@ public final class EggCalendar {
         int came4 = -1;
         @SerializedName("last5")
         int came5 = -1;
+        /** By number, what an easter egg under way keeps of itself, to go on after a pause or a trip away. */
+        @SerializedName("held")
+        Map<String, String> held = new HashMap<>();
 
         int from(int number) {
             return number == 3 ? from3 : number == 4 ? from4 : from5;
@@ -156,6 +159,19 @@ public final class EggCalendar {
     boolean dailyDue(int number) {
         int from = state.from(number);
         return from >= 0 && state.days >= from && state.came(number) != state.days;
+    }
+
+    /** What easter egg {@code number} kept of itself while under way; null if nothing. */
+    @Nullable String held(int number) {
+        return state.held == null ? null : state.held.get(String.valueOf(number));
+    }
+
+    /** Easter egg {@code number} is under way: what it keeps of itself, to go on after a pause; null forgets it. */
+    void hold(int number, @Nullable String kept) {
+        if (state.held == null) state.held = new HashMap<>();
+        if (kept == null) state.held.remove(String.valueOf(number));
+        else state.held.put(String.valueOf(number), kept);
+        save();
     }
 
     /** Daily easter egg {@code number} came today. */

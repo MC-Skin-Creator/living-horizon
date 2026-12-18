@@ -40,4 +40,14 @@ class EggCalendarTest {
         for (int day = 0; day < 8; day++) calendar.dawn();
         assertTrue(calendar.allows(7));
     }
+
+    @Test
+    void everyEasterEggHasItsFirstDay() {
+        for (int number = 24; number <= 31; number++) {
+            EggCalendar calendar = new EggCalendar();
+            assertFalse(calendar.allows(number), "ee" + number + " on the first day");
+            for (int day = 0; day < 10; day++) calendar.dawn();
+            assertTrue(calendar.allows(number), "ee" + number + " never");
+        }
+    }
 }
