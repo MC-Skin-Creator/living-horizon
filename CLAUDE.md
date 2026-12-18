@@ -87,7 +87,8 @@ Targets are the tables of `stonecutter.properties.toml` (a node named `<version>
 out what the build scripts share: the Java level, the pack.mcmeta, the access widener and
 transformer (from the one source file, blocks tagged `@since` / `@until`) and the mixin list.
 Adding a version: a node in `settings.gradle.kts`, a table per loader in the TOML, fix the
-compile errors, build all four loaders, start the game (`game-test` skill, `LH_NODE=<node>`).
+compile errors, build all four loaders, start the game (`game-test` skill, `LH_NODE=<node>`),
+and end with a `feat(targets): support Minecraft <version>` commit, which makes the release a minor.
 
 Stonecutter applies the replacements of `stonecutter.gradle.kts` in one pass: what one writes
 is not read by another, so a replacement for an old version writes the oldest name directly.
@@ -318,8 +319,11 @@ label (above). A push to `main` does this:
 - `.github/scripts/next-version.sh` derives the version from the conventional-commit
   subjects since the last tag: `feat` is a minor, `fix`/`perf` a patch, a breaking change
   a minor below 1.0.0, and `docs`/`chore`/`ci`/`refactor`/`test`/`build` alone make no
-  release. A `feat` whose subject says "debug" counts for nothing: `feat` is kept for what
-  players get, and a debug tool's one `feat` made the fixes of v0.21.0 a minor. `1.0.0` is never computed: cut it by hand with the workflow's `version` input.
+  release. A minor is for a feature (an optimisation such as the octahedral pictures) or a
+  new Minecraft version: so `feat(compat)` (another mod's support) is a patch, and a `feat`
+  whose subject says "debug" counts for nothing (a debug tool's one `feat` made the fixes of
+  v0.21.0 a minor). Support for a new game version ends with a commit `feat(targets):
+  support Minecraft <version>`, its other commits being `build` and `fix` ones. `1.0.0` is never computed: cut it by hand with the workflow's `version` input.
   So is a first release at a number the commits would not give.
 - Each target builds on its own runner, or takes the pull request's jar
   (`.github/workflows/targets.yml`, shared with the testing build;
