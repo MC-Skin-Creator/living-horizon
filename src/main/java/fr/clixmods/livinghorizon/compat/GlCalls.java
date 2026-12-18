@@ -7,6 +7,7 @@ import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL14C;
 import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL31C;
 import org.lwjgl.opengl.GL42C;
@@ -215,6 +216,37 @@ public final class GlCalls {
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
         GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_DEPTH_COMPONENT, GL11C.GL_FLOAT, out);
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, previous);
+    }
+
+    /**
+     * Level 0 of a 2D RGBA8 texture into the start of a buffer, bottom row first, its rows packed.
+     * Straight from the texture, through no framebuffer: the one the game reads textures with has no
+     * colour to read once a depth was read through it (Distant Horizons does, for the crosshair's
+     * depth), and every copy of a colour texture fails from then on ("No color buffer").
+     */
+    static void readColour(int texture, int buffer) {
+        know();
+        int[] names = {GL11C.GL_PACK_ALIGNMENT, GL11C.GL_PACK_ROW_LENGTH, GL11C.GL_PACK_SKIP_PIXELS, GL11C.GL_PACK_SKIP_ROWS};
+        int[] found = new int[names.length];
+        for (int i = 0; i < names.length; i++) found[i] = GL11C.glGetInteger(names[i]);
+        int bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        try {
+            GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, buffer);
+            for (int name : names) GL11C.glPixelStorei(name, name == GL11C.GL_PACK_ALIGNMENT ? 4 : 0);
+            if (dsa) {
+                int size = 4 * GL45C.glGetTextureLevelParameteri(texture, 0, GL11C.GL_TEXTURE_WIDTH)
+                        * GL45C.glGetTextureLevelParameteri(texture, 0, GL11C.GL_TEXTURE_HEIGHT);
+                GL45C.glGetTextureImage(texture, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, size, 0L);
+            } else {
+                int previous = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
+                GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
+                GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0L);
+                GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, previous);
+            }
+        } finally {
+            for (int i = 0; i < names.length; i++) GL11C.glPixelStorei(names[i], found[i]);
+            GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, bound);
+        }
     }
 
     private static boolean hasStencil(int format) {

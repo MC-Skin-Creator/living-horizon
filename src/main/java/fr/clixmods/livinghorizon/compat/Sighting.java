@@ -1,0 +1,66 @@
+package fr.clixmods.livinghorizon.compat;
+
+/**
+ * What the GPU last said of one mob, and what to make of it while the next answer is on its way
+ * ({@link OcclusionQueries}). Answers come a few frames late, and none comes for a mob out of view:
+ * one that was hidden, or that has just come into view, stays hidden until it is answered.
+ * Drawn instead, a whole crowd behind a hill was, each time the camera moved fast.
+ *
+ * <p>Only for so long: should the GPU stop answering, the mobs are drawn.
+ */
+final class Sighting {
+    /** An answer older than this many frames is not trusted. */
+    static final int MAX_AGE = 8;
+    /** How long a mob waits hidden for its answer, when that is more than {@link #MAX_AGE} frames. */
+    static final long WAIT = 250_000_000L;
+
+    boolean answered, visible;
+    /** The frame the answer was asked in. */
+    long frame;
+    /** The last frame the mob was looked at, 0 for a probe, which is no mob. */
+    long lookedAt;
+    private boolean waiting;
+    private long waitFrame, waitTime;
+
+    boolean fresh(long now) {
+        return answered && now - frame <= MAX_AGE;
+    }
+
+    void answer(boolean visible, long askedIn) {
+        answered = true;
+        this.visible = visible;
+        frame = askedIn;
+    }
+
+    /**
+     * Its box is outside the screen: nothing was learnt, so one that showed is still taken to show
+     * as it comes back, and one never answered waits hidden.
+     */
+    void offScreen(long askedIn) {
+        answer(answered && visible, askedIn);
+    }
+
+    /**
+     * Whether the mob is left out this frame.
+     *
+     * @param now      this frame
+     * @param time     when it started, in nanoseconds
+     * @param waits without any answer yet, it waits for one hidden; else it is drawn, as one the
+     *              player was looking at already must be
+     */
+    boolean hidden(long now, long time, boolean waits) {
+        boolean back = now - lookedAt > 1;
+        lookedAt = now;
+        if (fresh(now)) {
+            waiting = false;
+            return !visible;
+        }
+        if (answered ? visible : !waits) return false;
+        if (!waiting || back) {
+            waiting = true;
+            waitFrame = now;
+            waitTime = time;
+        }
+        return now - waitFrame <= MAX_AGE || time - waitTime <= WAIT;
+    }
+}
