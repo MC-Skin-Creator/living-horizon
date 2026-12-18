@@ -63,8 +63,8 @@ public final class Egg31 {
                 Scene.screenshot(context, scenario, "ee31-falling");
                 // The screenshot took ticks of its own: start the steps over from where it is now.
                 step = -1;
-                Vec3 after = context.computeOnClient(minecraft -> egg().position());
-                if (after != null) last = after;
+                Vec3 resumed = context.computeOnClient(minecraft -> egg().position());
+                if (resumed != null) last = resumed;
             }
         }
         Scene.log("eggs2 ee31 crossed the sky, " + Math.round(largest * 10) / 10.0 + " degrees a tick at most");
