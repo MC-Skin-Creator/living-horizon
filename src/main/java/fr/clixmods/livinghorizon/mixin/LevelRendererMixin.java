@@ -101,6 +101,23 @@ abstract class LevelRendererMixin {
     }
     *///?}
 
+    //? if >=26.3 {
+    /*// The world's main pass handed over as one the far terrain's depth can be merged into and
+    // given back from, split around the entities (SplitPass), when Distant Horizons' depth is
+    // merged through the game's GPU device.
+    @WrapOperation(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/Optional;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/renderpearl/api/commands/RenderPass;"))
+    private com.mojang.renderpearl.api.commands.RenderPass livinghorizon$splitMainPass(
+            com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
+            com.mojang.renderpearl.api.textures.GpuTextureView colour, java.util.Optional<org.joml.Vector4fc> clearColour,
+            com.mojang.renderpearl.api.textures.GpuTextureView depth, java.util.OptionalDouble clearDepth,
+            Operation<com.mojang.renderpearl.api.commands.RenderPass> original) {
+        com.mojang.renderpearl.api.commands.RenderPass pass = original.call(encoder, label, colour, clearColour, depth, clearDepth);
+        return fr.clixmods.livinghorizon.compat.FarDepthGpu.wantsSplit()
+                ? new fr.clixmods.livinghorizon.compat.SplitPass(encoder, label, colour, depth, pass) : pass;
+    }
+    *///?}
+
     // The extraction is LevelExtractorMixin's from 26.2, where it has a class of its own.
     //? if <26.2 {
     @Inject(method = "extractVisibleEntities", at = @At("HEAD"))

@@ -501,6 +501,30 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
   already open when `FarDepth.merge` runs. The merge sets it itself there, as `mergeDh` does.
+- **Distant mobs behind Distant Horizons' hills all drawn, though none shows** (*Skip Hidden Mobs* skips
+  nothing, their boxes say copy; 26.3 with OpenGL, without a shader pack; fine with Vulkan, with Voxy or
+  with a pack; "No color buffer" in the log every frame): Distant Horizons 3.4.1 reads the depth under the
+  crosshair through the game (`BlazeDhCrosshairDepthReader`), whose `copyTextureToBuffer` turns the colour
+  reads of its one read framebuffer off for a depth texture and never back on. Every copy of a colour
+  texture through the game fails from then on, the hidden mobs' answers too, and a mob with no answer is
+  drawn. `FarDepthGpu` reads them straight from the texture (`GlCalls.readColour`). Any other colour read
+  back with OpenGL on 26.3 needs the same. The `dhhidden` scenario checks it (`--sodium --with distanthorizons`,
+  Fabric Loader 0.19.5).
+- **Water flickering with Distant Horizons on 26.3** (no shader pack; fine without the mod, or with
+  *Hide Behind Far Terrain* off; issue #469): Distant Horizons' depth, merged for the entities, stayed
+  in the game's for the rest of the frame, and the game's water, drawn after them, fought with it.
+  The world's pass is split round the entities (`SplitPass`, `LevelRendererMixin`) and the game's
+  depth given back (`FarDepthGpu.restore`), as the OpenGL path does; hidden mobs are then tested
+  against the copy made after the entities. The `dhwater` scenario compares the lake with the mod
+  off; with OpenGL, `Scene.screenshotFrame` reads the picture from its texture, since every picture
+  the game takes is black once Distant Horizons 3.4.1 has read the crosshair's depth.
+- **Hidden mobs drawn again for a moment as the camera turns fast or the player moves** (their boxes
+  flash to copy; nothing to see on screen): the GPU answers a few frames late and says nothing of a mob
+  out of view, and one without a recent answer was drawn; on 26.3's GPU path a box outside the screen
+  even answered "visible". `Sighting` keeps the last word instead: a hidden mob, and one
+  never answered, stay hidden until answered, 250 ms at most, so a GPU that stops answering never hides
+  them for good. A copy that takes over from its mob (`tookOver`) is drawn at once, any old
+  answer dropped, or it would blink. `SightingTest` and the `dhhidden` scenario check it.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

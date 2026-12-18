@@ -699,6 +699,9 @@ public final class GhostRenderer {
         return creature(entity) ? config.mobMaxDistance : config.entityMaxDistance;
     }
 
+    /** Copies left out, with no recent answer saying so, as they took over from their mob: for the game tests. */
+    public static long blinked;
+
     /** Mobs met on the way, where they were, playing their animation. */
     private static void mobs(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
                              Vec3 eye, float partialTick, FarConfig config) {
@@ -719,9 +722,16 @@ public final class GhostRenderer {
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
             // Out of view first: the far world is asked about the ground under those in view
             // only, so that thousands of guessed mobs elsewhere never keep them waiting.
-            if (skipped(puppet, true, mob.cull)) continue;
+            if (skipped(puppet, true, mob.cull)) {
+                mob.leftView();
+                continue;
+            }
             if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
-            if (occluded(mob.id(), puppet, config, mob.cull)) continue;
+            if (occluded(mob.id(), puppet, config, mob.cull, !mob.tookOver())) {
+                if (mob.tookOver() && !OcclusionQueries.answered(mob.id())) blinked++;
+                mob.leftView();
+                continue;
+            }
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
             mob.drawn();
@@ -751,8 +761,10 @@ public final class GhostRenderer {
      * Behind terrain, so not drawn this frame ({@link FarConfig#hideOccludedMobs}). A hidden
      * mob still counts for the far plane: past it, the depth there is the sky's, and the mob
      * could never be seen again to be drawn again.
+     *
+     * @param waits not drawn until the first answer about it, when the player was not looking at it already
      */
-    private static boolean occluded(Object key, Entity entity, FarConfig config, CullBox.@Nullable Kept kept) {
+    private static boolean occluded(Object key, Entity entity, FarConfig config, CullBox.@Nullable Kept kept, boolean waits) {
         if (!config.hideOccludedMobs) return false;
         // The box the game culls it by, its whole model; never hidden when the game never culls it.
         AABB box = CullBox.of(entity, frameTick, kept);
@@ -762,7 +774,7 @@ public final class GhostRenderer {
         // Drawn bigger than it is with a minimum size: the bigger box, as drawn, is what must be hidden.
         double boost = Apparent.boost(Apparent.extent(box.getYsize(), Math.max(box.getXsize(), box.getZsize())), distance,
                 pixelsPerRadian, config.minApparentPixels);
-        if (!Occlusion.hidden(key, box, eyeX, eyeY, eyeZ, boost)) {
+        if (!Occlusion.hidden(key, box, eyeX, eyeY, eyeZ, boost, waits)) {
             return false;
         }
         // Its box is where the far terrain's depth is needed (Occlusion.hidden): only the far plane here.
@@ -844,7 +856,10 @@ public final class GhostRenderer {
             // Near enough for the game, which left it out for another reason: out of view, or behind
             // the terrain. The game's distance grows with the mob's size and its "Entity Distance"
             // slider: at 50 %, a chicken is left out past 16 blocks, a zombie past 33.
-            if (entity.shouldRender(eye.x, eye.y, eye.z)) continue;
+            if (entity.shouldRender(eye.x, eye.y, eye.z)) {
+                OcclusionQueries.forget(entity.getUUID());
+                continue;
+            }
             if (tooFar(entity, eye, maxDistance(entity, config))) continue;
             // Far View draws it as a box of its own in place of the game's model: once is enough.
             if (FarViewLink.drawsMob(entity, eye)) continue;
@@ -856,7 +871,7 @@ public final class GhostRenderer {
             // far world, worth it only for those in view.
             if (skipped(entity, true)) continue;
             if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
-            if (occluded(entity.getUUID(), entity, config, null)) continue;
+            if (occluded(entity.getUUID(), entity, config, null, false)) continue;
             EntityCulling.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
             if (impostor(minecraft, eye, entity, partialTick, config)) continue;
@@ -908,7 +923,7 @@ public final class GhostRenderer {
             Entity mount = look == RestingPuppet.Look.RIDE ? puppet.mount() : null;
             // Behind terrain, as mobs are. Not on a mount: the rider's box leaves out a tall
             // mount under it (a happy ghast), which may show while the rider is hidden.
-            if (mount == null && occluded(spot.name(), puppet, config, null)) continue;
+            if (mount == null && occluded(spot.name(), puppet, config, null, true)) continue;
             if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
             // Far away a picture, as for players online, in whatever posture they are: drawn
             // from the puppet and its look, so nothing is extracted for it.

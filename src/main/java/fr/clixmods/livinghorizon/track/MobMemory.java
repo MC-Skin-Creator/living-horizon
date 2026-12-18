@@ -10,6 +10,7 @@ import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Herd;
 import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.core.SectionPos;
@@ -195,6 +196,12 @@ public final class MobMemory {
         /** The tick the far world was last asked whether it is underground; 0 if never. */
         transient int undergroundAskedAt;
         transient volatile boolean undergroundAsking;
+
+        /** The real mob stood there until it stopped being sent: perhaps in plain view, its copy drawn at once. */
+        transient boolean tookOver;
+        public boolean tookOver() { return tookOver; }
+        /** Out of view or behind terrain: as it comes back, it is a copy like the others. */
+        public void leftView() { tookOver = false; }
 
         /** Said by the renderer each frame it draws this copy. */
         public void drawn() { drawnAt = System.nanoTime(); }
@@ -924,6 +931,8 @@ public final class MobMemory {
                 level.dimension().identifier().toString(), worldOf(level));
         Remembered fresh = mobs.get(entity.getUUID());
         if (fresh != null) {
+            fresh.tookOver = true;
+            OcclusionQueries.takesOver(fresh.id);
             fresh.underground = Underground.at(level, mob.getX(), mob.getY(), mob.getZ());
             if (mob instanceof LivingEntity living) fresh.head = living.yHeadRot;
             fresh.coast = MinecartCoast.of(mob, mob.isVehicle() || riders.containsValue(mob.getUUID()));

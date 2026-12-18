@@ -1550,9 +1550,12 @@ paints its terrain over distant mobs.
 **On 26.3**, with Vulkan, or with OpenGL over Distant Horizons without a shader pack (unless
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
 through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
-of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
-Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
-`FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
+of the world's pass there, so that pass is split around the entities: `LevelRendererMixin` hands
+the game a `compat/SplitPass`, closed and opened again with the state the game had set on it. In
+between, the game's depth is kept and Distant Horizons' merged in (`mergeSplit`), then given back
+where no entity was drawn (`restore`, `far_depth_restore.fsh`). Left in the game's depth for the
+rest of the frame, it fought with the game's water. The hidden mobs are tested against the copy
+made after the entities, which still holds it. `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
 after.
 
 ### Lodistance

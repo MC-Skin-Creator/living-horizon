@@ -368,4 +368,25 @@ class DepthMathTest {
         assertTrue(out[0] + out[2] <= width && out[1] + out[3] <= height);
         assertEquals(height, out[3]);
     }
+
+    /**
+     * A mob's feet a tenth of a block above the far terrain are not that terrain, from any height:
+     * with a fixed margin of 1e-6, whatever stood within 0.8 block of the ground 200 blocks below
+     * the player was given back as ground, and Distant Horizons painted over it.
+     */
+    @Test
+    void aMobOnTheGroundIsNeverTakenForTheGround() {
+        float[] terms = DepthMath.terms(0.05f, 2048f, true, true);
+        for (float distance : new float[]{16f, 64f, 200f, 500f, 1500f}) {
+            float ground = DepthMath.depth(terms[0], terms[1], true, distance);
+            float feet = DepthMath.depth(terms[0], terms[1], true, distance - 0.1f);
+            assertFalse(DepthMath.sameDepth(feet, ground, true), "taken for the ground at " + distance);
+            // The same depth worked out by two shaders, its last digits apart.
+            assertTrue(DepthMath.sameDepth(ground + 2f * Math.ulp(ground), ground, true));
+            assertTrue(DepthMath.sameDepth(ground - 2f * Math.ulp(ground), ground, true));
+        }
+        // The usual layout: near 1, the digits stop shrinking.
+        assertTrue(DepthMath.sameDepth(0.9998f, Math.nextUp(0.9998f), false));
+        assertFalse(DepthMath.sameDepth(0.9998f, 0.99981f, false));
+    }
 }

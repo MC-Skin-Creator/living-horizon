@@ -33,7 +33,7 @@ abstract class FeatureRenderDispatcherMixin {
     /^@Inject(method = "executeSolid", at = @At("HEAD"))
     private void livinghorizon$voxyDepthIn(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
         FarDepth.before();
-        // With Vulkan, Distant Horizons' depth is drawn in the world's pass itself, through the game's device.
+        // Distant Horizons' depth merged through the game's device, with the world's pass split.
         fr.clixmods.livinghorizon.compat.FarDepthGpu.merge(pass);
         // The pass keeps the fog it was given last, whatever draws in it next.
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.begin(this);
@@ -50,6 +50,8 @@ abstract class FeatureRenderDispatcherMixin {
     //? if >=26.3 {
     /^@Inject(method = "executeSolid", at = @At("TAIL"))
     private void livinghorizon$voxyDepthOut(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
+        // The world's pass was split around the entities: the game's depth is given back now.
+        fr.clixmods.livinghorizon.compat.FarDepthGpu.restore(pass);
         FarDepth.after(this);
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.end();
         if (fog != null) pass.setUniform("Fog", fog);
@@ -58,12 +60,14 @@ abstract class FeatureRenderDispatcherMixin {
     @Inject(method = "executeTranslucent", at = @At("HEAD"))
     private void livinghorizon$lateDepthIn(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
         FarDepth.beforeTranslucent(this);
+        fr.clixmods.livinghorizon.compat.FarDepthGpu.mergeTranslucent(pass);
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.beginTranslucent(this);
         if (fog != null) pass.setUniform("Fog", fog);
     }
 
     @Inject(method = "executeTranslucent", at = @At("TAIL"))
     private void livinghorizon$lateDepthOut(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
+        fr.clixmods.livinghorizon.compat.FarDepthGpu.restore(pass);
         FarDepth.afterTranslucent(this);
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.endTranslucent();
         if (fog != null) pass.setUniform("Fog", fog);

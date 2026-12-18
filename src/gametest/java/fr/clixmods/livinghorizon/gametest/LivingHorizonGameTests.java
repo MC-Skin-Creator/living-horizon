@@ -18,6 +18,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.GeckoLibScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GraveyardBirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UselessReptileScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhFogScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhHiddenScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhWaterScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
@@ -149,6 +151,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new PhotonVoxyScenario(),
             new ImpostorShadingScenario(),
             new FarFogScenario(),
+            new DhHiddenScenario(),
+            new DhWaterScenario(),
             new DhFogScenario(),
             new RememberedMobsScenario(),
             new SeedMobsScenario(),

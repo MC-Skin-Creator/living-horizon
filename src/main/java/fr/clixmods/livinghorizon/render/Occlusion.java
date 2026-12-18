@@ -19,8 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Whether a distant mob stands behind terrain, for {@link FarConfig#hideOccludedMobs}.
  *
  * <p>The GPU answers ({@link OcclusionQueries}): a mob is hidden when not one pixel of its
- * box passes the depth test against the terrain drawn in front of it. Without a recent
- * answer, the mob is shown.
+ * box passes the depth test against the terrain drawn in front of it.
  *
  * <p>With {@link FarConfig#optOcclusionQueries} off, once the queries failed, or with Vulkan, the far terrain's world
  * answers instead. A frame only reads the last answer. Twice a second, the mobs the frames
@@ -66,9 +65,10 @@ public final class Occlusion {
 
     /**
      * The last answer for this mob, its culling box {@code box} (its feet in the middle of the
-     * box's bottom) seen from the eye, drawn {@code scale} times its size; false until there is one.
+     * box's bottom) seen from the eye, drawn {@code scale} times its size. Until there is one, hidden
+     * if it was, or if it {@code waits}: not one the player was looking at already.
      */
-    static boolean hidden(Object key, AABB box, double eyeX, double eyeY, double eyeZ, double scale) {
+    static boolean hidden(Object key, AABB box, double eyeX, double eyeY, double eyeZ, double scale, boolean waits) {
         // Asked about, so the far terrain's depth must be in the picture this frame.
         FarDepth.needed();
         if (byPixels()) return false;
@@ -83,7 +83,7 @@ public final class Occlusion {
             // The box is tested against the far terrain's depth: it must be merged there. Half a
             // block more than its sides and the queries' own margin.
             FarDepth.around(dx, dy + height * 0.5, dz, Math.max(half, height * 0.5) + 0.5);
-            return OcclusionQueries.hidden(key, dx, dy, dz, half, height);
+            return OcclusionQueries.hidden(key, dx, dy, dz, half, height, waits);
         }
         double[] at = ASKED.get(key);
         if (at == null) ASKED.put(key, at = new double[5]);
