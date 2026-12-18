@@ -55,12 +55,8 @@ test('a debug feature beside a real one leaves a minor', () => {
   ]), '0.22.0');
 });
 
-test("another mod's support is a patch", () => {
-  assert.strictEqual(nextVersion(['feat(compat): support Farfield\'s far terrain']), '0.21.1');
-  assert.strictEqual(nextVersion([
-    'feat(compat): support Farfield\'s far terrain',
-    'feat(impostors): add octahedral pictures'
-  ]), '0.22.0');
+test("another mod's support is a minor", () => {
+  assert.strictEqual(nextVersion(['feat(compat): support Farfield\'s far terrain']), '0.22.0');
 });
 
 test('a new Minecraft version is a minor', () => {

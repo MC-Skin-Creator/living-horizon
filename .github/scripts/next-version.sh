@@ -10,12 +10,10 @@
 #   anything else              -> no release
 #
 # A minor is for what players get: a feature (an optimisation such as the octahedral
-# pictures) or a new Minecraft version (`feat(targets): support Minecraft X`). So:
-#
-#   feat(compat):              -> patch: support for another mod
-#   feat saying "debug"        -> nothing: a tool to look and measure (in its scope or
-#                                 its text); one such commit made the fixes of v0.21.0
-#                                 a minor
+# pictures), another mod's support (`feat(compat)`) or a new Minecraft version
+# (`feat(targets): support Minecraft X`). So a feat whose subject says "debug", in its
+# scope or its text, counts for nothing: a tool to look and measure is none of those,
+# and one such commit made the fixes of v0.21.0 a minor.
 #
 # With --min-patch, a patch bump is produced even when nothing earns a release: a
 # pre-release of develop for the testers always previews a version above the last one.
@@ -63,10 +61,8 @@ else
     bodies=$(git log --format='%b')
 fi
 
-# The debug features are left out, and another mod's support read as a fix, before
-# anything else is read.
+# The debug features are left out before anything else is read.
 subjects=$(grep -viE '^feat(\(|!|:).*debug' <<<"$subjects" || true)
-subjects=$(sed -E 's/^feat\(compat\)/fix(compat)/' <<<"$subjects")
 
 bump=none
 if grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' <<<"$subjects" \
