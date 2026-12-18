@@ -501,6 +501,15 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
   already open when `FarDepth.merge` runs. The merge sets it itself there, as `mergeDh` does.
+- **Distant mobs behind Distant Horizons' hills all drawn, though none shows** (*Skip Hidden Mobs* skips
+  nothing, their boxes say copy; 26.3 with OpenGL, without a shader pack; fine with Vulkan, with Voxy or
+  with a pack; "No color buffer" in the log every frame): Distant Horizons 3.4.1 reads the depth under the
+  crosshair through the game (`BlazeDhCrosshairDepthReader`), whose `copyTextureToBuffer` turns the colour
+  reads of its one read framebuffer off for a depth texture and never back on. Every copy of a colour
+  texture through the game fails from then on, the hidden mobs' answers too, and a mob with no answer is
+  drawn. `FarDepthGpu` reads them straight from the texture (`GlCalls.readColour`). Any other colour read
+  back with OpenGL on 26.3 needs the same. The `dhhidden` scenario checks it (`--sodium --with distanthorizons`,
+  Fabric Loader 0.19.5).
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

@@ -23,6 +23,8 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.opengl.GlBuffer;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.DepthFar;
@@ -364,7 +366,13 @@ public final class FarDepthGpu {
             READBACK_COUNTS[index] = n;
             READBACK_FRAMES[index] = OcclusionQueries.frame();
             READBACK_BUSY[index] = true;
-            encoder.copyTextureToBuffer(visibility, READBACK_BUFFERS[index], 0, () -> readBack(index), 0);
+            // Never the game's own copy with OpenGL: see GlCalls.readColour.
+            if (visibility instanceof GlTexture texture && READBACK_BUFFERS[index] instanceof GlBuffer buffer) {
+                GlCalls.readColour(texture.glId(), buffer.handle());
+                RenderSystem.queueFencedTask(() -> readBack(index));
+            } else {
+                encoder.copyTextureToBuffer(visibility, READBACK_BUFFERS[index], 0, () -> readBack(index), 0);
+            }
         } catch (Throwable e) {
             fail(e);
         }
