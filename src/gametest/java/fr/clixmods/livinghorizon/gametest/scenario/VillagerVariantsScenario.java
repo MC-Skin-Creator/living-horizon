@@ -11,10 +11,18 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Path;
+
 /**
  * Villagers of every biome and of professions with and without hats, as models and as the
  * picture thread's simplified images, side by side in one row facing the player: each picture
- * should wear what its model wears (hat, headwrap, the profession's clothes).
+ * should wear what its model wears (hat, headwrap, the profession's clothes). Then the same
+ * pictures baked on the game's thread, which must match the thread's: from 1.21.9 the views
+ * replayed there were handed all at one order, and the game drew a villager's skin over its
+ * clothes as often as not.
  */
 public final class VillagerVariantsScenario implements Scenario {
     private static final String[] TYPES = {"plains", "desert", "jungle", "savanna", "snow", "swamp", "taiga"};
@@ -59,7 +67,9 @@ public final class VillagerVariantsScenario implements Scenario {
             Scene.configure(context, config -> config.impostors = Simplification.OFF);
             Scene.screenshot(context, this, "models");
             Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
-            Scene.screenshot(context, this, "octahedral");
+            // The pictures settled in the world, never half faded from the models.
+            context.waitTicks(40);
+            Path thread = Scene.screenshot(context, this, "octahedral");
             Scene.screenshotAtlas(context, this);
 
             // The same pictures baked on the game's thread, to tell the thread's own differences apart.
@@ -74,7 +84,38 @@ public final class VillagerVariantsScenario implements Scenario {
             context.waitTicks(200);
             context.runOnClient(minecraft -> Scene.log("villagervariants game thread baked=" + ImpostorAtlas.sheets()
                     + " waiting=" + ImpostorAtlas.waiting()));
-            Scene.screenshot(context, this, "octahedral-game-thread");
+            Path game = Scene.screenshot(context, this, "octahedral-game-thread");
+
+            // The game's thread and the picture thread draw the same pictures: a villager without
+            // the clothes of its biome on one of them (its skin drawn over them) differs by hundreds.
+            int differing = differing(thread, game);
+            Scene.log("villagervariants pixels differing between the two threads=" + differing);
+            if (differing > 500) {
+                throw new AssertionError("The game's thread baked other pictures than the picture thread: "
+                        + differing + " pixels differ in the row of villagers");
+            }
         }
+    }
+
+    /** Pixels of the row of villagers that differ clearly between two screenshots. */
+    private static int differing(Path first, Path second) {
+        BufferedImage a, b;
+        try {
+            a = ImageIO.read(first.toFile());
+            b = ImageIO.read(second.toFile());
+        } catch (IOException e) {
+            throw new AssertionError("could not read the screenshots", e);
+        }
+        int count = 0;
+        // The row, 55 blocks ahead, across the middle of the 854x480 window.
+        for (int y = 228; y < 270; y++) {
+            for (int x = 150; x < 700; x++) {
+                int p = a.getRGB(x, y), q = b.getRGB(x, y);
+                int d = Math.abs((p >> 16 & 0xFF) - (q >> 16 & 0xFF)) + Math.abs((p >> 8 & 0xFF) - (q >> 8 & 0xFF))
+                        + Math.abs((p & 0xFF) - (q & 0xFF));
+                if (d > 60) count++;
+            }
+        }
+        return count;
     }
 }
