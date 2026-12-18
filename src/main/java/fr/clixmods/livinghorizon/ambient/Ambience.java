@@ -317,10 +317,11 @@ public final class Ambience {
     private final Kraken kraken = new Kraken(calendar);
     private final GatePass dragonPass = new GatePass(calendar, GatePass.Kind.END);
     private final GatePass ghastPass = new GatePass(calendar, GatePass.Kind.NETHER);
+    private final FarMeteor farMeteor = new FarMeteor(calendar);
     /** The easter eggs from 9 on, in their order: 14 and 20 are no more. */
     private final List<Egg> more = List.of(sect, statue, watcher, glider, skyLanterns, herd, lostPet,
             seaCreature, birdShape, campfire, fireworks, highSaucer, titan, giantPhantom, phantomFlock, boatWatcher,
-            meteor, kraken, dragonPass, ghastPass);
+            meteor, kraken, dragonPass, ghastPass, farMeteor);
 
     /** When the easter eggs may come, per world. */
     public EggCalendar calendar() {
@@ -465,6 +466,11 @@ public final class Ambience {
     /** Easter egg 30. */
     public GatePass ghastPass() {
         return ghastPass;
+    }
+
+    /** Easter egg 31. */
+    public FarMeteor farMeteor() {
+        return farMeteor;
     }
 
     /** The easter eggs from 9 on. */
