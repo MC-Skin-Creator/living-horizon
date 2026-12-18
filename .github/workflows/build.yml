@@ -84,7 +84,8 @@ jobs:
         run: node .github/scripts/changelog-check.js "origin/${{ github.base_ref }}"
 
       - name: Test the CI scripts
-        # The scripts that turn the changelog into the testers' Discord messages.
+        # The scripts that turn the changelog into the testers' Discord messages, and
+        # the one that works out the next version from the commits.
         run: node --test .github/scripts/*.test.js
 
   # The version the merge releases, worked out once on the merge GitHub prepared, with
