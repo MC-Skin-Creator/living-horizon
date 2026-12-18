@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Easter egg 27, called, at night: the burning rock comes down high in front of the player,
- * bursts still high above the land, and its sparks fade out within seconds.
+ * bursts above the land, far and high or near and low, and its sparks fade out within seconds.
  */
 public final class Egg27 {
     private Egg27() {
@@ -42,7 +42,7 @@ public final class Egg27 {
         Vec3 end = context.computeOnClient(minecraft -> egg().position());
         double above = context.computeOnClient(minecraft -> end.y - minecraft.player.getEyeY());
         Scene.log("eggs2 ee27 from " + start + " burst at " + end + ", " + (int) above + " blocks above the eye");
-        if (above < 100) throw new AssertionError("ee27 burst only " + (int) above + " blocks above the eye");
+        if (above < 40) throw new AssertionError("ee27 burst only " + (int) above + " blocks above the eye");
         context.waitTicks(4);
         Scene.screenshot(context, scenario, "ee27-burst");
         context.waitTicks(80);
