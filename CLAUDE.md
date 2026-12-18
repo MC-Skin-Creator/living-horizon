@@ -510,6 +510,14 @@ come back, add it here in the same pull request: this file is what the next sess
   drawn. `FarDepthGpu` reads them straight from the texture (`GlCalls.readColour`). Any other colour read
   back with OpenGL on 26.3 needs the same. The `dhhidden` scenario checks it (`--sodium --with distanthorizons`,
   Fabric Loader 0.19.5).
+- **Water flickering with Distant Horizons on 26.3** (no shader pack; fine without the mod, or with
+  *Hide Behind Far Terrain* off; issue #469): Distant Horizons' depth, merged for the entities, stayed
+  in the game's for the rest of the frame, and the game's water, drawn after them, fought with it.
+  The world's pass is split round the entities (`SplitPass`, `LevelRendererMixin`) and the game's
+  depth given back (`FarDepthGpu.restore`), as the OpenGL path does; hidden mobs are then tested
+  against the copy made after the entities. The `dhwater` scenario compares the lake with the mod
+  off; with OpenGL, `Scene.screenshotFrame` reads the picture from its texture, since every picture
+  the game takes is black once Distant Horizons 3.4.1 has read the crosshair's depth.
 - **Hidden mobs drawn again for a moment as the camera turns fast or the player moves** (their boxes
   flash to copy; nothing to see on screen): the GPU answers a few frames late and says nothing of a mob
   out of view, and one without a recent answer was drawn; on 26.3's GPU path a box outside the screen

@@ -44,14 +44,14 @@ import java.util.Optional;
  * Horizons' depth merged before the entities, the distant figures kept out of its fade, and
  * which distant mobs the depth hides, in place of OpenGL's occlusion queries.
  *
- * <p>Nothing may be copied in the middle of the world's render pass there, so neither step
- * takes anything back the way {@link FarDepth} does. The merge is a draw in the world's pass:
- * Distant Horizons' depth stays in the game's for the rest of the frame, which its own fade
- * handles the same way as the sky. The fade, outside any pass, works on a copy of the depth:
+ * <p>Nothing may be copied in the middle of the world's render pass there, so that pass is split
+ * around the entities ({@link SplitPass}): the game's depth is kept, Distant Horizons' merged in,
+ * and the game's given back after them, as {@link FarDepth} does. Left there for the rest of the
+ * frame, the game's water fought with it and flickered. The fade works on a copy of the depth:
  * whatever lies outside the game's own chunks is emptied, which can only be the distant
- * figures or that merged depth; inside them, whatever stands clearly in front of Distant
- * Horizons' terrain is too, which is an entity, its terrain matching the game's there. The copy
- * is put back once the fade is done.
+ * figures; inside them, whatever stands clearly in front of Distant Horizons' terrain is too,
+ * which is an entity, its terrain matching the game's there. The copy is put back once the fade
+ * is done.
  ^/
 public final class FarDepthGpu {
     private static final String NAMESPACE = "livinghorizon";
@@ -65,12 +65,24 @@ public final class FarDepthGpu {
                     .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
                     .build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            // Drawn in the world's pass, with its colour target: written to depth only.
-            .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.DEFAULT.format(),
-                    ColorTargetState.WRITE_NONE))
             // Only where Distant Horizons' terrain is nearer than what the game drew.
             .withDepthStencilState(new DepthStencilState(
                     DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true))
+            .build();
+
+    /^* The game's depth given back after the entities, the world's pass split around them: see {@link SplitPass}. ^/
+    private static final RenderPipeline RESTORE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_restore"))
+            .withVertexShader("core/screenquad")
+            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_restore"))
+            .withBindGroupLayout(BindGroupLayout.builder()
+                    .withUniform("Saved", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("Current", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
+                    .build())
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .build();
 
     private static final RenderPipeline FADE_MASK = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
@@ -158,7 +170,32 @@ public final class FarDepthGpu {
     private static final Object[] KEYS = new Object[VISIBILITY_MAX];
     private static final float[] BOXES = new float[VISIBILITY_MAX * 6];
 
+    /^* The game's depth before the merge, and as the entities left it: see {@link #restore}. ^/
+    private static @Nullable GpuTexture splitSaved, splitCurrent;
+    private static @Nullable GpuTextureView splitSavedView, splitCurrentView;
+    /^* The merge was asked for this frame: once, for the world's entities, never again for the hand. ^/
+    private static boolean merged;
+    /^* The merge waits to be given back; it went in this frame. ^/
+    private static boolean splitMerged, mergedThisFrame;
+    /^* The depth view was kept this frame, from the split pass, merged depth and all. ^/
+    private static boolean viewKept;
+    /^* Merges made in a split pass, for the game tests. ^/
+    private static long splitFrames;
+
     private FarDepthGpu() {
+    }
+
+    /^* Merges made in a split pass since the game started. ^/
+    public static long splitFrames() {
+        return splitFrames;
+    }
+
+    /^*
+     * Whether the game's main pass is to be handed to it as a {@link SplitPass} this frame:
+     * Distant Horizons' depth is there to merge. Asked as the pass opens, after {@link #prepare}.
+     ^/
+    public static boolean wantsSplit() {
+        return !broken && preparedUniforms != null && preparedDepth != null;
     }
 
     /^*
@@ -168,6 +205,7 @@ public final class FarDepthGpu {
     public static void prepare() {
         preparedUniforms = null;
         preparedDepth = null;
+        merged = splitMerged = mergedThisFrame = viewKept = false;
         FarDepth.gpuAvailable();
         if (broken || !FarDepth.gpuPath() || !DhDepth.available() || DhDepth.shaderPackOn()) return;
         try {
@@ -205,28 +243,124 @@ public final class FarDepthGpu {
         }
     }
 
-    /^* In the world's pass, before the entities are drawn: Distant Horizons' terrain into the depth. ^/
+    /^*
+     * Before the entities are drawn, the world's pass split around them: the game's depth kept,
+     * and Distant Horizons' terrain merged in, until {@link #restore}.
+     ^/
     public static void merge(RenderPass pass) {
-        if (broken || !FarDepth.gpuMerge()) return;
+        if (broken || merged || !FarDepth.gpuMerge()) return;
+        merged = true;
+        if (preparedUniforms == null || preparedDepth == null) {
+            FarDepth.gpuResult(false, preparedReason, 0, 0);
+        } else if (pass instanceof SplitPass split) {
+            mergeSplit(split);
+        } else {
+            FarDepth.gpuResult(false, "the world's pass is not the one this mod knows", 0, 0);
+        }
+    }
+
+    /^*
+     * The translucent step, once the solid one gave the depth back: merged again for it, as the
+     * OpenGL path's late bracket does, a slime's outer layer behind Distant Horizons' hills too.
+     ^/
+    public static void mergeTranslucent(RenderPass pass) {
+        if (!broken && mergedThisFrame && !splitMerged && pass instanceof SplitPass split) mergeSplit(split);
+    }
+
+    private static void mergeSplit(SplitPass split) {
         try {
-            if (preparedUniforms == null || preparedDepth == null) {
-                FarDepth.gpuResult(false, preparedReason, 0, 0);
-                return;
-            }
-            CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(MERGE);
-            if (pipeline == null) {
-                FarDepth.gpuResult(false, "the depth merge pipeline did not compile", 0, 0);
-                return;
-            }
-            pass.setPipeline(pipeline);
-            pass.setUniform("DhDepth", preparedDepth, nearest());
-            pass.setUniform("LhFarDepth", preparedUniforms);
-            pass.draw(3, 1, 0, 0);
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+            GpuTexture depth = main.getDepthTexture();
+            GpuTextureView depthView = main.getDepthTextureView();
+            CompiledRenderPipeline blit = RenderSystem.getCompiledPipelineNullable(RenderPipelines.BLIT_DEPTH);
+            CompiledRenderPipeline merge = RenderSystem.getCompiledPipelineNullable(MERGE);
+            if (depth == null || depthView == null || blit == null || merge == null) {
+                FarDepth.gpuResult(false, "the depth merge pipelines did not compile", 0, 0);
+                return;
+            }
+            GpuTextureView saved = splitTexture(depth, true);
+            split.split(() -> {
+                CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+                blitDepth(encoder, blit, depthView, saved, "Living Horizon: depth before the merge");
+                try (RenderPass pass = encoder.createRenderPass(RenderPassDescriptor.builder(() -> "Living Horizon: far depth merged")
+                        .withDepthAttachment(depthView).build())) {
+                    RenderSystem.bindDefaultUniforms(pass);
+                    pass.setPipeline(merge);
+                    pass.setUniform("DhDepth", preparedDepth, nearest());
+                    pass.setUniform("LhFarDepth", preparedUniforms);
+                    pass.draw(3, 1, 0, 0);
+                }
+            });
+            splitMerged = mergedThisFrame = true;
+            splitFrames++;
             FarDepth.gpuResult(true, "", main.width, main.height);
         } catch (Throwable e) {
             fail(e);
         }
+    }
+
+    /^*
+     * After the entities: the world's pass split again, and the game's depth given back where
+     * nothing was drawn since the merge (far_depth_restore.fsh). The depth as the entities saw it
+     * is kept for the depth view and for {@link #testVisibility}.
+     ^/
+    public static void restore(RenderPass pass) {
+        if (!splitMerged || !(pass instanceof SplitPass split)) return;
+        splitMerged = false;
+        try {
+            RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+            GpuTexture depth = main.getDepthTexture();
+            GpuTextureView depthView = main.getDepthTextureView();
+            CompiledRenderPipeline blit = RenderSystem.getCompiledPipelineNullable(RenderPipelines.BLIT_DEPTH);
+            CompiledRenderPipeline restore = RenderSystem.getCompiledPipelineNullable(RESTORE);
+            if (depth == null || depthView == null || blit == null || restore == null || splitSavedView == null) {
+                throw new IllegalStateException("the depth could not be given back after the entities");
+            }
+            GpuTextureView current = splitTexture(depth, false);
+            split.split(() -> {
+                CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+                blitDepth(encoder, blit, depthView, current, "Living Horizon: depth after the entities");
+                if (!viewKept && FarConfig.get().debugDepthView != 0) {
+                    blitDepth(encoder, blit, depthView, viewTexture(depth), "Living Horizon: depth for the depth view");
+                    viewKept = true;
+                }
+                try (RenderPass back = encoder.createRenderPass(RenderPassDescriptor.builder(() -> "Living Horizon: depth given back")
+                        .withDepthAttachment(depthView).build())) {
+                    RenderSystem.bindDefaultUniforms(back);
+                    back.setPipeline(restore);
+                    back.setUniform("Saved", splitSavedView, nearest());
+                    back.setUniform("Current", current, nearest());
+                    back.setUniform("DhDepth", preparedDepth, nearest());
+                    back.setUniform("LhFarDepth", preparedUniforms);
+                    back.draw(3, 1, 0, 0);
+                }
+            });
+        } catch (Throwable e) {
+            fail(e);
+        }
+    }
+
+    /^* A depth texture like the game's: the one before the merge, or the one after the entities. ^/
+    private static GpuTextureView splitTexture(GpuTexture depth, boolean before) {
+        GpuTexture texture = before ? splitSaved : splitCurrent;
+        GpuTextureView view = before ? splitSavedView : splitCurrentView;
+        int w = depth.getWidth(0), h = depth.getHeight(0);
+        if (texture == null || texture.isClosed() || texture.getWidth(0) != w || texture.getHeight(0) != h
+                || texture.getFormat() != depth.getFormat()) {
+            if (view != null) view.close();
+            if (texture != null) texture.close();
+            texture = RenderSystem.getDevice().createTexture(() -> before ? "Living Horizon depth before the merge" : "Living Horizon depth after the entities",
+                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), w, h, 1, 1);
+            view = RenderSystem.getDevice().createTextureView(texture);
+            if (before) {
+                splitSaved = texture;
+                splitSavedView = view;
+            } else {
+                splitCurrent = texture;
+                splitCurrentView = view;
+            }
+        }
+        return view;
     }
 
     /^* Distant Horizons is about to fade the game's picture into its terrain. ^/
@@ -325,7 +459,8 @@ public final class FarDepthGpu {
             if (n == 0) return;
             Minecraft minecraft = Minecraft.getInstance();
             RenderTarget main = minecraft.gameRenderer.mainRenderTarget();
-            GpuTextureView depth = main.getDepthTextureView();
+            // With the pass split, the far terrain is in the copy made after the entities only.
+            GpuTextureView depth = mergedThisFrame && splitCurrentView != null ? splitCurrentView : main.getDepthTextureView();
             CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(VISIBILITY);
             if (depth == null || pipeline == null) return;
             if (visibility == null || visibility.isClosed()) {
@@ -406,32 +541,37 @@ public final class FarDepthGpu {
     // --- Depth view ----------------------------------------------------------------------
 
     /^*
-     * Once the world is drawn, its depth kept for the depth view. With Vulkan the view has one
-     * picture whatever its mode: the depth after the entities, Distant Horizons' merged in, as
-     * nothing can be copied before that in the middle of the world's pass.
+     * Once the world is drawn, its depth kept for the depth view, when {@link #restore} did not:
+     * the view has one picture whatever its mode, the depth after the entities, Distant
+     * Horizons' merged in.
      ^/
     private static void captureView() {
-        if (broken || !FarDepth.gpuPath() || FarConfig.get().debugDepthView == 0) return;
+        if (broken || viewKept || !FarDepth.gpuPath() || FarConfig.get().debugDepthView == 0) return;
         try {
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
             GpuTexture depth = main.getDepthTexture();
             GpuTextureView depthView = main.getDepthTextureView();
             CompiledRenderPipeline blit = RenderSystem.getCompiledPipelineNullable(RenderPipelines.BLIT_DEPTH);
             if (depth == null || depthView == null || blit == null) return;
-            int w = depth.getWidth(0), h = depth.getHeight(0);
-            if (viewDepth == null || viewDepth.isClosed() || viewDepth.getWidth(0) != w || viewDepth.getHeight(0) != h
-                    || viewDepth.getFormat() != depth.getFormat()) {
-                if (viewDepthView != null) viewDepthView.close();
-                if (viewDepth != null) viewDepth.close();
-                viewDepth = RenderSystem.getDevice().createTexture(() -> "Living Horizon depth view",
-                        GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), w, h, 1, 1);
-                viewDepthView = RenderSystem.getDevice().createTextureView(viewDepth);
-            }
-            blitDepth(RenderSystem.getDevice().createCommandEncoder(), blit, depthView, viewDepthView,
+            blitDepth(RenderSystem.getDevice().createCommandEncoder(), blit, depthView, viewTexture(depth),
                     "Living Horizon: depth for the depth view");
         } catch (Throwable e) {
             fail(e);
         }
+    }
+
+    /^* The depth view's texture, like the game's depth. ^/
+    private static GpuTextureView viewTexture(GpuTexture depth) {
+        int w = depth.getWidth(0), h = depth.getHeight(0);
+        if (viewDepth == null || viewDepth.isClosed() || viewDepth.getWidth(0) != w || viewDepth.getHeight(0) != h
+                || viewDepth.getFormat() != depth.getFormat()) {
+            if (viewDepthView != null) viewDepthView.close();
+            if (viewDepth != null) viewDepth.close();
+            viewDepth = RenderSystem.getDevice().createTexture(() -> "Living Horizon depth view",
+                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), w, h, 1, 1);
+            viewDepthView = RenderSystem.getDevice().createTextureView(viewDepth);
+        }
+        return viewDepthView;
     }
 
     /^* Draws the kept depth in the bottom right corner, near white to far black, the sky in dark blue. ^/
@@ -504,11 +644,11 @@ public final class FarDepthGpu {
     }
 
     /^*
-     * Compiles the four pipelines here, through the game's own shader loader, and throws at the
+     * Compiles the five pipelines here, through the game's own shader loader, and throws at the
      * first that does not: for the game tests, which run without Distant Horizons.
      ^/
     public static void compileAll() {
-        for (RenderPipeline pipeline : new RenderPipeline[]{MERGE, FADE_MASK, VIEW, VISIBILITY}) {
+        for (RenderPipeline pipeline : new RenderPipeline[]{MERGE, RESTORE, FADE_MASK, VIEW, VISIBILITY}) {
             if (RenderSystem.getCompiledPipelineNullable(pipeline) == null) {
                 throw new IllegalStateException(pipeline.getLocation() + " did not compile");
             }
