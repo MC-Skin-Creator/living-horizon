@@ -288,6 +288,14 @@ public final class Scene {
         java.nio.file.Path path = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir()
                 .resolve("screenshots").resolve("frame_" + scenario.name() + "-" + name + ".png");
         java.util.concurrent.CompletableFuture<Void> saved = new java.util.concurrent.CompletableFuture<>();
+        //? if >=26.3 {
+        /*// With OpenGL, Distant Horizons 3.4.1 leaves the framebuffer the game reads textures with
+        // no colour to read: every picture the game takes is black from then on.
+        if (context.computeOnClient(minecraft -> straightFromTexture(minecraft.gameRenderer.mainRenderTarget(), path))) {
+            log("screenshot " + path);
+            return path;
+        }
+        *///?}
         context.runOnClient(minecraft -> net.minecraft.client.Screenshot.takeScreenshot(minecraft.getMainRenderTarget(),
                 image -> {
                     try (image) {
@@ -306,6 +314,42 @@ public final class Scene {
         /*return screenshot(context, scenario, name);
         *///?}
     }
+
+    //? if >=26.3 {
+    /*/^* The picture read from its texture with OpenGL, through no framebuffer; false with Vulkan. ^/
+    private static boolean straightFromTexture(com.mojang.blaze3d.pipeline.RenderTarget target, java.nio.file.Path path) {
+        if (!(target.getColorTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture texture)) return false;
+        int w = target.width, h = target.height;
+        java.nio.ByteBuffer pixels = org.lwjgl.system.MemoryUtil.memAlloc(w * h * 4);
+        int bound = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_TEXTURE_BINDING_2D);
+        int packed = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        int row = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH);
+        try {
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, 0);
+            org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, texture.glId());
+            org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_RGBA,
+                    org.lwjgl.opengl.GL11C.GL_UNSIGNED_BYTE, pixels);
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int at = 4 * ((h - 1 - y) * w + x);
+                    image.setRGB(x, y, (pixels.get(at) & 255) << 16 | (pixels.get(at + 1) & 255) << 8 | pixels.get(at + 2) & 255);
+                }
+            }
+            java.nio.file.Files.createDirectories(path.getParent());
+            javax.imageio.ImageIO.write(image, "png", path.toFile());
+            return true;
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, bound);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, row);
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, packed);
+            org.lwjgl.system.MemoryUtil.memFree(pixels);
+        }
+    }
+    *///?}
 
     /** The impostor pages as they are in memory, at half size, side by side; where it was saved. */
     public static java.nio.file.Path screenshotAtlas(ClientGameTestContext context, Scenario scenario) {

@@ -197,9 +197,10 @@ accessible field net/minecraft/client/renderer/RenderStateShard name Ljava/lang/
 # @until 1.21.8
 accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType renderPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;
 
-# 26.4 made OpenGL's texture class package-private; the mod still reads a texture's OpenGL name.
+# 26.4 made OpenGL's texture and buffer classes package-private; the mod still reads their OpenGL names.
 # @since 26.4
 accessible class com/mojang/renderpearl/backend/opengl/GlTexture
+accessible class com/mojang/renderpearl/backend/opengl/GlBuffer
 
 # The picture thread (BakeThread) from 26.4: a render type's pipeline outside order-independent
 # transparency, which says its family; 26.4 keeps it to itself.

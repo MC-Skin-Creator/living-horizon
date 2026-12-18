@@ -22,6 +22,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.UselessReptileScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ModMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhClimbScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhFogScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhHiddenScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhHillScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhWaterScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhHeightScenario;
@@ -190,6 +191,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new VoxyLinkScenario(),
             new ImpostorShadingScenario(),
             new FarFogScenario(),
+            new DhHiddenScenario(),
             new DhFogScenario(),
             new DhWaterScenario(),
             new DhHeightScenario(),
