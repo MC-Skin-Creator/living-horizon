@@ -9,6 +9,10 @@
 #   fix: / perf:               -> patch
 #   anything else              -> no release
 #
+# A feat whose subject says "debug" (in its scope or its text) counts for nothing: a
+# tool to look and measure is no feature for the players, and one such commit made a
+# hotfix of fixes a minor (v0.21.0).
+#
 # With --min-patch, a patch bump is produced even when nothing earns a release: a
 # pre-release of develop for the testers always previews a version above the last one.
 #
@@ -54,6 +58,9 @@ else
     subjects=$(git log --format='%s')
     bodies=$(git log --format='%b')
 fi
+
+# The debug features are left out before anything is read.
+subjects=$(grep -viE '^feat(\(|!|:).*debug' <<<"$subjects" || true)
 
 bump=none
 if grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' <<<"$subjects" \
