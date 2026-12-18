@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 /**
  * A burning rock's last seconds, for the easter eggs that end with one (27, 31): a bright head
@@ -32,11 +33,11 @@ final class Fireball {
     private static final double SPEED = 5, SPEED_MORE = 3;
     /** Ticks it falls before it bursts, at least and the spread; ticks its tail keeps. */
     static final int FALL = 40, FALL_MORE = 25;
-    private static final int TAIL = 22;
+    static final int TAIL = 22;
     /** Sparks it bursts into, at least and the spread; ticks they last, the same; ticks their tails keep. */
     private static final int SPARKS = 7, SPARKS_MORE = 7, SPARK_LIFE = 18, SPARK_MORE = 16, SPARK_TAIL = 7;
-    /** Pixels across its head, its halo and the start of its tail; a spark's. */
-    private static final double HEAD = 3.5, HALO = 10, TAIL_PIXELS = 4, SPARK = 2.2;
+    /** Pixels across its head, its halo and the start of its tail; a spark's; its head when first seen far off. */
+    private static final double HEAD = 3.5, HALO = 10, TAIL_PIXELS = 4, SPARK = 2.2, FIRST = 1.3;
 
     /** One glowing point and its way: the head, or a spark. */
     private static final class Ember {
@@ -118,9 +119,27 @@ final class Fireball {
 
     /** Sets it falling along {@code path}, from {@code path.fall()} ticks before it bursts. */
     void start(Path path) {
+        start(path, null);
+    }
+
+    /**
+     * The same, its tail already behind it: {@code past.apply(i)} is where it was {@code i} ticks
+     * before its fall started (from 1), for one that came there along the same way.
+     */
+    void start(Path path, @Nullable IntFunction<Vec3> past) {
         sparks.clear();
         Vec3 from = path.before(path.fall());
-        head = new Ember(TAIL, from.x, from.y, from.z, path.velocity().x, path.velocity().y, path.velocity().z, path.fall());
+        Ember made = new Ember(TAIL, from.x, from.y, from.z, path.velocity().x, path.velocity().y, path.velocity().z, path.fall());
+        if (past != null) {
+            for (int i = 0; i < TAIL; i++) {
+                Vec3 was = past.apply(i + 1);
+                made.xs[i] = was.x;
+                made.ys[i] = was.y;
+                made.zs[i] = was.z;
+            }
+            made.kept = TAIL;
+        }
+        head = made;
     }
 
     boolean busy() {
@@ -176,7 +195,7 @@ final class Fireball {
         if (now == null && sparks.isEmpty()) return;
         List<Ember> shown = new ArrayList<>(sparks);
         boolean plain = SkyGlow.plain();
-        float core = SkyGlow.pixels(HEAD), halo = SkyGlow.pixels(HALO), tail = SkyGlow.pixels(TAIL_PIXELS), spark = SkyGlow.pixels(SPARK);
+        float spark = SkyGlow.pixels(SPARK);
         collector.draw(pose, SkyGlow.type(plain), (at, out) -> {
             if (now != null) {
                 double hx = Mth.lerp(partial, now.xs[0], now.x), hy = Mth.lerp(partial, now.ys[0], now.y), hz = Mth.lerp(partial, now.zs[0], now.z);
@@ -185,11 +204,7 @@ final class Fireball {
                     hy = now.y;
                     hz = now.z;
                 }
-                // It flickers as it burns.
-                float flicker = 0.85f + 0.15f * (float) Math.sin((now.age + partial) * 2.1);
-                trail(at, out, camera, now, hx, hy, hz, tail, 1f, plain);
-                light(at, out, camera, hx, hy, hz, halo * flicker / 2, 255, 190, 110, 70, plain);
-                light(at, out, camera, hx, hy, hz, core * flicker / 2, 255, 250, 235, 255, plain);
+                head(at, out, camera, hx, hy, hz, now.xs, now.ys, now.zs, now.kept, 1f, now.age + partial, plain);
             }
             for (Ember one : shown) {
                 // Bright as it breaks off, fading out; its tail stays a little after it.
@@ -201,17 +216,40 @@ final class Fireball {
         });
     }
 
+    /**
+     * A burning head at {@code (x, y, z)}, its tail back through where it was ({@code xs}, newest
+     * first, {@code kept} of them), {@code grow} of its full size and glow: easter egg 31's rock
+     * grows into it as it nears ({@link FarMeteor}), so that it looks the same as its fall starts.
+     * {@code t} is a clock for its flicker.
+     */
+    static void head(PoseStack.Pose at, VertexConsumer out, Vec3 camera, double x, double y, double z,
+                     double[] xs, double[] ys, double[] zs, int kept, float grow, float t, boolean plain) {
+        float core = SkyGlow.pixels(Mth.lerp(grow, FIRST, HEAD)), halo = SkyGlow.pixels(HALO * grow);
+        float tail = SkyGlow.pixels(TAIL_PIXELS * Math.max(grow, 0.3f));
+        // It flickers as it burns; pale as a star while far.
+        float flicker = 1f - grow * 0.15f + grow * 0.15f * (float) Math.sin(t * 2.1);
+        int green = (int) Mth.lerp(grow, 235, 250), blue = (int) Mth.lerp(grow, 255, 235);
+        if (kept > 0) trail(at, out, camera, xs, ys, zs, kept, x, y, z, tail, grow, plain);
+        if (grow > 0.01f) light(at, out, camera, x, y, z, halo * flicker / 2, 255, 190, 110, Math.round(70 * grow), plain);
+        light(at, out, camera, x, y, z, core * flicker / 2, Math.round(Mth.lerp(grow, 225, 255)), green, blue,
+                Math.round(Mth.lerp(grow, 190, 255)), plain);
+    }
+
     /** Its tail, from where it is now back along where it went: thinner and redder as it goes. */
     private static void trail(PoseStack.Pose at, VertexConsumer out, Vec3 camera, Ember ember, double x, double y, double z,
                               float size, float strength, boolean plain) {
+        trail(at, out, camera, ember.xs, ember.ys, ember.zs, ember.kept, x, y, z, size, strength, plain);
+    }
+
+    private static void trail(PoseStack.Pose at, VertexConsumer out, Vec3 camera, double[] xs, double[] ys, double[] zs, int kept,
+                              double x, double y, double z, float size, float strength, boolean plain) {
         if (strength <= 0) return;
         double px = x, py = y, pz = z;
-        int steps = ember.kept;
-        for (int i = 0; i < steps; i++) {
-            double qx = ember.xs[i], qy = ember.ys[i], qz = ember.zs[i];
+        for (int i = 0; i < kept; i++) {
+            double qx = xs[i], qy = ys[i], qz = zs[i];
             // A few points between two ticks, so that the tail is one streak however fast it goes.
             for (int k = 0; k < 3; k++) {
-                double t = k / 3.0, fade = (i + t) / ember.xs.length;
+                double t = k / 3.0, fade = (i + t) / xs.length;
                 float r = (float) (size * (1 - fade * 0.85)) / 2;
                 int alpha = (int) (200 * strength * (1 - fade));
                 if (alpha <= 2) continue;
