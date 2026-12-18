@@ -55,6 +55,22 @@ test('a debug feature beside a real one leaves a minor', () => {
   ]), '0.22.0');
 });
 
+test("another mod's support is a patch", () => {
+  assert.strictEqual(nextVersion(['feat(compat): support Farfield\'s far terrain']), '0.21.1');
+  assert.strictEqual(nextVersion([
+    'feat(compat): support Farfield\'s far terrain',
+    'feat(impostors): add octahedral pictures'
+  ]), '0.22.0');
+});
+
+test('a new Minecraft version is a minor', () => {
+  assert.strictEqual(nextVersion([
+    'build(targets): add a 26.4 node on Fabric and NeoForge',
+    'fix(render): port impostor baking to 26.4',
+    'feat(targets): support Minecraft 26.4'
+  ]), '0.22.0');
+});
+
 test('nothing release-worthy is a release only for the testers', () => {
   assert.strictEqual(nextVersion(['docs: reword the README']), '');
   assert.strictEqual(nextVersion(['feat(debug): add a page'], ['--min-patch']), '0.21.1');
