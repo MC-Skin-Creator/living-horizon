@@ -93,6 +93,12 @@ public final class FarMeteor implements Egg {
         return now == null ? 1 : Mth.clamp(ticksIn() / now.ticks(), 0, 1);
     }
 
+    /** For the game tests: where it will burst, while it comes near; null otherwise. */
+    public @Nullable Vec3 burstPoint() {
+        Fireball.Path chosen = path;
+        return chosen == null ? null : chosen.burst();
+    }
+
     /** For the game tests: as if the game was left and opened again, it reads back what it kept. */
     public void reopen() {
         level = null;
