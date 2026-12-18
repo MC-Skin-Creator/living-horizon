@@ -318,7 +318,8 @@ label (above). A push to `main` does this:
 - `.github/scripts/next-version.sh` derives the version from the conventional-commit
   subjects since the last tag: `feat` is a minor, `fix`/`perf` a patch, a breaking change
   a minor below 1.0.0, and `docs`/`chore`/`ci`/`refactor`/`test`/`build` alone make no
-  release. `1.0.0` is never computed: cut it by hand with the workflow's `version` input.
+  release. A `feat` whose subject says "debug" counts for nothing: `feat` is kept for what
+  players get, and a debug tool's one `feat` made the fixes of v0.21.0 a minor. `1.0.0` is never computed: cut it by hand with the workflow's `version` input.
   So is a first release at a number the commits would not give.
 - Each target builds on its own runner, or takes the pull request's jar
   (`.github/workflows/targets.yml`, shared with the testing build;
