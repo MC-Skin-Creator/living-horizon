@@ -53,6 +53,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSharingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PictureThreadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaSwitchScenario;
@@ -155,6 +156,7 @@ import java.util.stream.Collectors;
 public final class LivingHorizonGameTests implements FabricClientGameTest {
     private static final List<Scenario> SCENARIOS = List.of(
             new ImpostorsScenario(),
+            new PictureThreadScenario(),
             new DebugPanelScenario(),
             new RestingCostScenario(),
             new PublishCostScenario(),
