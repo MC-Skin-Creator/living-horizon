@@ -18,8 +18,9 @@ import org.jspecify.annotations.Nullable;
  * the sky, and bursts as easter egg 27 does ({@link Fireball}), far off and high, or much nearer
  * and low over the land. Only on this screen.
  *
- * <p>It comes from very far along the way it falls, so it stands still in the sky while the
- * player moves about, and grows as it nears: its distance shrinks by the same share each tick.
+ * <p>It comes from very far, straight towards where its fall starts as seen from where the player
+ * was when it came, so it stands still in the sky, and grows as it nears: its distance shrinks by
+ * about the same share each tick.
  * All of it is light, drawn with {@link SkyGlow}.
  *
  * <p>Secret: nothing a player reads (settings, README, changelog) says what it is.
@@ -28,8 +29,8 @@ public final class FarMeteor implements Egg {
     private static final int NUMBER = 31;
     /** Ticks it takes to come near: a whole day and night; called, half a minute. */
     private static final int APPROACH = 24000, APPROACH_CALLED = 600;
-    /** Blocks off it is first seen, along the way it falls. */
-    private static final double FAR = 40000;
+    /** Blocks past where its fall starts it is first seen; blocks past it that set how its distance shrinks at the end. */
+    private static final double FAR = 40000, LAST_SHARE = 60;
     /** Pixels across its light, when first seen and when it starts to fall; its halo's at the end. */
     private static final double FIRST = 1.4, LAST = 3.2, HALO = 9;
     /** Degrees from where the player looks it bursts, called. */
@@ -44,9 +45,10 @@ public final class FarMeteor implements Egg {
     private Fireball.@Nullable Path path;
     private boolean called;
     private int age, approach, idle;
-    /** Blocks along its way from where its fall starts to where it bursts; the way, a unit. */
-    private double fall;
-    private Vec3 way = Vec3.ZERO;
+    /** Where its fall starts; the way it comes there from, as seen from the player's eye, a unit. */
+    private Vec3 fallStart = Vec3.ZERO, way = Vec3.ZERO;
+    /** The way it will fall, a unit: its tail is drawn behind it along that. */
+    private Vec3 falling = Vec3.ZERO;
 
     FarMeteor(EggCalendar calendar) {
         this.calendar = calendar;
@@ -97,8 +99,9 @@ public final class FarMeteor implements Egg {
                 : random.nextDouble() * Math.PI * 2;
         Fireball.Path chosen = Fireball.burstPoint(self, bearing, random);
         path = chosen;
-        way = chosen.velocity().normalize();
-        fall = chosen.velocity().length() * chosen.fall();
+        fallStart = chosen.before(chosen.fall());
+        falling = chosen.velocity().normalize();
+        way = fallStart.subtract(self.getEyePosition()).normalize().reverse();
         approach = called ? APPROACH_CALLED : APPROACH;
         age = 0;
         if (!called) calendar.shown(NUMBER);
@@ -109,14 +112,13 @@ public final class FarMeteor implements Egg {
         return true;
     }
 
-    /** Where it is {@code t} ticks into its approach: back along its way from where its fall starts. */
+    /** Where it is {@code t} ticks into its approach: past where its fall starts, on the line from the eye. */
     private Vec3 at(double t) {
-        Fireball.Path chosen = path;
-        if (chosen == null) return Vec3.ZERO;
+        if (path == null) return Vec3.ZERO;
         double u = Mth.clamp(t / approach, 0, 1);
-        // Nearer by the same share each tick: it seems to grow faster and faster.
-        double off = FAR * Math.pow(fall / FAR, u);
-        return chosen.burst().subtract(way.scale(Math.max(off, fall)));
+        // Nearer by about the same share each tick, so that it seems to grow faster and faster; there at the end.
+        double off = (FAR + LAST_SHARE) * Math.pow(LAST_SHARE / (FAR + LAST_SHARE), u) - LAST_SHARE;
+        return fallStart.subtract(way.scale(Math.max(0, off)));
     }
 
     @Override
@@ -161,8 +163,8 @@ public final class FarMeteor implements Egg {
             collector.draw(pose, SkyGlow.type(plain), (p, out) -> {
                 if (grow > 0.05f) {
                     for (int k = 1; k <= 6; k++) {
-                        // Behind it along its way, a few degrees long at the end.
-                        Vec3 back = at.subtract(way.scale(off * 0.012 * grow * k));
+                        // Behind it along the way it will fall, a few degrees long at the end.
+                        Vec3 back = at.subtract(falling.scale(off * 0.012 * grow * k));
                         Fireball.light(p, out, camera, back.x, back.y, back.z, core * (1 - k / 7f), 255, (int) (200 - 15 * k),
                                 (int) (130 - 15 * k), (int) (150 * grow * (1 - k / 7f)), plain);
                     }
