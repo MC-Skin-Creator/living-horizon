@@ -289,6 +289,11 @@ public final class MobMemory {
     private static final int MAX_REMEMBERED = 2000;
     /** Nanoseconds per tick for building puppets, so that a crowd does not cost one long frame. */
     private static final long BUILD_BUDGET = 2_000_000L;
+    /**
+     * Copies made the moment their mob stops being sent, whatever they cost: the few that leave together
+     * as the player walks. Past the budget alone, the second of two was missing for a tick or two.
+     */
+    private static final int BUILT_AT_ONCE = 8;
     /** A copy not drawn for this long (nanoseconds) is frozen, with {@link FarConfig#optFreezeHidden}. */
     private static final long FREEZE_AFTER = 500_000_000L;
     /** Grounds asked for per tick, at most: a copy of a few sections each here, the rest off the game's thread. */
@@ -384,6 +389,7 @@ public final class MobMemory {
     private boolean selfKnown;
     /** Nanoseconds spent since the last tick building copies of mobs as they unloaded. */
     private long builtNow;
+    private int builtCount;
     /** In a single player world, where the server has the remembered mobs. */
     private final ServerMobs serverMobs = new ServerMobs();
     /** Rounds of guessed mobs taken in, to mark those still wanted ({@link Remembered#wantedIn}). */
@@ -963,10 +969,11 @@ public final class MobMemory {
         if (mob.underground() && Underground.hiding(level, config)) return;
         if (mob.puppet == null) {
             // A crowd unloaded at once (a teleport) is left to the ticks and their budget.
-            if (config.optBackgroundBuild && builtNow >= BUILD_BUDGET) return;
+            if (config.optBackgroundBuild && builtCount >= BUILT_AT_ONCE && builtNow >= BUILD_BUDGET) return;
             long started = System.nanoTime();
             build(mob, level);
             builtNow += System.nanoTime() - started;
+            builtCount++;
             if (mob.puppet == null) return;
         }
         mob.distance = distance(mob.x, mob.y, mob.z);
@@ -1161,6 +1168,7 @@ public final class MobMemory {
         selfKnown = true;
         renderBlocks = renderDistanceBlocks;
         builtNow = 0;
+        builtCount = 0;
         clock++;
         riders.clear();
         for (var it = live.values().iterator(); it.hasNext(); ) {
@@ -1394,7 +1402,7 @@ public final class MobMemory {
                 float home = MobMotion.home(Math.hypot(mob.x - selfX, mob.z - selfZ), handover);
                 // Easter egg 15 holds a few copies still, turned to the player: their loop waits.
                 if (Herd.turn(living)) {
-                    motion(mob).held(living, mob);
+                    motion(mob).held(living);
                 } else {
                     motion(mob).tick(living, mob, choice, clock, roam, tiny, home);
                 }

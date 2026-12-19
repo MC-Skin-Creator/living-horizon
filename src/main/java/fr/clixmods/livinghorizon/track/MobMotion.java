@@ -161,7 +161,7 @@ final class MobMotion {
     void jump(LivingEntity puppet, MobMemory.Remembered mob) {
         settle(mob, false);
         fit(puppet);
-        place(mob);
+        place(mob.x, mob.y, mob.z, mob.yaw, Float.isNaN(mob.head) ? mob.yaw : mob.head);
         air = -1;
         lift = 0;
         apply(puppet, 0);
@@ -172,12 +172,20 @@ final class MobMotion {
         MobGait.moved(puppet);
     }
 
-    private void place(MobMemory.Remembered mob) {
-        x = mob.x;
-        y = mob.y;
-        z = mob.z;
-        body = faces(mob.yaw);
-        head = faces(Float.isNaN(mob.head) ? mob.yaw : mob.head);
+    /**
+     * From where the copy is drawn, at first where its mob was last seen: the single player server may
+     * have said since that the mob is farther on, and the copy leapt there at its first tick.
+     */
+    private void start(LivingEntity puppet) {
+        place(puppet.getX(), puppet.getY(), puppet.getZ(), puppet.yBodyRot, puppet.yHeadRot);
+    }
+
+    private void place(double x, double y, double z, float bodyYaw, float headYaw) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        body = faces(bodyYaw);
+        head = faces(headYaw);
         placed = true;
     }
 
@@ -198,14 +206,9 @@ final class MobMotion {
      * fr.clixmods.livinghorizon.ambient.Herd}): its animation goes on from there once let go,
      * walking and turning to where its loop has got to rather than jumping.
      */
-    void held(LivingEntity puppet, MobMemory.Remembered mob) {
+    void held(LivingEntity puppet) {
         fit(puppet);
-        if (!placed) place(mob);
-        x = puppet.getX();
-        y = puppet.getY();
-        z = puppet.getZ();
-        body = faces(puppet.yBodyRot);
-        head = faces(puppet.yHeadRot);
+        start(puppet);
         pitch = puppet.getXRot();
         air = -1;
         lift = 0;
@@ -252,7 +255,7 @@ final class MobMotion {
     void tick(LivingEntity puppet, MobMemory.Remembered mob, MobPaths.@Nullable Choice choice, int clock, boolean roam,
               boolean tiny, float home) {
         fit(puppet);
-        if (!placed) place(mob);
+        if (!placed) start(puppet);
         following = 0;
         joined = false;
         hurrying = 1;
@@ -413,7 +416,7 @@ final class MobMotion {
     boolean follow(LivingEntity puppet, MobMemory.Remembered mob, Entity real, double hurry, FarConfig config) {
         settle(mob, false);
         fit(puppet);
-        if (!placed) place(mob);
+        if (!placed) start(puppet);
         hurrying = hurry;
         double tx = real.getX(), ty = real.getY(), tz = real.getZ();
         double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);

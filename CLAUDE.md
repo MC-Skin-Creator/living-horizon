@@ -709,6 +709,10 @@ come back, add it here in the same pull request: this file is what the next sess
   and inside the server's view distance: at a render distance of two chunks every mob stops at 32
   blocks, and this client, which hears where it is a moment late, saw it leave at 31.7: it was lost,
   then made again where the server had last shared it (`shortview` scenario).
+  A copy leaping, or missing for a tick or two, as it takes over, worse the more the game lags (a shader
+  pack): its first tick starts from where it is drawn (`MobMotion.start`), never from `mob.x`, which the
+  single player server may have moved on since; and a few copies a tick are made whatever the budget
+  (`MobMemory.BUILT_AT_ONCE`). Run `shortview` with `--shaders` for these.
   The reach also learns from where mobs are dropped (`learnReach(Entity)`): sampled once a second
   only, it came out at 10 blocks for a server sending 16. No fixed distance near the player either:
   a copy is drawn however close (it exists only while the real mob is not sent), and
