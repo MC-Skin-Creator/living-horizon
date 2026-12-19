@@ -12,7 +12,7 @@ Placeholders:
   {since}    the build before, e.g. v0.21.0-dev.984 (next and next-empty only)
 
 The changelog follows the announcement in messages of its own: "# Server" / "# Client",
-"**New**" / "**Improved**" / "**Fixed**", then the entries as the pull requests wrote them.
+"**Added**" / "**Changed**" / "**Fixed**" / "**Compatibility**", then the entries as the pull requests wrote them.
 -->
 
 ## title

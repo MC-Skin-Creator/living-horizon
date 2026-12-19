@@ -1,30 +1,31 @@
 part: client
 kind: fixed
+refs: 501
 
-en: **Mobs no longer blink as they turn back into models** — A mob near the *Simplification Distance* could vanish for a moment as it went from its simplified image back to its model. It now stays in view.
+en: Fixed mobs vanishing for a moment near *Simplification Distance* as they turn from their simplified image back into their model.
 
-fr: **Les créatures ne clignotent plus en redevenant des modèles** — Une créature proche de la *Distance de simplification* pouvait disparaître un instant en passant de son image simplifiée à son modèle. Elle reste maintenant visible.
+fr: Correction des créatures qui disparaissaient un instant près de la *Distance de simplification* en repassant de leur image simplifiée à leur modèle.
 
-de: **Kreaturen blinken nicht mehr, wenn sie wieder zu Modellen werden** — Eine Kreatur nahe der *Vereinfachungsweite* konnte kurz verschwinden, wenn sie von ihrem vereinfachten Bild zurück zu ihrem Modell wechselte. Sie bleibt jetzt sichtbar.
+de: Fehler behoben, bei dem Kreaturen nahe der *Vereinfachungsweite* kurz verschwanden, wenn sie von ihrem vereinfachten Bild zurück zu ihrem Modell wechselten.
 
-es: **Las criaturas ya no parpadean al volver a ser modelos** — Una criatura cerca de la *Distancia de simplificación* podía desaparecer un instante al pasar de su imagen simplificada a su modelo. Ahora sigue a la vista.
+es: Corregido que las criaturas desaparecieran un instante cerca de la *Distancia de simplificación* al pasar de su imagen simplificada a su modelo.
 
-it: **Le creature non lampeggiano più quando tornano modelli** — Una creatura vicina alla *Distanza di semplificazione* poteva sparire per un istante passando dalla sua immagine semplificata al suo modello. Ora resta visibile.
+it: Risolto un problema per cui le creature sparivano per un istante vicino alla *Distanza di semplificazione* passando dalla loro immagine semplificata al loro modello.
 
-pt_br: **As criaturas não piscam mais ao voltar a ser modelos** — Uma criatura perto da *Distância de simplificação* podia sumir por um instante ao passar da imagem simplificada para o modelo. Agora ela continua visível.
+pt_br: Corrigido o problema em que criaturas sumiam por um instante perto da *Distância de simplificação* ao passarem da imagem simplificada de volta para o modelo.
 
-pl: **Stworzenia nie migają już, gdy znów stają się modelami** — Stworzenie blisko *Odległości uproszczenia* mogło na chwilę zniknąć, przechodząc z uproszczonego obrazu z powrotem do modelu. Teraz pozostaje widoczne.
+pl: Naprawiono stworzenia znikające na chwilę blisko *Odległości uproszczenia*, gdy przechodzą z uproszczonego obrazu z powrotem do modelu.
 
-tr: **Canlılar yeniden modele dönerken artık yanıp sönmüyor** — *Basitleştirme Mesafesi* yakınındaki bir canlı, basit resminden yeniden modeline geçerken bir an kaybolabiliyordu. Artık görünür kalıyor.
+tr: Canlıların *Basitleştirme Mesafesi* yakınında basit resimlerinden yeniden modellerine dönerken bir an kaybolması düzeltildi.
 
-ru: **Мобы больше не мигают, снова становясь моделями** — Моб возле *Дальности упрощения* мог на мгновение исчезнуть, переходя от упрощённого изображения обратно к модели. Теперь он остаётся на виду.
+ru: Исправлено кратковременное исчезновение мобов возле *Дальности упрощения*, когда они снова превращаются из упрощённого изображения в модель.
 
-uk: **Моби більше не блимають, знову стаючи моделями** — Моб біля *Відстані спрощення* міг на мить зникнути, переходячи від спрощеного зображення назад до моделі. Тепер він лишається на виду.
+uk: Виправлено короткочасне зникнення мобів біля *Відстані спрощення*, коли вони знову перетворюються зі спрощеного зображення на модель.
 
-zh_cn: **生物变回模型时不再闪烁** — 靠近*简化距离*的生物从简化图像变回模型时，可能会消失一瞬间。现在它会一直可见。
+zh_cn: 修复了生物在*简化距离*附近从简化图像变回模型时消失一瞬间的问题。
 
-zh_tw: **生物變回模型時不再閃爍** — 靠近*簡化距離*的生物從簡化圖像變回模型時，可能會消失一瞬間。現在它會一直可見。
+zh_tw: 修正了生物在*簡化距離*附近從簡化圖像變回模型時消失一瞬間的問題。
 
-ja: **Mobがモデルに戻るときに点滅しなくなりました** — *簡略化の距離*の近くのMobが、簡略化画像からモデルに戻るときに一瞬消えることがありました。今は表示されたままです。
+ja: *簡略化の距離*の近くで、Mobが簡略化画像からモデルに戻るときに一瞬消える問題を修正しました。
 
-ko: **몹이 모델로 돌아갈 때 더 이상 깜박이지 않음** — *간소화 거리* 근처의 몹이 간소화된 이미지에서 모델로 돌아갈 때 잠깐 사라질 수 있었습니다. 이제 계속 보입니다.
+ko: *간소화 거리* 근처에서 몹이 간소화된 이미지에서 모델로 돌아갈 때 잠깐 사라지던 문제를 수정했습니다.

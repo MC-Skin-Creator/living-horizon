@@ -1,30 +1,31 @@
 part: client
-kind: improved
+kind: changed
+refs: 464
 
-en: **Lighter simplified images** — Simplified images in the *Octahedral* mode are now stored far more compactly, with no visible change. With or without shaders, they take much less video memory than before, even with resource packs of many colours, so many more of them fit within *Mob Picture Memory* and *Player Picture Memory*.
+en: Octahedral images now take much less video memory, with no visible change, even with resource packs of many colours, so many more fit within *Mob Picture Memory* and *Player Picture Memory*.
 
-fr: **Images simplifiées plus légères** — Les images simplifiées du mode *Octaédrique* sont maintenant stockées de façon bien plus compacte, sans changement visible. Avec ou sans shaders, elles prennent beaucoup moins de mémoire vidéo qu'avant, même avec des packs de ressources aux nombreuses couleurs : bien plus d'entre elles tiennent ainsi dans *Mémoire des images de créatures* et *Mémoire des images de joueurs*.
+fr: Les images octaédriques prennent maintenant bien moins de mémoire vidéo, sans changement visible, même avec des packs de ressources aux nombreuses couleurs : bien plus d'entre elles tiennent dans *Mémoire des images de créatures* et *Mémoire des images de joueurs*.
 
-de: **Leichtere vereinfachte Bilder** — Vereinfachte Bilder im Modus *Oktaeder* werden jetzt viel kompakter gespeichert, ohne sichtbaren Unterschied. Mit oder ohne Shader brauchen sie viel weniger Grafikspeicher als zuvor, selbst mit Ressourcenpaketen mit vielen Farben, sodass viel mehr von ihnen in *Speicher für Kreaturenbilder* und *Speicher für Spielerbilder* passen.
+de: Oktaeder-Bilder brauchen jetzt viel weniger Grafikspeicher, ohne sichtbaren Unterschied, selbst mit Ressourcenpaketen mit vielen Farben, sodass viel mehr in *Speicher für Kreaturenbilder* und *Speicher für Spielerbilder* passen.
 
-es: **Imágenes simplificadas más ligeras** — Las imágenes simplificadas del modo *Octaédrico* ahora se guardan de forma mucho más compacta, sin ningún cambio visible. Con o sin shaders ocupan mucha menos memoria de vídeo que antes, incluso con paquetes de recursos de muchos colores, así que caben muchas más en *Memoria de imágenes de criaturas* y *Memoria de imágenes de jugadores*.
+es: Las imágenes octaédricas ocupan ahora mucha menos memoria de vídeo, sin ningún cambio visible, incluso con paquetes de recursos de muchos colores, así que caben muchas más en *Memoria de imágenes de criaturas* y *Memoria de imágenes de jugadores*.
 
-it: **Immagini semplificate più leggere** — Le immagini semplificate del modo *Ottaedrico* ora sono salvate in modo molto più compatto, senza differenze visibili. Con o senza shader occupano molta meno memoria video di prima, anche con pacchetti di risorse dai molti colori, così ne entrano molte di più in *Memoria immagini creature* e *Memoria immagini giocatori*.
+it: Le immagini ottaedriche ora occupano molta meno memoria video, senza differenze visibili, anche con pacchetti di risorse dai molti colori, così ne entrano molte di più in *Memoria immagini creature* e *Memoria immagini giocatori*.
 
-pt_br: **Imagens simplificadas mais leves** — As imagens simplificadas do modo *Octaédrico* agora são guardadas de forma muito mais compacta, sem nenhuma mudança visível. Com ou sem shaders, elas ocupam muito menos memória de vídeo do que antes, mesmo com pacotes de recursos de muitas cores, então muitas mais cabem em *Memória de imagens de criaturas* e *Memória de imagens de jogadores*.
+pt_br: As imagens octaédricas agora ocupam muito menos memória de vídeo, sem nenhuma mudança visível, mesmo com pacotes de recursos de muitas cores, então muitas mais cabem em *Memória de imagens de criaturas* e *Memória de imagens de jogadores*.
 
-pl: **Lżejsze uproszczone obrazy** — Uproszczone obrazy w trybie *Oktaedryczny* są teraz zapisywane znacznie oszczędniej, bez widocznej różnicy. Z shaderami i bez nich zajmują znacznie mniej pamięci wideo niż wcześniej, nawet z paczkami zasobów o wielu kolorach, dzięki czemu w *Pamięć obrazów stworzeń* i *Pamięć obrazów graczy* mieści się ich znacznie więcej.
+pl: Obrazy oktaedryczne zajmują teraz znacznie mniej pamięci wideo, bez widocznej różnicy, nawet z paczkami zasobów o wielu kolorach, więc w *Pamięć obrazów stworzeń* i *Pamięć obrazów graczy* mieści się ich znacznie więcej.
 
-tr: **Daha hafif basit resimler** — *Oktahedral* moddaki basit resimler artık görünürde hiçbir değişiklik olmadan çok daha sıkı saklanıyor. Gölgelendiricilerle de gölgelendiriciler olmadan da, çok renkli kaynak paketleriyle bile eskisinden çok daha az video belleği kullanıyorlar, böylece *Canlı Resimleri Belleği* ve *Oyuncu Resimleri Belleği* çok daha fazlasını alıyor.
+tr: Oktahedral resimler artık görünürde hiçbir değişiklik olmadan, çok renkli kaynak paketleriyle bile çok daha az video belleği kullanıyor; böylece *Canlı Resimleri Belleği* ve *Oyuncu Resimleri Belleği* çok daha fazlasını alıyor.
 
-ru: **Более лёгкие упрощённые изображения** — Упрощённые изображения в режиме *Октаэдр* теперь хранятся гораздо компактнее, без видимых изменений. С шейдерами и без них они занимают гораздо меньше видеопамяти, чем раньше, даже с наборами ресурсов со множеством цветов, поэтому в *Память картинок мобов* и *Память картинок игроков* их помещается гораздо больше.
+ru: Октаэдрические изображения теперь занимают гораздо меньше видеопамяти, без видимых изменений, даже с наборами ресурсов со множеством цветов, поэтому в *Память картинок мобов* и *Память картинок игроков* их помещается гораздо больше.
 
-uk: **Легші спрощені зображення** — Спрощені зображення в режимі *Октаедр* тепер зберігаються значно компактніше, без видимих змін. Із шейдерами й без них вони займають набагато менше відеопам'яті, ніж раніше, навіть із пакетами ресурсів із багатьма кольорами, тож у *Пам'ять зображень мобів* і *Пам'ять зображень гравців* їх вміщується значно більше.
+uk: Октаедричні зображення тепер займають значно менше відеопам'яті, без видимих змін, навіть із пакетами ресурсів із багатьма кольорами, тож у *Пам'ять зображень мобів* і *Пам'ять зображень гравців* їх вміщується значно більше.
 
-zh_cn: **更轻量的简化图像** — *八面体*模式下的简化图像现在以紧凑得多的方式存储，外观没有任何变化。无论是否启用光影，即使使用颜色丰富的资源包，它们占用的显存也比以前少得多，因此*生物图片显存*和*玩家图片显存*能容纳多得多的图像。
+zh_cn: 八面体图像现在占用的显存少得多，外观没有任何变化，即使使用颜色丰富的资源包也是如此，因此*生物图片显存*和*玩家图片显存*能容纳多得多的图像。
 
-zh_tw: **更輕量的簡化圖像** — *八面體*模式下的簡化圖像現在以緊湊得多的方式儲存，外觀沒有任何變化。無論是否使用光影，即使使用色彩豐富的資源包，它們占用的顯示記憶體也比以前少得多，因此*生物圖片顯示記憶體*和*玩家圖片顯示記憶體*能容納多得多的圖像。
+zh_tw: 八面體圖像現在佔用的顯示記憶體少得多，外觀沒有任何變化，即使使用顏色豐富的資源包也是如此，因此*生物圖片顯示記憶體*和*玩家圖片顯示記憶體*能容納多得多的圖像。
 
-ja: **より軽い簡略化画像** — *八面体*モードの簡略化画像が、見た目を変えずにはるかにコンパクトに保存されるようになりました。シェーダーの有無にかかわらず、色数の多いリソースパックを使っていても以前よりビデオメモリの使用量が大きく減り、*Mob画像のメモリ*と*プレイヤー画像のメモリ*にはるかに多くの画像が収まります。
+ja: 八面体画像が、見た目を変えずに、色数の多いリソースパックでもビデオメモリの使用量が大きく減り、*Mob画像のメモリ*と*プレイヤー画像のメモリ*にはるかに多く収まるようになりました。
 
-ko: **더 가벼워진 간소화된 이미지** — *팔면체* 모드의 간소화된 이미지가 이제 겉모습은 그대로인 채 훨씬 더 압축적으로 저장됩니다. 셰이더 사용 여부와 관계없이, 색이 많은 리소스 팩을 쓰더라도 이전보다 비디오 메모리를 훨씬 적게 사용하므로, *몹 그림 메모리*와 *플레이어 그림 메모리*에 훨씬 더 많은 이미지가 들어갑니다.
+ko: 팔면체 이미지가 이제 겉보기에는 아무 변화 없이, 색이 많은 리소스 팩에서도 비디오 메모리를 훨씬 적게 쓰므로, *몹 그림 메모리*와 *플레이어 그림 메모리*에 훨씬 더 많이 들어갑니다.

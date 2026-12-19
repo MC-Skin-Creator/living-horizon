@@ -44,7 +44,8 @@ function entriesOf(since) {
     }
     if (diff !== null) {
       const changed = new Set(diff.split('\n').filter(Boolean).map(f => f.replace(/^changelog\/unreleased\//, '')));
-      return waiting.filter(f => changed.has(f.file)).map(f => ({ part: f.part, kind: f.kind, text: f.en }));
+      return waiting.filter(f => changed.has(f.file))
+        .map(f => ({ part: f.part, kind: f.kind, text: f.kind === fragments.SUMMARY ? f.en : fragments.bullet(f.en, f.refs) }));
     }
   }
   const file = fragments.ROOT + '/changelog/en.md';
@@ -54,17 +55,18 @@ function entriesOf(since) {
 
 /**
  * The changelog as Discord messages of LIMIT characters at most, split between two
- * bullets only: "# Server" / "# Client" for the parts, "**New**" and so on for the
- * kinds, both repeated at the top of a continuation.
+ * bullets only: "# Server" / "# Client" for the parts, "**Added**" and so on for the
+ * kinds, both repeated at the top of a continuation. The summary and the closing "More bug
+ * fixes and improvements" are left out: a build's message lists what it brings.
  */
 function changelogMessages(entries) {
   const bullets = [];
   let part = null, kind = null;
-  for (const line of fragments.render(entries, 'en').split('\n')) {
+  for (const line of fragments.linked(fragments.render(entries, 'en')).split('\n')) {
     const h3 = /^### (.+)$/.exec(line), h4 = /^#### (.+)$/.exec(line);
     if (h3) part = '# ' + h3[1];
     else if (h4) kind = '**' + h4[1] + '**';
-    else if (line.startsWith('- ')) {
+    else if (line.startsWith('- ') && line.slice(2) !== fragments.MORE.en) {
       // One bullet always fits a message with its two headings.
       const text = line.length > LIMIT - 100 ? line.slice(0, LIMIT - 101) + '…' : line;
       bullets.push({ part, kind, text });

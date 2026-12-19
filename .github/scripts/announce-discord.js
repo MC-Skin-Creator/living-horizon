@@ -29,15 +29,19 @@ const LANGS = ['en', 'fr'];
 const PROJECT = 'Living Horizon';
 const SITE_URL = process.env.LH_SITE_URL || 'https://github.com/MC-Skin-Creator/living-horizon/releases';
 
+const fragments = require('./changelog-fragments');
+// Each heading of en.md and fr.md, by kind (languages.json), and the older words too.
 const KINDS = {
-  new: 'new', nouveautés: 'new',
-  improved: 'improved', améliorations: 'improved',
-  fixed: 'fixed', corrections: 'fixed'
+  new: 'added', nouveautés: 'added', improved: 'changed', améliorations: 'changed'
 };
-const HEADINGS = {
-  en: { new: 'New', improved: 'Improved', fixed: 'Fixed' },
-  fr: { new: 'Nouveautés', improved: 'Améliorations', fixed: 'Corrections' }
-};
+const HEADINGS = {};
+for (const lang of LANGS) {
+  HEADINGS[lang] = {};
+  fragments.KINDS.forEach((kind, k) => {
+    HEADINGS[lang][kind] = fragments.HEADINGS[lang][k];
+    KINDS[fragments.HEADINGS[lang][k].toLowerCase()] = kind;
+  });
+}
 const AREAS = { server: 'server', serveur: 'server', client: 'client' };
 const AREA_NAMES = { en: { server: 'Server', client: 'Client' }, fr: { server: 'Serveur', client: 'Client' } };
 const LINK = { en: 'Full changelog', fr: 'Journal complet' };
@@ -81,7 +85,7 @@ function parse(markdown) {
 }
 
 const markdownOf = (release, lang) => release.sections
-  .map(s => '**' + HEADINGS[lang][s.kind] + '**\n' + s.items.map(i => '• ' + i).join('\n'))
+  .map(s => '**' + HEADINGS[lang][s.kind] + '**\n' + s.items.map(i => '• ' + fragments.linked(i)).join('\n'))
   .join('\n\n');
 
 // One message per area (Server, then Client): a single embed holds 4096 characters, and

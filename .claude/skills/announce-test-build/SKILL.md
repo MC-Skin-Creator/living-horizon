@@ -53,15 +53,15 @@ posted: the message is handed back to the user to paste.
 
    ```
    # Server
-   **Improved**
+   **Changed**
    - …
    # Client
-   **New**
+   **Added**
    - …
    ```
 
-   - `### Server` / `### Client` become `# Server` / `# Client`, `#### New` and so on become
-     `**New**`; the bullets are copied as they are;
+   - `### Server` / `### Client` become `# Server` / `# Client`, `#### Added` and so on become
+     `**Added**`; the bullets are copied as they are;
    - **Discord limits a message to 2000 characters**: the official text is longer, so split
      the thread into several messages, only between two bullets (never inside one), repeating
      the `# Client` and `**Fixed**` heading at the top of a continuation. Count each message;

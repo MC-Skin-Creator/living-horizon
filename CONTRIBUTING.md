@@ -17,7 +17,7 @@ clone private and open a pull request when it is ready.
    you are not credited yet).
 6. If the change shows to players, add a file to `changelog/unreleased/` (its `README.md`
    shows how): one short sentence a player understands, in every language the mod ships
-   (`changelog/languages.json`), for *Server* or *Client* and *New*, *Improved* or *Fixed*.
+   (`changelog/languages.json`), for *Server* or *Client* and *Added*, *Changed*, *Fixed* or *Compatibility*.
    Write the ones you can and say which are missing in the pull request: they are added
    before it is merged. Never edit `changelog/<code>.md` yourself: the release writes them.
 
