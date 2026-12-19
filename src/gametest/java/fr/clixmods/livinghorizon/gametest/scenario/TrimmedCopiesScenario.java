@@ -20,9 +20,9 @@ import java.util.UUID;
 
 /**
  * Copies left behind by the memory's own limit (issue #502: "fake mobs that never go away, even
- * right next to them", since 0.20). Past its limit the memory drops the mobs met longest ago; one of
- * them drawn at that moment must go from the screen with it. Kept drawn, nothing could forget it any
- * more: it stood still for good, beside its real mob once that came back.
+ * right next to them", since 0.20). Past its limit the memory dropped the mobs met longest ago, those
+ * drawn at that moment too: kept on screen, nothing could forget one any more, and it stood still for
+ * good, beside its real mob once that came back; taken off it, it blinked. One drawn is never let go.
  */
 public final class TrimmedCopiesScenario implements Scenario {
     /** More than the memory keeps of mobs met. */
@@ -48,8 +48,7 @@ public final class TrimmedCopiesScenario implements Scenario {
             Scene.command(world, "tp @a 0 ~ -400");
             context.waitTicks(100);
             context.runOnClient(minecraft -> {
-                long cows = FarPlayerTracker.get().mobs().shown().stream()
-                        .filter(mob -> mob.type().equals("minecraft:cow") && mob.puppet() != null).count();
+                long cows = cowsDrawn();
                 Scene.log("trimmedcopies cow copies drawn before the crowd: " + cows);
                 if (cows == 0) throw new AssertionError("the cow was not drawn as a copy");
                 // A crowd met since, far off: the memory goes past its limit and drops the oldest, the cow.
@@ -62,7 +61,12 @@ public final class TrimmedCopiesScenario implements Scenario {
                 FarPlayerTracker.get().mobs().adopt(new MobScan.Result(dimension, 1875, 0, 0, 1, crowd));
             });
             context.waitTicks(60);
-            context.runOnClient(minecraft -> Scene.log("trimmedcopies orphans after the crowd: " + orphans(minecraft)));
+            // A mob drawn now is never the one let go: it vanished, and came back at the server's next word.
+            context.runOnClient(minecraft -> {
+                long cows = cowsDrawn();
+                Scene.log("trimmedcopies after the crowd: orphans " + orphans(minecraft) + ", cow copies drawn " + cows);
+                if (cows == 0) throw new AssertionError("the memory let go a cow it was drawing");
+            });
             // Back by the real cow: no copy of it may stand there.
             Scene.command(world, "tp @a 0 ~ 30");
             context.waitTicks(100);
@@ -84,6 +88,11 @@ public final class TrimmedCopiesScenario implements Scenario {
                 }
             });
         }
+    }
+
+    private static long cowsDrawn() {
+        return FarPlayerTracker.get().mobs().shown().stream()
+                .filter(mob -> mob.type().equals("minecraft:cow") && mob.puppet() != null).count();
     }
 
     /** Copies drawn whose mob the memory no longer holds: nothing can forget them any more. */

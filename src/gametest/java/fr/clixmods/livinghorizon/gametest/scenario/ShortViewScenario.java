@@ -259,7 +259,8 @@ public final class ShortViewScenario implements Scenario {
                 double moved = Math.hypot(entity.getX() - last[0], entity.getZ() - last[1]);
                 // Not drawn, it goes straight to its place: there when it shows again.
                 if (unseen.contains(id)) {
-                    undrawn++;
+                    // Two ticks may go by without a frame: a copy made just now has not had one yet.
+                    if (!turned) undrawn++;
                     continue;
                 }
                 // The game moves the real one as it likes, when the server lags: only the copy is the mod's.
