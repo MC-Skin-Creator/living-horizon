@@ -393,7 +393,14 @@ public final class BakeThread {
             SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
             window = SDLVideo.SDL_CreateWindow("Living Horizon pictures", 1, 1,
                     SDLVideo.SDL_WINDOW_OPENGL | SDLVideo.SDL_WINDOW_HIDDEN);
-            context = window == 0 ? 0 : SDLVideo.SDL_GL_CreateContext(window);
+            // Made on this thread, whose current context is the game's, the one it shares with: SDL's
+            // own function, past the Java method, which Ixeris hands to the main thread, where no
+            // context is current, and the textures were not shared (the pictures read red). Not on
+            // macOS, whose windows take their contexts on the main thread only; the first job finds
+            // an unshared context there ({@code shares}).
+            boolean direct = org.lwjgl.system.Platform.get() != org.lwjgl.system.Platform.MACOSX;
+            context = window == 0 ? 0 : direct ? org.lwjgl.system.JNI.invokePP(window, SDLVideo.Functions.GL_CreateContext)
+                    : SDLVideo.SDL_GL_CreateContext(window);
             SDLVideo.SDL_GL_SetAttribute(SDLVideo.SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 0);
             // Making the new context changed the game's thread's: given back at once.
             SDLVideo.SDL_GL_MakeCurrent(mainWindow, mainContext);
@@ -596,8 +603,19 @@ public final class BakeThread {
         held = (long) width * height * 2 * ImpostorAtlas.PIXEL_BYTES + vertexBytes;
     }
 
+    /** Whether the context was found to share the game's textures, looked at on the first job. */
+    private static boolean shares;
+
     private static void draw(Job job) {
         int width = job.width, height = job.height, render = job.render, views = job.moves.length;
+        // Before the thread makes a texture of its own: one of the game's is a texture here only in a
+        // context that shares them. Unshared, the last texture bound (its depth) was read, all red.
+        if (!shares) {
+            for (Piece piece : job.pieces) {
+                if (!GL33C.glIsTexture((int) piece.texture)) throw new IllegalStateException("its context does not share the game's textures");
+            }
+            shares = true;
+        }
         target(width, height);
         GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, framebuffer);
         GL33C.glViewport(0, 0, width, height);
