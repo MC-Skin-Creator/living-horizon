@@ -40,6 +40,9 @@ REPO = HERE.parents[2]
 HOME = Path(os.environ.get("LH_BENCH_HOME", Path.home() / "living-horizon-bench")).resolve()
 WINDOWS = os.name == "nt"
 SCENARIO = "regression"
+# Played right after it in the same game: mobs that vanish and come back, which no still picture shows.
+MOTION, MOTION_CLASS = "blinks", "BlinksScenario.java"
+SCENARIOS = Path("src/gametest/java/fr/clixmods/livinghorizon/gametest/scenario")
 USER_AGENT = "living-horizon-regression-bench"
 
 
@@ -448,8 +451,10 @@ def stray_games() -> None:
 def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     gradlew = src / ("gradlew.bat" if WINDOWS else "gradlew")
+    # An older build has no scene in motion: its still pictures alone.
+    last = MOTION if (src / SCENARIOS / MOTION_CLASS).is_file() else SCENARIO
     command = [str(gradlew), f":{node}:runClientGameTest", "--configure-on-demand", "--console=plain",
-               f"-Plh.scenario={SCENARIO}"]
+               f"-Plh.scenario={SCENARIO}" + (f",{MOTION}" if last == MOTION else "")]
     if setup["mods"]:
         command.append(f"-Plh.mods={setup['mods']}")
     if setup["pack"]:
@@ -467,20 +472,23 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
         process = subprocess.Popen(command, cwd=src, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace")
-        seen = {"done": False}
+        seen = {"done": False, "ended": False}
 
         def pump():
             for line in process.stdout:
                 log.write(line)
-                if f"LHTEST scenario {SCENARIO} done" in line:
-                    seen["done"] = True
+                if f"LHTEST scenario {last} done" in line:
+                    seen["done"] = seen["ended"] = True
+                # A game whose scenario failed may never close.
+                elif "AssertionError" in line:
+                    seen["ended"] = True
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
         stopped = None
         while process.poll() is None:
             time.sleep(2)
-            if seen["done"] and done_at is None:
+            if seen["ended"] and done_at is None:
                 done_at = time.time()
             if done_at and time.time() - done_at > 120:
                 stopped = "hung after the scenario ended"
@@ -920,8 +928,7 @@ def report(run: Path, summary: dict, config: dict) -> None:
 
 def command_run(args, config: dict) -> Path:
     src, label = checkout(args.ref, config)
-    if not (src / "src" / "gametest" / "java" / "fr" / "clixmods" / "livinghorizon" / "gametest" / "scenario"
-            / "RegressionScenario.java").is_file():
+    if not (src / SCENARIOS / "RegressionScenario.java").is_file():
         sys.exit(f"bench: {label} has no regression scenario (it came after this build)")
     tables = nodes_of(src)
     base_loader = tables["deps"]["fabric_loader"] if "deps" in tables else "0"

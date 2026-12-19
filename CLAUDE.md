@@ -698,7 +698,11 @@ come back, add it here in the same pull request: this file is what the next sess
   next word made their copies again, at every mob unloaded. `pastLimit` never takes those, and the
   limit is looked at once a second. Only the farthest ones, as they or the player move: past *Max
   Mobs* two about as far took each other's place at every choice; one already drawn counts a tenth
-  nearer (`MobMemory.rank`). `MemoryLimitTest` and the `trimmedcopies` scenario check it.
+  nearer (`MobMemory.rank`), and the last places are kept for those drawn (`MobMemory.taken`), since mobs
+  passing from the game to the mod and back change how many there are. `MemoryLimitTest`, the
+  `trimmedcopies` scenario and the `blinks` one (3600 mobs, standing still and moving; the regression
+  bench plays it) check it. To count blinks, count the mobs missing too: `LiveTrace` sees only those back
+  soon, and a thousand gone in ten seconds read there as a dozen blinks.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.

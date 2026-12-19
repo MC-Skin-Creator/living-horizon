@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
@@ -283,6 +284,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new BenchmarkScenario(),
             new BenchmarkWorldScenario(),
             new RegressionScenario(),
+            new BlinksScenario(),
             new MinecartsScenario(),
             new OtherDimensionScenario());
 
