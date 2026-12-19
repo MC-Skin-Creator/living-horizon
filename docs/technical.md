@@ -2087,7 +2087,9 @@ draws with the game's projection as long as the game's plane reaches as far as i
 (`extendFar` leaves a projection that does). Our figures are drawn after it, against that depth:
 its hills hide them like any block, and nothing is merged. `GhostRenderer.farPlane` keeps the
 game's plane at least as far as OmniGen's (`OmniGenLink.farPlane`, read from its renderer), so
-the two never disagree whichever mixin runs last. Under a shader pack OmniGen leaves the game's
+the two never disagree whichever mixin runs last. In game (0.3.40.3) OmniGen's hook answers first
+and ours never runs: the game's plane is OmniGen's alone, and `/livinghorizon lod` compares the two,
+asked of the game. A distant player past that plane (2048 blocks by default) is cut off. Under a shader pack OmniGen leaves the game's
 plane alone and draws with a farther one of its own: the two depths do not agree, and its terrain
 may not hide distant figures there. Not done yet.
 

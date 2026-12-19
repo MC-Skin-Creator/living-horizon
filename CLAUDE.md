@@ -510,7 +510,8 @@ come back, add it here in the same pull request: this file is what the next sess
   the repository, and reach it by reflection only: the jar says "All Rights Reserved".
 - **OmniGen** (NeoForge 1.21.1; no API, no source): it draws its voxels into the game's own depth
   before the entities, with the game's projection, as long as the game's far plane reaches its own
-  (`GameRenderer.getDepthFar`, which it pushes out; `GhostRenderer.farPlane` keeps ours as far).
+  (`GameRenderer.getDepthFar`, which it pushes out; its hook answers before ours, which then never
+  runs: `/livinghorizon lod` compares the two planes, asked of the game).
   Distant mobs through its hills: a plane nearer than its own (a shader pack on, where it leaves
   the game's plane alone: not matched yet). Mobs hidden as over the void: `OmniGenSource` reads only
   the chunks it keeps awake, its surface map elsewhere (`/livinghorizon lod` counts both). When

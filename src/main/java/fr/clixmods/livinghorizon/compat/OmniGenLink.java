@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.compat;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.render.DepthFar;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -42,7 +43,6 @@ public final class OmniGenLink {
     /** {@code LodFog.range()} ({@code {start, end}}, not public) and {@code LodFog.ENABLED}, {@code SPHERICAL}. */
     private static @Nullable MethodHandle fogRange;
     private static @Nullable VarHandle fogOn, fogSpherical;
-    private static volatile float lastFarPlane;
 
     private OmniGenLink() {
     }
@@ -137,7 +137,6 @@ public final class OmniGenLink {
         if (handle == null || !draws(Minecraft.getInstance())) return 0f;
         try {
             float far = (float) handle.invokeExact();
-            lastFarPlane = far;
             return far > 0f ? far : 0f;
         } catch (Throwable e) {
             depthFar = null;
@@ -187,14 +186,19 @@ public final class OmniGenLink {
         STATUS.fallback(what);
     }
 
-    /** For {@code /livinghorizon lod}. */
+    /**
+     * For {@code /livinghorizon lod}: OmniGen's far plane against the game's, as the game's
+     * projection takes it. OmniGen's hook into {@code getDepthFar} may answer before ours, so the
+     * game's plane is asked of the game itself.
+     */
     static String status() {
         linked();
         if (!linked) return STATUS.describe();
         Minecraft minecraft = Minecraft.getInstance();
         if (!draws(minecraft)) return STATUS.describe() + "; draws nothing here (its far terrain off, or a level with a ceiling)";
-        float far = lastFarPlane;
-        return far > 0f ? STATUS.describe() + "; far plane shared at " + Math.round(far) + " blocks"
-                : STATUS.describe() + "; far plane not shared (a shader pack on?): its terrain may not hide distant mobs";
+        float omnigen = farPlane(), game = DepthFar.of(minecraft);
+        if (omnigen <= 0f) return STATUS.describe() + "; its far plane not given to the game (a shader pack on?): its terrain may not hide distant mobs";
+        return STATUS.describe() + String.format(java.util.Locale.ROOT, "; far plane %.0f blocks, the game's %.0f: %s", omnigen, game,
+                game >= omnigen - 0.5f ? "matched" : "nearer, its terrain may be drawn over distant mobs");
     }
 }
