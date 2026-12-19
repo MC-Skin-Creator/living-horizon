@@ -711,7 +711,9 @@ them. Its answer is applied to the mobs it found, and to those it moved the time
 
 - The ones it still moves (past the distance it sends them at, but inside the simulation
   distance) are followed by their copies, at its pace and facing the way they face, with no
-  animation of their own.
+  animation of their own. A copy away from its mob (it strolled before the server moved the mob
+  again) walks to it, never faster than the mob itself goes and its kind's walk together
+  (`MobMotion.followPace`).
 - A pet sits or stands as it does there, which the client is never told once it is far.
 - One that dies there is forgotten, and what the server shared of it before is set aside until
   it says something new: read again, it brought the copy back for a few seconds.
@@ -2245,9 +2247,10 @@ the depth of the picture, where Voxy's or Distant Horizons' terrain already is (
    (`drawQueries`); a failure of the one draw falls back to it for the session.
 2. The answers are read once the GPU has them (the fence passed, or the last query of the
    batch done), up to 4 frames of them waiting, never waited for.
-3. A mob whose last answer is "no pixel passed" is not drawn. It is asked about again on the
-   next frame that has room for a batch, so it comes back as soon as one pixel of it would
-   show.
+3. A mob whose last answer is "no pixel passed" is not drawn, once it has not shown for 400 ms
+   (`Sighting`): at the edge of a hill the answer turns several times a second. It is asked
+   about again on the next frame that has room for a batch, so it comes back as soon as one pixel
+   of it would show.
 
 On 26.3's GPU device path (see [Distant Horizons](#distant-horizons)), the boxes are tested
 in `compat/FarDepthGpu` and the answers read back from there, a capped number per frame.

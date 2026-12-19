@@ -35,6 +35,30 @@ class SightingTest {
     }
 
     @Test
+    void aMobAtTheEdgeOfAHillDoesNotBlink() {
+        // Seen by a pixel or two: the answer turns every other frame, at 100 frames a second.
+        Sighting mob = new Sighting();
+        for (long frame = 10; frame < 200; frame++) {
+            mob.answer(frame % 4 < 2, frame - 1);
+            if (frame > 12) assertFalse(mob.hidden(frame, frame * 10 * MS, true), "blinked at frame " + frame);
+            else mob.hidden(frame, frame * 10 * MS, true);
+        }
+    }
+
+    @Test
+    void aMobGoneBehindAHillIsLeftOutSoonAfter() {
+        Sighting mob = new Sighting();
+        mob.answer(true, 10);
+        assertFalse(mob.hidden(11, 0, true));
+        long hiddenAt = 0;
+        for (long frame = 12; frame < 200 && hiddenAt == 0; frame++) {
+            mob.answer(false, frame - 1);
+            if (mob.hidden(frame, (frame - 11) * 10 * MS, true)) hiddenAt = (frame - 11) * 10;
+        }
+        assertTrue(hiddenAt > 200 && hiddenAt < 600, "left out after " + hiddenAt + " ms");
+    }
+
+    @Test
     void mobsAreDrawnOnceTheGpuStopsAnswering() {
         Sighting mob = new Sighting();
         mob.answer(false, 10);

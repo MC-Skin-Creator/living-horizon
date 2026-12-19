@@ -206,6 +206,8 @@ public final class MobMemory {
 
         /** Said by the renderer each frame it draws this copy. */
         public void drawn() { drawnAt = System.nanoTime(); }
+        /** When it was last drawn, 0 for never: for the game tests. */
+        public long drawnAt() { return drawnAt; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
@@ -287,6 +289,11 @@ public final class MobMemory {
     private static final int MAX_REMEMBERED = 2000;
     /** Nanoseconds per tick for building puppets, so that a crowd does not cost one long frame. */
     private static final long BUILD_BUDGET = 2_000_000L;
+    /**
+     * Copies made the moment their mob stops being sent, whatever they cost: the few that leave together
+     * as the player walks. Past the budget alone, the second of two was missing for a tick or two.
+     */
+    private static final int BUILT_AT_ONCE = 8;
     /** A copy not drawn for this long (nanoseconds) is frozen, with {@link FarConfig#optFreezeHidden}. */
     private static final long FREEZE_AFTER = 500_000_000L;
     /** Grounds asked for per tick, at most: a copy of a few sections each here, the rest off the game's thread. */
@@ -382,6 +389,7 @@ public final class MobMemory {
     private boolean selfKnown;
     /** Nanoseconds spent since the last tick building copies of mobs as they unloaded. */
     private long builtNow;
+    private int builtCount;
     /** In a single player world, where the server has the remembered mobs. */
     private final ServerMobs serverMobs = new ServerMobs();
     /** Rounds of guessed mobs taken in, to mark those still wanted ({@link Remembered#wantedIn}). */
@@ -920,7 +928,7 @@ public final class MobMemory {
         // Gone right next to us: killed, despawned, picked up - not out of range. Next to us is
         // well inside where this server sends that kind: a server that stops sending mobs at 24
         // blocks drops every one of them closer than 32, and none of them was remembered.
-        if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()))) {
+        if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()), renderBlocks)) {
             forget(mob.getUUID());
             return;
         }
@@ -961,10 +969,11 @@ public final class MobMemory {
         if (mob.underground() && Underground.hiding(level, config)) return;
         if (mob.puppet == null) {
             // A crowd unloaded at once (a teleport) is left to the ticks and their budget.
-            if (config.optBackgroundBuild && builtNow >= BUILD_BUDGET) return;
+            if (config.optBackgroundBuild && builtCount >= BUILT_AT_ONCE && builtNow >= BUILD_BUDGET) return;
             long started = System.nanoTime();
             build(mob, level);
             builtNow += System.nanoTime() - started;
+            builtCount++;
             if (mob.puppet == null) return;
         }
         mob.distance = distance(mob.x, mob.y, mob.z);
@@ -1159,6 +1168,7 @@ public final class MobMemory {
         selfKnown = true;
         renderBlocks = renderDistanceBlocks;
         builtNow = 0;
+        builtCount = 0;
         clock++;
         riders.clear();
         for (var it = live.values().iterator(); it.hasNext(); ) {
@@ -1392,7 +1402,7 @@ public final class MobMemory {
                 float home = MobMotion.home(Math.hypot(mob.x - selfX, mob.z - selfZ), handover);
                 // Easter egg 15 holds a few copies still, turned to the player: their loop waits.
                 if (Herd.turn(living)) {
-                    motion(mob).held(living, mob);
+                    motion(mob).held(living);
                 } else {
                     motion(mob).tick(living, mob, choice, clock, roam, tiny, home);
                 }
@@ -1902,12 +1912,15 @@ public final class MobMemory {
     /**
      * Closer than this, in blocks across, a mob of a kind the server sends this far (0 when not
      * known yet) was not dropped for being out of range: it is forgotten rather than remembered.
-     * Never past where the server stops sending it, less a margin. Not known, nothing is forgotten
-     * for its distance alone: a copy left of a mob that is not there is forgotten a few seconds
-     * later ({@link #reconcile}), and a dead one never gets one.
+     * Never past where the server stops sending it, less a margin: that far, or its view distance
+     * ({@code view}, {@link ServerView}) when shorter. With a render distance of two chunks every
+     * mob stops at 32 blocks, and this client hears where it is a moment late: one walking out was
+     * lost a little closer. Not known, nothing is forgotten for its distance alone: a copy left of
+     * a mob that is not there is forgotten a few seconds later ({@link #reconcile}), and a dead one
+     * never gets one.
      */
-    static double goneNear(double sent) {
-        return Math.min(GONE_NEAR, sent - GONE_EDGE);
+    static double goneNear(double sent, double view) {
+        return Math.min(GONE_NEAR, Math.min(sent, view) - GONE_EDGE);
     }
 
     /**
