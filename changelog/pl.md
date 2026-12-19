@@ -2,6 +2,15 @@
 
 ## Następna wersja
 
+## 0.21.1 — 2026-12-18
+
+### Klient
+
+#### Poprawki
+- **Zasłonięte stworzenia znów pomijane z Distant Horizons** — Z opcją *Pomijaj zasłonięte* odległe stworzenia za wzgórzami Distant Horizons są znów pomijane, zamiast być wszystkie niepotrzebnie rysowane, choć nie było ich widać. Odzyskujesz w ten sposób klatki na sekundę, które kosztowały. (Minecraft 26.3 z OpenGL, bez shaderów.)
+- **Stabilna woda z Distant Horizons** — Woda na skraju zasięgu renderowania wygląda teraz tak samo z Living Horizon, jak bez niego, zamiast migotać na tle wody Distant Horizons. (Minecraft 26.3, bez Iris.)
+- **Zasłonięte stworzenia pomijane także w ruchu** — Z opcją *Pomijaj zasłonięte* odległe stworzenia za wzgórzami i budowlami pozostają teraz pomijane, gdy szybko obracasz kamerę lub się poruszasz, zamiast być na chwilę znów rysowane, choć nie było ich widać. Zapobiega to niepotrzebnym spadkom liczby klatek na sekundę.
+
 ## 0.21.0 — 2026-12-16
 
 ### Klient

@@ -2,6 +2,15 @@
 
 ## Próxima versão
 
+## 0.21.1 — 2026-12-18
+
+### Cliente
+
+#### Correções
+- **Criaturas ocultas puladas de novo com o Distant Horizons** — Com *Pular criaturas ocultas*, as criaturas distantes atrás das colinas do Distant Horizons voltam a ser puladas, em vez de serem todas desenhadas à toa mesmo sem você poder vê-las. Assim você recupera os quadros por segundo que elas custavam. (Minecraft 26.3 com OpenGL, sem shaders.)
+- **Água estável com o Distant Horizons** — A água na borda da distância de renderização agora fica igual com o Living Horizon e sem ele, em vez de piscar contra a água do Distant Horizons. (Minecraft 26.3, sem o Iris.)
+- **Criaturas ocultas continuam puladas em movimento** — Com *Pular criaturas ocultas*, as criaturas distantes atrás de colinas e construções agora continuam puladas quando você gira a câmera rápido ou se move, em vez de serem desenhadas de novo por um instante mesmo sem você poder vê-las. Isso evita quedas desnecessárias de quadros por segundo.
+
 ## 0.21.0 — 2026-12-16
 
 ### Cliente

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.21.1 — 2026-12-18
+
+### Client
+
+#### Fixed
+- **Hidden mobs skipped again with Distant Horizons** — With *Skip Hidden Mobs* on, distant mobs behind Distant Horizons' hills are skipped again, instead of all being drawn for nothing even though you could not see them. This gives back the frame rate they cost. (Minecraft 26.3 with OpenGL, without shaders.)
+- **Steady water with Distant Horizons** — Water near the edge of the render distance now looks the same with Living Horizon as without it, instead of flickering against Distant Horizons' water. (Minecraft 26.3, without Iris.)
+- **Hidden mobs stay skipped while you move** — With *Skip Hidden Mobs* on, distant mobs behind hills and buildings now stay skipped when you turn the camera fast or move around, instead of being drawn again for a moment even though you could not see them. This avoids needless drops in frame rate.
+
 ## 0.21.0 — 2026-12-16
 
 ### Client

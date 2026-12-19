@@ -2,6 +2,15 @@
 
 ## Prochaine version
 
+## 0.21.1 — 2026-12-18
+
+### Client
+
+#### Corrections
+- **Créatures cachées de nouveau ignorées avec Distant Horizons** — Avec *Ignorer cachés*, les créatures lointaines situées derrière les collines de Distant Horizons sont de nouveau ignorées, au lieu d'être toutes dessinées inutilement alors que vous ne pouviez pas les voir. Vous retrouvez ainsi les images par seconde qu'elles coûtaient. (Minecraft 26.3 avec OpenGL, sans shaders.)
+- **Eau stable avec Distant Horizons** — L'eau en bordure de la distance d'affichage est maintenant identique avec ou sans Living Horizon, au lieu de scintiller contre l'eau de Distant Horizons. (Minecraft 26.3, sans Iris.)
+- **Créatures cachées toujours ignorées en mouvement** — Avec *Ignorer cachés*, les créatures lointaines situées derrière les collines et les constructions restent maintenant ignorées lorsque vous tournez vite la caméra ou vous déplacez, au lieu d'être redessinées un instant alors que vous ne pouviez pas les voir. Cela évite des baisses inutiles d'images par seconde.
+
 ## 0.21.0 — 2026-12-16
 
 ### Client
