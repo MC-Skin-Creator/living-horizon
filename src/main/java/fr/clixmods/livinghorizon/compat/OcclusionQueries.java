@@ -37,7 +37,7 @@ import java.util.Map;
  * <p>The box is projected by the GPU with the matrices of the frame, exactly as the mob would
  * be, so the answer is the picture's: a mob with one pixel in view is drawn. Depth clamping
  * keeps a box past the far plane at the far plane, where only terrain in front can hide it.
- * A mob never asked about, or whose answer is too old, is drawn.
+ * Until a mob's next answer, {@link Sighting} says whether it is drawn.
  *
  * <p>How the GPU answers depends on what it offers. From OpenGL 4.3 (or a 3.3 context with its
  * shader storage extensions, as NVIDIA gives Minecraft 26.x), every box of the frame
@@ -57,8 +57,6 @@ import java.util.Map;
  * <p>Any GL failure turns this off for the session, and the far terrain's world is read instead.
  */
 public final class OcclusionQueries {
-    /** An answer older than this many frames is not trusted: the mob is drawn. */
-    private static final int MAX_AGE = 8;
     /** Batches of queries waiting for the GPU: past this, a frame asks nothing. */
     private static final int IN_FLIGHT_MAX = 4;
     /** Blocks added around a box: the model outgrows its box a little, and answers come late. */
@@ -93,12 +91,6 @@ public final class OcclusionQueries {
         }
     }
 
-    /** The last answer for a mob, and the frame it was asked in: written over in place. */
-    private static final class Answer {
-        boolean visible;
-        long frame;
-    }
-
     /** This frame's boxes, relative to the camera: their keys, and two corners each, six floats. */
     private static Object[] askedKeys = new Object[64];
     private static float[] askedBoxes = new float[6 * 64];
@@ -108,9 +100,13 @@ public final class OcclusionQueries {
     /** Query names given back by the GPU, to use again. */
     private static int[] pool = new int[64];
     private static int pooled;
-    private static final Map<Object, Answer> ANSWERS = new HashMap<>();
+    private static final Map<Object, Sighting> ANSWERS = new HashMap<>();
     private static long frame;
+    /** When this frame started, in nanoseconds. */
+    private static long frameTime;
     private static int culled, asked;
+    /** Mobs looked at and mobs hidden since the game started, a frame at a time: for the game tests. */
+    public static long everLookedAt, everHidden;
 
     private OcclusionQueries() {
     }
@@ -125,6 +121,7 @@ public final class OcclusionQueries {
     /** Before the distant mobs are looked at: what the GPU answered since comes in. */
     public static void beginFrame() {
         frame++;
+        frameTime = System.nanoTime();
         clearAsked();
         culled = 0;
         // With Vulkan (26.2 on), there is no OpenGL to ask.
@@ -182,16 +179,35 @@ public final class OcclusionQueries {
 
     /** An answer from the game's device about a box asked in {@code askedIn}. */
     public static void answer(Object key, boolean visible, long askedIn) {
-        Answer old = ANSWERS.get(key);
+        Sighting old = ANSWERS.get(key);
         if (old == null || old.frame <= askedIn) remember(key, visible, askedIn);
+    }
+
+    /** The box asked about in {@code askedIn} was outside the screen. Says nothing of a {@link #probe}. */
+    public static void offScreen(Object key, long askedIn) {
+        Sighting mob = ANSWERS.get(key);
+        if (mob != null && mob.lookedAt > 0 && mob.frame <= askedIn) mob.offScreen(askedIn);
+    }
+
+    /** The game draws this mob itself: what was last seen of it is no longer true. */
+    public static void forget(Object key) {
+        ANSWERS.remove(key);
+    }
+
+    /** Whether the GPU answered about this mob a few frames ago at most. */
+    public static boolean answered(Object key) {
+        Sighting last = ANSWERS.get(key);
+        return last != null && last.fresh(frame);
+    }
+
+    /** A copy takes over from its mob, perhaps in plain view: an old answer about it must not hide it. */
+    public static void takesOver(Object key) {
+        if (!answered(key)) ANSWERS.remove(key);
     }
 
     /** Remembers an answer, in the place of the last one about the same mob. */
     private static void remember(Object key, boolean visible, long askedIn) {
-        Answer answer = ANSWERS.get(key);
-        if (answer == null) ANSWERS.put(key, answer = new Answer());
-        answer.visible = visible;
-        answer.frame = askedIn;
+        ANSWERS.computeIfAbsent(key, asked -> new Sighting()).answer(visible, askedIn);
     }
 
     /** Forgets this frame's boxes, and lets go of their keys. */
@@ -211,29 +227,34 @@ public final class OcclusionQueries {
      * Whether a mob is hidden, by the last answer about it; asks again this frame. The box
      * goes from its feet, at {@code (x, y, z)} relative to the camera, to {@code height}
      * above, {@code half} to each side.
+     *
+     * @param waits without any answer yet, it waits for one hidden rather than drawn
      */
-    public static boolean hidden(Object key, double x, double y, double z, double half, double height) {
+    public static boolean hidden(Object key, double x, double y, double z, double half, double height, boolean waits) {
         if (broken) return false;
+        everLookedAt++;
         half += MARGIN;
         if (askedSize == askedKeys.length) {
             askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
             askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
         }
-        Answer answer = ANSWERS.get(key);
-        // Asked every other frame, by turns, once it has an answer: half the boxes for the GPU, and
-        // an answer stays good a few frames longer (MAX_AGE).
-        if (answer == null || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
+        Sighting answer = ANSWERS.get(key);
+        if (answer == null) ANSWERS.put(key, answer = new Sighting());
+        // Asked every other frame, by turns, while its answer is recent: half the boxes for the GPU,
+        // and an answer stays good a few frames longer (Sighting.MAX_AGE).
+        if (!answer.fresh(frame) || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
             int at = 6 * askedSize;
             askedKeys[askedSize++] = key;
             askedBoxes[at] = (float) (x - half);
             askedBoxes[at + 1] = (float) (y - MARGIN);
-        askedBoxes[at + 2] = (float) (z - half);
-        askedBoxes[at + 3] = (float) (x + half);
+            askedBoxes[at + 2] = (float) (z - half);
+            askedBoxes[at + 3] = (float) (x + half);
             askedBoxes[at + 4] = (float) (y + height + MARGIN);
             askedBoxes[at + 5] = (float) (z + half);
         }
-        if (answer == null || answer.visible || frame - answer.frame > MAX_AGE) return false;
+        if (!answer.hidden(frame, frameTime, waits)) return false;
         culled++;
+        everHidden++;
         return true;
     }
 
@@ -256,8 +277,8 @@ public final class OcclusionQueries {
         askedBoxes[at + 3] = (float) (x + half);
         askedBoxes[at + 4] = (float) (y + height);
         askedBoxes[at + 5] = (float) (z + half);
-        Answer answer = ANSWERS.get(key);
-        if (answer == null || frame - answer.frame > MAX_AGE) return null;
+        Sighting answer = ANSWERS.get(key);
+        if (answer == null || !answer.fresh(frame)) return null;
         return answer.visible;
     }
 
@@ -360,8 +381,10 @@ public final class OcclusionQueries {
             takeAnswers();
             // Not every frame: past 4096 boxes, a pass over all of them each frame was a cost of its own.
             if (ANSWERS.size() > 4096 && frame % 64 == 0) {
-                for (Iterator<Answer> it = ANSWERS.values().iterator(); it.hasNext(); ) {
-                    if (frame - it.next().frame > MAX_AGE) it.remove();
+                for (Iterator<Sighting> it = ANSWERS.values().iterator(); it.hasNext(); ) {
+                    Sighting answer = it.next();
+                    // One still looked at keeps how long it has waited.
+                    if (frame - Math.max(answer.frame, answer.lookedAt) > Sighting.MAX_AGE) it.remove();
                 }
             }
         } finally {

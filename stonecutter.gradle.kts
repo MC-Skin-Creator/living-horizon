@@ -142,6 +142,8 @@ stonecutter parameters {
                 "\\bnet\\.minecraft\\.world\\.entity\\.animal\\.chicken\\.Chicken\\b", "net.minecraft.world.entity.animal.Chicken")
         replace("\\bnet\\.minecraft\\.world\\.entity\\.animal\\.Rabbit\\b", "net.minecraft.world.entity.animal.rabbit.Rabbit",
                 "\\bnet\\.minecraft\\.world\\.entity\\.animal\\.rabbit\\.Rabbit\\b", "net.minecraft.world.entity.animal.Rabbit")
+        replace("\\bnet\\.minecraft\\.world\\.entity\\.animal\\.Squid\\b", "net.minecraft.world.entity.animal.squid.Squid",
+                "\\bnet\\.minecraft\\.world\\.entity\\.animal\\.squid\\.Squid\\b", "net.minecraft.world.entity.animal.Squid")
     }
 
     // 26.1 renamed what draws the GUI, and the methods that go with it, and moved the

@@ -146,6 +146,12 @@ accessible method net/minecraft/client/renderer/RenderType$CompositeState$Compos
 accessible method net/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder setLightmapState (Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;)Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;
 accessible field net/minecraft/client/renderer/RenderStateShard LIGHTMAP Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;
 
+# The render type that draws the live tiles (OctahedralImpostors.liveType) before 1.21.11: its output
+# is a target of colour alone round the live texture, set in its composite state.
+# @since 1.21.5
+# @until 1.21.10
+accessible method net/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder setOutputState (Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;)Lnet/minecraft/client/renderer/RenderType$CompositeState$CompositeStateBuilder;
+
 # The octahedral impostors' render type before 1.21.5 (OctahedralImpostors.type): a shader of the
 # mod's, its page and normal map, and the lightmap, in a composite state only the game's code builds.
 # @until 1.21.4
@@ -191,9 +197,10 @@ accessible field net/minecraft/client/renderer/RenderStateShard name Ljava/lang/
 # @until 1.21.8
 accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType renderPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;
 
-# 26.4 made OpenGL's texture class package-private; the mod still reads a texture's OpenGL name.
+# 26.4 made OpenGL's texture and buffer classes package-private; the mod still reads their OpenGL names.
 # @since 26.4
 accessible class com/mojang/renderpearl/backend/opengl/GlTexture
+accessible class com/mojang/renderpearl/backend/opengl/GlBuffer
 
 # The picture thread (BakeThread) from 26.4: a render type's pipeline outside order-independent
 # transparency, which says its family; 26.4 keeps it to itself.

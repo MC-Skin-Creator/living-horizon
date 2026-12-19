@@ -133,6 +133,19 @@ public final class CreatureCompats {
         };
     }
 
+    /**
+     * Whether the figure another mod animates right now is one the mod draws seated, which that mod
+     * would take for standing: an Entity Model Features pack asks the entity whether it rides, and a
+     * figure drawn seated (a far player on its mount, a player who logged off sitting) rides nothing
+     * the game knows of. Its entity never says it does.
+     */
+    public static boolean animatesSeated() {
+        for (DrawCompat compat : registry().all(CreatureRegistry.DRAW)) {
+            if (compat.animatesSeated()) return true;
+        }
+        return false;
+    }
+
     /** Draws now what other mods queued for later: Lycanites Mobs' models, into a picture or inside the far depth. */
     public static void drawDeferred() {
         for (DrawCompat compat : registry().all(CreatureRegistry.DRAW)) compat.drawDeferred();

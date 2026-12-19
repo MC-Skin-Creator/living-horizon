@@ -8,8 +8,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -32,6 +34,14 @@ public final class Scene {
 
     public static void log(String line) {
         System.out.println(LOG + line);
+    }
+
+    /** The interface hidden (F1) or shown, for screenshots of the world alone. From 26.2 the HUD holds it, and only toggles. */
+    public static void hideGui(Minecraft minecraft, boolean hide) {
+        //? if >=26.2 {
+        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
+        *///?} else
+        minecraft.options.hideGui = hide;
     }
 
     /**
@@ -171,7 +181,38 @@ public final class Scene {
         command(world, "time set noon");
         command(world, "tp @a 0 ~ 0 0 0");
         context.waitTicks(5);
+        waitForServerChunks(context, world);
         return world;
+    }
+
+    /** Chunks along each side of the player the server must tick before a scenario summons anything. */
+    private static final int SERVER_CHUNKS = 2;
+
+    /**
+     * Waits until the server ticks the chunks round the player, their mobs with them: a mob summoned
+     * in a chunk whose mobs it has not loaded is never ticked nor sent to the client, and the scenario
+     * looking for it sees nothing. Fails when it never does ({@link ServerChunkTasks}).
+     */
+    private static void waitForServerChunks(ClientGameTestContext context, TestSingleplayerContext world) {
+        for (int waited = 0; ; waited += 5) {
+            String missing = world.getServer().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
+                BlockPos at = server.getPlayerList().getPlayers().get(0).blockPosition();
+                for (int dz = -SERVER_CHUNKS; dz <= SERVER_CHUNKS; dz++) {
+                    for (int dx = -SERVER_CHUNKS; dx <= SERVER_CHUNKS; dx++) {
+                        BlockPos chunk = at.offset(dx * 16, 0, dz * 16);
+                        if (!level.isPositionEntityTicking(chunk)) return (chunk.getX() >> 4) + ", " + (chunk.getZ() >> 4);
+                    }
+                }
+                return null;
+            });
+            if (missing == null) return;
+            if (waited >= 400) {
+                throw new AssertionError("The server never ticked the chunk " + missing + " round the player: a mob summoned there"
+                        + " would never be sent");
+            }
+            context.waitTicks(5);
+        }
     }
 
     /**
@@ -247,6 +288,14 @@ public final class Scene {
         java.nio.file.Path path = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir()
                 .resolve("screenshots").resolve("frame_" + scenario.name() + "-" + name + ".png");
         java.util.concurrent.CompletableFuture<Void> saved = new java.util.concurrent.CompletableFuture<>();
+        //? if >=26.3 {
+        /*// With OpenGL, Distant Horizons 3.4.1 leaves the framebuffer the game reads textures with
+        // no colour to read: every picture the game takes is black from then on.
+        if (context.computeOnClient(minecraft -> straightFromTexture(minecraft.gameRenderer.mainRenderTarget(), path))) {
+            log("screenshot " + path);
+            return path;
+        }
+        *///?}
         context.runOnClient(minecraft -> net.minecraft.client.Screenshot.takeScreenshot(minecraft.getMainRenderTarget(),
                 image -> {
                     try (image) {
@@ -266,9 +315,48 @@ public final class Scene {
         *///?}
     }
 
+    //? if >=26.3 {
+    /*/^* The picture read from its texture with OpenGL, through no framebuffer; false with Vulkan. ^/
+    private static boolean straightFromTexture(com.mojang.blaze3d.pipeline.RenderTarget target, java.nio.file.Path path) {
+        if (!(target.getColorTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture texture)) return false;
+        int w = target.width, h = target.height;
+        java.nio.ByteBuffer pixels = org.lwjgl.system.MemoryUtil.memAlloc(w * h * 4);
+        int bound = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_TEXTURE_BINDING_2D);
+        int packed = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        int row = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH);
+        try {
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, 0);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, 0);
+            org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, texture.glId());
+            org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_RGBA,
+                    org.lwjgl.opengl.GL11C.GL_UNSIGNED_BYTE, pixels);
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int at = 4 * ((h - 1 - y) * w + x);
+                    image.setRGB(x, y, (pixels.get(at) & 255) << 16 | (pixels.get(at + 1) & 255) << 8 | pixels.get(at + 2) & 255);
+                }
+            }
+            java.nio.file.Files.createDirectories(path.getParent());
+            javax.imageio.ImageIO.write(image, "png", path.toFile());
+            return true;
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, bound);
+            org.lwjgl.opengl.GL11C.glPixelStorei(org.lwjgl.opengl.GL11C.GL_PACK_ROW_LENGTH, row);
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER, packed);
+            org.lwjgl.system.MemoryUtil.memFree(pixels);
+        }
+    }
+    *///?}
+
     /** The impostor pages as they are in memory, at half size, side by side; where it was saved. */
     public static java.nio.file.Path screenshotAtlas(ClientGameTestContext context, Scenario scenario) {
         context.setScreen(AtlasScreen::new);
+        // A packed page is drawn once read back from the graphics card, frames later from 1.21.5.
+        context.waitTicks(1);
+        context.waitFor(client -> fr.clixmods.livinghorizon.render.impostor.ImpostorPreview.ready(), 200);
         java.nio.file.Path path = screenshot(context, scenario, "atlas");
         context.setScreen(() -> null);
         return path;
@@ -293,12 +381,29 @@ public final class Scene {
             }
             if (number == sheet.page()) {
                 int rowHeight = sheet.tile();
-                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight / 2};
+                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight * sheet.tall() / 2};
             }
             x += wide / 2 + 8;
             line = Math.max(line, tall / 2);
         }
         return null;
+    }
+
+    /**
+     * Where each frame of a trimmed sheet went in the atlas screenshot ({@link #atlasRect}): left,
+     * top, width and height in its pixels, null for a frame that shows nothing; null for a sheet that
+     * is not baked or not trimmed.
+     */
+    public static int @Nullable [][] atlasFrames(ImpostorKey key) {
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        int[] strip = atlasRect(key);
+        if (sheet == null || strip == null || sheet.rects() == null) return null;
+        int[][] frames = new int[sheet.rects().length][];
+        for (int frame = 0; frame < frames.length; frame++) {
+            int[] rect = fr.clixmods.livinghorizon.render.impostor.TrimmedFrames.rect(sheet.rects()[frame]);
+            if (rect != null) frames[frame] = new int[]{strip[0] + rect[4] / 2, strip[1] + rect[5] / 2, rect[2] / 2, rect[3] / 2};
+        }
+        return frames;
     }
 
     /** The impostor pages, for {@link #screenshotAtlas}. */
@@ -319,7 +424,13 @@ public final class Scene {
                     y += line + 8;
                     line = 0;
                 }
-                var page = ImpostorAtlas.id(number);
+                var page = ImpostorAtlas.shownId(number);
+                if (page == null) {
+                    // Laid out all the same, as atlasRect counts it.
+                    x += wide / 2 + 8;
+                    line = Math.max(line, tall / 2);
+                    continue;
+                }
                 //? if >=1.21.6 {
                 graphics.blit(page, x, y, x + wide / 2, y + tall / 2, 0f, 1f, 0f, 1f);
                 //?} else {

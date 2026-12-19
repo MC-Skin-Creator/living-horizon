@@ -53,7 +53,7 @@ public final class Egg11 {
         Scene.log("eggs2 ee11 spyglass raised: " + raised);
         if (!raised) throw new AssertionError("ee11 does not hold its spyglass up");
         context.runOnClient(minecraft -> {
-            lookAt(minecraft.player, at.x, at.y + 1.5, at.z);
+            Aim.lookAt(minecraft.player, at.x, at.y + 1.5, at.z);
             minecraft.options.fov().set(30);
         });
         context.waitTicks(10);
@@ -68,7 +68,7 @@ public final class Egg11 {
         Scene.command(world, "tp @a " + here.x + " ~ " + here.z);
         context.waitTicks(10);
         if (!context.computeOnClient(minecraft -> watcher().busy())) throw new AssertionError("ee11 gone at 60 blocks");
-        context.runOnClient(minecraft -> lookAt(minecraft.player, at.x, at.y + 1.5, at.z));
+        context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, at.x, at.y + 1.5, at.z));
         context.waitTicks(3);
         Scene.screenshot(context, scenario, "ee11-close");
 
@@ -83,7 +83,7 @@ public final class Egg11 {
             });
         }
         Scene.log("eggs2 ee11 scoping " + (real ? "with the spyglass" : "faked"));
-        context.runOnClient(minecraft -> lookAt(minecraft.player, at.x, at.y + 1.5, at.z));
+        context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, at.x, at.y + 1.5, at.z));
         Scene.screenshot(context, scenario, "ee11-scope");
         Vec3 from = context.computeOnClient(minecraft -> watcher().position());
         boolean lowered = false, raisedAgain = false;
@@ -148,11 +148,5 @@ public final class Egg11 {
 
     private static double across(LocalPlayer player, Vec3 at) {
         return Math.hypot(at.x - player.getX(), at.z - player.getZ());
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

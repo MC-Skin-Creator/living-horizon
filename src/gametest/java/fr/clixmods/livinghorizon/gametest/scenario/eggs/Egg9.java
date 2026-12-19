@@ -49,7 +49,7 @@ public final class Egg9 {
         context.waitTicks(30);
         context.runOnClient(minecraft -> {
             if (sect().position() == null) throw new AssertionError("ee9 gone at 72 blocks");
-            lookAt(minecraft.player, fire.x, fire.y + 1.0, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y + 1.0, fire.z);
             minecraft.options.fov().set(30);
         });
         context.waitTicks(20);
@@ -74,7 +74,7 @@ public final class Egg9 {
         context.waitTicks(5);
         context.runOnClient(minecraft -> {
             minecraft.options.fov().set(70);
-            lookAt(minecraft.player, fire.x, fire.y + 1.2, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y + 1.2, fire.z);
         });
         context.getInput().holdKey(options -> options.keyUse);
         context.waitTicks(10);
@@ -86,7 +86,7 @@ public final class Egg9 {
         Scene.log("eggs2 ee9 spyglass " + (real ? "held up" : "stood in for"));
         context.waitTicks(150);
         float away = context.computeOnClient(minecraft -> {
-            lookAt(minecraft.player, fire.x, fire.y + 1.2, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y + 1.2, fire.z);
             return sect().turnedAway(minecraft.player.position());
         });
         Scene.log("eggs2 ee9 noticed " + context.computeOnClient(minecraft -> sect().noticed()) + ", turned away " + away);
@@ -102,7 +102,7 @@ public final class Egg9 {
         double before = context.computeOnClient(minecraft -> sect().nearest(minecraft.player.position()));
         context.waitTicks(80);
         double after = context.computeOnClient(minecraft -> {
-            lookAt(minecraft.player, fire.x, fire.y + 1.2, fire.z);
+            Aim.lookAt(minecraft.player, fire.x, fire.y + 1.2, fire.z);
             minecraft.options.fov().set(30);
             return sect().nearest(minecraft.player.position());
         });
@@ -130,7 +130,7 @@ public final class Egg9 {
         on = context.computeOnClient(minecraft -> sect().summon(minecraft.level, minecraft.player, true));
         if (!on) throw new AssertionError("ee9 did not start again");
         Vec3 again = await(context);
-        context.runOnClient(minecraft -> lookAt(minecraft.player, again.x, again.y + 1.2, again.z));
+        context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, again.x, again.y + 1.2, again.z));
         context.waitTicks(40);
         if (context.computeOnClient(minecraft -> sect().running())) throw new AssertionError("ee9 runs when told to walk");
         context.runOnClient(minecraft -> sect().standIn(false));
@@ -174,11 +174,5 @@ public final class Egg9 {
             context.waitTick();
         }
         throw new AssertionError("ee9 found no place");
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

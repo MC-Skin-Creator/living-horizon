@@ -51,6 +51,8 @@ void main() {
     if (!behind) {
         lowest = clamp(lowest, 0.0, 1.0);
         highest = clamp(highest, 0.0, 1.0);
+        // Outside the screen nothing can be told: half.
+        visible = 0.5;
         if (highest.x > lowest.x && highest.y > lowest.y) {
             visible = 0.0;
             for (int y = 0; y < GRID && visible == 0.0; y++) {

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.21.0 — 2026-12-16
+
+### Client
+
+#### Fixed
+- **Distant mobs no longer left frozen beside the real ones** — Once Living Horizon remembered many mobs (a world explored for a while, or a server sharing many), some of their copies could stay frozen on the spot for good, playing their animation, even right next to the real mob. They now go away as they should.
+- **Guessed mobs no longer stacked on one spot** — Guessed mobs in unexplored land no longer stand two or three on exactly the same spot, which looked like one mob drawn several times, each playing its own animation. They now stand side by side, as the real ones do once they spread out. They also no longer stand right on top of the real mob in land explored since, for example after a trip to another dimension.
+- **No more distant mobs drawn twice** — A mob that another mod replaced or kept out of the world as it appeared could stay drawn forever far away, next to the real one, even after *Forget All*. It is now gone at once.
+
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Fixed
+- **Crash with seated players fixed** — The game no longer crashes when a player sitting or riding in the distance comes into view alongside some other mods, such as Hybrid Aquatic. (Minecraft 1.20.1 to 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client

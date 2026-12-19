@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
+import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
@@ -16,6 +17,9 @@ import java.util.function.Function;
  * after the first call. Only the client loads an adapter; a dedicated server never does.
  */
 interface ShaderPipeline {
+    /** No kind of entity told by {@link #beginEntity}: nothing to put back. */
+    int NO_ENTITY = Integer.MIN_VALUE;
+
     /** Its mod, as {@code /livinghorizon lod} names it. */
     String name();
 
@@ -56,6 +60,18 @@ interface ShaderPipeline {
 
     /** Hands it the normal maps of {@code type}'s textures, once per class: null for none. */
     default void handNormalMaps(Class<?> type, Function<Object, @Nullable Object> normals) {
+    }
+
+    /**
+     * From now on what is drawn stands for a {@code type}, as the pack's entity numbers see it;
+     * what to hand {@link #endEntity}, {@link #NO_ENTITY} when nothing was changed.
+     */
+    default int beginEntity(EntityType<?> type) {
+        return NO_ENTITY;
+    }
+
+    /** Puts back what {@link #beginEntity} found. */
+    default void endEntity(int before) {
     }
 
     /**

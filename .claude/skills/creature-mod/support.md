@@ -19,7 +19,7 @@ loader or version the client game tests do not run, or a mod set that does not s
 | Entity Culling | `EntityCulling`: draw | every version | Told which entities the mod draws: no head shaking (`drawn`) | `headturn --with entityculling` | ✅ | no |
 | Valkyrien Skies | `ValkyrienSkies`: draw | where it ships | What its ships carry is left to the game (`leftToGame`) | none | 🟡 | no |
 | Entity Texture Features | `EtfLink`: texture, draw | every version; its draw hook before 1.21.9 | The texture each mob wears in its picture's key (`wornTexture`); told which figure is drawn (`drawing`) | `entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations` | ✅ | no |
-| Entity Model Features | `EmfLink`: look | every version | Which of a pack's models a mob wears in its picture's key (`modelVariant`, `reloaded`) | `entityfeatures`, as above | ✅ | no |
+| Entity Model Features | `EmfLink`: look, draw | every version | Which of a pack's models a mob wears in its picture's key (`modelVariant`, `reloaded`); figures drawn seated read as riding by its packs (`animatesSeated`, through `EmfMathMixin`) | `entityfeatures`, as above | ✅ | no |
 | Minecraft Comes Alive | `Mca`: look, offline look | 1.20.1 to 1.20.4, 1.21.1, 26.1 to 26.3 (all it ships) | The look of players who logged off kept and handed back (`seenLook`, `dressOffline`, `leftServer`), in their picture's key (`lookHash`); `McaLook` reads it on the server | `mca --with minecraft-comes-alive-reborn` (26.2: none for 1.21.11) | ✅ | no |
 | Epic Fight | `EpicFight`: puppet tick | NeoForge 1.21.1 (checked against 21.17) | Players who logged off animated by it (`beforePuppetTick`, `afterPuppetTick`) | none | 🟡 | no |
 

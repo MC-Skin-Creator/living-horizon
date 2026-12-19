@@ -2,6 +2,22 @@
 
 ## Prossima versione
 
+## 0.21.0 — 2026-12-16
+
+### Client
+
+#### Correzioni
+- **Niente più creature lontane bloccate accanto a quelle vere** — Quando Living Horizon aveva memorizzato molte creature (un mondo esplorato da tempo, o un server che ne condivide molte), alcune copie potevano restare bloccate sul posto per sempre, riproducendo la loro animazione, anche proprio accanto alla creatura vera. Ora spariscono come previsto.
+- **Le creature indovinate non si ammucchiano più nello stesso punto** — Le creature indovinate delle terre inesplorate non stanno più in due o tre esattamente nello stesso punto, cosa che sembrava una sola creatura mostrata più volte, ognuna con la propria animazione. Ora stanno una accanto all'altra, come quelle vere dopo essersi separate. Inoltre non stanno più proprio sopra la creatura vera nelle terre esplorate nel frattempo, per esempio dopo un viaggio in un'altra dimensione.
+- **Niente più creature lontane mostrate due volte** — Una creatura che un'altra mod sostituiva o teneva fuori dal mondo al suo arrivo poteva restare disegnata per sempre in lontananza, accanto a quella vera, anche dopo *Dimentica tutto*. Ora sparisce subito.
+
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Correzioni
+- **Arresto anomalo con giocatori seduti risolto** — Il gioco non si arresta più quando in lontananza compare un giocatore seduto o in sella insieme ad alcune altre mod, come Hybrid Aquatic. (Minecraft da 1.20.1 a 1.21.1.)
+
 ## 0.20.0 — 2026-12-06
 
 ### Client
