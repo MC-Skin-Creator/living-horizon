@@ -6,7 +6,6 @@ import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -40,7 +39,7 @@ public final class Egg13 {
         int up = context.computeOnClient(minecraft -> lanterns().villages());
         Scene.log("eggs2 ee13 from every village: " + up);
         if (up != 2) throw new AssertionError("ee13 rose from " + up + " villages, not both");
-        context.runOnClient(minecraft -> lookAt(minecraft.player, minecraft.player.getX() - 60, -45, minecraft.player.getZ() + 80));
+        context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, minecraft.player.getX() - 60, -45, minecraft.player.getZ() + 80));
         context.waitTicks(250);
         Scene.screenshot(context, scenario, "ee13-every");
         // Then one village only.
@@ -55,7 +54,7 @@ public final class Egg13 {
             double across = Math.hypot(village.x - minecraft.player.getX(), village.z - minecraft.player.getZ());
             Scene.log("eggs2 ee13 at " + village + ", " + (int) across + " blocks");
             if (across < 80) throw new AssertionError("ee13 at " + (int) across + " blocks, too near");
-            lookAt(minecraft.player, village.x, village.y + 15, village.z);
+            Aim.lookAt(minecraft.player, village.x, village.y + 15, village.z);
             minecraft.options.fov().set(30);
         });
         // Some up already, more leaving.
@@ -72,7 +71,7 @@ public final class Egg13 {
         Scene.log("eggs2 ee13 " + second + " aloft, " + (int) high + " blocks up on average");
         if (!(high > low + 20)) throw new AssertionError("ee13 not rising: " + low + " then " + high + " blocks up");
         if (second < first) throw new AssertionError("ee13 fewer aloft after all had left: " + first + " then " + second);
-        context.runOnClient(minecraft -> lookAt(minecraft.player, village.x, village.y + high, village.z));
+        context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, village.x, village.y + high, village.z));
         Scene.screenshot(context, scenario, "ee13-high");
         // Faded out high up, by themselves.
         boolean busy = true;
@@ -93,11 +92,5 @@ public final class Egg13 {
             context.waitTick();
         }
         throw new AssertionError("ee13 found no place");
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

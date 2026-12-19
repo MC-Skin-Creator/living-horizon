@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -29,7 +30,7 @@ public final class LightingScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
@@ -43,7 +44,7 @@ public final class LightingScenario implements Scenario {
             }
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
 
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             context.runOnClient(minecraft -> {
                 for (Entity entity : minecraft.level.entitiesForRendering()) {
                     if (entity instanceof LivingEntity && !(entity instanceof Player)) {
@@ -56,11 +57,11 @@ public final class LightingScenario implements Scenario {
                 throw new AssertionError("The impostor bake failed, see the log");
             }
 
-            Scene.configure(context, config -> config.impostors = false);
+            Scene.configure(context, config -> config.impostors = Simplification.OFF);
             // Shader packs blend a few frames together: some time to settle.
             context.waitTicks(20);
             Scene.screenshot(context, this, "models");
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             context.waitTicks(20);
             Scene.screenshot(context, this, "impostors");
             context.runOnClient(minecraft ->

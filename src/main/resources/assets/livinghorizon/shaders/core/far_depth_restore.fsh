@@ -18,6 +18,9 @@ layout(std140) uniform LhFarDepth {
     vec4 Game;
     mat4 DhInverse;
     vec4 Exact;
+    mat4 InverseViewProjection;
+    vec4 Chunks;
+    vec4 Vertical;
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -27,8 +30,9 @@ void main() {
     float current = texture(Current, texCoord).r;
     float merged = saved;
     float d = texture(DhDepth, texCoord).r;
-    if (d != Dh.w) {
-        float z = lhDhViewZ(d, Dh, Exact.x > 0.5, DhInverse, texCoord);
+    vec2 at = texCoord / Exact.y;
+    if (d != Dh.w && at.x <= 1.0 && at.y <= 1.0) {
+        float z = lhDhViewZ(d, Dh, Exact.x > 0.5, DhInverse, at);
         if (z < 0.0) {
             float depth = lhGameDepth(z, Game.xy, Game.w > 0.5);
             if (Game.z > 0.5 ? depth > 0.0 : depth < 1.0) {

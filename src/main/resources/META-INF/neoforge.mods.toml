@@ -11,7 +11,7 @@ description = "Gives life to the distance: animals, villagers and other players 
 authors = "clixmods"
 credits = "Contributors: ISessen, JonesJugHead, deanxbox, KIRILLAND78. Testers: largitalian"
 displayURL = "https://github.com/MC-Skin-Creator/living-horizon"
-logoFile = "assets/livinghorizon/icon.png"
+${logo} = "assets/livinghorizon/icon.png"
 ${sodium}
 
 [[mixins]]

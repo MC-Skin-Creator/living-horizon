@@ -7,13 +7,15 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
  * What the links to other mods share ({@link VoxyLink}, {@link DhLink}, {@link LodistanceLink},
- * {@link FarViewLink}, {@link EcstaticLink}, {@link IrisLink}): looking up what older or newer
+ * {@link FarViewLink}, {@link EcstaticLink}, {@link IrisPipeline}), the low-level reflection layer
+ * the far-terrain adapters ({@link FarTerrainMod}) are built on: looking up what older or newer
  * versions may not have, and keeping a word of what each link found, for {@code /livinghorizon
  * lod}. A missing piece the mod can do without is a fallback: the link notes it once, and the
  * line in {@code lod} says it.
@@ -31,10 +33,10 @@ public final class Links {
      * a hook into another mod that finds nothing to hook says nothing, and never ran then.
      */
     public static List<Report> report() {
-        return List.of(new Report("Voxy", VoxyLink.status()), new Report("Distant Horizons", DhLink.status()),
-                new Report("Lodistance", LodistanceLink.status()), new Report("Far View", FarViewLink.status()),
-                new Report("Ecstatic", EcstaticLink.status()),
-                new Report("Iris", IrisLink.status()), new Report("Fog on distant figures", FarFog.status()));
+        List<Report> reports = new ArrayList<>(FarTerrainMods.reports());
+        reports.addAll(ShaderPacks.reports());
+        reports.add(new Report("Fog on distant figures", FarFog.status()));
+        return reports;
     }
 
     /** A class some versions do not have: null there. */
@@ -46,12 +48,17 @@ public final class Links {
         }
     }
 
-    /** A public method some versions do not have: null there. */
+    /**
+     * A public method some versions do not have: null there, and null too when its class cannot be
+     * read without a mod that is not installed. Looking up one method reads every method of the
+     * class: Iris 1.12's {@code DHCompatInternal} names classes of Distant Horizons' in some of them,
+     * and without Distant Horizons the lookup threw {@code NoClassDefFoundError} as the game started.
+     */
     static @Nullable Method optionalMethod(@Nullable Class<?> owner, String name, Class<?>... parameters) {
         if (owner == null) return null;
         try {
             return owner.getMethod(name, parameters);
-        } catch (NoSuchMethodException e) {
+        } catch (NoSuchMethodException | LinkageError e) {
             return null;
         }
     }
@@ -70,7 +77,7 @@ public final class Links {
         if (owner == null) return null;
         try {
             return owner.getField(name);
-        } catch (NoSuchFieldException e) {
+        } catch (NoSuchFieldException | LinkageError e) {
             return null;
         }
     }

@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -52,7 +53,7 @@ public final class DhWaterScenario implements Scenario {
             minecraft.options.bobView().set(false);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
         });

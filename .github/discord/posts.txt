@@ -1,0 +1,3 @@
+# Posts to reply in when no pre-release of the version carries one: X.Y.Z, the post's id,
+# and the tag its changes are counted from. Lines starting with # are left out.
+0.22.0 1582657159009927310 v0.21.0-dev.1332

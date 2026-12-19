@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -35,7 +36,7 @@ public final class DragonScenario implements Scenario {
         });
         Scene.configure(context, config -> {
             config.mobTypes.add("minecraft:ender_dragon");
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.animationMinPixels = 0;
         });
@@ -86,7 +87,7 @@ public final class DragonScenario implements Scenario {
                 context.waitTicks(12);
             }
             Scene.configure(context, config -> {
-                config.impostors = true;
+                config.impostors = Simplification.OCTAHEDRAL;
                 config.impostorDistance = 32;
                 config.impostorPixels = 0;
             });

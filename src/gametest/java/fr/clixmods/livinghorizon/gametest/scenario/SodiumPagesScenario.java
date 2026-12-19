@@ -55,6 +55,10 @@ public final class SodiumPagesScenario implements Scenario {
             // A tooltip: the cursor over a setting of the last page.
             context.getInput().setCursorPos(700, 260);
             screenshot(context, "tooltip");
+            // A kind's mode and the modes' explanation: the cursor over Simplified Mobs.
+            context.setScreen(() -> open(pages.get(1)));
+            context.getInput().setCursorPos(450, 132);
+            screenshot(context, "tooltip-mode");
 
             // A preset chosen on the page, then "Apply": it sets the distances, which the page shows at once.
             context.runOnClient(minecraft -> {

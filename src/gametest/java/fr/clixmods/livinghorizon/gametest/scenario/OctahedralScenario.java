@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -11,7 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * Octahedral impostors ({@code impostorOctahedral}) next to the models and the classic pictures:
+ * Octahedral impostors ({@code Simplification.OCTAHEDRAL}) next to the models and the classic pictures:
  * the rows of {@link ImpostorsScenario}, seen level, then from 40 blocks up, where the classic
  * pictures show the figures from the side and the octahedral ones from above. The three shots
  * of each view should show the same figures, turned the same way, the same size and colour.
@@ -28,8 +29,8 @@ public final class OctahedralScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = false;
-            config.impostorOctahedral = false;
+            config.impostors = Simplification.OFF;
+            config.picturesIn(Simplification.CLASSIC);
             config.impostorDistance = 32;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;
@@ -77,7 +78,7 @@ public final class OctahedralScenario implements Scenario {
             Scene.screenshot(context, this, "above-octahedral");
             bake(context, false);
             Scene.screenshot(context, this, "above-classic");
-            Scene.configure(context, config -> config.impostors = false);
+            Scene.configure(context, config -> config.impostors = Simplification.OFF);
             Scene.screenshot(context, this, "above-models");
 
             // The game drawing the rows itself (Entity Distance at its most): past Simplification
@@ -88,8 +89,8 @@ public final class OctahedralScenario implements Scenario {
             Scene.command(world, "execute at @p run summon minecart ~3 ~-40 ~70");
             context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(5.0));
             Scene.configure(context, config -> {
-                config.impostors = true;
-                config.impostorOctahedral = true;
+                config.impostors = Simplification.OCTAHEDRAL;
+                config.picturesIn(Simplification.OCTAHEDRAL);
                 config.impostorDistance = 32;
             });
             context.waitTicks(150);
@@ -127,8 +128,8 @@ public final class OctahedralScenario implements Scenario {
 
     private void bakeOnly(ClientGameTestContext context, boolean octahedral) {
         Scene.configure(context, config -> {
-            config.impostors = true;
-            config.impostorOctahedral = octahedral;
+            config.impostors = Simplification.OCTAHEDRAL;
+            config.picturesIn(octahedral ? Simplification.OCTAHEDRAL : Simplification.CLASSIC);
         });
         // The switch is read a few times a second, and every sheet is thrown away when it changes.
         context.waitTicks(10);

@@ -98,10 +98,11 @@ final class OverrideBake implements BakeBackend {
     }
 
     private static final class PageTexture extends AbstractTexture {
-        PageTexture(String label, int width, int height) {
+        PageTexture(String label, int width, int height, int mips) {
             GpuDevice device = RenderSystem.getDevice();
-            texture = device.createTexture(label, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    COLOR, width, height, 1, ImpostorAtlas.MIPS);
+            // A source of copies too: the impostor screen reads a packed page back to show it.
+            texture = device.createTexture(label, GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    COLOR, width, height, 1, mips);
             textureView = device.createTextureView(texture);
             // Smooth from far, but the pixels of the model when a figure is larger than its tile.
             //? if >=1.21.11 {
@@ -113,10 +114,12 @@ final class OverrideBake implements BakeBackend {
             *///?}
             CommandEncoder encoder = device.createCommandEncoder();
             // Nothing in it yet, at every level: the filter reads a little past each tile.
-            for (int level = 0; level < ImpostorAtlas.MIPS; level++) {
+            for (int level = 0; level < mips; level++) {
                 int wide = width >> level, tall = height >> level;
                 try (NativeImage empty = new NativeImage(wide, tall, true)) {
-                    //? if >=26.2 {
+                    //? if >=26.4 {
+                    /*empty.writeToGpuTexture(encoder, texture, level, 0, 0, 0);
+                    *///?} elif >=26.2 {
                     /*encoder.writeToTexture(texture, empty, level, 0, 0, 0);
                     *///?} else {
                     encoder.writeToTexture(texture, empty, level, 0, 0, 0, wide, tall, 0, 0);
@@ -132,10 +135,221 @@ final class OverrideBake implements BakeBackend {
      */
     private final java.util.Map<Long, Target> targets = new java.util.HashMap<>();
     private @Nullable Lighting lighting;
+    /** The read-back buffers not closed yet, for {@link #memory}. */
+    private final LiveBuffers buffers = new LiveBuffers();
 
     @Override
-    public AbstractTexture create(String label, int width, int height) {
-        return new PageTexture(label, width, height);
+    public long memory() {
+        long bytes = buffers.bytes();
+        // A colour and a depth texture of one level each, 4 bytes a pixel.
+        for (long key : targets.keySet()) bytes += (key >>> 32) * (key & 0xFFFFFFFFL) * 2 * ImpostorAtlas.PIXEL_BYTES;
+        return bytes;
+    }
+
+    @Override
+    public AbstractTexture create(String label, int width, int height, int mips) {
+        return new PageTexture(label, width, height, mips);
+    }
+
+    // The live tiles (LiveTiles): drawn in colour alone into a texture of the mod's own.
+    /** The texture the live tiles are drawn into: one level, read texel by texel, as the mod's shader reads a page. */
+    private static final class LiveTexture extends AbstractTexture {
+        LiveTexture(String label, int width, int height) {
+            GpuDevice device = RenderSystem.getDevice();
+            // A source of copies too, which the game tests read back to look at; cleared as a copy's destination.
+            texture = device.createTexture(label, GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST
+                    | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT, COLOR, width, height, 1, 1);
+            textureView = device.createTextureView(texture);
+            //? if >=1.21.11 {
+            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            //?} else {
+            /*texture.setAddressMode(AddressMode.CLAMP_TO_EDGE);
+            texture.setTextureFilter(FilterMode.NEAREST, false);
+            *///?}
+            //? if >=26.2 {
+            /*device.createCommandEncoder().clearColorTexture(texture, new Vector4f(0f));
+            *///?} else
+            device.createCommandEncoder().clearColorTexture(texture, 0);
+        }
+    }
+
+    /** The live tiles' projection, in the live texture's pixels, y down; from 26.2, what they are handed to the game in. */
+    //? if >=26.2 {
+    /*private final SubmitNodeStorage liveStorage = new SubmitNodeStorage();
+    private final Projection liveOrtho = new Projection();
+    private @Nullable ProjectionMatrixBuffer liveProjection;
+    *///?} elif >=26.1 {
+    /*private @Nullable ProjectionMatrixBuffer liveProjection;
+    *///?} else
+    private @Nullable CachedOrthoProjectionMatrixBuffer liveProjection;
+
+    @Override
+    public boolean drawsLive() {
+        return true;
+    }
+
+    @Override
+    public AbstractTexture createLive(String label, int width, int height) {
+        return new LiveTexture(label, width, height);
+    }
+
+    @Override
+    public void drawLive(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        GpuTexture texture = live.getTexture();
+        int width = texture.getWidth(0), height = texture.getHeight(0);
+        //? if >=26.2 {
+        /*if (liveProjection == null) liveProjection = new ProjectionMatrixBuffer("living horizon live impostors");
+        liveOrtho.setupOrtho(-1000f, 1000f, width, height, true);
+        RenderSystem.setProjectionMatrix(liveProjection.getBuffer(liveOrtho), ProjectionType.ORTHOGRAPHIC);
+        *///?} elif >=26.1 {
+        /*if (liveProjection == null) liveProjection = new ProjectionMatrixBuffer("living horizon live impostors");
+        RenderSystem.setProjectionMatrix(liveProjection.getBuffer(new Matrix4f().setOrtho(0f, width, height, 0f, -1000f, 1000f)),
+                ProjectionType.ORTHOGRAPHIC);
+        *///?} else {
+        if (liveProjection == null) liveProjection = new CachedOrthoProjectionMatrixBuffer("living horizon live impostors", -1000f, 1000f, true);
+        RenderSystem.setProjectionMatrix(liveProjection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
+        //?}
+        // Before 1.21.11 the shader textures the tiles' render types set (a page, its normal map or table, the
+        // lightmap) are given back as they were: the game's texture states never clear them, and the next draw
+        // binds every one it finds, Iris's sky and batched entities too. A page closed meanwhile was bound.
+        // From 1.21.11 a render type binds its textures into its own pass, and the game keeps none.
+        //? if <1.21.11 {
+        /*GpuTextureView[] shaderTextures = new GpuTextureView[3];
+        for (int unit = 0; unit < shaderTextures.length; unit++) shaderTextures[unit] = RenderSystem.getShaderTexture(unit);
+        *///?}
+        // The world's light: a sheet with normal maps is lit as the figure would be in the world.
+        minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.LEVEL);
+        try {
+            // Not cleared: each tile drawn writes every texel it shows, and the others keep what they showed.
+            drawLiveStorage(minecraft, live, drawing);
+        } finally {
+            // What the GUI pass draws next expects the game's own light.
+            minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+            //? if <1.21.11
+            /*for (int unit = 0; unit < shaderTextures.length; unit++) RenderSystem.setShaderTexture(unit, shaderTextures[unit]);*/
+        }
+    }
+
+    //? if >=26.3 {
+    /*/^* What {@code drawing} hands over, drawn in a render pass of colour alone on the live texture. ^/
+    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        drawing.accept(new Sink(liveStorage));
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+        try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(liveStorage);
+             RenderPass pass = livePass(encoder, live.getTextureView())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        }
+    }
+    *///?} else {
+    /**
+     * A target of colour alone round the live texture: the output of the live tiles' render type
+     * (before 26.3 each render type opens a pass of its own, on its output's target), with no depth,
+     * so nothing is tested against the screen's, nor clipped to its size. The texture stays the live one's.
+     */
+    private static final class LiveTarget extends com.mojang.blaze3d.pipeline.RenderTarget {
+        final AbstractTexture of;
+
+        LiveTarget(AbstractTexture of) {
+            //? if >=26.2 {
+            /*super("living horizon live impostors", false, COLOR);
+            *///?} else
+            super("living horizon live impostors", false);
+            this.of = of;
+            GpuTexture texture = of.getTexture();
+            width = texture.getWidth(0);
+            height = texture.getHeight(0);
+            colorTexture = texture;
+            colorTextureView = of.getTextureView();
+        }
+
+        @Override
+        public void destroyBuffers() {
+            // Not its own: closed with the live texture.
+            colorTexture = null;
+            colorTextureView = null;
+        }
+    }
+
+    /** The target round the live texture last drawn into, and whether it is being drawn into now. */
+    private @Nullable LiveTarget liveTarget;
+    private boolean drawingLive;
+
+    @Override
+    public com.mojang.blaze3d.pipeline.@Nullable RenderTarget liveTarget() {
+        return drawingLive ? liveTarget : null;
+    }
+
+    /** What {@code drawing} hands over, each render type drawing into the live texture as its output. */
+    private void drawLiveStorage(Minecraft minecraft, AbstractTexture live, java.util.function.Consumer<Sink> drawing) {
+        if (liveTarget == null || liveTarget.of != live) liveTarget = new LiveTarget(live);
+        // The output's own texture, whatever another drawing left behind.
+        GpuTextureView colour = RenderSystem.outputColorTextureOverride, depth = RenderSystem.outputDepthTextureOverride;
+        RenderSystem.outputColorTextureOverride = null;
+        RenderSystem.outputDepthTextureOverride = null;
+        drawingLive = true;
+        try {
+            //? if >=26.2 {
+            /*drawing.accept(new Sink(liveStorage));
+            minecraft.gameRenderer.getFeatureRenderDispatcher().renderAllFeatures(liveStorage);
+            *///?} elif >=1.21.9 {
+            FeatureRenderDispatcher features = minecraft.gameRenderer.getFeatureRenderDispatcher();
+            drawing.accept(new Sink(features.getSubmitNodeStorage()));
+            features.renderAllFeatures();
+            // Drawn now, while the render type's output is the live texture.
+            minecraft.renderBuffers().bufferSource().endBatch();
+            //?} else {
+            /*MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+            drawing.accept(new Sink(buffers));
+            buffers.endBatch();
+            *///?}
+        } finally {
+            drawingLive = false;
+            RenderSystem.outputColorTextureOverride = colour;
+            RenderSystem.outputDepthTextureOverride = depth;
+        }
+    }
+    //?}
+
+    // From 26.4 a pass names the layout of its attachments: a colour target alone here.
+    //? if >=26.4 {
+    /*private static RenderPass livePass(CommandEncoder encoder, GpuTextureView colour) {
+        return encoder.createRenderPass(() -> "living horizon live impostors",
+                net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, colour, Optional.empty());
+    }
+    *///?} elif >=26.3 {
+    /*private static RenderPass livePass(CommandEncoder encoder, GpuTextureView colour) {
+        return encoder.createRenderPass(() -> "living horizon live impostors", colour, Optional.empty());
+    }
+    *///?}
+
+    @Override
+    public void read(AbstractTexture texture, int level, int width, int height, java.util.function.Consumer<int @Nullable []> done) {
+        GpuBuffer buffer = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor page read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES));
+        Runnable readBack = () -> {
+            int[] pixels = null;
+            //? if >=26.2 {
+            /*try (GpuBufferSlice.MappedView mapped = buffer.map(true, false)) {
+            *///?} else {
+            try (GpuBuffer.MappedView mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, true, false)) {
+            //?}
+                pixels = new int[width * height];
+                mapped.data().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(pixels);
+            } catch (RuntimeException error) {
+                pixels = null;
+            } finally {
+                buffer.close();
+            }
+            done.accept(pixels);
+        };
+        // From 26.4 a copy says nothing when it is done: a task fenced after it does.
+        //? if >=26.4 {
+        /*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0L, level);
+        RenderSystem.queueFencedTask(readBack);
+        *///?} else
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture.getTexture(), buffer, 0, readBack, level);
     }
 
     private Target target(int render) {
@@ -232,16 +446,16 @@ final class OverrideBake implements BakeBackend {
         GpuDevice device = RenderSystem.getDevice();
         batch.bytes = render * render * ImpostorAtlas.PIXEL_BYTES;
         int views = batch.views = request.views();
-        batch.buffer = device.createBuffer(() -> "living horizon impostor read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.bytes * views);
+        batch.buffer = buffers.add(device.createBuffer(() -> "living horizon impostor read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.bytes * views));
         // The depth, one float a pixel, for the normal maps.
         batch.depthBytes = render * render * Float.BYTES;
         // Octahedral frames read their depth straight from OpenGL too: the game's copy of a depth
         // texture reads from a framebuffer without colour, which some drivers (Mesa) refuse. With
         // Vulkan (from 26.2) there is no OpenGL to read from, and the game's copy works.
         boolean directDepth = DepthFar.openGl() && (DIRECT_DEPTH || request.octahedral() && DIRECT_DEPTH_READS);
-        batch.depths = !ImpostorAtlas.normalMaps(request) || directDepth ? null : device.createBuffer(() -> "living horizon impostor depth read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.depthBytes * views);
+        batch.depths = !ImpostorAtlas.normalMaps(request) || directDepth ? null : buffers.add(device.createBuffer(() -> "living horizon impostor depth read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ batch.depthBytes * views));
         // Read straight from OpenGL, view by view (DIRECT_DEPTH).
         batch.direct = ImpostorAtlas.normalMaps(request) && directDepth ? new float[views][] : null;
         return batch;
@@ -296,6 +510,12 @@ final class OverrideBake implements BakeBackend {
                 if (direct != null) direct[view] = readDepth(target.depth, render);
                 boolean last = view == views - 1;
                 // Before the colour: done by the time the last colour copy says it is.
+                // From 26.4 a copy says nothing when it is done: a task fenced after it does.
+                //? if >=26.4 {
+                /*if (depths != null) encoder.copyTextureToBuffer(target.depth, depths, (long) depthBytes * view, 0);
+                encoder.copyTextureToBuffer(target.color, buffer, (long) bytes * view, 0);
+                if (last) RenderSystem.queueFencedTask(() -> readBack(request, buffer, depths, direct, readBack));
+                *///?} else {
                 if (depths != null) {
                     encoder.copyTextureToBuffer(target.depth, depths, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ depthBytes * view,
                             () -> {
@@ -304,6 +524,7 @@ final class OverrideBake implements BakeBackend {
                 encoder.copyTextureToBuffer(target.color, buffer, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ bytes * view,
                         last ? () -> readBack(request, buffer, depths, direct, readBack) : () -> {
                         }, 0);
+                //?}
             }
             batch.next = until;
             sent = true;
@@ -356,7 +577,16 @@ final class OverrideBake implements BakeBackend {
         encoder.clearColorAndDepthTextures(target.color, 0, target.depth, 1.0);
         RenderSystem.setProjectionMatrix(target.projection.getBuffer(width, height), ProjectionType.ORTHOGRAPHIC);
         //?}
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*drawing.into(target.storage);
+        try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
+             RenderPass pass = encoder.createRenderPass(() -> "living horizon impostor",
+                     net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, target.colorView,
+                     Optional.empty(), target.depthView, OptionalDouble.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+        }
+        *///?} elif >=26.3 {
         /*drawing.into(target.storage);
         try (FeatureRenderDispatcher.PreparedFrame frame = features.prepareFrame(target.storage);
              RenderPass pass = encoder.createRenderPass(() -> "living horizon impostor", target.colorView,
@@ -391,7 +621,6 @@ final class OverrideBake implements BakeBackend {
         ImpostorAtlas.Request request = batch.request;
         int render = batch.render, views = batch.views, columns = columns(views), rows = (views + columns - 1) / columns;
         int width = columns * render, height = rows * render;
-        Target all = target(width, height);
         org.joml.Matrix4f fromFirst = ImpostorAtlas.placement(request, batch.size, render, 0).invert();
         org.joml.Matrix4f[] moves = new org.joml.Matrix4f[views];
         for (int view = 0; view < views; view++) {
@@ -421,6 +650,8 @@ final class OverrideBake implements BakeBackend {
             batch.readBack.done(null, null, null);
             return;
         }
+        // Made only now: the thread draws in a target of its own, and a target is kept once made.
+        Target all = target(width, height);
         draw(minecraft, encoder, all, width, height, out -> {
             Sink sink = new Sink(out);
             for (org.joml.Matrix4f move : moves) BakeReplay.replay(meshes, move, sink);
@@ -435,13 +666,18 @@ final class OverrideBake implements BakeBackend {
             batch.depths.close();
             batch.depths = null;
         }
-        GpuBuffer whole = RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
-                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES);
+        GpuBuffer whole = buffers.add(RenderSystem.getDevice().createBuffer(() -> "living horizon impostor read back",
+                GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, /*? if >=1.21.11 {*/ (long) /*?} else {*/ /*(int) *//*?}*/ width * height * ImpostorAtlas.PIXEL_BYTES));
         // The buffer started for one view after another is not needed: the cells are read from this one.
         batch.buffer.close();
         ReadBack readBack = batch.readBack;
+        //? if >=26.4 {
+        /*encoder.copyTextureToBuffer(all.color, whole, 0L, 0);
+        RenderSystem.queueFencedTask(() -> readBackCells(request, whole, direct, readBack, width, height, columns));
+        *///?} else {
         encoder.copyTextureToBuffer(all.color, whole, 0,
                 () -> readBackCells(request, whole, direct, readBack, width, height, columns), 0);
+        //?}
     }
 
     /** {@link #readBack} for every view of a replayed figure, from the cells of one target. */
@@ -576,7 +812,9 @@ final class OverrideBake implements BakeBackend {
                 for (int column = 0; column < width; column++) strip.setPixelABGR(column, row, pixels[row * width + column]);
             }
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            //? if >=26.2 {
+            //? if >=26.4 {
+            /*strip.writeToGpuTexture(encoder, page.getTexture(), level, 0, x, y);
+            *///?} elif >=26.2 {
             /*encoder.writeToTexture(page.getTexture(), strip, level, 0, x, y);
             *///?} else {
             encoder.writeToTexture(page.getTexture(), strip, level, 0, x, y, width, height, 0, 0);

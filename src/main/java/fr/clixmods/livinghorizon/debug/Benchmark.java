@@ -1,9 +1,11 @@
 package fr.clixmods.livinghorizon.debug;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.Stats;
+import fr.clixmods.livinghorizon.compat.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -335,8 +337,8 @@ public final class Benchmark {
         }));
         list.add(new Phase("mobs-no-impostors", "distant mobs, Simplified Entities off", config -> {
             mobsOnly(config);
-            config.impostors = false;
-            config.impostorEntities = false;
+            config.impostors = Simplification.OFF;
+            config.impostorEntities = Simplification.OFF;
         }));
         list.add(new Phase("mobs-no-occlusion", "distant mobs, Skip Hidden Mobs off", config -> {
             mobsOnly(config);
@@ -485,7 +487,7 @@ public final class Benchmark {
             if (version != null) mods.append(mods.isEmpty() ? "" : ", ").append(id).append(version.isEmpty() ? "" : " " + version);
         }
         out.append("Mods: ").append(mods.isEmpty() ? "none of the ones looked for" : mods)
-                .append(FarDepth.shaderPack() ? " (shader pack on)" : "").append("\n\n");
+                .append(ShaderPacks.packOn() ? " (shader pack on)" : "").append("\n\n");
     }
 
     /** The version of a mod, "" when the loader does not tell, null when it is not loaded. */

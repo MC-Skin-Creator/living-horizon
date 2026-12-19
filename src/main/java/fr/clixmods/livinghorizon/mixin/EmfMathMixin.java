@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.mixin;
 
-import fr.clixmods.livinghorizon.compat.EmfLink;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,6 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class EmfMathMixin {
     @Inject(method = "isRiding", at = @At("HEAD"), cancellable = true, require = 0)
     private static void livinghorizon$drawnSeated(CallbackInfoReturnable<Boolean> cir) {
-        if (EmfLink.animatesSeated()) cir.setReturnValue(true);
+        if (CreatureCompats.animatesSeated()) cir.setReturnValue(true);
     }
 }

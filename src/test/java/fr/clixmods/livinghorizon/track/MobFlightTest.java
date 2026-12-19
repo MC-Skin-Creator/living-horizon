@@ -21,12 +21,10 @@ class MobFlightTest {
     }
 
     @Test
-    void otherModsBirdsWheelAndTheirOtherMobsWalk() {
-        for (String bird : new String[]{"tit", "crow", "jay", "bullfinch", "sparrow", "lark", "seagull", "owl", "woodpecker"}) {
-            assertEquals(MobFlight.WHEEL, MobFlight.of("ambientbirds:" + bird), bird);
-        }
-        assertNull(MobFlight.of("ambientbirds:dodo"));
+    void anotherModsMobWalksUnlessItsAdapterSaysOtherwise() {
+        // Other mods' flyers are their adapters' (CreatureAdaptersTest); none is installed here.
         assertNull(MobFlight.of("othermod:crow"));
+        assertNull(MobFlight.of("ambientbirds:tit"));
     }
 
     @Test

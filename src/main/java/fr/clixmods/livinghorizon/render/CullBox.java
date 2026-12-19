@@ -89,13 +89,13 @@ public final class CullBox {
         AABB box;
         try {
             //? if >=26.3 {
-            /*var renderer = renderer(entity);
-            if (!renderer.affectedByCulling(entity)) return null;
-            box = renderer.getBoundingBoxForCulling(entity, partialTick);
+            /*var renderer = (fr.clixmods.livinghorizon.mixin.EntityRendererCullingInvoker) renderer(entity);
+            if (!renderer.livinghorizon$affectedByCulling(entity)) return null;
+            box = renderer.livinghorizon$cullingBox(entity, partialTick);
             *///?} elif >=1.21.2 {
-            var renderer = renderer(entity);
-            if (!renderer.affectedByCulling(entity)) return null;
-            box = renderer.getBoundingBoxForCulling(entity);
+            var renderer = (fr.clixmods.livinghorizon.mixin.EntityRendererCullingInvoker) renderer(entity);
+            if (!renderer.livinghorizon$affectedByCulling(entity)) return null;
+            box = renderer.livinghorizon$cullingBox(entity);
             //?} else {
             /*if (entity.noCulling) return null;
             box = entity.getBoundingBoxForCulling();

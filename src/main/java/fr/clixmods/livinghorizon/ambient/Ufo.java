@@ -107,7 +107,7 @@ public final class Ufo {
         this.calendar = calendar;
     }
 
-    /** On its way or under way: no other easter egg starts meanwhile. */
+    /** On its way or under way. */
     public boolean busy() {
         return active || searching;
     }
@@ -164,7 +164,7 @@ public final class Ufo {
         return call;
     }
 
-    /** {@code quiet}: no other easter egg under way, so this one may start by chance. */
+    /** {@code quiet}: the calendar lets this one start by chance today. */
     public void tick(ClientLevel level, LocalPlayer self, boolean enabled, boolean quiet) {
         if (!enabled) {
             active = searching = false;
@@ -378,10 +378,10 @@ public final class Ufo {
         float[][] corners = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
         for (int i = 0; i < 4; i++) {
             float[] a = corners[i], b = corners[(i + 1) % 4];
-            vertex(at, out, a[0] * top, y0, a[1] * top, 170, 255, 190, alpha, BRIGHT, 0, 1, 0);
-            vertex(at, out, b[0] * top, y0, b[1] * top, 170, 255, 190, alpha, BRIGHT, 0, 1, 0);
-            vertex(at, out, b[0] * bottom, y1, b[1] * bottom, 170, 255, 190, alpha / 3, BRIGHT, 0, 1, 0);
-            vertex(at, out, a[0] * bottom, y1, a[1] * bottom, 170, 255, 190, alpha / 3, BRIGHT, 0, 1, 0);
+            point(at, out, a[0] * top, y0, a[1] * top, 170, 255, 190, alpha, BRIGHT, 0, 1, 0);
+            point(at, out, b[0] * top, y0, b[1] * top, 170, 255, 190, alpha, BRIGHT, 0, 1, 0);
+            point(at, out, b[0] * bottom, y1, b[1] * bottom, 170, 255, 190, alpha / 3, BRIGHT, 0, 1, 0);
+            point(at, out, a[0] * bottom, y1, a[1] * bottom, 170, 255, 190, alpha / 3, BRIGHT, 0, 1, 0);
         }
     }
 
@@ -410,19 +410,19 @@ public final class Ufo {
         float ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
         float wx = uy * vz - uz * vy, wy = uz * vx - ux * vz, wz = ux * vy - uy * vx;
         if (wx * nx + wy * ny + wz * nz >= 0) {
-            vertex(at, out, ax, ay, az, r, g, b, a, light, nx, ny, nz);
-            vertex(at, out, bx, by, bz, r, g, b, a, light, nx, ny, nz);
-            vertex(at, out, cx, cy, cz, r, g, b, a, light, nx, ny, nz);
-            vertex(at, out, dx, dy, dz, r, g, b, a, light, nx, ny, nz);
+            point(at, out, ax, ay, az, r, g, b, a, light, nx, ny, nz);
+            point(at, out, bx, by, bz, r, g, b, a, light, nx, ny, nz);
+            point(at, out, cx, cy, cz, r, g, b, a, light, nx, ny, nz);
+            point(at, out, dx, dy, dz, r, g, b, a, light, nx, ny, nz);
         } else {
-            vertex(at, out, ax, ay, az, r, g, b, a, light, nx, ny, nz);
-            vertex(at, out, dx, dy, dz, r, g, b, a, light, nx, ny, nz);
-            vertex(at, out, cx, cy, cz, r, g, b, a, light, nx, ny, nz);
-            vertex(at, out, bx, by, bz, r, g, b, a, light, nx, ny, nz);
+            point(at, out, ax, ay, az, r, g, b, a, light, nx, ny, nz);
+            point(at, out, dx, dy, dz, r, g, b, a, light, nx, ny, nz);
+            point(at, out, cx, cy, cz, r, g, b, a, light, nx, ny, nz);
+            point(at, out, bx, by, bz, r, g, b, a, light, nx, ny, nz);
         }
     }
 
-    private static void vertex(PoseStack.Pose at, VertexConsumer out, float x, float y, float z,
+    static void point(PoseStack.Pose at, VertexConsumer out, float x, float y, float z,
                                int r, int g, int b, int a, int light, float nx, float ny, float nz) {
         out.addVertex(at, x, y, z)
                 .setColor(r, g, b, a)

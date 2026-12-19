@@ -7,21 +7,19 @@ import fr.clixmods.livinghorizon.Stats;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.ambient.Herd;
+import fr.clixmods.livinghorizon.compat.CreatureCompats;
 import fr.clixmods.livinghorizon.compat.DrawnGround;
 import fr.clixmods.livinghorizon.compat.EcstaticLink;
-import fr.clixmods.livinghorizon.compat.EntityCulling;
-//? if <1.21.9
-/*import fr.clixmods.livinghorizon.compat.EtfLink;*/
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarViewLink;
-import fr.clixmods.livinghorizon.compat.IceAndFire;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
-import fr.clixmods.livinghorizon.compat.ValkyrienSkies;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
+import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
@@ -212,6 +210,7 @@ public final class GhostRenderer {
         viewCos = Math.cos(viewAngle);
         viewSin = Math.sin(viewAngle);
         pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
+        if (LiveTrace.on) LiveTrace.view(lookX, lookY, lookZ, pixelsPerRadian, width, height);
         drawnRange = minecraft.options.getEffectiveRenderDistance() * 16 - 16;
         debug = DebugMarks.active();
         if (debug) DebugMarks.begin(eye, pixelsPerRadian);
@@ -308,6 +307,10 @@ public final class GhostRenderer {
     }
 
     public static void beginFrame() {
+        if (LiveTrace.on) LiveTrace.beginExtraction();
+        // The mobs left to the mod are this frame's alone: a shader pack's shadow pass asks the game
+        // again after the extraction, from its own view, of mobs the game may draw itself next frame.
+        FORCED.clear();
         OcclusionQueries.beginFrame();
         FarDepth.beginFigures();
         EXTRACTED.clear();
@@ -405,9 +408,13 @@ public final class GhostRenderer {
             //? if >=1.21.9 {
             return dispatcher.extractEntity(entity, partialTick);
             //?} elif >=1.21.2 {
-            /*return state(renderer(dispatcher, entity), entity, partialTick);
+            /*EntityRenderState state = state(renderer(dispatcher, entity), entity, partialTick);
+            if (OwnLight.has(entity)) LIGHTS.put(state, ownLight(dispatcher, entity, partialTick, light));
+            return state;
             *///?} else {
-            /*return EntityRenderState.of(entity, partialTick);
+            /*EntityRenderState state = EntityRenderState.of(entity, partialTick);
+            if (OwnLight.has(entity)) LIGHTS.put(state, ownLight(dispatcher, entity, partialTick, light));
+            return state;
             *///?}
         } catch (RuntimeException | LinkageError error) {
             // Another mod's renderer, called for an entity in no world: never worth a crash.
@@ -426,6 +433,21 @@ public final class GhostRenderer {
         return extractLight < 0 ? -1 : extractLight >> 20 & 15;
     }
 
+    /** The light of a figure whose renderer gives it some ({@link OwnLight}), standing in {@code light}, packed. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static int ownLight(EntityRenderDispatcher dispatcher, Entity entity, float partialTick, int light) {
+        int before = extractLight;
+        extractLight = light;
+        try {
+            return ((net.minecraft.client.renderer.entity.EntityRenderer) dispatcher.getRenderer(entity)).getPackedLightCoords(entity, partialTick);
+        } catch (RuntimeException | LinkageError error) {
+            // Another mod's renderer, asked of a copy in no world: lit as any other.
+            return light;
+        } finally {
+            extractLight = before;
+        }
+    }
+
     /** The block light the figure being extracted is lit with, -1 when none is extracted. */
     public static int extractedBlock() {
         return extractLight < 0 ? -1 : extractLight >> 4 & 15;
@@ -436,10 +458,10 @@ public final class GhostRenderer {
 
     /**
      * Whether the mod may draw this entity far away: not when its renderer failed once, nor
-     * when Valkyrien Skies carries it on a ship (its renderer places it there itself).
+     * when another mod places it itself (Valkyrien Skies, on a ship).
      */
     public static boolean drawable(EntityRenderDispatcher dispatcher, Entity entity) {
-        return !LEFT_OUT.contains(entity.getType()) && !ValkyrienSkies.onShip(entity);
+        return !LEFT_OUT.contains(entity.getType()) && !CreatureCompats.leftToGame(entity);
     }
 
     private static void leaveOut(EntityType<?> type, Throwable error) {
@@ -485,12 +507,12 @@ public final class GhostRenderer {
         Vec3 offset = renderer.getRenderOffset(state);
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
-        Runnable told = EtfLink.drawing(state);
+        Runnable told = CreatureCompats.drawing(state, light);
         Runnable back = null;
         PoseStack.Pose top = pose.last();
         try {
             // A renderer that draws the entity it was last handed: handed this one again.
-            back = ReusedStates.hand(renderer, state, light);
+            back = ReusedStates.hand(renderer, state);
             renderer.render(state, pose, buffers, light);
         } catch (RuntimeException | LinkageError error) {
             Entity entity = ReusedStates.entity(state);
@@ -520,7 +542,7 @@ public final class GhostRenderer {
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
         state.apply();
-        Runnable told = EtfLink.drawing(state);
+        Runnable told = CreatureCompats.drawing(state, light);
         try {
             renderer.render(entity, Mth.lerp(tick, entity.yRotO, entity.getYRot()), tick, pose, buffers, light);
         } finally {
@@ -591,6 +613,7 @@ public final class GhostRenderer {
         strode = striding;
         striding = 0;
 
+        LiveTrace.caller = LiveTrace.PLAYER;
         for (FarPlayer player : config.enabled ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
             AbstractClientPlayer live = player.live();
             if (live != null) {
@@ -598,9 +621,12 @@ public final class GhostRenderer {
                 // draws, when its render distance is shorter than the server's.
                 if (EXTRACTED.contains(live) || live.isInvisible()) continue;
                 Entity mount = live.getRootVehicle();
-                EntityCulling.drawn(live);
+                // Out of view, with what it rides: a picture nobody sees would take a live tile under a pack.
+                // A mount the mod draws may reach into view while its rider does not (a happy ghast).
+                if (skipped(live, false) && (mount == live || EXTRACTED.contains(mount) || skipped(mount, false))) continue;
+                CreatureCompats.drawn(live);
                 if (debug) DebugMarks.mark(live, Mark.PLAYER);
-                if (config.impostorPlayers && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
+                if (config.impostorPlayers.on() && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
                         : !EXTRACTED.contains(mount) && impostorRiding(minecraft, eye, live, mount, partialTick, config))) {
                     continue;
                 }
@@ -615,7 +641,7 @@ public final class GhostRenderer {
                 if (skipped(puppet, false)) continue;
                 if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
                 Entity mount = config.showVehicles ? player.mountPuppet() : null;
-                if (config.impostorPlayers && (mount == null ? impostor(minecraft, eye, puppet, partialTick, config)
+                if (config.impostorPlayers.on() && (mount == null ? impostor(minecraft, eye, puppet, partialTick, config)
                         : impostorRiding(minecraft, eye, puppet, mount, partialTick, config))) {
                     continue;
                 }
@@ -627,10 +653,15 @@ public final class GhostRenderer {
             }
         }
 
+        LiveTrace.caller = LiveTrace.RESTING;
         if (config.enabled) rest(frame, minecraft, dispatcher, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.COPY;
         mobs(frame, minecraft, dispatcher, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.UNSEEN;
         unseen(frame, minecraft, dispatcher, eye, partialTick, config);
-        forced(minecraft, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.FORCED;
+        forced(frame, minecraft, dispatcher, eye, partialTick, config);
+        LiveTrace.caller = LiveTrace.OTHER;
         if (config.easterEggs) eggs(frame, minecraft, dispatcher, eye, partialTick, config);
         if (config.skyBirds && debug) AmbientRenderer.markBirds();
         if (config.skyBirds) {
@@ -642,6 +673,7 @@ public final class GhostRenderer {
                         (flyer.kind == Ambience.Kind.PARROT ? flyer.span : 1.0) * flyer.scale);
             }
         }
+        if (LiveTrace.on) LiveTrace.endFrame(ImpostorAtlas.octahedralLive(), LiveTiles.used());
         Stats.extract(System.nanoTime() - started, drawn, skipped);
         Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
         Profile.frame();
@@ -659,7 +691,8 @@ public final class GhostRenderer {
         if (watcher != null) add(frame, minecraft, eye, extract(dispatcher, watcher, partialTick), null, true, Mark.FAKE, config, null);
         for (fr.clixmods.livinghorizon.ambient.Egg egg : ambience.more()) {
             for (Entity figure : egg.figures()) {
-                add(frame, minecraft, eye, extract(dispatcher, figure, partialTick), null, true, Mark.FAKE, config, null);
+                add(frame, minecraft, eye, extract(dispatcher, figure, partialTick), null, true, Mark.FAKE, config, null,
+                        egg.size(figure));
             }
         }
     }
@@ -669,7 +702,7 @@ public final class GhostRenderer {
      * dragons, and a boat or a vehicle, which an aircraft is, flying overhead or seen from a cliff.
      */
     private static boolean fromHeights(Entity entity) {
-        return MobFlight.pictured(entity) || !(entity instanceof LivingEntity) || IceAndFire.flies(entity);
+        return MobFlight.pictured(entity) || !(entity instanceof LivingEntity) || CreatureCompats.picturedFromHeights(entity);
     }
 
     /**
@@ -692,6 +725,11 @@ public final class GhostRenderer {
      */
     public static boolean creature(Entity entity) {
         return MobKinds.creature(entity.getType());
+    }
+
+    /** Whether a mob, or another entity, is drawn as a picture past the thresholds: its kind's mode is not off. */
+    private static boolean simplified(Entity entity, FarConfig config) {
+        return config.simplification(creature(entity)).on();
     }
 
     /** How far a remembered or sent figure of the mobs' list is drawn: the mobs' distance, or the other entities'. */
@@ -723,11 +761,16 @@ public final class GhostRenderer {
             // Out of view first: the far world is asked about the ground under those in view
             // only, so that thousands of guessed mobs elsewhere never keep them waiting.
             if (skipped(puppet, true, mob.cull)) {
+                if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.OUTSIDE);
                 mob.leftView();
                 continue;
             }
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) continue;
+            if (overVoid(minecraft, eye, mob.id(), puppet, config)) {
+                if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.VOID);
+                continue;
+            }
             if (occluded(mob.id(), puppet, config, mob.cull, !mob.tookOver())) {
+                if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.HIDDEN);
                 if (mob.tookOver() && !OcclusionQueries.answered(mob.id())) blinked++;
                 mob.leftView();
                 continue;
@@ -869,10 +912,19 @@ public final class GhostRenderer {
             }
             // Out of view first, as for the copies: the ground under one is asked of the GPU and the
             // far world, worth it only for those in view.
-            if (skipped(entity, true)) continue;
-            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) continue;
-            if (occluded(entity.getUUID(), entity, config, null, false)) continue;
-            EntityCulling.drawn(entity);
+            if (skipped(entity, true)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
+                continue;
+            }
+            if (overVoid(minecraft, eye, entity.getUUID(), entity, config)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.VOID);
+                continue;
+            }
+            if (occluded(entity.getUUID(), entity, config, null, false)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.HIDDEN);
+                continue;
+            }
+            CreatureCompats.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
             if (impostor(minecraft, eye, entity, partialTick, config)) continue;
             EntityRenderState body = extract(dispatcher, entity, partialTick);
@@ -927,7 +979,7 @@ public final class GhostRenderer {
             if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
             // Far away a picture, as for players online, in whatever posture they are: drawn
             // from the puppet and its look, so nothing is extracted for it.
-            if (config.impostorPlayers && restingImpostor(minecraft, eye, puppet, mount, look, partialTick, config)) continue;
+            if (config.impostorPlayers.on() && restingImpostor(minecraft, eye, puppet, mount, look, partialTick, config)) continue;
             EntityRenderState body = extract(dispatcher, puppet, partialTick);
             if (body == null) continue;
             // In a bed, laid along it.
@@ -1028,7 +1080,8 @@ public final class GhostRenderer {
         //? if >=1.21.9 {
         state.shadowPieces.clear();
         state.shadowRadius = 0;
-        if (puppet) state.lightCoords = light(level, state);
+        // A copy that gives itself light was extracted with it.
+        if (puppet && !OwnLight.known(state.entityType)) state.lightCoords = light(level, state);
         else if (!lit(level, AT.set(state.x, state.y, state.z))) state.lightCoords = OPEN_SKY;
         int outline = self == null ? 0 : DebugMarks.outline(config, kind);
         if (outline != 0) {
@@ -1038,7 +1091,7 @@ public final class GhostRenderer {
         //?} else {
         /*// Before 1.21.9 the light is handed over when the state is drawn, and outlines
         // need the entity: neither is in the state.
-        LIGHTS.put(state, light(level, state));
+        if (!LIGHTS.containsKey(state)) LIGHTS.put(state, light(level, state));
         *///?}
         frame.add(state);
     }
@@ -1145,7 +1198,7 @@ public final class GhostRenderer {
     private static boolean pictureable(Minecraft minecraft, Entity entity, FarConfig config) {
         boolean living = entity instanceof LivingEntity;
         return config.enabled && (living || fr.clixmods.livinghorizon.track.Vehicles.is(entity))
-                && (creature(entity) ? config.impostors : config.impostorEntities)
+                && simplified(entity, config)
                 && !entity.isPassenger() && !entity.isVehicle() && !entity.isInvisible()
                 && !(entity instanceof LivingEntity glider && glider.isFallFlying())
                 && !unpictured(entity) && drawable(minecraft.getEntityRenderDispatcher(), entity);
@@ -1156,7 +1209,7 @@ public final class GhostRenderer {
         long now = System.currentTimeMillis();
         if (now - lastPrewarm < 1000) return;
         lastPrewarm = now;
-        for (FarPlayer player : config.impostorPlayers ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
+        for (FarPlayer player : config.impostorPlayers.on() ? FarPlayerTracker.get().players() : List.<FarPlayer>of()) {
             RemotePlayer puppet = player.puppet();
             // Baked once they land: gliding, the picture would show them lying in the air.
             if (puppet != null && !puppet.isFallFlying()) prewarmPlayer(puppet, config);
@@ -1170,13 +1223,13 @@ public final class GhostRenderer {
                 if (asked >= PREWARM_MOST) break;
                 if (entity == minecraft.player) continue;
                 if (entity instanceof Player player) {
-                    if (config.impostorPlayers && !player.isFallFlying() && !player.isPassenger() && !player.isInvisible()) {
+                    if (config.impostorPlayers.on() && !player.isFallFlying() && !player.isPassenger() && !player.isInvisible()) {
                         prewarmPlayer(player, config);
                         asked++;
                     }
                 } else if (pictureable(minecraft, entity, config)) {
                     ImpostorKey key = ImpostorKey.of(entity);
-                    if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
+                    if (fromHeights(entity) && !ImpostorAtlas.octahedral(key)) {
                         for (int height = 0; height < ImpostorViews.HEIGHTS.length; height++) {
                             ImpostorAtlas.request(ImpostorKey.seenFrom(key, height), entity);
                         }
@@ -1197,10 +1250,10 @@ public final class GhostRenderer {
             MobMemory.Remembered mob = shown.get((from + i) % shown.size());
             Entity puppet = mob.puppet();
             if (puppet == null || !config.shows(creature(puppet)) || unpictured(puppet)
-                    || !(creature(puppet) ? config.impostors : config.impostorEntities)) continue;
+                    || !simplified(puppet, config)) continue;
             ImpostorKey key = ImpostorKey.of(puppet);
             // Octahedral: one sheet holds every height.
-            if (!fromHeights(puppet) || ImpostorAtlas.octahedral()) {
+            if (!fromHeights(puppet) || ImpostorAtlas.octahedral(key)) {
                 ImpostorAtlas.request(key, puppet);
                 // Its walk once it has its resting picture, which stands in for every step meanwhile,
                 // only within Animated Picture Distance, and only while it walks: the walk takes video
@@ -1230,6 +1283,8 @@ public final class GhostRenderer {
         int view;
         long frame;
         boolean ridden;
+        /** Its tile of the live texture under a shader pack, kept from frame to frame (LiveTiles); -1 for none. */
+        int live = -1;
     }
 
     private static final Map<Entity, Shown> SHOWN = new IdentityHashMap<>();
@@ -1288,15 +1343,15 @@ public final class GhostRenderer {
             return false;
         }
         // Players are asked for under their own switch, before; mobs and the rest under theirs.
-        if (!(entity instanceof Player) && !(creature(entity) ? config.impostors : config.impostorEntities)) return false;
+        if (!(entity instanceof Player) && !simplified(entity, config)) return false;
         sinceLastTick(entity);
         ImpostorKey key = ImpostorKey.of(entity);
         // A mob's body turns on its own; a boat or a vehicle is the way it faces.
         float yaw = !Float.isNaN(facing) ? facing : entity instanceof LivingEntity living
                 ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
                 : Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
-        boolean aloft = fromHeights(entity) || ImpostorAtlas.octahedral();
-        if (ImpostorAtlas.octahedral()) {
+        boolean aloft = fromHeights(entity) || ImpostorAtlas.octahedral(key);
+        if (ImpostorAtlas.octahedral(key)) {
             // Octahedral: baked from every height round its middle, which the shader turns to the camera.
             dy += ImpostorAtlas.middle(entity);
         } else if (aloft) {
@@ -1397,11 +1452,11 @@ public final class GhostRenderer {
         float yaw = Mth.rotLerp(partialTick, facingO, facing);
         double extent = Math.max(Math.max(mount.getBbHeight(), seat.y + rider.getBbHeight()), mount.getBbWidth());
         // On an aircraft, a boat or a happy ghast, the rider is pictured from the heights its mount is.
-        boolean aloft = fromHeights(mount) || ImpostorAtlas.octahedral();
+        boolean aloft = fromHeights(mount) || ImpostorAtlas.octahedral(key);
         double dy = 0;
         if (aloft) {
             dy = ImpostorAtlas.middle(mount, new ImpostorAtlas.Rider(rider, seat, turned));
-            if (!ImpostorAtlas.octahedral()) key = seenFrom(key, mount, eye, partialTick, 0, dy, 0);
+            if (!ImpostorAtlas.octahedral(key)) key = seenFrom(key, mount, eye, partialTick, 0, dy, 0);
         }
         return picture(minecraft, eye, rider, mount, key, seat, turned, partialTick, config, 0, dy, 0, yaw, extent, aloft,
                 carrying(mount, partialTick, config));
@@ -1429,9 +1484,14 @@ public final class GhostRenderer {
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
                 && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
+            if (LiveTrace.on) {
+                LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
+                        ax, ay, az, distance, apparent);
+            }
+            // Its live tile stays its own a while: back past the thresholds, it is a picture again at once.
             if (last != null) SHOWN.remove(shown);
             // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
-            if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral()) {
+            if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral(key)) {
                 turn(shown, key, last, yaw, ax, az, distance, apparent, size, config);
             }
             return false;
@@ -1446,7 +1506,15 @@ public final class GhostRenderer {
             // only if it shows the same: never a player on foot for one in a boat, nor the reverse.
             sheet = last == null || last.ridden != ridden ? null : ImpostorAtlas.sheet(last.key);
             // Its picture on its way: nothing meanwhile, rather than the model it is there to save.
-            if (sheet == null) return ImpostorAtlas.awaited(key);
+            if (sheet == null) {
+                boolean awaited = ImpostorAtlas.awaited(key);
+                if (LiveTrace.on) {
+                    LiveTrace.unpictured(shown.getUUID(), kind(shown), shown,
+                            awaited ? LiveTrace.Cause.AWAITED : LiveTrace.Cause.UNBAKED,
+                            awaited ? LiveTrace.Outcome.NOTHING : LiveTrace.Outcome.MODEL, ax, ay, az, distance, apparent);
+                }
+                return awaited;
+            }
             key = last.key;
         }
         // As large as its model would be drawn: a figure turning into its picture keeps its size.
@@ -1487,17 +1555,48 @@ public final class GhostRenderer {
         last.view = view;
         last.frame = frame;
         last.ridden = ridden;
+        // Under a shader pack, an octahedral figure is blended by the mod's shader into a tile the pack
+        // draws (LiveTiles), kept from frame to frame by the figure's id, whichever entity draws it (a
+        // copy, its real mob, a puppet made again). Drawn from the last tile drawn for it, its own or the
+        // one of another size it had: none, a figure new to its tiles or with no room, and it is the model.
+        // A sheet baked for the pack itself (standing in while ours is baked) is left out as before.
+        int live = -1, from = -1;
+        boolean claimed = sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralLive();
+        double across = sheet.worldSize() * boost / distance * pixelsPerRadian;
+        if (claimed) {
+            live = last.live = LiveTiles.claim(shown.getUUID(), last.live, across);
+            from = LiveTiles.showing(live);
+            if (live < 0) {
+                if (LiveTrace.on) {
+                    LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, -1, -1, sheet,
+                            ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
+                }
+                return false;
+            }
+        }
         int light = light(minecraft.level, x, y, z);
+        boolean ownLight = OwnLight.has(at);
+        if (ownLight) light = ownLight(minecraft.getEntityRenderDispatcher(), at, partialTick, light);
         int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
-                outline, facing, yaw);
+                outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live, from);
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;
         if (distance > drawnRange) FarDepth.figure(ax, centre, az, extent * 0.75);
         else FarDepth.around(ax, centre, az, extent * 0.75);
-        return true;
+        boolean ready = !claimed || from >= 0;
+        if (LiveTrace.on) {
+            LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, claimed, live, from, sheet,
+                    ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
+        }
+        return ready;
+    }
+
+    /** What kind of figure an entity is, for {@link LiveTrace}. */
+    private static String kind(Entity entity) {
+        return EntityType.getKey(entity.getType()).getPath();
     }
 
     /**
@@ -1598,7 +1697,7 @@ public final class GhostRenderer {
         // one carrying someone stays a model, a player and their mount being pictured together.
         boolean living = entity instanceof LivingEntity;
         if (!config.enabled || !ImpostorAtlas.usable() || !living && !fr.clixmods.livinghorizon.track.Vehicles.is(entity)
-                || entity instanceof Player || !(creature(entity) ? config.impostors : config.impostorEntities)
+                || entity instanceof Player || !simplified(entity, config)
                 || entity.isPassenger() || entity.isVehicle()
                 || entity instanceof LivingEntity glider && glider.isFallFlying()
                 || unpictured(entity) || entity.isInvisible() || pixelsPerRadian <= 0) {
@@ -1620,7 +1719,7 @@ public final class GhostRenderer {
         }
         if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
-        if (fromHeights(entity) && !ImpostorAtlas.octahedral()) {
+        if (fromHeights(entity) && !ImpostorAtlas.octahedral(key)) {
             key = seenFrom(key, entity, minecraft.gameRenderer.getMainCamera().position(), 1f, 0, ImpostorAtlas.middle(entity), 0);
         }
         if (ImpostorAtlas.sheet(key) != null) return true;
@@ -1633,27 +1732,45 @@ public final class GhostRenderer {
      * The mobs the game asked about this frame ({@code EntityRenderDispatcherMixin}, before it chose
      * what it draws) and left to the mod as pictures. Asked once there: going over every entity of
      * the level again in {@link #forced}, each worked out a second time, cost several percent of the
-     * frame rate with a crowd near the player.
+     * frame rate with a crowd near the player. Each once, however often asked.
      */
-    private static final List<Entity> FORCED = new java.util.ArrayList<>();
+    private static final Set<Entity> FORCED = Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** {@link #forcedPicture}, the entity kept for {@link #forced} when the game leaves it to the mod. */
     public static boolean leftToMod(Entity entity) {
-        if (!forcedPicture(entity)) return false;
+        if (!forcedPicture(entity)) {
+            if (LiveTrace.on) LiveTrace.notLeft(entity.getUUID(), LiveTrace.Cause.GAME);
+            return false;
+        }
+        if (LiveTrace.on) LiveTrace.leftToMod(entity.getUUID());
         FORCED.add(entity);
         return true;
     }
 
-    /** The mobs the game left to the mod ({@link #leftToMod}), as pictures. */
-    private static void forced(Minecraft minecraft, Vec3 eye, float partialTick, FarConfig config) {
+    /**
+     * The mobs the game left to the mod ({@link #leftToMod}) in view, as pictures; as their models,
+     * which the game no longer draws, when no picture can be shown this frame (a live tile not drawn
+     * yet, a picture no longer wanted from where the camera stands now). Out of view, nothing: a
+     * picture nobody sees would take a live tile under a shader pack.
+     */
+    private static void forced(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
+                               Vec3 eye, float partialTick, FarConfig config) {
         if (FORCED.isEmpty()) return;
-        // Asked again for the shadow pass of a shader pack: pictured once.
         for (Entity entity : FORCED) {
             if (minecraft.level == null || entity.isRemoved() || entity.level() != minecraft.level) continue;
             // Already pictured this frame: a copy, a mob past the game's distance, or asked twice.
             Shown shown = SHOWN.get(entity);
-            if (shown != null && shown.frame == frame) continue;
-            impostor(minecraft, eye, entity, partialTick, config);
+            if (shown != null && shown.frame == GhostRenderer.frame) continue;
+            if (skipped(entity, true)) {
+                if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
+                continue;
+            }
+            boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+            if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
+            if (pictured) continue;
+            EntityRenderState body = extract(dispatcher, entity, partialTick);
+            turned(entity, body, partialTick);
+            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
         }
         FORCED.clear();
     }
@@ -1719,7 +1836,7 @@ public final class GhostRenderer {
      */
     public static boolean pictureInstead(Entity entity, double camX, double camY, double camZ) {
         FarConfig config = FarConfig.get();
-        if (!config.enabled || !config.impostorPlayers || pixelsPerRadian <= 0 || !ImpostorAtlas.usable()) return false;
+        if (!config.enabled || !config.impostorPlayers.on() || pixelsPerRadian <= 0 || !ImpostorAtlas.usable()) return false;
         AbstractClientPlayer rider = null;
         if (entity instanceof AbstractClientPlayer player) {
             rider = player;

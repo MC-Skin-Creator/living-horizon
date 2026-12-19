@@ -74,7 +74,12 @@ public final class FarPlayerTracker {
 
     /** A message from the server ({@code PositionsMessage}), on the game's thread. */
     public void receive(byte[] data) {
-        shared.receive(data);
+        long started = Profile.begin(Profile.Section.RECEIVE_POSITIONS);
+        try {
+            shared.receive(data);
+        } finally {
+            Profile.end(Profile.Section.RECEIVE_POSITIONS, started, data.length);
+        }
     }
 
     public Collection<FarPlayer> players() {

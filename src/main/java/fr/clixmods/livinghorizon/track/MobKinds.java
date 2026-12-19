@@ -1,5 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import org.jspecify.annotations.Nullable;
@@ -56,6 +58,20 @@ public final class MobKinds {
         }
         return known;
     }
+
+    /**
+     * {@link #creature(EntityType)} by the type's id, as a picture's key holds it; a type the game
+     * does not know is taken for a mob.
+     */
+    public static boolean creature(String id) {
+        return CREATURE_IDS.computeIfAbsent(id, key -> {
+            Identifier parsed = Identifier.tryParse(key);
+            return parsed == null || BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).map(MobKinds::creature).orElse(true);
+        });
+    }
+
+    /** {@link #creature(String)}, worked out once per id: it is asked for every picture drawn, every frame. */
+    private static final Map<String, Boolean> CREATURE_IDS = new ConcurrentHashMap<>();
 
     /** {@link #creature} by type, worked out once: it is asked for every distant figure, every frame. */
     private static final Map<EntityType<?>, Boolean> CREATURES = new ConcurrentHashMap<>();

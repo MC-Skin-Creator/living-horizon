@@ -108,7 +108,7 @@ public final class LivingHorizonCommand {
 
     /** The command tree, for a dispatcher whose sources {@code source} turns into a {@link Source}. */
     /** The easter eggs' numbers from 9 on: 14 and 20 are no more. */
-    private static final int[] MORE_EGGS = {9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 21, 22};
+    private static final int[] MORE_EGGS = {9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
 
     public static <S> LiteralArgumentBuilder<S> tree(Function<S, Source> source) {
         // One word per kind of bird, so that the chat offers them all.
@@ -141,6 +141,12 @@ public final class LivingHorizonCommand {
                                     on ? "livinghorizon.debug.on" : "livinghorizon.debug.off"));
                             return 1;
                         })
+                                .then(LiteralArgumentBuilder.<S>literal("reset").executes(c -> {
+                                    // What the panel, the F3 screen and the command measured so far.
+                                    DebugHud.reset();
+                                    source.apply(c.getSource()).feedback(Component.translatable("livinghorizon.debug.reset"));
+                                    return 1;
+                                }))
                                 .then(offlineTests(source))
                                 // The copies drawn around the player, with what decides whether they go.
                                 .then(LiteralArgumentBuilder.<S>literal("copies")

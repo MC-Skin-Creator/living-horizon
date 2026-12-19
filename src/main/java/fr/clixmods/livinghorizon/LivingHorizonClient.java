@@ -125,6 +125,16 @@ public final class LivingHorizonClient {
                 "key.livinghorizon.underground", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         settings = Events.register(new KeyMapping(
                 "key.livinghorizon.settings", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+        // The debug panel's: keys the game leaves free, and that do nothing while the panel is off.
+        DebugHud.keys(
+                Events.register(new KeyMapping("key.livinghorizon.debugNext", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_PAGEDOWN, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugPrevious", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_PAGEUP, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugFreeze", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_END, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugReset", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_HOME, category)));
 
         Events.tick(LivingHorizonClient::tick);
         Events.hud(LivingHorizonClient::drawHud);
@@ -204,6 +214,7 @@ public final class LivingHorizonClient {
         while (settings.consumeClick()) {
             minecraft.setScreen(new FarConfigScreen(minecraft.screen));
         }
+        DebugHud.tick();
         BenchmarkWorld.tick(minecraft);
         long started = System.nanoTime();
         long allocated = Allocation.begin();

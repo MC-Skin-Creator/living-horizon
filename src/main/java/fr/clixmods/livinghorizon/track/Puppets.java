@@ -58,7 +58,13 @@ public final class Puppets {
      * on its side, flapping. Does nothing to any other mob.
      */
     public static void inWater(Entity entity) {
-        if (GhostRenderer.livesInWater(entity)) entity.wasTouchingWater = true;
+        if (!GhostRenderer.livesInWater(entity)) return;
+        // From 26.4 an entity tracks each fluid it is in; in water means some height of it.
+        //? if >=26.4 {
+        /*entity.fluidInteraction.getOrCreateTrackerFor(net.minecraft.world.level.material.Fluids.WATER.builtInRegistryHolder()).height =
+                entity.getBbHeight();
+        *///?} else
+        entity.wasTouchingWater = true;
     }
 
     /**
@@ -139,6 +145,20 @@ public final class Puppets {
      */
     public static void stand(Entity entity, boolean onGround) {
         entity.onGround = onGround;
+    }
+
+    /**
+     * One tick of the ender dragon's own flight, which its renderer reads: its wings beat and its
+     * neck and tail follow the way it went ({@link MobGait#pose}). Moved since the last tick
+     * (its old position kept), as it flies. Does nothing to any other mob.
+     */
+    public static void flap(LivingEntity entity) {
+        MobGait.WALK.pose(entity, false, false, true);
+    }
+
+    /** Forgets the way the ender dragon flew, now that it was put somewhere at once. Does nothing to any other mob. */
+    public static void placed(LivingEntity entity) {
+        MobGait.moved(entity);
     }
 
     /**

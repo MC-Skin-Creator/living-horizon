@@ -17,6 +17,7 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -67,6 +68,15 @@ public final class BakeThread {
         /** Emissive textures (Entity Texture Features' and the game's): blended, at full light. */
         static final Adapter EMISSIVE = new Adapter("emissive", Blend.ALPHA, false, 0.1f, true, false);
         static final Adapter SKIPPED = new Adapter("skipped", Blend.NONE, false, 0f, false, true);
+
+        /**
+         * Whether the game draws it at full light wherever the figure stands, in the dark too: it
+         * goes into the picture's glow layer. Glints and swirls stay in the picture alone: added
+         * over the whole figure, they are no part of it that glows.
+         */
+        boolean glows() {
+            return this == EYES || this == EMISSIVE;
+        }
     }
 
     /**
@@ -90,7 +100,9 @@ public final class BakeThread {
      * render type's own name before (entity_cutout_no_cull, eyes...).
      */
     private static String name(RenderType type) {
-        //? if >=1.21.10 {
+        //? if >=26.4 {
+        /*return type.nonOitPipeline.getLocation().getPath();
+        *///?} elif >=1.21.10 {
         return type.pipeline().getLocation().getPath();
         //?} elif >=1.21.5 {
         /*return ((RenderType.CompositeRenderType) type).renderPipeline.getLocation().getPath();
@@ -110,16 +122,37 @@ public final class BakeThread {
         /*return type.name.contains("translucent");*/
     }
 
-    /**
-     * One piece to draw: its texture (an OpenGL name, or a Vulkan image view), the texture view it
-     * came from with Vulkan, how, and its vertices.
-     */
-    record Piece(BakeReplay.Mesh mesh, long texture, @org.jspecify.annotations.Nullable Object view, Adapter adapter) {
+    /** One piece to draw: its texture (an OpenGL name, or a Vulkan image view), how, and its vertices. */
+    record Piece(BakeReplay.Mesh mesh, long texture, Adapter adapter) {
     }
 
-    /** Every view of a figure to draw, and where its pictures go. */
-    record Job(List<Piece> pieces, Matrix4f[] moves, int width, int height, int render, int columns,
+    /**
+     * A texture a job draws with Vulkan: the game's view of it, and the image view of the mod's own
+     * the thread reads it through, which lives until {@code release}, whatever the game closes
+     * ({@code VulkanBake.hold}). Made and released on the game's thread.
+     */
+    record Held(Object view, long handle, Runnable release) {
+    }
+
+    /**
+     * Every view of a figure to draw, the textures held for it, and where its pictures go: its
+     * {@code views}, then, for one with glowing parts, each again with everything else black
+     * ({@code moves} twice as long).
+     */
+    record Job(List<Piece> pieces, List<Held> held, Matrix4f[] moves, int views, int width, int height, int render, int columns,
                        boolean depth, Vector3f light0, Vector3f light1, BakeBackend.ReadBack readBack) {
+    }
+
+    /** {@code moves}, then the same again in the cells that follow theirs, for the glow layer's views. */
+    static Matrix4f[] withGlow(Matrix4f[] moves, int columns, int render) {
+        int views = moves.length;
+        Matrix4f[] both = java.util.Arrays.copyOf(moves, 2 * views);
+        for (int view = 0; view < views; view++) {
+            int cell = views + view;
+            both[cell] = new Matrix4f().translation((cell % columns - view % columns) * render,
+                    (cell / columns - view / columns) * render, 0f).mul(moves[view]);
+        }
+        return both;
     }
 
     static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
@@ -135,6 +168,18 @@ public final class BakeThread {
         *///?}
         Runnable done;
         while ((done = DONE.poll()) != null) done.run();
+    }
+
+    /**
+     * Hands a job's pictures to the game's thread, null for a figure to ask for again, and gives
+     * back the textures held for it: every job ends here, drawn or not.
+     */
+    static void finish(Job job, int @org.jspecify.annotations.Nullable [][] pictures,
+                       float @org.jspecify.annotations.Nullable [][] depths) {
+        DONE.add(() -> {
+            job.held.forEach(held -> held.release.run());
+            job.readBack.done(pictures, depths, null);
+        });
     }
 
     /**
@@ -162,21 +207,11 @@ public final class BakeThread {
         if (!FarConfig.get().debugBakeThread || broken || !start()) return false;
         boolean vulkan = !fr.clixmods.livinghorizon.render.DepthFar.openGl();
         List<Piece> pieces = new ArrayList<>(meshes.size());
-        for (BakeReplay.Mesh mesh : meshes) {
-            if (mesh.count == 0) continue;
-            Adapter adapter = adapter(mesh.type);
-            if (adapter.skip()) continue;
-            String why = !mesh.uv ? "no texture coordinates" : mesh.count % 4 != 0 ? "not quads"
-                    : texture(mesh.type) == 0L ? "its texture not found" : null;
-            if (why != null) {
-                leftOut(mesh.type, why);
-                return false;
-            }
-            used(mesh.type, adapter);
-            long texture = texture(mesh.type);
-            pieces.add(new Piece(mesh, texture, VIEWS.get(texture), adapter));
+        Map<Object, Held> held = new IdentityHashMap<>();
+        if (!pieces(meshes, pieces, held)) {
+            held.values().forEach(texture -> texture.release.run());
+            return false;
         }
-        if (pieces.isEmpty()) return false;
         taken++;
         // Opaque pieces first, then blended, then added: the order the game draws its phases in.
         pieces.sort((a, b) -> Integer.compare(a.adapter.blend().ordinal(), b.adapter.blend().ordinal()));
@@ -184,8 +219,33 @@ public final class BakeThread {
         if (!vulkan) GL33C.glFlush();
         Vector3f light0 = new Vector3f(even ? ImpostorAtlas.EVEN_0 : ImpostorAtlas.LIGHT_0);
         Vector3f light1 = new Vector3f(even ? ImpostorAtlas.EVEN_1 : ImpostorAtlas.LIGHT_1);
-        JOBS.add(new Job(pieces, moves, width, height, render, columns, depth, light0, light1, readBack));
+        int views = moves.length;
+        if (pieces.stream().anyMatch(piece -> piece.adapter.glows())) {
+            moves = withGlow(moves, columns, render);
+            height = (moves.length + columns - 1) / columns * render;
+        }
+        JOBS.add(new Job(pieces, List.copyOf(held.values()), moves, views, width, height, render, columns, depth, light0, light1, readBack));
         return true;
+    }
+
+    /**
+     * The pieces of a figure the thread draws, and the textures held for them with Vulkan, by the
+     * game's view; false for a figure the game draws, one of its pieces being out of the thread's reach.
+     */
+    private static boolean pieces(List<BakeReplay.Mesh> meshes, List<Piece> pieces, Map<Object, Held> held) {
+        for (BakeReplay.Mesh mesh : meshes) {
+            if (mesh.count == 0) continue;
+            Adapter adapter = adapter(mesh.type);
+            if (adapter.skip()) continue;
+            long texture = mesh.uv && mesh.count % 4 == 0 ? texture(mesh.type, held) : 0L;
+            if (texture == 0L) {
+                leftOut(mesh.type, !mesh.uv ? "no texture coordinates" : mesh.count % 4 != 0 ? "not quads" : "its texture not found");
+                return false;
+            }
+            used(mesh.type, adapter);
+            pieces.add(new Piece(mesh, texture, adapter));
+        }
+        return !pieces.isEmpty();
     }
 
     /** Figures the thread took, and render types that kept a figure on the game's thread, said once each. */
@@ -220,39 +280,49 @@ public final class BakeThread {
         if (USED.add(name)) LivingHorizonClient.LOGGER.debug("Simplified images: {} drawn by the picture thread as {}", name, adapter.name());
     }
 
-    private static final Map<RenderType, Long> TEXTURES = new HashMap<>();
-    /** With Vulkan, the game's texture view of each image view handed to the thread. */
-    private static final Map<Long, Object> VIEWS = new HashMap<>();
     //? if >=26.1 {
-    /*private static Field state, textures;
+    /*/^* Where each render type's first texture is: never the texture itself, which the game makes again. ^/
+    private static final Map<RenderType, Identifier> LOCATIONS = new HashMap<>();
+    private static Field state, textures;
     private static Method location;
+
+    /^* Where a render type's first texture is; null for none. ^/
+    private static @org.jspecify.annotations.Nullable Identifier location(RenderType type) throws ReflectiveOperationException {
+        Identifier known = LOCATIONS.get(type);
+        if (known != null) return known;
+        // From 26.1 the game is not obfuscated: its fields found by their names.
+        if (state == null) {
+            state = RenderType.class.getDeclaredField("state");
+            state.setAccessible(true);
+        }
+        Object setup = state.get(type);
+        if (textures == null) {
+            textures = setup.getClass().getDeclaredField("textures");
+            textures.setAccessible(true);
+        }
+        Object binding = ((Map<?, ?>) textures.get(setup)).get("Sampler0");
+        if (binding == null) return null;
+        if (location == null) {
+            location = binding.getClass().getDeclaredMethod("location");
+            location.setAccessible(true);
+        }
+        Identifier found = (Identifier) location.invoke(binding);
+        LOCATIONS.put(type, found);
+        return found;
+    }
     *///?}
 
-    /** A render type's first texture: its OpenGL name, or with Vulkan its image view; 0 for none known. */
-    private static long texture(RenderType type) {
-        Long known = TEXTURES.get(type);
-        if (known != null) return known;
+    /**
+     * A render type's first texture as it is now: its OpenGL name, or with Vulkan the image view
+     * held for the job; 0 for none known. Asked of the game every time: a texture made again (a
+     * resource pack changed, a skin replaced) has another, and the old one is destroyed.
+     */
+    private static long texture(RenderType type, Map<Object, Held> held) {
         long id = 0;
         try {
-            // From 26.1 the game is not obfuscated: its fields found by their names.
             //? if >=26.1 {
-            /*if (state == null) {
-                state = RenderType.class.getDeclaredField("state");
-                state.setAccessible(true);
-            }
-            Object setup = state.get(type);
-            if (textures == null) {
-                textures = setup.getClass().getDeclaredField("textures");
-                textures.setAccessible(true);
-            }
-            Object binding = ((Map<?, ?>) textures.get(setup)).get("Sampler0");
-            if (binding != null) {
-                if (location == null) {
-                    location = binding.getClass().getDeclaredMethod("location");
-                    location.setAccessible(true);
-                }
-                id = handle((Identifier) location.invoke(binding));
-            }
+            /*Identifier location = location(type);
+            if (location != null) id = handle(location, held);
             *///?} elif >=1.21.11 {
             // The render type's setup, opened by the access widener: obfuscated, reflection cannot find it.
             net.minecraft.client.renderer.rendertype.RenderSetup.TextureAndSampler bound = type.state.getTextures().get("Sampler0");
@@ -267,31 +337,35 @@ public final class BakeThread {
         } catch (Exception e) {
             id = 0;
         }
-        // A texture made again (a skin loaded, a pack changed) gets a new name: asked again then.
-        if (id != 0) TEXTURES.put(type, id);
         return id;
     }
 
-    /** A texture of the game's by its location: its OpenGL name, or with Vulkan its image view. */
-    private static long handle(Identifier location) {
+    //? if >=26.1 {
+    /*/^* A texture of the game's by its location: its OpenGL name, or with Vulkan the image view held of it. ^/
+    private static long handle(Identifier location, Map<Object, Held> held) {
         //? if >=26.2 {
-        /*if (!fr.clixmods.livinghorizon.render.DepthFar.openGl()) {
+        /^if (!fr.clixmods.livinghorizon.render.DepthFar.openGl()) {
             Object view = VulkanBake.view(location);
-            long handle = view == null ? 0L : VulkanBake.imageView(view);
-            if (handle != 0L) VIEWS.put(handle, view);
-            return handle;
+            return view == null ? 0L : held.computeIfAbsent(view, VulkanBake::hold).handle();
         }
-        *///?}
+        ^///?}
         return glName(location);
     }
+    *///?}
 
     /** The OpenGL name of a texture of the game's, by its location; 0 for one with none. */
     private static int glName(Identifier location) {
+        // From 26.4 the texture manager hands out a texture's view and sampler alone.
+        //? if >=26.4 {
+        /*var texture = Minecraft.getInstance().getTextureManager().getTexture(location).textureView().texture();
+        return texture instanceof com.mojang.blaze3d.opengl.GlTexture gl ? gl.glId() : 0;
+        *///?} elif >=1.21.5 {
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
-        //? if >=1.21.5 {
         return texture.getTexture() instanceof com.mojang.blaze3d.opengl.GlTexture gl ? gl.glId() : 0;
-        //?} else
-        /*return texture.getId();*/
+        //?} else {
+        /*AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
+        return texture.getId();
+        *///?}
     }
 
     /** The context and its thread, made once, on the game's thread, which holds the game's context. */
@@ -363,6 +437,22 @@ public final class BakeThread {
 
     private static int program, vertexArray, vertexBuffer, sampler, framebuffer, colour, depthTexture;
     private static int fbWidth, fbHeight, projection, light0, light1, lit, cutout;
+    /** Bytes the vertex buffer was last given. */
+    private static long vertexBytes;
+    /** Bytes of video memory the thread's target and vertex buffer take, read on the render thread. */
+    private static volatile long held;
+
+    /**
+     * Bytes of video memory the thread holds: its target (a colour and a depth texture, the size
+     * of the last job) and its vertex buffer, with Vulkan its read-back buffer too. Kept once made:
+     * the thread never gives them back.
+     */
+    static long memory() {
+        //? if >=26.2 {
+        /*return held + VulkanBake.memory();
+        *///?} else
+        return held;
+    }
 
     private static void run() {
         try {
@@ -391,12 +481,9 @@ public final class BakeThread {
             } catch (Throwable e) {
                 off("drawing failed", e);
                 // The figure is asked for again, and drawn on the game's thread.
-                DONE.add(() -> job.readBack.done(null, null, null));
+                finish(job, null, null);
                 Job left;
-                while ((left = JOBS.poll()) != null) {
-                    Job dropped = left;
-                    DONE.add(() -> dropped.readBack.done(null, null, null));
-                }
+                while ((left = JOBS.poll()) != null) finish(left, null, null);
                 return;
             }
         }
@@ -506,6 +593,7 @@ public final class BakeThread {
         }
         fbWidth = width;
         fbHeight = height;
+        held = (long) width * height * 2 * ImpostorAtlas.PIXEL_BYTES + vertexBytes;
     }
 
     private static void draw(Job job) {
@@ -547,9 +635,11 @@ public final class BakeThread {
             GL33C.glUniform1i(lit, adapter.lit() ? 1 : 0);
             GL33C.glUniform1f(cutout, adapter.cutout());
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, (int) piece.texture);
-            FloatBuffer data = vertices(piece.mesh, job.moves);
+            FloatBuffer data = vertices(piece, job);
             try {
                 GL33C.glBufferData(GL33C.GL_ARRAY_BUFFER, data, GL33C.GL_STREAM_DRAW);
+                vertexBytes = (long) data.limit() * Float.BYTES;
+                held = (long) fbWidth * fbHeight * 2 * ImpostorAtlas.PIXEL_BYTES + vertexBytes;
                 GL33C.glDrawArrays(GL33C.GL_TRIANGLES, 0, data.limit() / FLOATS);
             } finally {
                 MemoryUtil.memFree(data);
@@ -564,31 +654,38 @@ public final class BakeThread {
             GL33C.glReadPixels(0, 0, width, height, GL33C.GL_RGBA, GL33C.GL_UNSIGNED_BYTE, pixels);
             if (depth != null) GL33C.glReadPixels(0, 0, width, height, GL33C.GL_DEPTH_COMPONENT, GL33C.GL_FLOAT, depth);
             int[][] pictures = new int[views][];
-            float[][] depths = depth == null ? null : new float[views][];
+            float[][] depths = depth == null ? null : new float[job.views][];
             for (int view = 0; view < views; view++) {
                 int left = view % job.columns * render, bottom = height - (view / job.columns + 1) * render;
                 int[] picture = pictures[view] = new int[render * render];
                 for (int row = 0; row < render; row++) pixels.get((bottom + row) * width + left, picture, row * render, render);
-                if (depths != null) {
+                if (depths != null && view < job.views) {
                     float[] cell = new float[render * render];
                     for (int row = 0; row < render; row++) depth.get((bottom + row) * width + left, cell, row * render, render);
                     depths[view] = ImpostorPixels.heights(cell, false);
                 }
             }
-            DONE.add(() -> job.readBack.done(pictures, depths, null));
+            finish(job, pictures, depths);
         } finally {
             MemoryUtil.memFree(pixels);
             if (depth != null) MemoryUtil.memFree(depth);
         }
     }
 
-    /** A piece's quads as triangles, in every view, moved where each has it. */
-    static FloatBuffer vertices(BakeReplay.Mesh mesh, Matrix4f[] moves) {
+    /**
+     * A piece's quads as triangles, in every view, moved where each has it; black in the views of
+     * the glow layer unless it glows, so that it still hides what is behind it.
+     */
+    static FloatBuffer vertices(Piece piece, Job job) {
+        BakeReplay.Mesh mesh = piece.mesh;
+        Matrix4f[] moves = job.moves;
         int quads = mesh.count / 4;
         FloatBuffer out = MemoryUtil.memAllocFloat(quads * 6 * FLOATS * moves.length);
         Vector3f point = new Vector3f(), normal = new Vector3f();
         int[] order = {0, 1, 2, 0, 2, 3};
-        for (Matrix4f move : moves) {
+        for (int view = 0; view < moves.length; view++) {
+            Matrix4f move = moves[view];
+            boolean black = view >= job.views && !piece.adapter.glows();
             Matrix3f turn = new Matrix3f(move).normal();
             for (int quad = 0; quad < quads; quad++) {
                 for (int corner : order) {
@@ -598,6 +695,7 @@ public final class BakeThread {
                     out.put(point.x).put(point.y).put(point.z);
                     out.put(mesh.uvs[2 * i]).put(mesh.uvs[2 * i + 1]);
                     int argb = mesh.color ? mesh.colors[i] : 0xFFFFFFFF;
+                    if (black) argb &= 0xFF000000;
                     out.put((argb >> 16 & 0xFF) / 255f).put((argb >> 8 & 0xFF) / 255f).put((argb & 0xFF) / 255f)
                             .put((argb >>> 24) / 255f);
                     if (mesh.normal) {

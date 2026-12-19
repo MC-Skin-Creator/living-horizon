@@ -162,7 +162,9 @@ public final class PositionsMessage {
      */
     public record Mobs(List<Mob> mobs, String dimension, double x, double z, double radius) {
         public boolean covers(String dimension, double x, double z) {
-            return dimension.equals(this.dimension) && Math.hypot(x - this.x, z - this.z) <= radius;
+            double dx = x - this.x, dz = z - this.z;
+            // Squared: asked for every mob remembered, for every player.
+            return radius >= 0 && dimension.equals(this.dimension) && dx * dx + dz * dz <= radius * radius;
         }
     }
 
@@ -355,10 +357,14 @@ public final class PositionsMessage {
         byte[] whole = mobs(mobs, mobs.mobs(), mobs.radius(), limit);
         if (whole != null) return whole;
         List<Mob> nearest = new ArrayList<>(mobs.mobs());
-        nearest.sort(Comparator.comparingDouble(mob -> Math.hypot(mob.x() - mobs.x(), mob.z() - mobs.z())));
+        nearest.sort(Comparator.comparingDouble(mob -> squared(mob.x() - mobs.x(), mob.z() - mobs.z())));
         byte[] cut = mobs(mobs, nearest, mobs.radius(), limit);
         if (cut == null) throw new IllegalStateException("not even an empty list of mobs fits");
         return cut;
+    }
+
+    private static double squared(double dx, double dz) {
+        return dx * dx + dz * dz;
     }
 
     /** The mobs, in this order, until one does not fit: then null, or the nearest with a smaller circle. */

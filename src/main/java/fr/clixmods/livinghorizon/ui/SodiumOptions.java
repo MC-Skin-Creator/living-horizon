@@ -4,6 +4,7 @@ package fr.clixmods.livinghorizon.ui;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.QualityPreset;
+import fr.clixmods.livinghorizon.Simplification;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigState;
 import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
@@ -84,23 +85,26 @@ public final class SodiumOptions implements ConfigEntryPoint {
     private OptionPageBuilder impostors(ConfigBuilder b, FarConfig d) {
         return b.createOptionPage().setName(Component.translatable(KEY + "impostorsSection"))
                 .addOptionGroup(b.createOptionGroup()
-                        .addOption(bool(b, "impostors", d.impostors, v -> FarConfig.get().impostors = v,
+                        .addOption(mode(b, "impostors", d.impostors, v -> FarConfig.get().impostors = v,
                                 () -> FarConfig.get().impostors))
-                        .addOption(bool(b, "impostorEntities", d.impostorEntities, v -> FarConfig.get().impostorEntities = v,
+                        .addOption(mode(b, "impostorEntities", d.impostorEntities, v -> FarConfig.get().impostorEntities = v,
                                 () -> FarConfig.get().impostorEntities))
-                        .addOption(bool(b, "impostorPlayers", d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
+                        .addOption(mode(b, "impostorPlayers", d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
                                 () -> FarConfig.get().impostorPlayers))
-                        .addOption(bool(b, "impostorBirds", d.impostorBirds, v -> FarConfig.get().impostorBirds = v,
-                                () -> FarConfig.get().impostorBirds))
+                        .addOption(impact(b.createEnumOption(id("impostorBirds"), BirdPictures.class)
+                                .setName(Component.translatable(KEY + "impostorBirds"))
+                                .setTooltip(FarConfigScreen.modeTooltip("impostorBirds", Simplification.FLAT))
+                                .setElementNameProvider(p -> FarConfigScreen.modeName(p.mode))
+                                .setDefaultValue(BirdPictures.of(d.impostorBirds))
+                                .setStorageHandler(storage)
+                                .setBinding(p -> FarConfig.get().impostorBirds = p.mode,
+                                        () -> BirdPictures.of(FarConfig.get().impostorBirds)), "impostorBirds"))
                         .addOption(bool(b, "impostorAnimation", d.impostorAnimation,
                                 v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation)
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
                         .addOption(bool(b, "impostorPlayerPostures", d.impostorPlayerPostures,
                                 v -> FarConfig.get().impostorPlayerPostures = v, () -> FarConfig.get().impostorPlayerPostures)
-                                .setEnabledProvider(on("impostorPlayers"), id("impostorPlayers")))
-                        .addOption(bool(b, "impostorOctahedral", d.impostorOctahedral, v -> FarConfig.get().impostorOctahedral = v,
-                                () -> FarConfig.get().impostorOctahedral)
-                                .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                                .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers")))
                         .addOption(opens(b, "impostorOctaSettings", OctahedralScreen::new))
                         .addOption(blocks(b, "impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE, d.impostorDistance,
                                 v -> FarConfig.get().impostorDistance = v, () -> FarConfig.get().impostorDistance)
@@ -124,7 +128,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 d.impostorPlayerMemory, v -> FarConfig.get().impostorPlayerMemory = v,
                                 () -> FarConfig.get().impostorPlayerMemory,
                                 unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY))
-                                .setEnabledProvider(on("impostorPlayers"), id("impostorPlayers"))))
+                                .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers"))))
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(opens(b, "simplificationAdvanced", SimplificationAdvancedScreen::new)));
     }
@@ -270,26 +274,38 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     private OptionBuilder bool(ConfigBuilder b, String name, boolean fallback, Consumer<Boolean> set,
                                java.util.function.Supplier<Boolean> get) {
-        return b.createBooleanOption(id(name))
+        return impact(b.createBooleanOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setDefaultValue(fallback)
                 .setStorageHandler(storage)
-                .setBinding(set, get);
+                .setBinding(set, get), name);
+    }
+
+    /** How a kind is simplified, every mode offered: named and explained as on the mod's own screen. */
+    private OptionBuilder mode(ConfigBuilder b, String name, Simplification fallback, Consumer<Simplification> set,
+                               java.util.function.Supplier<Simplification> get) {
+        return impact(b.createEnumOption(id(name), Simplification.class)
+                .setName(Component.translatable(KEY + name))
+                .setTooltip(FarConfigScreen.modeTooltip(name, Simplification.ALL))
+                .setElementNameProvider(FarConfigScreen::modeName)
+                .setDefaultValue(fallback)
+                .setStorageHandler(storage)
+                .setBinding(set, get), name);
     }
 
     private OptionBuilder integer(ConfigBuilder b, String name, int min, int max, int fallback, IntConsumer set,
                                   IntSupplier get, ControlValueFormatter format) {
         // A value out of range in the file would read as the default: shown at the nearest end instead.
         IntSupplier shown = () -> Math.clamp(get.getAsInt(), min, max);
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(min, max, 1)
                 .setValueFormatter(format)
                 .setDefaultValue(Math.clamp(fallback, min, max))
                 .setStorageHandler(storage)
-                .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt);
+                .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt), name);
     }
 
     /**
@@ -304,7 +320,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
             int value = get.getAsInt();
             return value >= unlimited ? top : Math.clamp(value, 0, last);
         };
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(0, top, 1)
@@ -314,7 +330,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .setDefaultValue(fallback >= unlimited ? top : Math.clamp(fallback, 0, last))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(last, unlimited, v -> set.accept(v >= top ? unlimited : v), get), shown)::accept,
-                        shown::getAsInt);
+                        shown::getAsInt), name);
     }
 
     /**
@@ -351,7 +367,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
             int value = get.getAsInt();
             return value <= 0 ? top : Math.clamp(value, 1, FarConfig.MAX_DISTANCE);
         };
-        return b.createIntegerOption(id(name))
+        return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
                 .setTooltip(tooltip(name))
                 .setRange(1, top, 1)
@@ -360,7 +376,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 .setDefaultValue(fallback <= 0 ? top : Math.clamp(fallback, 1, FarConfig.MAX_DISTANCE))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(FarConfig.MAX_DISTANCE, Integer.MAX_VALUE,
-                        v -> set.accept(v >= top ? 0 : v), get), shown)::accept, shown::getAsInt);
+                        v -> set.accept(v >= top ? 0 : v), get), shown)::accept, shown::getAsInt), name);
     }
 
     /** A number in a unit, as {@link FarConfigScreen} writes it ("30s", "6px", "100%"); the zero of a range from 0 as its text. */
@@ -446,18 +462,28 @@ public final class SodiumOptions implements ConfigEntryPoint {
         return state -> state.readBooleanOption(id(name));
     }
 
-    /** The switches of the flat pictures: what the pictures' distance and size follow, and the mobs' memory. */
+    /** Whether a kind is pictured, in any mode, as the page has it now. */
+    private static boolean pictured(ConfigState state, String name) {
+        return "impostorBirds".equals(name) ? state.readEnumOption(id(name), BirdPictures.class) != BirdPictures.OFF
+                : state.readEnumOption(id(name), Simplification.class).on();
+    }
+
+    private static Function<ConfigState, Boolean> pictured(String name) {
+        return state -> pictured(state, name);
+    }
+
+    /** The kinds' modes: what the pictures' distance and size follow, and the mobs' memory. */
     private static final String[] PICTURED = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds"};
     private static final String[] NOT_PLAYERS = {"impostors", "impostorEntities", "impostorBirds"};
-    /** The switches animated pictures follow: any figure as a picture, and their movement. */
+    /** What animated pictures follow: any figure as a picture, and their movement. */
     private static final String[] ANIMATED = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds",
             "impostorAnimation"};
 
-    /** On while any of these switches is on. */
+    /** On while any of these kinds is pictured. */
     private static Function<ConfigState, Boolean> any(String[] names) {
         return state -> {
             for (String name : names) {
-                if (state.readBooleanOption(id(name))) return true;
+                if (pictured(state, name)) return true;
             }
             return false;
         };
@@ -467,6 +493,22 @@ public final class SodiumOptions implements ConfigEntryPoint {
         Identifier[] ids = new Identifier[names.length];
         for (int i = 0; i < names.length; i++) ids[i] = id(names[i]);
         return ids;
+    }
+
+    /**
+     * The row's impact on the frame rate ({@link Impact}), which Sodium says under its tooltip. Left
+     * out on a Sodium 0.8 release without it: the row is shown all the same.
+     */
+    private static <B extends net.caffeinemc.mods.sodium.api.config.structure.StatefulOptionBuilder<?>> B impact(B builder,
+                                                                                                            String name) {
+        Impact impact = Impact.of(name);
+        if (impact == null) return builder;
+        try {
+            builder.setImpact(net.caffeinemc.mods.sodium.api.config.option.OptionImpact.valueOf(impact.name()));
+        } catch (LinkageError | IllegalArgumentException e) {
+            LivingHorizonClient.LOGGER.debug("Sodium shows no impact for {}", name, e);
+        }
+        return builder;
     }
 
     private static Component tooltip(String name) {
@@ -496,6 +538,24 @@ public final class SodiumOptions implements ConfigEntryPoint {
             QualityPreset current = QualityPreset.of(config);
             for (Preset p : values()) if (p.preset == current) return p;
             return CUSTOM;
+        }
+    }
+
+    /**
+     * {@link FarConfig#impostorBirds}: the modes birds have, classic pictures only. An enum of its own
+     * rather than allowed values, which older Sodium 0.8 releases may not offer.
+     */
+    public enum BirdPictures {
+        OFF(Simplification.OFF), CLASSIC(Simplification.CLASSIC);
+
+        final Simplification mode;
+
+        BirdPictures(Simplification mode) {
+            this.mode = mode;
+        }
+
+        static BirdPictures of(Simplification mode) {
+            return mode.on() ? CLASSIC : OFF;
         }
     }
 

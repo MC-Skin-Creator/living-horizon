@@ -57,9 +57,10 @@ through them, they cannot block or push you, and mobs ignore them.
 ### Simplified Entities
 
 Many games draw far objects as **impostors**: a flat picture instead of a 3D model. Living
-Horizon does the same for far mobs, vehicles, players and birds, each with its own switch:
+Horizon does the same for far mobs, vehicles, players and birds, each with its own setting:
 *Simplified Mobs*, *Simplified Entities*, *Simplified Players* and *Simplified Birds*. It costs much less to draw,
-so you can show many more entities.
+so you can show many more entities. Each can be *Classic*, a picture from eight sides, or *Octahedral*, pictured
+from all round and from above. Birds are *Classic* only.
 
 Keep *Simplified Mobs* on if you raise *Mob Render Distance* or *Max Mobs*. A *Preset*
 (*Low*, *Normal*, *High*, *Ultra*) sets everything at once.
@@ -132,8 +133,8 @@ and later) or `/livinghorizon config`.
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.3.
-- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.
+- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, Fabric and NeoForge only for now.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
 
@@ -154,6 +155,7 @@ page, one file per game version and loader:
 | 1.21.11 | ✓ | ✓ | ✓ |
 | 26.1 to 26.1.2 | ✓ | ✓ | 26.1.2 |
 | 26.2, 26.3 | ✓ | ✓ | ✓ |
+| 26.4 | Fabric | ✓ | |
 
 ## Compatibility
 

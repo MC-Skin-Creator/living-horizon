@@ -3,10 +3,10 @@
 # src/gametest/java, under a virtual display. Prints the scenario log lines and the
 # screenshots taken. See SKILL.md next to this file.
 #
-#   .claude/skills/game-test/run.sh [scenario[,scenario...]|all] [--sodium] [--shaders <pack folder>]
+#   .claude/skills/game-test/run.sh [scenario[,scenario...]|all] [--sodium] [--shaders <pack>]
 #       [--with <project[,project...]>]... [--pack <project[,project...]>]
 #
-# --shaders loads Sodium and Iris and turns the shader pack on (an unpacked folder).
+# --shaders loads Sodium and Iris and turns the shader pack on (its zip, as players have it, or unpacked).
 # --with loads other mods, by their Modrinth project (immersive-aircraft), for this run only.
 # --pack turns resource packs on, by their Modrinth project (fresh-animations), for this run only.
 #
@@ -29,7 +29,8 @@ PACKS=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --sodium) WITH_SODIUM=1 ;;
-        --shaders) WITH_SODIUM=1; SHADERS="$(cd "$2" && pwd)" || { echo "game-test: no shader pack folder $2"; exit 2; }; shift ;;
+        --shaders) WITH_SODIUM=1; [ -e "$2" ] || { echo "game-test: no shader pack $2"; exit 2; }
+            SHADERS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift ;;
         --with) IFS=, read -ra list <<<"$2"; WITH+=("${list[@]}"); shift ;;
         --pack) IFS=, read -ra list <<<"$2"; PACKS+=("${list[@]}"); shift ;;
     esac
@@ -123,12 +124,13 @@ export SDL_VIDEO_FORCE_EGL=1
 
 cd "$ROOT"
 status=1
-# Maven Central sometimes answers 429 (too many requests): a failed resolve is tried again.
+# Maven Central sometimes answers 429 (too many requests): a failed resolve is tried again. Never on
+# a bare "429": the game's log has it in names (net/minecraft/class_429), and a failed scenario ran three times.
 for attempt in 1 2 3; do
-    xvfb-run -a -s "-screen 0 1280x720x24" \
+    xvfb-run -a -s "-screen 0 ${LH_XVFB_SCREEN:-1280x720x24}" \
         ./gradlew "${LH_NODE:+:$LH_NODE:}runClientGameTest" --no-daemon ${LH_NODE:+--configure-on-demand} "-Plh.scenario=$SCENARIO" ${LH_GRAPHICS:+-Plh.graphics=$LH_GRAPHICS} ${LH_VK_VALIDATION:+-Plh.vulkanValidation=true} "${MOD_ARGS[@]}" >"$LOG" 2>&1
     status=$?
-    if [ $status -eq 0 ] || ! grep -q -E "Could not (resolve|GET|download)|429" "$LOG"; then break; fi
+    if [ $status -eq 0 ] || ! grep -q -E "Could not (resolve|GET|HEAD|download)|status code 429|Too Many Requests" "$LOG"; then break; fi
     echo "game-test: dependency download failed, trying again ($attempt)"
     sleep $((attempt * 20))
 done
