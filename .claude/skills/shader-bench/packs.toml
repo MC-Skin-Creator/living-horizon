@@ -1,0 +1,22 @@
+# The shader packs played, Modrinth projects: the most downloaded there that Iris loads on
+# Minecraft 26.3 (December 2026), in that order. `untested = true`: its newest version is taken even
+# when it does not name the game version.
+
+node = "26.3.x"
+mods = ["fabric-api", "sodium", "iris"]
+
+[packs]
+complementary-reimagined = {}
+complementary-unbound = {}
+bsl-shaders = {}
+photon-shader = {}
+solas-shader = {}
+bliss-shader = {}
+makeup-ultra-fast-shaders = {}
+rethinking-voxels = { untested = true }
+mellow = {}
+super-duper-vanilla = {}
+astralex = {}
+miniature-shader = {}
+noble = {}
+sildurs-vibrant-shaders = {}

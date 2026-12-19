@@ -23,6 +23,11 @@ import java.util.List;
  * ready &lt;file&gt;               writes "1 n" once Sodium has built every section it holds (n of
  *                            them), "0 n" while it builds, "? why" when it cannot tell
  * fps &lt;seconds&gt; &lt;file&gt;       writes the game's frame rate once a second for that long
+ * setting &lt;field&gt; &lt;value&gt;    sets one of Living Horizon's settings, unsaved
+ * option &lt;name&gt; &lt;value&gt;      sets one of the game's options (not obfuscated: 26.1 on)
+ * read &lt;file&gt; &lt;queries&gt;     writes key=value lines: "key=class#member.member", separated by
+ *                            semicolons, the first member static, each a method or a field;
+ *                            "a|b" for a class with an older name b
  * </pre>
  *
  * <p>Keys: SDL (Minecraft 26.3 on) hands a key to the game only while its window is the desktop's
@@ -80,6 +85,10 @@ public final class BenchAgent {
                             String[] parts = line.split(" ", 3);
                             fps(Integer.parseInt(parts[1]), Paths.get(parts[2]));
                         }
+                        else if (line.startsWith("read ")) {
+                            String[] parts = line.split(" ", 3);
+                            read(Paths.get(parts[1]), parts[2]);
+                        }
                         else if (game != null) game.run(line);
                         else System.out.println("lh-bench-agent: no keyboard handler for " + line);
                     }
@@ -109,6 +118,73 @@ public final class BenchAgent {
         System.out.println("lh-bench-agent: next pack " + pack);
     }
 
+    /** Values of the mod's or of another mod's, for the bench's record: see {@code read} above. */
+    private static void read(Path out, String queries) throws Exception {
+        StringBuilder lines = new StringBuilder();
+        for (String query : queries.split(";")) {
+            String key = query.substring(0, query.indexOf('=')), path = query.substring(query.indexOf('=') + 1);
+            String value = "?";
+            // Several names, the newest first: a class that moved goes by its older ones in an older build.
+            for (String one : path.split("\\|")) {
+                try {
+                    value = String.valueOf(follow(one));
+                    break;
+                } catch (Throwable e) {
+                    value = "? " + e;
+                }
+            }
+            lines.append(key).append('=').append(value.replace('\n', ' ')).append('\n');
+        }
+        answer(out, lines);
+    }
+
+    private static Object follow(String path) throws Exception {
+        Class<?> type = Class.forName(path.substring(0, path.indexOf('#')), true, gameLoader());
+        Object at = null;
+        for (String name : path.substring(path.indexOf('#') + 1).split("\\.")) {
+            at = member(type, at, name);
+            if (at == null) break;
+            type = at.getClass();
+        }
+        return at;
+    }
+
+    /** Writes an answer the bench waits for, aside then renamed: it never reads half of one. */
+    private static void answer(Path out, CharSequence text) throws Exception {
+        Path part = out.resolveSibling(out.getFileName() + ".part");
+        Files.write(part, text.toString().getBytes(StandardCharsets.UTF_8));
+        Files.move(part, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** A method's answer, without arguments, or a field's value. */
+    private static Object member(Class<?> type, Object of, String name) throws Exception {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            for (Method method : c.getDeclaredMethods()) {
+                if (method.getName().equals(name) && method.getParameterCount() == 0) {
+                    method.setAccessible(true);
+                    return method.invoke(of);
+                }
+            }
+            for (Field field : c.getDeclaredFields()) {
+                if (field.getName().equals(name)) {
+                    field.setAccessible(true);
+                    return field.get(of);
+                }
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
+    }
+
+    /** A value written as text, as the type of the one it replaces. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object like(Class<?> type, String text) {
+        if (type == boolean.class || type == Boolean.class) return Boolean.parseBoolean(text);
+        if (type == int.class || type == Integer.class) return Integer.parseInt(text);
+        if (type == double.class || type == Double.class) return Double.parseDouble(text);
+        if (type.isEnum()) return Enum.valueOf((Class) type, text);
+        return text;
+    }
+
     /** The game's frame rate, read once a second for {@code seconds}, one number a line. */
     private static void fps(int seconds, Path out) throws Exception {
         Field counter = null;
@@ -131,9 +207,7 @@ public final class BenchAgent {
                 lines.append(counter.getInt(null)).append("\n");
             }
         }
-        Path part = out.resolveSibling(out.getFileName() + ".part");
-        Files.write(part, lines.toString().getBytes(StandardCharsets.UTF_8));
-        Files.move(part, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        answer(out, lines);
     }
 
     /** Whether Sodium has built the chunks it holds, and how many sections it holds. */
@@ -164,9 +238,7 @@ public final class BenchAgent {
                 answer = (built ? "1 " : "0 ") + sections;
             }
         }
-        Path part = out.resolveSibling(out.getFileName() + ".part");
-        Files.write(part, answer.getBytes(StandardCharsets.UTF_8));
-        Files.move(part, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        answer(out, answer);
     }
 
     /** The game's keyboard handler and window, found once the game has started. */
@@ -212,6 +284,17 @@ public final class BenchAgent {
             } else if (line.startsWith("text ")) {
                 String text = line.substring(5);
                 onGameThread(() -> textInput.invoke(keyboard, window, text));
+            } else if (line.startsWith("setting ")) {
+                String[] parts = line.split(" ", 3);
+                Class<?> type = Class.forName("fr.clixmods.livinghorizon.FarConfig", true, gameLoader());
+                Field field = type.getField(parts[1]);
+                onGameThread(() -> field.set(type.getMethod("get").invoke(null), like(field.getType(), parts[2])));
+            } else if (line.startsWith("option ")) {
+                String[] parts = line.split(" ", 3);
+                Object options = minecraft.getClass().getField("options").get(minecraft);
+                Object option = options.getClass().getMethod(parts[1]).invoke(options);
+                Object value = like(option.getClass().getMethod("get").invoke(option).getClass(), parts[2]);
+                onGameThread(() -> option.getClass().getMethod("set", Object.class).invoke(option, value));
             }
             Thread.sleep(30);
         }
