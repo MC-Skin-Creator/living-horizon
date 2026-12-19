@@ -779,9 +779,14 @@ below), and other flyers and swimmers get a flat disc at their own height.
   is about terrain (far depth, the ground under a mob, birds) reads the render distance; what
   is about entities the server sends (this zone, a far player lost inside it) reads
   `ServerView`, the render distance cut to the view distance the server announced.
-- **Coming back.** Coming up to the distance where the server starts sending a mob
-  (`MobMotion.home`), its copy is drawn back from its animation to where it was last seen:
-  the pull starts 48 blocks before that distance and is whole 8 blocks before it. When the
+- **Coming back.** Coming within 48 blocks of the distance where the server starts sending a
+  mob (`MobMotion.called`), its copy is called back from its animation to where it was last
+  seen, and walks there as the game would walk it: at its kind's pace (`walkPace`), its legs
+  going, on the ground under it. It is let go again only once the player is 64 blocks past that
+  distance, and walks back out to where its stroll has got to. A yes or no, never a share of the
+  player's distance: drawn from the distance, the copy's place followed every step of the
+  player, and a mob standing still slid about as they walked (issue #482). A copy standing still
+  (past *Animation Distance*, under *Min. Animated Size*) stays where it stands, called or not. When the
   server sends the real mob, the copy walks the rest of the way up to it (faster the farther
   it is) while the real one is kept out of the frame. The real one takes over once both stand
   in the same place, or after 6 seconds. This is the one time a copy is drawn in the near
