@@ -1,30 +1,31 @@
 part: client
-kind: improved
+kind: compat
+refs: 501
 
-en: **Smooth octahedral images with shaders** — With a shader pack, simplified images in the *Octahedral* mode now turn smoothly as you walk round them, as they do without shaders, instead of jumping from one picture to the next. They keep the shading of their model, so *Shader Lighting* no longer changes them.
+en: **Shader packs**: Octahedral images now turn smoothly as you walk round them, as they do without shaders, instead of jumping from one picture to the next, and keep their model's shading, so *Shader Lighting* no longer changes them.
 
-fr: **Images octaédriques fluides avec les shaders** — Avec un pack de shaders, les images simplifiées du mode *Octaédrique* tournent maintenant en douceur quand vous en faites le tour, comme sans shaders, au lieu de sauter d'une image à l'autre. Elles gardent l'ombrage de leur modèle, si bien que *Éclairage des shaders* ne les modifie plus.
+fr: **Packs de shaders**: Les images octaédriques tournent maintenant en douceur quand vous en faites le tour, comme sans shaders, au lieu de sauter d'une image à l'autre, et gardent l'ombrage de leur modèle, si bien qu'*Éclairage des shaders* ne les modifie plus.
 
-de: **Flüssige Oktaeder-Bilder mit Shadern** — Mit einem Shaderpaket drehen sich vereinfachte Bilder im Modus *Oktaeder* jetzt flüssig, wenn du um sie herumgehst, wie ohne Shader, statt von einem Bild zum nächsten zu springen. Sie behalten die Schattierung ihres Modells, daher ändert *Shader-Beleuchtung* sie nicht mehr.
+de: **Shaderpakete**: Oktaeder-Bilder drehen sich jetzt flüssig, wenn du um sie herumgehst, wie ohne Shader, statt von einem Bild zum nächsten zu springen, und behalten die Schattierung ihres Modells, daher ändert *Shader-Beleuchtung* sie nicht mehr.
 
-es: **Imágenes octaédricas fluidas con shaders** — Con un paquete de shaders, las imágenes simplificadas del modo *Octaédrico* ahora giran con suavidad cuando caminas a su alrededor, igual que sin shaders, en lugar de saltar de una imagen a otra. Conservan el sombreado de su modelo, así que *Iluminación de shaders* ya no las cambia.
+es: **Paquetes de shaders**: Las imágenes octaédricas ahora giran con suavidad cuando caminas a su alrededor, igual que sin shaders, en lugar de saltar de una imagen a otra, y conservan el sombreado de su modelo, así que *Iluminación de shaders* ya no las cambia.
 
-it: **Immagini ottaedriche fluide con gli shader** — Con un pacchetto di shader, le immagini semplificate del modo *Ottaedrico* ora ruotano in modo fluido quando ci giri intorno, come senza shader, invece di saltare da un'immagine all'altra. Mantengono l'ombreggiatura del loro modello, quindi *Illuminazione shader* non le cambia più.
+it: **Pacchetti di shader**: Le immagini ottaedriche ora ruotano in modo fluido quando ci giri intorno, come senza shader, invece di saltare da un'immagine all'altra, e mantengono l'ombreggiatura del loro modello, quindi *Illuminazione shader* non le cambia più.
 
-pt_br: **Imagens octaédricas suaves com shaders** — Com um pacote de shaders, as imagens simplificadas do modo *Octaédrico* agora giram suavemente quando você anda ao redor delas, como sem shaders, em vez de pular de uma imagem para outra. Elas mantêm o sombreamento do modelo, então *Iluminação de shaders* não as muda mais.
+pt_br: **Pacotes de shaders**: As imagens octaédricas agora giram suavemente quando você anda ao redor delas, como sem shaders, em vez de pular de uma imagem para outra, e mantêm o sombreamento do modelo, então *Iluminação de shaders* não as muda mais.
 
-pl: **Płynne obrazy oktaedryczne z shaderami** — Z paczką shaderów uproszczone obrazy w trybie *Oktaedryczny* obracają się teraz płynnie, gdy je obchodzisz, tak jak bez shaderów, zamiast przeskakiwać z jednego obrazu na drugi. Zachowują cieniowanie swojego modelu, więc *Oświetlenie shaderów* już ich nie zmienia.
+pl: **Paczki shaderów**: Obrazy oktaedryczne obracają się teraz płynnie, gdy je obchodzisz, tak jak bez shaderów, zamiast przeskakiwać z jednego obrazu na drugi, i zachowują cieniowanie swojego modelu, więc *Oświetlenie shaderów* już ich nie zmienia.
 
-tr: **Gölgelendiricilerle akıcı oktahedral resimler** — Bir gölgelendirici paketiyle, *Oktahedral* moddaki basit resimler artık etraflarında dolaştıkça gölgelendiriciler olmadan olduğu gibi akıcı biçimde dönüyor, bir resimden diğerine atlamıyor. Modellerinin ışık ve gölgesini korudukları için *Gölgelendirici Işığı* artık onları değiştirmiyor.
+tr: **Gölgelendirici paketleri**: Oktahedral resimler artık etraflarında dolaştıkça, gölgelendiriciler olmadan olduğu gibi, bir resimden diğerine atlamak yerine akıcı biçimde dönüyor ve modellerinin gölgelendirmesini koruyor; böylece *Gölgelendirici Işığı* artık onları değiştirmiyor.
 
-ru: **Плавные октаэдрические изображения с шейдерами** — С пакетом шейдеров упрощённые изображения в режиме *Октаэдр* теперь плавно поворачиваются, когда вы обходите их, как и без шейдеров, вместо того чтобы перескакивать с одного изображения на другое. Они сохраняют светотень своей модели, поэтому *Освещение шейдеров* больше их не меняет.
+ru: **Пакеты шейдеров**: Октаэдрические изображения теперь плавно поворачиваются, когда вы обходите их, как и без шейдеров, а не перескакивают с одного изображения на другое, и сохраняют светотень своей модели, поэтому *Освещение шейдеров* больше их не меняет.
 
-uk: **Плавні октаедричні зображення із шейдерами** — Із пакетом шейдерів спрощені зображення в режимі *Октаедр* тепер плавно повертаються, коли ви обходите їх, як і без шейдерів, замість того щоб перестрибувати з одного зображення на інше. Вони зберігають світлотінь своєї моделі, тож *Освітлення шейдерів* більше їх не змінює.
+uk: **Пакети шейдерів**: Октаедричні зображення тепер плавно повертаються, коли ви обходите їх, як і без шейдерів, а не перестрибують з одного зображення на інше, і зберігають світлотінь своєї моделі, тож *Освітлення шейдерів* більше їх не змінює.
 
-zh_cn: **使用光影时八面体图像转动流畅** — 使用光影包时，*八面体*模式下的简化图像现在会在你绕着它们走动时平滑转动，与不使用光影时一样，不再从一张图片跳到另一张。它们保留模型的明暗，因此*光影照明*不再改变它们。
+zh_cn: **光影包**: 八面体图像现在会在你绕着它们走动时平滑转动，与不使用光影时一样，而不再从一张图片跳到另一张；它们也保留模型的明暗，因此*光影照明*不再改变它们。
 
-zh_tw: **使用光影時八面體圖像轉動流暢** — 使用光影包時，*八面體*模式下的簡化圖像現在會在你繞著它們走動時平滑轉動，與不使用光影時一樣，不再從一張圖片跳到另一張。它們保留模型的明暗，因此*光影照明*不再改變它們。
+zh_tw: **光影包**: 八面體圖像現在會在您繞著它們走動時平滑轉動，與不使用光影時一樣，而不再從一張圖片跳到另一張；它們也保留模型的明暗，因此*光影照明*不再改變它們。
 
-ja: **シェーダー使用時も八面体画像がなめらかに** — シェーダーパックの使用時も、*八面体*モードの簡略化画像が、周りを回るとシェーダーなしの時と同じようになめらかに向きを変えるようになり、画像から画像へ飛び移らなくなりました。モデルの陰影を保つため、*シェーダーの照明*の影響は受けなくなりました。
+ja: **シェーダーパック**: 八面体画像が、画像から画像へ飛び移るのではなく、シェーダーなしの時と同じように、周りを回るとなめらかに向きを変えるようになりました。モデルの陰影を保つため、*シェーダーの照明*の影響は受けなくなりました。
 
-ko: **셰이더 사용 시에도 부드러운 팔면체 이미지** — 셰이더 팩을 사용할 때 *팔면체* 모드의 간소화된 이미지가 이제 주위를 돌면 셰이더 없이 사용할 때처럼 부드럽게 돌아가며, 더 이상 한 그림에서 다음 그림으로 건너뛰지 않습니다. 모델의 음영을 유지하므로 *셰이더 조명*의 영향을 더 이상 받지 않습니다.
+ko: **셰이더 팩**: 팔면체 이미지가 이제 한 그림에서 다음 그림으로 건너뛰는 대신, 셰이더 없이 사용할 때처럼 주위를 돌면 부드럽게 돌아갑니다. 모델의 음영을 유지하므로 *셰이더 조명*의 영향을 더 이상 받지 않습니다.

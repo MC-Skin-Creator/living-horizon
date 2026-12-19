@@ -1,30 +1,31 @@
 part: client
-kind: fixed
+kind: compat
+refs: 432
 
-en: **Distant Pokémon look like themselves with Cobblemon** — Pokémon remembered far away now keep their species, form and shiny colours, instead of turning into a random other Pokémon once out of sight.
+en: **Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon once out of sight; they now keep their species, form and shiny colours.
 
-fr: **Les Pokémon lointains gardent leur apparence avec Cobblemon** — Les Pokémon mémorisés au loin gardent maintenant leur espèce, leur forme et leurs couleurs chromatiques, au lieu de se changer en un autre Pokémon au hasard une fois hors de vue.
+fr: **Cobblemon**: Correction des Pokémon lointains qui se changeaient en un autre Pokémon au hasard une fois hors de vue ; ils gardent maintenant leur espèce, leur forme et leurs couleurs chromatiques.
 
-de: **Ferne Pokémon sehen mit Cobblemon wie sie selbst aus** — In der Ferne gemerkte Pokémon behalten jetzt ihre Art, ihre Form und ihre schillernden Farben, statt sich außer Sicht in ein zufälliges anderes Pokémon zu verwandeln.
+de: **Cobblemon**: Fehler behoben, bei dem sich ferne Pokémon außer Sicht in ein zufälliges anderes Pokémon verwandelten; sie behalten jetzt ihre Art, ihre Form und ihre schillernden Farben.
 
-es: **Los Pokémon lejanos conservan su aspecto con Cobblemon** — Los Pokémon recordados a lo lejos ahora conservan su especie, su forma y sus colores variocolor, en lugar de convertirse en otro Pokémon al azar al perderse de vista.
+es: **Cobblemon**: Corregido que los Pokémon lejanos se convirtieran en otro Pokémon al azar al perderse de vista; ahora conservan su especie, su forma y sus colores variocolor.
 
-it: **I Pokémon lontani restano se stessi con Cobblemon** — I Pokémon ricordati in lontananza ora mantengono specie, forma e colori cromatici, invece di trasformarsi in un altro Pokémon a caso una volta fuori vista.
+it: **Cobblemon**: Risolto un problema per cui i Pokémon lontani si trasformavano in un altro Pokémon a caso una volta fuori vista; ora mantengono specie, forma e colori cromatici.
 
-pt_br: **Os Pokémon distantes mantêm a aparência com o Cobblemon** — Os Pokémon lembrados à distância agora mantêm a espécie, a forma e as cores brilhantes, em vez de virarem outro Pokémon aleatório quando saem de vista.
+pt_br: **Cobblemon**: Corrigido o problema em que Pokémon distantes viravam outro Pokémon aleatório ao sair de vista; agora mantêm a espécie, a forma e as cores brilhantes.
 
-pl: **Odległe Pokémony wyglądają jak one same z Cobblemonem** — Zapamiętane w oddali Pokémony zachowują teraz swój gatunek, formę i błyszczące kolory, zamiast zmieniać się w losowego innego Pokémona, gdy znikną z oczu.
+pl: **Cobblemon**: Naprawiono odległe Pokémony zmieniające się w losowego innego Pokémona, gdy znikną z oczu; teraz zachowują swój gatunek, formę i błyszczące kolory.
 
-tr: **Cobblemon ile uzaktaki Pokémonlar kendileri gibi görünüyor** — Uzakta hatırlanan Pokémonlar artık gözden kaybolunca rastgele başka bir Pokémona dönüşmek yerine türlerini, formlarını ve parlak renklerini koruyor.
+tr: **Cobblemon**: Uzaktaki Pokémonların gözden kaybolunca rastgele başka bir Pokémona dönüşmesi düzeltildi; artık türlerini, formlarını ve parlak renklerini koruyorlar.
 
-ru: **Далёкие покемоны выглядят как надо с Cobblemon** — Запомненные вдали покемоны теперь сохраняют свой вид, форму и сияющие цвета, а не превращаются в случайного другого покемона, скрывшись из виду.
+ru: **Cobblemon**: Исправлено превращение далёких покемонов в случайного другого покемона, стоит им скрыться из виду; теперь они сохраняют свой вид, форму и сияющие цвета.
 
-uk: **Далекі покемони виглядають як слід із Cobblemon** — Запам'ятані вдалині покемони тепер зберігають свій вид, форму й сяйливі кольори, а не перетворюються на випадкового іншого покемона, зникнувши з поля зору.
+uk: **Cobblemon**: Виправлено перетворення далеких покемонів на випадкового іншого покемона, щойно вони зникають з поля зору; тепер вони зберігають свій вид, форму й сяйливі кольори.
 
-zh_cn: **使用 Cobblemon 时远处的宝可梦保持原样** — 在远处被记住的宝可梦现在会保留其种类、形态和异色，而不再在离开视野后变成随机的另一只宝可梦。
+zh_cn: **Cobblemon**: 修复了远处的宝可梦离开视野后变成随机的另一只宝可梦的问题；它们现在会保留其种类、形态和异色。
 
-zh_tw: **使用 Cobblemon 時遠處的寶可夢保持原樣** — 在遠處被記住的寶可夢現在會保留其種類、形態和異色，而不再在離開視野後變成隨機的另一隻寶可夢。
+zh_tw: **Cobblemon**: 修正了遠處的寶可夢離開視野後變成隨機的另一隻寶可夢的問題；牠們現在會保留其種類、形態和異色。
 
-ja: **Cobblemonで遠くのポケモンが本来の姿を保つ** — 遠くで記憶されたポケモンが、見えなくなったあとにランダムな別のポケモンに変わるのではなく、種類、すがた、色違いの色を保つようになりました。
+ja: **Cobblemon**: 遠くのポケモンが、見えなくなったあとにランダムな別のポケモンに変わる問題を修正しました。種類、すがた、色違いの色を保つようになりました。
 
-ko: **Cobblemon에서 멀리 있는 포켓몬이 제 모습을 유지함** — 멀리서 기억된 포켓몬이 이제 시야에서 벗어난 뒤 무작위의 다른 포켓몬으로 바뀌는 대신 종류, 폼, 이로치 색을 유지합니다.
+ko: **Cobblemon**: 멀리 있는 포켓몬이 시야에서 벗어난 뒤 무작위의 다른 포켓몬으로 바뀌던 문제를 수정했습니다. 이제 종류, 폼, 이로치 색을 유지합니다.
