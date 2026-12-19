@@ -723,7 +723,7 @@ off, then run or jump to it once it was sent again.
 
 Once its copy is drawn, the blocks within 8 blocks of a mob (a square of 17 by 17 columns,
 `track/MobPaths`) are read, a few mobs per tick, from loaded chunks or from the far world
-(Voxy, Distant Horizons, Lodistance, Farfield, Far View or Ecstatic): the loaded sections are copied on the game's thread
+(Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic or OmniGen): the loaded sections are copied on the game's thread
 (`track/BlockCopy`) and the ground and animation worked out on `track/GroundWork`'s threads,
 so the answer comes a tick or so later. They are read again when the mob moves, and later and later while
 columns are missing; a ground read whole is saved with the mob and used at once next time.
@@ -735,7 +735,7 @@ below), and other flyers and swimmers get a flat disc at their own height.
   ground; water, leaves, fences and walls are not ground. Voxy gives every block of the
   column, Distant Horizons only its top one, Lodistance up to three runs of blocks, Farfield its
   top one, Far View its top one and, under trees, the ground and where the leaves start, Ecstatic only the height of
-  its ground.
+  its ground, OmniGen every run of blocks of the chunks it keeps awake and the top block elsewhere.
 - **Choosing an animation**: every animation is laid on that ground, turned eight ways and
   mirrored. It fits when it never leaves the ground and never climbs or drops more than a
   block at a time: never off a cliff, never over a fence. Those at least 0.6 times as wide as
@@ -1759,12 +1759,13 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 | Farfield | `FarDepth`, from the copy of its depth its client API shares, the same way as Distant Horizons' ([Farfield](#farfield)) |
 | Far View | Far View itself, with the game's projection: nothing to do (not with its *Seamless* option, see [Far View](#far-view)) |
 | Ecstatic | Nobody: it draws after the entities, tested against their depth ([Ecstatic](#ecstatic)) |
+| OmniGen | OmniGen itself, before the entities, with the game's projection pushed out: nothing to do (not under a shader pack yet, see [OmniGen](#omnigen)) |
 
-### Links to Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic and Iris
+### Links to Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic, OmniGen and Iris
 
-None of the seven has an API for what the mod needs, or not all of it: they are reached by
+None of the eight has an API for what the mod needs, or not all of it: they are reached by
 reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth` and `DhSource` share),
-`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisPipeline`. A rename on their side is
+`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink`, `OmniGenLink` and `IrisPipeline`. A rename on their side is
 followed there and nowhere else. What an older or newer version lacks and the mod can do
 without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
 that part off for the session. `/livinghorizon lod` has one line per link: linked, not
@@ -1815,7 +1816,7 @@ worked on, the spheres handed over), `DepthCopies` (the copies of the depth and 
 `DepthView` (the debug view), `GlState` (the GL state a step saves). `FarFog`, `ForeignDepth`
 and the interfaces below name no mod either.
 
-A far-terrain mod is an adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerrain`,
+A far-terrain mod is an adapter, a `FarTerrainMod` (`OmniGenTerrain`, `VoxyTerrain`, `DhTerrain`,
 `LodistanceTerrain`, `FarfieldTerrain`, `FarViewTerrain`, `EcstaticTerrain`), held in order in `FarTerrainMods`. The
 interface is small: `name()`, `status()` (its line in `/livinghorizon lod`, `Links.report`),
 `source()` (its world, for `LodWorld`), `whyNot()`, and what the mod can do, each a capability
@@ -1836,8 +1837,8 @@ it has or not:
 - `fog()`, a `TerrainFog`: asked by `FarFog.ask` in the list's order, the mods that take the
   game's fog away before those that cap it; whose fog it is goes to the `Note` it is handed.
 
-None usable: `whyNot()` of the first that says why, for `/livinghorizon lod`. Far View and
-Ecstatic have no `depth()`. The adapters reach their mods through the `*Link` classes, by
+None usable: `whyNot()` of the first that says why, for `/livinghorizon lod`. Far View,
+Ecstatic and OmniGen have no `depth()`. The adapters reach their mods through the `*Link` classes, by
 reflection, as before. Supporting a new far-terrain mod is one adapter and one line in
 `FarTerrainMods`; `FarTerrainModsTest` checks the choice and the reasons, `TerrainFogChoiceTest`
 the order of the fogs, both with fake adapters.
@@ -2074,6 +2075,53 @@ sample every 2 to 32 blocks): the ground for the mobs and *Only Over Terrain*. E
 file's memory as its server stops, without forgetting it; a read holds the file's lock, as its
 own reads and its closing do, and reads nothing from a closed file.
 
+### OmniGen
+
+OmniGen (NeoForge 1.21.1) draws the world past the render distance in voxels, from the chunks
+its server sends (and guesses from the seed), with a far ring drawn on the GPU from a surface
+map further out. Its whole renderer, near voxels and far ring, draws into the game's own
+framebuffer and depth at NeoForge's `AFTER_CUTOUT_BLOCKS` stage, before the entities, with the
+game's projection: without a shader pack it pushes the game's far plane out to its own distance
+(`GameRenderer.getDepthFar`, the larger of the two: its view distance in blocks plus 1024), and
+draws with the game's projection as long as the game's plane reaches as far as its own
+(`extendFar` leaves a projection that does). Our figures are drawn after it, against that depth:
+its hills hide them like any block, and nothing is merged. `GhostRenderer.farPlane` keeps the
+game's plane at least as far as OmniGen's (`OmniGenLink.farPlane`, read from its renderer), so
+the two never disagree whichever mixin runs last. In game (0.3.40.3) OmniGen's hook answers first
+and ours never runs: the game's plane is OmniGen's alone, and `/livinghorizon lod` compares the two,
+asked of the game. A distant player past that plane (2048 blocks by default) is cut off. Under a shader pack OmniGen leaves the game's
+plane alone and draws with a farther one of its own: the two depths do not agree, and its terrain
+may not hide distant figures there. Not done yet.
+
+When Distant Horizons or Voxy is installed too, OmniGen asks the player which one draws the far
+terrain, and puts Distant Horizons to sleep when it is OmniGen. `OmniGenTerrain` is first in
+`FarTerrainMods`, and answers only while OmniGen draws (its far terrain on, a level without a
+ceiling): otherwise the next mod is read.
+
+Its fog: its handler of the game's fog event moves the terrain fog (the entities' too) out to
+2048..4096 blocks, and its terrain is fogged with the game's linear fog from its own ramp
+(`LodFog.range()`, every way round, from 55% of its end to an end at its *fog start* share of its
+distance, 512 blocks at least). Distant mobs were left sharp on its fogged hills.
+`OmniGenLink.fog` gives the world's entities that ramp (`FarFog.chooseSmooth`, through
+`GameFog`), as long as the game's start is OmniGen's 2048: under water, lava or blindness it keeps
+the game's, and so do they.
+
+`compat/OmniGenSource` reads its voxels (`VoxelLodCache`): for each chunk, a grid of cells (16 a
+side at full detail, fewer farther), each with its runs of blocks from the bottom up, by the
+block's id in the game's registry. The ground for the mobs, *Only Over Terrain*, and lines of
+sight. OmniGen puts the chunks it has not used for 30 s to sleep, packed in memory or on disk; a
+read never wakes one (only `isAwake()` ones are read), and reads the top block of that column
+from its surface map instead (`SurfaceMapLayer.surfaceAt`), as for the far ring. That map keeps the
+last region asked for in two fields read apart: our reads of it take turns. No biome is kept.
+Nothing in a level with a ceiling (the Nether), where OmniGen draws nothing by default.
+
+Nothing of it runs in the game tests (NeoForge 1.21.1, no client game tests). Its jar was read at
+0.3.40.3 (December 2026), decompiled outside the repository: no process, no class loading, no
+token; its only HTTP client looks shader packs up on Modrinth for its *Inspired by* option, and
+its server can hand chunk generation to the players' machines when its owner turns that on.
+Its licence (CC BY-ND on Modrinth, MIT in its metadata) allows no derived code here: it is
+reached by reflection only.
+
 ### Only around the figures
 
 All of this only matters where far figures are, often a narrow band near the horizon. So
@@ -2226,6 +2274,10 @@ and `falloff` its *fog falloff* setting (0.95 by default), in the game's fog col
 `FarFog.begin` sets exactly that ramp around the entities (`EcstaticLink.fog`), as long as the
 game's start is past fifty render distances: Ecstatic's own fog is on. Water, lava, blindness,
 a foggy biome or a boss keep the game's.
+
+**OmniGen** (1.21.1) moves the game's terrain fog out to 2048..4096 blocks while it draws, and
+fogs its terrain with the game's linear fog from its own ramp (`LodFog.range()`). `FarFog.begin`
+sets that ramp around the entities (`OmniGenLink.fog`), while the game's start is OmniGen's.
 
 ## Skipping hidden mobs
 
