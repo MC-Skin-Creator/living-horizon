@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 529
 
 en: Fixed distant mobs running to their place as you come near them in single player: they now walk there.
 

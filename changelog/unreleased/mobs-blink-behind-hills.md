@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 529
 
 en: Fixed distant mobs blinking when a hill hides most of them.
 

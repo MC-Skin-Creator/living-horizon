@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 529
 
 en: Fixed mobs vanishing near the edge of a short render distance, then coming back somewhere else, when you walk to and fro.
 
