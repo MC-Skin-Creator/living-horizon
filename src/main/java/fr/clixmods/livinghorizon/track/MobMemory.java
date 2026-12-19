@@ -206,6 +206,8 @@ public final class MobMemory {
 
         /** Said by the renderer each frame it draws this copy. */
         public void drawn() { drawnAt = System.nanoTime(); }
+        /** When it was last drawn, 0 for never: for the game tests. */
+        public long drawnAt() { return drawnAt; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
@@ -920,7 +922,7 @@ public final class MobMemory {
         // Gone right next to us: killed, despawned, picked up - not out of range. Next to us is
         // well inside where this server sends that kind: a server that stops sending mobs at 24
         // blocks drops every one of them closer than 32, and none of them was remembered.
-        if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()))) {
+        if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()), renderBlocks)) {
             forget(mob.getUUID());
             return;
         }
@@ -1902,12 +1904,15 @@ public final class MobMemory {
     /**
      * Closer than this, in blocks across, a mob of a kind the server sends this far (0 when not
      * known yet) was not dropped for being out of range: it is forgotten rather than remembered.
-     * Never past where the server stops sending it, less a margin. Not known, nothing is forgotten
-     * for its distance alone: a copy left of a mob that is not there is forgotten a few seconds
-     * later ({@link #reconcile}), and a dead one never gets one.
+     * Never past where the server stops sending it, less a margin: that far, or its view distance
+     * ({@code view}, {@link ServerView}) when shorter. With a render distance of two chunks every
+     * mob stops at 32 blocks, and this client hears where it is a moment late: one walking out was
+     * lost a little closer. Not known, nothing is forgotten for its distance alone: a copy left of
+     * a mob that is not there is forgotten a few seconds later ({@link #reconcile}), and a dead one
+     * never gets one.
      */
-    static double goneNear(double sent) {
-        return Math.min(GONE_NEAR, sent - GONE_EDGE);
+    static double goneNear(double sent, double view) {
+        return Math.min(GONE_NEAR, Math.min(sent, view) - GONE_EDGE);
     }
 
     /**

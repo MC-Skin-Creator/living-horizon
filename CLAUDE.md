@@ -686,6 +686,10 @@ come back, add it here in the same pull request: this file is what the next sess
   never answered, stay hidden until answered, 250 ms at most, so a GPU that stops answering never hides
   them for good. A copy that takes over from its mob (`tookOver`) is drawn at once, any old
   answer dropped, or it would blink. `SightingTest` and the `dhhidden` scenario check it.
+- **A distant mob at the edge of a hill blinking several times a second**: it shows by a pixel or
+  two, and the GPU's answer turns. A mob that showed is drawn 400 ms longer (`Sighting.LINGER`), and
+  26.3's GPU path tests every pixel of a small box (`far_visibility.fsh`), not a grid of 8 by 8 that
+  a thin strip fell between. The `shortview` scenario counts the blinks.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.
@@ -701,7 +705,10 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant mobs vanishing for good on a server that sends them only up close** (kept only when
   the player flies off fast; mc.peacefulvanilla.club sends mobs to 24 blocks): a mob the server
   stops sending near the player reads as killed or despawned and is forgotten. Near is
-  `MobMemory.goneNear`, kept well inside the reach learned for its kind, never a fixed 32 blocks.
+  `MobMemory.goneNear`, kept well inside the reach learned for its kind, never a fixed 32 blocks,
+  and inside the server's view distance: at a render distance of two chunks every mob stops at 32
+  blocks, and this client, which hears where it is a moment late, saw it leave at 31.7: it was lost,
+  then made again where the server had last shared it (`shortview` scenario).
   The reach also learns from where mobs are dropped (`learnReach(Entity)`): sampled once a second
   only, it came out at 10 blocks for a server sending 16. No fixed distance near the player either:
   a copy is drawn however close (it exists only while the real mob is not sent), and
