@@ -1,6 +1,6 @@
 ---
 name: regression-bench
-description: Run Living Horizon's regression bench on the dedicated test machine - the same frozen scene played on every game version, alone and with Sodium, Voxy, Distant Horizons and shader packs, its pictures and numbers compared with the last approved run and between versions, in an HTML report. Use when a develop build (or a branch) must be checked across versions before release, when the user asks whether a build draws the same as the previous one, to approve new baselines, or to set the bench machine up.
+description: Run Living Horizon's regression bench on the dedicated test machine - the same frozen scene, then one in motion that counts mobs blinking, played on every game version, alone and with Sodium, Voxy, Distant Horizons and shader packs, its pictures and numbers compared with the last approved run and between versions, in an HTML report. Use when a develop build (or a branch) must be checked across versions before release, when the user asks whether a build draws the same as the previous one, to approve new baselines, or to set the bench machine up.
 ---
 
 # The regression bench
@@ -27,7 +27,22 @@ noise) are left out of the comparison. It logs numbers as `LHTEST regression sta
 (mobs remembered, shown, sent, models, pictures, far depth state, each link's status).
 `--perf` runs `/livinghorizon benchmark` at the end; its frame times are compared too.
 
-Any change to that scene changes every picture: approve a new baseline in the same pull request's
+### In motion
+
+Two pictures a second apart are the same when a mob vanishes between them and comes back: mobs
+blinking went through the bench unseen. `run` plays the `blinks` scenario
+(`BlinksScenario.java`) right after that scene, in the same game: 3600 mobs shared by the server,
+more than the 2000 the memory keeps of those met, at a render distance of two chunks, a few rabbits
+going in and out of where the server sends mobs. The player stands still, flies over the crowd and
+back, then to and fro. Two counts in each part: every frame, the mobs on screen that vanish and come
+back; every tick, those seen before and missing though they stand well inside *Max Mobs*. More than
+none standing still, or three flying, makes the game **failed**, its log (`LHTEST blinks`) saying
+which part, how many, and for the blinks each mob and why. Its numbers are `blinks.still` and
+`blinks.flying`: "ok", or how many. Before the fix of #529, about a thousand mobs went in each part. It changes no
+picture, and a build older than the scenario is played without it. `jars` cannot play it: a
+published jar holds no game test. Alone: `runClientGameTest -Plh.scenario=blinks`.
+
+Any change to the still scene changes every picture: approve a new baseline in the same pull request's
 follow-up run, and say so.
 
 ## Set the machine up (Windows)

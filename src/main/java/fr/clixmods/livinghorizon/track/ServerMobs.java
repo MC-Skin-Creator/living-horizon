@@ -79,8 +79,11 @@ final class ServerMobs {
                 Entity entity = level.getEntity(mob.id());
                 if (entity == null || entity.isRemoved() || (entity instanceof LivingEntity living && living.isDeadOrDying())) {
                     // Moved a moment ago, its chunk still ticks and it is nowhere: it died or left.
-                    // Merely unloaded, as when the player went far at once, its chunk no longer ticks.
-                    if (mob.simulated() && level.isPositionEntityTicking(BlockPos.containing(mob.x(), mob.y(), mob.z()))) {
+                    // Merely unloaded, as when the player went far at once, its chunk no longer ticks;
+                    // ticking again already, its entities may still be on their way from the disk.
+                    BlockPos at = BlockPos.containing(mob.x(), mob.y(), mob.z());
+                    if (mob.simulated() && level.isPositionEntityTicking(at)
+                            && level.areEntitiesLoaded(PositionPublisher.chunk(at.getX(), at.getZ()))) {
                         gone.add(mob.id());
                     }
                     continue;

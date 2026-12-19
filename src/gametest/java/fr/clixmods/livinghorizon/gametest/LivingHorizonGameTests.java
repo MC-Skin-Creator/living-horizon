@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
@@ -33,6 +34,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortRangeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SmallMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ComebackScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ShortViewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PopInScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DragonScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FlyersScenario;
@@ -275,12 +277,14 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ShortRangeScenario(),
             new SmallMobsScenario(),
             new ComebackScenario(),
+            new ShortViewScenario(),
             new PopInScenario(),
             new PerfScenario(),
             new ViewCrowdScenario(),
             new BenchmarkScenario(),
             new BenchmarkWorldScenario(),
             new RegressionScenario(),
+            new BlinksScenario(),
             new MinecartsScenario(),
             new OtherDimensionScenario());
 

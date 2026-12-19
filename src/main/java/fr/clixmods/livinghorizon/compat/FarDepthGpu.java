@@ -235,7 +235,7 @@ public final class FarDepthGpu {
     /^* The merge was asked for this frame: once, for the world's entities, never again for the hand. ^/
     private static boolean merged;
     /^* The merge went into a split pass and waits to be given back; it went in this frame. ^/
-    private static boolean splitMerged, mergedThisFrame;
+    private static boolean splitMerged, mergedThisFrame, tested;
     /^* The depth view was kept this frame, from the split pass, merged depth and all. ^/
     private static boolean viewKept;
     private static @Nullable SplitPass translucentPass;
@@ -323,7 +323,7 @@ public final class FarDepthGpu {
         preparedUniforms = null;
         preparedDepth = null;
         splitUniforms = null;
-        merged = splitMerged = mergedThisFrame = viewKept = false;
+        merged = splitMerged = mergedThisFrame = tested = viewKept = false;
         DhComposite.frame();
         FarDepth.gpuAvailable();
         GpuDepth gpu = FarTerrainMods.gpuReady();
@@ -463,6 +463,7 @@ public final class FarDepthGpu {
                 pass.setUniform("LhFarDepth", splitUniforms);
                 pass.draw(3, 1, 0, 0);
             }
+            testVisibility(depthView);
         });
         splitMerged = mergedThisFrame = true;
         splitFrames++;
@@ -631,11 +632,18 @@ public final class FarDepthGpu {
 
     /^* The world's pass is closed: the mobs asked about are tested, and the depth view kept. ^/
     public static void afterWorld() {
-        testVisibility();
+        testVisibility(Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView());
         captureView();
     }
 
-    private static void testVisibility() {
+    /^*
+     * Once a frame, against the depth as the entities are about to find it, where the world's pass is
+     * split for the merge: after them, mobs a few pixels high were hidden by their own pictures, so
+     * left out, so shown again, over and over. Not split: once the world is drawn.
+     ^/
+    private static void testVisibility(@Nullable GpuTextureView depth) {
+        if (tested) return;
+        tested = true;
         if (broken || !FarDepth.gpuPath()) {
             OcclusionQueries.gpuReady(false);
             return;
@@ -655,10 +663,6 @@ public final class FarDepthGpu {
             if (slot < 0) return;
             int n = OcclusionQueries.takeAsked(KEYS, BOXES);
             if (n == 0) return;
-            Minecraft minecraft = Minecraft.getInstance();
-            RenderTarget main = minecraft.gameRenderer.mainRenderTarget();
-            // With the pass split, the far terrain is in the copy made after the entities only.
-            GpuTextureView depth = mergedThisFrame && splitCurrentView != null ? splitCurrentView : main.getDepthTextureView();
             CompiledRenderPipeline pipeline = compiled(VISIBILITY, false);
             if (depth == null || pipeline == null) return;
             if (visibility == null || visibility.isClosed()) {

@@ -47,7 +47,8 @@ public final class OcclusionScenario implements Scenario {
             // Halfway to the cows, its edge half a block from the eye: 1 block from the middle at the
             // cows, between the two middle ones (2.5 blocks out, their boxes 0.75 wide each side).
             Scene.command(world, "execute at @p run fill ~0 ~-1 ~100 ~40 ~12 ~100 stone");
-            context.waitTicks(40);
+            // A mob that showed is drawn two seconds more (Sighting.LINGER).
+            context.waitTicks(80);
             int hidden = context.computeOnClient(minecraft -> OcclusionQueries.culled());
             Scene.log("occlusion with the wall: " + hidden + " hidden, " + context.computeOnClient(minecraft -> OcclusionQueries.state()));
             Scene.screenshot(context, this, "wall");
