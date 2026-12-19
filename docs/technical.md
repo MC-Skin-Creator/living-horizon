@@ -802,7 +802,8 @@ below), and other flyers and swimmers get a flat disc at their own height.
 ### How many are drawn and animated
 
 - `maxDistantMobs` of them are drawn at once (512, up to 4000 on the slider, more when typed, then no limit at the slider's right end): the nearest remembered
-  ones. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
+  ones, one already drawn counted a tenth nearer (`MobMemory.rank`), or those about as far as the last
+  allowed came and went at every choice. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
   are applied after the choice, so copies there still take places and fewer may show.
 - With `onlyOverTerrain` (*Only Over Terrain*, in *Debug Options...*, on), a mob is drawn only where terrain is drawn
   under it (`compat/DrawnGround`): a chunk the game holds within its render distance, measured
@@ -1911,8 +1912,8 @@ shaders agree to three ten-millionths of it, and a mob's pixel a hundredth of a 
 ground is already further. A fixed tolerance took away the mobs' pixels near the ground, more of
 them the farther they were (seen from 300 blocks up, the whole mob). Nothing of the merge is left for the game's water, Distant Horizons' composite and fades,
 or the depth view's other readers, as on the OpenGL path. Which mobs are hidden
-(`FarDepthGpu.testVisibility`) is read from the copy made after the entities, the only one that
-holds the merge.
+(`FarDepthGpu.testVisibility`) is read right after the merge, before any entity is drawn, as on the
+OpenGL path: read after them, mobs a few pixels high were hidden by their own pictures and blinked.
 
 **Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
@@ -2247,10 +2248,10 @@ the depth of the picture, where Voxy's or Distant Horizons' terrain already is (
    (`drawQueries`); a failure of the one draw falls back to it for the session.
 2. The answers are read once the GPU has them (the fence passed, or the last query of the
    batch done), up to 4 frames of them waiting, never waited for.
-3. A mob whose last answer is "no pixel passed" is not drawn, once it has not shown for 400 ms
-   (`Sighting`): at the edge of a hill the answer turns several times a second. It is asked
-   about again on the next frame that has room for a batch, so it comes back as soon as one pixel
-   of it would show.
+3. A mob whose last answer is "no pixel passed" is not drawn, once it has not shown for 2 s
+   (`Sighting`): at the edge of a hill the answer turns several times a second, or once a second as
+   the player walks by. It is asked about again on the next frame that has room for a batch, so it
+   comes back as soon as one pixel of it would show.
 
 On 26.3's GPU device path (see [Distant Horizons](#distant-horizons)), the boxes are tested
 in `compat/FarDepthGpu` and the answers read back from there, a capped number per frame.

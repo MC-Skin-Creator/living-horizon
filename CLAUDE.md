@@ -687,9 +687,18 @@ come back, add it here in the same pull request: this file is what the next sess
   them for good. A copy that takes over from its mob (`tookOver`) is drawn at once, any old
   answer dropped, or it would blink. `SightingTest` and the `dhhidden` scenario check it.
 - **A distant mob at the edge of a hill blinking several times a second**: it shows by a pixel or
-  two, and the GPU's answer turns. A mob that showed is drawn 400 ms longer (`Sighting.LINGER`), and
+  two, and the GPU's answer turns. A mob that showed is drawn 2 s longer (`Sighting.LINGER`), and
   26.3's GPU path tests every pixel of a small box (`far_visibility.fsh`), not a grid of 8 by 8 that
-  a thin strip fell between. The `shortview` scenario counts the blinks.
+  a thin strip fell between. The boxes are tested right after the far terrain's depth is merged,
+  never after the entities: mobs a few pixels high were hidden by their own pictures, so left out, so
+  shown again, about twice a second. The `shortview` scenario counts the blinks.
+- **Distant mobs vanishing for a frame or a few, over and over, the player standing still** (a world
+  with thousands of mobs met or shared; seen on 26.4 at a render distance of two chunks):
+  `MobMemory.trim`, past `MAX_REMEMBERED`, let go mobs drawn now or still shared by the server, whose
+  next word made their copies again, at every mob unloaded. `pastLimit` never takes those, and the
+  limit is looked at once a second. Only the farthest ones, as they or the player move: past *Max
+  Mobs* two about as far took each other's place at every choice; one already drawn counts a tenth
+  nearer (`MobMemory.rank`). `MemoryLimitTest` and the `trimmedcopies` scenario check it.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.
@@ -1266,7 +1275,7 @@ come back, add it here in the same pull request: this file is what the next sess
   never forgotten, gone only with *Show Mobs* off; issue #502, since 0.20): a copy drawn while the
   memory let its mob go without marking it gone. The choice keeps the shown copies a snapshot did
   not hold (met since), so such a one was kept at every choice, out of reach of `reconcile` and of
-  its real mob. `trim` (past `MAX_REMEMBERED`, 2000: a server sharing 4000 trims all the time) now
+  its real mob. `trim` (past `MAX_REMEMBERED`, 2000) now
   forgets through `forget`, and `apply` keeps only copies the memory still holds. Anything that
   takes a mob out of `mobs` goes through `forget`. The `trimmedcopies` scenario checks it.
 - **Guessed mobs stacked on one spot** (two or three copies of one kind on each other, standing
