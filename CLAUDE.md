@@ -1538,7 +1538,9 @@ changelog in a later commit or pull request.
 
 A pull request that changes what a player sees or feels adds each of its entries as a file
 of its own in `changelog/unreleased/` (named after the change; its `README.md` has the
-format): `part: server` or `client`, `kind: new`, `improved` or `fixed`, then the bullet in
+format): `part: server` or `client`, `kind: added`, `changed`, `fixed`, `compat` (another mod,
+a loader, shader packs: *Compatibility*, the line opening with `**Mod**: `) or `summary` (the
+release's one-sentence intro), `refs:` with the pull request number once it is open, then the bullet in
 each of the 14 languages the mod ships, one line per language (`en:`, `fr:`, `de:`, `es:`,
 `it:`, `pt_br:`, `pl:`, `tr:`, `ru:`, `uk:`, `zh_cn:`, `zh_tw:`, `ja:`, `ko:`), in the words
 vanilla Minecraft and the mod's own `lang/` file use in that language (setting names exactly
@@ -1549,8 +1551,9 @@ requests editing the same lines there conflicted on every rebase, while two file
 given an entry, and reworded only when the user asks for it. A version is split in two parts,
 **Server** first (what a server owner installs, sets up or gets, and what the mod does on a
 server, a LAN host included), then **Client** (what a player sees and feels in game, single
-player included), each with the kinds it needs, New, Improved, Fixed. Versions released
-before the split keep their flat `### New` headings. The `changelog` CI job checks all of
+player included), each with the kinds it needs, Added, Changed, Fixed, Compatibility; the
+Client's Fixed list ends with "More bug fixes and improvements." (`more` in `languages.json`,
+added by the scripts). Versions released before the split keep their flat `### Added` headings. The `changelog` CI job checks all of
 this, every language's file against `en.md`; `node .github/scripts/changelog-notes.js
 unreleased <code>` prints the next version's section as it will read. A branch started before
 the entry files moves its bullets into them with `node .github/scripts/changelog-split.js`,
@@ -1565,14 +1568,15 @@ in the game's language (English where it has none), under *Unreleased* until the
 `changelog-writing` skill** (`.claude/skills/changelog-writing/`), which holds the style,
 the vocabulary and examples. In short:
 
-- a bold, benefit-first title that names the result for the player (a fix too: "Better
-  integration with Distant Horizons' fog"; a crash: "Startup crash fixed"), never a version
-  or a mod alone; then what the player now sees or can do, why it matters, any condition,
-  in one to three short sentences starting with a capital; where it applies goes last:
-  `**Mobs properly hidden by hills** — Distant mobs no longer show through Voxy's
-  hills. (Minecraft 26.1.)`
-- a fix still makes clear what was wrong ("instead of…", "no longer…"): "mobs hide behind
-  hills" alone reads as a feature, not a fix.
+- one plain sentence, two at most, verb first, in the style of Zen Browser's release notes:
+  "Added ...", "Fixed ..." naming the problem as the player saw it, a present sentence for
+  what changed; no bold title. Everything about another mod is a Compatibility line, its name
+  first: `**Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon.` Where it
+  applies goes last, then the refs: `Fixed mobs showing through Voxy's hills. (Minecraft
+  26.1.) (#512)`. Shorten the wording, never the facts: every condition and caveat stays.
+- the refs are typed into `refs:`, never into the text: the scripts write `(#512)` after the
+  bullet, a link on Modrinth, CurseForge, Nexus Mods and Discord, which the game's screen
+  leaves out. A released version's notes open with links to its GitHub release and its changes.
 - say what the player notices, not how it was done: no shader, depth, buffer, pass,
   query, mask, class or setting internals; nothing about the debug screens. Summarise
   rather than list, and drop side details. Name settings and screens as the game shows

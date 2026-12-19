@@ -82,12 +82,13 @@ public final class ChangelogScreen extends Screen {
         int wrap = Math.max(100, width - 2 * MARGIN - BAR_WIDTH - 6);
         for (ChangelogText.Line line : ChangelogText.parse(read())) {
             int indent = switch (line.kind()) {
-                case VERSION, PART -> 0;
+                case VERSION, SUMMARY, PART -> 0;
                 case KIND -> 8;
                 case BULLET -> 20;
             };
             y += switch (line.kind()) {
                 case VERSION -> built.isEmpty() ? 0 : 16;
+                case SUMMARY -> 4;
                 case PART -> 8;
                 case KIND -> 5;
                 case BULLET -> 3;
@@ -107,11 +108,12 @@ public final class ChangelogScreen extends Screen {
     private static Component styled(ChangelogText.Line line) {
         ChatFormatting colour = switch (line.kind()) {
             case VERSION -> ChatFormatting.GOLD;
+            case SUMMARY -> ChatFormatting.GRAY;
             case PART -> ChatFormatting.YELLOW;
             case KIND -> ChatFormatting.AQUA;
             case BULLET -> ChatFormatting.WHITE;
         };
-        boolean heading = line.kind() != ChangelogText.Kind.BULLET;
+        boolean heading = line.kind() != ChangelogText.Kind.BULLET && line.kind() != ChangelogText.Kind.SUMMARY;
         MutableComponent text = Component.empty();
         for (ChangelogText.Span span : ChangelogText.spans(line.content())) {
             text.append(Component.literal(span.content()).withStyle(Style.EMPTY
