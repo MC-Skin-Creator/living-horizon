@@ -45,17 +45,29 @@ class SightingTest {
         }
     }
 
+    /** The player walks by a hill: a pixel of the mob shows for a moment about once a second. */
+    @Test
+    void aMobShowingOnceASecondDoesNotBlink() {
+        Sighting mob = new Sighting();
+        mob.answer(true, 10);
+        assertFalse(mob.hidden(11, 0, true));
+        for (long frame = 12; frame < 500; frame++) {
+            mob.answer(frame % 100 < 10, frame - 1);
+            assertFalse(mob.hidden(frame, (frame - 11) * 10 * MS, true), "blinked at frame " + frame);
+        }
+    }
+
     @Test
     void aMobGoneBehindAHillIsLeftOutSoonAfter() {
         Sighting mob = new Sighting();
         mob.answer(true, 10);
         assertFalse(mob.hidden(11, 0, true));
         long hiddenAt = 0;
-        for (long frame = 12; frame < 200 && hiddenAt == 0; frame++) {
+        for (long frame = 12; frame < 400 && hiddenAt == 0; frame++) {
             mob.answer(false, frame - 1);
             if (mob.hidden(frame, (frame - 11) * 10 * MS, true)) hiddenAt = (frame - 11) * 10;
         }
-        assertTrue(hiddenAt > 200 && hiddenAt < 600, "left out after " + hiddenAt + " ms");
+        assertTrue(hiddenAt > 1000 && hiddenAt < 2500, "left out after " + hiddenAt + " ms");
     }
 
     @Test

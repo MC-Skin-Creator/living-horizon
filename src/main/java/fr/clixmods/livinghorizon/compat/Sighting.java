@@ -15,9 +15,10 @@ final class Sighting {
     static final long WAIT = 250_000_000L;
     /**
      * How long a mob that showed is still drawn once the GPU says it is hidden, in nanoseconds. At the
-     * edge of a hill a mob shows by a pixel or two, and the answer turns several times a second.
+     * edge of a hill a mob shows by a pixel or two, and the answer turns several times a second, or
+     * once a second as the player walks by. Drawn meanwhile, it is hidden by the depth all the same.
      */
-    static final long LINGER = 400_000_000L;
+    static final long LINGER = 2_000_000_000L;
 
     boolean answered, visible;
     /** The frame the answer was asked in. */

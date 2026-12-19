@@ -765,7 +765,7 @@ public final class PositionPublisher {
     }
 
     // ChunkPos became a record in 26.1, its packed form a method of its own.
-    private static long chunk(double x, double z) {
+    static long chunk(double x, double z) {
         ChunkPos pos = new ChunkPos((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4);
         //? if >=26.1 {
         /*return pos.pack();

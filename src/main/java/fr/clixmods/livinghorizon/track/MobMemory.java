@@ -339,6 +339,8 @@ public final class MobMemory {
     private final Map<MobCategory, double[]> dropped = new EnumMap<>(MobCategory.class);
     /** A mob just left or came back: choose what is drawn on the next tick, not in a second. */
     private boolean chooseSoon;
+    /** Mobs were met since the limit was last looked at ({@link #trim}). */
+    private boolean metMore;
     /** The mounts far players ride: their copy is drawn under the player, never on its own. */
     private Set<UUID> carried = Set.of();
     /**
@@ -956,7 +958,7 @@ public final class MobMemory {
             }
             showNow(fresh, level, config);
         }
-        trim();
+        metMore = true;
     }
 
     /**
@@ -1008,7 +1010,7 @@ public final class MobMemory {
             remember(mob, scan.dimension(), world);
             count++;
         }
-        trim();
+        metMore = true;
         return count;
     }
 
@@ -1035,27 +1037,30 @@ public final class MobMemory {
     }
 
     /**
-     * The mobs met, the oldest first, past {@link #MAX_REMEMBERED}. The animals foreseen from the
-     * seed are not counted: there are as many as the server shares and this client foresees,
-     * <i>Max Mobs</i> at most ({@link Foresight#wanted}), and this file never holds them
-     * ({@link Foresight} keeps its own).
+     * The mobs met, the oldest first, past {@link #MAX_REMEMBERED}. Not counted, and never let go here:
+     * the animals foreseen from the seed, as many as the server shares and this client foresees,
+     * <i>Max Mobs</i> at most ({@link Foresight#wanted}), which this file never holds ({@link Foresight}
+     * keeps its own); those the server shares, a few thousand at most, whose copy was made again at its
+     * next word; and those drawn now. Let go as any other mob unloaded, distant mobs blinked over and
+     * over in a world with many, the player standing still.
      */
     private void trim() {
-        int met = 0;
-        for (Remembered mob : mobs.values()) {
-            if (!SeedDraws.foreseen(mob.id)) met++;
+        metMore = false;
+        if (mobs.size() <= MAX_REMEMBERED) return;
+        Set<UUID> kept = new HashSet<>(lastPack == null ? Set.of() : lastPack.mobs());
+        for (Remembered mob : shown()) kept.add(mob.id);
+        // Forgotten as any other: only taken out of the map, a copy stayed drawn for good, and
+        // nothing could forget it any more (issue #502).
+        pastLimit(mobs.keySet(), kept, MAX_REMEMBERED).forEach(this::forget);
+    }
+
+    /** Of the mobs remembered, the oldest first, those to let go to keep {@code most} besides the foreseen and the {@code kept}. */
+    static List<UUID> pastLimit(Collection<UUID> remembered, Set<UUID> kept, int most) {
+        List<UUID> met = new ArrayList<>();
+        for (UUID id : remembered) {
+            if (!SeedDraws.foreseen(id) && !kept.contains(id)) met.add(id);
         }
-        if (met <= MAX_REMEMBERED) return;
-        // Forgotten as any other: one drawn now goes from the screen too. Only taken out of the map,
-        // its copy stayed drawn for good, and nothing could forget it any more (issue #502).
-        List<UUID> oldest = new ArrayList<>();
-        for (Remembered mob : mobs.values()) {
-            if (met <= MAX_REMEMBERED) break;
-            if (SeedDraws.foreseen(mob.id)) continue;
-            oldest.add(mob.id);
-            met--;
-        }
-        oldest.forEach(this::forget);
+        return met.subList(0, Math.max(0, met.size() - most));
     }
 
     /**
@@ -1189,6 +1194,7 @@ public final class MobMemory {
             if (entity.isPassenger()) riders.put(entity.getUUID(), entity.getRootVehicle().getUUID());
         }
         adoptRead(false);
+        if (metMore && clock % 20 == 0) trim();
         for (Told text; (text = told.poll()) != null; ) {
             // Still the data it was made from: changed since, the mob waits for the next save.
             if (text.mob().parsed == text.from() && text.mob().nbt == null) text.mob().nbt = text.nbt();
@@ -2165,14 +2171,14 @@ public final class MobMemory {
         return new Choice(number, dimension, world, all, sent, new HashSet<>(carried), held, new HashSet<>(config.mobTypes),
                 hidden, config.rememberNamedMobs, config.seedMobs, config.distantMobs, config.distantEntities,
                 config.most(true, Integer.MAX_VALUE), config.most(false, Integer.MAX_VALUE), hidingUnderground, scoping,
-                selfX, selfY, selfZ, renderBlocks);
+                selfX, selfY, selfZ, renderBlocks, choices);
     }
 
     /** What one choice reads, copied on the game's thread so that another may choose from it. */
     private record Choice(int number, String dimension, long world, List<Remembered> all, Set<UUID> sent, Set<UUID> carried,
                           it.unimi.dsi.fastutil.longs.LongSet held, Set<String> wanted, Set<String> hidden, boolean named,
                           boolean seedMobs, boolean showMobs, boolean showEntities, int mostMobs, int mostEntities,
-                          boolean underground, boolean scoping, double x, double y, double z, int renderBlocks) {
+                          boolean underground, boolean scoping, double x, double y, double z, int renderBlocks, int last) {
     }
 
     /** A chunk's two coordinates as one number, for the set of chunks held. */
@@ -2182,6 +2188,15 @@ public final class MobMemory {
 
     /** The mobs a choice picked, nearest first where there were more than allowed. */
     private record Picked(Choice choice, List<Remembered> chosen) {
+    }
+
+    /**
+     * What the mobs are sorted by where there are more than allowed: their distance, a tenth less for
+     * one already chosen. Without it, those about as far as the last one allowed came and went at
+     * every choice, as they or the player moved a block.
+     */
+    static double rank(double distance, boolean chosen) {
+        return chosen ? distance * 0.9 : distance;
     }
 
     /** Picks from a {@link Choice}: any thread, the game's world never asked. */
@@ -2223,7 +2238,10 @@ public final class MobMemory {
             // All of them drawn and no spyglass: no order to put them in. Otherwise the nearest,
             // where the spyglass looks first, however far: the player is looking for them there.
             if (most < here.size() || c.scoping) {
-                ByDistance.sort(here, mob -> foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? mob.distance : mob.distance + 1e9);
+                ByDistance.sort(here, mob -> {
+                    double rank = rank(mob.distance, mob.chosenIn == c.last);
+                    return foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? rank : rank + 1e9;
+                });
             }
             chosen.addAll(most < here.size() ? here.subList(0, most) : here);
         }
