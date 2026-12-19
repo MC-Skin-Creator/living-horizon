@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Past its limit the memory lets the mobs met longest ago go, never one the player sees or the server brings back. */
@@ -35,6 +36,17 @@ class MemoryLimitTest {
         assertTrue(MobMemory.rank(240, true) < MobMemory.rank(239, false));
         assertTrue(MobMemory.rank(240, true) > MobMemory.rank(200, false));
         assertTrue(MobMemory.rank(240, true) > MobMemory.rank(239, true));
+    }
+
+    /** A few places come and go as mobs pass from the game to the mod: those drawn keep theirs, no other takes one for a moment. */
+    @Test
+    void theLastPlacesAreForThoseDrawn() {
+        assertTrue(MobMemory.taken(511, true, 512));
+        assertFalse(MobMemory.taken(512, true, 512));
+        assertTrue(MobMemory.taken(495, false, 512));
+        assertFalse(MobMemory.taken(496, false, 512));
+        assertTrue(MobMemory.taken(17, false, 18));
+        assertFalse(MobMemory.taken(0, false, 0));
     }
 
     @Test

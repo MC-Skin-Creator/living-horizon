@@ -802,8 +802,9 @@ below), and other flyers and swimmers get a flat disc at their own height.
 ### How many are drawn and animated
 
 - `maxDistantMobs` of them are drawn at once (512, up to 4000 on the slider, more when typed, then no limit at the slider's right end): the nearest remembered
-  ones, one already drawn counted a tenth nearer (`MobMemory.rank`), or those about as far as the last
-  allowed came and went at every choice. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
+  ones, one already drawn counted a tenth nearer (`MobMemory.rank`), and the last places, one in 32, kept
+  for those already drawn (`MobMemory.taken`), or those about as far as the last allowed came and went at
+  every choice: with more mobs than places, a few fewer than the limit may be drawn. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
   are applied after the choice, so copies there still take places and fewer may show.
 - With `onlyOverTerrain` (*Only Over Terrain*, in *Debug Options...*, on), a mob is drawn only where terrain is drawn
   under it (`compat/DrawnGround`): a chunk the game holds within its render distance, measured

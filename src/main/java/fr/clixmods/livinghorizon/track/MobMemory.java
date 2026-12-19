@@ -2199,6 +2199,15 @@ public final class MobMemory {
         return chosen ? distance * 0.9 : distance;
     }
 
+    /**
+     * Whether the mob at this place of the order is drawn, {@code most} at once: one already drawn up to
+     * the last place, another only while a few are left. Mobs going from the game to the mod and back as
+     * the player moves change how many places there are: the last ones went and came back each time.
+     */
+    static boolean taken(int place, boolean chosen, int most) {
+        return place < (chosen ? most : most - most / 32);
+    }
+
     /** Picks from a {@link Choice}: any thread, the game's world never asked. */
     private Picked pick(Choice c) {
         List<Remembered> creatures = new ArrayList<>(), others = new ArrayList<>();
@@ -2243,7 +2252,10 @@ public final class MobMemory {
                     return foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? rank : rank + 1e9;
                 });
             }
-            chosen.addAll(most < here.size() ? here.subList(0, most) : here);
+            for (int i = 0; i < most; i++) {
+                Remembered mob = here.get(i);
+                if (most == here.size() || taken(i, mob.chosenIn == c.last, most)) chosen.add(mob);
+            }
         }
         return new Picked(c, chosen);
     }
