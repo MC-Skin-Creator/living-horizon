@@ -637,10 +637,9 @@ public final class ImpostorAtlas {
     public static ImpostorKey shown(ImpostorKey key) {
         if (ImpostorKey.octahedral(key) != null || !octahedral(key)) return key;
         boolean shader = octahedralShader;
-        // The steps of a walk on the resting picture's grid, or a step seen from above is not the
-        // figure its resting picture shows a moment before.
-        int frames = ImpostorKey.walk(key) != null ? ImpostorWalk.grid(grid) : grid;
-        return ImpostorKey.octahedral(key, frames, shader, shader ? octahedralNormals : relief);
+        // The steps of a walk on the resting picture's grid too: on a coarser one, a step seen
+        // from above is not the figure its resting picture shows a moment before.
+        return ImpostorKey.octahedral(key, grid, shader, shader ? octahedralNormals : relief);
     }
 
     /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */

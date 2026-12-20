@@ -913,7 +913,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Walking octahedral pictures stretched or cut off at each step, seen from above** (fine
   standing, or with *Animated Pictures* off): a step's sheet is not on its resting picture's grid.
   4×4 has frames on the horizon and at 63 degrees only, and the step blended them where the resting
-  picture had a frame. The steps take the resting grid, 8×8 at most (`ImpostorWalk.grid`); the
+  picture had a frame. The steps take the resting grid, whatever it is (`ImpostorAtlas.shown`); the
   `octawalktop` scenario looks down on walking mobs from three heights.
 - **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
   far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha

@@ -31,23 +31,7 @@ public final class ImpostorWalk {
     /** Below this walk speed a figure is shown at rest: its legs barely move, and the picture would wobble. */
     public static final float WALKING = 0.12f;
 
-    /**
-     * Frames along a side of the octahedral sheets of a walk's steps, at most: the default grid,
-     * whose frames stand 0, 22 to 29, 53 to 61 and 80 degrees up. At 4, only the horizon and
-     * 63 degrees: seen from above, a step was a smear of those two between resting pictures.
-     */
-    static final int MAX_GRID = 8;
-
     private ImpostorWalk() {
-    }
-
-    /**
-     * Frames along a side of the octahedral sheets of a walk's steps, beside resting ones of
-     * {@code grid}: the same, so that a step is seen from the heights its resting picture is,
-     * {@link #MAX_GRID} at most, since each step takes as much as a resting picture.
-     */
-    public static int grid(int grid) {
-        return Math.min(grid, MAX_GRID);
     }
 
     /** The step of the stride at walk {@code position}, 0 to {@link #PHASES} - 1, the nearest. */
