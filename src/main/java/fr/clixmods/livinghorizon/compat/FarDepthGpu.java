@@ -61,18 +61,29 @@ import java.util.Optional;
 public final class FarDepthGpu {
     private static final String NAMESPACE = "livinghorizon";
 
+    /^*
+     * A pipeline drawing one triangle over the whole picture with {@code shader}, given the
+     * defines the shader reads: every pipeline here starts from this one, so that what
+     * {@link FarDepthShader} lists is all there is, for {@link FarDepth#compileAll()} too.
+     ^/
+    private static RenderPipeline.Builder pipeline(String name, FarDepthShader shader) {
+        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/" + name))
+                .withVertexShader("core/screenquad")
+                .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, shader.path))
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+        for (FarDepthShader.Define define : shader.defines) builder.withShaderDefine(define.name(), define.value());
+        return builder;
+    }
+
     private static final BindGroupLayout MERGE_INPUTS = BindGroupLayout.builder()
             .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("LhChunks", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
             .build();
 
-    private static final RenderPipeline MERGE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_merge"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_merge"))
+    private static final RenderPipeline MERGE = pipeline("far_depth_merge", FarDepthShader.MERGE)
             .withBindGroupLayout(MERGE_INPUTS)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             // Drawn in the world's pass, with its colour target: written to depth only.
             //? if >=26.4 {
             /^.withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE))
@@ -90,55 +101,38 @@ public final class FarDepthGpu {
      * ({@link SplitPass}). Under a shader pack Iris makes the world's pass its own, where a
      * pipeline the pack has no program for draws nothing; a pass with no colour it leaves alone.
      ^/
-    private static final RenderPipeline MERGE_SPLIT = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_merge_split"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_merge"))
+    private static final RenderPipeline MERGE_SPLIT = pipeline("far_depth_merge_split", FarDepthShader.MERGE)
             .withBindGroupLayout(MERGE_INPUTS)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(
                     DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true))
             .build();
 
-    private static final RenderPipeline FADE_MASK = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_fade_mask"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_fade_mask"))
+    private static final RenderPipeline FADE_MASK = pipeline("far_fade_mask", FarDepthShader.FADE_MASK)
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("Before", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("After", UniformType.COMBINED_IMAGE_SAMPLER)
                     .build())
-            .withShaderDefine("EMPTY", DepthFar.REVERSED ? 0f : 1f)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .build();
 
     /^* The game's depth given back after the entities, the world's pass split around them: see {@link SplitPass}. ^/
-    private static final RenderPipeline RESTORE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_restore"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_restore"))
+    private static final RenderPipeline RESTORE = pipeline("far_depth_restore", FarDepthShader.RESTORE)
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("Saved", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("Current", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
                     .build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .build();
 
     /^* The depth view of the debug screen, in a corner of the picture. ^/
-    private static final RenderPipeline VIEW = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_depth_view"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_depth_view"))
+    private static final RenderPipeline VIEW = pipeline("far_depth_view", FarDepthShader.VIEW)
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("LhDepthView", UniformType.UNIFORM_BUFFER)
                     .build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withColorTargetState(ColorTargetState.DEFAULT)
             .build();
 
@@ -147,15 +141,11 @@ public final class FarDepthGpu {
      * game's device does not have: one pixel per mob, its box projected on the screen and a grid
      * of the depth inside it tested against the box's nearest point. Read back a frame or two later.
      ^/
-    private static final RenderPipeline VISIBILITY = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_visibility"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_visibility"))
+    private static final RenderPipeline VISIBILITY = pipeline("far_visibility", FarDepthShader.VISIBILITY)
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("LhVisibility", UniformType.UNIFORM_BUFFER)
                     .build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             //? if >=26.4 {
             /^.withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL))
             ^///?} else
@@ -163,14 +153,10 @@ public final class FarDepthGpu {
             .build();
     // One depth texture drawn into another: the game's own pipeline until 26.4, which has none.
     //? if >=26.4 {
-    /^private static final RenderPipeline BLIT = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/far_blit_depth"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/far_blit_depth"))
+    /^private static final RenderPipeline BLIT = pipeline("far_blit_depth", FarDepthShader.BLIT)
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .build();
     ^///?} else
