@@ -1765,6 +1765,8 @@ public final class GhostRenderer {
                 if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
                 continue;
             }
+            // A real mob drawn by the mod, as those past the game's distance are: counted with them.
+            if (debug) DebugMarks.mark(entity, Mark.LIVE);
             boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
             if (pictured) continue;
