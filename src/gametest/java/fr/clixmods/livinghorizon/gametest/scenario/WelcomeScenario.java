@@ -11,9 +11,8 @@ import fr.clixmods.livinghorizon.ui.WelcomeScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,7 +89,7 @@ public final class WelcomeScenario implements Scenario {
         int buttons = 0;
         for (GuiEventListener child : screen.children()) {
             // The title and the message are widgets too, from 1.21.6: the buttons alone.
-            if (!(child instanceof net.minecraft.client.gui.components.AbstractButton widget)) continue;
+            if (!(child instanceof AbstractButton widget)) continue;
             buttons++;
             if (widget.getX() < 0 || widget.getY() < 0 || widget.getX() + widget.getWidth() > screen.width
                     || widget.getY() + widget.getHeight() > screen.height) {
@@ -103,22 +102,9 @@ public final class WelcomeScenario implements Scenario {
         return problems;
     }
 
-    /** Presses the button whose text is the translation of {@code key}, with the real mouse. */
+    /** Presses the button whose text is the translation of {@code key}, and lets the screen change. */
     private static void press(ClientGameTestContext context, String key) {
-        int[] at = context.computeOnClient(minecraft -> {
-            double scale = minecraft.getWindow().getGuiScale();
-            for (GuiEventListener child : minecraft.screen.children()) {
-                if (child instanceof AbstractWidget widget && widget.getMessage().getContents() instanceof TranslatableContents t
-                        && t.getKey().equals(key)) {
-                    return new int[]{(int) ((widget.getX() + widget.getWidth() / 2) * scale),
-                            (int) ((widget.getY() + widget.getHeight() / 2) * scale)};
-                }
-            }
-            throw new AssertionError("no button " + key + " on " + minecraft.screen);
-        });
-        context.getInput().setCursorPos(at[0], at[1]);
-        context.waitTicks(2);
-        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        LinksScenario.click(context, key, 0);
         context.waitTicks(5);
     }
 
