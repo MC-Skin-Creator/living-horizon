@@ -666,7 +666,14 @@ Who works out what this client asks for:
 What this client foresees is kept per chunk, four numbers a mob (`Foresight.index`, 32 bytes): a
 guess of 1024 chunks around finds about a million animals, some 40 MB. Only the nearest become
 remembered mobs, every second (those where the spyglass looks first), as many as `maxDistantMobs`
-lets be drawn, since no other could be; the others wait in the index.
+lets be drawn, since no other could be; the others wait in the index. Which ones is worked out on
+the thread the mobs are chosen on (`Foresight.wanted`, from a copy of the index made when a chunk
+came or went: `Foresight.Wanting`), from the packed numbers: the nearest are selected
+(`ByDistance.nearest`), never all sorted, and only those kept are unpacked. It is asked for at tick
+18 of each second and taken in by the next ticks (`MobMemory.applyWanted`), so that the choice of
+tick 0 has them. The chunks to ask for next (`Foresight.around`) are searched from where the last
+search left off (`Foresight.Frontier`: how far from the player every chunk is asked for), not
+from the player out each time.
 
 The index is saved per world and dimension, apart from the mobs met
 (`config/livinghorizon/foreseen/<server>/<world>-<dimension>.bin`, `Foresight.write`): on
@@ -2638,6 +2645,7 @@ Every one is on by default except `optFreezeHidden`. Switch one off to see what 
 | Setting | In game | What it does |
 |---|---|---|
 | `optViewCulling` | Skip Outside the View | Copies outside the view are not prepared at all; a copy the hitbox would leave out is asked again with the box the game culls it by (`render/CullBox`), its whole model |
+| `optGlance` | Quick View Check | A copy out of view is left out of the frame from a row of numbers kept beside the others (`track/Glance`: where it stands, its culling box), filled when it was last left out and forgotten once the tick moved it; off, each copy is read every frame |
 | `optTinyCulling` | Skip Specks | Copies smaller than about half a pixel are not prepared (only when no minimum size is set) |
 | `depthOcclusion` | Hide Behind Far Terrain | The far terrain's depth on distant mobs and players, pixel by pixel (see [Far terrain depth](#far-terrain-depth)) |
 | `optLazyDepth` | Lazy Far Depth | The far terrain's depth is merged only on frames that draw something past the render distance |
