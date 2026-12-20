@@ -869,9 +869,14 @@ below), and other flyers and swimmers get a flat disc at their own height.
   (70° either side), each the nearest first. A short saved text (a foreseen mob, one built from
   what the server said) is read at once: queued on the game's background executor, it waited
   behind the world being generated, a few copies a second.
-- With `optFreezeHidden` (*Debug Options...*, off by default), a copy not drawn for half a
+- With `optFreezeHidden` (*Debug Options...*, on by default), a copy not drawn for half a
   second (out of view, hidden, too small) is not ticked at all until it is drawn again: no
-  animation, no ground read, only moved where the server says it is.
+  animation, no ground read, only moved where the server says it is. The tick passes it over
+  like a resting copy, without reading it (`Glance.rest`), and the frame that draws it again
+  ends that (`MobMemory.thaw`): the ticks it stood are made up as ticks standing
+  (`MobMotion.rest`), so it walks on from where it was, without a jump. With every copy
+  walking (*Min. Animated Size* 0, *Animation Distance* unlimited) 3,700 copies took 4 to 8 ms
+  a tick in a player's log, 60 to 300 of them drawn; here 7 ms without the switch, 0.2 with.
 
 ### Entity Model Features, Entity Texture Features and Fresh Animations
 
@@ -2642,7 +2647,7 @@ the mod shares come back by themselves. *Scan Nearby Mobs* runs a scan.
 
 #### Optimizations
 
-Every one is on by default except `optFreezeHidden`. Switch one off to see what it saves.
+Every one is on by default. Switch one off to see what it saves.
 
 | Setting | In game | What it does |
 |---|---|---|
@@ -2662,7 +2667,7 @@ Every one is on by default except `optFreezeHidden`. Switch one off to see what 
 | `optDhFog` | DH Fog Fix | Without a shader pack, the world's entities get Distant Horizons' far fog, which takes the game's away (see [Fog on distant figures](#fog-on-distant-figures)); off, no fog on them |
 | `optBackgroundBuild` | Background Build | Saved mobs are read off the game's thread and built within 2 ms per tick |
 | `optStillTiny` | Still Tiny Mobs | Mobs under `animationMinPixels` stop walking about and stand |
-| `optFreezeHidden` | Freeze Undrawn Mobs | A copy not drawn for half a second is not animated, only moved where the server says |
+| `optFreezeHidden` | Freeze Undrawn Mobs | A copy not drawn for half a second is not animated nor read by the tick, only moved where the server says, until the frame draws it again |
 
 Older names are still read from the file:
 

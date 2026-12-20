@@ -1490,7 +1490,13 @@ come back, add it here in the same pull request: this file is what the next sess
   walk, a rider, a live tile or light of its own. The tick passes a resting copy over without
   reading it until its next look (`Glance.rest`), the ticks passed over owed to its clocks
   (`MobMemory.catchUp`); anything that ends a rest outside the tick's loop must `wake` it, or
-  it is read up to fifteen ticks late (never while easter egg 15 holds a copy). `Math.hypot`
+  it is read up to fifteen ticks late (never while easter egg 15 holds a copy). *Tick: moving
+  mobs* at 4 to 8 ms with *Min. Animated Size* at 0 and *Animation Distance* unlimited (another log
+  of that player: 3 700 copies all walking, 60 to 300 drawn): a walking copy costs about 2 µs a
+  tick, moved as a game entity, drawn or not. A copy nobody drew for half a second is left where
+  it is and passed over the same way (`optFreezeHidden`, *Freeze Undrawn Mobs*, on for everyone
+  since settings 18), until the frame that draws it again ends that (`MobMemory.thaw`); the
+  `stillmobs` scenario turns away from walking cows and back. `Math.hypot`
   was a tenth of the copies' tick: `MobMotion.flat`. The
   guessed mobs unpacked and sorted every candidate within reach to keep a few thousand, each
   second: `Foresight.wanted` now selects the nearest (`ByDistance.nearest`) from the packed
