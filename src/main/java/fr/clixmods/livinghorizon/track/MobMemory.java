@@ -453,6 +453,8 @@ public final class MobMemory {
     private void showNone() {
         shown = List.of();
         arriving.clear();
+        // Nothing kept of the copies let go: none of them rests any more.
+        glance = Glance.NONE;
     }
 
     /** The first animals of the land nobody explored, foreseen by this client: the scan, the spyglass. */
@@ -768,6 +770,7 @@ public final class MobMemory {
         takenAway.remove(entity.getUUID());
         Remembered mob = mobs.get(entity.getUUID());
         if (mob != null && joins(mob, entity)) {
+            wake(mob, clock);
             mob.handover = entity;
             joining.put(entity, mob);
             return;
@@ -1311,6 +1314,11 @@ public final class MobMemory {
         }
         long motionNanos = System.nanoTime() - joiningStarted;
 
+        // The copies, and their rows: one resting until a later tick is passed over without being
+        // read (Glance). Not while easter egg 15 holds some, which turn every tick from the first.
+        List<Remembered> copies = shown();
+        Glance rows = glance(copies);
+        boolean marks = !Herd.holding();
         boolean background = config.optBackgroundBuild;
         long budget = System.nanoTime() + BUILD_BUDGET;
         int reads = 0;
@@ -1321,7 +1329,10 @@ public final class MobMemory {
         if (background) {
             Vec3 sight = self.getViewVector(1f);
             List<Remembered> scoped = new ArrayList<>(), seen = new ArrayList<>(), unseen = new ArrayList<>();
-            for (Remembered mob : shown()) {
+            for (int row = 0; row < copies.size(); row++) {
+                // Resting: built long ago, and not read for this either.
+                if (marks && rows.resting(row, clock)) continue;
+                Remembered mob = copies.get(row);
                 if (mob.gone || mob.handover != null || mob.puppet != null || mob.failed) continue;
                 if (foresight.inScope(mob.x, mob.y + 1, mob.z)) scoped.add(mob);
                 else (seen(mob, sight) ? seen : unseen).add(mob);
@@ -1347,7 +1358,11 @@ public final class MobMemory {
         // copies resting between two looks included, thousands of them far off.
         long loopStarted = System.nanoTime(), loopBuild = 0;
         List<Remembered> seated = new ArrayList<>();
-        for (Remembered mob : shown()) {
+        for (int row = 0; row < copies.size(); row++) {
+            if (marks && rows.resting(row, clock)) continue;
+            Remembered mob = copies.get(row);
+            // Read again: the ticks it was passed over are owed to its clocks.
+            mob.owed += rows.woken(row, clock);
             if (mob.gone || mob.handover != null) continue;
             if (mob.puppet == null && !mob.failed) {
                 // The saved data is read on a background thread; the puppet is made here,
@@ -1385,6 +1400,8 @@ public final class MobMemory {
             if (mob.still && mob.settled && mob.motion != null && !mob.simulated && mob.handover == null
                     && !Herd.holds(mob.puppet) && ((clock + slot(mob)) & 15) != 0) {
                 mob.owed++;
+                // Until the tick of its next look, it is not even read.
+                if (marks) rows.rest(row, clock, clock + 16 - ((clock + slot(mob)) & 15));
                 continue;
             }
             // Looked at, and perhaps moved: its row is checked once every copy is where this tick puts it.
@@ -1511,10 +1528,20 @@ public final class MobMemory {
      * the game's thread.
      */
     public void catchUp(Remembered mob) {
+        // The ticks it was passed over since its rest was last counted (Glance).
+        mob.owed += glance.owed(mob, clock);
         int owed = mob.owed;
         if (owed == 0) return;
         mob.owed = 0;
         if (mob.motion != null && mob.puppet instanceof LivingEntity puppet) mob.motion.rest(puppet, owed);
+    }
+
+    /**
+     * Something ends a copy's rest before its next look (its real mob is back, the server moves
+     * it): the tick reads it again, and the ticks it was passed over, up to {@code upTo}, are owed.
+     */
+    private void wake(Remembered mob, int upTo) {
+        mob.owed += glance.woken(mob, upTo);
     }
 
     private static long seed(Remembered mob) {
@@ -1836,6 +1863,8 @@ public final class MobMemory {
                     continue;
                 }
                 ServerMobs.Where where = found.getValue();
+                // The server moves it, or moved it: read again from this tick, which has not passed it over yet.
+                wake(mob, clock - 1);
                 mob.simulated = where.simulated();
                 if (mob.simulated) followed.add(mob);
                 double moved = Math.abs(where.x() - mob.x) + Math.abs(where.y() - mob.y) + Math.abs(where.z() - mob.z);

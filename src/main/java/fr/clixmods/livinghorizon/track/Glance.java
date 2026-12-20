@@ -21,6 +21,11 @@ import java.util.List;
  * frames in between draw it again from the row, where each went to the entity for a dozen things
  * that had not changed (what it rides, whether it glides, its picture's key, its sheet).
  *
+ * <p>The tick reads the rows too: a copy resting between two looks ({@code MobMemory.tick}, one
+ * look in sixteen ticks) is marked so until its next look, and passed over without being read.
+ * Reading a field or two of each of thousands of remembered mobs, to find nearly all of them
+ * resting, was most of what moving them cost a tick.
+ *
  * <p>The frame fills a row when it leaves a copy out, and the tick forgets it once the copy it
  * looked at stands elsewhere; a copy resting between two looks does not move. A row is kept a
  * second or two at most all the same, since the box may change (a mob that grew up). A row is the row of the copy at the same place in
@@ -51,6 +56,12 @@ public final class Glance {
     private final Object[] picture;
     private final float[] facing;
     private final int[] pictureUntil;
+    /**
+     * The tick each copy rests untouched until, 0 when the tick must read it; and the last tick its
+     * rest was counted up to ({@code Remembered.owed}), the ticks since being made up when it is
+     * next looked at or drawn as a model.
+     */
+    private final int[] restUntil, restedTo;
     /** The tick each row is good until; 0 when nothing is known of the copy. */
     private final int[] until;
     private final boolean[] creature;
@@ -73,6 +84,8 @@ public final class Glance {
         picture = new Object[rows];
         facing = new float[rows];
         pictureUntil = new int[rows];
+        restUntil = new int[rows];
+        restedTo = new int[rows];
         until = new int[rows];
         creature = new boolean[rows];
     }
@@ -84,7 +97,10 @@ public final class Glance {
             MobMemory.Remembered mob = list.get(row);
             int was = mob.row;
             mob.row = row;
-            if (was < 0 || was >= until.length || until[was] == 0 || of.get(was) != mob) continue;
+            if (was < 0 || was >= until.length || of.get(was) != mob) continue;
+            next.restUntil[row] = restUntil[was];
+            next.restedTo[row] = restedTo[was];
+            if (until[was] == 0) continue;
             next.x[row] = x[was];
             next.y[row] = y[was];
             next.z[row] = z[was];
@@ -112,6 +128,55 @@ public final class Glance {
         if (row < 0 || row >= until.length || of.get(row) != mob) return;
         until[row] = 0;
         picture[row] = null;
+        restUntil[row] = 0;
+    }
+
+    // --- Resting between two looks of the tick ---------------------------------------------------
+
+    /** Whether the copy of a row rests untouched at this tick: the tick passes it over without reading it. */
+    boolean resting(int row, int tick) {
+        return restUntil[row] > tick;
+    }
+
+    /** The tick found a copy resting, and counted this tick of its rest: left alone until {@code until}. */
+    void rest(int row, int tick, int until) {
+        restUntil[row] = until;
+        restedTo[row] = tick;
+    }
+
+    /**
+     * The tick reads the copy of a row again: the ticks it was passed over, not counted yet, before
+     * this one. It rests no longer until the tick says so again.
+     */
+    int woken(int row, int tick) {
+        if (restUntil[row] == 0) return 0;
+        int more = Math.min(tick, restUntil[row]) - 1 - restedTo[row];
+        restUntil[row] = 0;
+        return Math.max(0, more);
+    }
+
+    /** The same for a mob, whose rest something ended before its next look: read again from the next tick. */
+    int woken(MobMemory.Remembered mob, int tick) {
+        int row = mob.row;
+        if (row < 0 || row >= until.length || of.get(row) != mob || restUntil[row] == 0) return 0;
+        // Ended between two ticks: the last one passed it over, and counts.
+        int more = Math.min(tick, restUntil[row] - 1) - restedTo[row];
+        restUntil[row] = 0;
+        return Math.max(0, more);
+    }
+
+    /**
+     * The ticks a resting copy was passed over and that were not counted yet, counted now: its
+     * clocks are about to be made up ({@code MobMemory.catchUp}), between two ticks. It rests on.
+     */
+    int owed(MobMemory.Remembered mob, int tick) {
+        int row = mob.row;
+        if (row < 0 || row >= until.length || of.get(row) != mob || restUntil[row] == 0) return 0;
+        int upTo = Math.min(tick, restUntil[row] - 1);
+        int more = upTo - restedTo[row];
+        if (more <= 0) return 0;
+        restedTo[row] = upTo;
+        return more;
     }
 
     /**
