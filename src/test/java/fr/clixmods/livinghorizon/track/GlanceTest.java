@@ -158,6 +158,61 @@ class GlanceTest {
     }
 
     @Test
+    void aRestingCopyIsPassedOverUntilItsNextLookAndOwedEveryTickOfIt() {
+        List<MobMemory.Remembered> shown = mobs(2);
+        Glance rows = Glance.NONE.onto(shown);
+        assertFalse(rows.resting(0, 100));
+        // Found resting at tick 100, which is counted then; looked at again at tick 109.
+        rows.rest(0, 100, 109);
+        for (int tick = 101; tick < 109; tick++) assertTrue(rows.resting(0, tick));
+        assertFalse(rows.resting(0, 109));
+        assertFalse(rows.resting(1, 105));
+        // Read again at its tick: the eight ticks in between are owed, once.
+        assertEquals(8, rows.woken(0, 109));
+        assertEquals(0, rows.woken(0, 109));
+        assertFalse(rows.resting(0, 105));
+    }
+
+    @Test
+    void aRestCutShortOwesTheTicksPassedOverSoFar() {
+        List<MobMemory.Remembered> shown = mobs(3);
+        Glance rows = Glance.NONE.onto(shown);
+        rows.rest(0, 100, 116);
+        rows.rest(1, 100, 116);
+        rows.rest(2, 100, 116);
+        // Drawn as a model after tick 104: four ticks made up, and it rests on.
+        assertEquals(4, rows.owed(shown.get(0), 104));
+        assertEquals(0, rows.owed(shown.get(0), 104));
+        assertTrue(rows.resting(0, 105));
+        assertEquals(2, rows.owed(shown.get(0), 106));
+        // Its look comes: only what was not made up yet.
+        assertEquals(9, rows.woken(0, 116));
+        // Its real mob is back after tick 107: seven ticks owed, and the tick reads it from then on.
+        assertEquals(7, rows.woken(shown.get(1), 107));
+        assertFalse(rows.resting(1, 108));
+        assertEquals(0, rows.woken(1, 108));
+        // Its copy built again: nothing is owed to the new one.
+        rows.forget(shown.get(2));
+        assertFalse(rows.resting(2, 105));
+        assertEquals(0, rows.woken(2, 105));
+        // One that is not in the list rests nowhere.
+        assertEquals(0, rows.owed(new MobMemory.Remembered(), 104));
+        assertEquals(0, rows.woken(new MobMemory.Remembered(), 104));
+    }
+
+    @Test
+    void aRestGoesOnIntoTheNextList() {
+        List<MobMemory.Remembered> shown = mobs(3);
+        Glance rows = Glance.NONE.onto(shown);
+        rows.rest(1, 100, 110);
+        // Never kept by a frame (out of every list's view): its rest is carried all the same.
+        Glance after = rows.onto(List.of(shown.get(1), shown.get(2)));
+        assertTrue(after.resting(0, 105));
+        assertFalse(after.resting(1, 105));
+        assertEquals(9, after.woken(0, 110));
+    }
+
+    @Test
     void rowsFollowTheirCopiesIntoTheNextList() {
         List<MobMemory.Remembered> shown = mobs(6);
         Glance rows = Glance.NONE.onto(shown);
