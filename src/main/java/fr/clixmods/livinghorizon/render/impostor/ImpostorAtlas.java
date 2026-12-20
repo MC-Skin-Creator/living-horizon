@@ -877,7 +877,7 @@ public final class ImpostorAtlas {
      * Bumped by every reset ({@link #settle}): a sheet looked up before it may be on a page thrown away,
      * or on rows given to another. For the live tiles, drawn from figures looked up earlier.
      */
-    static int generation() {
+    public static int generation() {
         return generation;
     }
 

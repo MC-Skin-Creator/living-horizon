@@ -742,6 +742,106 @@ public final class GhostRenderer {
     public static long blinked;
 
     /** Mobs met on the way, where they were, playing their animation. */
+    /**
+     * What a copy standing still was drawn from as a picture, kept in its row for a few ticks
+     * ({@code Glance.pictured}): the frames in between draw it again from this ({@link #again}).
+     */
+    private static final class Pictured {
+        final ImpostorAtlas.Sheet sheet;
+        /** What it showed last, as {@link #picture} keeps it: its view, written over each frame. */
+        final Shown shown;
+        final float yaw;
+        final int light, generation;
+        /** Turned to the camera round its middle, {@code dy} above its feet; its longest side. */
+        final boolean facing;
+        final double dy, size;
+        /** A copy, or a guessed one, for the debug panel's count. */
+        Mark mark = Mark.FAKE;
+
+        Pictured(ImpostorAtlas.Sheet sheet, Shown shown, float yaw, int light, boolean facing, double dy, double size) {
+            this.sheet = sheet;
+            this.shown = shown;
+            this.yaw = yaw;
+            this.light = light;
+            this.facing = facing;
+            this.dy = dy;
+            this.size = size;
+            this.generation = ImpostorAtlas.generation();
+        }
+    }
+
+    /**
+     * Set by {@link #picture} when it draws a plain picture that may be drawn again as it is while
+     * the figure stands: no rider, no step of a walk, no stand-in sheet, no live tile, no light of
+     * its own, and the figure where it was at the last tick.
+     */
+    private static @Nullable Pictured plain;
+
+    /** Copies drawn in the last frame from their row alone, for the game tests. */
+    private static int repictured;
+
+    public static int repictured() {
+        return repictured;
+    }
+
+    /**
+     * Draws a copy's picture again from what its row kept, as {@link #picture} did when it was
+     * kept: the same sheet, light and facing, placed and turned to the camera of this frame. False,
+     * and nothing drawn, when it would no longer be a picture, or its sheet may be gone: the copy
+     * is read again.
+     *
+     * @param dx its feet from the eye, with {@code dy} and {@code dz}
+     */
+    private static boolean again(Pictured kept, double dx, double dy, double dz, Minecraft minecraft, FarConfig config) {
+        if (kept.generation != ImpostorAtlas.generation()) return false;
+        double ay = dy + kept.dy;
+        double distance = Math.sqrt(dx * dx + ay * ay + dz * dz);
+        double apparent = distance < 1e-3 ? Double.MAX_VALUE : kept.size / distance * pixelsPerRadian;
+        if (!config.debugAllPictured
+                && !ImpostorThreshold.pictured(distance, apparent, true, simplifyDistance(config), simplifySize(config))) {
+            return false;
+        }
+        ImpostorAtlas.Sheet sheet = kept.sheet;
+        double boost = Apparent.boost(Apparent.extent(kept.size), distance, pixelsPerRadian, config.minApparentPixels);
+        if (distance > drawnRange) FarDepth.needed();
+        farthest = Math.max(farthest, distance);
+        drawn++;
+        double pull = Apparent.pull(distance, DepthFar.of(minecraft));
+        if (kept.facing) pull *= Math.max(0.1, 1 - sheet.worldSize() * boost * 0.5 / distance);
+        Shown last = kept.shown;
+        int view = ImpostorViews.view(kept.yaw, -dx, -dz, last.view);
+        last.view = view;
+        last.frame = frame;
+        if (debug) DebugMarks.tally(kept.mark);
+        int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
+        if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
+        ImpostorRenderer.add(dx * pull, ay * pull, dz * pull, sheet.worldSize() * pull * boost, sheet, view, kept.light,
+                outline, kept.facing, kept.yaw, null, -1, -1);
+        double extent = sheet.worldSize() * boost;
+        double centre = kept.facing ? ay : ay + extent * 0.5;
+        if (distance > drawnRange) FarDepth.figure(dx, centre, dz, extent * 0.75);
+        else FarDepth.around(dx, centre, dz, extent * 0.75);
+        return true;
+    }
+
+    /**
+     * Keeps in its row what a copy was just drawn from as a picture, with what the next frames
+     * need to pass it again without reading it: its box, what the hidden-mob test holds of its mob,
+     * and whether terrain is known under it. Only a copy that is not turning.
+     */
+    private static void keepPicture(Glance rows, int row, int tick, Minecraft minecraft, Vec3 eye, MobMemory.Remembered mob,
+                                    Entity puppet, boolean creature, Mark copy, Pictured from, boolean hides, FarConfig config) {
+        if (puppet instanceof LivingEntity living ? living.yBodyRotO != living.yBodyRot : puppet.yRotO != puppet.getYRot()) return;
+        // Its box is asked for only once the copy is left out or tested: asked here for one drawn from the start.
+        if (!mob.cull.known()) CullBox.of(puppet, frameTick, mob.cull);
+        if (!keep(rows, row, tick, puppet, mob.cull, creature)) return;
+        if (hides) rows.hid(row, mob.id(), OcclusionQueries.sight(mob.id()));
+        rows.ground(row, !config.onlyOverTerrain || minecraft.level != null
+                && DrawnGround.known(minecraft.level, eye, puppet.getX(), puppet.getZ()));
+        from.mark = copy;
+        rows.pictured(row, tick, from, Glance.facing(puppet));
+    }
+
     /** Copies left out of the last frame from their row alone ({@link Glance}), for the game tests. */
     private static int glanced;
 
@@ -764,6 +864,7 @@ public final class GhostRenderer {
     private static void mobs(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
                              Vec3 eye, float partialTick, FarConfig config) {
         glanced = 0;
+        repictured = 0;
         if (!config.distantMobs && !config.distantEntities) return;
         MobMemory memory = FarPlayerTracker.get().mobs();
         List<MobMemory.Remembered> shown = memory.shown(minecraft.level);
@@ -810,6 +911,13 @@ public final class GhostRenderer {
                     }
                     showing = true;
                 }
+                // Shown, standing where it was drawn as a picture a moment ago: drawn again from its row.
+                if ((showing || !config.hideOccludedMobs) && (!config.onlyOverTerrain || rows.grounded(row))
+                        && rows.picture(row, tick) instanceof Pictured kept && again(kept, dx, dy, dz, minecraft, config)) {
+                    grounded = config.onlyOverTerrain;
+                    repictured++;
+                    continue;
+                }
             }
             MobMemory.Remembered mob = shown.get(row);
             Entity puppet = mob.puppet();
@@ -853,7 +961,12 @@ public final class GhostRenderer {
             mob.drawn();
             // Held by easter egg 15, its head turned apart from its body: a model, which shows it.
             // A copy resting untouched has legs that were not caught up: shown at rest, which it is.
-            if (!Herd.holds(puppet) && impostor(minecraft, eye, puppet, partialTick, config, !mob.resting())) continue;
+            plain = null;
+            if (!Herd.holds(puppet) && impostor(minecraft, eye, puppet, partialTick, config, !mob.resting())) {
+                Pictured drawnFrom = plain;
+                if (rows != null && drawnFrom != null) keepPicture(rows, row, tick, minecraft, eye, mob, puppet, creature, copy, drawnFrom, hides, config);
+                continue;
+            }
             // A model plays its idle movements and its legs from its clocks: made up first, if it rested untouched.
             memory.catchUp(mob);
             EntityRenderState body = extract(dispatcher, puppet, partialTick);
@@ -1573,6 +1686,8 @@ public final class GhostRenderer {
         // A rider is pictured with its mount, at the mount's place.
         boolean ridden = at != shown;
         ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        // Its own sheet at rest: neither one standing in while it is baked, nor a step of its walk.
+        boolean own = sheet != null && walk == 0;
         if (sheet == null) {
             if (seat == null) ImpostorAtlas.request(key, at);
             else ImpostorAtlas.request(key, at, new ImpostorAtlas.Rider(shown, seat, turned));
@@ -1653,6 +1768,11 @@ public final class GhostRenderer {
         if (ownLight) light = ownLight(minecraft.getEntityRenderDispatcher(), at, partialTick, light);
         int outline = minecraft.player == null ? 0 : DebugMarks.impostorOutline(config);
         if (outline != 0 && ImpostorRenderer.OUTLINES) glowing = true;
+        // Drawn again as it is while it stands there (again): nothing above depends on more than where it stands.
+        if (own && seat == null && !ridden && !claimed && !ownLight && dx == 0 && dz == 0
+                && at.xOld == at.getX() && at.yOld == at.getY() && at.zOld == at.getZ()) {
+            plain = new Pictured(sheet, last, yaw, light, facing, dy, size);
+        }
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
                 outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live, from);
         double extent = sheet.worldSize() * boost;

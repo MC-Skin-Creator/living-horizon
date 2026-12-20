@@ -16,6 +16,11 @@ import java.util.List;
  * hidden-mob test holds of it ({@code OcclusionQueries.sight}) and whether terrain is known under
  * it, so that the test is made from the row and the copy read only once it shows.
  *
+ * <p>And a copy standing still that is drawn as a picture keeps, for a few ticks, what its picture
+ * was drawn from ({@code GhostRenderer.Pictured}: its sheet, its light, the way it faces): the
+ * frames in between draw it again from the row, where each went to the entity for a dozen things
+ * that had not changed (what it rides, whether it glides, its picture's key, its sheet).
+ *
  * <p>The frame fills a row when it leaves a copy out, and the tick forgets it once the copy it
  * looked at stands elsewhere; a copy resting between two looks does not move. A row is kept a
  * second or two at most all the same, since the box may change (a mob that grew up). A row is the row of the copy at the same place in
@@ -26,6 +31,13 @@ public final class Glance {
     static final Glance NONE = new Glance(List.of());
     /** Ticks a row is kept, and the spread round that: each asked again at a moment of its own. */
     private static final int KEPT = 20, SPREAD = 15;
+    /**
+     * Ticks a picture is drawn again from its row before the copy is read again, two to four, each
+     * row at a moment of its own: its sheet counted as used, its key and light looked at again, and
+     * the copy told it was drawn (within the 250 ms a copy forgotten in view is given its puff of
+     * smoke). All at the same tick, a crowd was read again in one frame.
+     */
+    private static final int PICTURE_KEPT = 2, PICTURE_SPREAD = 3;
 
     /** The list of copies these are the rows of. */
     final List<MobMemory.Remembered> of;
@@ -35,6 +47,10 @@ public final class Glance {
     private final Object[] key, sight;
     /** Terrain is known under it where it stands ({@code DrawnGround.known}). */
     private final boolean[] grounded;
+    /** What its picture was last drawn from, the way it faced then, and the tick that is good until. */
+    private final Object[] picture;
+    private final float[] facing;
+    private final int[] pictureUntil;
     /** The tick each row is good until; 0 when nothing is known of the copy. */
     private final int[] until;
     private final boolean[] creature;
@@ -54,6 +70,9 @@ public final class Glance {
         key = new Object[rows];
         sight = new Object[rows];
         grounded = new boolean[rows];
+        picture = new Object[rows];
+        facing = new float[rows];
+        pictureUntil = new int[rows];
         until = new int[rows];
         creature = new boolean[rows];
     }
@@ -78,6 +97,9 @@ public final class Glance {
             next.key[row] = key[was];
             next.sight[row] = sight[was];
             next.grounded[row] = grounded[was];
+            next.picture[row] = picture[was];
+            next.facing[row] = facing[was];
+            next.pictureUntil[row] = pictureUntil[was];
             next.until[row] = until[was];
             next.creature[row] = creature[was];
         }
@@ -87,17 +109,32 @@ public final class Glance {
     /** Its copy was moved, built again or let go: read from the copy itself next time. */
     void forget(MobMemory.Remembered mob) {
         int row = mob.row;
-        if (row >= 0 && row < until.length && of.get(row) == mob) until[row] = 0;
+        if (row < 0 || row >= until.length || of.get(row) != mob) return;
+        until[row] = 0;
+        picture[row] = null;
     }
 
     /**
      * The tick looked at a copy: its row is forgotten if the copy no longer stands where the row
-     * has it, kept otherwise, as most are (a copy that stands still, one that only turned).
+     * has it, kept otherwise, as most are (a copy that stands still, one that only turned). One
+     * that turned keeps its row but not its picture, which shows the way it faced.
+     *
+     * @param yaw the way its body faces now
      */
-    void looked(MobMemory.Remembered mob, double x, double y, double z) {
+    void looked(MobMemory.Remembered mob, double x, double y, double z, float yaw) {
         int row = mob.row;
         if (row < 0 || row >= until.length || until[row] == 0 || of.get(row) != mob) return;
-        if (this.x[row] != x || this.y[row] != y || this.z[row] != z) until[row] = 0;
+        if (this.x[row] != x || this.y[row] != y || this.z[row] != z) {
+            until[row] = 0;
+            picture[row] = null;
+        } else if (picture[row] != null && facing[row] != yaw) {
+            picture[row] = null;
+        }
+    }
+
+    /** The way a copy's body faces, as its picture shows it: a mob's body, anything else's own yaw. */
+    public static float facing(net.minecraft.world.entity.Entity copy) {
+        return copy instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : copy.getYRot();
     }
 
     /** Whether the row says where its copy stands, at this tick of {@link MobMemory#clock}. */
@@ -116,7 +153,10 @@ public final class Glance {
      */
     public void keep(int row, int tick, double x, double y, double z, double middleX, double middleY, double middleZ,
                      double low, double width, double tall, boolean creature) {
-        if (this.x[row] != x || this.y[row] != y || this.z[row] != z) grounded[row] = false;
+        if (this.x[row] != x || this.y[row] != y || this.z[row] != z) {
+            grounded[row] = false;
+            picture[row] = null;
+        }
         this.x[row] = x;
         this.y[row] = y;
         this.z[row] = z;
@@ -143,6 +183,23 @@ public final class Glance {
 
     public boolean grounded(int row) {
         return grounded[row];
+    }
+
+    /**
+     * The copy of a row just kept was drawn as a picture, standing still: what it was drawn from,
+     * handed back by {@link #picture(int, int)} for a few ticks.
+     *
+     * @param yaw the way its body faces
+     */
+    public void pictured(int row, int tick, Object from, float yaw) {
+        picture[row] = from;
+        facing[row] = yaw;
+        pictureUntil[row] = tick + PICTURE_KEPT + (row + tick) % PICTURE_SPREAD;
+    }
+
+    /** What the picture of a row's copy was last drawn from, while it is good; null otherwise. */
+    public Object picture(int row, int tick) {
+        return pictureUntil[row] > tick ? picture[row] : null;
     }
 
     /** The mob's id, as given to {@link #hid}; null when it was never hidden. */

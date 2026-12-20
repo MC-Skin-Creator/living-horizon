@@ -428,7 +428,7 @@ public final class MobMemory {
         for (Remembered mob : looked) {
             Entity puppet = mob.puppet;
             if (puppet == null) glance.forget(mob);
-            else glance.looked(mob, puppet.getX(), puppet.getY(), puppet.getZ());
+            else glance.looked(mob, puppet.getX(), puppet.getY(), puppet.getZ(), Glance.facing(puppet));
         }
         looked.clear();
     }
