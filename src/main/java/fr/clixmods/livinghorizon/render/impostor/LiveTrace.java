@@ -28,6 +28,8 @@ public final class LiveTrace {
 
     /** Frames a blink lasts at most: longer, the figure changed look. */
     public static final int MAX_GAP = 10;
+    /** The same, as the test running now counts them. */
+    public static int maxGap = MAX_GAP;
 
     /** What a figure was drawn as in a frame. */
     public enum Outcome {
@@ -164,7 +166,7 @@ public final class LiveTrace {
     /** Figure frames on screen by outcome and cause. */
     private static final long[][] FRAMES_SEEN = new long[Outcome.values().length][Cause.values().length];
     /**
-     * Spells of a few frames (up to {@link #MAX_GAP}) drawn as a model or nothing, whatever came before
+     * Spells of a few frames (up to {@link #maxGap}) drawn as a model or nothing, whatever came before
      * and after (the game's model, a picture, nothing): by what they showed, their first cause and
      * whether on screen. A blink is one of them between two frames of the same look.
      */
@@ -271,7 +273,7 @@ public final class LiveTrace {
             default:
                 break;
         }
-        boolean recent = frame - t.lastSeen <= MAX_GAP;
+        boolean recent = frame - t.lastSeen <= maxGap;
         if (recent && t.owner != null && t.owner != owner) return t.entity != entity ? Cause.ENTITY_CHANGED : Cause.SHOWN_REMADE;
         if (recent && t.lastFull) return Cause.AFTER_FULL;
         return Cause.NEW;
@@ -432,7 +434,7 @@ public final class LiveTrace {
                 t.lastSeen = frame;
             }
             if (cause == Cause.FULL) full = true;
-            if (frame - t.lastSeen <= MAX_GAP) {
+            if (frame - t.lastSeen <= maxGap) {
                 FRAMES[outcome.ordinal()][cause.ordinal()]++;
                 if (t.onScreen && outcome != Outcome.ABSENT) FRAMES_SEEN[outcome.ordinal()][cause.ordinal()]++;
                 BY_CALLER[t.caller][outcome.ordinal()]++;
@@ -460,13 +462,13 @@ public final class LiveTrace {
             t.run++;
             return;
         }
-        if (t.run > 0 && t.run <= MAX_GAP && t.runOnScreen && SPELL_EVENTS.size() < 400) {
+        if (t.run > 0 && t.run <= maxGap && t.runOnScreen && SPELL_EVENTS.size() < 400) {
             SPELL_EVENTS.add(String.format(Locale.ROOT, "frame %d %s %s %s %s/%s for %d, then %s; %.1f blocks, %.0f px",
                     frame - t.run, t.kind, t.id.toString().substring(0, 8), CALLERS[t.caller],
                     t.runOutcome.name().toLowerCase(Locale.ROOT), t.runCause.name().toLowerCase(Locale.ROOT), t.run,
                     outcome.name().toLowerCase(Locale.ROOT), t.distance, t.pixels));
         }
-        if (t.run > 0 && t.run <= MAX_GAP) SPELLS[t.runOutcome.ordinal()][t.runCause.ordinal()][t.runOnScreen ? 1 : 0]++;
+        if (t.run > 0 && t.run <= maxGap) SPELLS[t.runOutcome.ordinal()][t.runCause.ordinal()][t.runOnScreen ? 1 : 0]++;
         t.run = 0;
     }
 
@@ -477,7 +479,7 @@ public final class LiveTrace {
         }
         if (outcome == t.steady) {
             if (t.gap > 0) {
-                if (t.gap <= MAX_GAP) blink(t);
+                if (t.gap <= maxGap) blink(t);
                 else LONG_GAPS[t.gapCause.ordinal()]++;
             }
             t.gap = 0;
@@ -491,7 +493,7 @@ public final class LiveTrace {
             t.gapAbsent = outcome == Outcome.ABSENT ? cause : Cause.UNREACHED;
         }
         t.gap++;
-        if (t.gap <= MAX_GAP + 1) {
+        if (t.gap <= maxGap + 1) {
             if (t.sequence.length() > 0) t.sequence.append(' ');
             t.sequence.append(outcome.name().toLowerCase(Locale.ROOT));
             if (cause != Cause.NONE) t.sequence.append('/').append(cause.name().toLowerCase(Locale.ROOT));
@@ -507,7 +509,7 @@ public final class LiveTrace {
             t.gapCaller = t.caller;
             if (t.onScreen) CHANGES.add(new Change(frame, t.id, t.kind, CALLERS[t.caller], outcome, cause, t.x, t.y, t.pixels));
         }
-        if (t.gap > MAX_GAP && outcome.pictured()) {
+        if (t.gap > maxGap && outcome.pictured()) {
             // Another look for good: not a blink.
             changedLooks++;
             LONG_GAPS[t.gapCause.ordinal()]++;
@@ -645,7 +647,7 @@ public final class LiveTrace {
             }
         }
         lines.add(blinkLine.append(String.format(Locale.ROOT, "; in all %d, %d on screen", total, seen)).toString());
-        StringBuilder spellLine = new StringBuilder("spells of up to " + MAX_GAP + " frames as a model or nothing, "
+        StringBuilder spellLine = new StringBuilder("spells of up to " + maxGap + " frames as a model or nothing, "
                 + "whatever before and after (on screen + off):");
         for (Outcome outcome : Outcome.values()) {
             for (Cause cause : Cause.values()) {
@@ -656,7 +658,7 @@ public final class LiveTrace {
             }
         }
         lines.add(spellLine.toString());
-        StringBuilder longLine = new StringBuilder("looks lost for longer than " + MAX_GAP + " frames, by cause:");
+        StringBuilder longLine = new StringBuilder("looks lost for longer than " + maxGap + " frames, by cause:");
         for (Cause cause : Cause.values()) {
             if (LONG_GAPS[cause.ordinal()] > 0) {
                 longLine.append(' ').append(cause.name().toLowerCase(Locale.ROOT)).append('=').append(LONG_GAPS[cause.ordinal()]);

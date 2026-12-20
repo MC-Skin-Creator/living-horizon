@@ -8,8 +8,14 @@ import java.util.List;
  * {@code **bold**} and {@code *italic*} inside it. It asks the game nothing.
  */
 public final class ChangelogText {
-    /** What a line is, by the number of {@code #} before it: a version, a part (server, client), a kind, or a bullet. */
-    public enum Kind { VERSION, PART, KIND, BULLET }
+    /**
+     * What a line is, by the number of {@code #} before it: a version, a part (server, client),
+     * a kind, or a bullet; a paragraph right under a version is its summary.
+     */
+    public enum Kind { VERSION, SUMMARY, PART, KIND, BULLET }
+
+    /** The pull requests a bullet ends with, "(#512, #514)": links for the web, noise in the game. */
+    private static final java.util.regex.Pattern REFS = java.util.regex.Pattern.compile("\\s*\\(#\\d+(?:, #\\d+)*\\)$");
 
     public record Line(Kind kind, String content) {}
 
@@ -34,21 +40,26 @@ public final class ChangelogText {
         return names;
     }
 
-    /** The lines of a changelog file, its own title and blank lines left out. */
+    /** The lines of a changelog file, its own title, blank lines and pull request numbers left out. */
     public static List<Line> parse(String markdown) {
         List<Line> lines = new ArrayList<>();
         for (String raw : markdown.split("\\R")) {
             String line = raw.strip();
+            Kind last = lines.isEmpty() ? null : lines.get(lines.size() - 1).kind();
             if (line.startsWith("#### ")) lines.add(new Line(Kind.KIND, line.substring(5).strip()));
             else if (line.startsWith("### ")) lines.add(new Line(Kind.PART, line.substring(4).strip()));
             else if (line.startsWith("## ")) lines.add(new Line(Kind.VERSION, line.substring(3).strip()));
             else if (line.startsWith("- ")) lines.add(new Line(Kind.BULLET, line.substring(2).strip()));
-            else if (!line.isEmpty() && !line.startsWith("# ") && !lines.isEmpty() && lines.get(lines.size() - 1).kind() == Kind.BULLET) {
-                // A bullet carried onto the next line.
-                Line last = lines.remove(lines.size() - 1);
-                lines.add(new Line(Kind.BULLET, last.content() + " " + line));
+            else if (line.isEmpty() || line.startsWith("# ")) continue;
+            else if (last == Kind.BULLET || last == Kind.SUMMARY) {
+                // A bullet or a summary carried onto the next line.
+                Line previous = lines.remove(lines.size() - 1);
+                lines.add(new Line(previous.kind(), previous.content() + " " + line));
+            } else if (last == Kind.VERSION) {
+                lines.add(new Line(Kind.SUMMARY, line));
             }
         }
+        lines.replaceAll(l -> l.kind() == Kind.BULLET ? new Line(Kind.BULLET, REFS.matcher(l.content()).replaceAll("")) : l);
         return lines;
     }
 

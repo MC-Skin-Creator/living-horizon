@@ -206,6 +206,8 @@ public final class MobMemory {
 
         /** Said by the renderer each frame it draws this copy. */
         public void drawn() { drawnAt = System.nanoTime(); }
+        /** When it was last drawn, 0 for never: for the game tests. */
+        public long drawnAt() { return drawnAt; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
@@ -287,6 +289,11 @@ public final class MobMemory {
     private static final int MAX_REMEMBERED = 2000;
     /** Nanoseconds per tick for building puppets, so that a crowd does not cost one long frame. */
     private static final long BUILD_BUDGET = 2_000_000L;
+    /**
+     * Copies made the moment their mob stops being sent, whatever they cost: the few that leave together
+     * as the player walks. Past the budget alone, the second of two was missing for a tick or two.
+     */
+    private static final int BUILT_AT_ONCE = 8;
     /** A copy not drawn for this long (nanoseconds) is frozen, with {@link FarConfig#optFreezeHidden}. */
     private static final long FREEZE_AFTER = 500_000_000L;
     /** Grounds asked for per tick, at most: a copy of a few sections each here, the rest off the game's thread. */
@@ -332,6 +339,8 @@ public final class MobMemory {
     private final Map<MobCategory, double[]> dropped = new EnumMap<>(MobCategory.class);
     /** A mob just left or came back: choose what is drawn on the next tick, not in a second. */
     private boolean chooseSoon;
+    /** Mobs were met since the limit was last looked at ({@link #trim}). */
+    private boolean metMore;
     /** The mounts far players ride: their copy is drawn under the player, never on its own. */
     private Set<UUID> carried = Set.of();
     /**
@@ -382,6 +391,7 @@ public final class MobMemory {
     private boolean selfKnown;
     /** Nanoseconds spent since the last tick building copies of mobs as they unloaded. */
     private long builtNow;
+    private int builtCount;
     /** In a single player world, where the server has the remembered mobs. */
     private final ServerMobs serverMobs = new ServerMobs();
     /** Rounds of guessed mobs taken in, to mark those still wanted ({@link Remembered#wantedIn}). */
@@ -920,7 +930,7 @@ public final class MobMemory {
         // Gone right next to us: killed, despawned, picked up - not out of range. Next to us is
         // well inside where this server sends that kind: a server that stops sending mobs at 24
         // blocks drops every one of them closer than 32, and none of them was remembered.
-        if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()))) {
+        if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()), renderBlocks)) {
             forget(mob.getUUID());
             return;
         }
@@ -948,7 +958,7 @@ public final class MobMemory {
             }
             showNow(fresh, level, config);
         }
-        trim();
+        metMore = true;
     }
 
     /**
@@ -961,10 +971,11 @@ public final class MobMemory {
         if (mob.underground() && Underground.hiding(level, config)) return;
         if (mob.puppet == null) {
             // A crowd unloaded at once (a teleport) is left to the ticks and their budget.
-            if (config.optBackgroundBuild && builtNow >= BUILD_BUDGET) return;
+            if (config.optBackgroundBuild && builtCount >= BUILT_AT_ONCE && builtNow >= BUILD_BUDGET) return;
             long started = System.nanoTime();
             build(mob, level);
             builtNow += System.nanoTime() - started;
+            builtCount++;
             if (mob.puppet == null) return;
         }
         mob.distance = distance(mob.x, mob.y, mob.z);
@@ -999,7 +1010,7 @@ public final class MobMemory {
             remember(mob, scan.dimension(), world);
             count++;
         }
-        trim();
+        metMore = true;
         return count;
     }
 
@@ -1026,27 +1037,30 @@ public final class MobMemory {
     }
 
     /**
-     * The mobs met, the oldest first, past {@link #MAX_REMEMBERED}. The animals foreseen from the
-     * seed are not counted: there are as many as the server shares and this client foresees,
-     * <i>Max Mobs</i> at most ({@link Foresight#wanted}), and this file never holds them
-     * ({@link Foresight} keeps its own).
+     * The mobs met, the oldest first, past {@link #MAX_REMEMBERED}. Not counted, and never let go here:
+     * the animals foreseen from the seed, as many as the server shares and this client foresees,
+     * <i>Max Mobs</i> at most ({@link Foresight#wanted}), which this file never holds ({@link Foresight}
+     * keeps its own); those the server shares, a few thousand at most, whose copy was made again at its
+     * next word; and those drawn now. Let go as any other mob unloaded, distant mobs blinked over and
+     * over in a world with many, the player standing still.
      */
     private void trim() {
-        int met = 0;
-        for (Remembered mob : mobs.values()) {
-            if (!SeedDraws.foreseen(mob.id)) met++;
+        metMore = false;
+        if (mobs.size() <= MAX_REMEMBERED) return;
+        Set<UUID> kept = new HashSet<>(lastPack == null ? Set.of() : lastPack.mobs());
+        for (Remembered mob : shown()) kept.add(mob.id);
+        // Forgotten as any other: only taken out of the map, a copy stayed drawn for good, and
+        // nothing could forget it any more (issue #502).
+        pastLimit(mobs.keySet(), kept, MAX_REMEMBERED).forEach(this::forget);
+    }
+
+    /** Of the mobs remembered, the oldest first, those to let go to keep {@code most} besides the foreseen and the {@code kept}. */
+    static List<UUID> pastLimit(Collection<UUID> remembered, Set<UUID> kept, int most) {
+        List<UUID> met = new ArrayList<>();
+        for (UUID id : remembered) {
+            if (!SeedDraws.foreseen(id) && !kept.contains(id)) met.add(id);
         }
-        if (met <= MAX_REMEMBERED) return;
-        // Forgotten as any other: one drawn now goes from the screen too. Only taken out of the map,
-        // its copy stayed drawn for good, and nothing could forget it any more (issue #502).
-        List<UUID> oldest = new ArrayList<>();
-        for (Remembered mob : mobs.values()) {
-            if (met <= MAX_REMEMBERED) break;
-            if (SeedDraws.foreseen(mob.id)) continue;
-            oldest.add(mob.id);
-            met--;
-        }
-        oldest.forEach(this::forget);
+        return met.subList(0, Math.max(0, met.size() - most));
     }
 
     /**
@@ -1159,6 +1173,7 @@ public final class MobMemory {
         selfKnown = true;
         renderBlocks = renderDistanceBlocks;
         builtNow = 0;
+        builtCount = 0;
         clock++;
         riders.clear();
         for (var it = live.values().iterator(); it.hasNext(); ) {
@@ -1179,6 +1194,7 @@ public final class MobMemory {
             if (entity.isPassenger()) riders.put(entity.getUUID(), entity.getRootVehicle().getUUID());
         }
         adoptRead(false);
+        if (metMore && clock % 20 == 0) trim();
         for (Told text; (text = told.poll()) != null; ) {
             // Still the data it was made from: changed since, the mob waits for the next save.
             if (text.mob().parsed == text.from() && text.mob().nbt == null) text.mob().nbt = text.nbt();
@@ -1392,7 +1408,7 @@ public final class MobMemory {
                 float home = MobMotion.home(Math.hypot(mob.x - selfX, mob.z - selfZ), handover);
                 // Easter egg 15 holds a few copies still, turned to the player: their loop waits.
                 if (Herd.turn(living)) {
-                    motion(mob).held(living, mob);
+                    motion(mob).held(living);
                 } else {
                     motion(mob).tick(living, mob, choice, clock, roam, tiny, home);
                 }
@@ -1902,12 +1918,15 @@ public final class MobMemory {
     /**
      * Closer than this, in blocks across, a mob of a kind the server sends this far (0 when not
      * known yet) was not dropped for being out of range: it is forgotten rather than remembered.
-     * Never past where the server stops sending it, less a margin. Not known, nothing is forgotten
-     * for its distance alone: a copy left of a mob that is not there is forgotten a few seconds
-     * later ({@link #reconcile}), and a dead one never gets one.
+     * Never past where the server stops sending it, less a margin: that far, or its view distance
+     * ({@code view}, {@link ServerView}) when shorter. With a render distance of two chunks every
+     * mob stops at 32 blocks, and this client hears where it is a moment late: one walking out was
+     * lost a little closer. Not known, nothing is forgotten for its distance alone: a copy left of
+     * a mob that is not there is forgotten a few seconds later ({@link #reconcile}), and a dead one
+     * never gets one.
      */
-    static double goneNear(double sent) {
-        return Math.min(GONE_NEAR, sent - GONE_EDGE);
+    static double goneNear(double sent, double view) {
+        return Math.min(GONE_NEAR, Math.min(sent, view) - GONE_EDGE);
     }
 
     /**
@@ -2152,14 +2171,14 @@ public final class MobMemory {
         return new Choice(number, dimension, world, all, sent, new HashSet<>(carried), held, new HashSet<>(config.mobTypes),
                 hidden, config.rememberNamedMobs, config.seedMobs, config.distantMobs, config.distantEntities,
                 config.most(true, Integer.MAX_VALUE), config.most(false, Integer.MAX_VALUE), hidingUnderground, scoping,
-                selfX, selfY, selfZ, renderBlocks);
+                selfX, selfY, selfZ, renderBlocks, choices);
     }
 
     /** What one choice reads, copied on the game's thread so that another may choose from it. */
     private record Choice(int number, String dimension, long world, List<Remembered> all, Set<UUID> sent, Set<UUID> carried,
                           it.unimi.dsi.fastutil.longs.LongSet held, Set<String> wanted, Set<String> hidden, boolean named,
                           boolean seedMobs, boolean showMobs, boolean showEntities, int mostMobs, int mostEntities,
-                          boolean underground, boolean scoping, double x, double y, double z, int renderBlocks) {
+                          boolean underground, boolean scoping, double x, double y, double z, int renderBlocks, int last) {
     }
 
     /** A chunk's two coordinates as one number, for the set of chunks held. */
@@ -2169,6 +2188,24 @@ public final class MobMemory {
 
     /** The mobs a choice picked, nearest first where there were more than allowed. */
     private record Picked(Choice choice, List<Remembered> chosen) {
+    }
+
+    /**
+     * What the mobs are sorted by where there are more than allowed: their distance, a tenth less for
+     * one already chosen. Without it, those about as far as the last one allowed came and went at
+     * every choice, as they or the player moved a block.
+     */
+    static double rank(double distance, boolean chosen) {
+        return chosen ? distance * 0.9 : distance;
+    }
+
+    /**
+     * Whether the mob at this place of the order is drawn, {@code most} at once: one already drawn up to
+     * the last place, another only while a few are left. Mobs going from the game to the mod and back as
+     * the player moves change how many places there are: the last ones went and came back each time.
+     */
+    static boolean taken(int place, boolean chosen, int most) {
+        return place < (chosen ? most : most - most / 32);
     }
 
     /** Picks from a {@link Choice}: any thread, the game's world never asked. */
@@ -2210,9 +2247,15 @@ public final class MobMemory {
             // All of them drawn and no spyglass: no order to put them in. Otherwise the nearest,
             // where the spyglass looks first, however far: the player is looking for them there.
             if (most < here.size() || c.scoping) {
-                ByDistance.sort(here, mob -> foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? mob.distance : mob.distance + 1e9);
+                ByDistance.sort(here, mob -> {
+                    double rank = rank(mob.distance, mob.chosenIn == c.last);
+                    return foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? rank : rank + 1e9;
+                });
             }
-            chosen.addAll(most < here.size() ? here.subList(0, most) : here);
+            for (int i = 0; i < most; i++) {
+                Remembered mob = here.get(i);
+                if (most == here.size() || taken(i, mob.chosenIn == c.last, most)) chosen.add(mob);
+            }
         }
         return new Picked(c, chosen);
     }

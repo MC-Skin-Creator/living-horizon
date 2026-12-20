@@ -99,14 +99,14 @@ run {
 // .github/scripts/changelog-fragments.js does the same for the release: keep the two alike.
 run {
     val parts = listOf("server", "client")
-    val kinds = listOf("new", "improved", "fixed")
+    val kinds = listOf("added", "changed", "fixed", "compat")
     @Suppress("UNCHECKED_CAST")
     val languages = groovy.json.JsonSlurper().parseText(rootProject.file("changelog/languages.json").readText()) as Map<String, Map<String, Any>>
     data class Entry(val part: String, val kind: String, val text: String)
 
-    // One file per entry, sorted by name: "part:", "kind:", then one field per language; a
-    // line naming no field carries the one above on.
-    val fields = setOf("part", "kind") + languages.keys
+    // One file per entry, sorted by name: "part:", "kind:", "refs:", then one field per
+    // language; a line naming no field carries the one above on.
+    val fields = setOf("part", "kind", "refs") + languages.keys
     val fragments: List<Map<String, String>> = (rootProject.file("changelog/unreleased").listFiles() ?: emptyArray())
         .filter { it.name.endsWith(".md") && it.name != "README.md" }.sortedBy { it.name }
         .map { file ->
@@ -123,12 +123,18 @@ run {
             }
             read
         }
+    // A bullet as it is written: its text, then its refs, "(#512, #514)".
+    fun bullet(text: String, refs: String?): String {
+        val numbers = (refs ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        return if (numbers.isEmpty()) text else text + " (" + numbers.joinToString(", ") { "#$it" } + ")"
+    }
 
     val dir: File = layout.buildDirectory.dir("generated/changelog").get().asFile
     dir.mkdirs()
     for ((lang, words) in languages) {
         @Suppress("UNCHECKED_CAST") val areas = words.getValue("parts") as List<String>
         @Suppress("UNCHECKED_CAST") val headings = words.getValue("kinds") as List<String>
+        val more = words.getValue("more") as String
         val source = rootProject.file("changelog/$lang.md")
         if (!source.exists()) continue
         val text = source.readText().replace("\r\n", "\n")
@@ -141,29 +147,42 @@ run {
         val next = Regex("^## ", RegexOption.MULTILINE).find(text, start)
         val end = next?.range?.first ?: text.length
 
-        // The bullets written straight under Unreleased, then the files.
+        // The entries written straight under Unreleased, then the files.
         val entries = mutableListOf<Entry>()
-        var part = "client"
-        var kind = "new"
+        var part: String? = null
+        var kind = "added"
+        var inEntry = false
         for (line in text.substring(start, end).lines().map { it.trim() }) {
             when {
-                line.startsWith("### ") -> part = parts.getOrElse(areas.indexOf(line.substring(4).trim())) { "client" }
-                line.startsWith("#### ") -> kind = kinds.getOrElse(headings.indexOf(line.substring(5).trim())) { "new" }
-                line.startsWith("- ") -> entries += Entry(part, kind, line.substring(2).trim())
-                line.isNotEmpty() && entries.isNotEmpty() -> entries[entries.size - 1] = entries.last().let { it.copy(text = it.text + " " + line) }
+                line.startsWith("### ") -> { part = parts.getOrElse(areas.indexOf(line.substring(4).trim())) { "client" }; inEntry = false }
+                line.startsWith("#### ") -> { kind = kinds.getOrElse(headings.indexOf(line.substring(5).trim())) { "added" }; inEntry = false }
+                line.startsWith("- ") -> {
+                    // The closing "More bug fixes and improvements" is written again by the layout.
+                    inEntry = line.substring(2).trim() != more
+                    if (inEntry) entries += Entry(part ?: "client", kind, line.substring(2).trim())
+                }
+                line.isNotEmpty() && inEntry -> entries[entries.size - 1] = entries.last().let { it.copy(text = it.text + " " + line) }
+                line.isNotEmpty() && part == null -> { entries += Entry("client", "summary", line); inEntry = true }
             }
         }
-        fragments.forEach { entries += Entry(it["part"] ?: "client", it["kind"] ?: "new", it[lang] ?: "") }
+        fragments.forEach {
+            val k = it["kind"] ?: "added"
+            entries += Entry(it["part"] ?: "client", k, if (k == "summary") it[lang] ?: "" else bullet(it[lang] ?: "", it["refs"]))
+        }
 
         val body = buildList {
+            val summary = entries.filter { it.kind == "summary" }.joinToString(" ") { it.text }
+            if (summary.isNotEmpty()) { add(summary); add("") }
             parts.forEachIndexed { p, partName ->
-                val ofPart = entries.filter { it.part == partName }
+                val ofPart = entries.filter { it.part == partName && it.kind != "summary" }
                 if (ofPart.isEmpty()) return@forEachIndexed
                 add("### " + areas[p]); add("")
                 kinds.forEachIndexed { k, kindName ->
                     val ofKind = ofPart.filter { it.kind == kindName }
                     if (ofKind.isEmpty()) return@forEachIndexed
-                    add("#### " + headings[k]); ofKind.forEach { add("- " + it.text) }; add("")
+                    add("#### " + headings[k]); ofKind.forEach { add("- " + it.text) }
+                    if (partName == "client" && kindName == "fixed") add("- $more")
+                    add("")
                 }
             }
         }.joinToString("\n")

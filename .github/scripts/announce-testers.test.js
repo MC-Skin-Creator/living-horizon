@@ -9,7 +9,7 @@ const { baseOf, changelogMessages, readTemplate, announcement, TEMPLATE, LIMIT }
 const template = readTemplate(fs.readFileSync(TEMPLATE, 'utf8'));
 
 const entry = (part, kind, n, size = 60) =>
-  ({ part, kind, text: '**Entry ' + n + '** — ' + 'x'.repeat(size) + '.' });
+  ({ part, kind, text: 'Entry ' + n + ' ' + 'x'.repeat(size) + '.' });
 
 test('a dev version previews its X.Y.Z', () => {
   assert.strictEqual(baseOf('0.21.0-dev.990'), '0.21.0');
@@ -18,12 +18,20 @@ test('a dev version previews its X.Y.Z', () => {
 
 test('a short changelog is one message, with Discord headings', () => {
   const messages = changelogMessages([
-    entry('server', 'improved', 1), entry('client', 'new', 2), entry('client', 'fixed', 3)
+    entry('server', 'changed', 1), entry('client', 'added', 2), entry('client', 'fixed', 3),
+    entry('client', 'compat', 4)
   ]);
   assert.strictEqual(messages.length, 1);
   const lines = messages[0].split('\n');
   assert.deepStrictEqual(lines.filter(l => !l.startsWith('- ')),
-    ['# Server', '**Improved**', '# Client', '**New**', '**Fixed**']);
+    ['# Server', '**Changed**', '# Client', '**Added**', '**Fixed**', '**Compatibility**']);
+});
+
+test('the closing "More bug fixes" line and the summary are left out', () => {
+  const messages = changelogMessages([
+    { part: 'client', kind: 'summary', text: 'What the release is about.' }, entry('client', 'fixed', 1)
+  ]);
+  assert.deepStrictEqual(messages[0].split('\n'), ['# Client', '**Fixed**', '- Entry 1 ' + 'x'.repeat(60) + '.']);
 });
 
 test('no entry, no message', () => {
@@ -32,7 +40,7 @@ test('no entry, no message', () => {
 
 test('a long changelog is split between bullets, headings repeated', () => {
   const entries = [];
-  for (let i = 0; i < 40; i++) entries.push(entry('client', i < 25 ? 'new' : 'fixed', i, 300));
+  for (let i = 0; i < 40; i++) entries.push(entry('client', i < 25 ? 'added' : 'fixed', i, 300));
   const messages = changelogMessages(entries);
   assert.ok(messages.length > 1);
   const bullets = [];
@@ -40,15 +48,15 @@ test('a long changelog is split between bullets, headings repeated', () => {
     assert.ok(m.length <= LIMIT, 'a message of ' + m.length + ' characters');
     const lines = m.split('\n');
     assert.strictEqual(lines[0], '# Client', 'each message opens with its part');
-    assert.match(lines[1], /^\*\*(New|Fixed)\*\*$/, 'then its kind');
+    assert.match(lines[1], /^\*\*(Added|Fixed)\*\*$/, 'then its kind');
     bullets.push(...lines.filter(l => l.startsWith('- ')));
   }
   assert.strictEqual(bullets.length, 40, 'every bullet, whole, once');
-  bullets.forEach((b, i) => assert.ok(b.startsWith('- **Entry ' + i + '**')));
+  bullets.forEach((b, i) => assert.ok(b.startsWith('- Entry ' + i + ' ')));
 });
 
 test('one bullet longer than a message is cut, not lost', () => {
-  const messages = changelogMessages([entry('client', 'new', 1, 5000)]);
+  const messages = changelogMessages([entry('client', 'added', 1, 5000)]);
   assert.strictEqual(messages.length, 1);
   assert.ok(messages[0].length <= LIMIT);
 });

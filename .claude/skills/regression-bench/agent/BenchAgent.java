@@ -260,7 +260,14 @@ public final class BenchAgent {
             window = (long) windowObject.getClass().getMethod("handle").invoke(windowObject);
             execute = type.getMethod("execute", Runnable.class);
             Class<?> event = Class.forName("net.minecraft.client.input.KeyEvent", true, loader);
-            keyEvent = event.getConstructor(int.class, int.class, int.class);
+            // 26.4 added whether the key repeats: KeyEvent(key, scancode, modifiers, repeat).
+            Constructor<?> plain;
+            try {
+                plain = event.getConstructor(int.class, int.class, int.class);
+            } catch (NoSuchMethodException e) {
+                plain = event.getConstructor(int.class, int.class, int.class, boolean.class);
+            }
+            keyEvent = plain;
             keyPress = keyboard.getClass().getMethod("keyPress", long.class, int.class, event);
             textInput = keyboard.getClass().getMethod("textInput", long.class, String.class);
         }
@@ -277,7 +284,9 @@ public final class BenchAgent {
         void run(String line) throws Exception {
             if (line.startsWith("key ")) {
                 String[] parts = line.split(" ");
-                Object event = keyEvent.newInstance(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), 0);
+                int key = Integer.parseInt(parts[1]), scancode = Integer.parseInt(parts[2]);
+                Object event = keyEvent.getParameterCount() == 4
+                        ? keyEvent.newInstance(key, scancode, 0, false) : keyEvent.newInstance(key, scancode, 0);
                 onGameThread(() -> keyPress.invoke(keyboard, window, 1, event));
                 Thread.sleep(30);
                 onGameThread(() -> keyPress.invoke(keyboard, window, 0, event));

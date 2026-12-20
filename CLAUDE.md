@@ -426,7 +426,8 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Players or slimes painted over by Distant Horizons' terrain** (other mobs fine, Voxy fine;
   without a shader pack): its fade runs after the translucent step, where players and a slime's
   outer layer are drawn. `FarDepth.beforeFade` unmasks that step's copies too (`lateFade`); a
-  pixel left out of the mask is faded into its terrain. On 26.3 the GPU path's mask needs none.
+  pixel left out of the mask is faded into its terrain. From 26.3 the GPU path keeps that step's own
+  pair of depths (`FarDepthGpu.TRANSLUCENT`).
 - **Distant Horizons' terrain in front of mobs standing before it** (a far mob cut by the hill
   behind it, from 26.1): the game makes its projection inside `Camera.update`, from `depthFar`.
   `CameraMixin` pushes that plane out right after it is set, before the projection; pushed at
@@ -673,7 +674,15 @@ come back, add it here in the same pull request: this file is what the next sess
   Mobs through Distant Horizons' terrain near the player, sky in the depth view there (chunks
   within the render distance the game has not loaded, which it draws alone): the merge left out
   the whole square of the render distance. It reads which chunks the game holds instead, a texel
-  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`), the fade mask too.
+  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`).
+- **A hard edge between the game's terrain and Distant Horizons', on water most of all** (26.3 and later,
+  without a shader pack, with a distant mob in view; gone with *DH Fade* off): the fade's mask held more
+  than our figures. It guessed them, as whatever stood in front of Distant Horizons' terrain or past the
+  game's chunks: the game's water over a lake bed, and grass a little above it, never faded. It empties
+  the pixels that changed as the entities were drawn and nothing else (`far_fade_mask.fsh`, from the
+  depths `FarDepthGpu` keeps before and after each step). The `dhfade` scenario compares the ground with
+  the fade left alone. `enabled` turns off the distant players only: `dhwater` compared the mod with
+  itself and missed it. A picture "without the mod" takes `Scene.farDepth(config, false)`.
 - **Distant mobs behind Distant Horizons' hills all drawn, though none shows** (*Skip Hidden Mobs* skips
   nothing, their boxes say copy; 26.3 with OpenGL, without a shader pack; fine with Vulkan, with Voxy or
   with a pack; "No color buffer" in the log every frame): Distant Horizons 3.4.1 reads the depth under the
@@ -690,6 +699,23 @@ come back, add it here in the same pull request: this file is what the next sess
   never answered, stay hidden until answered, 250 ms at most, so a GPU that stops answering never hides
   them for good. A copy that takes over from its mob (`tookOver`) is drawn at once, any old
   answer dropped, or it would blink. `SightingTest` and the `dhhidden` scenario check it.
+- **A distant mob at the edge of a hill blinking several times a second**: it shows by a pixel or
+  two, and the GPU's answer turns. A mob that showed is drawn 2 s longer (`Sighting.LINGER`), and
+  26.3's GPU path tests every pixel of a small box (`far_visibility.fsh`), not a grid of 8 by 8 that
+  a thin strip fell between. The boxes are tested right after the far terrain's depth is merged,
+  never after the entities: mobs a few pixels high were hidden by their own pictures, so left out, so
+  shown again, about twice a second. The `shortview` scenario counts the blinks.
+- **Distant mobs vanishing for a frame or a few, over and over, the player standing still** (a world
+  with thousands of mobs met or shared; seen on 26.4 at a render distance of two chunks):
+  `MobMemory.trim`, past `MAX_REMEMBERED`, let go mobs drawn now or still shared by the server, whose
+  next word made their copies again, at every mob unloaded. `pastLimit` never takes those, and the
+  limit is looked at once a second. Only the farthest ones, as they or the player move: past *Max
+  Mobs* two about as far took each other's place at every choice; one already drawn counts a tenth
+  nearer (`MobMemory.rank`), and the last places are kept for those drawn (`MobMemory.taken`), since mobs
+  passing from the game to the mod and back change how many there are. `MemoryLimitTest`, the
+  `trimmedcopies` scenario and the `blinks` one (3600 mobs, standing still and moving; the regression
+  bench plays it) check it. To count blinks, count the mobs missing too: `LiveTrace` sees only those back
+  soon, and a thousand gone in ten seconds read there as a dozen blinks.
 - **Far terrain flickering under Photon on 26.3 with Distant Horizons** (garbage colours on the
   far scene, Iris logs "the Opaque + Translucent pass ran with shaders on"): Distant Horizons
   3.3.2 with Iris 1.11.6, not this mod. Gone with Distant Horizons 3.3.4 and Iris 1.11.7.
@@ -705,7 +731,14 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant mobs vanishing for good on a server that sends them only up close** (kept only when
   the player flies off fast; mc.peacefulvanilla.club sends mobs to 24 blocks): a mob the server
   stops sending near the player reads as killed or despawned and is forgotten. Near is
-  `MobMemory.goneNear`, kept well inside the reach learned for its kind, never a fixed 32 blocks.
+  `MobMemory.goneNear`, kept well inside the reach learned for its kind, never a fixed 32 blocks,
+  and inside the server's view distance: at a render distance of two chunks every mob stops at 32
+  blocks, and this client, which hears where it is a moment late, saw it leave at 31.7: it was lost,
+  then made again where the server had last shared it (`shortview` scenario).
+  A copy leaping, or missing for a tick or two, as it takes over, worse the more the game lags (a shader
+  pack): its first tick starts from where it is drawn (`MobMotion.start`), never from `mob.x`, which the
+  single player server may have moved on since; and a few copies a tick are made whatever the budget
+  (`MobMemory.BUILT_AT_ONCE`). Run `shortview` with `--shaders` for these.
   The reach also learns from where mobs are dropped (`learnReach(Entity)`): sampled once a second
   only, it came out at 10 blocks for a server sending 16. No fixed distance near the player either:
   a copy is drawn however close (it exists only while the real mob is not sent), and
@@ -880,8 +913,12 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Octahedral pictures gliding, legs still** (mobs moving as pictures in the *Octahedral* mode,
   their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
-  walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
-  (`ImpostorAtlas.WALK_GRID`).
+  walking. The steps of a walk wait behind every resting picture, octahedral too.
+- **Walking octahedral pictures stretched or cut off at each step, seen from above** (fine
+  standing, or with *Animated Pictures* off): a step's sheet is not on its resting picture's grid.
+  4×4 has frames on the horizon and at 63 degrees only, and the step blended them where the resting
+  picture had a frame. The steps take the resting grid, whatever it is (`ImpostorAtlas.shown`); the
+  `octawalktop` scenario looks down on walking mobs from three heights.
 - **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
   far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
   as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
@@ -1259,7 +1296,7 @@ come back, add it here in the same pull request: this file is what the next sess
   never forgotten, gone only with *Show Mobs* off; issue #502, since 0.20): a copy drawn while the
   memory let its mob go without marking it gone. The choice keeps the shown copies a snapshot did
   not hold (met since), so such a one was kept at every choice, out of reach of `reconcile` and of
-  its real mob. `trim` (past `MAX_REMEMBERED`, 2000: a server sharing 4000 trims all the time) now
+  its real mob. `trim` (past `MAX_REMEMBERED`, 2000) now
   forgets through `forget`, and `apply` keeps only copies the memory still holds. Anything that
   takes a mob out of `mobs` goes through `forget`. The `trimmedcopies` scenario checks it.
 - **Guessed mobs stacked on one spot** (two or three copies of one kind on each other, standing
@@ -1542,7 +1579,9 @@ changelog in a later commit or pull request.
 
 A pull request that changes what a player sees or feels adds each of its entries as a file
 of its own in `changelog/unreleased/` (named after the change; its `README.md` has the
-format): `part: server` or `client`, `kind: new`, `improved` or `fixed`, then the bullet in
+format): `part: server` or `client`, `kind: added`, `changed`, `fixed`, `compat` (another mod,
+a loader, shader packs: *Compatibility*, the line opening with `**Mod**: `) or `summary` (the
+release's one-sentence intro), `refs:` with the pull request number once it is open, then the bullet in
 each of the 14 languages the mod ships, one line per language (`en:`, `fr:`, `de:`, `es:`,
 `it:`, `pt_br:`, `pl:`, `tr:`, `ru:`, `uk:`, `zh_cn:`, `zh_tw:`, `ja:`, `ko:`), in the words
 vanilla Minecraft and the mod's own `lang/` file use in that language (setting names exactly
@@ -1553,8 +1592,9 @@ requests editing the same lines there conflicted on every rebase, while two file
 given an entry, and reworded only when the user asks for it. A version is split in two parts,
 **Server** first (what a server owner installs, sets up or gets, and what the mod does on a
 server, a LAN host included), then **Client** (what a player sees and feels in game, single
-player included), each with the kinds it needs, New, Improved, Fixed. Versions released
-before the split keep their flat `### New` headings. The `changelog` CI job checks all of
+player included), each with the kinds it needs, Added, Changed, Fixed, Compatibility; the
+Client's Fixed list ends with "More bug fixes and improvements." (`more` in `languages.json`,
+added by the scripts). Versions released before the split keep their flat `### Added` headings. The `changelog` CI job checks all of
 this, every language's file against `en.md`; `node .github/scripts/changelog-notes.js
 unreleased <code>` prints the next version's section as it will read. A branch started before
 the entry files moves its bullets into them with `node .github/scripts/changelog-split.js`,
@@ -1569,14 +1609,15 @@ in the game's language (English where it has none), under *Unreleased* until the
 `changelog-writing` skill** (`.claude/skills/changelog-writing/`), which holds the style,
 the vocabulary and examples. In short:
 
-- a bold, benefit-first title that names the result for the player (a fix too: "Better
-  integration with Distant Horizons' fog"; a crash: "Startup crash fixed"), never a version
-  or a mod alone; then what the player now sees or can do, why it matters, any condition,
-  in one to three short sentences starting with a capital; where it applies goes last:
-  `**Mobs properly hidden by hills** — Distant mobs no longer show through Voxy's
-  hills. (Minecraft 26.1.)`
-- a fix still makes clear what was wrong ("instead of…", "no longer…"): "mobs hide behind
-  hills" alone reads as a feature, not a fix.
+- one plain sentence, two at most, verb first, in the style of Zen Browser's release notes:
+  "Added ...", "Fixed ..." naming the problem as the player saw it, a present sentence for
+  what changed; no bold title. Everything about another mod is a Compatibility line, its name
+  first: `**Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon.` Where it
+  applies goes last, then the refs: `Fixed mobs showing through Voxy's hills. (Minecraft
+  26.1.) (#512)`. Shorten the wording, never the facts: every condition and caveat stays.
+- the refs are typed into `refs:`, never into the text: the scripts write `(#512)` after the
+  bullet, a link on Modrinth, CurseForge, Nexus Mods and Discord, which the game's screen
+  leaves out. A released version's notes open with links to its GitHub release and its changes.
 - say what the player notices, not how it was done: no shader, depth, buffer, pass,
   query, mask, class or setting internals; nothing about the debug screens. Summarise
   rather than list, and drop side details. Name settings and screens as the game shows

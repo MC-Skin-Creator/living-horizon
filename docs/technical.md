@@ -711,7 +711,9 @@ them. Its answer is applied to the mobs it found, and to those it moved the time
 
 - The ones it still moves (past the distance it sends them at, but inside the simulation
   distance) are followed by their copies, at its pace and facing the way they face, with no
-  animation of their own.
+  animation of their own. A copy away from its mob (it strolled before the server moved the mob
+  again) walks to it, never faster than the mob itself goes and its kind's walk together
+  (`MobMotion.followPace`).
 - A pet sits or stands as it does there, which the client is never told once it is far.
 - One that dies there is forgotten, and what the server shared of it before is set aside until
   it says something new: read again, it brought the copy back for a few seconds.
@@ -800,7 +802,9 @@ below), and other flyers and swimmers get a flat disc at their own height.
 ### How many are drawn and animated
 
 - `maxDistantMobs` of them are drawn at once (512, up to 4000 on the slider, more when typed, then no limit at the slider's right end): the nearest remembered
-  ones. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
+  ones, one already drawn counted a tenth nearer (`MobMemory.rank`), and the last places, one in 32, kept
+  for those already drawn (`MobMemory.taken`), or those about as far as the last allowed came and went at
+  every choice: with more mobs than places, a few fewer than the limit may be drawn. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
   are applied after the choice, so copies there still take places and fewer may show.
 - With `onlyOverTerrain` (*Only Over Terrain*, in *Debug Options...*, on), a mob is drawn only where terrain is drawn
   under it (`compat/DrawnGround`): a chunk the game holds within its render distance, measured
@@ -1355,8 +1359,10 @@ spyglass is its model, not a magnified picture.
   but the leaks reported as the game closes.
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
-  The steps of a walk are octahedral sheets of at most 4×4 frames (`ImpostorAtlas.WALK_GRID`): at the
-  full grid they made most of the waiting, for pictures seen a moment far away.
+  The steps of a walk wait in a queue of their own, behind every resting picture. They are octahedral
+  sheets on the resting picture's grid, whatever it is (`ImpostorAtlas.shown`): on 4×4 sheets, whose only
+  frames above the horizon stand 63 degrees up, a step seen from above or half way up was another
+  figure for a moment, stretched or cut, between two resting pictures (the `octawalktop` scenario).
 - **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
   is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
   for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
@@ -1884,7 +1890,7 @@ paints its terrain over distant mobs.
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
 through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
-Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
+Horizons' depth stays in the game's for the rest of the frame.
 It is merged only where its terrain lies past the chunks the game holds: over them the game
 draws its own terrain, and its water, drawn after the entities against this depth, fought with
 Distant Horizons' own water (issue #469). Which chunks of the render distance (`DepthMath.chunks`)
@@ -1909,8 +1915,8 @@ shaders agree to three ten-millionths of it, and a mob's pixel a hundredth of a 
 ground is already further. A fixed tolerance took away the mobs' pixels near the ground, more of
 them the farther they were (seen from 300 blocks up, the whole mob). Nothing of the merge is left for the game's water, Distant Horizons' composite and fades,
 or the depth view's other readers, as on the OpenGL path. Which mobs are hidden
-(`FarDepthGpu.testVisibility`) is read from the copy made after the entities, the only one that
-holds the merge.
+(`FarDepthGpu.testVisibility`) is read right after the merge, before any entity is drawn, as on the
+OpenGL path: read after them, mobs a few pixels high were hidden by their own pictures and blinked.
 
 **Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
@@ -1927,7 +1933,12 @@ the giving back, the visibility test and the depth view take that fraction (`Sha
 to go between the depth and the screen.
 
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
-after. With OpenGL the merge and both fades (a copy, the mask and the copy back, for each of
+after, as the OpenGL path does: the pixels emptied (`far_fade_mask.fsh`) are those whose depth
+changed as the entities were drawn, in the solid step or the translucent one (`FarDepthGpu.Step`
+keeps the depth on both sides of each), and that nothing was drawn over since. The game's terrain
+and water keep theirs, and fade as without the mod. The pass is split for the fade alone too, with
+*Hide Behind Far Terrain* off; one that could not be split leaves the fade alone, our figures
+painted over. With OpenGL the merge and both fades (a copy, the mask and the copy back, for each of
 its two fades) are held to the figures' rectangle (`FarDepth.gpuRegion`, see
 [Only around the figures](#only-around-the-figures)): over the whole screen they were seven
 full-screen passes a frame. With Vulkan, whose scissor counts from the top, they cover the
@@ -2245,9 +2256,10 @@ the depth of the picture, where Voxy's or Distant Horizons' terrain already is (
    (`drawQueries`); a failure of the one draw falls back to it for the session.
 2. The answers are read once the GPU has them (the fence passed, or the last query of the
    batch done), up to 4 frames of them waiting, never waited for.
-3. A mob whose last answer is "no pixel passed" is not drawn. It is asked about again on the
-   next frame that has room for a batch, so it comes back as soon as one pixel of it would
-   show.
+3. A mob whose last answer is "no pixel passed" is not drawn, once it has not shown for 2 s
+   (`Sighting`): at the edge of a hill the answer turns several times a second, or once a second as
+   the player walks by. It is asked about again on the next frame that has room for a batch, so it
+   comes back as soon as one pixel of it would show.
 
 On 26.3's GPU device path (see [Distant Horizons](#distant-horizons)), the boxes are tested
 in `compat/FarDepthGpu` and the answers read back from there, a capped number per frame.

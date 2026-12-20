@@ -40,6 +40,9 @@ REPO = HERE.parents[2]
 HOME = Path(os.environ.get("LH_BENCH_HOME", Path.home() / "living-horizon-bench")).resolve()
 WINDOWS = os.name == "nt"
 SCENARIO = "regression"
+# Played right after it in the same game: mobs that vanish and come back, which no still picture shows.
+MOTION, MOTION_CLASS = "blinks", "BlinksScenario.java"
+SCENARIOS = Path("src/gametest/java/fr/clixmods/livinghorizon/gametest/scenario")
 USER_AGENT = "living-horizon-regression-bench"
 
 
@@ -448,8 +451,10 @@ def stray_games() -> None:
 def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     gradlew = src / ("gradlew.bat" if WINDOWS else "gradlew")
+    # An older build has no scene in motion: its still pictures alone.
+    last = MOTION if (src / SCENARIOS / MOTION_CLASS).is_file() else SCENARIO
     command = [str(gradlew), f":{node}:runClientGameTest", "--configure-on-demand", "--console=plain",
-               f"-Plh.scenario={SCENARIO}"]
+               f"-Plh.scenario={SCENARIO}" + (f",{MOTION}" if last == MOTION else "")]
     if setup["mods"]:
         command.append(f"-Plh.mods={setup['mods']}")
     if setup["pack"]:
@@ -467,20 +472,23 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
         process = subprocess.Popen(command, cwd=src, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace")
-        seen = {"done": False}
+        seen = {"done": False, "ended": False}
 
         def pump():
             for line in process.stdout:
                 log.write(line)
-                if f"LHTEST scenario {SCENARIO} done" in line:
-                    seen["done"] = True
+                if f"LHTEST scenario {last} done" in line:
+                    seen["done"] = seen["ended"] = True
+                # A game whose scenario failed may never close.
+                elif "AssertionError" in line:
+                    seen["ended"] = True
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
         stopped = None
         while process.poll() is None:
             time.sleep(2)
-            if seen["done"] and done_at is None:
+            if seen["ended"] and done_at is None:
                 done_at = time.time()
             if done_at and time.time() - done_at > 120:
                 stopped = "hung after the scenario ended"
@@ -920,13 +928,12 @@ def report(run: Path, summary: dict, config: dict) -> None:
 
 def command_run(args, config: dict) -> Path:
     src, label = checkout(args.ref, config)
-    if not (src / "src" / "gametest" / "java" / "fr" / "clixmods" / "livinghorizon" / "gametest" / "scenario"
-            / "RegressionScenario.java").is_file():
+    if not (src / SCENARIOS / "RegressionScenario.java").is_file():
         sys.exit(f"bench: {label} has no regression scenario (it came after this build)")
     tables = nodes_of(src)
     base_loader = tables["deps"]["fabric_loader"] if "deps" in tables else "0"
     nodes = pick(args.nodes, config["nodes"], "node")
-    names = pick(args.profiles, list(config["profiles"]), "profile")
+    names = pick(args.profiles, [n for n, p in config["profiles"].items() if not p.get("crowd")], "profile")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
     run = HOME / "results" / f"{label}_{stamp}"
     run.mkdir(parents=True)
@@ -996,7 +1003,8 @@ def command_jars(args, config: dict) -> list[Path]:
         loader_pin = jars.loader_version(game, loader, pins, args.update_mods)
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
-        jars.scene(HOME, game)
+        for name in names:
+            (jars.crowd_world if config["profiles"][name].get("crowd") else jars.scene)(HOME, game)
         for name in names:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]
@@ -1049,6 +1057,14 @@ def command_jars(args, config: dict) -> list[Path]:
                             wait, loader_pin, instance=f"{node}-{name}-warmup")
         say(f"{node} / {name}: {said}")
 
+    parallel = args.parallel or games_at_once()
+
+    def game_folder(node: str, name: str, tag: str) -> str:
+        """One folder per game and profile, kept and used again by every build: one per build filled
+        the disk (53 GB). Builds played side by side take one each, numbered."""
+        place = args.tag.index(tag) if parallel > 1 else 0
+        return f"{node}-{name}" + (f"-{place + 1}" if place else "")
+
     def one(task):
         tag, node, name, jar, extra, packs, settle, versions, loader_pin = task
         out = runs[tag] / node / name
@@ -1059,15 +1075,14 @@ def command_jars(args, config: dict) -> list[Path]:
             # The far terrain is kept, but loaded from disk as the camera moves: a little more time.
             settle, wait = args.settle + 10, max(args.wait, 1.0)
         result = jars.play(HOME, node, tables, jar, extra, packs, out, settle, wait, loader_pin,
-                           instance=f"{node}-{name}-{tag}", shader_settle=args.shader_settle, memory=args.memory,
-                           fps=args.fps)
+                           instance=game_folder(node, name, tag), shader_settle=args.shader_settle, memory=args.memory,
+                           fps=args.fps, crowd=config["profiles"][name].get("crowd", False))
         result["versions"] = versions
         (out / "stats.json").write_text(json.dumps(result.pop("stats", {}), indent=2), "utf-8")
         (out / "run.json").write_text(json.dumps(result, indent=2), "utf-8")
         say(f"{tag} {node} / {name}: {'ok' if result['ok'] else 'FAILED (' + str(result['stopped']) + ')'}"
             f" in {result['minutes']} min")
 
-    parallel = args.parallel or games_at_once()
     if warmups:
         say(f"{len(warmups)} far terrain(s) to build first, {parallel} at a time")
         with ThreadPoolExecutor(max_workers=parallel) as pool:

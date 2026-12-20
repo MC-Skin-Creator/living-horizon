@@ -4,6 +4,9 @@
  * Modrinth and CurseForge version pages. Prints nothing when the version has no
  * section (a release with nothing player-facing).
  *
+ * A released version opens with links to its GitHub release and to its changes since the
+ * version before, and each pull request it names is a link.
+ *
  * "unreleased" prints what the next release will hold instead: the entries waiting in
  * changelog/unreleased/, laid out as the release will write them.
  *
@@ -30,7 +33,7 @@ const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 if (version === 'unreleased') {
   const { fragments: waiting, errors } = fragments.read();
   for (const e of errors) console.error(e);
-  process.stdout.write(fragments.render(fragments.entries(text, lang, waiting), lang));
+  process.stdout.write(fragments.linked(fragments.render(fragments.entries(text, lang, waiting), lang)));
   process.exit(0);
 }
 
@@ -40,5 +43,10 @@ if (start >= 0) {
   let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
   if (end < 0) end = lines.length;
   const body = lines.slice(start + 1, end).join('\n').trim();
-  if (/^- /m.test(body)) process.stdout.write(body + '\n');
+  if (/^- /m.test(body)) {
+    const before = /^## (\d+\.\d+\.\d+) /.exec(lines.slice(end).find(l => /^## \d/.test(l)) || '');
+    const links = ['[GitHub release](' + fragments.REPOSITORY + '/releases/tag/v' + version + ')'];
+    if (before) links.push('[Compare changes](' + fragments.REPOSITORY + '/compare/v' + before[1] + '...v' + version + ')');
+    process.stdout.write(links.join(' • ') + '\n\n' + fragments.linked(body) + '\n');
+  }
 }

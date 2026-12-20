@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
@@ -20,6 +21,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.GeckoLibScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GraveyardBirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.UselessReptileScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ModMobsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhFadeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhClimbScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhHiddenScenario;
@@ -33,6 +35,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortRangeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SmallMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ComebackScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ShortViewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PopInScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DragonScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FlyersScenario;
@@ -62,6 +65,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFrontScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOrbitScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkTopScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
@@ -163,6 +167,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             OctaFrontScenario.hard(),
             new OctaOrbitScenario(),
             new OctaWalkScenario(),
+            new OctaWalkTopScenario(),
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
@@ -194,6 +199,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new DhHiddenScenario(),
             new DhFogScenario(),
             new DhWaterScenario(),
+            new DhFadeScenario(),
             new DhHeightScenario(),
             new DhClimbScenario(),
             new DhHillScenario(),
@@ -275,12 +281,14 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ShortRangeScenario(),
             new SmallMobsScenario(),
             new ComebackScenario(),
+            new ShortViewScenario(),
             new PopInScenario(),
             new PerfScenario(),
             new ViewCrowdScenario(),
             new BenchmarkScenario(),
             new BenchmarkWorldScenario(),
             new RegressionScenario(),
+            new BlinksScenario(),
             new MinecartsScenario(),
             new OtherDimensionScenario());
 

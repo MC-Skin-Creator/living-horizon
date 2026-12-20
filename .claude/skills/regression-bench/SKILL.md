@@ -1,6 +1,6 @@
 ---
 name: regression-bench
-description: Run Living Horizon's regression bench on the dedicated test machine - the same frozen scene played on every game version, alone and with Sodium, Voxy, Distant Horizons and shader packs, its pictures and numbers compared with the last approved run and between versions, in an HTML report. Use when a develop build (or a branch) must be checked across versions before release, when the user asks whether a build draws the same as the previous one, to approve new baselines, or to set the bench machine up.
+description: Run Living Horizon's regression bench on the dedicated test machine - the same frozen scene, then one in motion that counts mobs blinking, played on every game version, alone and with Sodium, Voxy, Distant Horizons and shader packs, its pictures and numbers compared with the last approved run and between versions, in an HTML report. Use when a develop build (or a branch) must be checked across versions before release, when the user asks whether a build draws the same as the previous one, to approve new baselines, or to set the bench machine up.
 ---
 
 # The regression bench
@@ -27,7 +27,22 @@ noise) are left out of the comparison. It logs numbers as `LHTEST regression sta
 (mobs remembered, shown, sent, models, pictures, far depth state, each link's status).
 `--perf` runs `/livinghorizon benchmark` at the end; its frame times are compared too.
 
-Any change to that scene changes every picture: approve a new baseline in the same pull request's
+### In motion
+
+Two pictures a second apart are the same when a mob vanishes between them and comes back: mobs
+blinking went through the bench unseen. `run` plays the `blinks` scenario
+(`BlinksScenario.java`) right after that scene, in the same game: 3600 mobs shared by the server,
+more than the 2000 the memory keeps of those met, at a render distance of two chunks, a few rabbits
+going in and out of where the server sends mobs. The player stands still, flies over the crowd and
+back, then to and fro. Two counts in each part: every frame, the mobs on screen that vanish and come
+back; every tick, those seen before and missing though they stand well inside *Max Mobs*. More than
+none standing still, or three flying, makes the game **failed**, its log (`LHTEST blinks`) saying
+which part, how many, and for the blinks each mob and why. Its numbers are `blinks.still` and
+`blinks.flying`: "ok", or how many. Before the fix of #529, about a thousand mobs went in each part. It changes no
+picture, and a build older than the scenario is played without it. `jars` cannot play it: a
+published jar holds no game test. Alone: `runClientGameTest -Plh.scenario=blinks`.
+
+Any change to the still scene changes every picture: approve a new baseline in the same pull request's
 follow-up run, and say so.
 
 ## Set the machine up (Windows)
@@ -243,6 +258,28 @@ card). One game measures at a time: it waits for the others to finish the viewpo
 draw next to nothing. Frame rates
 compare between versions and builds on one machine only. For the mod's own cost (mod off, each
 part alone) use its `/livinghorizon benchmark`, which takes minutes.
+
+A game's folder (`instances-jar/<node>-<profile>`) is kept and used again by every build, its content
+made anew at each launch; builds played side by side take one each (`-2`, `-3`).
+
+### Thousands of mobs (`--profiles crowd`)
+
+The scene holds 300 mobs, too few to show what a change to the mod's own code per mob costs. The
+`crowd` profile plays one view of its own instead, with Sodium, in a world of its own
+(`worlds/<game>/crowd-<CROWD_VERSION>`: usual terrain, nobody explored it), where the mod foresees
+its mobs from the seed up to 4000 blocks away, 4000 at most (`CROWD_MOBS`), everything else at the
+mod's defaults but *specks skipped*, off: most are smaller than a pixel, and a player's game leaves
+them out. It waits for the mobs held and drawn to settle, takes a pair of pictures, then reads
+the frame rate and the mod's own performance log (`-Dlh.perfLog=true`): `run.json` keeps under
+`mod` the milliseconds its code takes a frame, in all and by section, and a tick. Read those numbers
+only: the fog hides most of the crowd in the picture, and the game grows the trees of new land a
+little differently at each launch, so it is never counted as changed.
+
+It is never part of a run unless named. Play two builds side by side, one game at a time:
+
+```
+bench.cmd jars --tag v0.22.0 --tag <build> --profiles crowd --parallel 1
+```
 
 ## Profiles
 

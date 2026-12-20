@@ -13,13 +13,21 @@ final class Sighting {
     static final int MAX_AGE = 8;
     /** How long a mob waits hidden for its answer, when that is more than {@link #MAX_AGE} frames. */
     static final long WAIT = 250_000_000L;
+    /**
+     * How long a mob that showed is still drawn once the GPU says it is hidden, in nanoseconds. At the
+     * edge of a hill a mob shows by a pixel or two, and the answer turns several times a second, or
+     * once a second as the player walks by. Drawn meanwhile, it is hidden by the depth all the same.
+     */
+    static final long LINGER = 2_000_000_000L;
 
     boolean answered, visible;
     /** The frame the answer was asked in. */
     long frame;
     /** The last frame the mob was looked at, 0 for a probe, which is no mob. */
     long lookedAt;
-    private boolean waiting;
+    private boolean waiting, showed;
+    /** When it was last drawn for showing, if it ever {@link #showed}. */
+    private long showedAt;
     private long waitFrame, waitTime;
 
     boolean fresh(long now) {
@@ -53,7 +61,12 @@ final class Sighting {
         lookedAt = now;
         if (fresh(now)) {
             waiting = false;
-            return !visible;
+            if (visible) {
+                showed = true;
+                showedAt = time;
+                return false;
+            }
+            return !showed || time - showedAt > LINGER;
         }
         if (answered ? visible : !waits) return false;
         if (!waiting || back) {
