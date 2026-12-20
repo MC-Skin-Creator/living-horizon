@@ -1,5 +1,6 @@
 part: client
 kind: changed
+refs: 531
 
 en: Large crowds of distant mobs are lighter on your frame rate: the ones out of view now take far less of each frame. With *Show Guessed Mobs* on and a large *Mob Render Distance*, the game also no longer hitches slightly every second.
 
