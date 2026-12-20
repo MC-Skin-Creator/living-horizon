@@ -925,13 +925,27 @@ public final class GhostRenderer {
                 continue;
             }
             CreatureCompats.drawn(entity);
-            if (debug) DebugMarks.mark(entity, Mark.LIVE);
-            if (impostor(minecraft, eye, entity, partialTick, config)) continue;
-            EntityRenderState body = extract(dispatcher, entity, partialTick);
-            turned(entity, body, partialTick);
-            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
+            live(frame, minecraft, dispatcher, eye, entity, partialTick, config);
         }
         DrawnGround.ask();
+    }
+
+    /**
+     * A real mob the game does not draw this frame, drawn by the mod in its place: as its picture,
+     * or as its model. Counted for the debug view here, for every way a real mob comes to the mod
+     * ({@link #unseen}, {@link #forced}): marked by one of them alone, the others' mobs read as
+     * drawn by nobody.
+     *
+     * @return whether it is drawn as its picture
+     */
+    private static boolean live(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
+                                Vec3 eye, Entity entity, float partialTick, FarConfig config) {
+        if (debug) DebugMarks.mark(entity, Mark.LIVE);
+        if (impostor(minecraft, eye, entity, partialTick, config)) return true;
+        EntityRenderState body = extract(dispatcher, entity, partialTick);
+        turned(entity, body, partialTick);
+        add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
+        return false;
     }
 
     /** Whether each kind of mob met this frame is one shown far away. */
@@ -1765,14 +1779,8 @@ public final class GhostRenderer {
                 if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
                 continue;
             }
-            // A real mob drawn by the mod, as those past the game's distance are: counted with them.
-            if (debug) DebugMarks.mark(entity, Mark.LIVE);
-            boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+            boolean pictured = live(frame, minecraft, dispatcher, eye, entity, partialTick, config);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
-            if (pictured) continue;
-            EntityRenderState body = extract(dispatcher, entity, partialTick);
-            turned(entity, body, partialTick);
-            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
         }
         FORCED.clear();
     }
