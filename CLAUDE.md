@@ -1468,7 +1468,12 @@ come back, add it here in the same pull request: this file is what the next sess
   to find it out of view (the remembered mob, its copy, its position, its kept box: memory, not
   arithmetic). `track/Glance` keeps what that test reads in rows side by side, filled as a copy is
   left out and forgotten once the tick moved it; the copy itself is read only once it may be in
-  view (`optGlance`, *Quick View Check*; off while boxes are drawn or through the spyglass). The
+  view (`optGlance`, *Quick View Check*; off while boxes are drawn or through the spyglass). A
+  copy in view but behind terrain cost three times one out of view (the same reads, then a map
+  of ids for the ground under it and another for the GPU's answers): its row also keeps what the
+  hidden-mob test holds of its mob (`OcclusionQueries.sight`, let go with `Sighting.gone`) and
+  whether terrain is known under it (`DrawnGround.known`), and it is asked about from the row
+  (`Occlusion.hiddenAtAGlance`) until it shows. The
   guessed mobs unpacked and sorted every candidate within reach to keep a few thousand, each
   second: `Foresight.wanted` now selects the nearest (`ByDistance.nearest`) from the packed
   numbers, on the mob choice thread, from a copy of the index (`Foresight.Wanting`), asked at
