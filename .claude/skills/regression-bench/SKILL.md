@@ -244,6 +244,28 @@ draw next to nothing. Frame rates
 compare between versions and builds on one machine only. For the mod's own cost (mod off, each
 part alone) use its `/livinghorizon benchmark`, which takes minutes.
 
+A game's folder (`instances-jar/<node>-<profile>`) is kept and used again by every build, its content
+made anew at each launch; builds played side by side take one each (`-2`, `-3`).
+
+### Thousands of mobs (`--profiles crowd`)
+
+The scene holds 300 mobs, too few to show what a change to the mod's own code per mob costs. The
+`crowd` profile plays one view of its own instead, with Sodium, in a world of its own
+(`worlds/<game>/crowd-<CROWD_VERSION>`: usual terrain, nobody explored it), where the mod foresees
+its mobs from the seed up to 4000 blocks away, 4000 at most (`CROWD_MOBS`), everything else at the
+mod's defaults but *specks skipped*, off: most are smaller than a pixel, and a player's game leaves
+them out. It waits for the mobs held and drawn to settle, takes a pair of pictures, then reads
+the frame rate and the mod's own performance log (`-Dlh.perfLog=true`): `run.json` keeps under
+`mod` the milliseconds its code takes a frame, in all and by section, and a tick. Read those numbers
+only: the fog hides most of the crowd in the picture, and the game grows the trees of new land a
+little differently at each launch, so it is never counted as changed.
+
+It is never part of a run unless named. Play two builds side by side, one game at a time:
+
+```
+bench.cmd jars --tag v0.22.0 --tag <build> --profiles crowd --parallel 1
+```
+
 ## Profiles
 
 `bench.toml` next to this file; `LH_BENCH_HOME/bench.toml` overrides it per key. A profile

@@ -926,7 +926,7 @@ def command_run(args, config: dict) -> Path:
     tables = nodes_of(src)
     base_loader = tables["deps"]["fabric_loader"] if "deps" in tables else "0"
     nodes = pick(args.nodes, config["nodes"], "node")
-    names = pick(args.profiles, list(config["profiles"]), "profile")
+    names = pick(args.profiles, [n for n, p in config["profiles"].items() if not p.get("crowd")], "profile")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
     run = HOME / "results" / f"{label}_{stamp}"
     run.mkdir(parents=True)
@@ -996,7 +996,8 @@ def command_jars(args, config: dict) -> list[Path]:
         loader_pin = jars.loader_version(game, loader, pins, args.update_mods)
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
-        jars.scene(HOME, game)
+        for name in names:
+            (jars.crowd_world if config["profiles"][name].get("crowd") else jars.scene)(HOME, game)
         for name in names:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]
@@ -1049,6 +1050,14 @@ def command_jars(args, config: dict) -> list[Path]:
                             wait, loader_pin, instance=f"{node}-{name}-warmup")
         say(f"{node} / {name}: {said}")
 
+    parallel = args.parallel or games_at_once()
+
+    def game_folder(node: str, name: str, tag: str) -> str:
+        """One folder per game and profile, kept and used again by every build: one per build filled
+        the disk (53 GB). Builds played side by side take one each, numbered."""
+        place = args.tag.index(tag) if parallel > 1 else 0
+        return f"{node}-{name}" + (f"-{place + 1}" if place else "")
+
     def one(task):
         tag, node, name, jar, extra, packs, settle, versions, loader_pin = task
         out = runs[tag] / node / name
@@ -1059,15 +1068,14 @@ def command_jars(args, config: dict) -> list[Path]:
             # The far terrain is kept, but loaded from disk as the camera moves: a little more time.
             settle, wait = args.settle + 10, max(args.wait, 1.0)
         result = jars.play(HOME, node, tables, jar, extra, packs, out, settle, wait, loader_pin,
-                           instance=f"{node}-{name}-{tag}", shader_settle=args.shader_settle, memory=args.memory,
-                           fps=args.fps)
+                           instance=game_folder(node, name, tag), shader_settle=args.shader_settle, memory=args.memory,
+                           fps=args.fps, crowd=config["profiles"][name].get("crowd", False))
         result["versions"] = versions
         (out / "stats.json").write_text(json.dumps(result.pop("stats", {}), indent=2), "utf-8")
         (out / "run.json").write_text(json.dumps(result, indent=2), "utf-8")
         say(f"{tag} {node} / {name}: {'ok' if result['ok'] else 'FAILED (' + str(result['stopped']) + ')'}"
             f" in {result['minutes']} min")
 
-    parallel = args.parallel or games_at_once()
     if warmups:
         say(f"{len(warmups)} far terrain(s) to build first, {parallel} at a time")
         with ThreadPoolExecutor(max_workers=parallel) as pool:
