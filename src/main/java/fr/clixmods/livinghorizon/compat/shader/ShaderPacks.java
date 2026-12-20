@@ -33,7 +33,10 @@ public final class ShaderPacks {
 
     // --- What the pipeline knows ----------------------------------------------------------------
 
-    /** Whether the world is drawn with a shader pack now. Prefer a question below that says why. */
+    /**
+     * Whether the world is drawn with a shader pack now, for a report that says so. Anything that
+     * acts on it asks a question below that says why.
+     */
     public static boolean packOn() {
         return packOn(ShaderPipelines.active());
     }
@@ -49,7 +52,8 @@ public final class ShaderPacks {
 
     /**
      * Whether the world is drawn with the pack's programs: the mod's own shaders cannot run then,
-     * and the game's debug quads get no program of the pack.
+     * the game's debug quads get no program of the pack, and another mod's terrain is drawn
+     * through the pack's passes, not its own (Lodistance's, Far View's <em>Seamless</em>).
      */
     public static boolean packPrograms() {
         return packPrograms(ShaderPipelines.active());

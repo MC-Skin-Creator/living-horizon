@@ -1801,10 +1801,9 @@ terrain's depth, at the full scale).
 
 The rest of the mod asks `ShaderPacks`, by what it wants to know: `fogsEntities` (`FarFog`),
 `drawsFarTerrain` (Distant Horizons' fade and GPU path, Farfield's depth), `packPrograms` (the
-mod's own shaders and the game's debug quads), `shadowPass` (`FarDepth`'s brackets),
+mod's own shaders, the game's debug quads, Lodistance's merge and Far View's *Seamless*), `shadowPass` (`FarDepth`'s brackets),
 `renderScale` (`DepthMerge.picture`), `shadowsFromFarDepth` (our figures in Voxy's depth),
-`readsNormalMaps`; `packOn` alone only where nothing more is meant (the benchmark's report,
-Lodistance and Far View, which say what they do under any pack). Nothing there takes a lock or
+`readsNormalMaps`; `packOn` alone only for a report that says a pack is on (the benchmark's). Nothing there takes a lock or
 looks anything up by name after the first call. `/livinghorizon lod` has a line per pipeline and
 one for the pack in use: its profile and the render scale read. Another pipeline (Angelica on
 1.7.10, OptiFine) is an adapter and a line in `ShaderPipelines`; another pack, a profile and a

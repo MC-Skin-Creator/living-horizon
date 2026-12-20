@@ -69,8 +69,8 @@ public final class LodistanceTerrain implements FarTerrainMod, DepthMerge {
     public boolean merge(MergeFrame frame, boolean late) throws ReflectiveOperationException {
         String why = LodistanceLink.drawing();
         if (why != null) return frame.skip(why);
-        // Not checked under a pack yet: what Iris does with its passes is unknown there.
-        if (ShaderPacks.packOn()) return frame.skip("Lodistance under a shader pack is not supported yet");
+        // Not checked under a pack yet: what its passes do with Lodistance's terrain is unknown.
+        if (ShaderPacks.packPrograms()) return frame.skip("Lodistance under a shader pack is not supported yet");
         boolean inGame = LodistanceLink.intoGameDepth();
         int lodTexture = inGame ? 0 : LodistanceLink.ownDepth();
         int[] lodSize = inGame ? null : LodistanceLink.ownSize();
