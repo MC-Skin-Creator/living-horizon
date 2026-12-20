@@ -13,6 +13,7 @@ import fr.clixmods.livinghorizon.compat.EcstaticLink;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.FarViewLink;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.OmniGenLink;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -336,14 +337,17 @@ public final class GhostRenderer {
      * The far plane this frame needs: the projection is built before the entities are
      * extracted, so it covers the players of the frame before, with room to spare. While
      * Ecstatic draws its terrain, its own far plane: it tests its terrain against the game's
-     * depth with that plane, and the two depths only agree with the same one.
+     * depth with that plane, and the two depths only agree with the same one. While OmniGen
+     * draws, at least its own: it draws its terrain with the game's projection only as long as
+     * the game's plane reaches as far as its own.
      */
     public static float farPlane(float vanilla) {
+        float omnigen = OmniGenLink.farPlane();
         FarConfig config = FarConfig.get();
-        if (!config.anyFar() || !config.extendFarPlane) return vanilla;
+        if (!config.anyFar() || !config.extendFarPlane) return Math.max(vanilla, omnigen);
         float ecstatic = EcstaticLink.farPlane();
         if (ecstatic > 0f) return ecstatic;
-        return Math.max(vanilla, neededFar);
+        return Math.max(Math.max(vanilla, omnigen), neededFar);
     }
 
     /** The game extracted this entity itself this frame. */
