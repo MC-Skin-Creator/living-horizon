@@ -4,7 +4,7 @@ import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
 import fr.clixmods.livinghorizon.compat.Links;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -79,16 +79,16 @@ public final class LodistanceScenario implements Scenario {
             for (Links.Report link : context.computeOnClient(minecraft -> Links.report())) {
                 Scene.log("lodistance link " + link.mod() + ": " + link.status());
             }
-            Scene.log("lodistance source: " + context.computeOnClient(minecraft -> LodWorld.status() + " " + LodWorld.details()));
+            Scene.log("lodistance source: " + context.computeOnClient(minecraft -> FarWorld.status() + " " + FarWorld.details()));
             // Its world, read directly: the top of the wall, the ground behind it, the wall ahead.
-            int wallTop = await(context.computeOnClient(minecraft -> LodWorld.surface(0, 61)))
-                    .map(LodWorld.Surface::y).orElse(Integer.MIN_VALUE);
-            int fieldTop = await(context.computeOnClient(minecraft -> LodWorld.surface(0, 100)))
-                    .map(LodWorld.Surface::y).orElse(Integer.MIN_VALUE);
+            int wallTop = await(context.computeOnClient(minecraft -> FarWorld.surface(0, 61)))
+                    .map(FarWorld.Surface::y).orElse(Integer.MIN_VALUE);
+            int fieldTop = await(context.computeOnClient(minecraft -> FarWorld.surface(0, 100)))
+                    .map(FarWorld.Surface::y).orElse(Integer.MIN_VALUE);
             double ahead = await(context.computeOnClient(minecraft ->
-                    LodWorld.probe(minecraft.player.getEyePosition(), new Vec3(0, 0, 1), 1024)));
+                    FarWorld.probe(minecraft.player.getEyePosition(), new Vec3(0, 0, 1), 1024)));
             Scene.log("lodistance ground: wall top " + wallTop + ", field " + fieldTop + ", wall ahead at " + ahead
-                    + "; " + context.computeOnClient(minecraft -> LodWorld.details()));
+                    + "; " + context.computeOnClient(minecraft -> FarWorld.details()));
             if (wallTop - fieldTop != 25) throw new AssertionError("Lodistance's wall " + wallTop + " over ground " + fieldTop + ", not 25 blocks");
             if (!(Math.abs(ahead - 260) < 3)) throw new AssertionError("Lodistance's wall seen " + ahead + " blocks ahead, not 260");
 

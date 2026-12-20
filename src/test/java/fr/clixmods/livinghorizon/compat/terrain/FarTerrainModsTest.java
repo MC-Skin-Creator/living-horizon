@@ -3,7 +3,7 @@ package fr.clixmods.livinghorizon.compat.terrain;
 import fr.clixmods.livinghorizon.compat.gl.GlState;
 import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.MergeFrame;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +29,7 @@ class FarTerrainModsTest {
         }
 
         @Override
-        public LodSource source() {
+        public FarWorldSource source() {
             throw new UnsupportedOperationException();
         }
     }

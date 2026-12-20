@@ -39,12 +39,12 @@ public final class ShaderPipelines {
 
     /** Made on first use, on the client only: a dedicated server never loads an adapter. */
     private static final class All {
-        static final IrisPipeline IRIS = new IrisPipeline();
+        static final IrisShaderPipeline IRIS = new IrisShaderPipeline();
         static final ShaderPipeline[] LIST = {IRIS};
     }
 
     /** Iris (or Oculus), installed or not: what needs Iris's own classes there asks it. */
-    public static IrisPipeline iris() {
+    public static IrisShaderPipeline iris() {
         return All.IRIS;
     }
 

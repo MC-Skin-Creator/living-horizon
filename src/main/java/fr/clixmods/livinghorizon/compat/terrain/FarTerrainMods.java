@@ -3,13 +3,13 @@ package fr.clixmods.livinghorizon.compat.terrain;
 import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.GpuDepth;
-import fr.clixmods.livinghorizon.compat.terrain.mod.DhTerrain;
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.EcstaticTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.FarfieldTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.LodistanceTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.VoxyTerrain;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 
 import org.jspecify.annotations.Nullable;
 
@@ -28,7 +28,7 @@ public final class FarTerrainMods {
 
     /** Made on first use, on the client only: a dedicated server never loads an adapter. */
     private static final class All {
-        static final FarTerrainMod[] LIST = {new VoxyTerrain(), new DhTerrain(), new LodistanceTerrain(),
+        static final FarTerrainMod[] LIST = {new VoxyTerrain(), new DistantHorizonsTerrain(), new LodistanceTerrain(),
                 new FarfieldTerrain(), new FarViewTerrain(), new EcstaticTerrain()};
         static final String NONE = none(LIST);
     }
@@ -51,7 +51,7 @@ public final class FarTerrainMods {
     /** Whether one of the list fades its terrain over the game's picture this frame. */
     public static boolean anyFades() {
         for (FarTerrainMod mod : All.LIST) {
-            TerrainFade fade = mod.fade();
+            FarTerrainFade fade = mod.fade();
             if (fade != null && fade.active()) return true;
         }
         return false;
@@ -60,7 +60,7 @@ public final class FarTerrainMods {
     /** A hook into a mod's renderer says a fade is about to run: each fade notes it. */
     public static void fadeHooked() {
         for (FarTerrainMod mod : All.LIST) {
-            TerrainFade fade = mod.fade();
+            FarTerrainFade fade = mod.fade();
             if (fade != null) fade.hooked();
         }
     }
@@ -109,8 +109,8 @@ public final class FarTerrainMods {
     }
 
     /** The reader of each adapter's world, in the list's order. */
-    public static LodSource[] sources() {
-        LodSource[] sources = new LodSource[All.LIST.length];
+    public static FarWorldSource[] sources() {
+        FarWorldSource[] sources = new FarWorldSource[All.LIST.length];
         for (int i = 0; i < sources.length; i++) sources[i] = All.LIST[i].source();
         return sources;
     }

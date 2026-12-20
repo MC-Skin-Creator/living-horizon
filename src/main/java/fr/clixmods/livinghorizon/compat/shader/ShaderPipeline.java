@@ -7,9 +7,9 @@ import java.util.function.Function;
 
 /**
  * One mod that draws the world with shader packs, as Living Horizon knows it: Iris (Oculus on
- * Forge, {@link IrisPipeline}), or none ({@link ShaderPipelines#NONE}). It answers the facts the
+ * Forge, {@link IrisShaderPipeline}), or none ({@link ShaderPipelines#NONE}). It answers the facts the
  * rest of the mod needs of it; what one pack does differently from another is a
- * {@link PackProfile}'s, and the rest of the mod asks both through {@link ShaderPacks}, never a
+ * {@link ShaderPackProfile}'s, and the rest of the mod asks both through {@link ShaderPacks}, never a
  * pipeline itself.
  *
  * <p>An adapter reaches its mod by reflection only, with what it found kept once linked: every
@@ -83,8 +83,8 @@ interface ShaderPipeline {
         return null;
     }
 
-    /** The options of {@code pack}, for its {@link PackProfile}; null where they cannot be read. */
-    default @Nullable PackOptions options(Object pack) {
+    /** The options of {@code pack}, for its {@link ShaderPackProfile}; null where they cannot be read. */
+    default @Nullable ShaderPackOptions options(Object pack) {
         return null;
     }
 }

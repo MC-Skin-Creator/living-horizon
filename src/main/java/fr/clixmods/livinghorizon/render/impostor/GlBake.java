@@ -310,7 +310,7 @@ final class GlBake implements BakeBackend {
      * The texture the live tiles are drawn into: the colour of a target of its own, with no depth (nothing
      * tested against the screen's), one level, NEAREST and clamped to its edge, read texel by texel as the
      * mod's shader reads a page. Never a {@link PageTexture}: Iris finds a page's normal map by its class
-     * ({@code IrisNormals}), and a tile has none. Its target owns the texture, deleted with it.
+     * ({@code IrisNormalMaps}), and a tile has none. Its target owns the texture, deleted with it.
      ^/
     private static final class LiveTexture extends AbstractTexture {
         final RenderTarget target;

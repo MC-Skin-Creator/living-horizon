@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.compat.terrain.depth;
 
-import fr.clixmods.livinghorizon.compat.terrain.mod.DhFrame;
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsFrame;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,7 +16,7 @@ public interface GpuDepth {
     boolean ready();
 
     /** Its depth this frame as the game's texture view, and the projection it is made with; null with {@link #why()}. */
-    @Nullable DhFrame read();
+    @Nullable DistantHorizonsFrame read();
 
     /** Why {@link #read()} had nothing. */
     String why();

@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -89,7 +89,7 @@ public final class Underground {
      * From the top block of the far world at the mob's column: null where the far world has
      * nothing there, or where its top block (leaves, water) says nothing of what is below.
      */
-    static @Nullable Boolean far(LodWorld.@Nullable Surface surface, double y) {
+    static @Nullable Boolean far(FarWorld.@Nullable Surface surface, double y) {
         if (surface == null) return null;
         BlockState block = surface.block();
         if (surface.water() || block == null || block.getBlock() instanceof LeavesBlock) return null;

@@ -155,7 +155,7 @@ abstract class LevelRendererMixin {
     // Horizons' terrain, laid in before them, is drawn again over it, as without this mod.
     @Inject(method = "blitSky", at = @At("HEAD"))
     private void livinghorizon$skyAgain(CallbackInfo ci) {
-        fr.clixmods.livinghorizon.compat.terrain.mod.DhComposite.skyAgain();
+        fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsComposite.skyAgain();
     }
     *///?}
 
@@ -237,7 +237,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
-import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -312,7 +312,7 @@ abstract class LevelRendererMixin {
         ImpostorRenderer.submit(pose, sink);
         DistancePreview.submit(pose, camera.position(), sink);
         // Lycanites Mobs keeps most of its models for a later stage: drawn while the far depth is in.
-        CreatureCompats.drawDeferred();
+        MobCompats.drawDeferred();
         buffers.endBatch();
         FarDepth.after();
         FarFog.end();
@@ -324,7 +324,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
-import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -404,7 +404,7 @@ abstract class LevelRendererMixin {
         ImpostorRenderer.submit(pose, sink);
         DistancePreview.submit(pose, camera.position(), sink);
         // Lycanites Mobs keeps most of its models for a later stage: drawn while the far depth is in.
-        CreatureCompats.drawDeferred();
+        MobCompats.drawDeferred();
         buffers.endBatch();
         FarDepth.after();
         FarFog.end();

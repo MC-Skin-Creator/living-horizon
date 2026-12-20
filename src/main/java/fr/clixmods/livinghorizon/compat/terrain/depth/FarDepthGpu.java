@@ -35,8 +35,8 @@ import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.compat.gl.GlCalls;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMods;
-import fr.clixmods.livinghorizon.compat.terrain.mod.DhComposite;
-import fr.clixmods.livinghorizon.compat.terrain.mod.DhFrame;
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsComposite;
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsFrame;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.render.DepthMath;
 import net.minecraft.client.Minecraft;
@@ -52,7 +52,7 @@ import java.util.Optional;
  * What {@link FarDepth} does with OpenGL, done through the game's own GPU device (26.3): with
  * Vulkan, and with OpenGL where the merged mod prefers it (see {@link FarDepth#gpuPath()}). The
  * depth of the first far-terrain mod the device can read ({@link GpuDepth}; Distant Horizons
- * today, whose depth layout its shaders read, {@code DhFrame}) merged before the entities, the distant figures kept out of its fade, and
+ * today, whose depth layout its shaders read, {@code DistantHorizonsFrame}) merged before the entities, the distant figures kept out of its fade, and
  * which distant mobs the depth hides, in place of OpenGL's occlusion queries.
  *
  * <p>Nothing may be copied in the middle of the world's render pass there. The pass is split round
@@ -200,7 +200,7 @@ public final class FarDepthGpu {
     /^* Written before the world's pass for the merge in it: Distant Horizons' depth and the terms. ^/
     private static @Nullable GpuBuffer preparedUniforms;
     private static @Nullable GpuTextureView preparedDepth;
-    /^* The inverse of Distant Horizons' whole projection this frame, when known: see {@link DhFrame#inverse()}. ^/
+    /^* The inverse of Distant Horizons' whole projection this frame, when known: see {@link DistantHorizonsFrame#inverse()}. ^/
     private static final Matrix4f PREPARED_INVERSE = new Matrix4f();
     private static boolean preparedExact;
     private static String preparedReason = "no frame yet";
@@ -362,7 +362,7 @@ public final class FarDepthGpu {
         splitUniforms = null;
         merged = splitOpen = splitThisFrame = tested = viewKept = false;
         SOLID.drawn = TRANSLUCENT.drawn = false;
-        DhComposite.frame();
+        DistantHorizonsComposite.frame();
         FarDepth.gpuAvailable();
         GpuDepth gpu = FarTerrainMods.gpuReady();
         if (broken || !FarDepth.gpuPath() || gpu == null) return;
@@ -371,7 +371,7 @@ public final class FarDepthGpu {
                 preparedReason = "no level";
                 return;
             }
-            DhFrame dh = gpu.read();
+            DistantHorizonsFrame dh = gpu.read();
             if (dh == null || !(dh.view() instanceof GpuTextureView dhView)) {
                 preparedReason = gpu.why();
                 return;
@@ -451,8 +451,8 @@ public final class FarDepthGpu {
             if (!merging) return;
             // Distant Horizons 3.4.1 lays its terrain in where the game left sky, after the
             // entities: laid in now, before its depth takes that sky away.
-            if (!DhComposite.early(pass)) {
-                FarDepth.gpuResult(false, DhComposite.why(), 0, 0);
+            if (!DistantHorizonsComposite.early(pass)) {
+                FarDepth.gpuResult(false, DistantHorizonsComposite.why(), 0, 0);
                 return;
             }
             pass.setPipeline(pipeline);

@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.track.Puppets;
@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Steve's for {@link #STEVE}. The white eyes are two small boxes drawn over its face, the
  * size of the eyes of the skin, however far he stands. His
  * spot is read in the loaded chunks or the far world ({@link Columns}), and must be in
- * sight: through the loaded blocks, or past the far world's terrain ({@link LodWorld#blocked}).
+ * sight: through the loaded blocks, or past the far world's terrain ({@link FarWorld#blocked}).
  * His days are kept by {@link Daily}; he may come while another easter egg is under way.
  *
  * <p>Secret: nothing a player reads (settings, README, changelog) says what it is.
@@ -213,7 +213,7 @@ public final class Herobrine {
                     zs[i] = far.get(i).z;
                 }
                 int mine = generation.get();
-                LodWorld.blocked(eye, xs, ys, zs, 1.0).thenAccept(blocked -> {
+                FarWorld.blocked(eye, xs, ys, zs, 1.0).thenAccept(blocked -> {
                     if (generation.get() == mine) farSight.set(blocked == null ? new boolean[0] : blocked);
                 });
                 return;

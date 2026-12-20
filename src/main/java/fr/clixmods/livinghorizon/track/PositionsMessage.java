@@ -119,7 +119,7 @@ public final class PositionsMessage {
     /**
      * How a player looks: their skin, as the {@code textures} property of their profile (value
      * and signature; null when the server has none), what they wear and hold ({@link Gear}), and
-     * for a player who logged off, how Minecraft Comes Alive draws them ({@code compat/McaLook}),
+     * for a player who logged off, how Minecraft Comes Alive draws them ({@code compat/mob/mod/MinecraftComesAliveLook}),
      * null without it.
      */
     public record Look(@Nullable String textures, @Nullable String signature, List<String> gear, @Nullable String mca) {

@@ -6,17 +6,17 @@ import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMod;
 import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.ForeignDepth;
 import fr.clixmods.livinghorizon.compat.terrain.depth.MergeFrame;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.platform.Platform;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Farfield: the depth of its terrain, which it shares through its client API
  * ({@link FarfieldLink}), written into the game's around the entities and given back after, like
- * Distant Horizons'. Its world: {@link FarfieldSource}.
+ * Distant Horizons'. Its world: {@link FarfieldWorld}.
  */
 public final class FarfieldTerrain implements FarTerrainMod, DepthMerge {
-    private final FarfieldSource source = new FarfieldSource();
+    private final FarfieldWorld source = new FarfieldWorld();
 
     @Override
     public String name() {
@@ -81,7 +81,7 @@ public final class FarfieldTerrain implements FarTerrainMod, DepthMerge {
     }
 
     @Override
-    public LodSource source() {
+    public FarWorldSource source() {
         return source;
     }
 }

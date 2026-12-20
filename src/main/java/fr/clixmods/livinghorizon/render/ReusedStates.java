@@ -23,7 +23,7 @@ import java.util.Map;
  * again, and what the mod changed in the state (body, head, legs: an impostor's view, a resting
  * player's pose) is given to the entity while it is drawn ({@link #hand}). Any renderer made
  * that way is drawn the same; the light GeckoLib 5 wants in its state is given by its adapter,
- * as each figure is drawn ({@code CreatureCompats.drawing}).
+ * as each figure is drawn ({@code MobCompats.drawing}).
  ^/
 public final class ReusedStates {
     private ReusedStates() {

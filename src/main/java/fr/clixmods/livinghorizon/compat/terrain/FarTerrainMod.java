@@ -2,8 +2,8 @@ package fr.clixmods.livinghorizon.compat.terrain;
 
 import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodSource;
-import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 
 import org.jspecify.annotations.Nullable;
 
@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <ul>
  *   <li>{@link #depth()}: its far terrain's depth merged under the entities ({@link DepthMerge});</li>
- *   <li>{@link #fade()}: it fades its terrain over the game's picture ({@link TerrainFade});</li>
- *   <li>{@link #fog()}: it changes the fog the entities get ({@link TerrainFog}).</li>
+ *   <li>{@link #fade()}: it fades its terrain over the game's picture ({@link FarTerrainFade});</li>
+ *   <li>{@link #fog()}: it changes the fog the entities get ({@link FarTerrainFog}).</li>
  * </ul>
  *
  * <p>{@link FarTerrainMods} holds them in order; {@link FarDepth} and {@link FarFog} only ever see
@@ -29,8 +29,8 @@ public interface FarTerrainMod {
     /** Linked or not, its fallbacks and its hooks' counts, for {@code /livinghorizon lod}. */
     String status();
 
-    /** The reader of its world, for {@link LodWorld}. */
-    LodSource source();
+    /** The reader of its world, for {@link FarWorld}. */
+    FarWorldSource source();
 
     /**
      * Why its depth is of no use this frame, where it has something to say (installed but too
@@ -47,12 +47,12 @@ public interface FarTerrainMod {
     }
 
     /** Its fade over the game's picture, or null where it has none. */
-    default @Nullable TerrainFade fade() {
+    default @Nullable FarTerrainFade fade() {
         return null;
     }
 
     /** Its fog on the world's entities, or null where it never changes theirs. */
-    default @Nullable TerrainFog fog() {
+    default @Nullable FarTerrainFog fog() {
         return null;
     }
 }

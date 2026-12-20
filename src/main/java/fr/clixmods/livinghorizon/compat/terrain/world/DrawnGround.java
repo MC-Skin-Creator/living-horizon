@@ -159,12 +159,12 @@ public final class DrawnGround {
         if (reach < (long) distance * distance && level.hasChunk(cx, cz)) {
             // Near the edge, the far world is asked ahead: the answer is there when the mob or the edge moves.
             int inner = Math.max(0, distance - AHEAD);
-            if (reach >= (long) inner * inner && LodWorld.present() && withinFar(eye, x, z)) chunk(cx, cz, bx, bz);
+            if (reach >= (long) inner * inner && FarWorld.present() && withinFar(eye, x, z)) chunk(cx, cz, bx, bz);
             return Answer.TERRAIN;
         }
-        if (!LodWorld.installed()) return Answer.VOID;
+        if (!FarWorld.installed()) return Answer.VOID;
         // Installed but not read now (paused after a failed read): no answer either way.
-        if (!LodWorld.present()) return Answer.UNKNOWN;
+        if (!FarWorld.present()) return Answer.UNKNOWN;
         if (!withinFar(eye, x, z)) return Answer.VOID;
         return chunk(cx, cz, bx, bz).answer();
     }
@@ -240,7 +240,7 @@ public final class DrawnGround {
             else none++;
         }
         return "ground under mobs: " + terrain + " chunks with terrain, " + empty + " empty, " + asking
-                + " waiting for an answer, " + none + " not asked yet; " + LodWorld.groundTimes();
+                + " waiting for an answer, " + none + " not asked yet; " + FarWorld.groundTimes();
     }
 
     /**
@@ -266,7 +266,7 @@ public final class DrawnGround {
         Chunk[] chunks = ASKED.toArray(new Chunk[0]);
         int[] xs = Arrays.copyOf(askedX, chunks.length), zs = Arrays.copyOf(askedZ, chunks.length);
         ASKED.clear();
-        LodWorld.ground(xs, zs, (i, terrain) -> answered(chunks[i], terrain, System.nanoTime()))
+        FarWorld.ground(xs, zs, (i, terrain) -> answered(chunks[i], terrain, System.nanoTime()))
                 .whenComplete((found, error) -> {
                     // Any chunk still waiting got no answer (no world, a failed read): asked again soon.
                     long now = System.nanoTime();
@@ -293,11 +293,11 @@ public final class DrawnGround {
         chunk.asking = false;
     }
 
-    /** {@link LodWorld#drawnDistance}, read again once a second: the settings it reads seldom change. */
+    /** {@link FarWorld#drawnDistance}, read again once a second: the settings it reads seldom change. */
     private static double farDrawn() {
         long now = System.nanoTime();
         if (farDrawnAt == Long.MIN_VALUE || now - farDrawnAt > 1_000_000_000L) {
-            farDrawn = LodWorld.drawnDistance();
+            farDrawn = FarWorld.drawnDistance();
             farDrawnAt = now;
         }
         return farDrawn;

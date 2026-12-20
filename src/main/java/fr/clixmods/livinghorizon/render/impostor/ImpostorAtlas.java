@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.state.CameraRenderState;
 //import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
-import fr.clixmods.livinghorizon.compat.mob.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
@@ -884,7 +884,7 @@ public final class ImpostorAtlas {
     /** The game's textures were reloaded: every picture may be out of date. */
     public static void invalidate() {
         dirty = true;
-        CreatureCompats.reloaded();
+        MobCompats.reloaded();
     }
 
     /**
@@ -1956,7 +1956,7 @@ public final class ImpostorAtlas {
                         pose, buffers, FULL_BRIGHT);
             }
             // Lycanites Mobs queues most of its models for later: drawn into this picture now.
-            CreatureCompats.drawDeferred();
+            MobCompats.drawDeferred();
         }
     }
     *///?}

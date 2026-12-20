@@ -10,7 +10,7 @@ import fr.clixmods.livinghorizon.compat.gl.GlState;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMod;
 import fr.clixmods.livinghorizon.compat.terrain.FarTerrainMods;
-import fr.clixmods.livinghorizon.compat.terrain.TerrainFade;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFade;
 import fr.clixmods.livinghorizon.render.DepthFar;
 //? if >=1.21.5
 import com.mojang.blaze3d.opengl.GlTexture;
@@ -43,7 +43,7 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>From 26.1 the translucent parts of the entities have a step of their own, bracketed the
  * same way: see {@link #beforeTranslucent}. A mod that fades its terrain over the picture
- * ({@link TerrainFade}) has one too: see {@link #beforeFade}.
+ * ({@link FarTerrainFade}) has one too: see {@link #beforeFade}.
  *
  * <p>This class holds the frame's sequence only: the brackets, the part of the picture worked
  * on, the copies, the GL state saved and the timings. It names no mod: what is done with each
@@ -963,7 +963,7 @@ public final class FarDepth {
 
     /**
      * A far-terrain mod is about to fade the game's picture into its terrain (a hook into its
-     * renderer; {@link TerrainFade}). It takes anything the game drew past the render
+     * renderer; {@link FarTerrainFade}). It takes anything the game drew past the render
      * distance for terrain left over, and paints its own terrain over it - the distant mobs
      * included. For the fade, the pixels of the entities read as sky, which it leaves alone.
      */

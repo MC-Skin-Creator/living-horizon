@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Which pipeline and pack profile are in use, and what the rest of the mod is told, with fakes. */
 class ShaderPacksTest {
     /** A pack's options: booleans and strings it declares. */
-    private record Options(Map<String, Boolean> booleans, Map<String, String> strings) implements PackOptions {
+    private record Options(Map<String, Boolean> booleans, Map<String, String> strings) implements ShaderPackOptions {
         @Override
         public boolean hasBoolean(String name) {
             return booleans.containsKey(name);
@@ -46,14 +46,14 @@ class ShaderPacksTest {
         final boolean installed;
         boolean on, shadow;
         Object pack;
-        PackOptions options;
+        ShaderPackOptions options;
         int optionsRead;
 
         Fake(boolean installed) {
             this.installed = installed;
         }
 
-        Fake pack(PackOptions options) {
+        Fake pack(ShaderPackOptions options) {
             on = true;
             pack = new Object();
             this.options = options;
@@ -91,7 +91,7 @@ class ShaderPacksTest {
         }
 
         @Override
-        public PackOptions options(Object pack) {
+        public ShaderPackOptions options(Object pack) {
             optionsRead++;
             return options;
         }
@@ -108,22 +108,22 @@ class ShaderPacksTest {
 
     @Test
     void photonIsKnownByItsTaauOptions() {
-        assertSame(PackProfiles.PHOTON, PackProfiles.choose(photon(true, "0.5")));
-        assertSame(PackProfiles.PHOTON, PackProfiles.choose(photon(false, "0.5")));
-        assertSame(PackProfiles.DEFAULT, PackProfiles.choose(OTHER));
+        assertSame(ShaderPackProfiles.PHOTON, ShaderPackProfiles.choose(photon(true, "0.5")));
+        assertSame(ShaderPackProfiles.PHOTON, ShaderPackProfiles.choose(photon(false, "0.5")));
+        assertSame(ShaderPackProfiles.DEFAULT, ShaderPackProfiles.choose(OTHER));
         // One of the two options alone is not Photon's.
-        assertSame(PackProfiles.DEFAULT, PackProfiles.choose(new Options(Map.of("TAAU", true), Map.of())));
-        assertSame(PackProfiles.DEFAULT, PackProfiles.choose(new Options(Map.of(), Map.of("TAAU_RENDER_SCALE", "0.5"))));
+        assertSame(ShaderPackProfiles.DEFAULT, ShaderPackProfiles.choose(new Options(Map.of("TAAU", true), Map.of())));
+        assertSame(ShaderPackProfiles.DEFAULT, ShaderPackProfiles.choose(new Options(Map.of(), Map.of("TAAU_RENDER_SCALE", "0.5"))));
     }
 
     @Test
     void photonsRenderScaleOnlyWithTaauAndWithinBounds() {
-        assertEquals(0.5f, PackProfiles.PHOTON.renderScale(photon(true, "0.5")));
-        assertEquals(1f, PackProfiles.PHOTON.renderScale(photon(false, "0.5")), "TAAU off draws all of the screen");
-        assertEquals(0.25f, PackProfiles.PHOTON.renderScale(photon(true, "0.25")));
-        assertEquals(1f, PackProfiles.PHOTON.renderScale(photon(true, "0.1")), "below a quarter: not believed");
-        assertEquals(1f, PackProfiles.PHOTON.renderScale(photon(true, "1.5")), "above all of it: not believed");
-        assertEquals(1f, PackProfiles.DEFAULT.renderScale(OTHER));
+        assertEquals(0.5f, ShaderPackProfiles.PHOTON.renderScale(photon(true, "0.5")));
+        assertEquals(1f, ShaderPackProfiles.PHOTON.renderScale(photon(false, "0.5")), "TAAU off draws all of the screen");
+        assertEquals(0.25f, ShaderPackProfiles.PHOTON.renderScale(photon(true, "0.25")));
+        assertEquals(1f, ShaderPackProfiles.PHOTON.renderScale(photon(true, "0.1")), "below a quarter: not believed");
+        assertEquals(1f, ShaderPackProfiles.PHOTON.renderScale(photon(true, "1.5")), "above all of it: not believed");
+        assertEquals(1f, ShaderPackProfiles.DEFAULT.renderScale(OTHER));
     }
 
     @Test
@@ -148,7 +148,7 @@ class ShaderPacksTest {
         assertTrue(ShaderPacks.packPrograms(photon));
         assertTrue(ShaderPacks.shadowsFromFarDepth(photon));
         assertEquals(0.5f, ShaderPacks.renderScale(photon));
-        assertSame(PackProfiles.PHOTON, ShaderPacks.profile(photon));
+        assertSame(ShaderPackProfiles.PHOTON, ShaderPacks.profile(photon));
         assertEquals("Photon, render scale 0.5", ShaderPacks.profileReport(photon));
 
         Fake other = new Fake(true).pack(OTHER);
@@ -173,18 +173,18 @@ class ShaderPacksTest {
     @Test
     void optionsThatCannotBeReadAreTheDefaultsAtFullScale() {
         Fake unread = new Fake(true).pack(null);
-        assertSame(PackProfiles.DEFAULT, ShaderPacks.profile(unread));
+        assertSame(ShaderPackProfiles.DEFAULT, ShaderPacks.profile(unread));
         assertEquals(1f, ShaderPacks.renderScale(unread));
         assertTrue(ShaderPacks.drawsFarTerrain(unread), "a pack is on all the same");
 
         Fake broken = new Fake(true).pack(photon(true, "half"));
         assertEquals(1f, ShaderPacks.renderScale(broken), "a scale that does not read is the whole screen");
-        assertSame(PackProfiles.PHOTON, ShaderPacks.profile(broken));
+        assertSame(ShaderPackProfiles.PHOTON, ShaderPacks.profile(broken));
 
         Fake noPack = new Fake(true);
         noPack.on = true;
         assertEquals(1f, ShaderPacks.renderScale(noPack), "a pack on whose object is not known yet");
-        assertSame(PackProfiles.DEFAULT, ShaderPacks.profile(noPack));
+        assertSame(ShaderPackProfiles.DEFAULT, ShaderPacks.profile(noPack));
     }
 
     @Test

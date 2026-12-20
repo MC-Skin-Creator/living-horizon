@@ -13,7 +13,7 @@ import java.util.function.Function;
  * What the rest of the mod asks of shader packs, by what it wants to know, never by testing
  * whether a pack is on and working out the rest itself: the facts come from the
  * {@link ShaderPipeline} in use ({@link ShaderPipelines#active()}), what one pack does that
- * another does not from its {@link PackProfile}, chosen once per pack. Only the client asks: a
+ * another does not from its {@link ShaderPackProfile}, chosen once per pack. Only the client asks: a
  * dedicated server never loads this.
  *
  * <p>Asked many times a frame (some for every picture drawn): nothing here takes a lock, and the
@@ -25,7 +25,7 @@ public final class ShaderPacks {
     }
 
     /** The pack the profile was chosen for, the profile, and the pack's render scale. */
-    private record Chosen(Object pack, PackProfile profile, float scale) {
+    private record Chosen(Object pack, ShaderPackProfile profile, float scale) {
     }
 
     /** Written whole on the render thread, read from any: no lock. */
@@ -168,10 +168,10 @@ public final class ShaderPacks {
         return chosen == null ? 1f : chosen.scale();
     }
 
-    /** The profile of the pack on; {@link PackProfiles#DEFAULT} without one, or when it cannot be read. */
-    static PackProfile profile(ShaderPipeline pipeline) {
+    /** The profile of the pack on; {@link ShaderPackProfiles#DEFAULT} without one, or when it cannot be read. */
+    static ShaderPackProfile profile(ShaderPipeline pipeline) {
         Chosen chosen = pipeline.packOn() ? chosen(pipeline) : null;
-        return chosen == null ? PackProfiles.DEFAULT : chosen.profile();
+        return chosen == null ? ShaderPackProfiles.DEFAULT : chosen.profile();
     }
 
     /** {@code "none"}, or the profile of the pack on and what it reads of it. */
@@ -190,12 +190,12 @@ public final class ShaderPacks {
         if (pack == null) return null;
         Chosen last = chosen;
         if (last != null && last.pack() == pack) return last;
-        PackProfile profile = PackProfiles.DEFAULT;
+        ShaderPackProfile profile = ShaderPackProfiles.DEFAULT;
         float scale = 1f;
-        PackOptions options = pipeline.options(pack);
+        ShaderPackOptions options = pipeline.options(pack);
         if (options != null) {
             try {
-                profile = PackProfiles.choose(options);
+                profile = ShaderPackProfiles.choose(options);
                 scale = profile.renderScale(options);
             } catch (RuntimeException e) {
                 // A pack whose options do not read as expected draws to all of the screen.

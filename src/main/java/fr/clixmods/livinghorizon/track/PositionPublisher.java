@@ -3,7 +3,7 @@ package fr.clixmods.livinghorizon.track;
 import com.mojang.authlib.properties.Property;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ServerConfig;
-import fr.clixmods.livinghorizon.compat.mob.mod.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.platform.Network;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.nbt.CompoundTag;
@@ -352,7 +352,7 @@ public final class PositionPublisher {
         PositionsMessage.Look look = looks.remove(player.name());
         // How MCA draws them, which it tells the clients while they are online only.
         UUID id = ids.get(player.name());
-        if (look != null && id != null && McaLook.present()) look = look.withMca(McaLook.of(server, id));
+        if (look != null && id != null && MinecraftComesAliveLook.present()) look = look.withMca(MinecraftComesAliveLook.of(server, id));
         return new PositionsMessage.Player(player.name(), player.x(), player.y(), player.z(), player.yaw(),
                 player.dimension(), false, mount != null, null, mount, look, System.currentTimeMillis(), false);
     }
@@ -646,7 +646,7 @@ public final class PositionPublisher {
             greeted = new HashSet<>();
             LOGGER.info("Living Horizon: {} players of this world shown where they logged off", found);
         }
-        if (McaLook.present()) dressWithMca();
+        if (MinecraftComesAliveLook.present()) dressWithMca();
     }
 
     /**
@@ -662,7 +662,7 @@ public final class PositionPublisher {
             PositionsMessage.Player player = entry.getValue();
             UUID id = byName.get(player.name());
             if (player.online() || id == null || player.look() != null && player.look().mca() != null) continue;
-            String mca = McaLook.of(server, id);
+            String mca = MinecraftComesAliveLook.of(server, id);
             if (mca == null) continue;
             PositionsMessage.Look look = player.look() != null ? player.look() : new PositionsMessage.Look(null, null, List.of());
             entry.setValue(player.full(player.mount(), look.withMca(mca)));

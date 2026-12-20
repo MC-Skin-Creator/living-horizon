@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.terrain.world.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
@@ -53,7 +53,7 @@ public final class ShortViewScenario implements Scenario {
             minecraft.options.entityDistanceScaling().set(0.5);
         });
         // Without a far terrain nothing is drawn past the two chunks, and every copy would stand in the void.
-        Scene.configure(context, config -> config.onlyOverTerrain = LodWorld.installed());
+        Scene.configure(context, config -> config.onlyOverTerrain = FarWorld.installed());
         int blinked;
         Watch watch = new Watch(), leaving = new Watch(), behind = new Watch();
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
