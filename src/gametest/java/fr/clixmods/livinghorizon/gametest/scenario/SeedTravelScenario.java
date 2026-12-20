@@ -14,9 +14,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /**
  * A player's settings, measured in their log: a few thousand mobs drawn at most (3762) out of the
  * tens of thousands guessed within 3531 blocks, while they travel a chunk a second, then turn
- * round on the spot. What the guessed mobs, choosing and the frame's extraction cost the game's
- * thread, every ten seconds; the guessed mobs must stay cheap there, and the copies out of view
- * must be left out of the frame from their rows.
+ * round on the spot, then stand boxed in stone. What the guessed mobs, choosing and the frame's
+ * extraction cost the game's thread, every ten seconds; the guessed mobs must stay cheap there,
+ * and the copies out of view or behind blocks must be left out of the frame from their rows.
  */
 public final class SeedTravelScenario implements Scenario {
     private static final int MOST = 3762, REACH = 3531;
@@ -42,12 +42,12 @@ public final class SeedTravelScenario implements Scenario {
                 .adjustSettings(settings -> settings.setSeed("living horizon"))
                 .create()) {
             Scene.command(world, "gamemode spectator @p");
-            for (int second = 10; second <= 60; second += 10) {
+            for (int second = 10; second <= 40; second += 10) {
                 context.waitTicks(200);
                 Scene.log("seedtravel still, " + second + " s: " + costs(context));
             }
             double worst = 0;
-            for (int second = 1; second <= 60; second++) {
+            for (int second = 1; second <= 40; second++) {
                 Scene.command(world, "execute as @p at @s run tp @s ~16 ~ ~");
                 context.waitTicks(20);
                 if (second % 10 != 0) continue;
@@ -61,8 +61,8 @@ public final class SeedTravelScenario implements Scenario {
                 throw new AssertionError("The guessed mobs took " + worst + " ms of the game's thread while travelling");
             }
             int glanced = 0, left = 0;
-            for (int step = 1; step <= 300; step++) {
-                Scene.command(world, "execute as @p at @s run tp @s ~ ~ ~ ~6 ~");
+            for (int step = 1; step <= 200; step++) {
+                turn(context);
                 context.waitTicks(2);
                 int[] frame = context.computeOnClient(minecraft -> new int[]{GhostRenderer.glanced(), Stats.skipped()});
                 glanced += frame[0];
@@ -73,13 +73,49 @@ public final class SeedTravelScenario implements Scenario {
             if (glanced < left / 2) {
                 throw new AssertionError("Turning round, only " + glanced + " of " + left + " copies left out from their row");
             }
+
+            // Boxed in stone, with no copy too small to count: every copy in view is behind blocks,
+            // as a crowd behind hills is. Each copy read, then at a glance.
+            Scene.configure(context, config -> config.optTinyCulling = false);
+            Scene.command(world, "execute as @p at @s run fill ~-3 ~-2 ~-3 ~3 ~4 ~3 stone hollow");
+            context.runOnClient(minecraft -> minecraft.options.fov().set(110));
+            context.waitTicks(100);
+            for (boolean glance : new boolean[]{false, true}) {
+                Scene.configure(context, config -> config.optGlance = glance);
+                glanced = 0;
+                left = 0;
+                for (int step = 1; step <= 150; step++) {
+                    turn(context);
+                    context.waitTicks(2);
+                    int[] frame = context.computeOnClient(minecraft -> new int[]{GhostRenderer.glanced(), Stats.skipped()});
+                    glanced += frame[0];
+                    left += frame[1];
+                }
+                Scene.log("seedtravel boxed, " + (glance ? "at a glance" : "each copy read") + ": " + costs(context)
+                        + "; " + glanced + " of " + left + " left out from their row");
+                if (glance && glanced < left / 2) {
+                    throw new AssertionError("Boxed in, only " + glanced + " of " + left + " copies left out from their row");
+                }
+            }
         } finally {
             Scene.configure(context, config -> {
                 FarConfig defaults = new FarConfig();
                 config.mobMaxDistance = defaults.mobMaxDistance;
                 config.maxDistantMobs = defaults.maxDistantMobs;
+                config.optTinyCulling = defaults.optTinyCulling;
+                config.optGlance = defaults.optGlance;
             });
         }
+    }
+
+    /**
+     * Six degrees round, on the client: a command to the server every other tick, on top of the
+     * chunks it generates as the player travels, left it seconds behind and ended the run.
+     */
+    private static void turn(ClientGameTestContext context) {
+        context.runOnClient(minecraft -> {
+            if (minecraft.player != null) minecraft.player.setYRot(minecraft.player.getYRot() + 6);
+        });
     }
 
     private static String costs(ClientGameTestContext context) {

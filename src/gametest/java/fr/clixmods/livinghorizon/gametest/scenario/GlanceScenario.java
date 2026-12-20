@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /**
  * Copies left out of the frame from their row alone ({@code track/Glance}, <i>Quick View
  * Check</i>): the same copies drawn and left out as when each is read, whichever way the player
- * looks, and those behind them drawn at once as they turn round.
+ * looks, and those behind them drawn at once as they turn round; behind a wall too, and drawn
+ * again once it is gone.
  */
 public final class GlanceScenario implements Scenario {
     private static final String[] MOBS = {"cow", "sheep", "villager", "horse", "wolf", "iron_golem"};
@@ -66,7 +67,49 @@ public final class GlanceScenario implements Scenario {
             Scene.log("glance turning round: " + drawn + " of " + shown + " drawn two ticks later");
             if (drawn < shown) throw new AssertionError("Turning round, " + drawn + " of " + shown + " copies drawn");
             Scene.screenshot(context, this, "facing");
+
+            // A wall in front of the player: every copy is in view and behind blocks. Left out the same
+            // way either way, from their rows once hidden, and drawn again once the wall is gone.
+            Scene.configure(context, config -> config.hideOccludedMobs = true);
+            Scene.command(world, "execute as @p at @s run fill ~-8 ~-1 ~10 ~8 ~6 ~10 stone");
+            // A copy that showed is drawn two seconds more once the GPU says it is hidden: well past that.
+            int[] read = counts(context, false, 100);
+            int[] glanced = counts(context, true, 40);
+            Scene.log("glance behind a wall: read drawn=" + read[0] + " left out=" + read[1] + "; at a glance drawn="
+                    + glanced[0] + " left out=" + glanced[1] + ", " + glanced[2] + " of them from their row");
+            if (read[0] != 0 || read[1] < shown) throw new AssertionError("Behind the wall, " + read[0] + " copies drawn");
+            if (glanced[0] != read[0] || glanced[1] != read[1]) {
+                throw new AssertionError("Behind the wall: " + glanced[0] + " drawn and " + glanced[1]
+                        + " left out at a glance, " + read[0] + " and " + read[1] + " when each copy is read");
+            }
+            if (glanced[2] < shown / 2) {
+                throw new AssertionError("Behind the wall, only " + glanced[2] + " of " + shown + " copies left out from their row");
+            }
+            int after = back(context, world, shown);
+            // The same wall again, each copy read: they must not come back any later at a glance.
+            Scene.command(world, "execute as @p at @s run fill ~-8 ~-1 ~10 ~8 ~6 ~10 stone");
+            counts(context, false, 100);
+            int read2 = back(context, world, shown);
+            Scene.log("glance wall gone: all " + shown + " drawn after " + after + " ticks at a glance, " + read2
+                    + " when each copy is read");
+            if (after > read2 + 4) {
+                throw new AssertionError("The wall gone, the copies came back after " + after + " ticks at a glance, "
+                        + read2 + " when each is read");
+            }
         }
+    }
+
+    /** Takes the wall away, and counts the ticks until every copy is drawn again. */
+    private static int back(ClientGameTestContext context, TestSingleplayerContext world, int shown) {
+        Scene.command(world, "execute as @p at @s run fill ~-8 ~-1 ~10 ~8 ~6 ~10 air");
+        int drawn = 0, ticks = 0;
+        while (drawn < shown && ticks < 60) {
+            context.waitTicks(2);
+            ticks += 2;
+            drawn = context.computeOnClient(minecraft -> Stats.drawn());
+        }
+        if (drawn < shown) throw new AssertionError("The wall gone, " + drawn + " of " + shown + " copies drawn after " + ticks + " ticks");
+        return ticks;
     }
 
     /** Copies drawn, left out, and left out from their row alone, in the last frame, after some ticks with the switch set. */
