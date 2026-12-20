@@ -1473,7 +1473,16 @@ come back, add it here in the same pull request: this file is what the next sess
   of ids for the ground under it and another for the GPU's answers): its row also keeps what the
   hidden-mob test holds of its mob (`OcclusionQueries.sight`, let go with `Sighting.gone`) and
   whether terrain is known under it (`DrawnGround.known`), and it is asked about from the row
-  (`Occlusion.hiddenAtAGlance`) until it shows. The
+  (`Occlusion.hiddenAtAGlance`) until it shows. A copy drawn as a picture cost seven times one
+  out of view, each frame going to its entity for what had not changed (what it rides, whether
+  it glides, its picture's key, its sheet, its light): standing still and facing the same way,
+  it is drawn again from what its row kept (`GhostRenderer.Pictured`, `again`) for two to four
+  ticks, each row at a moment of its own, then read again; never a figure with a step of its
+  walk, a rider, a live tile or light of its own. The tick passes a resting copy over without
+  reading it until its next look (`Glance.rest`), the ticks passed over owed to its clocks
+  (`MobMemory.catchUp`); anything that ends a rest outside the tick's loop must `wake` it, or
+  it is read up to fifteen ticks late (never while easter egg 15 holds a copy). `Math.hypot`
+  was a tenth of the copies' tick: `MobMotion.flat`. The
   guessed mobs unpacked and sorted every candidate within reach to keep a few thousand, each
   second: `Foresight.wanted` now selects the nearest (`ByDistance.nearest`) from the packed
   numbers, on the mob choice thread, from a copy of the index (`Foresight.Wanting`), asked at

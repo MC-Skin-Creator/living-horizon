@@ -2,30 +2,30 @@ part: client
 kind: changed
 refs: 531
 
-en: Large crowds of distant mobs are lighter on your frame rate: the ones out of view or hidden behind hills now take far less of each frame. With *Show Guessed Mobs* on and a large *Mob Render Distance*, the game also no longer hitches slightly every second.
+en: Large crowds of distant mobs take much less of the game's time, whether they are out of view, hidden behind hills or standing still. With *Show Guessed Mobs* on and a large *Mob Render Distance*, the game also no longer hitches slightly every second.
 
-fr: Les grandes foules de créatures lointaines pèsent moins sur vos FPS : celles hors du champ de vision ou cachées derrière les collines prennent désormais bien moins de chaque image. Avec *Créatures devinées* activé et une grande *Distance d'affichage des créatures*, le jeu ne saccade plus non plus légèrement chaque seconde.
+fr: Les grandes foules de créatures lointaines prennent bien moins de temps au jeu, qu'elles soient hors du champ de vision, cachées derrière les collines ou immobiles. Avec *Créatures devinées* activé et une grande *Distance d'affichage des créatures*, le jeu ne saccade plus non plus légèrement chaque seconde.
 
-de: Große Mengen entfernter Kreaturen belasten die Bildrate weniger: Die außerhalb des Sichtfelds oder hinter Hügeln verborgenen beanspruchen jetzt deutlich weniger von jedem Bild. Mit *Erratene Kreaturen* und einer großen *Kreaturen‐Sichtweite* ruckelt das Spiel außerdem nicht mehr jede Sekunde leicht.
+de: Große Mengen entfernter Kreaturen beanspruchen deutlich weniger Zeit des Spiels, ob sie außerhalb des Sichtfelds, hinter Hügeln verborgen oder stillstehend sind. Mit *Erratene Kreaturen* und einer großen *Kreaturen‐Sichtweite* ruckelt das Spiel außerdem nicht mehr jede Sekunde leicht.
 
-es: Las grandes multitudes de criaturas lejanas pesan menos en los FPS: las que están fuera de la vista u ocultas tras las colinas ocupan ahora mucho menos de cada fotograma. Con *Criaturas adivinadas* activado y un *Renderizado de criaturas* grande, el juego tampoco da ya un pequeño tirón cada segundo.
+es: Las grandes multitudes de criaturas lejanas ocupan mucho menos tiempo del juego, estén fuera de la vista, ocultas tras las colinas o quietas. Con *Criaturas adivinadas* activado y un *Renderizado de criaturas* grande, el juego tampoco da ya un pequeño tirón cada segundo.
 
-it: Le grandi folle di creature lontane pesano meno sugli FPS: quelle fuori dalla vista o nascoste dietro le colline occupano ora molto meno di ogni fotogramma. Con *Creature indovinate* attivo e una *Visibilità creature* ampia, il gioco inoltre non ha più un piccolo scatto ogni secondo.
+it: Le grandi folle di creature lontane occupano molto meno tempo del gioco, che siano fuori dalla vista, nascoste dietro le colline o ferme. Con *Creature indovinate* attivo e una *Visibilità creature* ampia, il gioco inoltre non ha più un piccolo scatto ogni secondo.
 
-pt_br: Grandes multidões de criaturas distantes pesam menos nos FPS: as que estão fora da visão ou escondidas atrás das colinas agora ocupam bem menos de cada quadro. Com *Criaturas adivinhadas* ativado e uma *Distância das criaturas* grande, o jogo também não dá mais uma pequena travada a cada segundo.
+pt_br: Grandes multidões de criaturas distantes ocupam bem menos tempo do jogo, estejam elas fora da visão, escondidas atrás das colinas ou paradas. Com *Criaturas adivinhadas* ativado e uma *Distância das criaturas* grande, o jogo também não dá mais uma pequena travada a cada segundo.
 
-pl: Duże tłumy odległych stworzeń mniej obciążają liczbę klatek: te poza polem widzenia lub ukryte za wzgórzami zajmują teraz znacznie mniej każdej klatki. Przy włączonych *Zgadnięte stworzenia* i dużym *Zasięg render. stworzeń* gra nie przycina już też lekko co sekundę.
+pl: Duże tłumy odległych stworzeń zajmują grze znacznie mniej czasu, niezależnie od tego, czy są poza polem widzenia, ukryte za wzgórzami, czy stoją w miejscu. Przy włączonych *Zgadnięte stworzenia* i dużym *Zasięg render. stworzeń* gra nie przycina już też lekko co sekundę.
 
-tr: Uzaktaki büyük canlı kalabalıkları kare hızını daha az etkiliyor: görüş dışındakiler veya tepelerin arkasında gizlenenler artık her karede çok daha az yer tutuyor. *Tahmini Canlılar* açıkken ve *Canlı Görüş Mesafesi* büyükken oyun artık her saniye hafifçe takılmıyor.
+tr: Uzaktaki büyük canlı kalabalıkları, ister görüş dışında, ister tepelerin arkasında gizli, ister hareketsiz olsun, oyunun çok daha az zamanını alıyor. *Tahmini Canlılar* açıkken ve *Canlı Görüş Mesafesi* büyükken oyun artık her saniye hafifçe takılmıyor.
 
-ru: Большие толпы далёких мобов меньше нагружают частоту кадров: те, что вне поля зрения или скрыты за холмами, теперь занимают гораздо меньше времени каждого кадра. С включёнными *Угаданные мобы* и большой *Прорисовка мобов* игра также больше не подтормаживает слегка каждую секунду.
+ru: Большие толпы далёких мобов отнимают у игры гораздо меньше времени, будь они вне поля зрения, скрыты за холмами или стоят на месте. С включёнными *Угаданные мобы* и большой *Прорисовка мобов* игра также больше не подтормаживает слегка каждую секунду.
 
-uk: Великі натовпи далеких мобів менше навантажують частоту кадрів: ті, що поза полем зору або приховані за пагорбами, тепер займають значно менше часу кожного кадру. З увімкненими *Вгадані моби* та великою *Промальовка мобів* гра також більше не пригальмовує злегка щосекунди.
+uk: Великі натовпи далеких мобів забирають у гри значно менше часу, хай вони поза полем зору, приховані за пагорбами чи стоять на місці. З увімкненими *Вгадані моби* та великою *Промальовка мобів* гра також більше не пригальмовує злегка щосекунди.
 
-zh_cn: 大量远处生物对帧率的负担更轻：视野外或被山丘挡住的生物现在在每帧中占用的时间少得多。开启*推测的生物*并使用较大的*生物渲染距离*时，游戏也不再每秒轻微卡顿一次。
+zh_cn: 大量远处生物占用的游戏时间大幅减少，无论它们在视野外、被山丘挡住还是站着不动。开启*推测的生物*并使用较大的*生物渲染距离*时，游戏也不再每秒轻微卡顿一次。
 
-zh_tw: 大量遠處生物對影格率的負擔更輕：視野外或被山丘擋住的生物現在在每個影格中佔用的時間少得多。開啟*推測的生物*並使用較大的*生物顯示距離*時，遊戲也不再每秒輕微卡頓一次。
+zh_tw: 大量遠處生物佔用的遊戲時間大幅減少，無論牠們在視野外、被山丘擋住還是站著不動。開啟*推測的生物*並使用較大的*生物顯示距離*時，遊戲也不再每秒輕微卡頓一次。
 
-ja: 遠くにいる大量のMobによるフレームレートへの負担が軽くなり、視野の外にいるMobや丘の後ろに隠れたMobが各フレームで使う時間が大幅に減りました。*推測したMob*をオンにして*Mobの描画距離*を大きくしていても、毎秒わずかにカクつくことがなくなりました。
+ja: 遠くにいる大量のMobが使うゲームの時間が、視野の外にいる場合も、丘の後ろに隠れている場合も、じっとしている場合も、大幅に減りました。*推測したMob*をオンにして*Mobの描画距離*を大きくしていても、毎秒わずかにカクつくことがなくなりました。
 
-ko: 멀리 있는 많은 몹이 프레임 속도에 주는 부담이 줄어, 시야 밖에 있거나 언덕 뒤에 가려진 몹이 매 프레임에서 차지하는 시간이 크게 줄었습니다. *추측된 몹*을 켜고 *몹 렌더 거리*를 크게 설정해도 더 이상 매초 살짝 끊기지 않습니다.
+ko: 멀리 있는 많은 몹이 차지하는 게임 시간이 시야 밖에 있든, 언덕 뒤에 가려져 있든, 가만히 서 있든 크게 줄었습니다. *추측된 몹*을 켜고 *몹 렌더 거리*를 크게 설정해도 더 이상 매초 살짝 끊기지 않습니다.
