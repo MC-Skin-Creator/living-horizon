@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 532
 
 en: Fixed walking mobs in octahedral images looking stretched or cut off at each step when seen from above, with *Animated Pictures* on. Their walk takes a little more video memory.
 
