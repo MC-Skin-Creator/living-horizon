@@ -1857,7 +1857,10 @@ the order of the fogs, both with fake adapters.
 The shaders' depth arithmetic is written once, `shaders/include/far_depth.glsl`: the OpenGL
 programs splice it in (`GlPrograms`), 26.3's take it with `#include`, and `DepthMath` mirrors it
 in Java for `DepthMathTest`. The `depthview` game test compiles every program, those only Voxy,
-Distant Horizons or Lodistance would use included.
+Distant Horizons or Lodistance would use included, and 26.3's fragment shaders as OpenGL reads
+them, on an older game too. Those are listed once, with the defines their pipelines give them
+(`compat/FarDepthShader`): `FarDepthGpu`'s pipelines and that compile both read the list, which
+`FarDepthShaderTest` holds them to.
 
 ### Voxy under a shader pack
 

@@ -1374,6 +1374,12 @@ come back, add it here in the same pull request: this file is what the next sess
   call, and was more than half of it. A puppet never moves through the game: its feet are set with
   `Puppets.stand`, never `setOnGround`. The nearest spots are chosen again only as the camera moves
   a block, a spot changes or a second passes. The `restingcost` scenario measures it.
+- **`depthview` failing on a name "undeclared" in a `far_*.fsh` shader** (`EMPTY` in
+  `far_fade_mask`; 26.3's own pipelines compile it fine): `FarDepth.compileAll` compiles 26.3's
+  fragment shaders as plain OpenGL, without the game's shader loader and its defines. A shader and
+  its defines are named in `compat/FarDepthShader` alone, which `FarDepthGpu`'s pipelines
+  (`pipeline(name, shader)`) and that compile read; `FarDepthShaderTest` fails on a
+  `withShaderDefine` or `withFragmentShader` written on a pipeline, and on a capital name no one declares.
 - **Depth arithmetic** (a distance to a depth and back, in any layout, a matrix stored either
   way, its inverse, the rectangles written into Voxy's depth) lives in `render/DepthMath`, which
   asks the game nothing. A fix to the depth code adds a case to `DepthMathTest`.

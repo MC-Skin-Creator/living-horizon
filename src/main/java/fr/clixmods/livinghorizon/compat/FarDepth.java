@@ -15,10 +15,6 @@ import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL33C;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 
 /**
  * The far terrain's depth in the depth buffer while the entities are drawn, and only then: so
@@ -1087,8 +1083,8 @@ public final class FarDepth {
     /**
      * Compiles every OpenGL program here, the adapters' too ({@link DepthMerge#compile()}, those
      * only their mods would ask for), and the fragment shaders of {@code FarDepthGpu} (26.3) as
-     * OpenGL reads them, and throws at the first that fails: the game tests run without these
-     * mods, and on an older game.
+     * OpenGL reads them, with the defines their pipelines give them ({@link FarDepthShader}), and
+     * throws at the first that fails: the game tests run without these mods, and on an older game.
      */
     public static void compileAll() {
         int[] programs = {
@@ -1098,15 +1094,8 @@ public final class FarDepth {
         };
         for (int program : programs) GL20C.glDeleteProgram(program);
         FarTerrainMods.compile();
-        for (String name : new String[]{"far_depth_merge", "far_fade_mask", "far_depth_view", "far_visibility"}) {
-            String file = "/assets/livinghorizon/shaders/core/" + name + ".fsh";
-            try (InputStream in = FarDepth.class.getResourceAsStream(file)) {
-                if (in == null) throw new IllegalStateException("missing " + file);
-                String source = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                GL20C.glDeleteShader(GlPrograms.shader(name, GL20C.GL_FRAGMENT_SHADER, source));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+        for (FarDepthShader shader : FarDepthShader.values()) {
+            GL20C.glDeleteShader(GlPrograms.shader(shader.file(), GL20C.GL_FRAGMENT_SHADER, shader.openGlSource()));
         }
     }
 }
