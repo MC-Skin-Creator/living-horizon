@@ -79,6 +79,17 @@ noise = 10
 tolerance = 16
 max_pixels = 12
 
+# Thousands of mobs foreseen in a usual world, seen from one view (`jars` only, CROWD_VERSION in
+# jars.py): for what a crowd costs. Asked for by name, `--profiles crowd`.
+[profiles.crowd]
+# The game grows the trees of new land a little differently at each launch: its picture is kept to
+# look at, never counted as changed.
+max_pixels = 1000000
+mods = ["sodium"]
+crowd = true
+noise = 2
+tolerance = 6
+
 # Between versions the game itself draws a little differently (its sky, its lighting): those
 # comparisons only inform, with these looser limits: `max_changed` is a share of the steady pixels.
 [cross_version]
