@@ -1334,6 +1334,15 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+  A section's worst of 15 to 40 ms in such a log, a few times a minute (*Frame: extraction* most
+  often, the longest section): a pause of the garbage collector that fell inside it, not the
+  section's work. In a player's three logs, 37 of the 39 windows with such a spike had a
+  collection, each about as long as the spike, and the 584 windows without one had the other 2. The
+  `allocated by this thread` line says what the game's thread allocates in all and how much of it
+  is the mod's ticks and extraction: the extraction made a box for each copy it read
+  (`CullBox.of`) and a key and a record for each picture it looked up (`ImpostorKey.octahedral`),
+  250 to 490 KB a frame with thousands in view. How long a pause lasts is the game's Java and
+  its settings (`-XX:+UseZGC` has none to speak of), not the mod.
 - **Distant Horizons costing more frames than Voxy** (issue #380's kind of report, with it):
   measure the mod's code, not the frame time, in the `perf` scenario with `--with
   distanthorizons` on 26.3 (its own work makes the frame time swing by 20 ms there), and profile
