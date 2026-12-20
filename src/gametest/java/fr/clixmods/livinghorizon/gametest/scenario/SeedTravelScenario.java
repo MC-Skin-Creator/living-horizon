@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * round on the spot, then stand boxed in stone. What the guessed mobs, choosing and the frame's
  * extraction cost the game's thread, every ten seconds; the guessed mobs must stay cheap there,
  * and the copies out of view or behind blocks must be left out of the frame from their rows.
+ * Before they travel, every copy is set walking: those nobody draws must cost next to nothing.
  */
 public final class SeedTravelScenario implements Scenario {
     private static final int MOST = 3762, REACH = 3531;
@@ -46,6 +47,7 @@ public final class SeedTravelScenario implements Scenario {
                 context.waitTicks(200);
                 Scene.log("seedtravel still, " + second + " s: " + costs(context));
             }
+            walking(context);
             double worst = 0;
             for (int second = 1; second <= 40; second++) {
                 Scene.command(world, "execute as @p at @s run tp @s ~16 ~ ~");
@@ -128,6 +130,41 @@ public final class SeedTravelScenario implements Scenario {
                 config.optTinyCulling = defaults.optTinyCulling;
                 config.hideOccludedMobs = defaults.hideOccludedMobs;
                 config.optGlance = defaults.optGlance;
+            });
+        }
+    }
+
+    /**
+     * Every copy walking, however small or far (<i>Min. Animated Size</i> 0, <i>Animation Distance</i>
+     * unlimited, a player's settings): what moving them costs with those nobody draws left where
+     * they are, and without. In that player's log the copies' tick took 4 to 8 ms, twenty times a
+     * second, for 3700 copies of which 60 to 300 were drawn. (That those drawn walk all the same,
+     * and the others once looked at again, is the {@code stillmobs} scenario's.)
+     */
+    private static void walking(ClientGameTestContext context) {
+        Scene.configure(context, config -> {
+            config.animationMinPixels = 0;
+            config.animationMaxDistance = 0;
+        });
+        try {
+            double[] cost = new double[2];
+            for (boolean freeze : new boolean[]{false, true}) {
+                Scene.configure(context, config -> config.optFreezeHidden = freeze);
+                context.waitTicks(200);
+                cost[freeze ? 1 : 0] = context.computeOnClient(minecraft ->
+                        Profile.Section.TICK_MOBS_MOTION.cpu().average() / 1e6);
+                Scene.log("seedtravel walking, undrawn " + (freeze ? "frozen" : "moved") + ": " + costs(context));
+            }
+            if (cost[1] > cost[0] / 3) {
+                throw new AssertionError("Moving the copies took " + cost[1] + " ms a tick with those nobody draws frozen, "
+                        + cost[0] + " ms without");
+            }
+        } finally {
+            Scene.configure(context, config -> {
+                FarConfig defaults = new FarConfig();
+                config.animationMinPixels = defaults.animationMinPixels;
+                config.animationMaxDistance = defaults.animationMaxDistance;
+                config.optFreezeHidden = defaults.optFreezeHidden;
             });
         }
     }
