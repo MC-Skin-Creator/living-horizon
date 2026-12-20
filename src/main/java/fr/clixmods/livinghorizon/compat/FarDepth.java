@@ -227,8 +227,19 @@ public final class FarDepth {
         return FRAME.gpuMerge && FRAME.armed;
     }
 
+    /** Whether the merge is on this frame, once {@link #gpuMerge()} let it start: the translucent step's too. */
+    public static boolean gpuMerges() {
+        return FRAME.gpuMerge;
+    }
+
+    /** Whether a far-terrain mod's fade is to leave the figures alone this frame. */
     public static boolean gpuFade() {
         return FRAME.gpuFade;
+    }
+
+    /** {@link #gpuFade()}, for the world's entities about to be drawn: see {@link #gpuMerge()}. */
+    public static boolean gpuFigures() {
+        return FRAME.gpuFade && FRAME.armed;
     }
 
     public static Matrix4fc viewProjection() {

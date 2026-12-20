@@ -165,6 +165,15 @@ public final class Scene {
      * A new flat world at noon, still: no day cycle, no weather, no mobs spawning. The
      * player stands at 0, 0 facing south (+z). Close it when done (try-with-resources).
      */
+    /**
+     * The far terrain's depth and fade left alone or worked on as by default, the distant mobs kept
+     * either way: left alone, the ground is drawn as without the mod. Turning the distant mobs off and
+     * on again loses them for seconds, and <i>enabled</i> turns the distant players off only.
+     */
+    public static void farDepth(FarConfig config, boolean on) {
+        config.depthOcclusion = config.optDhFade = on;
+    }
+
     public static TestSingleplayerContext flatWorld(ClientGameTestContext context) {
         TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create();
         // The chunks round the player draw slowly without a graphics card.
