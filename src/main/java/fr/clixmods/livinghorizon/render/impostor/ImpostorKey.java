@@ -283,7 +283,9 @@ public record ImpostorKey(String type, long appearance, int posture) {
     public static void forget(ImpostorKey key) {
         HEIGHTS.remove(key);
         WALKS.remove(key);
-        OCTAHEDRAL.remove(key);
+        DERIVED.remove(key);
+        // An octahedral key let go is made again, and filed again, the next time it is asked for.
+        if (OCTAHEDRAL.remove(key) != null) DERIVED.values().removeIf(derived -> derived.key.equals(key));
     }
 
     /** Mixed into the key of an octahedral picture, so that it never meets the classic one. */
@@ -306,10 +308,20 @@ public record ImpostorKey(String type, long appearance, int posture) {
      */
     public static ImpostorKey octahedral(ImpostorKey key, int grid, boolean shader, boolean normals) {
         int variant = grid | (shader ? 1 << 8 : 0) | (normals ? 1 << 9 : 0);
+        // Asked for every picture drawn, every frame: the key made the last time, while it is baked this way.
+        Derived last = DERIVED.get(key);
+        if (last != null && last.variant == variant) return last.key;
         ImpostorKey octa = new ImpostorKey(key.type, key.appearance * 31 + OCTA_SALT * (variant + 1), key.posture);
         OCTAHEDRAL.putIfAbsent(octa, new Octahedral(key, grid, shader, normals));
+        DERIVED.put(key, new Derived(variant, octa));
         return octa;
     }
+
+    /** The octahedral key last made from a classic one, and how it is baked ({@link #octahedral(ImpostorKey, int, boolean, boolean)}). */
+    private record Derived(int variant, ImpostorKey key) {
+    }
+
+    private static final Map<ImpostorKey, Derived> DERIVED = new HashMap<>();
 
     /** What an octahedral key stands for, null for a classic one. */
     public static @Nullable Octahedral octahedral(ImpostorKey key) {
@@ -329,6 +341,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
         FIRST_TEXTURES.clear();
         WALKS.clear();
         OCTAHEDRAL.clear();
+        DERIVED.clear();
     }
 
     /** What has been learnt to leave out, a copy: by kind of mob, then by synched value. */

@@ -235,6 +235,16 @@ public final class GhostRenderer {
         // Its culling box already kept: one test, the box the game culls it by, which holds its
         // hitbox. Thousands of copies out of view were tested twice, the hitbox then that box.
         if (kept != null && kept.known()) {
+            // From the numbers kept, no box made: one for each copy read, each frame, was half of what the extraction allocated.
+            CullBox.Kept numbers = CullBox.keptOrNull(entity, frameTick, kept);
+            if (numbers != null) {
+                if (numbers.none) return count(null);
+                double size = Math.max(0.5, Math.max(numbers.maxY - numbers.minY,
+                        Math.max(numbers.maxX - numbers.minX, numbers.maxZ - numbers.minZ)));
+                return count(why(entity.getX() + (numbers.minX + numbers.maxX) * 0.5 - eyeX,
+                        entity.getY() + (numbers.minY + numbers.maxY) * 0.5 - eyeY,
+                        entity.getZ() + (numbers.minZ + numbers.maxZ) * 0.5 - eyeZ, size, mayVanish));
+            }
             AABB box = CullBox.of(entity, frameTick, kept);
             return count(box == null ? null : why(box, mayVanish));
         }
@@ -609,6 +619,7 @@ public final class GhostRenderer {
         view(camera, minecraft);
         prewarm(config);
         long started = System.nanoTime();
+        long allocated = fr.clixmods.livinghorizon.debug.Allocation.begin();
         drawn = 0;
         skipped = 0;
         strode = striding;
@@ -675,6 +686,7 @@ public final class GhostRenderer {
             }
         }
         if (LiveTrace.on) LiveTrace.endFrame(ImpostorAtlas.octahedralLive(), LiveTiles.used());
+        fr.clixmods.livinghorizon.debug.Allocation.endFrame(allocated);
         Stats.extract(System.nanoTime() - started, drawn, skipped);
         Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
         Profile.frame();
