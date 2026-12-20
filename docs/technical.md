@@ -1888,7 +1888,7 @@ paints its terrain over distant mobs.
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
 through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
-Horizons' depth stays in the game's for the rest of the frame, which its fade treats as sky.
+Horizons' depth stays in the game's for the rest of the frame.
 It is merged only where its terrain lies past the chunks the game holds: over them the game
 draws its own terrain, and its water, drawn after the entities against this depth, fought with
 Distant Horizons' own water (issue #469). Which chunks of the render distance (`DepthMath.chunks`)
@@ -1931,7 +1931,12 @@ the giving back, the visibility test and the depth view take that fraction (`Sha
 to go between the depth and the screen.
 
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
-after. With OpenGL the merge and both fades (a copy, the mask and the copy back, for each of
+after, as the OpenGL path does: the pixels emptied (`far_fade_mask.fsh`) are those whose depth
+changed as the entities were drawn, in the solid step or the translucent one (`FarDepthGpu.Step`
+keeps the depth on both sides of each), and that nothing was drawn over since. The game's terrain
+and water keep theirs, and fade as without the mod. The pass is split for the fade alone too, with
+*Hide Behind Far Terrain* off; one that could not be split leaves the fade alone, our figures
+painted over. With OpenGL the merge and both fades (a copy, the mask and the copy back, for each of
 its two fades) are held to the figures' rectangle (`FarDepth.gpuRegion`, see
 [Only around the figures](#only-around-the-figures)): over the whole screen they were seven
 full-screen passes a frame. With Vulkan, whose scissor counts from the top, they cover the

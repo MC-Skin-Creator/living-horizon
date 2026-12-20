@@ -422,7 +422,8 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Players or slimes painted over by Distant Horizons' terrain** (other mobs fine, Voxy fine;
   without a shader pack): its fade runs after the translucent step, where players and a slime's
   outer layer are drawn. `FarDepth.beforeFade` unmasks that step's copies too (`lateFade`); a
-  pixel left out of the mask is faded into its terrain. On 26.3 the GPU path's mask needs none.
+  pixel left out of the mask is faded into its terrain. From 26.3 the GPU path keeps that step's own
+  pair of depths (`FarDepthGpu.TRANSLUCENT`).
 - **Distant Horizons' terrain in front of mobs standing before it** (a far mob cut by the hill
   behind it, from 26.1): the game makes its projection inside `Camera.update`, from `depthFar`.
   `CameraMixin` pushes that plane out right after it is set, before the projection; pushed at
@@ -669,7 +670,15 @@ come back, add it here in the same pull request: this file is what the next sess
   Mobs through Distant Horizons' terrain near the player, sky in the depth view there (chunks
   within the render distance the game has not loaded, which it draws alone): the merge left out
   the whole square of the render distance. It reads which chunks the game holds instead, a texel
-  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`), the fade mask too.
+  each (`FarDepthGpu.uploadChunks`, `DepthMath.chunkCell`).
+- **A hard edge between the game's terrain and Distant Horizons', on water most of all** (26.3 and later,
+  without a shader pack, with a distant mob in view; gone with *DH Fade* off): the fade's mask held more
+  than our figures. It guessed them, as whatever stood in front of Distant Horizons' terrain or past the
+  game's chunks: the game's water over a lake bed, and grass a little above it, never faded. It empties
+  the pixels that changed as the entities were drawn and nothing else (`far_fade_mask.fsh`, from the
+  depths `FarDepthGpu` keeps before and after each step). The `dhfade` scenario compares the ground with
+  the fade left alone. `enabled` turns off the distant players only: `dhwater` compared the mod with
+  itself and missed it. A picture "without the mod" takes `Scene.farDepth(config, false)`.
 - **Distant mobs behind Distant Horizons' hills all drawn, though none shows** (*Skip Hidden Mobs* skips
   nothing, their boxes say copy; 26.3 with OpenGL, without a shader pack; fine with Vulkan, with Voxy or
   with a pack; "No color buffer" in the log every frame): Distant Horizons 3.4.1 reads the depth under the
