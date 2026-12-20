@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -75,5 +76,29 @@ class ImpostorWalkTest {
     @Test
     void negativePositionsWrap() {
         assertEquals(ImpostorWalk.frame(ImpostorWalk.PERIOD / 2, 1f), ImpostorWalk.frame(-ImpostorWalk.PERIOD / 2, 1f));
+    }
+
+    /** The heights an octahedral sheet of {@code grid} frames a side sees its figure from, in whole degrees. */
+    private static Set<Integer> heights(int grid) {
+        Set<Integer> heights = new HashSet<>();
+        for (int frame = 0; frame < ImpostorViews.frames(grid); frame++) heights.add(Math.round(ImpostorViews.frameElevation(frame, grid)));
+        return heights;
+    }
+
+    @Test
+    void stepsAreSeenFromTheHeightsTheirRestingPictureIs() {
+        // A step between two resting pictures is seen from the same heights, or it is another
+        // figure for a moment: from above, a 4x4 step blended the horizon with 63 degrees.
+        for (int grid = FarConfig.MIN_OCTA_GRID; grid <= ImpostorWalk.MAX_GRID; grid++) {
+            assertEquals(grid, ImpostorWalk.grid(grid));
+        }
+        assertEquals(heights(8), heights(ImpostorWalk.grid(8)));
+        assertTrue(heights(ImpostorWalk.grid(8)).stream().anyMatch(height -> height >= 75), "a step seen from nearly straight above");
+    }
+
+    @Test
+    void stepsOfAFineGridAreBoundedStill() {
+        // Each step takes as much as a resting picture: a grid of 16 would make each 256 frames.
+        assertEquals(ImpostorWalk.MAX_GRID, ImpostorWalk.grid(FarConfig.MAX_OCTA_GRID));
     }
 }
