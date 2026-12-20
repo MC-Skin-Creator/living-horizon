@@ -892,6 +892,18 @@ come back, add it here in the same pull request: this file is what the next sess
   game's thread ("drawn on the game's thread"). With Vulkan (from 26.2) the thread is `VulkanBake`:
   reproduce with `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` (lavapipe and Vulkan's validation layers),
   whose messages in the log name what went wrong; only those after "Destroy" are the game closing.
+  Every simplified image red alone, shading kept (26.3 and later, with Ixeris; issue #466): the thread's
+  context shared nothing with the game's and read its own depth texture. Ixeris runs
+  `SDL_GL_CreateContext` on the main thread, where the game's context is not current, so
+  `BakeThread.start` calls SDL's function itself, past the Java method (not on macOS), and the first job
+  checks that the game's textures are textures there (`shares`), or the thread turns off ("does not
+  share the game's textures"). The `picturethread` scenario checks it (`run.sh picturethread --with ixeris`).
+  Villagers' simplified images without their biome's clothes, in bare skin, some of them only (from
+  1.21.9, baked on the game's thread: *Picture Thread* off, or a figure the thread does not take): the
+  views after the first replay the kept meshes (`BakeReplay.replay`), and handed all at one order the
+  game groups them by render type in no order of its own, so the skin was drawn over the clothes at the
+  same depth. Each mesh goes at an order of its own, as drawn (`Sink.drawInOrder`); the `villagervariants`
+  scenario compares both threads' pictures.
 - **Simplified images never made again after a resource pack or a skin changed, or the game crashing in
   the driver** (`nvoglv64.dll` under `vkUpdateDescriptorSets`, from `VulkanBake.draw`, thread "Living
   Horizon picture drawing (Vulkan)"; issue #487): a texture the game closed, its image view destroyed two

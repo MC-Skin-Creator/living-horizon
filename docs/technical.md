@@ -1336,7 +1336,13 @@ spyglass is its model, not a magnified picture.
   coordinates, not in quads, or whose texture is not found keeps the figure on the game's path, said
   once per type in the log. The `threadadapters` scenario bakes a spider, an enderman, a charged
   creeper and an enchanted zombie both ways. The game hands every SDL window's events to its own window, so
-  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows. The colours and depth
+  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows.
+  From 26.3 its context is made with SDL's own `SDL_GL_CreateContext`, past LWJGL's Java method, on the
+  game's thread, where the game's context is current: Ixeris hands that method to the main thread, where
+  none is, and the context shared nothing (every picture red, from the thread's own depth texture). Not
+  on macOS, whose contexts are made on the main thread. Whatever the cause, the first job checks that its
+  textures are textures in the thread's context (`glIsTexture`, before the thread makes any of its own),
+  and turns the thread off if not. The colours and depth
   come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
   thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
   **With Vulkan** (26.2 and later, `VulkanBake`) the same jobs are drawn with the game's own Vulkan
