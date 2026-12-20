@@ -5,12 +5,15 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.ServerConfig;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,6 +26,10 @@ import java.util.List;
  * is half the server's: the game stops drawing a cow long before the server stops sending
  * it. The player walks away from a line of cows and back, and at every step each cow is drawn
  * by someone: the game, the mod for the real cow, or its copy. None is left out on the way.
+ *
+ * <p>The mod draws the real cow in two places: past the game's entity distance, and inside it past
+ * "Simplification Distance", where the game leaves the cow to the mod as a picture. The line starts
+ * with cows in both, and the second ones count as the first do.
  *
  * <p>Then the server sends less far, as a LAN host does when it lowers its own "Entity
  * Distance": the cows it stops sending are drawn as copies, not hidden as too close.
@@ -63,6 +70,8 @@ public final class HandoverScenario implements Scenario {
                 server.runCommand("tp @a 0 -60 0 0 0");
                 context.waitTicks(200);
                 step(context, 0, "start", gaps);
+                int left = context.computeOnClient(HandoverScenario::leftToMod);
+                if (left == 0) throw new AssertionError("no cow inside the game's entity distance is left to the mod as a picture");
                 for (int z = -STRIDE; z >= -BACK; z -= STRIDE) walk(context, server, z, "away", gaps);
                 context.waitTicks(100);
                 step(context, -BACK, "far", gaps);
@@ -116,10 +125,24 @@ public final class HandoverScenario implements Scenario {
                 others.append(' ').append(mark.name().toLowerCase()).append('=').append(DebugMarks.count(mark));
             }
             int drawn = game + live + copy;
-            String line = way + " z=" + z + " game=" + game + " live=" + live + " copy=" + copy + others;
+            String line = way + " z=" + z + " game=" + game + " live=" + live + " copy=" + copy + others
+                    + " (" + leftToMod(minecraft) + " of the game's left to the mod)";
             Scene.log("handover " + line);
             if (drawn < COWS) gaps.add(line);
         });
+    }
+
+    /** The cows inside the game's entity distance that the mod draws as pictures in its place. */
+    private static int leftToMod(Minecraft minecraft) {
+        Vec3 eye = minecraft.player.getEyePosition();
+        int left = 0;
+        for (Entity entity : minecraft.level.entitiesForRendering()) {
+            if (entity.getType() == EntityType.COW && entity.shouldRender(eye.x, eye.y, eye.z)
+                    && GhostRenderer.pictured(entity)) {
+                left++;
+            }
+        }
+        return left;
     }
 
     private static String read(Path file) {
