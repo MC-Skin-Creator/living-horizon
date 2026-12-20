@@ -2,6 +2,52 @@
 
 ## Prochaine version
 
+## 0.22.0 — 2026-12-20
+
+Prise en charge de Minecraft 26.4, un mode de simplification pour chaque type de créature, d'entité et de joueur, et des images simplifiées plus légères et plus nettes.
+
+### Serveur
+
+#### Changements
+- La mise à jour complète que le serveur envoie toutes les cinq secondes est maintenant répartie sur ces secondes, quelques joueurs à la fois : les serveurs très fréquentés saccadent moins. (#481)
+
+#### Corrections
+- Correction des pics de lag toutes les quelques secondes sur les serveurs avec beaucoup de créatures, et chaque minute pendant la sauvegarde de ce qu'ils partagent. Les serveurs démarrent aussi plus vite : les joueurs que le monde avait avant le mod ne sont lus que la première fois. (#212)
+
+### Client
+
+#### Ajouts
+- Ajout de la prise en charge de Minecraft 26.4, sur Fabric et NeoForge, avec les réglages aussi dans les paramètres vidéo de Sodium. Forge et Quilt ne sont pas encore pris en charge sur cette version. (#369)
+- Ajout de l'impact sur les performances de chaque réglage de *Simplification* dans son infobulle, de *Faible* à *Élevé*, comme Sodium le fait pour les siens, pour choisir plus facilement quoi baisser sur un ordinateur moins puissant. (#444)
+
+#### Changements
+- Les images octaédriques prennent maintenant bien moins de mémoire vidéo, sans changement visible, même avec des packs de ressources aux nombreuses couleurs : bien plus d'entre elles tiennent dans *Mémoire des images de créatures* et *Mémoire des images de joueurs*. (#464)
+- *Créatures simplifiées*, *Entités simplifiées* et *Joueurs simplifiés* choisissent maintenant chacun entre *Non*, *Classique* et *Octaédrique*, et *Oiseaux simplifiés* entre *Non* et *Classique* : les créatures peuvent garder des images octaédriques pendant que les joueurs en ont des classiques. Le bouton séparé *Mode octaédrique* disparaît ; vos choix actuels sont conservés. (#444)
+
+#### Corrections
+- Correction des images simplifiées qui montraient parfois des morceaux d'une autre créature, comme un Blaze avec des parties de vache. (Minecraft 1.20.1 à 1.21.5.) (#493)
+- Correction des créatures lointaines qui clignotaient quand une colline les cachait presque entièrement. (#529)
+- Correction des créatures lointaines qui disparaissaient et revenaient sans cesse, même sans bouger, dans les mondes où vous en avez croisé beaucoup. (#529)
+- Correction des créatures qui disparaissaient un instant près de la *Distance de simplification* en repassant de leur image simplifiée à leur modèle. (#501)
+- Correction des créatures lointaines qui couraient rejoindre leur place à votre approche en solo : elles y vont maintenant en marchant. (#529)
+- Correction des créatures qui disparaissaient au bord d'une courte distance d'affichage, puis revenaient ailleurs, lors de vos allers-retours. (#529)
+- Correction des images octaédriques qui paraissaient plus minces et plus floues que leurs modèles, surtout de face : un cheval ou un poulet vu de face ne se réduit plus à une fine lamelle, et les yeux d'un villageois ou le groin d'un cochon sont aussi nets que dans les images classiques. (#464)
+- Correction des créatures lointaines qui restaient des modèles 3D complets une fois la *Mémoire des images de créatures* pleine, après un changement de *Normal map* ou de *Grille octaédrique*, l'activation ou la désactivation d'un pack de shaders, un changement de mode de simplification ou la rencontre d'un nouveau type de créature. (#464)
+- Correction des images simplifiées des Blazes et des Allays, et des yeux des araignées et des Endermen, qui s'éteignaient dans la nuit au lieu de briller comme les créatures elles-mêmes, avec ou sans shaders. (#492)
+- Correction des images simplifiées des créatures et joueurs lointains qui ne revenaient plus après un changement de pack de ressources avec Vulkan, jusqu'au redémarrage du jeu. (Minecraft 26.2 et plus.) (#494)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Book of Dragons**: Correction des dragons lointains visibles à travers les collines de Voxy et de Distant Horizons. (Forge 1.20.1 et NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Correction des anacondas, serpents d'os, scolopendres des cavernes et vers du Néant qui n'affichaient que leur tête ou se disloquaient au loin, chaque partie partant de son côté ; ils gardent tout leur corps, dans leurs propres couleurs, et restent là où ils ont été vus pour la dernière fois. (#435)
+- **Cobblemon**: Correction des Pokémon lointains qui se changeaient en un autre Pokémon au hasard une fois hors de vue ; ils gardent maintenant leur espèce, leur forme et leurs couleurs chromatiques. (#432)
+- **Distant Horizons**: Plus léger pour les FPS à ses côtés : sur Minecraft 26.3, cacher les créatures derrière ses collines et les garder hors de son fondu ne touche plus que la partie de l'écran où elles se trouvent. (#438)
+- **Distant Horizons**: Correction d'une démarcation nette, surtout visible sur l'eau, là où le terrain du jeu rejoint le sien : les deux se fondent de nouveau en douceur. (Minecraft 26.3 et plus, sans pack de shaders.) (#530)
+- **Farfield**: Ajout de sa prise en charge. Les créatures lointaines apparaissent sur son terrain lointain et marchent sur son sol au lieu de disparaître au-delà de la distance d'affichage, et les créatures et joueurs lointains se cachent derrière ses collines comme derrière n'importe quelle autre. (Sans shaders.) (#451)
+- **Packs de shaders**: Les images octaédriques tournent maintenant en douceur quand vous en faites le tour, comme sans shaders, au lieu de sauter d'une image à l'autre, et gardent l'ombrage de leur modèle, si bien qu'*Éclairage des shaders* ne les modifie plus. (#501)
+- **Quark**: Correction des images simplifiées des vaches, cochons et poules lointains qui portaient toutes la texture variante du premier représenté ; il en va de même pour tout autre mod qui donne à chaque créature sa propre texture. (#431)
+- **Distant Horizons avec Iris**: Correction des créatures lointaines visibles à travers ses collines avec un pack de shaders. (Minecraft 26.3, avec Iris 1.12.) (#484)
+
 ## 0.21.1 — 2026-12-18
 
 ### Client

@@ -2,6 +2,52 @@
 
 ## Nächste Version
 
+## 0.22.0 — 2026-12-20
+
+Unterstützung für Minecraft 26.4, ein Vereinfachungsmodus für jede Art von Figur und leichtere, schärfere vereinfachte Bilder.
+
+### Server
+
+#### Geändert
+- Das vollständige Update, das der Server alle fünf Sekunden sendet, verteilt sich jetzt über diese Sekunden, wenige Spieler auf einmal, sodass volle Server weniger ruckeln. (#481)
+
+#### Behoben
+- Fehler behoben, bei dem Server mit vielen Kreaturen alle paar Sekunden Lag-Spitzen hatten, und jede Minute beim Speichern dessen, was sie teilen. Server starten außerdem schneller: Die Spieler, die eine Welt vor der Mod hatte, werden nur beim ersten Mal gelesen. (#212)
+
+### Client
+
+#### Hinzugefügt
+- Unterstützung für Minecraft 26.4 hinzugefügt, mit Fabric und NeoForge, die Einstellungen auch in Sodiums Grafikeinstellungen. Forge und Quilt werden auf dieser Version noch nicht unterstützt. (#369)
+- Den Leistungseinfluss jeder Einstellung unter *Vereinfachung* zu ihrem Tooltip hinzugefügt, von *Gering* bis *Hoch*, wie Sodium es für seine eigenen tut, damit sich auf einem schwächeren Rechner leichter entscheiden lässt, was man herunterregelt. (#444)
+
+#### Geändert
+- Oktaeder-Bilder brauchen jetzt viel weniger Grafikspeicher, ohne sichtbaren Unterschied, selbst mit Ressourcenpaketen mit vielen Farben, sodass viel mehr in *Speicher für Kreaturenbilder* und *Speicher für Spielerbilder* passen. (#464)
+- *Vereinfachte Kreaturen*, *Vereinfachte Objekte* und *Vereinfachte Spieler* wählen jetzt jeweils zwischen *Aus*, *Klassisch* und *Oktaeder*, und *Vereinfachte Vögel* zwischen *Aus* und *Klassisch*: Kreaturen können Oktaeder-Bilder behalten, während Spieler klassische nutzen. Die eigene Schaltfläche *Oktaeder-Modus* entfällt; deine bisherige Wahl bleibt erhalten. (#444)
+
+#### Behoben
+- Fehler behoben, bei dem vereinfachte Bilder manchmal Teile einer anderen Kreatur zeigten, etwa eine Lohe mit Teilen einer Kuh. (Minecraft 1.20.1 bis 1.21.5.) (#493)
+- Fehler behoben, bei dem entfernte Kreaturen flackerten, wenn ein Hügel sie größtenteils verdeckte. (#529)
+- Fehler behoben, bei dem entfernte Kreaturen in Welten, in denen du vielen Kreaturen begegnet bist, ständig verschwanden und wieder auftauchten, selbst im Stillstand. (#529)
+- Fehler behoben, bei dem Kreaturen nahe der *Vereinfachungsweite* kurz verschwanden, wenn sie von ihrem vereinfachten Bild zurück zu ihrem Modell wechselten. (#501)
+- Fehler behoben, bei dem entfernte Kreaturen im Einzelspieler an ihren Platz rannten, wenn du dich näherst: Sie gehen jetzt dorthin. (#529)
+- Fehler behoben, bei dem Kreaturen am Rand einer kurzen Sichtweite verschwanden und an anderer Stelle wieder auftauchten, wenn du hin und her läufst. (#529)
+- Fehler behoben, bei dem Oktaeder-Bilder dünner und unschärfer als ihre Modelle wirkten, vor allem von vorn: Ein Pferd oder ein Huhn, von vorn gesehen, schrumpft nicht mehr zu einem schmalen Streifen, und die Augen eines Dorfbewohners oder die Schnauze eines Schweins sind so scharf wie in klassischen Bildern. (#464)
+- Fehler behoben, bei dem ferne Kreaturen vollständige 3D-Modelle blieben, sobald *Speicher für Kreaturenbilder* voll war, nachdem du *Normal-Map* oder *Oktaeder-Raster* geändert, ein Shaderpaket ein- oder ausgeschaltet, den Vereinfachungsmodus gewechselt oder eine neue Art von Kreatur getroffen hast. (#464)
+- Fehler behoben, bei dem die vereinfachten Bilder von Lohen und Hilfsgeistern sowie die Augen von Spinnen und Endermen in der Nacht verblassten, statt wie die Kreaturen selbst zu leuchten, mit oder ohne Shader. (#492)
+- Fehler behoben, bei dem die vereinfachten Bilder ferner Kreaturen und Spieler mit Vulkan nach einem Wechsel des Ressourcenpakets nie zurückkamen, bis du das Spiel neu gestartet hast. (Minecraft 26.2 und neuer.) (#494)
+- Weitere Fehlerbehebungen und Verbesserungen.
+
+#### Kompatibilität
+- **Book of Dragons**: Fehler behoben, bei dem ferne Drachen durch die Hügel von Voxy und Distant Horizons sichtbar waren. (Forge 1.20.1 und NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Fehler behoben, bei dem Anakondas, Knochenschlangen, Höhlenhundertfüßer und Leerenwürmer in der Ferne nur ihren Kopf zeigten oder auseinanderfielen, weil jedes Teil für sich davonlief; sie behalten jetzt ihren ganzen Körper in ihren eigenen Farben und bleiben dort, wo sie zuletzt gesehen wurden. (#435)
+- **Cobblemon**: Fehler behoben, bei dem sich ferne Pokémon außer Sicht in ein zufälliges anderes Pokémon verwandelten; sie behalten jetzt ihre Art, ihre Form und ihre schillernden Farben. (#432)
+- **Distant Horizons**: Schonender für die Bildrate daneben: In Minecraft 26.3 betrifft das Verbergen von Kreaturen hinter seinen Hügeln und das Heraushalten aus seiner Überblendung jetzt nur den Teil des Bildschirms, in dem sie stehen. (#438)
+- **Distant Horizons**: Harte Kante behoben, die vor allem auf Wasser dort zu sehen war, wo das Gelände des Spiels auf seines trifft: Beide gehen jetzt wieder weich ineinander über. (Minecraft 26.3 und neuer, ohne Shaderpaket.) (#530)
+- **Farfield**: Unterstützung hinzugefügt. Ferne Kreaturen erscheinen auf seinem fernen Gelände und laufen auf seinem Boden, statt jenseits der Sichtweite zu verschwinden, und ferne Kreaturen und Spieler verstecken sich hinter seinen Hügeln wie hinter jedem anderen. (Ohne Shader.) (#451)
+- **Shaderpakete**: Oktaeder-Bilder drehen sich jetzt flüssig, wenn du um sie herumgehst, wie ohne Shader, statt von einem Bild zum nächsten zu springen, und behalten die Schattierung ihres Modells, daher ändert *Shader-Beleuchtung* sie nicht mehr. (#501)
+- **Quark**: Fehler behoben, bei dem die vereinfachten Bilder ferner Kühe, Schweine und Hühner alle die Variantentextur des ersten abgebildeten trugen; dasselbe gilt für jede andere Mod, die jeder Kreatur eine eigene Textur gibt. (#431)
+- **Distant Horizons mit Iris**: Fehler behoben, bei dem ferne Kreaturen mit einem Shaderpaket durch seine Hügel sichtbar waren. (Minecraft 26.3, mit Iris 1.12.) (#484)
+
 ## 0.21.1 — 2026-12-18
 
 ### Client

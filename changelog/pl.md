@@ -2,6 +2,52 @@
 
 ## Następna wersja
 
+## 0.22.0 — 2026-12-20
+
+Obsługa Minecrafta 26.4, tryb uproszczenia dla każdego rodzaju postaci oraz lżejsze i ostrzejsze uproszczone obrazy.
+
+### Serwer
+
+#### Zmiany
+- Pełna aktualizacja, którą serwer wysyła co pięć sekund, jest teraz rozkładana na te sekundy, po kilku graczy naraz, więc zatłoczone serwery rzadziej przycinają. (#481)
+
+#### Poprawki
+- Naprawiono skoki lagu co kilka sekund na serwerach z wieloma stworzeniami i co minutę podczas zapisywania tego, co udostępniają. Serwery uruchamiają się też szybciej: gracze, których świat miał przed modem, są wczytywani tylko za pierwszym razem. (#212)
+
+### Klient
+
+#### Dodano
+- Dodano obsługę Minecrafta 26.4, na Fabric i NeoForge, z ustawieniami także w ustawieniach grafiki Sodium. Forge i Quilt nie są jeszcze obsługiwane w tej wersji. (#369)
+- Dodano wpływ na wydajność każdego ustawienia z sekcji *Uproszczenie* w jego podpowiedzi, od *Niski* do *Wysoki*, tak jak Sodium robi to dla swoich, aby łatwiej było wybrać, co obniżyć na słabszym komputerze. (#444)
+
+#### Zmiany
+- Obrazy oktaedryczne zajmują teraz znacznie mniej pamięci wideo, bez widocznej różnicy, nawet z paczkami zasobów o wielu kolorach, więc w *Pamięć obrazów stworzeń* i *Pamięć obrazów graczy* mieści się ich znacznie więcej. (#464)
+- *Uproszczone stworzenia*, *Uproszczone byty* i *Uproszczeni gracze* wybierają teraz każdy z osobna między *Wył.*, *Klasyczny* i *Oktaedryczny*, a *Uproszczone ptaki* między *Wył.* i *Klasyczny*: stworzenia mogą zachować obrazy oktaedryczne, a gracze klasyczne. Osobny przycisk *Tryb oktaedryczny* znika; twoje obecne wybory zostają zachowane. (#444)
+
+#### Poprawki
+- Naprawiono uproszczone obrazy, które czasem pokazywały fragmenty innego stworzenia, na przykład płomyka z częściami krowy. (Minecraft od 1.20.1 do 1.21.5.) (#493)
+- Naprawiono migotanie odległych stworzeń, gdy wzgórze prawie całkowicie je zasłania. (#529)
+- Naprawiono ciągłe znikanie i powracanie odległych stworzeń, nawet gdy stoisz w miejscu, w światach, w których spotkano wiele stworzeń. (#529)
+- Naprawiono stworzenia znikające na chwilę blisko *Odległości uproszczenia*, gdy przechodzą z uproszczonego obrazu z powrotem do modelu. (#501)
+- Naprawiono odległe stworzenia biegnące na swoje miejsce, gdy zbliżasz się do nich w trybie jednoosobowym: teraz idą tam spokojnie. (#529)
+- Naprawiono stworzenia znikające na skraju małego zasięgu renderowania i pojawiające się gdzie indziej, gdy chodzisz tam i z powrotem. (#529)
+- Naprawiono obrazy oktaedryczne wyglądające na cieńsze i bardziej rozmyte od swoich modeli, zwłaszcza od przodu: koń czy kurczak widziany od przodu nie kurczy się już do cienkiego paska, a oczy osadnika czy ryj świni są tak samo wyraźne jak na klasycznych obrazach. (#464)
+- Naprawiono odległe stworzenia pozostające pełnymi modelami 3D, gdy *Pamięć obrazów stworzeń* była pełna, po zmianie *Mapa normalnych* lub *Siatka oktaedru*, włączeniu lub wyłączeniu paczki shaderów, zmianie trybu uproszczenia albo spotkaniu nowego rodzaju stworzenia. (#464)
+- Naprawiono uproszczone obrazy płomyków i otuszków oraz oczy pająków i endermanów, które gasły w nocy, zamiast świecić tak jak same stworzenia, z shaderami i bez nich. (#492)
+- Naprawiono uproszczone obrazy odległych stworzeń i graczy, które z Vulkanem nie wracały po zmianie paczki zasobów aż do ponownego uruchomienia gry. (Minecraft 26.2 i nowsze.) (#494)
+- Więcej poprawek i ulepszeń.
+
+#### Zgodność
+- **Book of Dragons**: Naprawiono odległe smoki prześwitujące przez wzgórza Voxy i Distant Horizons. (Forge 1.20.1 i NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Naprawiono anakondy, kościane węże, jaskiniowe stonogi i robaki pustki, które w oddali pokazywały tylko głowę lub rozpadały się, a każda część odchodziła w swoją stronę; zachowują całe ciało, we własnych kolorach, i zostają tam, gdzie widziano je ostatnio. (#435)
+- **Cobblemon**: Naprawiono odległe Pokémony zmieniające się w losowego innego Pokémona, gdy znikną z oczu; teraz zachowują swój gatunek, formę i błyszczące kolory. (#432)
+- **Distant Horizons**: Lżej dla liczby klatek razem z nim: w Minecraft 26.3 ukrywanie stworzeń za jego wzgórzami i chronienie ich przed jego przenikaniem dotyczy już tylko tej części ekranu, w której stoją. (#438)
+- **Distant Horizons**: Naprawiono ostrą krawędź, najbardziej widoczną na wodzie, w miejscu, gdzie teren gry styka się z jego terenem: oba znów łagodnie się przenikają. (Minecraft 26.3 i nowsze, bez paczki shaderów.) (#530)
+- **Farfield**: Dodano obsługę. Odległe stworzenia pojawiają się na jego dalekim terenie i chodzą po jego gruncie, zamiast znikać poza zasięgiem renderowania, a odległe stworzenia i gracze chowają się za jego wzgórzami jak za każdym innym. (Bez shaderów.) (#451)
+- **Paczki shaderów**: Obrazy oktaedryczne obracają się teraz płynnie, gdy je obchodzisz, tak jak bez shaderów, zamiast przeskakiwać z jednego obrazu na drugi, i zachowują cieniowanie swojego modelu, więc *Oświetlenie shaderów* już ich nie zmienia. (#501)
+- **Quark**: Naprawiono uproszczone obrazy odległych krów, świń i kurczaków, które wszystkie nosiły wariant tekstury pierwszego przedstawionego; to samo dotyczy każdego innego moda, który nadaje każdemu stworzeniu własną teksturę. (#431)
+- **Distant Horizons z Iris**: Naprawiono odległe stworzenia prześwitujące przez jego wzgórza z paczką shaderów. (Minecraft 26.3, z Iris 1.12.) (#484)
+
 ## 0.21.1 — 2026-12-18
 
 ### Klient
