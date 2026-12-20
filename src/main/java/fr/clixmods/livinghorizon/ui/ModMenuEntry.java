@@ -11,7 +11,7 @@ import com.terraformersmc.modmenu.api.ModMenuApi;
 public final class ModMenuEntry implements ModMenuApi {
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return FarConfigScreen::new;
+        return FarConfigScreen::open;
     }
 }
 //?}

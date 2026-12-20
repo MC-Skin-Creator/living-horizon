@@ -381,6 +381,8 @@
   "livinghorizon.options.changelog.tooltip": "显示模组每个版本的更新内容。",
   "livinghorizon.changelog.title": "更新日志",
   "livinghorizon.changelog.empty": "无法获取更新日志。",
+  "livinghorizon.welcome.title": "欢迎使用 Living Horizon！",
+  "livinghorizon.welcome.message": "感谢你使用本模组！Living Horizon 即将结束测试阶段：它已经相当完善，只剩下一些修复，主要是与部分模组的兼容性。1.0 版本即将到来。\n\n想帮忙改进模组，或者遇到了问题？加入 Discord 服务器吧：我们可以在那里讨论。",
   "livinghorizon.options.impostorPreview": "简化图像...",
   "livinghorizon.options.impostorPreview.tooltip": "展示每个简化图像的旋转效果，八面体或经典。点击一个可查看它的全部图像；若有图像看起来不对，可重新生成。",
   "livinghorizon.options.simplification": "简化",

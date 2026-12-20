@@ -77,7 +77,7 @@ public final class LivingHorizonClient {
     /*public LivingHorizonClient(IEventBus modBus, ModContainer container) {
         Events.init(modBus);
         // The "Configure" button on the mod list, where Fabric has Mod Menu's.
-        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new FarConfigScreen(parent));
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> FarConfigScreen.open(parent));
         start();
     }
     *///?} elif <1.21.6 {
@@ -90,10 +90,10 @@ public final class LivingHorizonClient {
         // (1.20.4) the loading context of any mod took it, and the factory was handed the game too.
         //? if >=1.20.4 {
         context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> new FarConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> FarConfigScreen.open(parent)));
         //?} else {
         /^net.minecraftforge.fml.ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new FarConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> FarConfigScreen.open(parent)));
         ^///?}
         start();
     }
@@ -102,7 +102,7 @@ public final class LivingHorizonClient {
         Events.init(context.getModBusGroup());
         // The "Configure" button on the mod list, where Fabric has Mod Menu's.
         context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> new FarConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> FarConfigScreen.open(parent)));
         start();
     }
     *///?}
@@ -212,7 +212,7 @@ public final class LivingHorizonClient {
             overlay(minecraft, config.hideUndergroundMobs ? "livinghorizon.underground.hidden" : "livinghorizon.underground.shown");
         }
         while (settings.consumeClick()) {
-            minecraft.setScreen(new FarConfigScreen(minecraft.screen));
+            minecraft.setScreen(FarConfigScreen.open(minecraft.screen));
         }
         DebugHud.tick();
         BenchmarkWorld.tick(minecraft);

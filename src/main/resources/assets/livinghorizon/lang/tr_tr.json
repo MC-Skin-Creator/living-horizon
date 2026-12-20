@@ -381,6 +381,8 @@
   "livinghorizon.options.changelog.tooltip": "Modun her sürümünde nelerin değiştiğini gösterir.",
   "livinghorizon.changelog.title": "Değişiklik Günlüğü",
   "livinghorizon.changelog.empty": "Değişiklik günlüğü kullanılamıyor.",
+  "livinghorizon.welcome.title": "Living Horizon'a hoş geldiniz!",
+  "livinghorizon.welcome.message": "Modla oynadığınız için teşekkürler! Living Horizon betanın sonuna yaklaşıyor: şimdiden epey ilerledi ve yalnızca birkaç düzeltme kaldı, çoğu da bazı modlarla uyumluluk için. Sürüm 1.0 yakında geliyor.\n\nModu geliştirmeye yardım etmek mi istiyorsunuz, yoksa bir sorununuz mu var? Discord sunucusuna katılın: orada konuşabiliriz.",
   "livinghorizon.options.impostorPreview": "Basit Resimler...",
   "livinghorizon.options.impostorPreview.tooltip": "Her basit resmi kendi etrafında dönerken gösterir, oktahedral ya da klasik. Tüm resimlerini görmek için birine tıklayın; biri yanlış görünüyorsa yeniden oluşturun.",
   "livinghorizon.options.simplification": "Basitleştirme",

@@ -381,6 +381,8 @@
   "livinghorizon.options.changelog.tooltip": "Pokazuje, co zmieniło się w każdej wersji moda.",
   "livinghorizon.changelog.title": "Lista zmian",
   "livinghorizon.changelog.empty": "Lista zmian jest niedostępna.",
+  "livinghorizon.welcome.title": "Witaj w Living Horizon!",
+  "livinghorizon.welcome.message": "Dziękujemy za grę z modem! Living Horizon zbliża się do końca bety: jest już mocno zaawansowany i zostało tylko kilka poprawek, głównie zgodności z niektórymi modami. Wersja 1.0 już niedługo.\n\nChcesz pomóc ulepszyć moda albo masz problem? Dołącz do serwera Discord: tam możemy o tym porozmawiać.",
   "livinghorizon.options.impostorPreview": "Uproszczone obrazy...",
   "livinghorizon.options.impostorPreview.tooltip": "Pokazuje każdy uproszczony obraz, jak się obraca, oktaedryczny lub klasyczny. Kliknij jeden, aby zobaczyć wszystkie jego obrazy, i utwórz je ponownie, jeśli któryś wygląda źle.",
   "livinghorizon.options.simplification": "Uproszczenie",
