@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 530
 
 en: **Distant Horizons**: Fixed a hard edge, most visible on water, where the game's terrain meets its own: the two now blend smoothly again. (Minecraft 26.3 and later, without a shader pack.)
 
