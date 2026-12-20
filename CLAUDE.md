@@ -909,8 +909,12 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Octahedral pictures gliding, legs still** (mobs moving as pictures in the *Octahedral* mode,
   their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
-  walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
-  (`ImpostorAtlas.WALK_GRID`).
+  walking. The steps of a walk wait behind every resting picture, octahedral too.
+- **Walking octahedral pictures stretched or cut off at each step, seen from above** (fine
+  standing, or with *Animated Pictures* off): a step's sheet is not on its resting picture's grid.
+  4×4 has frames on the horizon and at 63 degrees only, and the step blended them where the resting
+  picture had a frame. The steps take the resting grid, 8×8 at most (`ImpostorWalk.grid`); the
+  `octawalktop` scenario looks down on walking mobs from three heights.
 - **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
   far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
   as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
