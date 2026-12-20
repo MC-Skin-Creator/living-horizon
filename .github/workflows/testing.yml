@@ -1,0 +1,235 @@
+name: testing
+
+# A pull request labelled `testing` or `testing-ping`, once merged into develop, publishes
+# develop as a GitHub pre-release vX.Y.Z-dev.N and posts it in the testers' Discord forum
+# once its jars are downloadable: `testing` posts without a ping, `testing-ping` pings the
+# testers' role as well. Run by hand from develop, it does the same for develop's head (a
+# pull request merged without the label), pinging only when asked. Nothing else on develop
+# publishes anything.
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      ping:
+        description: Ping the testers' role
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # Reads the pull request build's jars, which are artifacts of another run.
+  actions: read
+
+# Two merges in a row: the newer one cancels the older, so only the latest build of
+# develop is published and announced.
+concurrency:
+  group: testing
+  cancel-in-progress: true
+
+jobs:
+  version:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop')
+      || (github.event.pull_request.merged
+      && (contains(github.event.pull_request.labels.*.name, 'testing')
+      || contains(github.event.pull_request.labels.*.name, 'testing-ping')))
+    runs-on: ubuntu-latest
+    outputs:
+      # Whether the call pings the testers' role: the `testing-ping` label, or the input.
+      ping: >-
+        ${{ contains(github.event.pull_request.labels.*.name, 'testing-ping')
+        || inputs.ping == true }}
+      release: ${{ steps.version.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+      targets: ${{ steps.targets.outputs.targets }}
+      prebuilt: ${{ steps.prebuilt.outputs.run }}
+
+    steps:
+      - name: Checkout
+        # The merge commit the pull request landed as, not develop's head: a merge since
+        # is published by its own run, if labelled. Full history and tags for the version.
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(.github/scripts/release-version.sh develop)
+          if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
+            echo "v${version} already exists. Nothing to do."
+            echo 'release=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Publishing v${version} for the testers"
+          {
+            echo 'release=true'
+            echo "version=${version}"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: List the targets
+        id: targets
+        run: echo "targets=$(python3 .github/scripts/release-targets.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the pull request's build
+        # The label made the pull request build every target at this version;
+        # its jars are taken when they were built from exactly these files.
+        if: steps.version.outputs.release == 'true'
+        id: prebuilt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          run=$(.github/scripts/prebuilt-run.sh "$VERSION")
+          if [ -n "$run" ]; then
+            echo "Taking the jars of build run ${run}."
+          else
+            echo 'No pull request build of these files at this version: building.'
+          fi
+          echo "run=${run}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    uses: ./.github/workflows/targets.yml
+    with:
+      ref: ${{ needs.version.outputs.sha }}
+      version: ${{ needs.version.outputs.version }}
+      targets: ${{ needs.version.outputs.targets }}
+      prebuilt: ${{ needs.version.outputs.prebuilt }}
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.publish.outputs.url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Collect the files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: files-*
+          path: files
+          merge-multiple: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Publish the pre-release
+        # Never "Latest", and never sent to Modrinth, CurseForge or Nexus Mods: those
+        # take main's releases only. Tagged at the merge commit; nothing is committed.
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          SHA: ${{ needs.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo 'A build of develop for the testers: not a release, and it may break things.'
+            echo 'Back up your worlds before trying it.'
+            echo
+            notes=$(node .github/scripts/changelog-notes.js unreleased en)
+            echo "${notes:-No changelog entry yet.}"
+          } > notes.md
+          mapfile -t files < <(find files -name '*.jar' | sort)
+          echo "${#files[@]} files"
+          gh release create "v${VERSION}" --prerelease --latest=false --target "$SHA" \
+            --title "v${VERSION} (testing)" --notes-file notes.md "${files[@]}"
+          echo "url=$(gh release view "v${VERSION}" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+
+  # Never blocking: a Discord hiccup cannot undo the pre-release, and "Re-run failed
+  # jobs" calls the testers again without publishing again. Posts in the forum channel
+  # of the DISCORD_WEBHOOK_TESTERS secret, pinging the role in DISCORD_ROLE_TESTERS (a
+  # variable; no ping without it) only with `testing-ping`. Each X.Y.Z has its post: its
+  # id is kept in the pre-release's notes, where the next build of that version finds it.
+  announce:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Find the version's post
+        # The newest other pre-release of the same X.Y.Z that carries a post's id.
+        # Failing that, the post .github/discord/posts.txt names for that X.Y.Z.
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          base=${VERSION%%-dev.*}
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.prerelease) | [.tag_name, (.body // "" | capture("<!-- discord-thread: (?<id>[0-9]+) -->").id // "")] | @tsv' \
+            > releases.tsv
+          while IFS=$'\t' read -r tag thread; do
+            if [ "$tag" != "v${VERSION}" ] && [[ $tag == "v${base}-dev."* ]] && [ -n "$thread" ]; then
+              echo "Post ${thread}, last used by ${tag}."
+              { echo "thread=${thread}"; echo "since=${tag}"; } >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done < releases.tsv
+          # None found: a post named by hand for this version, if any.
+          if ! grep -q '^thread=' "$GITHUB_OUTPUT"; then
+            while read -r version thread since; do
+              if [ "$version" = "$base" ]; then
+                echo "Post ${thread}, named for ${base} in posts.txt."
+                { echo "thread=${thread}"; echo "since=${since}"; } >> "$GITHUB_OUTPUT"
+                break
+              fi
+            done < <(grep -v '^#' .github/discord/posts.txt)
+          fi
+
+      - name: Call the testers
+        id: call
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          URL: ${{ needs.publish.outputs.url }}
+          THREAD: ${{ steps.previous.outputs.thread }}
+          SINCE: ${{ steps.previous.outputs.since }}
+          DISCORD_WEBHOOK_TESTERS: ${{ secrets.DISCORD_WEBHOOK_TESTERS }}
+          # No role, no ping: the script then greets "Testers" and mentions nobody.
+          DISCORD_ROLE_TESTERS: ${{ needs.version.outputs.ping == 'true' && vars.DISCORD_ROLE_TESTERS || '' }}
+        run: |
+          set -euo pipefail
+          args=(--version "$VERSION" --url "$URL")
+          if [ -n "$THREAD" ]; then args+=(--thread "$THREAD" --since "$SINCE"); fi
+          node .github/scripts/announce-testers.js "${args[@]}"
+
+      - name: Keep the post's id
+        # Even when a later message failed: the post exists, and the next build replies in it.
+        if: always() && steps.call.outputs.thread != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          THREAD: ${{ steps.call.outputs.thread }}
+        run: |
+          set -euo pipefail
+          gh release view "v${VERSION}" --json body --jq .body > notes.md
+          printf '\n<!-- discord-thread: %s -->\n' "$THREAD" >> notes.md
+          gh release edit "v${VERSION}" --notes-file notes.md

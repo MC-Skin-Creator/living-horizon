@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -52,7 +53,7 @@ public final class DhWaterScenario implements Scenario {
             minecraft.options.bobView().set(false);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
         });
@@ -105,9 +106,7 @@ public final class DhWaterScenario implements Scenario {
         } finally {
             context.runOnClient(minecraft -> {
                 FarConfig config = FarConfig.get();
-                config.enabled = true;
-                config.optDhFade = true;
-                config.depthOcclusion = true;
+                Scene.farDepth(config, true);
                 minecraft.options.renderDistance().set(12);
                 minecraft.options.bobView().set(true);
                 minecraft.options.cloudStatus().set(CloudStatus.FANCY);
@@ -124,13 +123,11 @@ public final class DhWaterScenario implements Scenario {
         double least = 1;
         for (int i = 0; i < PAIRS; i++) {
             Scene.configure(context, config -> {
-                config.enabled = true;
-                config.optDhFade = true;
-                config.depthOcclusion = true;
+                Scene.farDepth(config, true);
                 change.accept(config);
             });
             Path on = Scene.screenshotFrame(context, this, label + "-" + i);
-            Scene.configure(context, config -> config.enabled = false);
+            Scene.configure(context, config -> Scene.farDepth(config, false));
             Path off = Scene.screenshotFrame(context, this, label + "-off-" + i);
             least = Math.min(least, changed(on, off));
         }
@@ -152,12 +149,12 @@ public final class DhWaterScenario implements Scenario {
                 minecraft.player.setXRot(8f);
                 minecraft.player.xRotO = 8f;
             });
-            Scene.configure(context, config -> config.enabled = true);
+            Scene.configure(context, config -> Scene.farDepth(config, true));
             Scene.screenshotFrame(context, this, "pan-mod-" + i);
-            Scene.configure(context, config -> config.enabled = false);
+            Scene.configure(context, config -> Scene.farDepth(config, false));
             Scene.screenshotFrame(context, this, "pan-off-" + i);
         }
-        Scene.configure(context, config -> config.enabled = true);
+        Scene.configure(context, config -> Scene.farDepth(config, true));
     }
 
     /** The share of the screen's lower half (the lake, from the camera to the horizon) that differs between two pictures. */

@@ -45,7 +45,7 @@ public final class SaucerPass {
         this.calendar = calendar;
     }
 
-    /** Under way: no other easter egg starts meanwhile. */
+    /** Under way. */
     public boolean busy() {
         return active;
     }
@@ -79,7 +79,7 @@ public final class SaucerPass {
         return true;
     }
 
-    /** {@code quiet}: no other easter egg under way, so this one may start by chance. */
+    /** {@code quiet}: the calendar lets this one start by chance today. */
     public void tick(ClientLevel level, LocalPlayer self, boolean enabled, boolean quiet) {
         if (!enabled) {
             active = false;

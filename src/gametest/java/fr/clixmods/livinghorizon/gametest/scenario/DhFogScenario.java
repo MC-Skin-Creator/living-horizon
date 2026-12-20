@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.FarFog;
 import fr.clixmods.livinghorizon.gametest.Scenario;
@@ -36,7 +37,7 @@ public final class DhFogScenario implements Scenario {
             minecraft.options.cloudStatus().set(CloudStatus.OFF);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
             config.optDhFog = true;

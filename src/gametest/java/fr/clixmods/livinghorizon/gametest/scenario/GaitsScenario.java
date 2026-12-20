@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -36,7 +37,7 @@ public final class GaitsScenario implements Scenario {
         Scene.configure(context, config -> {
             config.mobTypes.add("minecraft:slime");
             config.mobTypes.add("minecraft:magma_cube");
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.animationMinPixels = 0;
         });
@@ -83,7 +84,7 @@ public final class GaitsScenario implements Scenario {
                 context.takeScreenshot(name() + "-hop-" + shot);
                 context.waitTicks(3);
             }
-            Scene.configure(context, config -> config.impostors = true);
+            Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
             context.waitTicks(40);
             Scene.screenshot(context, this, "impostors");
             Scene.screenshotAtlas(context, this);

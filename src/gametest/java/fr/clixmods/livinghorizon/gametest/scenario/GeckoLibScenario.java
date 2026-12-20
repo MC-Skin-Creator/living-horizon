@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
@@ -76,7 +77,7 @@ public final class GeckoLibScenario implements Scenario {
             if (kinds.isEmpty()) throw new AssertionError("GeckoLib is loaded, but no mob of a mod draws with it");
             Scene.configure(context, config -> {
                 config.hideOccludedMobs = false;
-                config.impostors = false;
+                config.impostors = Simplification.OFF;
                 config.animationMinPixels = 0;
                 config.animationMaxDistance = 0;
                 // Monsters are not shown by default: the bosses and monsters of these mods too.
@@ -164,7 +165,7 @@ public final class GeckoLibScenario implements Scenario {
         Path models = Scene.screenshot(context, this, "live-models");
 
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
         });
@@ -196,7 +197,7 @@ public final class GeckoLibScenario implements Scenario {
             }
         });
         Scene.log("geckolib pixels changed between models and pictures: " + changed(models, pictures));
-        Scene.configure(context, config -> config.impostors = false);
+        Scene.configure(context, config -> config.impostors = Simplification.OFF);
     }
 
     /**
@@ -276,13 +277,13 @@ public final class GeckoLibScenario implements Scenario {
         }
         still(context, kinds, failures);
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 100;
             config.impostorPixels = 0;
         });
         context.waitTicks(100);
         Scene.screenshot(context, this, "remembered-impostors");
-        Scene.configure(context, config -> config.impostors = false);
+        Scene.configure(context, config -> config.impostors = Simplification.OFF);
     }
 
     /**
@@ -391,7 +392,7 @@ public final class GeckoLibScenario implements Scenario {
     }
 
     /** Pixels of a sheet in the atlas screenshot that are not its background. */
-    private static int filled(Path atlas, int[] rect) {
+    static int filled(Path atlas, int[] rect) {
         try {
             BufferedImage image = ImageIO.read(atlas.toFile());
             double scale = image.getWidth() / (double) Scene.minecraft().getWindow().getGuiScaledWidth();
@@ -411,7 +412,7 @@ public final class GeckoLibScenario implements Scenario {
     }
 
     /** Pixels that differ between two screenshots of the same size. */
-    private static int changed(Path a, Path b) {
+    static int changed(Path a, Path b) {
         try {
             BufferedImage one = ImageIO.read(a.toFile()), two = ImageIO.read(b.toFile());
             int count = 0;

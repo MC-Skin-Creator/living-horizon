@@ -2,15 +2,17 @@
 #extension GL_ARB_separate_shader_objects : require
 
 // Which distant mobs the depth hides, one pixel per mob, in place of OpenGL's occlusion queries:
-// the box is projected on the screen, and a grid of the depth inside it is tested against the
-// box's nearest point. Visible as soon as one point of the grid is not in front of the box.
+// the box is projected on the screen, and the depth inside it is tested against the box's nearest
+// point, every pixel of a small box and a grid of a large one. Visible as soon as one of them is
+// not in front of the box.
 
 uniform sampler2D InSampler;
 
 layout(std140) uniform LhVisibility {
     // From the world, relative to the camera, to the screen.
     mat4 ViewProjection;
-    // How many boxes, 1 when the depth is reversed, 1 when it is 0..1.
+    // How many boxes, 1 when the depth is reversed, 1 when it is 0..1, and the fraction of the
+    // depth the world is drawn to, from its bottom left corner (a pack's render scale).
     vec4 Info;
     // Each box's lowest then highest corner, relative to the camera.
     vec4 Boxes[960];
@@ -18,7 +20,9 @@ layout(std140) uniform LhVisibility {
 
 layout(location = 0) out vec4 fragColor;
 
-const int GRID = 8;
+// Points tested along a side at most. Eight for any box missed a thin strip of a mob showing over a
+// hill, or not, as the grid moved over it: the mob blinked.
+const int GRID = 24;
 
 void main() {
     int i = int(gl_FragCoord.x);
@@ -54,10 +58,12 @@ void main() {
         visible = 0.5;
         if (highest.x > lowest.x && highest.y > lowest.y) {
             visible = 0.0;
-            for (int y = 0; y < GRID && visible == 0.0; y++) {
-                for (int x = 0; x < GRID; x++) {
-                    vec2 uv = mix(lowest, highest, (vec2(x, y) + 0.5) / float(GRID));
-                    float scene = texture(InSampler, uv).r;
+            vec2 pixels = (highest - lowest) * Info.w * vec2(textureSize(InSampler, 0));
+            ivec2 grid = ivec2(clamp(ceil(pixels), vec2(1.0), vec2(float(GRID))));
+            for (int y = 0; y < grid.y && visible == 0.0; y++) {
+                for (int x = 0; x < grid.x; x++) {
+                    vec2 uv = mix(lowest, highest, (vec2(x, y) + 0.5) / vec2(grid));
+                    float scene = texture(InSampler, uv * Info.w).r;
                     if (reversed ? scene <= nearest : scene >= nearest) {
                         visible = 1.0;
                         break;

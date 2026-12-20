@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import com.mojang.authlib.GameProfile;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -46,7 +47,7 @@ public final class PlayerSizeScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
             config.offlineLife = false;
-            config.impostorPlayers = true;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
             config.impostorDistance = 2000;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;

@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,9 +30,9 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Easter egg 11: now and then, while the player looks far off through a spyglass, a figure
- * appears on a far hilltop close to where they look, a spyglass to its own eye, looking back
- * at them. It never moves: it scopes them a few seconds, lowers its spyglass a while, and raises
+ * Easter eggs 11 and 26: now and then, while the player looks far off through a spyglass, a
+ * figure appears close to where they look, a spyglass to its own eye, looking back at them: on
+ * a far hilltop (11), or sitting in a boat out on the water, turned their way (26). It never moves: it scopes them a few seconds, lowers its spyglass a while, and raises
  * it again, as long as they look at it. Once they stop, lowering their spyglass or turning it
  * away from it, it is gone; gone too if they come near. Only on this screen.
  *
@@ -40,12 +41,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * pose and with the spyglass at its eye: its use flag is set in its synched data, from which
  * the client takes the item in its hand as the one in use, as it does for a player the server
  * says is using one. Its spot is read in the loaded chunks or the far world ({@link Columns}),
- * within the spyglass's narrow view, in sight ({@link Sight}), the highest found.
+ * within the spyglass's narrow view, in sight ({@link Sight}): the highest found on land; on the
+ * water, one with water all round, where the boat, the game's own, floats.
  *
  * <p>Secret: nothing a player reads (settings, README, changelog) says what it is.
  */
 public final class Watcher implements Egg {
-    private static final int NUMBER = 11;
     /** Default skins the game has: it gives an id the one at {@code floorMod(id.hashCode(), SKINS)}. */
     private static final int SKINS = 18;
     /** How far off it may stand, in blocks across; it goes if the player comes within {@link #NEAR}. */
@@ -64,28 +65,42 @@ public final class Watcher implements Egg {
     private static final int UNSEEN = 5;
     /** Ticks it stays at most; ticks a search may take. */
     private static final int LINGER = 2400, SEARCH = 400;
-    /** Spots tried. */
-    private static final int SPOTS = 64;
+    /** Spots tried; blocks off a spot on the water where water is read too, on four sides. */
+    private static final int SPOTS = 64, AROUND = 6;
+    /** Blocks from the top of the water's column the boat floats at; from the boat to the seated eye. */
+    private static final double FLOAT = 0.2, SEATED_EYE = 1.1;
+    //? if >=1.21.2 {
+    private static final EntityType<?> BOAT = EntityType.OAK_BOAT;
+    //?} else
+    /*private static final EntityType<?> BOAT = EntityType.BOAT;*/
 
     private final EggCalendar calendar;
+    /** Its number: 11 on land, 26 in a boat. */
+    private final int number;
+    /** In a boat on the water, not on land. */
+    private final boolean afloat;
     private final RandomSource random = RandomSource.create();
     /** Counts the searches: a read that comes back for one given up or replaced is dropped. */
     private final AtomicInteger generation = new AtomicInteger();
     private @Nullable ClientLevel level;
     private @Nullable RemotePlayer figure;
+    /** The boat it sits in, afloat. */
+    private @Nullable Entity boat;
     /** For the game tests: whether the player scopes, in their place; null reads the player. */
     private @Nullable Boolean pretend;
     private boolean searching, called, scoped, rolled, seen, raised;
     /** Ticks since it came; out of the player's spyglass since seen in it; left before it raises or lowers its own; this session of scoping far. */
     private int age, unseen, phase, unscoped, far, idle, searchAge;
 
-    Watcher(EggCalendar calendar) {
+    Watcher(EggCalendar calendar, int number, boolean afloat) {
         this.calendar = calendar;
+        this.number = number;
+        this.afloat = afloat;
     }
 
     @Override
     public int number() {
-        return NUMBER;
+        return number;
     }
 
     @Override
@@ -102,7 +117,9 @@ public final class Watcher implements Egg {
     @Override
     public List<? extends Entity> figures() {
         RemotePlayer him = figure;
-        return him == null ? List.of() : List.of(him);
+        Entity under = boat;
+        if (him == null) return List.of();
+        return under == null ? List.of(him) : List.of(under, him);
     }
 
     /** For the game tests: it holds its spyglass to its eye. */
@@ -137,19 +154,26 @@ public final class Watcher implements Egg {
         // No farther than the terrain is drawn and clear of fog.
         double reach = Math.min(MAX, Sight.reach());
         if (reach <= MIN) {
-            if (called) EggLog.nowhere(NUMBER);
+            if (called) EggLog.nowhere(number);
             return false;
         }
         boolean scope = scoping(self);
         double high = scopeHigh(), wide = Math.atan(Math.tan(high) * Statue.aspect());
         double cone = scope ? wide * IN_SCOPE : Math.toRadians(CALLED_CONE);
         double look = Math.toRadians(self.getYRot());
-        double[] xs = new double[SPOTS], zs = new double[SPOTS];
+        // On the water, four columns round each spot as well: water all round.
+        int[][] around = afloat ? new int[][]{{0, 0}, {AROUND, 0}, {-AROUND, 0}, {0, AROUND}, {0, -AROUND}} : new int[][]{{0, 0}};
+        int per = around.length;
+        double[] xs = new double[SPOTS * per], zs = new double[SPOTS * per];
         for (int i = 0; i < SPOTS; i++) {
             double bearing = look + (random.nextDouble() * 2 - 1) * cone;
             double distance = MIN + random.nextDouble() * (reach - MIN);
-            xs[i] = Mth.floor(self.getX() - Math.sin(bearing) * distance) + 0.5;
-            zs[i] = Mth.floor(self.getZ() + Math.cos(bearing) * distance) + 0.5;
+            double x = Mth.floor(self.getX() - Math.sin(bearing) * distance) + 0.5;
+            double z = Mth.floor(self.getZ() + Math.cos(bearing) * distance) + 0.5;
+            for (int k = 0; k < per; k++) {
+                xs[i * per + k] = x + around[k][0];
+                zs[i * per + k] = z + around[k][1];
+            }
         }
         this.called = called;
         level = current;
@@ -160,17 +184,21 @@ public final class Watcher implements Egg {
         Vec3 eye = self.getEyePosition();
         Columns.read(current, xs, zs).thenAcceptAsync(columns -> {
             if (generation.get() != mine) return;
-            // Dry ground; seen through the spyglass, inside its view up and down as well.
+            // Dry ground, or water all round; seen through the spyglass, inside its view up and down as well.
             List<Columns.Column> dry = new ArrayList<>();
-            for (Columns.Column column : columns) {
-                if (!column.dry()) continue;
-                Vec3 head = new Vec3(column.x(), column.y() + self.getEyeHeight(), column.z());
+            double eyeHeight = afloat ? SEATED_EYE - FLOAT : self.getEyeHeight();
+            for (int i = 0; i < SPOTS; i++) {
+                Columns.Column column = columns[i * per];
+                boolean ok = afloat ? column.known() && column.water() : column.dry();
+                for (int k = 1; k < per && ok; k++) ok = columns[i * per + k].known() && columns[i * per + k].water();
+                if (!ok) continue;
+                Vec3 head = new Vec3(column.x(), column.y() + eyeHeight, column.z());
                 if (!scope || Statue.inView(self, head, high * IN_SCOPE, wide * IN_SCOPE)) dry.add(column);
             }
             double[] hx = new double[dry.size()], hy = new double[dry.size()], hz = new double[dry.size()];
             for (int i = 0; i < dry.size(); i++) {
                 hx[i] = dry.get(i).x();
-                hy[i] = dry.get(i).y() + 1.5;
+                hy[i] = dry.get(i).y() + (afloat ? eyeHeight : 1.5);
                 hz[i] = dry.get(i).z();
             }
             Sight.of(current, self, eye, hx, hy, hz).thenAcceptAsync(seen -> {
@@ -185,7 +213,7 @@ public final class Watcher implements Egg {
                     }
                 }
                 if (spot == null) {
-                    if (called) EggLog.nowhere(NUMBER);
+                    if (called) EggLog.nowhere(number);
                     return;
                 }
                 begin(current, self, spot);
@@ -195,21 +223,34 @@ public final class Watcher implements Egg {
     }
 
     private void begin(ClientLevel current, LocalPlayer self, Columns.Column spot) {
-        if (!called) calendar.shown(NUMBER);
+        Entity seat = null;
+        if (afloat) {
+            seat = Puppets.create(BOAT, current);
+            if (seat == null) return;
+            seat.setPos(spot.x(), spot.y() - FLOAT, spot.z());
+        }
+        if (!called) calendar.shown(number);
         RemotePlayer made = Puppets.player(current, new GameProfile(anyone(random), ""));
         made.setPos(spot.x(), spot.y(), spot.z());
         made.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SPYGLASS));
+        if (seat != null) made.startRiding(seat);
+        boat = seat;
         scope(made, true);
         face(made, self, true);
         made.yBodyRotO = made.yBodyRot;
         made.yHeadRotO = made.yHeadRot;
+        if (seat != null) {
+            seat.setYRot(made.getYRot());
+            seat.positionRider(made);
+            seat.setOldPosAndRot();
+        }
         made.setOldPosAndRot();
         figure = made;
         age = unseen = unscoped = 0;
         phase = UP_MIN + random.nextInt(UP_MORE);
         raised = true;
         scoped = seen = false;
-        EggLog.came(NUMBER, spot.x(), spot.y(), spot.z(), self, called);
+        EggLog.came(number, spot.x(), spot.y(), spot.z(), self, called);
     }
 
     @Override
@@ -245,6 +286,8 @@ public final class Watcher implements Egg {
             return;
         }
         age++;
+        Entity under = boat;
+        if (under != null) under.setOldPosAndRot();
         him.setOldPosAndRot();
         him.yBodyRotO = him.yBodyRot;
         him.yHeadRotO = him.yHeadRot;
@@ -279,6 +322,13 @@ public final class Watcher implements Egg {
             phase = raised ? UP_MIN + random.nextInt(UP_MORE) : DOWN_MIN + random.nextInt(DOWN_MORE);
         }
         face(him, self, raised);
+        if (under != null) {
+            // Its boat turned with it, rocking a little on the water, and it sitting in it.
+            under.setYRot(him.getYRot());
+            under.setPos(under.getX(), under.getY() + Math.sin(age * 0.09) * 0.004, under.getZ());
+            under.tickCount++;
+            if (him.getVehicle() == under) under.positionRider(him);
+        }
         Puppets.walk(him, 0f, 0.4f, 1f);
         him.tickCount++;
     }
@@ -329,6 +379,7 @@ public final class Watcher implements Egg {
         generation.incrementAndGet();
         searching = false;
         figure = null;
+        boat = null;
         level = null;
     }
 

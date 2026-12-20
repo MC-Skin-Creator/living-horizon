@@ -215,6 +215,43 @@ class DepthMathTest {
      * depth): Distant Horizons' stored depth, in either of its layouts, through its terms or its
      * whole matrix, into the game's in each of its layouts lands where the game draws the point.
      */
+    /**
+     * Farfield's depth (its client API): the game's projection with near and far planes of its
+     * own, times the camera's turn, OpenGL's -1..1, handed out as the inverse of that whole
+     * view-projection, to a position from the camera. Its stored depth, through that inverse, into
+     * the game's in each of its layouts lands where the game draws the point: the {@code w} row of
+     * a view-projection divides by the same {@code z} as the projection's alone.
+     */
+    @Test
+    void farfieldDepthThroughItsInverseViewProjection() {
+        Matrix4f turn = new Matrix4f().rotateX((float) Math.toRadians(12)).rotateY((float) Math.toRadians(-130));
+        float[] farfieldTerms = DepthMath.terms(96f, 9000f, false, false);
+        Matrix4f farfield = new Matrix4f(perspective(NEAR, FAR, false, false)).mul(bobbing())
+                .m22(farfieldTerms[0]).m32(farfieldTerms[1]).mul(turn);
+        Matrix4f inverse = new Matrix4f();
+        assertTrue(DepthMath.invert(farfield.get(new float[16]), false, inverse));
+        for (boolean reversed : BOTH) {
+            for (boolean zeroToOne : BOTH) {
+                Matrix4f game = perspective(NEAR, FAR, reversed, zeroToOne).mul(bobbing());
+                float[] gameTerms = DepthMath.fromProjection(game);
+                assertNotNull(gameTerms);
+                for (float[] v : new float[][]{{-300, 40, 250}, {600, -10, 800}, {-2000, 120, 2500}, {150, 0, 120}}) {
+                    Vector4f clip = farfield.transform(new Vector4f(v[0], v[1], v[2], 1f));
+                    if (clip.w <= 0) continue;
+                    float x = (clip.x / clip.w) * 0.5f + 0.5f, y = (clip.y / clip.w) * 0.5f + 0.5f;
+                    float stored = stored(farfield, v[0], v[1], v[2], false);
+                    if (stored >= 1f) continue;
+                    float z = DepthMath.dhViewZ(stored, 0f, 0f, true, inverse, x, y);
+                    Vector4f view = new Matrix4f(turn).transform(new Vector4f(v[0], v[1], v[2], 1f));
+                    String at = "reversed " + reversed + ", 0..1 " + zeroToOne + ", at " + v[0] + ", " + v[2];
+                    assertTrue(z < 0f, at);
+                    assertEquals(stored(game, view.x, view.y, view.z, zeroToOne),
+                            DepthMath.depth(gameTerms[0], gameTerms[1], zeroToOne, -z), 2e-4f, at);
+                }
+            }
+        }
+    }
+
     @Test
     void distantHorizonsDepthIntoTheGamesAsTheShadersDo() {
         Matrix4f bob = bobbing();
@@ -367,6 +404,93 @@ class DepthMathTest {
         assertEquals(0, out[1]);
         assertTrue(out[0] + out[2] <= width && out[1] + out[3] <= height);
         assertEquals(height, out[3]);
+    }
+
+    @Test
+    void chunksAreTheCameraChunkAndTheRenderDistanceEachWay() {
+        // Camera in chunk (0, -1): 5 chunks each way, relative to the camera.
+        assertArrayEquals(new float[]{-88.5f, -92.75f, 87.5f, 83.25f}, DepthMath.chunks(8.5, -3.25, 5), 1e-4f);
+        // Just west of the origin is chunk -1, not 0.
+        assertArrayEquals(new float[]{-15.5f, -15.5f, 0.5f, 0.5f}, DepthMath.chunks(-0.5, -0.5, 0), 1e-4f);
+    }
+
+    /**
+     * The GPU merge's test (far_depth_merge.fsh), done in Java: a point stored in the game's depth,
+     * read back through the inverse view-projection, is over the game's chunks or past them.
+     * Distant Horizons' water 70 blocks ahead, inside a 5-chunk render distance, is left to the
+     * game's own (issue #469); its terrain 120 blocks ahead is merged.
+     */
+    @Test
+    void mergeLeavesTheGameChunksToTheGame() {
+        float[] chunks = DepthMath.chunks(8.5, 8.5, 5);
+        for (boolean reversed : BOTH) {
+            for (boolean zeroToOne : BOTH) {
+                Matrix4f view = new Matrix4f().rotateX((float) Math.toRadians(8)).rotateY((float) Math.toRadians(30));
+                Matrix4f viewProjection = perspective(NEAR, FAR, reversed, zeroToOne).mul(view);
+                Matrix4f inverse = new Matrix4f(viewProjection).invert();
+                for (float ahead : new float[]{70f, 120f}) {
+                    // Straight along the camera's look, a little down and turned away from the axes.
+                    Vector4f world = new Matrix4f(view).invert().transform(new Vector4f(0f, 0f, -ahead, 1f));
+                    Vector4f clip = viewProjection.transform(new Vector4f(world));
+                    float ndcX = clip.x / clip.w, ndcY = clip.y / clip.w, ndcZ = clip.z / clip.w;
+                    float stored = zeroToOne ? ndcZ : ndcZ * 0.5f + 0.5f;
+                    Vector4f back = inverse.transform(new Vector4f(ndcX, ndcY, zeroToOne ? stored : stored * 2f - 1f, 1f));
+                    float x = back.x / back.w, z = back.z / back.w;
+                    assertEquals(world.x, x, 0.5f);
+                    assertEquals(world.z, z, 0.5f);
+                    assertEquals(ahead < 80f, DepthMath.overChunks(chunks, x, z),
+                            ahead + " blocks ahead, reversed " + reversed + ", 0..1 " + zeroToOne);
+                }
+            }
+        }
+    }
+
+    /**
+     * The grid of the chunks the game holds (lhGameChunk): a point's cell is its chunk, counted
+     * from the lowest corner of the render distance, x along a row and z down the rows. A chunk
+     * within the render distance the game has not loaded is Distant Horizons' to draw, and merged.
+     */
+    @Test
+    void chunkCellIsThePointsChunkInTheGrid() {
+        // Camera at (8.5, -3.25), in chunk (0, -1); 5 chunks each way: chunks -5..5 and -6..4.
+        float[] chunks = DepthMath.chunks(8.5, -3.25, 5);
+        int side = 11;
+        // The camera's own chunk is the middle of the grid.
+        assertEquals(5 * side + 5, DepthMath.chunkCell(chunks, 0f, 0f, side));
+        // Block (30, -3): chunk (1, -1), one east of the camera's.
+        assertEquals(5 * side + 6, DepthMath.chunkCell(chunks, 30f - 8.5f, 0f, side));
+        // Block (8, -20): chunk (0, -2), one north.
+        assertEquals(4 * side + 5, DepthMath.chunkCell(chunks, 0f, -20f + 3.25f, side));
+        // The lowest corner, then the highest.
+        assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] + 0.5f, chunks[1] + 0.5f, side));
+        assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2] - 0.5f, chunks[3] - 0.5f, side));
+        // On the far edge, or past it, held to the grid.
+        assertEquals(side * side - 1, DepthMath.chunkCell(chunks, chunks[2], chunks[3], side));
+        assertEquals(0, DepthMath.chunkCell(chunks, chunks[0] - 40f, chunks[1] - 40f, side));
+    }
+
+    /**
+     * Sodium draws a section within its render distance across (a cylinder) and up or down,
+     * measured to the section's box a block wider each way. Flying high over loaded chunks, the
+     * ground leaves that range: Distant Horizons draws it alone, and its depth must go in there.
+     */
+    @Test
+    void sodiumDrawsWithinItsDistanceAcrossAndUpOrDown() {
+        // The camera inside the box, or a block outside it: no gap.
+        assertEquals(0f, DepthMath.sectionGap(-8f), 0f);
+        assertEquals(0f, DepthMath.sectionGap(0.5f), 0f);
+        // A box starting 20 blocks ahead is 19 away; one ending 20 behind, 19.
+        assertEquals(19f, DepthMath.sectionGap(20f), 1e-5f);
+        assertEquals(19f, DepthMath.sectionGap(-36f), 1e-5f);
+        // 8 chunks, 128 blocks: a chunk 100 blocks east and 60 north is drawn, one 100 and 100 not.
+        assertTrue(DepthMath.sodiumDrawsColumn(100f, -76f, 128f));
+        assertFalse(DepthMath.sodiumDrawsColumn(100f, 100f, 128f));
+        // The camera 4 blocks above the bottom of its section: ground 100 blocks below is drawn,
+        // 200 blocks below it is not, whatever the chunk.
+        assertTrue(DepthMath.sodiumDrawsHeight(4f, -100f, 128f));
+        assertFalse(DepthMath.sodiumDrawsHeight(4f, -200f, 128f));
+        // The section of the camera itself.
+        assertTrue(DepthMath.sodiumDrawsHeight(4f, 2f, 16f));
     }
 
     /**

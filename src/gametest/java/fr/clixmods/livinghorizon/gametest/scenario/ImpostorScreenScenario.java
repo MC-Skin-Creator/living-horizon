@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -34,7 +35,7 @@ public final class ImpostorScreenScenario implements Scenario {
 
     @Override
     public void run(ClientGameTestContext context) {
-        Scene.configure(context, config -> config.impostors = true);
+        Scene.configure(context, config -> config.impostors = Simplification.OCTAHEDRAL);
         // The "Saving world" notice in a corner, after a new world is made, would tell the two
         // screenshots apart.
         context.runOnClient(minecraft -> minecraft.options.showAutosaveIndicator().set(false));
@@ -127,7 +128,7 @@ public final class ImpostorScreenScenario implements Scenario {
             ImpostorScreen.still(false);
 
             // The same villagers octahedral: tagged so on their cards, their sheets taller.
-            Scene.configure(context, config -> config.impostorOctahedral = true);
+            Scene.configure(context, config -> config.picturesIn(Simplification.OCTAHEDRAL));
             context.setScreen(() -> null);
             context.waitTicks(10);
             context.runOnClient(minecraft -> {
@@ -141,7 +142,7 @@ public final class ImpostorScreenScenario implements Scenario {
             context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(ImpostorAtlas.shown(keys.get(0))));
             Scene.screenshot(context, this, "octahedral-sheet");
             context.setScreen(() -> null);
-            Scene.configure(context, config -> config.impostorOctahedral = false);
+            Scene.configure(context, config -> config.picturesIn(Simplification.CLASSIC));
 
             context.runOnClient(minecraft -> minecraft.options.showAutosaveIndicator().set(true));
             long changed = changedPixels(first, second);

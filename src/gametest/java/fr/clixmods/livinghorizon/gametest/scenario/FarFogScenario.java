@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarFog;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -41,7 +42,7 @@ public final class FarFogScenario implements Scenario {
             minecraft.options.cloudStatus().set(CloudStatus.OFF);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
@@ -65,7 +66,7 @@ public final class FarFogScenario implements Scenario {
             context.runOnClient(minecraft -> FarFog.limitForTests(Float.NaN));
             Scene.configure(context, config -> {
                 config.optVoxyFog = true;
-                config.impostors = true;
+                config.impostors = Simplification.OCTAHEDRAL;
                 config.impostorDistance = 32;
             });
             context.waitTicks(100);

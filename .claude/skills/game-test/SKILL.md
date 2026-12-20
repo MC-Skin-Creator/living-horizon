@@ -17,7 +17,7 @@ into a virtual display (Xvfb).
 .claude/skills/game-test/run.sh                  # every scenario
 .claude/skills/game-test/run.sh impostors        # one, or several: a,b
 .claude/skills/game-test/run.sh all --sodium     # with Sodium loaded too
-.claude/skills/game-test/run.sh impostors --shaders <pack folder>   # Sodium, Iris and a shader pack
+.claude/skills/game-test/run.sh impostors --shaders <pack zip>      # Sodium, Iris and a shader pack
 .claude/skills/game-test/run.sh vehicles --with immersive-aircraft   # another mod, by its Modrinth project
 .claude/skills/game-test/run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations
 ```
@@ -40,7 +40,10 @@ It takes 1 to 3 minutes per scenario. The script:
 `LH_GRAPHICS=vulkan` starts the game with Vulkan (26.2 and later), on Mesa's software lavapipe
 (`apt-get install mesa-vulkan-drivers`); `LH_VK_VALIDATION=1` adds Vulkan's validation layers
 (`apt-get install vulkan-validationlayers`), whose messages go to the game's log. The leaks they
-report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages.
+report as the game closes (`VUID-vkDestroyDevice-device-05137`) are the game's and the mod's pages. From
+26.4 the game passes over a CPU device unless `renderpearl.vulkan.allowcpudevice` is set, which
+the build sets with `LH_GRAPHICS=vulkan`: "Skipping CPU device" then "Using graphics backend
+OpenGL" in the log means the run fell back to OpenGL.
 
 Give it `LH_NODE=1.21.11` even for the active version: without it Gradle configures every
 node and downloads the libraries of all of them. When Maven Central keeps answering 429
@@ -50,6 +53,9 @@ all the same, point Gradle at its Google mirror for the session with an init scr
 (settings' `pluginManagement` and `dependencyResolutionManagement`, and each project's).
 26.3 opens its window through EGL: `apt-get install libegl1 libegl-mesa0` when the log
 says "Could not load EGL library".
+
+The virtual display is 1280x720: a window resized larger is cut off by it. `LH_XVFB_SCREEN=2560x1440x24`
+gives it room (the `debugpanel` scenario's 1920x1080 and 2560x1440 windows).
 
 The full log is `build/game-test.log`. Screenshots are in
 `build/run/clientGameTest/screenshots/`, numbered in order and named
@@ -94,6 +100,14 @@ reports. llvmpipe draws on the CPU: the frame times say nothing of a graphics ca
 the settings marked `*` (Voxy's and Distant Horizons' terrain) cannot change anything
 here. It takes about 8 minutes.
 
+## The room of the settings' labels
+
+The `options` scenario opens every settings screen in every language and fails on a button whose
+text is wider than it. On 1.21.11 it also writes, for each label, the room its button leaves it
+into `src/test/resources/button-room.json`, which `ButtonRoomTest` reads in the CI to check every
+translation without the game. After changing a settings screen's layout (a button moved, widened,
+a new setting), run `LH_NODE=1.21.11 run.sh options` and commit that file.
+
 ## Write a scenario
 
 The scenarios are in `src/gametest/java/fr/clixmods/livinghorizon/gametest/`:
@@ -136,6 +150,10 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   machine with few cores llvmpipe spends them all blurring the loading screen, the server
   runs in step with the client, and "Timeout loading world" ends the run. Raise the
   render distance after `flatWorld`, not before, for the same reason.
+- **The server's chunks under a shader pack.** The client game tests hold the server until each
+  frame is drawn, and a frame under a pack takes the time the game leaves for its chunk work:
+  `ServerChunkTasks` does it at the end of each tick of a single player world, and `flatWorld` waits
+  until the server ticks the chunks round the player. A mob summoned where it does not is never sent.
 - **Options' bounds.** An option set out of its range is ignored: the field of view goes
   from 30 to 110, so 30 is the closest zoom.
 
@@ -147,17 +165,23 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   Fabric Loader 0.19.5, so set `deps.fabric_loader` to it in `stonecutter.properties.toml` for
   the run, and put it back; 3.3.4 needs the same. The game may hang as it closes with it: kill
   `KnotClient` once the scenario says `done`. The `dhfog` scenario checks its fog on the mobs.
+- **Farfield runs with Mesa told to say 4.6**: it asks for an OpenGL 4.6 context as the window
+  opens, llvmpipe has 4.5, and the game's boot error box then waits forever (the log stops at
+  "Backend library"). `MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460` before
+  `run.sh` lets it draw. It is on CurseForge only: its Fabric jar for the node at
+  `build/game-test-mods/<version>-with/farfield/farfield.jar`, then `--with farfield`; the
+  `farfield` scenario checks it.
 - **Lodistance runs on 26.3** (Fabric Loader 0.19.5, as for Distant Horizons): it is on
   CurseForge only, so put its client jar (not `lodistance-server`) at
   `build/game-test-mods/26.3-with/lodistance/lodistance.jar` and pass `--with lodistance`. With
   `--sodium` it draws into the game's depth, without Sodium into its own; the `lodistance`
   scenario checks both. It takes the chunks as they load: something built afterwards reaches it
   through `save-all flush` and its client command `lodistance reimport`.
-- **Shader packs** run through Iris on llvmpipe, slowly: `--shaders` takes an unpacked
-  pack folder, downloads Iris next to Sodium for the node's game version (`LH_NODE`), and
+- **Shader packs** run through Iris on llvmpipe, slowly: `--shaders` takes a pack's zip,
+  as players have it, or an unpacked folder, downloads Iris next to Sodium for the node's game version (`LH_NODE`), and
   `Scene.shaderPack` copies the pack into Iris's folder and turns it on before the first
   scenario. Photon does not load on llvmpipe (too much shared memory): use Complementary,
-  its zip from Modrinth unpacked into the scratchpad. The run folder is emptied at start, so a pack copied there by hand is lost.
+  its zip from Modrinth left as it is in the scratchpad. The run folder is emptied at start, so a pack copied there by hand is lost.
   On a machine with a graphics card Photon and Voxy do run (Gradle's `runClientGameTest`
   directly, `-Plh.mods` and `-Plh.shaderpack`): the `impostorshading` and `photonvoxy`
   scenarios need them. On 26.3 Iris 1.11 needs Fabric Loader 0.19.5 as Distant Horizons does
@@ -169,6 +193,10 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   Fabric jar for the node's game version, in a folder of its own, loaded by that run only. Its
   own dependencies are not fetched; the Fabric API is there already. The `vehicles` scenario
   checks Immersive Aircraft's aircraft with `--with immersive-aircraft`, the minecart without.
+- Another mod's mobs in general: the `modmobs` scenario summons three of each of its living kinds
+  past the entity distance and checks they are drawn far away, pictured, kept apart by texture,
+  remembered and walking (`run.sh modmobs --with friends-and-foes,resourceful-lib`; `LH_MODMOBS=a,b`
+  keeps those namespaces only). The mod's own dependencies go in `--with` too.
 
 ## Never
 

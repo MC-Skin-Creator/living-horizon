@@ -25,15 +25,39 @@ class ChangelogTextTest {
 
                 ### Client
 
-                #### New
-                - **A thing** — it works.
+                #### Added
+                - Added a thing that works,
                   and goes on.
                 """);
         assertEquals(List.of(
                 new Line(Kind.VERSION, "Unreleased"),
                 new Line(Kind.PART, "Client"),
-                new Line(Kind.KIND, "New"),
-                new Line(Kind.BULLET, "**A thing** — it works. and goes on.")), lines);
+                new Line(Kind.KIND, "Added"),
+                new Line(Kind.BULLET, "Added a thing that works, and goes on.")), lines);
+    }
+
+    /** A version's summary is a line of its own, and the pull request numbers are left out. */
+    @Test
+    void readsTheSummaryAndDropsTheRefs() {
+        List<Line> lines = ChangelogText.parse("""
+                ## 0.22.0 — 2026-12-20
+
+                Minecraft 26.4 support,
+                and lighter images.
+
+                ### Client
+
+                #### Compatibility
+                - **Cobblemon**: Fixed distant Pokémon turning into others. (#432, #97)
+                - Fixed nothing (in brackets).
+                """);
+        assertEquals(List.of(
+                new Line(Kind.VERSION, "0.22.0 — 2026-12-20"),
+                new Line(Kind.SUMMARY, "Minecraft 26.4 support, and lighter images."),
+                new Line(Kind.PART, "Client"),
+                new Line(Kind.KIND, "Compatibility"),
+                new Line(Kind.BULLET, "**Cobblemon**: Fixed distant Pokémon turning into others."),
+                new Line(Kind.BULLET, "Fixed nothing (in brackets).")), lines);
     }
 
     @Test

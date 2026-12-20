@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.FarDepth;
 import fr.clixmods.livinghorizon.compat.OcclusionQueries;
 import fr.clixmods.livinghorizon.gametest.Scenario;
@@ -39,7 +40,7 @@ public final class DhHiddenScenario implements Scenario {
             return;
         }
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = true;
             config.optOcclusionQueries = true;
             config.maxDistantMobs = FarConfig.UNLIMITED_MOBS;

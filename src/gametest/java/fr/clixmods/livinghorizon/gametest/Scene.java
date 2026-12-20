@@ -8,7 +8,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
@@ -30,6 +34,14 @@ public final class Scene {
 
     public static void log(String line) {
         System.out.println(LOG + line);
+    }
+
+    /** The interface hidden (F1) or shown, for screenshots of the world alone. From 26.2 the HUD holds it, and only toggles. */
+    public static void hideGui(Minecraft minecraft, boolean hide) {
+        //? if >=26.2 {
+        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
+        *///?} else
+        minecraft.options.hideGui = hide;
     }
 
     /**
@@ -153,6 +165,15 @@ public final class Scene {
      * A new flat world at noon, still: no day cycle, no weather, no mobs spawning. The
      * player stands at 0, 0 facing south (+z). Close it when done (try-with-resources).
      */
+    /**
+     * The far terrain's depth and fade left alone or worked on as by default, the distant mobs kept
+     * either way: left alone, the ground is drawn as without the mod. Turning the distant mobs off and
+     * on again loses them for seconds, and <i>enabled</i> turns the distant players off only.
+     */
+    public static void farDepth(FarConfig config, boolean on) {
+        config.depthOcclusion = config.optDhFade = on;
+    }
+
     public static TestSingleplayerContext flatWorld(ClientGameTestContext context) {
         TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(true).create();
         // The chunks round the player draw slowly without a graphics card.
@@ -169,7 +190,66 @@ public final class Scene {
         command(world, "time set noon");
         command(world, "tp @a 0 ~ 0 0 0");
         context.waitTicks(5);
+        waitForServerChunks(context, world);
         return world;
+    }
+
+    /** Chunks along each side of the player the server must tick before a scenario summons anything. */
+    private static final int SERVER_CHUNKS = 2;
+
+    /**
+     * Waits until the server ticks the chunks round the player, their mobs with them: a mob summoned
+     * in a chunk whose mobs it has not loaded is never ticked nor sent to the client, and the scenario
+     * looking for it sees nothing. Fails when it never does ({@link ServerChunkTasks}).
+     */
+    private static void waitForServerChunks(ClientGameTestContext context, TestSingleplayerContext world) {
+        for (int waited = 0; ; waited += 5) {
+            String missing = world.getServer().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
+                BlockPos at = server.getPlayerList().getPlayers().get(0).blockPosition();
+                for (int dz = -SERVER_CHUNKS; dz <= SERVER_CHUNKS; dz++) {
+                    for (int dx = -SERVER_CHUNKS; dx <= SERVER_CHUNKS; dx++) {
+                        BlockPos chunk = at.offset(dx * 16, 0, dz * 16);
+                        if (!level.isPositionEntityTicking(chunk)) return (chunk.getX() >> 4) + ", " + (chunk.getZ() >> 4);
+                    }
+                }
+                return null;
+            });
+            if (missing == null) return;
+            if (waited >= 400) {
+                throw new AssertionError("The server never ticked the chunk " + missing + " round the player: a mob summoned there"
+                        + " would never be sent");
+            }
+            context.waitTicks(5);
+        }
+    }
+
+    /**
+     * Waits until every chunk in view is drawn, for a scenario that compares whole pictures. The test
+     * API's own wait for the chunks to arrive never ends here: it wants the whole square of the render
+     * distance, and the server sends no corners past a few chunks.
+     */
+    public static void waitForTerrain(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.waitFor(Scene::terrainReceived, 60 * 20);
+        //? if >=26.2 {
+        /*world.getConnection().waitForChunksRender(false);
+        *///?} elif >=26.1 {
+        /*world.getClientLevel().waitForChunksRender(false);
+        *///?} else
+        world.getClientWorld().waitForChunksRender(false);
+    }
+
+    /** Whether the client holds every chunk the server sends round the player. */
+    private static boolean terrainReceived(Minecraft minecraft) {
+        int distance = minecraft.options.getEffectiveRenderDistance();
+        int middleX = minecraft.player.getBlockX() >> 4, middleZ = minecraft.player.getBlockZ() >> 4;
+        for (int z = middleZ - distance; z <= middleZ + distance; z++) {
+            for (int x = middleX - distance; x <= middleX + distance; x++) {
+                if (ChunkTrackingView.isWithinDistance(middleX, middleZ, distance, x, z, true)
+                        && minecraft.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) return false;
+            }
+        }
+        return true;
     }
 
     public static void command(TestSingleplayerContext world, String command) {
@@ -283,6 +363,9 @@ public final class Scene {
     /** The impostor pages as they are in memory, at half size, side by side; where it was saved. */
     public static java.nio.file.Path screenshotAtlas(ClientGameTestContext context, Scenario scenario) {
         context.setScreen(AtlasScreen::new);
+        // A packed page is drawn once read back from the graphics card, frames later from 1.21.5.
+        context.waitTicks(1);
+        context.waitFor(client -> fr.clixmods.livinghorizon.render.impostor.ImpostorPreview.ready(), 200);
         java.nio.file.Path path = screenshot(context, scenario, "atlas");
         context.setScreen(() -> null);
         return path;
@@ -307,12 +390,29 @@ public final class Scene {
             }
             if (number == sheet.page()) {
                 int rowHeight = sheet.tile();
-                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight / 2};
+                return new int[]{x, y + sheet.row() * rowHeight / 2, wide / 2, rowHeight * sheet.tall() / 2};
             }
             x += wide / 2 + 8;
             line = Math.max(line, tall / 2);
         }
         return null;
+    }
+
+    /**
+     * Where each frame of a trimmed sheet went in the atlas screenshot ({@link #atlasRect}): left,
+     * top, width and height in its pixels, null for a frame that shows nothing; null for a sheet that
+     * is not baked or not trimmed.
+     */
+    public static int @Nullable [][] atlasFrames(ImpostorKey key) {
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
+        int[] strip = atlasRect(key);
+        if (sheet == null || strip == null || sheet.rects() == null) return null;
+        int[][] frames = new int[sheet.rects().length][];
+        for (int frame = 0; frame < frames.length; frame++) {
+            int[] rect = fr.clixmods.livinghorizon.render.impostor.TrimmedFrames.rect(sheet.rects()[frame]);
+            if (rect != null) frames[frame] = new int[]{strip[0] + rect[4] / 2, strip[1] + rect[5] / 2, rect[2] / 2, rect[3] / 2};
+        }
+        return frames;
     }
 
     /** The impostor pages, for {@link #screenshotAtlas}. */
@@ -333,7 +433,13 @@ public final class Scene {
                     y += line + 8;
                     line = 0;
                 }
-                var page = ImpostorAtlas.id(number);
+                var page = ImpostorAtlas.shownId(number);
+                if (page == null) {
+                    // Laid out all the same, as atlasRect counts it.
+                    x += wide / 2 + 8;
+                    line = Math.max(line, tall / 2);
+                    continue;
+                }
                 //? if >=1.21.6 {
                 graphics.blit(page, x, y, x + wide / 2, y + tall / 2, 0f, 1f, 0f, 1f);
                 //?} else {

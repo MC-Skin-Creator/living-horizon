@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.compat.IrisNormals;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -38,7 +39,7 @@ public final class ImpostorShadingScenario implements Scenario {
         // Half the entity distance: the game stops drawing the mobs, the mod draws them.
         context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.impostorShading = false;
             config.impostorDistance = 16;
             config.impostorPixels = 0;
@@ -67,7 +68,7 @@ public final class ImpostorShadingScenario implements Scenario {
 
     private void shot(ClientGameTestContext context, String name, String time, boolean impostors, boolean shading) {
         Scene.configure(context, config -> {
-            config.impostors = impostors;
+            config.impostors = impostors ? Simplification.OCTAHEDRAL : Simplification.OFF;
             config.impostorShading = shading;
         });
         if (impostors) {

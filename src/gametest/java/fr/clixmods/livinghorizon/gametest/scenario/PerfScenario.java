@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import com.mojang.authlib.GameProfile;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
@@ -98,8 +99,7 @@ public final class PerfScenario implements Scenario {
             List<Row> settings = new ArrayList<>();
             for (Field field : FarConfig.class.getFields()) {
                 if (Modifier.isStatic(field.getModifiers()) || field.getType() != boolean.class
-                        || !field.getName().startsWith("opt") && !field.getName().equals("impostors")
-                        && !field.getName().equals("impostorOctahedral")) {
+                        || !field.getName().startsWith("opt")) {
                     continue;
                 }
                 // Turning the mod back on rebuilds its figures: longer to settle.
@@ -109,6 +109,16 @@ public final class PerfScenario implements Scenario {
                 row.setting = field.getName();
                 row.name = context.computeOnClient(minecraft -> I18n.get("livinghorizon.options." + field.getName()));
                 row.defaultOn = value;
+                settings.add(row);
+            }
+            // Simplified Mobs against its default, octahedral: off, then classic.
+            for (Simplification mode : new Simplification[]{Simplification.OFF, Simplification.CLASSIC}) {
+                defaults.add(measure(context, base, PerfScenario::defaults, SETTLE));
+                Row row = measure(context, base, config -> config.impostors = mode, SETTLE);
+                row.setting = "impostors";
+                row.name = context.computeOnClient(minecraft -> I18n.get("livinghorizon.options.impostors") + ": "
+                        + I18n.get(mode.on() ? "livinghorizon.options.simplificationMode." + mode.id() : "options.off"));
+                row.defaultOn = true;
                 settings.add(row);
             }
             defaults.add(measure(context, base, PerfScenario::defaults, SETTLE));

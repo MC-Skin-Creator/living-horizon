@@ -90,7 +90,12 @@ unclear names, dead code, methods that grew too long, a class doing two things.
 - Behaviour stays identical. A refactoring that would change behaviour, or is too risky to
   check here, is left for later: list it under *Follow-ups* in the pull request (or spawn a
   task for it) instead of doing it.
-- Nothing to improve: say so in the pull request.
+- Nothing to improve: say so in the pull request, with what was reviewed.
+
+This step is never skipped, whatever the size of the change: no pull request is opened before
+it is done. A duplication or dead code noticed and written down as a follow-up instead of
+removed is a skipped step. Look in particular for what the change itself added: a helper no
+one calls, the same condition written in several places, a check repeated field by field.
 
 ## 6. Changelog and docs
 

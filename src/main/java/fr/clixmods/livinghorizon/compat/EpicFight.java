@@ -1,7 +1,5 @@
 package fr.clixmods.livinghorizon.compat;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PlayerRideableJumping;
@@ -24,41 +22,39 @@ import java.util.Optional;
  * moved. And a puppet sits, sleeps or rides only as it is drawn, with no seat, bed or vehicle Epic
  * Fight could read, so its motion is set from {@link RestingPuppet#look()}.
  *
- * <p>Reached by reflection, so that the mod loads without it; checked against Epic Fight 21.17
- * (NeoForge 1.21.1). Any failure, or an older version without these hooks, turns this off.
+ * <p>Checked against Epic Fight 21.17 (NeoForge 1.21.1); an older version without these hooks
+ * is not one this mod knows.
  */
-public final class EpicFight {
-    private static boolean looked;
-    private static boolean working;
-
-    private static Method getPatch;
-    private static Class<?> clientPlayerPatch;
-    private static Method uninitialized;
-    private static Method eventListener;
-    private static Method registerEvent;
-    private static Object motionHook;
-    private static Object permanent;
-    private static Class<?> subscription;
-    private static Field dx;
-    private static Field dz;
-    private static Method onJoinLevel;
-    private static Method preTick;
-    private static Method postTick;
-    private static Object sit;
-    private static Object sleep;
-    private static Object mount;
+final class EpicFight extends ReflectiveCompat implements PuppetTickCompat {
+    private Method getPatch;
+    private Class<?> clientPlayerPatch;
+    private Method uninitialized;
+    private Method eventListener;
+    private Method registerEvent;
+    private Object motionHook;
+    private Object permanent;
+    private Class<?> subscription;
+    private Field dx;
+    private Field dz;
+    private Method onJoinLevel;
+    private Method preTick;
+    private Method postTick;
+    private Object sit;
+    private Object sleep;
+    private Object mount;
     /** The motion event's methods, looked up once, on the first event: its class is not named in the API. */
-    private static @Nullable Class<?> eventType;
-    private static @Nullable Method inaction;
-    private static @Nullable Method setMotion;
+    private @Nullable Class<?> eventType;
+    private @Nullable Method inaction;
+    private @Nullable Method setMotion;
 
-    private EpicFight() {
+    EpicFight() {
+        super("Epic Fight", "offline players are not animated by it");
     }
 
     /** At the head of the puppet's tick, before it moves or keeps its old position. */
-    public static void beforeTick(RestingPuppet puppet) {
-        if (!looked) find();
-        if (!working) return;
+    @Override
+    public void beforePuppetTick(RestingPuppet puppet) {
+        if (!working()) return;
         try {
             Object patch = patch(puppet);
             if (patch == null || (boolean) uninitialized.invoke(patch)) {
@@ -79,8 +75,9 @@ public final class EpicFight {
     }
 
     /** At every end of the puppet's tick. */
-    public static void afterTick(RestingPuppet puppet) {
-        if (!working) return;
+    @Override
+    public void afterPuppetTick(RestingPuppet puppet) {
+        if (!working()) return;
         try {
             postTick.invoke(null, puppet);
         } catch (Throwable error) {
@@ -89,13 +86,13 @@ public final class EpicFight {
     }
 
     /** Sets the puppet's motion from how it is drawn, unless Epic Fight plays an action. */
-    private static void listen(RestingPuppet puppet, Object patch) throws ReflectiveOperationException {
+    private void listen(RestingPuppet puppet, Object patch) throws ReflectiveOperationException {
         Object listener = Proxy.newProxyInstance(subscription.getClassLoader(), new Class<?>[]{subscription},
                 (self, method, args) -> switch (method.getName()) {
                     case "fire" -> {
                         Object motion = motion(puppet);
                         try {
-                            if (working && motion != null) setMotion(args[0], motion);
+                            if (working() && motion != null) setMotion(args[0], motion);
                         } catch (Throwable error) {
                             // Never thrown into Epic Fight's own event: the integration turns off instead.
                             fail(error);
@@ -111,7 +108,7 @@ public final class EpicFight {
     }
 
     /** Sets the event's motion, unless Epic Fight plays an action of its own. */
-    private static void setMotion(Object event, Object motion) throws ReflectiveOperationException {
+    private void setMotion(Object event, Object motion) throws ReflectiveOperationException {
         Class<?> type = event.getClass();
         if (type != eventType) {
             Method set = null;
@@ -126,12 +123,12 @@ public final class EpicFight {
         if (set != null && acting != null && !(boolean) acting.invoke(event)) set.invoke(event, motion);
     }
 
-    private static @Nullable Object patch(RestingPuppet puppet) throws ReflectiveOperationException {
+    private @Nullable Object patch(RestingPuppet puppet) throws ReflectiveOperationException {
         return ((Optional<?>) getPatch.invoke(null, puppet, clientPlayerPatch)).orElse(null);
     }
 
     /** The motion its look stands for, or null when Epic Fight's own reading holds. */
-    private static @Nullable Object motion(RestingPuppet puppet) {
+    private @Nullable Object motion(RestingPuppet puppet) {
         return switch (puppet.look()) {
             case SIT -> sit;
             case BED -> sleep;
@@ -140,44 +137,33 @@ public final class EpicFight {
         };
     }
 
-    private static void find() {
-        looked = true;
-        if (!Platform.isModLoaded("epicfight")) return;
-        try {
-            Class<?> capabilities = Class.forName("yesman.epicfight.world.capabilities.EpicFightCapabilities");
-            getPatch = capabilities.getMethod("getUnparameterizedEntityPatch", Entity.class, Class.class);
-            clientPlayerPatch = Class.forName(
-                    "yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch");
-            uninitialized = clientPlayerPatch.getMethod("uninitialized");
-            eventListener = clientPlayerPatch.getMethod("getEventListener");
-            Class<?> hook = Class.forName("yesman.epicfight.api.event.EventHook");
-            subscription = Class.forName("yesman.epicfight.api.event.subscription.DefaultEventSubscription");
-            Class<?> identifier = Class.forName("yesman.epicfight.api.event.IdentifierProvider");
-            registerEvent = eventListener.getReturnType().getMethod("registerEvent", hook, subscription, identifier);
-            motionHook = Class.forName("yesman.epicfight.api.client.event.EpicFightClientEventHooks$Entity")
-                    .getField("MODIFY_PLAYER_LIVING_MOTION_BASE").get(null);
-            permanent = identifier.getMethod("permanent").invoke(null);
-            dx = clientPlayerPatch.getField("dx");
-            dz = clientPlayerPatch.getField("dz");
-            Class<?> hooks = Class.forName("yesman.epicfight.api.event.impl.VanillaEntityEventHooks");
-            onJoinLevel = hooks.getMethod("onJoinLevel", Entity.class, Level.class, boolean.class);
-            preTick = hooks.getMethod("preTick", Entity.class);
-            postTick = hooks.getMethod("postTick", Entity.class);
-            Class<?> motions = Class.forName("yesman.epicfight.api.animation.LivingMotions");
-            sit = motions.getField("SIT").get(null);
-            sleep = motions.getField("SLEEP").get(null);
-            mount = motions.getField("MOUNT").get(null);
-            working = true;
-        } catch (ReflectiveOperationException | LinkageError | ClassCastException error) {
-            LivingHorizonClient.LOGGER.warn("Epic Fight found, but not the version this mod knows:"
-                    + " offline players are not animated by it", error);
-        }
-    }
-
-    private static void fail(Throwable error) {
-        if (!working) return;
-        working = false;
-        LivingHorizonClient.LOGGER.warn("Epic Fight found, but not the version this mod knows:"
-                + " offline players are not animated by it", error);
+    /** Its hooks and motions; only the puppets of players who logged off, which tick by a tick of their own, are covered. */
+    @Override
+    protected boolean link() throws ReflectiveOperationException {
+        Class<?> capabilities = Class.forName("yesman.epicfight.world.capabilities.EpicFightCapabilities");
+        getPatch = capabilities.getMethod("getUnparameterizedEntityPatch", Entity.class, Class.class);
+        clientPlayerPatch = Class.forName(
+                "yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch");
+        uninitialized = clientPlayerPatch.getMethod("uninitialized");
+        eventListener = clientPlayerPatch.getMethod("getEventListener");
+        Class<?> hook = Class.forName("yesman.epicfight.api.event.EventHook");
+        subscription = Class.forName("yesman.epicfight.api.event.subscription.DefaultEventSubscription");
+        Class<?> identifier = Class.forName("yesman.epicfight.api.event.IdentifierProvider");
+        registerEvent = eventListener.getReturnType().getMethod("registerEvent", hook, subscription, identifier);
+        motionHook = Class.forName("yesman.epicfight.api.client.event.EpicFightClientEventHooks$Entity")
+                .getField("MODIFY_PLAYER_LIVING_MOTION_BASE").get(null);
+        permanent = identifier.getMethod("permanent").invoke(null);
+        dx = clientPlayerPatch.getField("dx");
+        dz = clientPlayerPatch.getField("dz");
+        Class<?> hooks = Class.forName("yesman.epicfight.api.event.impl.VanillaEntityEventHooks");
+        onJoinLevel = hooks.getMethod("onJoinLevel", Entity.class, Level.class, boolean.class);
+        preTick = hooks.getMethod("preTick", Entity.class);
+        postTick = hooks.getMethod("postTick", Entity.class);
+        Class<?> motions = Class.forName("yesman.epicfight.api.animation.LivingMotions");
+        sit = motions.getField("SIT").get(null);
+        sleep = motions.getField("SLEEP").get(null);
+        mount = motions.getField("MOUNT").get(null);
+        cover(RestingPuppet.class);
+        return true;
     }
 }

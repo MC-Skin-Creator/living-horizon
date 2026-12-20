@@ -225,7 +225,7 @@ public final class AmbientRenderer {
      */
     private static boolean impostor(Ambience.Flyer bird, double x, double y, double z, double distance, double pull,
                                     float yaw, float wingDegrees, FarConfig config, double pixelsPerRadian) {
-        if (!config.impostorBirds || !ImpostorAtlas.usable()) return false;
+        if (!config.impostorBirds.on() || !ImpostorAtlas.usable()) return false;
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : extent(bird) / distance * pixelsPerRadian;
         if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, GhostRenderer.simplifyDistance(config),
                 GhostRenderer.simplifySize(config))) {

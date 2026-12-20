@@ -8,9 +8,9 @@
  * - a released version never gains an entry, and no new dated section appears for a
  *   version that was never tagged;
  * - the section headings are the ones the release scripts read: "### Server" and
- *   "### Client", each with "#### New", "#### Improved", "#### Fixed", in each language's
- *   words (languages.json). Released versions written before the split keep their flat
- *   "### New" headings;
+ *   "### Client", each with "#### Added", "#### Changed", "#### Fixed" and
+ *   "#### Compatibility", in each language's words (languages.json). Released versions
+ *   written before the split keep their flat "### Added" headings;
  * - each heading appears once per area of a version;
  * - every language's file exists and has the same sections, headings and number of
  *   entries as en.md.
@@ -35,8 +35,8 @@ const { LANGS, HEADINGS, AREAS, UNRELEASED_WORD } = fragments;
 const git = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 // [{ version: '0.3.0' | null, kinds: [{ area, heading, entries, flat }] }]
-// "### Server" / "### Client" open an area, "#### New" and so on a kind inside it; a
-// "### New" with no area is the flat layout of the versions released before the split.
+// "### Server" / "### Client" open an area, "#### Added" and so on a kind inside it; a
+// "### Added" with no area is the flat layout of the versions released before the split.
 function parse(text, lang) {
   const releases = [];
   let area = null;
@@ -56,7 +56,8 @@ function parse(text, lang) {
       }
     } else if (h4 && releases.length) {
       releases[releases.length - 1].kinds.push({ area, heading: h4[1], entries: 0, flat: false });
-    } else if (/^- /.test(line) && releases.length) {
+    } else if (/^- /.test(line) && releases.length && line.slice(2).trim() !== fragments.MORE[lang]) {
+      // The closing "More bug fixes and improvements." is the layout's, not an entry.
       const r = releases[releases.length - 1];
       if (!r.kinds.length) r.kinds.push({ area: null, heading: '(none)', entries: 0, flat: true });
       r.kinds[r.kinds.length - 1].entries++;

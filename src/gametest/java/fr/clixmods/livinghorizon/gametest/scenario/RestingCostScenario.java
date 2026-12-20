@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.Stats;
@@ -68,7 +69,7 @@ public final class RestingCostScenario implements Scenario {
             measure(context, "warm-up", config -> { }, SETTLE);
             measure(context, "players, defaults", config -> { }, SETTLE);
             measure(context, "players, no life", config -> config.offlineLife = false, SETTLE);
-            measure(context, "players, no pictures", config -> config.impostorPlayers = false, SETTLE);
+            measure(context, "players, no pictures", config -> config.impostorPlayers = Simplification.OFF, SETTLE);
             measure(context, "players off", config -> config.offlinePlayers = false, SETTLE);
             measure(context, "players, no names", config -> config.offlineNames = false, SETTLE);
             measure(context, "players, defaults again", config -> { }, SETTLE);
@@ -86,7 +87,7 @@ public final class RestingCostScenario implements Scenario {
             measure(context, "far, warm-up", config -> { }, SETTLE);
             measure(context, "far, defaults", config -> { }, SETTLE);
             measure(context, "far, no life", config -> config.offlineLife = false, SETTLE);
-            measure(context, "far, no pictures", config -> config.impostorPlayers = false, SETTLE);
+            measure(context, "far, no pictures", config -> config.impostorPlayers = Simplification.OFF, SETTLE);
             measure(context, "far, players off", config -> config.offlinePlayers = false, SETTLE);
             Scene.command(world, "time set 18000");
             measure(context, "far, night", config -> { }, 400);
@@ -109,7 +110,7 @@ public final class RestingCostScenario implements Scenario {
             FarConfig config = FarConfig.get();
             config.offlinePlayers = true;
             config.offlineLife = true;
-            config.impostorPlayers = true;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
             config.offlineNames = true;
             change.accept(config);
             look(minecraft, 0);

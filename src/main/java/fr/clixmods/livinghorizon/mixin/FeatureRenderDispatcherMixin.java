@@ -33,7 +33,7 @@ abstract class FeatureRenderDispatcherMixin {
     /^@Inject(method = "executeSolid", at = @At("HEAD"))
     private void livinghorizon$voxyDepthIn(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
         FarDepth.before();
-        // Distant Horizons' depth merged through the game's device, with the world's pass split.
+        // With Vulkan, Distant Horizons' depth is drawn in the world's pass itself, through the game's device.
         fr.clixmods.livinghorizon.compat.FarDepthGpu.merge(pass);
         // The pass keeps the fog it was given last, whatever draws in it next.
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.begin(this);
@@ -50,7 +50,7 @@ abstract class FeatureRenderDispatcherMixin {
     //? if >=26.3 {
     /^@Inject(method = "executeSolid", at = @At("TAIL"))
     private void livinghorizon$voxyDepthOut(com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
-        // The world's pass was split around the entities: the game's depth is given back now.
+        // With the world's pass split around the entities, the game's depth is given back now.
         fr.clixmods.livinghorizon.compat.FarDepthGpu.restore(pass);
         FarDepth.after(this);
         com.mojang.renderpearl.api.buffers.GpuBufferSlice fog = FarFog.end();

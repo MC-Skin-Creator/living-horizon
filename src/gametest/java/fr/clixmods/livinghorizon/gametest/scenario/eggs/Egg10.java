@@ -33,7 +33,7 @@ public final class Egg10 {
         Scene.log("eggs2 ee10 at " + at + ", " + (int) first + " blocks");
         if (first < 50) throw new AssertionError("ee10 at " + (int) first + " blocks, too near");
         context.runOnClient(minecraft -> {
-            lookAt(minecraft.player, at.x, at.y + 1.7, at.z);
+            Aim.lookAt(minecraft.player, at.x, at.y + 1.7, at.z);
             minecraft.options.fov().set(30);
         });
         context.waitTicks(20);
@@ -50,7 +50,7 @@ public final class Egg10 {
                 break;
             }
             Vec3 now = context.computeOnClient(minecraft -> statue().position());
-            context.runOnClient(minecraft -> lookAt(minecraft.player, now.x, now.y + 1.7, now.z));
+            context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, now.x, now.y + 1.7, now.z));
             context.waitTicks(15);
             Vec3 still = context.computeOnClient(minecraft -> statue().position());
             if (still == null || still.distanceTo(now) > 1e-6) {
@@ -97,11 +97,5 @@ public final class Egg10 {
 
     private static double across(LocalPlayer player, Vec3 at) {
         return Math.hypot(at.x - player.getX(), at.z - player.getZ());
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }
