@@ -76,6 +76,12 @@ public final class FarDepthGpu {
         return builder;
     }
 
+    /^* Written where the fragment is nearer than what the depth holds, in the game's layout. ^/
+    private static final DepthStencilState WHERE_NEARER = new DepthStencilState(
+            DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true);
+    /^* Written whatever the depth holds: a depth copied, emptied or given back. ^/
+    private static final DepthStencilState OVERWRITTEN = new DepthStencilState(CompareOp.ALWAYS_PASS, true);
+
     private static final BindGroupLayout MERGE_INPUTS = BindGroupLayout.builder()
             .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("LhChunks", UniformType.COMBINED_IMAGE_SAMPLER)
@@ -92,8 +98,7 @@ public final class FarDepthGpu {
                     ColorTargetState.WRITE_NONE))
             //?}
             // Only where Distant Horizons' terrain is nearer than what the game drew.
-            .withDepthStencilState(new DepthStencilState(
-                    DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true))
+            .withDepthStencilState(WHERE_NEARER)
             .build();
 
     /^*
@@ -103,8 +108,7 @@ public final class FarDepthGpu {
      ^/
     private static final RenderPipeline MERGE_SPLIT = pipeline("far_depth_merge_split", FarDepthShader.MERGE)
             .withBindGroupLayout(MERGE_INPUTS)
-            .withDepthStencilState(new DepthStencilState(
-                    DepthFar.REVERSED ? CompareOp.GREATER_THAN : CompareOp.LESS_THAN, true))
+            .withDepthStencilState(WHERE_NEARER)
             .build();
 
     private static final RenderPipeline FADE_MASK = pipeline("far_fade_mask", FarDepthShader.FADE_MASK)
@@ -113,7 +117,7 @@ public final class FarDepthGpu {
                     .withUniform("Before", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("After", UniformType.COMBINED_IMAGE_SAMPLER)
                     .build())
-            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+            .withDepthStencilState(OVERWRITTEN)
             .build();
 
     /^* The game's depth given back after the entities, the world's pass split around them: see {@link SplitPass}. ^/
@@ -124,7 +128,7 @@ public final class FarDepthGpu {
                     .withUniform("DhDepth", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
                     .build())
-            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+            .withDepthStencilState(OVERWRITTEN)
             .build();
 
     /^* The depth view of the debug screen, in a corner of the picture. ^/
@@ -157,7 +161,7 @@ public final class FarDepthGpu {
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .build())
-            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+            .withDepthStencilState(OVERWRITTEN)
             .build();
     ^///?} else
     private static final RenderPipeline BLIT = RenderPipelines.BLIT_DEPTH;
