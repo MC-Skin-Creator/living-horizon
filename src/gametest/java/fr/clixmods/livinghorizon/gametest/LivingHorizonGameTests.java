@@ -2,6 +2,8 @@ package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.SeedTravelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
@@ -203,11 +205,13 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new DhHillScenario(),
             new DhRegionScenario(),
             new RememberedMobsScenario(),
+            new GlanceScenario(),
             new SeedMobsScenario(),
             new SpyglassBuildScenario(),
             new EndMobsScenario(),
             new ScanProgressScenario(),
             new SeedCrowdScenario(),
+            new SeedTravelScenario(),
             new OverVoidScenario(),
             new MannequinsScenario(),
             new VehiclesScenario(),
