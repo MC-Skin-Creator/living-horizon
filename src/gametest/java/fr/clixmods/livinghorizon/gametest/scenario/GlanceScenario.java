@@ -38,6 +38,8 @@ public final class GlanceScenario implements Scenario {
             context.waitTicks(300);
             int shown = context.computeOnClient(minecraft -> FarPlayerTracker.get().mobs().shown().size());
             if (shown < MOBS.length * 4) throw new AssertionError("Only " + shown + " copies shown");
+            // Their pictures are baked as they are first drawn: until then nothing is kept of them.
+            context.waitTicks(100);
 
             // Towards them, away from them, sideways: each way, every copy read, then at a glance.
             for (int yaw : new int[]{0, 180, 90, 0, -90}) {
@@ -45,12 +47,18 @@ public final class GlanceScenario implements Scenario {
                 int[] read = counts(context, false, 10);
                 int[] glanced = counts(context, true, 40);
                 Scene.log("glance yaw " + yaw + ": read drawn=" + read[0] + " left out=" + read[1] + "; at a glance drawn="
-                        + glanced[0] + " left out=" + glanced[1] + ", " + glanced[2] + " of them from their row");
+                        + glanced[0] + " (" + glanced[3] + " from their row) left out=" + glanced[1] + ", " + glanced[2]
+                        + " of them from their row");
                 if (read[0] != glanced[0] || read[1] != glanced[1]) {
                     throw new AssertionError("Looking " + yaw + ": " + glanced[0] + " drawn and " + glanced[1]
                             + " left out at a glance, " + read[0] + " and " + read[1] + " when each copy is read");
                 }
                 if (yaw == 0 && read[0] < shown) throw new AssertionError("Facing them, " + read[0] + " of " + shown + " drawn");
+                // Facing them, standing still: most are drawn again from their rows, a few being read again each tick.
+                if (yaw == 0 && glanced[3] < shown / 2) {
+                    throw new AssertionError("Facing them, only " + glanced[3] + " of " + shown + " pictures drawn from their row");
+                }
+                if (read[3] != 0) throw new AssertionError("Quick View Check off, and " + read[3] + " pictures drawn from their row");
                 // Out of view, most are left out without being read: the others are those the tick just looked at.
                 if (yaw != 0 && glanced[2] < shown / 2) {
                     throw new AssertionError("Looking away, only " + glanced[2] + " of " + shown + " copies left out from their row");
@@ -66,6 +74,10 @@ public final class GlanceScenario implements Scenario {
             int drawn = context.computeOnClient(minecraft -> Stats.drawn());
             Scene.log("glance turning round: " + drawn + " of " + shown + " drawn two ticks later");
             if (drawn < shown) throw new AssertionError("Turning round, " + drawn + " of " + shown + " copies drawn");
+            // The same picture either way: each copy read, then drawn from its row.
+            counts(context, false, 20);
+            Scene.screenshot(context, this, "facing-read");
+            counts(context, true, 20);
             Scene.screenshot(context, this, "facing");
 
             // A wall in front of the player: every copy is in view and behind blocks. Left out the same
@@ -112,10 +124,22 @@ public final class GlanceScenario implements Scenario {
         return ticks;
     }
 
-    /** Copies drawn, left out, and left out from their row alone, in the last frame, after some ticks with the switch set. */
+    /**
+     * Copies drawn and left out in the last frame, after some ticks with the switch set, then how
+     * many were left out and drawn from their row alone, a frame, over the ten ticks after: a row
+     * is read again every few ticks, each at a moment of its own.
+     */
     private static int[] counts(ClientGameTestContext context, boolean glance, int ticks) {
         Scene.configure(context, config -> config.optGlance = glance);
         context.waitTicks(ticks);
-        return context.computeOnClient(minecraft -> new int[]{Stats.drawn(), Stats.skipped(), GhostRenderer.glanced()});
+        int out = 0, again = 0;
+        for (int tick = 0; tick < 10; tick++) {
+            context.waitTicks(1);
+            int[] frame = context.computeOnClient(minecraft -> new int[]{GhostRenderer.glanced(), GhostRenderer.repictured()});
+            out += frame[0];
+            again += frame[1];
+        }
+        int[] last = context.computeOnClient(minecraft -> new int[]{Stats.drawn(), Stats.skipped()});
+        return new int[]{last[0], last[1], out / 10, again / 10};
     }
 }

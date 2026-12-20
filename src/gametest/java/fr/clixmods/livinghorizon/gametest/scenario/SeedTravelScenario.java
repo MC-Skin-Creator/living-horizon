@@ -74,9 +74,32 @@ public final class SeedTravelScenario implements Scenario {
                 throw new AssertionError("Turning round, only " + glanced + " of " + left + " copies left out from their row");
             }
 
-            // Boxed in stone, with no copy too small to count: every copy in view is behind blocks,
-            // as a crowd behind hills is. Each copy read, then at a glance.
-            Scene.configure(context, config -> config.optTinyCulling = false);
+            // No copy too small to count nor hidden: every copy in view is drawn, a picture for most.
+            // Each copy read, then at a glance.
+            Scene.configure(context, config -> {
+                config.optTinyCulling = false;
+                config.hideOccludedMobs = false;
+            });
+            context.runOnClient(minecraft -> minecraft.options.fov().set(110));
+            for (boolean glance : new boolean[]{false, true}) {
+                Scene.configure(context, config -> config.optGlance = glance);
+                int again = 0, drawn = 0;
+                for (int step = 1; step <= 150; step++) {
+                    turn(context);
+                    context.waitTicks(2);
+                    int[] frame = context.computeOnClient(minecraft -> new int[]{GhostRenderer.repictured(), Stats.drawn()});
+                    again += frame[0];
+                    drawn += frame[1];
+                }
+                Scene.log("seedtravel all drawn, " + (glance ? "at a glance" : "each copy read") + ": " + costs(context)
+                        + "; " + again + " of " + drawn + " drawn from their row");
+                if (glance && again < drawn / 2) {
+                    throw new AssertionError("Every copy drawn, only " + again + " of " + drawn + " drawn from their row");
+                }
+            }
+
+            // Boxed in stone: every copy in view is behind blocks, as a crowd behind hills is.
+            Scene.configure(context, config -> config.hideOccludedMobs = true);
             Scene.command(world, "execute as @p at @s run fill ~-3 ~-2 ~-3 ~3 ~4 ~3 stone hollow");
             context.runOnClient(minecraft -> minecraft.options.fov().set(110));
             context.waitTicks(100);
@@ -103,6 +126,7 @@ public final class SeedTravelScenario implements Scenario {
                 config.mobMaxDistance = defaults.mobMaxDistance;
                 config.maxDistantMobs = defaults.maxDistantMobs;
                 config.optTinyCulling = defaults.optTinyCulling;
+                config.hideOccludedMobs = defaults.hideOccludedMobs;
                 config.optGlance = defaults.optGlance;
             });
         }

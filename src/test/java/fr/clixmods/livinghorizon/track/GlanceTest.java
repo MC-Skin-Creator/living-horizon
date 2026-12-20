@@ -67,9 +67,9 @@ class GlanceTest {
         List<MobMemory.Remembered> shown = mobs(3);
         Glance rows = Glance.NONE.onto(shown);
         for (int row = 0; row < shown.size(); row++) rows.keep(row, 10, row, 64, 5, 0, 0, 0, 0, 1, 1, true);
-        rows.looked(shown.get(0), 0, 64, 5);
-        rows.looked(shown.get(1), 1.25, 64, 5);
-        rows.looked(shown.get(2), 2, 63, 5);
+        rows.looked(shown.get(0), 0, 64, 5, 0);
+        rows.looked(shown.get(1), 1.25, 64, 5, 0);
+        rows.looked(shown.get(2), 2, 63, 5, 0);
         assertTrue(rows.known(0, 10), "stood still");
         assertFalse(rows.known(1, 10), "walked on");
         assertFalse(rows.known(2, 10), "stepped down");
@@ -101,6 +101,60 @@ class GlanceTest {
         assertSame(id, after.key(1));
         assertTrue(after.grounded(1));
         assertNull(after.sight(0));
+    }
+
+    @Test
+    void aPictureIsDrawnAgainFromItsRowForAFewTicksOnly() {
+        List<MobMemory.Remembered> shown = mobs(2);
+        Glance rows = Glance.NONE.onto(shown);
+        Object from = new Object();
+        assertNull(rows.picture(0, 10));
+        rows.keep(0, 10, 4, 64, 4, 0, 1, 0, 0, 1, 2, true);
+        rows.pictured(0, 10, from, 90f);
+        assertSame(from, rows.picture(0, 10));
+        assertSame(from, rows.picture(0, 11));
+        assertNull(rows.picture(0, 15), "the copy is read again within a few ticks");
+        assertNull(rows.picture(1, 10));
+        // Each row at a moment of its own: never a whole crowd read again in the same frame.
+        List<MobMemory.Remembered> crowd = mobs(30);
+        Glance many = Glance.NONE.onto(crowd);
+        java.util.Set<Integer> last = new java.util.HashSet<>();
+        for (int row = 0; row < crowd.size(); row++) {
+            many.pictured(row, 10, from, 0f);
+            int tick = 10;
+            while (many.picture(row, tick + 1) != null) tick++;
+            last.add(tick);
+        }
+        assertTrue(last.size() >= 3, "pictures kept until ticks " + last);
+    }
+
+    @Test
+    void aCopyThatTurnedOrMovedIsNoLongerItsPicture() {
+        List<MobMemory.Remembered> shown = mobs(4);
+        Glance rows = Glance.NONE.onto(shown);
+        for (int row = 0; row < shown.size(); row++) {
+            rows.keep(row, 10, row, 64, 5, 0, 1, 0, 0, 1, 2, true);
+            rows.pictured(row, 10, "picture " + row, 90f);
+        }
+        rows.looked(shown.get(0), 0, 64, 5, 90f);
+        rows.looked(shown.get(1), 1, 64, 5, 135f);
+        rows.looked(shown.get(2), 2.5, 64, 5, 90f);
+        rows.forget(shown.get(3));
+        assertEquals("picture 0", rows.picture(0, 11), "stood as it was");
+        assertNull(rows.picture(1, 11), "turned on the spot");
+        assertTrue(rows.known(1, 11), "and still where its row has it");
+        assertNull(rows.picture(2, 11), "walked on");
+        assertNull(rows.picture(3, 11), "built again");
+        // Left out and kept again where it stood: still its picture. Elsewhere: no longer.
+        rows.keep(0, 11, 0, 64, 5, 0, 1, 0, 0, 1, 2, true);
+        assertEquals("picture 0", rows.picture(0, 11));
+        rows.keep(0, 11, 0, 65, 5, 0, 1, 0, 0, 1, 2, true);
+        assertNull(rows.picture(0, 11));
+        // Into the next list with its copy.
+        rows.pictured(0, 11, "again", 0f);
+        Glance after = rows.onto(List.of(shown.get(3), shown.get(0)));
+        assertEquals("again", after.picture(1, 12));
+        assertNull(after.picture(0, 12));
     }
 
     @Test
