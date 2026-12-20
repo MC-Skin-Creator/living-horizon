@@ -501,7 +501,7 @@
   "livinghorizon.options.optCullBoxCache": "Kept Cull Boxes",
   "livinghorizon.options.optCullBoxCache.tooltip": "Each distant mob's view box is asked of the game once every second or so, not every frame. Off: asked every frame.",
   "livinghorizon.options.optGlance": "Quick View Check",
-  "livinghorizon.options.optGlance.tooltip": "Distant mobs out of view are left out of each frame from a short list kept beside them, without reading each one. Off: each one is read every frame.",
+  "livinghorizon.options.optGlance.tooltip": "Distant mobs out of view or hidden behind terrain are left out of each frame from a short list kept beside them, without reading each one. Off: each one is read every frame.",
   "livinghorizon.options.optOcclusionHalf": "Half Hidden Tests",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Each distant mob is tested for being hidden every other frame, by turns, instead of every frame. Off: every frame.",
   "livinghorizon.options.optParallelRead": "Parallel Reads",

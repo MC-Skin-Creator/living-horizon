@@ -751,13 +751,14 @@ public final class GhostRenderer {
 
     /**
      * Keeps in its row what left a copy out of this frame: where it stands and the box the game
-     * culls it by, the one {@link #skip} just tested. Nothing when that box is not kept.
+     * culls it by, the one {@link #skip} just tested. Nothing, and false, when that box is not kept.
      */
-    private static void keep(Glance rows, int row, int tick, Entity puppet, CullBox.Kept kept, boolean creature) {
-        if (!kept.known() || kept.none) return;
-        double size = Math.max(0.5, Math.max(kept.maxY - kept.minY, Math.max(kept.maxX - kept.minX, kept.maxZ - kept.minZ)));
+    private static boolean keep(Glance rows, int row, int tick, Entity puppet, CullBox.Kept kept, boolean creature) {
+        if (!kept.known() || kept.none) return false;
         rows.keep(row, tick, puppet.getX(), puppet.getY(), puppet.getZ(), (kept.minX + kept.maxX) * 0.5,
-                (kept.minY + kept.maxY) * 0.5, (kept.minZ + kept.maxZ) * 0.5, size, creature);
+                (kept.minY + kept.maxY) * 0.5, (kept.minZ + kept.maxZ) * 0.5, kept.minY,
+                Math.max(kept.maxX - kept.minX, kept.maxZ - kept.minZ), kept.maxY - kept.minY, creature);
+        return true;
     }
 
     private static void mobs(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
@@ -770,20 +771,44 @@ public final class GhostRenderer {
         // the trace of pictures), nor through the spyglass, which shows them however far.
         Glance rows = config.optGlance && !LiveTrace.on && !(debug && DebugMarks.drawing()) && !memory.foresight().scoping()
                 ? memory.glance(shown) : null;
+        // Behind terrain at a glance too, while the depth says which are.
+        boolean hides = rows != null && config.hideOccludedMobs && Occlusion.atAGlance();
         int tick = memory.clock(), glances = 0;
         for (int row = 0; row < shown.size(); row++) {
+            // What its row answered already this frame: terrain under it, and not hidden.
+            boolean grounded = false, showing = false;
             if (rows != null && rows.known(row, tick)) {
                 // The tests made below of the copy itself, from what its row kept of it.
                 boolean creature = rows.creature(row);
                 if (!config.shows(creature)) continue;
                 double dx = rows.x(row) - eyeX, dy = rows.y(row) - eyeY, dz = rows.z(row) - eyeZ;
+                double square = dx * dx + dy * dy + dz * dz;
                 int limit = creature ? config.mobMaxDistance : config.entityMaxDistance;
-                if (limit > 0 && dx * dx + dy * dy + dz * dz > (double) limit * limit) continue;
-                Mark why = count(why(dx + rows.middleX(row), dy + rows.middleY(row), dz + rows.middleZ(row), rows.size(row), true));
+                if (limit > 0 && square > (double) limit * limit) continue;
+                double width = rows.width(row), tall = rows.tall(row);
+                Mark why = count(why(dx + rows.middleX(row), dy + rows.middleY(row), dz + rows.middleZ(row),
+                        Math.max(0.5, Math.max(tall, width)), true));
                 if (why != null) {
                     if (debug) DebugMarks.tally(why);
                     glances++;
                     continue;
+                }
+                // In view: hidden last time, and terrain known under it (overVoid), it is asked about
+                // again from its row (occluded). The copy is read once it shows.
+                Object sight = hides ? rows.sight(row) : null;
+                if (sight != null && OcclusionQueries.kept(sight) && (!config.onlyOverTerrain || rows.grounded(row))) {
+                    grounded = config.onlyOverTerrain;
+                    double distance = Math.sqrt(square);
+                    farthest = Math.max(farthest, distance);
+                    double boost = Apparent.boost(Apparent.extent(tall, width), distance, pixelsPerRadian, config.minApparentPixels);
+                    if (Occlusion.hiddenAtAGlance(rows.key(row), sight, dx + rows.middleX(row), dy + rows.low(row),
+                            dz + rows.middleZ(row), width, tall, boost)) {
+                        skipped++;
+                        if (debug) DebugMarks.tally(Mark.HIDDEN);
+                        glances++;
+                        continue;
+                    }
+                    showing = true;
                 }
             }
             MobMemory.Remembered mob = shown.get(row);
@@ -806,14 +831,21 @@ public final class GhostRenderer {
                 if (rows != null) keep(rows, row, tick, puppet, mob.cull, creature);
                 continue;
             }
-            if (overVoid(minecraft, eye, mob.id(), puppet, config)) {
+            if (!grounded && overVoid(minecraft, eye, mob.id(), puppet, config)) {
                 if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.VOID);
+                if (rows != null) rows.ground(row, false);
                 continue;
             }
-            if (occluded(mob.id(), puppet, config, mob.cull, !mob.tookOver())) {
+            if (!showing && occluded(mob.id(), puppet, config, mob.cull, !mob.tookOver())) {
                 if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.HIDDEN);
                 if (mob.tookOver() && !OcclusionQueries.answered(mob.id())) blinked++;
                 mob.leftView();
+                if (hides && keep(rows, row, tick, puppet, mob.cull, creature)) {
+                    rows.hid(row, mob.id(), OcclusionQueries.sight(mob.id()));
+                    // Firm ground only: one drawn for what the GPU saw under it, or while the far world has not answered, is asked each frame.
+                    rows.ground(row, !config.onlyOverTerrain || minecraft.level != null
+                            && DrawnGround.known(minecraft.level, eye, puppet.getX(), puppet.getZ()));
+                }
                 continue;
             }
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;

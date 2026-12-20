@@ -501,7 +501,7 @@
   "livinghorizon.options.optCullBoxCache": "Tutulan görüş kutuları",
   "livinghorizon.options.optCullBoxCache.tooltip": "Her uzak canlının görüş kutusu oyundan her karede değil, yaklaşık saniyede bir istenir. Kapalı: her karede.",
   "livinghorizon.options.optGlance": "Hızlı görüş testi",
-  "livinghorizon.options.optGlance.tooltip": "Görüş dışındaki uzak canlılar, her biri tek tek okunmadan, ayrı tutulan kısa bir listeden her karede elenir. Kapalı: her biri her karede okunur.",
+  "livinghorizon.options.optGlance.tooltip": "Görüş dışındaki veya arazinin arkasında gizlenen uzak canlılar, her biri tek tek okunmadan, ayrı tutulan kısa bir listeden her karede elenir. Kapalı: her biri her karede okunur.",
   "livinghorizon.options.optOcclusionHalf": "Dönüşümlü gizli testi",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Her uzak canlının gizli olup olmadığı her karede değil, sırayla iki karede bir test edilir. Kapalı: her karede.",
   "livinghorizon.options.optParallelRead": "Paralel Okuma",

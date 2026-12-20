@@ -191,7 +191,30 @@ public final class OcclusionQueries {
 
     /** The game draws this mob itself: what was last seen of it is no longer true. */
     public static void forget(Object key) {
-        ANSWERS.remove(key);
+        letGo(ANSWERS.remove(key));
+    }
+
+    private static void letGo(@org.jspecify.annotations.Nullable Sighting answer) {
+        if (answer != null) answer.gone = true;
+    }
+
+    /** Lets every answer go: another world, or the queries failed. */
+    private static void forgetAll() {
+        for (Sighting answer : ANSWERS.values()) answer.gone = true;
+        ANSWERS.clear();
+    }
+
+    /**
+     * What is kept of the answers about this mob, to hand back to {@link #hidden(Object, Object,
+     * double, double, double, double, double)} without looking the mob up again; null when nothing is.
+     */
+    public static @org.jspecify.annotations.Nullable Object sight(Object key) {
+        return ANSWERS.get(key);
+    }
+
+    /** Whether what {@link #sight} gave is still what is kept of its mob. */
+    public static boolean kept(Object sight) {
+        return !((Sighting) sight).gone;
     }
 
     /** Whether the GPU answered about this mob a few frames ago at most. */
@@ -202,7 +225,7 @@ public final class OcclusionQueries {
 
     /** A copy takes over from its mob, perhaps in plain view: an old answer about it must not hide it. */
     public static void takesOver(Object key) {
-        if (!answered(key)) ANSWERS.remove(key);
+        if (!answered(key)) letGo(ANSWERS.remove(key));
     }
 
     /** Remembers an answer, in the place of the last one about the same mob. */
@@ -218,7 +241,7 @@ public final class OcclusionQueries {
 
     /** Another world: what was seen is of no use. */
     public static void clear() {
-        ANSWERS.clear();
+        forgetAll();
     }
 
     // --- The test -----------------------------------------------------------------------------
@@ -240,6 +263,28 @@ public final class OcclusionQueries {
         }
         Sighting answer = ANSWERS.get(key);
         if (answer == null) ANSWERS.put(key, answer = new Sighting());
+        return hidden(key, answer, x, y, z, half, height, waits);
+    }
+
+    /**
+     * {@link #hidden(Object, double, double, double, double, double, boolean)} for a mob whose
+     * answers were handed over by {@link #sight} and are still {@link #kept}, which waits hidden
+     * for its first answer: the mob is not looked up, one of thousands each frame.
+     */
+    public static boolean hidden(Object key, Object sight, double x, double y, double z, double half, double height) {
+        if (broken) return false;
+        everLookedAt++;
+        half += MARGIN;
+        if (askedSize == askedKeys.length) {
+            askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
+            askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
+        }
+        return hidden(key, (Sighting) sight, x, y, z, half, height, true);
+    }
+
+    /** The box asked about, by turns, and what its mob's answers say; {@code half} with its margin. */
+    private static boolean hidden(Object key, Sighting answer, double x, double y, double z, double half, double height,
+                                  boolean waits) {
         // Asked every other frame, by turns, while its answer is recent: half the boxes for the GPU,
         // and an answer stays good a few frames longer (Sighting.MAX_AGE).
         if (!answer.fresh(frame) || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
@@ -384,7 +429,10 @@ public final class OcclusionQueries {
                 for (Iterator<Sighting> it = ANSWERS.values().iterator(); it.hasNext(); ) {
                     Sighting answer = it.next();
                     // One still looked at keeps how long it has waited.
-                    if (frame - Math.max(answer.frame, answer.lookedAt) > Sighting.MAX_AGE) it.remove();
+                    if (frame - Math.max(answer.frame, answer.lookedAt) > Sighting.MAX_AGE) {
+                        answer.gone = true;
+                        it.remove();
+                    }
                 }
             }
         } finally {
@@ -395,7 +443,7 @@ public final class OcclusionQueries {
     private static void fail(Throwable e) {
         broken = true;
         reason = String.valueOf(e);
-        ANSWERS.clear();
+        forgetAll();
         LivingHorizonClient.LOGGER.warn("Occlusion queries turned off: distant mobs are tested in the far terrain's world instead", e);
     }
 

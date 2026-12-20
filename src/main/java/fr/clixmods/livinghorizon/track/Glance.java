@@ -12,6 +12,10 @@ import java.util.List;
  * there, in waiting for memory, not in working anything out. A row is read in passing instead,
  * and the copy itself only once it may be in view.
  *
+ * <p>A copy in view but behind terrain is left out the same way: its row also keeps what the
+ * hidden-mob test holds of it ({@code OcclusionQueries.sight}) and whether terrain is known under
+ * it, so that the test is made from the row and the copy read only once it shows.
+ *
  * <p>The frame fills a row when it leaves a copy out, and the tick forgets it once the copy it
  * looked at stands elsewhere; a copy resting between two looks does not move. A row is kept a
  * second or two at most all the same, since the box may change (a mob that grew up). A row is the row of the copy at the same place in
@@ -26,7 +30,11 @@ public final class Glance {
     /** The list of copies these are the rows of. */
     final List<MobMemory.Remembered> of;
     private final double[] x, y, z;
-    private final float[] middleX, middleY, middleZ, size;
+    private final float[] middleX, middleY, middleZ, low, width, tall;
+    /** The mob's id, and what the hidden-mob test keeps of it; null until it was hidden once. */
+    private final Object[] key, sight;
+    /** Terrain is known under it where it stands ({@code DrawnGround.known}). */
+    private final boolean[] grounded;
     /** The tick each row is good until; 0 when nothing is known of the copy. */
     private final int[] until;
     private final boolean[] creature;
@@ -40,7 +48,12 @@ public final class Glance {
         middleX = new float[rows];
         middleY = new float[rows];
         middleZ = new float[rows];
-        size = new float[rows];
+        low = new float[rows];
+        width = new float[rows];
+        tall = new float[rows];
+        key = new Object[rows];
+        sight = new Object[rows];
+        grounded = new boolean[rows];
         until = new int[rows];
         creature = new boolean[rows];
     }
@@ -59,7 +72,12 @@ public final class Glance {
             next.middleX[row] = middleX[was];
             next.middleY[row] = middleY[was];
             next.middleZ[row] = middleZ[was];
-            next.size[row] = size[was];
+            next.low[row] = low[was];
+            next.width[row] = width[was];
+            next.tall[row] = tall[was];
+            next.key[row] = key[was];
+            next.sight[row] = sight[was];
+            next.grounded[row] = grounded[was];
             next.until[row] = until[was];
             next.creature[row] = creature[was];
         }
@@ -88,23 +106,52 @@ public final class Glance {
     }
 
     /**
-     * Fills a row from a copy just left out of the frame.
+     * Fills a row from a copy just left out of the frame. What is known of the ground under it is
+     * only kept where it stood already.
      *
      * @param x       where the copy stands, with {@code y} and {@code z}
      * @param middleX the middle of its culling box from there, with {@code middleY} and {@code middleZ}
-     * @param size    the longest side of that box
+     * @param low     the bottom of that box from where it stands
+     * @param width   the wider of the box's two sides across, {@code tall} its height
      */
     public void keep(int row, int tick, double x, double y, double z, double middleX, double middleY, double middleZ,
-                     double size, boolean creature) {
+                     double low, double width, double tall, boolean creature) {
+        if (this.x[row] != x || this.y[row] != y || this.z[row] != z) grounded[row] = false;
         this.x[row] = x;
         this.y[row] = y;
         this.z[row] = z;
         this.middleX[row] = (float) middleX;
         this.middleY[row] = (float) middleY;
         this.middleZ[row] = (float) middleZ;
-        this.size[row] = (float) size;
+        this.low[row] = (float) low;
+        this.width[row] = (float) width;
+        this.tall[row] = (float) tall;
         this.creature[row] = creature;
         until[row] = tick + KEPT + (row & SPREAD);
+    }
+
+    /** The copy of a row just kept was left out for being hidden: what the test holds of its mob. */
+    public void hid(int row, Object key, Object sight) {
+        this.key[row] = key;
+        this.sight[row] = sight;
+    }
+
+    /** Whether terrain is known under the copy of a row just looked at, where it stands. */
+    public void ground(int row, boolean known) {
+        grounded[row] = known;
+    }
+
+    public boolean grounded(int row) {
+        return grounded[row];
+    }
+
+    /** The mob's id, as given to {@link #hid}; null when it was never hidden. */
+    public Object key(int row) {
+        return key[row];
+    }
+
+    public Object sight(int row) {
+        return sight[row];
     }
 
     public double x(int row) {
@@ -131,8 +178,17 @@ public final class Glance {
         return middleZ[row];
     }
 
-    public float size(int row) {
-        return size[row];
+    /** The bottom of its culling box from where it stands. */
+    public float low(int row) {
+        return low[row];
+    }
+
+    public float width(int row) {
+        return width[row];
+    }
+
+    public float tall(int row) {
+        return tall[row];
     }
 
     /** A mob, rather than a boat, a vehicle or a mannequin. */

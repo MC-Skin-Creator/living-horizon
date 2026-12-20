@@ -501,7 +501,7 @@
   "livinghorizon.options.optCullBoxCache": "Caixas de visão mantidas",
   "livinghorizon.options.optCullBoxCache.tooltip": "A caixa de visão de cada criatura distante é pedida ao jogo mais ou menos uma vez por segundo, não a cada quadro. Desativado: a cada quadro.",
   "livinghorizon.options.optGlance": "Teste de visão rápido",
-  "livinghorizon.options.optGlance.tooltip": "As criaturas distantes fora da visão são descartadas a cada quadro a partir de uma lista curta mantida à parte, sem ler cada uma. Desativado: cada uma é lida a cada quadro.",
+  "livinghorizon.options.optGlance.tooltip": "As criaturas distantes fora da visão ou escondidas atrás do terreno são descartadas a cada quadro a partir de uma lista curta mantida à parte, sem ler cada uma. Desativado: cada uma é lida a cada quadro.",
   "livinghorizon.options.optOcclusionHalf": "Testes ocultos alternos",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Cada criatura distante é testada como escondida a cada dois quadros, alternadamente, em vez de a cada quadro. Desativado: a cada quadro.",
   "livinghorizon.options.optParallelRead": "Leituras paralelas",

@@ -501,7 +501,7 @@
   "livinghorizon.options.optCullBoxCache": "Riquadri vista tenuti",
   "livinghorizon.options.optCullBoxCache.tooltip": "Il riquadro di vista di ogni creatura lontana viene chiesto al gioco circa una volta al secondo, non a ogni fotogramma. Disattivato: a ogni fotogramma.",
   "livinghorizon.options.optGlance": "Test vista rapido",
-  "livinghorizon.options.optGlance.tooltip": "Le creature lontane fuori dalla vista vengono scartate a ogni fotogramma da un breve elenco tenuto a parte, senza leggerle una per una. Disattivato: ognuna viene letta a ogni fotogramma.",
+  "livinghorizon.options.optGlance.tooltip": "Le creature lontane fuori dalla vista o nascoste dietro il terreno vengono scartate a ogni fotogramma da un breve elenco tenuto a parte, senza leggerle una per una. Disattivato: ognuna viene letta a ogni fotogramma.",
   "livinghorizon.options.optOcclusionHalf": "Test nascosti alterni",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Ogni creatura lontana viene verificata come nascosta un fotogramma sì e uno no, a turno, invece che a ogni fotogramma. Disattivato: a ogni fotogramma.",
   "livinghorizon.options.optParallelRead": "Letture parallele",
