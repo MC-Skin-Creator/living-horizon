@@ -28,6 +28,7 @@ import fr.clixmods.livinghorizon.track.FarPlayer;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobFlight;
 import fr.clixmods.livinghorizon.track.MobKinds;
+import fr.clixmods.livinghorizon.track.Glance;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.track.RestingPlayers;
@@ -741,12 +742,51 @@ public final class GhostRenderer {
     public static long blinked;
 
     /** Mobs met on the way, where they were, playing their animation. */
+    /** Copies left out of the last frame from their row alone ({@link Glance}), for the game tests. */
+    private static int glanced;
+
+    public static int glanced() {
+        return glanced;
+    }
+
+    /**
+     * Keeps in its row what left a copy out of this frame: where it stands and the box the game
+     * culls it by, the one {@link #skip} just tested. Nothing when that box is not kept.
+     */
+    private static void keep(Glance rows, int row, int tick, Entity puppet, CullBox.Kept kept, boolean creature) {
+        if (!kept.known() || kept.none) return;
+        double size = Math.max(0.5, Math.max(kept.maxY - kept.minY, Math.max(kept.maxX - kept.minX, kept.maxZ - kept.minZ)));
+        rows.keep(row, tick, puppet.getX(), puppet.getY(), puppet.getZ(), (kept.minX + kept.maxX) * 0.5,
+                (kept.minY + kept.maxY) * 0.5, (kept.minZ + kept.maxZ) * 0.5, size, creature);
+    }
+
     private static void mobs(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
                              Vec3 eye, float partialTick, FarConfig config) {
+        glanced = 0;
         if (!config.distantMobs && !config.distantEntities) return;
         MobMemory memory = FarPlayerTracker.get().mobs();
         List<MobMemory.Remembered> shown = memory.shown(minecraft.level);
-        for (MobMemory.Remembered mob : shown) {
+        // Out of view at a glance (Glance): not while each copy must say why it is left out (boxes,
+        // the trace of pictures), nor through the spyglass, which shows them however far.
+        Glance rows = config.optGlance && !LiveTrace.on && !(debug && DebugMarks.drawing()) && !memory.foresight().scoping()
+                ? memory.glance(shown) : null;
+        int tick = memory.clock(), glances = 0;
+        for (int row = 0; row < shown.size(); row++) {
+            if (rows != null && rows.known(row, tick)) {
+                // The tests made below of the copy itself, from what its row kept of it.
+                boolean creature = rows.creature(row);
+                if (!config.shows(creature)) continue;
+                double dx = rows.x(row) - eyeX, dy = rows.y(row) - eyeY, dz = rows.z(row) - eyeZ;
+                int limit = creature ? config.mobMaxDistance : config.entityMaxDistance;
+                if (limit > 0 && dx * dx + dy * dy + dz * dz > (double) limit * limit) continue;
+                Mark why = count(why(dx + rows.middleX(row), dy + rows.middleY(row), dz + rows.middleZ(row), rows.size(row), true));
+                if (why != null) {
+                    if (debug) DebugMarks.tally(why);
+                    glances++;
+                    continue;
+                }
+            }
+            MobMemory.Remembered mob = shown.get(row);
             Entity puppet = mob.puppet();
             if (puppet == null) {
                 if (debug && mob.waiting()) markRemembered(mob, Mark.WAITING);
@@ -763,6 +803,7 @@ public final class GhostRenderer {
             if (skipped(puppet, true, mob.cull)) {
                 if (LiveTrace.on) LiveTrace.absent(mob.id(), LiveTrace.Cause.OUTSIDE);
                 mob.leftView();
+                if (rows != null) keep(rows, row, tick, puppet, mob.cull, creature);
                 continue;
             }
             if (overVoid(minecraft, eye, mob.id(), puppet, config)) {
@@ -788,6 +829,7 @@ public final class GhostRenderer {
             // Water mobs are in water, as when last seen: see Puppets.inWater.
             add(frame, minecraft, eye, body, null, true, copy, config, mob.id());
         }
+        glanced = glances;
         DrawnGround.ask();
         if (debug && DebugMarks.drawing() && minecraft.level != null) {
             // The ones remembered but past the most shown at once, or underground.

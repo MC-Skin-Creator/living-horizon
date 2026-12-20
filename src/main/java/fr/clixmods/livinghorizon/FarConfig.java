@@ -547,6 +547,11 @@ public final class FarConfig {
     public boolean optChoiceThread = true;
     /** A figure's culling box is asked of its renderer once in 32 to 64 frames, not every frame. */
     public boolean optCullBoxCache = true;
+    /**
+     * A copy out of view is left out of the frame from a row of numbers kept beside the others
+     * ({@code track/Glance}), without going to the copy itself.
+     */
+    public boolean optGlance = true;
     /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */
     public boolean optOcclusionHalf = true;
     /** The far world (Voxy, Distant Horizons, Lodistance, Farfield or Far View) is read on several threads at once rather than one. */

@@ -165,12 +165,14 @@ public final class Foresight {
     private @Nullable String dimension;
     /** Bumped whenever the index changes: what was wanted from it is worked out again then only. */
     private int version;
-    /** What {@link #wantedIfChanged} last worked out from: the index, where the player was, the spyglass, the settings. */
+    /** What {@link #wantingIfChanged} last answered from: the index, where the player was, the spyglass, the settings. */
     private long wantedFrom = Long.MIN_VALUE;
     /** Chunk to its foreseen mobs, {@link #LONGS} longs each; only chunks with some. Never changed once put. */
     private Long2ObjectOpenHashMap<long[]> index = new Long2ObjectOpenHashMap<>();
     /** Chunks asked for already, whatever came of it. */
     private Worked worked = new Worked();
+    /** Where {@link #around} left off among them. */
+    private final Frontier frontier = new Frontier();
     /** Bumped when the world or dimension changes: what was asked before is dropped as it comes. */
     private int generation;
     private int clock;
@@ -344,7 +346,7 @@ public final class Foresight {
     // --- Where to ask ------------------------------------------------------------------------
 
     /** What to keep of a chunk while going round the rings. */
-    private interface Filter {
+    interface Filter {
         boolean keep(int cx, int cz);
     }
 
@@ -352,7 +354,7 @@ public final class Foresight {
      * The chunks within {@code reach} chunks of a chunk that {@code filter} keeps, ring after ring:
      * the nearest first, with no sorting, and only each ring's edge gone round. {@code most} at most.
      */
-    private static long[] rings(int cx, int cz, int reach, int most, Filter filter) {
+    static long[] rings(int cx, int cz, int reach, int most, Filter filter) {
         LongArrayList chunks = new LongArrayList();
         long reachSquared = (long) reach * reach;
         for (int ring = 0; ring <= reach && chunks.size() < most; ring++) {
@@ -394,13 +396,97 @@ public final class Foresight {
             double dx = (a << 4) + 8 - x, dz = (b << 4) + 8 - z, length = Math.sqrt(dx * dx + dz * dz);
             return length < 64 || flat < 1e-3 || (dx * lookX + dz * lookZ) / (length * flat) >= VIEW_COS;
         };
-        long[] first = rings(cx, cz, reach, most, (a, b) -> !worked.contains(SeedDraws.chunk(a, b)) && seen.keep(a, b));
-        if (first.length >= most) return first;
-        long[] then = rings(cx, cz, reach, most - first.length,
-                (a, b) -> !worked.contains(SeedDraws.chunk(a, b)) && !seen.keep(a, b));
-        long[] both = java.util.Arrays.copyOf(first, first.length + then.length);
-        System.arraycopy(then, 0, both, first.length, then.length);
-        return both;
+        return frontier.next(worked, cx, cz, reach, most, seen);
+    }
+
+    /**
+     * Where the search for chunks not asked for yet left off. Asked four times a second, it went
+     * round every ring from the player out each time, twice: 160 000 chunks looked up at 3500
+     * blocks, for good once all of them were asked for, which cost the game's thread more than
+     * working the guessed mobs out. It remembers how far from the player every chunk is asked
+     * for: nothing nearer is looked up again, from there or from a few chunks on, and nothing at
+     * all while the player stays in a chunk with none left.
+     */
+    static final class Frontier {
+        private static final long[] NONE = new long[0];
+        /** The chunks marked that the answers below were worked out from, and its count of chunks unmarked then. */
+        private @Nullable Object from;
+        private long unmarks;
+        private int cx, cz, reach;
+        /** Every chunk nearer than this many chunks from {@code cx, cz} is asked for. */
+        private double done;
+        /** Every chunk within reach of {@code cx, cz} is. */
+        private boolean nothingLeft;
+
+        long[] next(Worked worked, int cx, int cz, int reach, int most, Filter first) {
+            return next(worked::contains, worked, worked.unmarks, cx, cz, reach, most, first);
+        }
+
+        /**
+         * What {@link Foresight#around} gives: the chunks {@code asked} does not hold within
+         * {@code reach} chunks, those {@code first} keeps before the others, each the nearest
+         * first, {@code most} at most.
+         *
+         * @param from    what {@code asked} reads: another one, or more {@code unmarks} of it, and nothing is taken as known
+         */
+        long[] next(java.util.function.LongPredicate asked, Object from, long unmarks, int cx, int cz, int reach, int most,
+                    Filter first) {
+            double safe = 0;
+            if (from == this.from && unmarks == this.unmarks && reach == this.reach) {
+                if (nothingLeft && cx == this.cx && cz == this.cz) return NONE;
+                double dx = cx - this.cx, dz = cz - this.cz;
+                safe = done - Math.sqrt(dx * dx + dz * dz) - 1e-6;
+            }
+            double safeSquared = safe > 0 ? safe * safe : -1;
+            long reachSquared = (long) reach * reach;
+            LongArrayList seen = new LongArrayList(), others = new LongArrayList();
+            int firstLeft = -1;
+            // A ring lies wholly within the known distance while its corners do.
+            walk:
+            for (int ring = safe > 0 ? (int) (safe / Math.sqrt(2)) : 0; ring <= reach; ring++) {
+                int side = ring == 0 ? 1 : 8 * ring;
+                for (int step = 0; step < side; step++) {
+                    if (seen.size() >= most) break walk;
+                    int dx, dz;
+                    if (ring == 0) {
+                        dx = 0;
+                        dz = 0;
+                    } else if (step < 2 * ring) {
+                        dx = -ring + step;
+                        dz = -ring;
+                    } else if (step < 4 * ring) {
+                        dx = ring;
+                        dz = -ring + (step - 2 * ring);
+                    } else if (step < 6 * ring) {
+                        dx = ring - (step - 4 * ring);
+                        dz = ring;
+                    } else {
+                        dx = -ring;
+                        dz = ring - (step - 6 * ring);
+                    }
+                    long distance = (long) dx * dx + (long) dz * dz;
+                    if (distance > reachSquared || distance < safeSquared) continue;
+                    long chunk = SeedDraws.chunk(cx + dx, cz + dz);
+                    if (asked.test(chunk)) continue;
+                    if (firstLeft < 0) firstLeft = ring;
+                    if (first.keep(cx + dx, cz + dz)) seen.add(chunk);
+                    else if (others.size() < most) others.add(chunk);
+                }
+            }
+            this.from = from;
+            this.unmarks = unmarks;
+            this.cx = cx;
+            this.cz = cz;
+            this.reach = reach;
+            // The walk only stops short on a chunk not asked for: none met, every ring was gone round.
+            nothingLeft = firstLeft < 0;
+            done = nothingLeft ? reach : Math.min(firstLeft, reach);
+            int rest = Math.min(others.size(), most - seen.size());
+            long[] both = new long[seen.size() + rest];
+            seen.getElements(0, both, 0, seen.size());
+            others.getElements(0, both, seen.size(), rest);
+            return both;
+        }
     }
 
     /**
@@ -577,56 +663,82 @@ public final class Foresight {
     // --- What becomes a remembered mob -------------------------------------------------------
 
     /**
-     * The foreseen mobs worth remembering now: those where the spyglass looks, however far, then
-     * those within <i>Mob Render Distance</i>, the nearest first; as many as <i>Max Mobs</i> lets be
-     * drawn, since no other could be.
+     * What working the wanted mobs out reads, copied on the game's thread so that another may do
+     * it ({@link #wanted}): the chunks' mobs as they were (a chunk's mobs never change once put),
+     * where the player and the spyglass were, and the settings.
      */
-    List<PositionsMessage.Mob> wanted(double x, double y, double z, FarConfig config) {
-        if (!config.seedMobs || dimension == null || index.isEmpty()) return List.of();
-        List<PositionsMessage.Mob> near = new ArrayList<>();
-        List<PositionsMessage.Mob> looked = new ArrayList<>();
-        int reach = reach(config);
-        double reachSquared = (double) reach * reach;
-        int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4, r = reach / 16 + 1;
+    record Wanting(Long2ObjectOpenHashMap<long[]> index, String dimension, @Nullable Scope scope, long[] cone,
+                   double x, double y, double z, int reach, int most) {
+    }
+
+    /** {@link #index} as {@link #wanting} last copied it, and the {@link #version} it had then. */
+    private Long2ObjectOpenHashMap<long[]> copied = new Long2ObjectOpenHashMap<>();
+    private int copiedAt = -1;
+
+    /** What {@link #wanted} reads, as it is now. Game's thread. */
+    Wanting wanting(double x, double y, double z, FarConfig config) {
+        String here = dimension;
+        if (!config.seedMobs || here == null || index.isEmpty()) {
+            return new Wanting(new Long2ObjectOpenHashMap<>(), "", null, new long[0], x, y, z, 0, 0);
+        }
+        // Copied only when a chunk came or went since: the player walking on reads the same copy.
+        if (copiedAt != version) {
+            copied = index.clone();
+            copiedAt = version;
+        }
         Scope seen = scope;
-        if (index.size() < (2 * r + 1) * (2 * r + 1)) {
-            for (Long2ObjectMap.Entry<long[]> entry : index.long2ObjectEntrySet()) {
-                pick(entry.getValue(), x, y, z, reachSquared, seen, near, looked);
+        return new Wanting(copied, here, seen, seen == null ? new long[0] : coneChunks(seen), x, y, z, reach(config),
+                config.most(true, Integer.MAX_VALUE));
+    }
+
+    /**
+     * The foreseen mobs worth remembering: those where the spyglass looks, however far, then those
+     * within <i>Mob Render Distance</i>; as many as <i>Max Mobs</i> lets be drawn, since no other
+     * could be, the nearest of each when there are more, in no order. Any thread: it reads what it
+     * is given and nothing else. No mob is unpacked before it is kept, and the nearest are
+     * selected, never all sorted: with tens of thousands within reach and a few thousand drawn,
+     * unpacking and sorting them all held the game's thread 7 ms a second.
+     */
+    static List<PositionsMessage.Mob> wanted(Wanting w) {
+        if (w.most <= 0 || w.index.isEmpty()) return List.of();
+        Found near = new Found(), looked = new Found();
+        double reachSquared = (double) w.reach * w.reach;
+        int cx = Mth.floor(w.x) >> 4, cz = Mth.floor(w.z) >> 4, r = w.reach / 16 + 1;
+        Scope seen = w.scope;
+        if (w.index.size() < (2L * r + 1) * (2L * r + 1)) {
+            for (Long2ObjectMap.Entry<long[]> entry : w.index.long2ObjectEntrySet()) {
+                pick(entry.getValue(), w, reachSquared, seen, near, looked);
             }
         } else {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    long[] mobs = index.get(SeedDraws.chunk(cx + dx, cz + dz));
-                    if (mobs != null) pick(mobs, x, y, z, reachSquared, null, near, looked);
+                    long[] mobs = w.index.get(SeedDraws.chunk(cx + dx, cz + dz));
+                    if (mobs != null) pick(mobs, w, reachSquared, null, near, looked);
                 }
             }
             if (seen != null) {
-                for (long chunk : coneChunks(seen)) {
+                for (long chunk : w.cone) {
                     int ax = SeedDraws.chunkX(chunk) - cx, az = SeedDraws.chunkZ(chunk) - cz;
                     if (Math.abs(ax) <= r && Math.abs(az) <= r) continue; // gone through above
-                    long[] mobs = index.get(chunk);
-                    if (mobs != null) pick(mobs, x, y, z, 0, seen, near, looked);
+                    long[] mobs = w.index.get(chunk);
+                    if (mobs != null) pick(mobs, w, 0, seen, near, looked);
                 }
             }
         }
-        int most = config.most(true, looked.size() + near.size());
-        // All of them wanted: in any order. Otherwise the nearest, those where the spyglass looks first.
-        if (most < looked.size() + near.size()) {
-            nearest(looked, x, z);
-            nearest(near, x, z);
-        }
+        // Those where the spyglass looks first, then the others: the nearest of each when not all fit.
+        int most = Math.min(w.most, looked.size + near.size);
         List<PositionsMessage.Mob> wanted = new ArrayList<>(most);
-        for (PositionsMessage.Mob mob : looked) if (wanted.size() < most) wanted.add(mob);
-        for (PositionsMessage.Mob mob : near) if (wanted.size() < most) wanted.add(mob);
+        looked.nearest(most, w.dimension, wanted);
+        near.nearest(most - wanted.size(), w.dimension, wanted);
         return wanted;
     }
 
     /**
-     * {@link #wanted}, or null when nothing it depends on changed since the last call: the index,
-     * the chunk the player is in, where the spyglass looks, the settings. Thousands of mobs are
-     * then not gone through again for nothing.
+     * {@link #wanting}, or null when nothing {@link #wanted} depends on changed since the last
+     * call: the index, the chunk the player is in, where the spyglass looks, the settings.
+     * Thousands of mobs are then not gone through again for nothing.
      */
-    @Nullable List<PositionsMessage.Mob> wantedIfChanged(double x, double y, double z, FarConfig config) {
+    @Nullable Wanting wantingIfChanged(double x, double y, double z, FarConfig config) {
         Scope seen = scope;
         long from = version;
         from = from * 31 + SeedDraws.chunk(Mth.floor(x) >> 4, Mth.floor(z) >> 4);
@@ -636,22 +748,46 @@ public final class Foresight {
         from = from * 31 + (config.seedMobs ? 1 : 0);
         if (from == wantedFrom) return null;
         wantedFrom = from;
-        return wanted(x, y, z, config);
+        return wanting(x, y, z, config);
     }
 
-    /** Sorts mobs nearest first across the ground, each distance worked out once. */
-    private static void nearest(List<PositionsMessage.Mob> mobs, double x, double z) {
-        ByDistance.sort(mobs, mob -> (mob.x() - x) * (mob.x() - x) + (mob.z() - z) * (mob.z() - z));
-    }
+    /** Mobs gone through, each kept as where it is packed and how far it stands across the ground. */
+    private static final class Found {
+        private long[][] from = new long[256][];
+        private int[] at = new int[256];
+        private double[] distance = new double[256];
+        private int size;
 
-    private void pick(long[] mobs, double x, double y, double z, double reachSquared, @Nullable Scope seen,
-                      List<PositionsMessage.Mob> near, List<PositionsMessage.Mob> looked) {
-        for (int i = 0; i < mobs.length; i += LONGS) {
-            PositionsMessage.Mob mob = unpack(mobs, i);
-            double dx = mob.x() - x, dz = mob.z() - z;
-            if (seen != null && seen.contains(mob.x(), mob.y() + 0.5, mob.z())) looked.add(mob);
-            else if (dx * dx + dz * dz <= reachSquared) near.add(mob);
+        void add(long[] packed, int place, double far) {
+            if (size == at.length) {
+                from = java.util.Arrays.copyOf(from, size * 2);
+                at = java.util.Arrays.copyOf(at, size * 2);
+                distance = java.util.Arrays.copyOf(distance, size * 2);
+            }
+            from[size] = packed;
+            at[size] = place;
+            distance[size++] = far;
         }
+
+        /** Unpacks the {@code most} nearest into a list. */
+        void nearest(int most, String dimension, List<PositionsMessage.Mob> into) {
+            for (int place : ByDistance.nearest(distance, size, most)) into.add(unpack(from[place], at[place], dimension));
+        }
+    }
+
+    private static void pick(long[] mobs, Wanting w, double reachSquared, @Nullable Scope seen, Found near, Found looked) {
+        for (int i = 0; i < mobs.length; i += LONGS) {
+            long place = mobs[i + 2];
+            double x = Float.intBitsToFloat((int) (place >>> 32)), z = Float.intBitsToFloat((int) place);
+            double dx = x - w.x, dz = z - w.z, far = dx * dx + dz * dz;
+            if (seen != null && seen.contains(x, (short) (mobs[i + 3] >>> 48) + 0.5, z)) looked.add(mobs, i, far);
+            else if (far <= reachSquared) near.add(mobs, i, far);
+        }
+    }
+
+    /** Whether the player looks through a spyglass now: what it shows is drawn however far. */
+    public boolean scoping() {
+        return scope != null;
     }
 
     /** Whether a point is where the spyglass looks now: drawn there whatever <i>Mob Render Distance</i> says. */
@@ -706,7 +842,7 @@ public final class Foresight {
                 | ((long) variant & 0x7FFFFFFFL) << 1 | (baby ? 1 : 0);
     }
 
-    private PositionsMessage.Mob unpack(long[] packed, int at) {
+    private static PositionsMessage.Mob unpack(long[] packed, int at, String dimension) {
         long place = packed[at + 2], rest = packed[at + 3];
         double x = Float.intBitsToFloat((int) (place >>> 32)), z = Float.intBitsToFloat((int) place);
         int y = (short) (rest >>> 48);
@@ -719,6 +855,8 @@ public final class Foresight {
     /** Chunks asked for, a bit each, in blocks of 32 by 32: a scan of a thousand chunks around takes half a megabyte. */
     static final class Worked {
         private final Long2ObjectOpenHashMap<long[]> regions = new Long2ObjectOpenHashMap<>();
+        /** Times a chunk was unmarked: what was known to be marked may no longer be ({@link Frontier}). */
+        private long unmarks;
 
         void mark(long chunk) {
             int cx = SeedDraws.chunkX(chunk), cz = SeedDraws.chunkZ(chunk);
@@ -733,6 +871,7 @@ public final class Foresight {
             if (bits == null) return;
             int i = (cx & 31) + (cz & 31) * 32;
             bits[i >> 6] &= ~(1L << (i & 63));
+            unmarks++;
         }
 
         /**

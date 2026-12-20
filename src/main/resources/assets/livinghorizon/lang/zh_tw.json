@@ -500,6 +500,8 @@
   "livinghorizon.options.optChoiceThread.tooltip": "要繪製的遠處生物在獨立的執行緒中選擇，而不是在遊戲刻中。關閉：在遊戲刻中每秒選擇一次。",
   "livinghorizon.options.optCullBoxCache": "保留視野框",
   "livinghorizon.options.optCullBoxCache.tooltip": "每個遠處生物的視野框大約每秒向遊戲請求一次，而不是每個影格。關閉：每個影格請求。",
+  "livinghorizon.options.optGlance": "快速視野檢測",
+  "livinghorizon.options.optGlance.tooltip": "視野外的遠處生物在每個影格中透過另外保存的簡短清單被排除，無需逐一讀取。關閉：每個影格逐一讀取。",
   "livinghorizon.options.optOcclusionHalf": "隔影格遮擋測試",
   "livinghorizon.options.optOcclusionHalf.tooltip": "每個遠處生物隔一個影格輪流測試一次是否被遮擋，而不是每個影格。關閉：每個影格測試。",
   "livinghorizon.options.optParallelRead": "平行讀取",

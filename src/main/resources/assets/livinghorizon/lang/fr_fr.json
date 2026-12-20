@@ -500,6 +500,8 @@
   "livinghorizon.options.optChoiceThread.tooltip": "Les créatures lointaines à dessiner sont choisies sur un fil à part, pas pendant le tick du jeu. Désactivé : choisies pendant le tick, une fois par seconde.",
   "livinghorizon.options.optCullBoxCache": "Boîtes de vue gardées",
   "livinghorizon.options.optCullBoxCache.tooltip": "La boîte de vue de chaque créature lointaine est demandée au jeu environ une fois par seconde, pas à chaque image. Désactivé : à chaque image.",
+  "livinghorizon.options.optGlance": "Test de vue rapide",
+  "livinghorizon.options.optGlance.tooltip": "Les créatures lointaines hors du champ de vision sont écartées de chaque image depuis une courte liste gardée à part, sans lire chacune. Désactivé : chacune est lue à chaque image.",
   "livinghorizon.options.optOcclusionHalf": "Tests cachés alternés",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Chaque créature lointaine est testée comme cachée une image sur deux, à tour de rôle, au lieu de chaque image. Désactivé : à chaque image.",
   "livinghorizon.options.optParallelRead": "Multi-lecture",

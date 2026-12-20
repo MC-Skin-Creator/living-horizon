@@ -412,6 +412,11 @@
         "text": "Unsichtbare einfrieren",
         "width": 115
       },
+      "livinghorizon.options.optGlance": {
+        "room": 128,
+        "text": "Schneller Sichttest",
+        "width": 96
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 128,
         "text": "Ferntiefe bei Bedarf",
@@ -983,6 +988,11 @@
         "room": 122,
         "text": "Freeze Undrawn Mobs",
         "width": 110
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 128,
+        "text": "Quick View Check",
+        "width": 82
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 128,
@@ -1556,6 +1566,11 @@
         "text": "Congelar no dibujados",
         "width": 115
       },
+      "livinghorizon.options.optGlance": {
+        "room": 130,
+        "text": "Prueba de vista rápida",
+        "width": 116
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 130,
         "text": "Prof. lejana diferida",
@@ -2127,6 +2142,11 @@
         "room": 118,
         "text": "Figer les non dessinés",
         "width": 115
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 122,
+        "text": "Test de vue rapide",
+        "width": 96
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 122,
@@ -2700,6 +2720,11 @@
         "text": "Blocca non disegnati",
         "width": 103
       },
+      "livinghorizon.options.optGlance": {
+        "room": 131,
+        "text": "Test vista rapido",
+        "width": 86
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 131,
         "text": "Profondità differita",
@@ -3271,6 +3296,11 @@
         "room": 119,
         "text": "描画されないMobを停止",
         "width": 99
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 119,
+        "text": "高速視野判定",
+        "width": 54
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 119,
@@ -3844,6 +3874,11 @@
         "text": "그려지지 않은 몹 정지",
         "width": 84
       },
+      "livinghorizon.options.optGlance": {
+        "room": 124,
+        "text": "빠른 시야 검사",
+        "width": 56
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 124,
         "text": "지연 원거리 깊이",
@@ -4415,6 +4450,11 @@
         "room": 121,
         "text": "Zamrażaj nierysowane",
         "width": 114
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 127,
+        "text": "Szybki test widoku",
+        "width": 90
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 127,
@@ -4988,6 +5028,11 @@
         "text": "Congelar invisíveis",
         "width": 94
       },
+      "livinghorizon.options.optGlance": {
+        "room": 126,
+        "text": "Teste de visão rápido",
+        "width": 110
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 126,
         "text": "Prof. sob demanda",
@@ -5559,6 +5604,11 @@
         "room": 116,
         "text": "Заморозка скрытых",
         "width": 100
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 123,
+        "text": "Быстрый тест вида",
+        "width": 101
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 123,
@@ -6132,6 +6182,11 @@
         "text": "Çizilmeyeni Dondur",
         "width": 91
       },
+      "livinghorizon.options.optGlance": {
+        "room": 118,
+        "text": "Hızlı görüş testi",
+        "width": 79
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 118,
         "text": "Gerektikçe Derinlik",
@@ -6703,6 +6758,11 @@
         "room": 114,
         "text": "Заморозка схованих",
         "width": 105
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 110,
+        "text": "Швидкий тест виду",
+        "width": 101
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 110,
@@ -7276,6 +7336,11 @@
         "text": "冻结未绘制生物",
         "width": 63
       },
+      "livinghorizon.options.optGlance": {
+        "room": 128,
+        "text": "快速视野检测",
+        "width": 54
+      },
       "livinghorizon.options.optLazyDepth": {
         "room": 128,
         "text": "按需远景深度",
@@ -7847,6 +7912,11 @@
         "room": 119,
         "text": "凍結未繪製生物",
         "width": 63
+      },
+      "livinghorizon.options.optGlance": {
+        "room": 119,
+        "text": "快速視野檢測",
+        "width": 54
       },
       "livinghorizon.options.optLazyDepth": {
         "room": 119,

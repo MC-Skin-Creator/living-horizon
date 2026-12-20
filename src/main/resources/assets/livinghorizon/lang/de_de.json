@@ -500,6 +500,8 @@
   "livinghorizon.options.optChoiceThread.tooltip": "Die zu zeichnenden entfernten Kreaturen werden in einem eigenen Thread ausgewählt, nicht im Tick des Spiels. Aus: im Tick, einmal pro Sekunde.",
   "livinghorizon.options.optCullBoxCache": "Sichtboxen behalten",
   "livinghorizon.options.optCullBoxCache.tooltip": "Die Sichtbox jeder entfernten Kreatur wird etwa einmal pro Sekunde vom Spiel abgefragt, nicht in jedem Bild. Aus: in jedem Bild.",
+  "livinghorizon.options.optGlance": "Schneller Sichttest",
+  "livinghorizon.options.optGlance.tooltip": "Entfernte Kreaturen außerhalb des Sichtfelds werden in jedem Bild anhand einer kurzen, separat geführten Liste ausgelassen, ohne jede einzeln zu lesen. Aus: Jede wird in jedem Bild gelesen.",
   "livinghorizon.options.optOcclusionHalf": "Halbe Verdeckungstests",
   "livinghorizon.options.optOcclusionHalf.tooltip": "Jede entfernte Kreatur wird abwechselnd jedes zweite Bild auf Verdeckung getestet statt in jedem Bild. Aus: in jedem Bild.",
   "livinghorizon.options.optParallelRead": "Paralleles Lesen",
