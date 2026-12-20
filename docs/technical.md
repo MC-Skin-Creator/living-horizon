@@ -1359,8 +1359,10 @@ spyglass is its model, not a magnified picture.
   but the leaks reported as the game closes.
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
-  The steps of a walk are octahedral sheets of at most 4×4 frames (`ImpostorAtlas.WALK_GRID`): at the
-  full grid they made most of the waiting, for pictures seen a moment far away.
+  The steps of a walk wait in a queue of their own, behind every resting picture. They are octahedral
+  sheets on the resting picture's grid, whatever it is (`ImpostorAtlas.shown`): on 4×4 sheets, whose only
+  frames above the horizon stand 63 degrees up, a step seen from above or half way up was another
+  figure for a moment, stretched or cut, between two resting pictures (the `octawalktop` scenario).
 - **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
   is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
   for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
