@@ -1,5 +1,6 @@
 part: client
 kind: added
+refs: 537
 
 en: Added a welcome message the first time you open the mod's settings, with a link to the Discord server, to ask a question, report a problem or help improve the mod.
 
