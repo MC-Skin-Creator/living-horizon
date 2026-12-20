@@ -521,7 +521,7 @@
   "livinghorizon.options.optBackgroundBuild": "Сборка в фоне",
   "livinghorizon.options.optStillTiny": "Мелкие без анимации",
   "livinghorizon.options.optFreezeHidden": "Заморозка скрытых",
-  "livinghorizon.options.optFreezeHidden.tooltip": "Далёкий моб, который не рисуется (вне обзора, за ландшафтом, слишком мал), перестаёт двигаться: это лишь позиция, пока он снова не появится. Экономит анимацию и чтение путей. По умолчанию выключено, для сравнения.",
+  "livinghorizon.options.optFreezeHidden.tooltip": "Далёкий моб, который не рисуется (вне обзора, за ландшафтом, слишком мал), перестаёт двигаться: это лишь позиция, пока он снова не появится. Экономит анимацию и чтение путей.",
   "livinghorizon.options.optStillTiny.tooltip": "Далёкий моб высотой всего в несколько пикселей на экране стоит на месте, а не бродит, чего всё равно не было бы видно. Выключено: всегда бродит.",
   "livinghorizon.options.optBackgroundBuild.tooltip": "Сохранённые мобы читаются вне потока игры и строятся не дольше 2 мс за такт. Выключено: все сразу, в потоке игры.",
   "livinghorizon.debug.on": "Отладка Living Horizon: вкл. (панель и рамки).",

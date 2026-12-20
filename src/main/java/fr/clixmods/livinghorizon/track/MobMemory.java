@@ -188,6 +188,8 @@ public final class MobMemory {
         transient boolean settled;
         /** Ticks it rested untouched since its clocks were last caught up ({@code MobMemory.catchUp}). */
         transient int owed;
+        /** Not drawn for a moment and left where it is ({@link FarConfig#optFreezeHidden}), until the frame draws it again. */
+        transient boolean frozen;
         /** Seated in its ride's copy ({@code MobMemory.ride}): got off it once that copy is gone. */
         transient boolean aboard;
         /** The tick in sixteen it is looked at again while it rests, from its id; -1 until worked out. */
@@ -210,6 +212,8 @@ public final class MobMemory {
         public void drawn() { drawnAt = System.nanoTime(); }
         /** When it was last drawn, 0 for never: for the game tests. */
         public long drawnAt() { return drawnAt; }
+        /** Left where it is while nobody drew it: {@link MobMemory#thaw} before it is drawn again. */
+        public boolean frozen() { return frozen; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
@@ -1319,6 +1323,8 @@ public final class MobMemory {
         List<Remembered> copies = shown();
         Glance rows = glance(copies);
         boolean marks = !Herd.holding();
+        boolean freeze = config.optFreezeHidden;
+        long now = System.nanoTime();
         boolean background = config.optBackgroundBuild;
         long budget = System.nanoTime() + BUILD_BUDGET;
         int reads = 0;
@@ -1404,14 +1410,25 @@ public final class MobMemory {
                 if (marks) rows.rest(row, clock, clock + 16 - ((clock + slot(mob)) & 15));
                 continue;
             }
+            // Not drawn for a moment (out of view, behind terrain, too small): it keeps its place, as
+            // a position and nothing more, and is passed over like a resting one, its copy not even
+            // read, until the frame draws it again (thaw) or its next look. Nobody sees it walk, and
+            // thousands walking unseen were most of the tick. Held by easter egg 15 it turns all the
+            // same, out of view too; one the server moves is put where the server has it, below.
+            boolean undrawn = freeze && mob.motion != null && now - mob.drawnAt > FREEZE_AFTER
+                    && mob.puppet instanceof LivingEntity && mob.motion.placed() && (marks || !Herd.holds(mob.puppet));
+            if (undrawn && !mob.simulated && mob.handover == null) {
+                mob.frozen = true;
+                mob.owed++;
+                if (marks) rows.rest(row, clock, clock + 16 - ((clock + slot(mob)) & 15));
+                continue;
+            }
+            mob.frozen = false;
             // Looked at, and perhaps moved: its row is checked once every copy is where this tick puts it.
             looked.add(mob);
             catchUp(mob);
             if (mob.puppet instanceof LivingEntity living) {
-                // Not drawn for a moment: it keeps its place, as a position and nothing more.
-                // Held by easter egg 15 it turns all the same, out of view too.
-                if (config.optFreezeHidden && mob.motion != null && mob.motion.placed()
-                        && System.nanoTime() - mob.drawnAt > FREEZE_AFTER && !Herd.holds(living)) {
+                if (undrawn) {
                     // Moved by the server meanwhile: there when it shows again, not running there.
                     if (mob.simulated) mob.motion.jump(living, mob);
                     continue;
@@ -1542,6 +1559,17 @@ public final class MobMemory {
      */
     private void wake(Remembered mob, int upTo) {
         mob.owed += glance.woken(mob, upTo);
+    }
+
+    /**
+     * The frame is about to draw a copy left where it was while nobody drew it: the tick reads it
+     * again from the next one, and the ticks it stood are made up now, so that it is drawn as a
+     * mob that stood there and walks on, not one caught in the middle of a step.
+     */
+    public void thaw(Remembered mob) {
+        mob.frozen = false;
+        wake(mob, clock);
+        catchUp(mob);
     }
 
     private static long seed(Remembered mob) {

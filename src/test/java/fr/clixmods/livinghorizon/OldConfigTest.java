@@ -101,6 +101,20 @@ class OldConfigTest {
     }
 
     @Test
+    void undrawnMobsAreFrozenOnceAndStayAsChosenAfter() throws IOException {
+        // Off for everyone up to settings 17, where it was only there to compare.
+        for (Old old : files()) {
+            assertFalse(old.json().get("optFreezeHidden").getAsBoolean(), old.release());
+            FarConfig config = migrated(old.json());
+            assertTrue(config.optFreezeHidden, old.release());
+            // Switched off since, to compare: it stays off.
+            config.optFreezeHidden = false;
+            assertFalse(migrated(JsonParser.parseString(GSON.toJson(config))).optFreezeHidden, old.release());
+        }
+        assertTrue(new FarConfig().optFreezeHidden);
+    }
+
+    @Test
     void everyOldFileKeepsWhatItsPlayerChose() throws IOException {
         for (Old old : files()) {
             String release = old.release();

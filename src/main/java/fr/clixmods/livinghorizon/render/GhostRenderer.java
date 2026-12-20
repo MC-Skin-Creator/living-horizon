@@ -970,6 +970,7 @@ public final class GhostRenderer {
             }
             Mark copy = SeedDraws.foreseen(mob.id()) ? Mark.FORESEEN : Mark.FAKE;
             if (debug) DebugMarks.mark(puppet, copy);
+            if (mob.frozen()) memory.thaw(mob);
             mob.drawn();
             // Held by easter egg 15, its head turned apart from its body: a model, which shows it.
             // A copy resting untouched has legs that were not caught up: shown at rest, which it is.

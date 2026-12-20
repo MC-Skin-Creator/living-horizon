@@ -521,7 +521,7 @@
   "livinghorizon.options.optBackgroundBuild": "Збирання у фоні",
   "livinghorizon.options.optStillTiny": "Дрібні без анімації",
   "livinghorizon.options.optFreezeHidden": "Заморозка схованих",
-  "livinghorizon.options.optFreezeHidden.tooltip": "Далекий моб, який не малюється (поза оглядом, за рельєфом, замалий), перестає рухатися: це лише позиція, доки він знову не з’явиться. Заощаджує анімацію та читання шляхів. Типово вимкнено, для порівняння.",
+  "livinghorizon.options.optFreezeHidden.tooltip": "Далекий моб, який не малюється (поза оглядом, за рельєфом, замалий), перестає рухатися: це лише позиція, доки він знову не з’явиться. Заощаджує анімацію та читання шляхів.",
   "livinghorizon.options.optStillTiny.tooltip": "Далекий моб заввишки лише кілька пікселів на екрані стоїть на місці замість блукати, чого однаково не було б видно. Вимкнено: завжди блукає.",
   "livinghorizon.options.optBackgroundBuild.tooltip": "Збережені моби читаються поза потоком гри й будуються не довше ніж 2 мс за такт. Вимкнено: усі одразу, у потоці гри.",
   "livinghorizon.debug.on": "Налагодження Living Horizon: увімк. (панель і рамки).",
