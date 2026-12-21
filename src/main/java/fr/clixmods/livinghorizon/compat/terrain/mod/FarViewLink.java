@@ -189,7 +189,7 @@ public final class FarViewLink {
      */
     public static boolean squeezesDepth() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (seamless == null || !drawing(minecraft) || ShaderPacks.packOn()) return false;
+        if (seamless == null || !drawing(minecraft) || ShaderPacks.packPrograms()) return false;
         try {
             return (boolean) seamless.invokeExact();
         } catch (Throwable e) {
