@@ -46,7 +46,7 @@ never written here.
   `LHTEST` lines in the log and screenshots in `build/game-test/lh-<name>-*.png`. `mobs` checks
   the distant mobs and the settings screen, `players` the shared players (test players offered
   to the integrated server's publisher), `impostors` the simplified images (models and pictures
-  side by side, and the atlas saved as `lh-impostors-atlas.png`), `birds` a flock crossing.
+  side by side, and the atlas saved as `lh-impostors-atlas.png`), `birds` a flock crossing, `optionsbutton` the Options screen's button.
 
 ## What it does so far
 
@@ -61,7 +61,8 @@ never written here.
   projection pushed out, in the back of the depth range, behind all the game's terrain
   (`client/Depth`). The fog ends at twice the farthest copy.
 - **Settings** (`Settings`, `config/livinghorizon.cfg`): *Show Mobs*, *Max Mobs*, *Mob Render
-  Distance*, in Forge's settings screen (the mod list's *Config* button, `client/ConfigScreen`),
+  Distance*, in Forge's settings screen (`client/ConfigScreen`), opened by the *Living Horizon...* button
+  of the game's Options screen (`client/OptionsButton`) and the mod list's *Config* button,
   in the 14 languages of the mod (`assets/livinghorizon/lang/*.lang`, checked by
   `LegacyLangTest`).
 
