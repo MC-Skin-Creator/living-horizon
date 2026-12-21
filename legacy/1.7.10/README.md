@@ -61,7 +61,7 @@ never written here.
   projection pushed out, in the back of the depth range, behind all the game's terrain
   (`client/Depth`). The fog ends at twice the farthest copy.
 - **Settings** (`Settings`, `config/livinghorizon.cfg`): *Show Mobs*, *Max Mobs*, *Mob Render
-  Distance*, in Forge's settings screen (`client/ConfigScreen`), opened by the *Living Horizon...* button
+  Distance*, in the mod's settings screen (`client/ConfigScreen`, laid out as the newer versions'), opened by the *Living Horizon...* button
   of the game's Options screen (`client/OptionsButton`) and the mod list's *Config* button,
   in the 14 languages of the mod (`assets/livinghorizon/lang/*.lang`, checked by
   `LegacyLangTest`).

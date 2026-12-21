@@ -106,8 +106,18 @@ public final class Scenario {
             case 60:
                 LivingHorizon.LOG.info("LHTEST opened={}", mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName());
                 shot(mc, "settings");
+                // The cursor on Simplification Distance, for its tooltip.
+                org.lwjgl.input.Mouse.setCursorPosition(mc.displayWidth / 2, mc.displayHeight - (32 + 4 + 22 + 16 + 25 + 10) * 2);
                 break;
             case 70:
+                shot(mc, "tooltip");
+                if (mc.currentScreen instanceof ConfigScreen) ((ConfigScreen) mc.currentScreen).scrollBy(20);
+                org.lwjgl.input.Mouse.setCursorPosition(0, 0);
+                break;
+            case 80:
+                shot(mc, "scrolled");
+                break;
+            case 90:
                 LivingHorizon.LOG.info("LHTEST done");
                 mc.shutdown();
                 break;

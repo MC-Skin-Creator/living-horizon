@@ -7,8 +7,8 @@ import java.io.File;
 
 /**
  * The settings a player changes in game, kept in {@code config/livinghorizon.cfg} by Forge's
- * own configuration and shown in its settings screen ({@code client.ConfigScreen}). Named after
- * the main tree's {@code FarConfig} fields, with their defaults; none of them reaches "no limit".
+ * own configuration and shown in the mod's settings screen ({@code client.ConfigScreen}). Named
+ * after the main tree's {@code FarConfig} fields, with their defaults; none of them reaches "no limit".
  */
 public final class Settings {
     public static final String MOBS = "mobs";
@@ -52,21 +52,21 @@ public final class Settings {
     /** Reads the file's values (or writes the defaults into it), then saves it if anything changed. */
     public static void read() {
         distantMobs = property(config.get(MOBS, "distantMobs", true)).getBoolean();
-        maxDistantMobs = clamp(slider(config.get(MOBS, "maxDistantMobs", 512, null, 0, MAX_MOBS)).getInt(),
+        maxDistantMobs = clamp(property(config.get(MOBS, "maxDistantMobs", 512, null, 0, MAX_MOBS)).getInt(),
                 0, MAX_MOBS);
-        mobMaxDistance = clamp(slider(config.get(MOBS, "mobMaxDistance", 512, null, 64, 4096)).getInt(), 64, 4096);
+        mobMaxDistance = clamp(property(config.get(MOBS, "mobMaxDistance", 512, null, 64, 4096)).getInt(), 64, 4096);
         enabled = property(config.get(PLAYERS, "enabled", true)).getBoolean();
         offlinePlayers = property(config.get(PLAYERS, "offlinePlayers", true)).getBoolean();
-        playerMaxDistance = clamp(slider(config.get(PLAYERS, "playerMaxDistance", 2048, null, 64, 4096)).getInt(),
+        playerMaxDistance = clamp(property(config.get(PLAYERS, "playerMaxDistance", 2048, null, 64, 4096)).getInt(),
                 64, 4096);
         impostors = property(config.get(SIMPLIFICATION, "impostors", true)).getBoolean();
         impostorPlayers = property(config.get(SIMPLIFICATION, "impostorPlayers", true)).getBoolean();
-        impostorDistance = clamp(slider(config.get(SIMPLIFICATION, "impostorDistance", 40, null, 0, 512)).getInt(),
+        impostorDistance = clamp(property(config.get(SIMPLIFICATION, "impostorDistance", 40, null, 0, 512)).getInt(),
                 0, 512);
-        impostorPixels = clamp(slider(config.get(SIMPLIFICATION, "impostorPixels", 10, null, 0, 64)).getInt(), 0, 64);
+        impostorPixels = clamp(property(config.get(SIMPLIFICATION, "impostorPixels", 10, null, 0, 64)).getInt(), 0, 64);
         skyBirds = property(config.get(BIRDS, "skyBirds", true)).getBoolean();
-        birdDensity = clamp(slider(config.get(BIRDS, "birdDensity", 100, null, 0, 400)).getInt(), 0, 400);
-        birdMaxDistance = clamp(slider(config.get(BIRDS, "birdMaxDistance", 800, null, 64, 2048)).getInt(), 64, 2048);
+        birdDensity = clamp(property(config.get(BIRDS, "birdDensity", 100, null, 0, 400)).getInt(), 0, 400);
+        birdMaxDistance = clamp(property(config.get(BIRDS, "birdMaxDistance", 800, null, 64, 2048)).getInt(), 64, 2048);
         config.setCategoryLanguageKey(BIRDS, "livinghorizon.options.birds");
         config.setCategoryLanguageKey(SIMPLIFICATION, "livinghorizon.options.simplification");
         config.setCategoryLanguageKey(MOBS, "livinghorizon.options.mobs.creatures");
@@ -74,26 +74,26 @@ public final class Settings {
         if (config.hasChanged()) config.save();
     }
 
+    /** Writes the values the screen changed into the file. */
+    public static void save() {
+        config.get(MOBS, "distantMobs", true).set(distantMobs);
+        config.get(MOBS, "maxDistantMobs", 512).set(maxDistantMobs);
+        config.get(MOBS, "mobMaxDistance", 512).set(mobMaxDistance);
+        config.get(PLAYERS, "enabled", true).set(enabled);
+        config.get(PLAYERS, "offlinePlayers", true).set(offlinePlayers);
+        config.get(PLAYERS, "playerMaxDistance", 2048).set(playerMaxDistance);
+        config.get(SIMPLIFICATION, "impostors", true).set(impostors);
+        config.get(SIMPLIFICATION, "impostorPlayers", true).set(impostorPlayers);
+        config.get(SIMPLIFICATION, "impostorDistance", 40).set(impostorDistance);
+        config.get(SIMPLIFICATION, "impostorPixels", 10).set(impostorPixels);
+        config.get(BIRDS, "skyBirds", true).set(skyBirds);
+        config.get(BIRDS, "birdDensity", 100).set(birdDensity);
+        config.get(BIRDS, "birdMaxDistance", 800).set(birdMaxDistance);
+        if (config.hasChanged()) config.save();
+    }
+
     private static Property property(Property property) {
         return property.setLanguageKey("livinghorizon.options." + property.getName());
-    }
-
-    /** A whole number set with a slider. The class is Forge's client one, named so that a server never loads it. */
-    private static Property slider(Property property) {
-        property(property).setConfigEntryClass(sliderClass());
-        return property;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Class<? extends cpw.mods.fml.client.config.GuiConfigEntries.IConfigEntry> sliderClass() {
-        try {
-            if (!cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient()) return null;
-            return (Class<? extends cpw.mods.fml.client.config.GuiConfigEntries.IConfigEntry>)
-                    Class.forName("cpw.mods.fml.client.config.GuiConfigEntries$NumberSliderEntry");
-        } catch (ClassNotFoundException | RuntimeException | LinkageError e) {
-            // No client's classes, or no game at all (a unit test): a text field instead.
-            return null;
-        }
     }
 
     private static int clamp(int value, int min, int max) {
