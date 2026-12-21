@@ -1129,6 +1129,14 @@ come back, add it here in the same pull request: this file is what the next sess
   looks pictured): a kind that gives itself light has a batch of its own, never in `byPage`, which only
   the other batches grow; emptying its slot there threw from the ninth page on. Only a batch without a
   `slot` of its own empties one. `ImpostorRendererTest` checks it.
+- **Simplified mobs lighter or flatter than their models under a shader pack** (by day most of all;
+  MakeUp's golem white where the game draws it dark): the pack lights a live tile's quad as one side
+  facing the camera, and the tile is shaded for it (`octaPackShade`, from `ShaderPacks.shadowLight`),
+  never with the game's light, which the pack added its own to. A quad leant up towards the sun got
+  more of it than the model's sides. "no shadow light" in `/livinghorizon lod`: Iris's
+  `CelestialUniforms` not found, the game's light is used. A dark rim round a slime or other
+  translucent part: the views not straightened (`ImpostorPixels.straighten`). Check with the
+  `shader-bench` skill, `light` of `simplified` against `models`.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisShaderPipeline` keeps its methods and takes no lock

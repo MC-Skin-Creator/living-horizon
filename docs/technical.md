@@ -1169,11 +1169,20 @@ pack on", read once in `settle`), and our shader draws each figure into a tile o
 mod's own, `livinghorizon:impostors/live` (1024 to 4096 square, one level, read texel by texel), as it would
 on screen: its `LIVE` variant (`OctahedralImpostors.LIVE`, `liveType`) places the corners at the
 tile through an orthographic projection, while the point of the quad stays the billboard square
-(`octaCorner`), so the frames, weights, parallax and normal-mapped light (the world's) are worked
-out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the alpha on
-the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The pack then
-draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the same square,
-leant by `ImpostorLean`); from 1.21.9 to 26.1, where impostors have outlines, one drawn from its
+(`octaCorner`), so the frames, weights and parallax are worked out as on screen; no fog, no light
+where it stands, no cut-out: the coverage goes into the alpha on the pages' ramp (`octaCutoutAlpha`),
+where the pack's cut-out at 0.1 cuts it at half. The pack then draws each figure as one classic
+picture of that tile (`ImpostorRenderer.liveQuad`: the same square, square to the line of sight, never
+leant). The pack lights that quad as one side facing the camera, so the tile is shaded for the pack,
+not with the game's light: each pixel by how the pack lights a side facing its normal, against how it
+lights the quad (`octaPackShade`, in `include/octahedral_impostor.glsl`), from the pack's sun or moon,
+which the tiles' vertices carry in their normal (`ShaderPacks.shadowLight`: Iris's own
+`CelestialUniforms`, made with the pack's `sunPathRotation`). A side facing the camera, most of what
+shows of a model, gets the quad's light exactly, whatever share of the pack's light is ambient; the
+others are off by that share only (`OCTA_PACK_AMBIENT`). Shaded with the game's light, on a quad leant
+up towards the sun, the pictures were lit twice: 10 to 20 % brighter than their models under most
+packs, twice as bright under MakeUp, and flat. Without the pack's light (an Iris without
+`CelestialUniforms`), the game's light is used as before. From 1.21.9 to 26.1, where impostors have outlines, one drawn from its
 tile is outlined through that tile's cut-out (`ImpostorRenderer.drawOutlines`). The tiles are drawn
 once a frame, before the bakes, which may give a sheet's rows to another: in the GUI pass from
 1.21.6 (`GuiRendererMixin`, at the end of `preparePictureInPicture`), from that frame's figures;
@@ -1424,6 +1433,11 @@ spyglass is its model, not a magnified picture.
   extract (Immersive Aircraft's, from 26.1), so `GhostRenderer.extract` hands the light over
   then too, through `EntityRendererLightMixin`, and does the same for the models it draws far
   away, where the client may have no light yet.
+- **Translucent parts** (a slime's outer layer, an allay's wings) are blended over the empty picture
+  as they are drawn, their colour multiplied by their alpha, while every reader of a picture takes
+  the colour as it is beside its alpha. The views are straightened as they are stored
+  (`ImpostorPixels.straighten`); the picture thread keeps its opaque parts multiplied by their alpha
+  too, so that it is exact there. Left so, a slime had a dark edge round its core.
 - **What glows.** The light where a figure stands would put out what the game draws bright in the
   dark. A kind whose renderer answers for its own light (a blaze, an allay: `render/OwnLight`, found
   by the method's shape) hands it to its picture, and under a shader pack the picture is drawn under
@@ -1433,12 +1447,14 @@ spyglass is its model, not a magnified picture.
   thread draws the views twice, the second time with everything else black (`BakeThread.withGlow`),
   and the lit pixels go into a texture beside the page (`ImpostorAtlas.glowId`), made only for the
   pages with such a figure. It is drawn over the picture at full light, a hair nearer: by the
-  octahedral shader (`GLOW`), or as the game draws a spider's eyes for classic pictures and packs.
+  octahedral shader (`GLOW`: a pixel only part of which glows is that much as bright, as the model's
+  eyes are on average; twice as bright, an enderman's eyes came out larger and brighter), or as the game draws a spider's eyes for classic pictures and packs.
   An octahedral figure drawn from its live tile under a pack gets the frame nearest the camera of its
   glow layer over the tile, as without live tiles (`ImpostorRenderer`: the board goes into its page's
   batch for that layer alone), and the tiles are handed over in a batch per kind that gives itself
   light, each under that kind's number.
-  Glints and a charged creeper's swirl stay in the picture alone. A figure drawn on the game's
+  Glints and a charged creeper's swirl stay in the picture alone: at night they come out dimmer than
+  on the model, which draws them at full light. A figure drawn on the game's
   thread has no glow layer. Its levels are kept apart from the colours and the normal map, in memory
   and on disk (after them, counted on their own), so that how many levels a sheet has always says how
   it is laid out. On an octahedral sheet it is cut by the rectangles of the trimmed frames and put
