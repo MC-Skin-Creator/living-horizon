@@ -390,6 +390,10 @@ on the machine with a graphics card: `.claude/skills/regression-bench/` plays on
 on every Fabric node and compares its pictures with the last approved run. Distant Horizons runs there on 26.3 (`--with distanthorizons`,
 Fabric Loader 0.19.5 for the run: see the skill).
 
+Under the best known shader packs (Sodium and Iris, one game, the packs turned on one after the
+other): `.claude/skills/shader-bench/` compares the distant mobs with the game's own drawing of the
+same mobs, pack by pack, on a hidden desktop the user's mouse never reaches.
+
 ## Debugging checklist
 
 Check these first when a symptom matches. When a debugging session finds a cause that could

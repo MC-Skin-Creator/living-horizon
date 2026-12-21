@@ -577,9 +577,12 @@ class Guard:
       put back where and as it was first seen, without being activated;
     - a window that has the focus gives it up: the game lets the mouse go."""
 
-    def __init__(self, root: int):
+    def __init__(self, root: int, sdl: bool = False):
         import threading
         self.root = root
+        # Known from the start, not once the world is open: the window takes the focus as it opens,
+        # and SDL keeps it, with the user's mouse, whatever it is told.
+        self.sdl = sdl
         self.places: dict[int, tuple] = {}
         self.stopped = threading.Event()
         self.thread = threading.Thread(target=self.run, daemon=True)
@@ -621,7 +624,7 @@ class Guard:
                 user32.SetWindowPos(hwnd, 0, x, y, w, h, 0x0004 | 0x0010)  # SWP_NOZORDER, SWP_NOACTIVATE
             if user32.GetForegroundWindow() == hwnd:
                 release(hwnd)
-                if hwnd in SDL_WINDOWS:
+                if self.sdl:
                     give_focus_away(hwnd)
 
     def stop(self) -> None:
@@ -931,12 +934,14 @@ def pids(root: int) -> set[int]:
 
 def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wait: float, out: Path,
            warm: bool = False, packs: list[Path] = (), shader_settle: int = 40, voxy: bool = False,
-           memory: str = "3G", timeout: int = 900, fps: int = 0, crowd: bool = False) -> dict:
+           memory: str = "3G", timeout: int = 900, fps: int = 0, crowd: bool = False, drive=None) -> dict:
     """Starts the game in the scene, lets it settle, then goes from viewpoint to viewpoint and takes
     a pair of pictures at each, without shaders, then once more with each pack; closes the game.
     `warm`: a tour of the scene instead of the pictures, so that the far terrain mods build all of
     it, then a clean close so that they write it out. `fps`: the frame rate read for that many
-    seconds at the spot, without shaders. `crowd`: the crowd's view alone, with what the mod costs."""
+    seconds at the spot, without shaders. `crowd`: the crowd's view alone, with what the mod costs.
+    `drive`: what to do in the game instead of all that, once it has settled, called with the
+    process, the window, the log, the screenshots' folder and the result to fill (the shader bench)."""
     import minecraft_launcher_lib as mll
     from bench import stop_tree
     arguments = [f"-Xmx{memory}"]
@@ -958,7 +963,7 @@ def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wai
     joined = None
     hwnd = None
     result: dict = {"ok": False, "stopped": None, "shots": []}
-    guard = Guard(process.pid)
+    guard = Guard(process.pid, sdl(game))
     try:
         while process.poll() is None and time.time() - started < timeout:
             time.sleep(2)
@@ -988,6 +993,9 @@ def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wai
             SDL_WINDOWS.add(hwnd)
         shots = game_dir / "screenshots"
         pictures = time.time()
+        if drive:
+            drive(process, hwnd, latest, shots, result)
+            return result
         if warm and voxy:
             # Voxy reads the save into its terrain, one dimension at a time: the one the player is in.
             for dimension in ["minecraft:overworld", *OTHER_TOURS]:
