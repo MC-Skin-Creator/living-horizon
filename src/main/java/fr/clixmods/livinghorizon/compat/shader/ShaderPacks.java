@@ -65,6 +65,14 @@ public final class ShaderPacks {
     }
 
     /**
+     * The direction of the light the pack on lights the world from (its sun or moon, as its shadows
+     * fall): x, y, z, of length 1. Null without a pack, or when its pipeline cannot tell.
+     */
+    public static float @Nullable [] shadowLight() {
+        return ShaderPipelines.active().shadowLight();
+    }
+
+    /**
      * Hands the pipeline {@code normals} as the loader of {@code type}'s normal maps, once per
      * class: it is asked for the normal map of a texture of that class, null for none.
      */

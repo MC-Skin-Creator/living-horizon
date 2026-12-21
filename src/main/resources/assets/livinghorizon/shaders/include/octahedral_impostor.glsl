@@ -258,3 +258,22 @@ float octaTrimmedDepth(sampler2D page, vec4 channel, vec2 p, float lod, ivec4 re
     if (level < OCTA_LEVELS - 1) depth = mix(depth, octaTrimmedDepthLinear(page, channel, p, level + 1, rect, at, top), l - float(level));
     return depth;
 }
+
+// How much of a shader pack's light on a figure is ambient (its sky), the rest coming from its sun or
+// moon along the normal: the ratio octaPackShade works with.
+const float OCTA_PACK_AMBIENT = 0.45;
+
+// About what a shader pack lights a side facing n with (a normal in the world), its shadow light at
+// light: the sky's part, a little more for a side facing up, and the sun's or moon's.
+float octaPackLight(vec3 n, vec3 light) {
+    return OCTA_PACK_AMBIENT * (0.75 + 0.25 * n.y) + (1.0 - OCTA_PACK_AMBIENT) * max(dot(n, light), 0.0);
+}
+
+// What a live tile's pixel facing n is multiplied by for a shader pack: the pack lights the tile's quad,
+// square to the line of sight through the figure's middle (ImpostorRenderer.liveQuad), as one side
+// facing the camera, and the figure's sides as the light falls on each. The pack's light on the quad,
+// times this, is about what it gives the model's side there. A side facing the camera, as most of what
+// shows of a model does, gets exactly the quad's light, whatever the pack's share of ambient light.
+float octaPackShade(vec3 n, vec3 light, vec3 middle) {
+    return octaPackLight(n, light) / max(octaPackLight(-normalize(middle), light), 0.05);
+}

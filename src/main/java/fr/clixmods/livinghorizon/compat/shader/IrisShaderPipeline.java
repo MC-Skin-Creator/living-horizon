@@ -142,14 +142,7 @@ public final class IrisShaderPipeline implements ShaderPipeline {
         try {
             // Looked up once: asked for every picture drawn, a class and two methods looked up
             // by name each time were a good part of a millisecond a frame under a pack.
-            if (pipelineManager == null) {
-                pipelineManager = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager");
-            }
-            Object manager = pipelineManager.invoke(null);
-            if (pipelineNullable == null || pipelineNullable.getDeclaringClass() != manager.getClass()) {
-                pipelineNullable = manager.getClass().getMethod("getPipelineNullable");
-            }
-            Object pipeline = pipelineNullable.invoke(manager);
+            Object pipeline = pipeline();
             if (pipeline == null) return false;
             if (pipeline != normalsPipeline) {
                 // Under a pack that reads no normal maps the flag is read on every call: the field
@@ -168,6 +161,52 @@ public final class IrisShaderPipeline implements ShaderPipeline {
             normalsUnknown = true;
             status.fallback("no normal map flag: impostors get none");
             return false;
+        }
+    }
+
+    /** Iris's pipeline now, or null; the manager's methods looked up once. */
+    private @Nullable Object pipeline() throws ReflectiveOperationException {
+        if (pipelineManager == null) {
+            pipelineManager = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager");
+        }
+        Object manager = pipelineManager.invoke(null);
+        if (pipelineNullable == null || pipelineNullable.getDeclaringClass() != manager.getClass()) {
+            pipelineNullable = manager.getClass().getMethod("getPipelineNullable");
+        }
+        return pipelineNullable.invoke(manager);
+    }
+
+    /** The pipeline {@link #shadowLight} was last made for, and Iris's celestial uniforms made with its sun path. */
+    private @Nullable Object lightPipeline, celestial;
+    private @Nullable Method shadowLightAt;
+    private boolean lightUnknown;
+
+    /**
+     * Where the pack's shadow light is, as Iris hands it to the pack ({@code shadowLightPosition}):
+     * its sun or moon, turned by the pack's {@code sunPathRotation}. Iris's own
+     * {@code CelestialUniforms} works it out, made once per pipeline with that rotation.
+     */
+    @Override
+    public float @Nullable [] shadowLight() {
+        if (!packOn() || lightUnknown) return null;
+        try {
+            Object pipeline = pipeline();
+            if (pipeline == null) return null;
+            if (pipeline != lightPipeline) {
+                Class<?> type = Class.forName("net.irisshaders.iris.uniforms.CelestialUniforms");
+                float rotation = (float) pipeline.getClass().getMethod("getSunPathRotation").invoke(pipeline);
+                celestial = type.getConstructor(float.class).newInstance(rotation);
+                shadowLightAt = type.getMethod("getShadowLightPositionInWorldSpace");
+                lightPipeline = pipeline;
+            }
+            org.joml.Vector4f at = (org.joml.Vector4f) shadowLightAt.invoke(celestial);
+            float length = (float) Math.sqrt(at.x * at.x + at.y * at.y + at.z * at.z);
+            return length > 1e-6f ? new float[]{at.x / length, at.y / length, at.z / length} : null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            lightUnknown = true;
+            status.fallback("no shadow light: simplified mobs shaded as without a pack");
+            LivingHorizonClient.LOGGER.warn("Iris did not answer as expected: simplified mobs are shaded as without a shader pack", e);
+            return null;
         }
     }
 

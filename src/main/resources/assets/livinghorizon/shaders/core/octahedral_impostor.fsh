@@ -33,6 +33,7 @@ flat in vec3 weights;
 flat in vec2 sheetV;
 flat in ivec2 gridTall;
 flat in float yaw;
+flat in vec3 packLight;
 
 out vec4 fragColor;
 
@@ -126,7 +127,17 @@ void main() {
 #ifdef NORMALS
     vec3 n = length(normal.xyz) < 1e-4 ? vec3(0.0, 1.0, 0.0) : normalize(normal.xyz);
     // Baked lit evenly: shaded here as a model is, from its own normals.
+#ifdef LIVE
+    // Under a shader pack: as the pack lights each side of the model, not as the game would, since the
+    // pack lights the tile again. The game's light added to the pack's made the pictures too bright.
+    if (dot(packLight, packLight) > 0.25) {
+        color.rgb *= octaPackShade(n, normalize(packLight), middleSize.xyz);
+    } else {
+        color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+    }
+#else
     color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+#endif
 #endif
     // Without normal maps the frames carry the game's shading already.
 #ifdef LIVE
