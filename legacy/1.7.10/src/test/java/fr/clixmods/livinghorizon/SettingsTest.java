@@ -53,4 +53,20 @@ class SettingsTest {
         assertEquals(40, Settings.impostorDistance);
         assertEquals(10, Settings.impostorPixels);
     }
+
+    @Test
+    void whatTheScreenChangesIsSavedAndReadBack(@TempDir File folder) throws Exception {
+        load(folder);
+        Settings.impostorDistance = 0;
+        Settings.skyBirds = false;
+        Settings.birdDensity = 250;
+        Settings.save();
+        Settings.impostorDistance = 40;
+        Settings.skyBirds = true;
+        Settings.birdDensity = 100;
+        Settings.load(new File(folder, "livinghorizon.cfg"));
+        assertEquals(0, Settings.impostorDistance);
+        assertEquals(false, Settings.skyBirds);
+        assertEquals(250, Settings.birdDensity);
+    }
 }

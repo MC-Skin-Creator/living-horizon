@@ -128,8 +128,9 @@ when Maven Central answers 429). Its README says how it is laid out and run.
 - Checked in the real game with `.claude/skills/game-test/legacy-1.7.10.sh [scenario]` (Forge's
   production client on Xvfb, or its dedicated server; scenarios in `client/Scenario`), never with
   the Fabric client game tests.
-- Settings live in Forge's configuration (`Settings`) and screen (`client/ConfigScreen`), named
-  by the main tree's `livinghorizon.options.<field>` keys; its lang files are `.lang`
+- Settings live in Forge's configuration (`Settings`) and the mod's own screen (`client/ConfigScreen`,
+  laid out as `FarConfigScreen`: its sections, ON/OFF buttons, sliders), named by the main tree's
+  `livinghorizon.options.<field>` keys; its lang files are `.lang`
   (`en_US.lang`...), all 14 languages, checked by `LegacyLangTest`.
 - What a dedicated server loads (`LivingHorizon`, `CommonProxy`, `Network`, `Settings`,
   `track/PositionPublisher`) never touches a client class: the client's side goes through
