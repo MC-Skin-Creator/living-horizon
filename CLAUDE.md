@@ -290,6 +290,21 @@ by hand or from a workflow, even once its X.Y.Z is released: a workflow step tha
 deleted every testing version. Pre-releases are never "Latest" and never go to Modrinth, CurseForge
 or Nexus Mods.
 
+**The `testing-pr` and `testing-pr-ping` labels send one pull request to the testers, before it
+merges.** On a pull request into any branch but `main`, either runs the full build at
+`vX.Y.Z-pr.<n>.B` (`release-version.sh pr <n>`: B counts that pull request's tags, so a
+force-push gets a new number), and the same run (`.github/workflows/testing-pr.yml`, called by
+`build.yml`) publishes its jars as a pre-release, tagged at the merge GitHub prepared, and posts
+it in the testers' forum: one post per pull request, named after it (`.github/discord/testing-pr.md`),
+opened with the entries that pull request adds, then a reply at each push while the label stays
+on, with the entries changed since the build before. `testing-pr-ping` pings the testers' role at
+each of those builds; removing a label publishes nothing. Only from a branch of this repository:
+a fork's run has no secret, and its build only warns. With `testing` too, the merge builds the
+testers' pre-release again. As for `testing`, the user decides: an AI agent adds `testing-pr`
+when asked to have a pull request tested before it merges, `testing-pr-ping` only when asked to
+ping the testers, and never unasked. The last release is the newest tag of the form `vX.Y.Z` alone
+(`next-version.sh`): a `-dev.` or `-pr.` tag taken for one would stop every release.
+
 A pre-release's number says nothing of what it holds next to a stable release: `v0.22.0-dev.1335`
 was published from a `develop` that `main`'s `v0.21.0` had not reached yet, and lacked its
 fixes. Asked whether a player's build has a fix, check its tag's commit
