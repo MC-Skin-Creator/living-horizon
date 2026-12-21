@@ -38,8 +38,9 @@ layout(location = 10) flat in vec3 packLight;
 
 layout(location = 0) out vec4 fragColor;
 
-// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel.
-const float GLOW_CUTOUT = 0.2;
+// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel:
+// a pixel only part of which glows is as bright as that part, as the model's eyes are on average.
+const float GLOW_CUTOUT = 0.1;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
@@ -111,7 +112,7 @@ void main() {
     if (lit < GLOW_CUTOUT) {
         discard;
     }
-    vec4 color = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
+    vec4 color = vec4(colour.rgb / colour.a * lit, 1.0) * ColorModulator;
 #else
 #ifdef LIVE
     // Every texel written, the empty ones clear: the pack cuts where the coverage is under half.

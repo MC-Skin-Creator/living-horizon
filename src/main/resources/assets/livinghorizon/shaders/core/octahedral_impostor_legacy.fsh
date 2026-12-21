@@ -49,8 +49,9 @@ flat in float yaw;
 
 out vec4 fragColor;
 
-// The page's glow layer (Variant & 16) is drawn over the figure, whose eyes are often less than a pixel.
-const float GLOW_CUTOUT = 0.2;
+// The page's glow layer (Variant & 16) is drawn over the figure, whose eyes are often less than a pixel:
+// a pixel only part of which glows is as bright as that part, as the model's eyes are on average.
+const float GLOW_CUTOUT = 0.1;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
@@ -117,7 +118,7 @@ void main() {
         if (lit < GLOW_CUTOUT) {
             discard;
         }
-        vec4 glow = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
+        vec4 glow = vec4(colour.rgb / colour.a * lit, 1.0) * ColorModulator;
         fragColor = linear_fog(glow, vertexDistance, FogStart, FogEnd, FogColor);
         return;
     }
