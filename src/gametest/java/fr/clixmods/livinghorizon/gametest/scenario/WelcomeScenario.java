@@ -12,16 +12,19 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The welcome message: in front of the settings the first time they are opened, in every
- * language, its buttons on the screen; Continue goes on to the settings and it is not shown
- * again, not even after Restore Defaults; the Discord button asks the game's question about
- * that link, which comes back to the settings.
+ * language, its buttons on the screen and their text inside them, the Discord one lit when
+ * hovered; Continue goes on to the settings and it is not shown again, not even after Restore
+ * Defaults; the Discord button asks the game's question about that link, which comes back to
+ * the settings.
  */
 public final class WelcomeScenario implements Scenario {
     @Override
@@ -65,7 +68,10 @@ public final class WelcomeScenario implements Scenario {
             Scene.configure(context, config -> config.welcomeSeen = 0);
             context.setScreen(() -> FarConfigScreen.open(null));
             context.waitTicks(5);
-            press(context, "livinghorizon.options.discord");
+            hover(context);
+            Scene.screenshot(context, this, "discord-hovered");
+            // Its only button without a text of its own: the text is drawn beside the logo.
+            press(context, "");
             expect(context, minecraft -> minecraft.screen instanceof LinkScreen link && link.link() == ProjectLink.DISCORD,
                     "the Discord button did not ask about the Discord link");
             expect(context, minecraft -> FarConfig.get().welcomeSeen == WelcomeScreen.MESSAGE, "the Discord button did not mark the message as read");
@@ -93,16 +99,30 @@ public final class WelcomeScenario implements Scenario {
             buttons++;
             if (widget.getX() < 0 || widget.getY() < 0 || widget.getX() + widget.getWidth() > screen.width
                     || widget.getY() + widget.getHeight() > screen.height) {
-                problems.add(language + ": " + widget.getMessage().getString() + " reaches past the screen");
+                problems.add(language + ": button " + buttons + " reaches past the screen");
             }
-            int text = minecraft.font.width(widget.getMessage());
-            if (text > widget.getWidth() - 8) problems.add(language + ": " + widget.getMessage().getString() + " is wider than its button");
+            boolean discord = widget == screen.discord();
+            Component label = discord ? Component.translatable("livinghorizon.options.discord") : widget.getMessage();
+            // The Discord button draws its logo before its text.
+            int text = minecraft.font.width(label) + (discord ? 20 : 0);
+            if (text > widget.getWidth() - 8) problems.add(language + ": " + label.getString() + " is wider than its button");
         }
         if (buttons != 2) problems.add(language + ": " + buttons + " buttons instead of 2");
         return problems;
     }
 
-    /** Presses the button whose text is the translation of {@code key}, and lets the screen change. */
+    /** The mouse over the Discord button, which lights up. */
+    private static void hover(ClientGameTestContext context) {
+        int[] at = context.computeOnClient(minecraft -> {
+            Button button = ((WelcomeScreen) minecraft.screen).discord();
+            double scale = minecraft.getWindow().getGuiScale();
+            return new int[]{(int) ((button.getX() + button.getWidth() / 2) * scale), (int) ((button.getY() + button.getHeight() / 2) * scale)};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.waitTicks(3);
+    }
+
+    /** Presses the button whose text is the translation of {@code key} ("" for one without text), and lets the screen change. */
     private static void press(ClientGameTestContext context, String key) {
         LinksScenario.click(context, key, 0);
         context.waitTicks(5);
