@@ -1135,8 +1135,11 @@ come back, add it here in the same pull request: this file is what the next sess
   never with the game's light, which the pack added its own to. A quad leant up towards the sun got
   more of it than the model's sides. "no shadow light" in `/livinghorizon lod`: Iris's
   `CelestialUniforms` not found, the game's light is used. A dark rim round a slime or other
-  translucent part: the views not straightened (`ImpostorPixels.straighten`). Check with the
-  `shader-bench` skill, `light` of `simplified` against `models`.
+  translucent part: the views not straightened (`ImpostorPixels.straighten`). A slime still dull
+  under Photon alone: Photon draws it as stained glass (`entity.10064`), which a picture drawn as any
+  entity does not get. Drawn under every kind's number of the pack, Photon's slime, cows and sheep
+  came out brighter still on the flat quad: only kinds that light themselves are (`OwnLight`). Check
+  with the `shader-bench` skill, `light` of `simplified` against `models`.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisShaderPipeline` keeps its methods and takes no lock
