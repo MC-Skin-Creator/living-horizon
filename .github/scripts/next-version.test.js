@@ -11,7 +11,8 @@ const { execFileSync } = require('child_process');
 const SCRIPT = path.join(__dirname, 'next-version.sh');
 
 // A repository tagged v0.21.0, then the given commit subjects; prints the next version.
-function nextVersion(subjects, args = []) {
+// `tags` are put on the last commit.
+function nextVersion(subjects, args = [], tags = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'next-version-'));
   const git = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' }).toString();
   try {
@@ -21,6 +22,7 @@ function nextVersion(subjects, args = []) {
     git('commit', '-q', '--allow-empty', '-m', 'chore: release v0.21.0');
     git('tag', 'v0.21.0');
     for (const subject of subjects) git('commit', '-q', '--allow-empty', '-m', subject);
+    for (const tag of tags) git('tag', tag);
     return execFileSync('bash', [SCRIPT, ...args], { cwd: dir }).toString().trim();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -70,4 +72,8 @@ test('a new Minecraft version is a minor', () => {
 test('nothing release-worthy is a release only for the testers', () => {
   assert.strictEqual(nextVersion(['docs: reword the README']), '');
   assert.strictEqual(nextVersion(['feat(debug): add a page'], ['--min-patch']), '0.21.1');
+});
+
+test('a pre-release is never the baseline', () => {
+  assert.strictEqual(nextVersion(['fix(mobs): stop copies drawn twice'], [], ['v0.21.1-dev.990', 'v0.22.0-pr.512.1']), '0.21.1');
 });
