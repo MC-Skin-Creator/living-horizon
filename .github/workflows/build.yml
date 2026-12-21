@@ -54,9 +54,8 @@ concurrency:
     && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/')
     || startsWith(github.head_ref, 'hotfix/'))))
     || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
-    && ((github.event.label.name != 'build' && github.event.label.name != 'testing'
-    && github.event.label.name != 'testing-ping' && github.event.label.name != 'testing-pr'
-    && github.event.label.name != 'testing-pr-ping')
+    && (!contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
+    github.event.label.name)
     || (github.base_ref == 'main'
     && !(github.event.action == 'labeled' && github.event.label.name == 'build'))))
     || (github.event.action == 'edited' && !github.event.changes.base))
@@ -76,9 +75,8 @@ jobs:
       github.event.action != 'closed'
       && (github.event.action != 'edited' || github.event.changes.base)
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || ((github.event.label.name == 'build' || github.event.label.name == 'testing'
-      || github.event.label.name == 'testing-ping' || github.event.label.name == 'testing-pr'
-      || github.event.label.name == 'testing-pr-ping')
+      || (contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
+      github.event.label.name)
       && (github.base_ref != 'main'
       || (github.event.action == 'labeled' && github.event.label.name == 'build'))))
     runs-on: ubuntu-latest
@@ -110,9 +108,8 @@ jobs:
       github.event.action != 'closed'
       && (github.event.action != 'edited' || github.event.changes.base)
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || ((github.event.label.name == 'build' || github.event.label.name == 'testing'
-      || github.event.label.name == 'testing-ping' || github.event.label.name == 'testing-pr'
-      || github.event.label.name == 'testing-pr-ping')
+      || (contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
+      github.event.label.name)
       && (github.base_ref != 'main'
       || (github.event.action == 'labeled' && github.event.label.name == 'build'))))
     runs-on: ubuntu-latest
