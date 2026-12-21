@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 544
 
 en: Fixed a dark edge round slimes and other see-through parts of simplified images.
 

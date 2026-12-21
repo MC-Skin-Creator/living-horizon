@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 544
 
 en: Fixed endermen's eyes looking larger and brighter on octahedral images than on their 3D models. (Without shaders.)
 

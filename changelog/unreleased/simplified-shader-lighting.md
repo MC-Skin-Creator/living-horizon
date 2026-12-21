@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 544
 
 en: **Shader packs**: Fixed octahedral images of distant mobs looking brighter and flatter than their 3D models, by day most of all, and their glowing eyes fading at night. (Minecraft 1.21.6 and later.)
 
