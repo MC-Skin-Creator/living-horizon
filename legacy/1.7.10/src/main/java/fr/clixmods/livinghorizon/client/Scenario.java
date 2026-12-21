@@ -82,6 +82,37 @@ public final class Scenario {
         if ("players".equals(name)) players(mc);
         if ("impostors".equals(name)) impostors(mc);
         if ("birds".equals(name)) birds(mc);
+        if ("optionsbutton".equals(name)) optionsButton(mc);
+    }
+
+    /** The *Living Horizon...* button on the game's Options screen, and the settings it opens. */
+    private void optionsButton(Minecraft mc) {
+        switch (ticks) {
+            case 20:
+                mc.displayGuiScreen(new net.minecraft.client.gui.GuiOptions(null, mc.gameSettings));
+                break;
+            case 40: {
+                net.minecraft.client.gui.GuiButton found = OptionsButton.lastList != null
+                        && OptionsButton.lastList.contains(OptionsButton.last) ? OptionsButton.last : null;
+                LivingHorizon.LOG.info("LHTEST button={} at={},{}", found == null ? "missing" : found.displayString,
+                        found == null ? -1 : found.xPosition, found == null ? -1 : found.yPosition);
+                shot(mc, "options");
+                if (found != null) {
+                    MinecraftForge.EVENT_BUS.post(new net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Post(
+                            mc.currentScreen, found, OptionsButton.lastList));
+                }
+                break;
+            }
+            case 60:
+                LivingHorizon.LOG.info("LHTEST opened={}", mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName());
+                shot(mc, "settings");
+                break;
+            case 70:
+                LivingHorizon.LOG.info("LHTEST done");
+                mc.shutdown();
+                break;
+            default:
+        }
     }
 
     /** Birds: a flock sent from in front of the player, seen coming, then the switch turned off. */

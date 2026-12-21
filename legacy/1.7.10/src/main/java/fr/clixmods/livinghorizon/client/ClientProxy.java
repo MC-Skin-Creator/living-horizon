@@ -26,6 +26,7 @@ public final class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance().bus().register(this);
         MinecraftForge.EVENT_BUS.register(this);
         Network.channel().register(shared);
+        MinecraftForge.EVENT_BUS.register(new OptionsButton());
         Scenario.startIfAsked(this);
     }
 

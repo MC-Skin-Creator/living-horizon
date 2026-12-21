@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=Vogeldichte
 livinghorizon.options.birdDensity.tooltip=Wie viele Vögel, alle Arten zusammen. 100 % ist normal, 200 % doppelt so viele.
 livinghorizon.options.birdMaxDistance=Vogelreichweite
 livinghorizon.options.birdMaxDistance.tooltip=Wie weit entfernt Vögel fliegen können. Ferne Vögel sind nur ein paar Pixel groß, wie echte. Nicht weiter als die Sichtweite, hinter der der Nebel sie verbirgt.
+livinghorizon.options.open=Living Horizon …

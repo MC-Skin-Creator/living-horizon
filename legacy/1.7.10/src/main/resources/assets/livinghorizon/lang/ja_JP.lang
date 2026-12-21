@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=鳥の密度
 livinghorizon.options.birdDensity.tooltip=全種類を合わせた鳥の数です。100%で標準、200%で2倍です。
 livinghorizon.options.birdMaxDistance=鳥の表示距離
 livinghorizon.options.birdMaxDistance.tooltip=鳥が飛べる距離です。遠くの鳥は、本物の鳥のように数ピクセルにしか見えません。霧で見えなくなる描画距離より遠くには行きません。
+livinghorizon.options.open=Living Horizon…

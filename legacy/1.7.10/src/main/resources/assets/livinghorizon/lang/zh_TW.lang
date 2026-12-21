@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=鳥類密度
 livinghorizon.options.birdDensity.tooltip=所有種類加起來的鳥類數量。100% 為正常，200% 為兩倍。
 livinghorizon.options.birdMaxDistance=鳥類距離
 livinghorizon.options.birdMaxDistance.tooltip=鳥類最遠能飛多遠。遠處的鳥只有幾個像素大，就像真實的鳥一樣。不會超過顯示距離，更遠的會被霧遮住。
+livinghorizon.options.open=Living Horizon...

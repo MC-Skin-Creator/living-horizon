@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=새 밀도
 livinghorizon.options.birdDensity.tooltip=모든 종류를 합친 새의 수입니다. 100%는 보통, 200%는 두 배입니다.
 livinghorizon.options.birdMaxDistance=새 표시 거리
 livinghorizon.options.birdMaxDistance.tooltip=새가 날아갈 수 있는 거리입니다. 멀리 있는 새는 실제 새처럼 몇 픽셀로만 보입니다. 안개가 가리는 렌더링 거리보다 멀리 가지 않습니다.
+livinghorizon.options.open=Living Horizon...

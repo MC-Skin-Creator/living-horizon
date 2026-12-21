@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=Densidad de aves
 livinghorizon.options.birdDensity.tooltip=Cuántas aves, de todos los tipos juntos. 100 % es lo normal; 200 %, el doble.
 livinghorizon.options.birdMaxDistance=Distancia de aves
 livinghorizon.options.birdMaxDistance.tooltip=Hasta qué distancia pueden volar las aves. Las lejanas son solo unos pocos píxeles, como las aves de verdad. No más allá de la distancia de renderizado, tras la cual la niebla las oculta.
+livinghorizon.options.open=Living Horizon...
