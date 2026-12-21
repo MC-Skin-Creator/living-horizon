@@ -150,12 +150,15 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'testing-pr-ping') }}
       versions: ${{ steps.versions.outputs.nodes }}
       # The Minecraft 1.7.10 port (legacy/1.7.10), a Gradle project apart from the Stonecutter
-      # targets: built when its files change, or with the `build` label.
+      # targets: built when its files change, into main, or with the `build` or a testing label.
       legacy: >-
         ${{ steps.changes.outputs.legacy == 'true'
         || github.base_ref == 'main'
         || contains(github.event.pull_request.labels.*.name, 'build')
-        || contains(github.event.pull_request.labels.*.name, 'testing') }}
+        || contains(github.event.pull_request.labels.*.name, 'testing')
+        || contains(github.event.pull_request.labels.*.name, 'testing-ping')
+        || contains(github.event.pull_request.labels.*.name, 'testing-pr')
+        || contains(github.event.pull_request.labels.*.name, 'testing-pr-ping') }}
 
     steps:
       - name: Checkout
@@ -518,7 +521,7 @@ jobs:
   # become the pull request's pre-release, posted in the testers' forum. The only job here
   # that writes, and only from a branch of this repository (the version job says so).
   testing-pr:
-    needs: [version, build]
+    needs: [version, build, legacy-1_7_10]
     if: needs.version.outputs.pr == 'true'
     permissions:
       contents: write
