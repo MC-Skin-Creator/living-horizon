@@ -1,0 +1,1314 @@
+package fr.clixmods.livinghorizon.track;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The Java 8 copy, for Minecraft 1.7.10, of the main tree's {@code track/PositionsMessage}:
+ * the same layout byte for byte (its records are {@link Value} classes with the same accessors),
+ * so that 1.7.10 servers and clients agree with each other. A change to the layout there is
+ * made here too; {@code PositionsMessageTest} holds the same bytes on both sides.
+ *
+ * <p>What a server with the mod tells the clients with the mod: where every player is, and the
+ * remembered mobs around the one it is sent to. Written with plain Java streams, no type of
+ * the game's, so that it reads the same on every loader and version, and in a unit test.
+ *
+ * <p>Three kinds of message: {@link #PLAYERS} online, a few times a second; {@link #OFFLINE},
+ * the players who logged off, and {@link #MOBS}, every few seconds, and all three at once to a
+ * player who just joined. How a player looks ({@link Look}) and what they ride ({@link Mount})
+ * come every few seconds only. The server keeps the same lists in the world
+ * ({@code PositionPublisher}), written in this format too, under a version of its own
+ * ({@link #FILE_VERSION}).
+ *
+ * <p>The layout, from version 3: the version it was written in and the oldest version that
+ * reads it ({@link Format}), the kind of message, the table of the dimensions it names (their
+ * ids, {@code minecraft:overworld}), then its records, each one after its length. A later
+ * version may add fields at the end of a record, or after the records, and still be read here:
+ * what this one does not know is skipped. Version 2, which numbered the dimensions 0 to 3, is
+ * still read, from a server not updated yet and from the file. Version 4 adds a player gliding
+ * with an elytra: a flag version 3 leaves unread, and their pitch at the end of the record.
+ * Version 5 adds, after it, how a player who logged off looks with Minecraft Comes Alive.
+ * Version 6 adds, after which part of their list a message is, whether the server lets a client
+ * list the players who logged off in its player list (Tab): version 5 takes them as listed.
+ */
+public final class PositionsMessage {
+    /** The layout written here. */
+    public static final int VERSION = 6;
+    /** The oldest version that reads what is written here: a reader of it or newer skips what it does not know. */
+    static final int READABLE_FROM = 3;
+    /** The layout of the server's own file ({@link #saved}), apart from the messages'. */
+    static final int FILE_VERSION = 4;
+    /** The oldest version that reads the file written here. */
+    static final int FILE_READABLE_FROM = 3;
+    /** The layout before this one: the three dimensions of the game by number, any other as 3. */
+    static final int LEGACY = 2;
+    /** What version 2 meant by dimensions 0, 1 and 2; 3 was any other one, which cannot be told apart. */
+    public static final List<String> LEGACY_DIMENSIONS =
+            Collections.unmodifiableList(Arrays.asList("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"));
+    /** Past this, a message leaves out what does not fit: 1 MiB is the most the game lets a mod's message carry. */
+    public static final int MAX_BYTES = 1_000_000;
+    public static final byte PLAYERS = 0;
+    public static final byte MOBS = 1;
+    public static final byte OFFLINE = 2;
+    /**
+     * The world's seed, for a client to foresee the first animals of the land nobody explored
+     * itself ({@code SeedDraws}); sent only when the server's owner allows it. Versions before it
+     * leave a kind they do not know unread.
+     */
+    public static final byte SEED = 3;
+
+    private static final Logger LOGGER = LogManager.getLogger("Living Horizon");
+    /** Bytes before the dimensions: the two versions and the kind. */
+    private static final int HEAD = 9;
+    /** The most bytes a count takes. */
+    private static final int COUNT = 5;
+    private static volatile boolean warnedCut;
+
+    /**
+     * One player: online now, or where they were when they logged off. {@code dimension} is its
+     * id ({@code SharedPositions#dimensionId}); {@code vehicle} the published mob they ride, if any;
+     * {@code mount} what they ride, as the server saves it, and {@code look} how they look: both
+     * sent every few seconds only, so null in most messages. {@code lastSeen} is when they logged
+     * off, in milliseconds since 1970 (0 when not known), and {@code test} marks a test player the
+     * host placed with the debug command. {@code gliding}: flying with an elytra, {@code pitch}
+     * the way they look up or down then (0 otherwise).
+     */
+    public static final class Player extends Value {
+        private final String name;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final float yaw;
+        private final String dimension;
+        private final boolean online;
+        private final boolean riding;
+        private final UUID vehicle;
+        private final Mount mount;
+        private final Look look;
+        private final long lastSeen;
+        private final boolean test;
+        private final boolean gliding;
+        private final float pitch;
+
+        public Player(String name, double x, double y, double z, float yaw, String dimension, boolean online,
+                boolean riding, UUID vehicle, Mount mount, Look look, long lastSeen, boolean test, boolean gliding,
+                float pitch) {
+            this.name = name;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+            this.dimension = dimension;
+            this.online = online;
+            this.riding = riding;
+            this.vehicle = vehicle;
+            this.mount = mount;
+            this.look = look;
+            this.lastSeen = lastSeen;
+            this.test = test;
+            this.gliding = gliding;
+            this.pitch = pitch;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double y() {
+            return y;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        public float yaw() {
+            return yaw;
+        }
+
+        public String dimension() {
+            return dimension;
+        }
+
+        public boolean online() {
+            return online;
+        }
+
+        public boolean riding() {
+            return riding;
+        }
+
+        public UUID vehicle() {
+            return vehicle;
+        }
+
+        public Mount mount() {
+            return mount;
+        }
+
+        public Look look() {
+            return look;
+        }
+
+        public long lastSeen() {
+            return lastSeen;
+        }
+
+        public boolean test() {
+            return test;
+        }
+
+        public boolean gliding() {
+            return gliding;
+        }
+
+        public float pitch() {
+            return pitch;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{name, x, y, z, yaw, dimension, online, riding, vehicle, mount, look, lastSeen, test, gliding, pitch};
+        }
+
+        public Player(String name, double x, double y, double z, float yaw, String dimension, boolean online,
+                      boolean riding, UUID vehicle) {
+            this(name, x, y, z, yaw, dimension, online, riding, vehicle, null, null, 0, false);
+        }
+
+        public Player(String name, double x, double y, double z, float yaw, String dimension, boolean online,
+                      boolean riding, UUID vehicle, Mount mount) {
+            this(name, x, y, z, yaw, dimension, online, riding, vehicle, mount, null, 0, false);
+        }
+
+        public Player(String name, double x, double y, double z, float yaw, String dimension, boolean online,
+                      boolean riding, UUID vehicle, Mount mount, Look look,
+                      long lastSeen, boolean test) {
+            this(name, x, y, z, yaw, dimension, online, riding, vehicle, mount, look, lastSeen, test, false, 0f);
+        }
+
+        /** The same player, without what is sent every few seconds only. */
+        public Player plain() {
+            return mount == null && look == null ? this
+                    : new Player(name, x, y, z, yaw, dimension, online, riding, vehicle, null, null, lastSeen, test,
+                            gliding, pitch);
+        }
+
+        /** The same player, with how they look and what they ride. */
+        public Player full(Mount mount, Look look) {
+            return new Player(name, x, y, z, yaw, dimension, online, riding, vehicle, mount, look, lastSeen, test,
+                    gliding, pitch);
+        }
+    }
+
+    /**
+     * How a player looks: their skin, as the {@code textures} property of their profile (value
+     * and signature; null when the server has none), what they wear and hold ({@code Gear}), and
+     * for a player who logged off, how Minecraft Comes Alive draws them ({@code compat/McaLook}),
+     * null without it.
+     */
+    public static final class Look extends Value {
+        private final String textures;
+        private final String signature;
+        private final List<String> gear;
+        private final String mca;
+
+        public Look(String textures, String signature, List<String> gear, String mca) {
+            this.textures = textures;
+            this.signature = signature;
+            this.gear = gear;
+            this.mca = mca;
+        }
+
+        public String textures() {
+            return textures;
+        }
+
+        public String signature() {
+            return signature;
+        }
+
+        public List<String> gear() {
+            return gear;
+        }
+
+        public String mca() {
+            return mca;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{textures, signature, gear, mca};
+        }
+
+        public Look(String textures, String signature, List<String> gear) {
+            this(textures, signature, gear, null);
+        }
+
+        /** The same look, with this look of MCA. */
+        public Look withMca(String mca) {
+            return new Look(textures, signature, gear, mca);
+        }
+    }
+
+    /**
+     * What a player rode when they logged off, the server's own copy: its type
+     * ({@code minecraft:horse}), the mount as the game saves it, where the rider sits on it (the
+     * rider's feet from the mount's, in the mount's frame), the way it faced, and the way the
+     * rider faced from it.
+     */
+    public static final class Mount extends Value {
+        private final String type;
+        private final String nbt;
+        private final double seatX;
+        private final double seatY;
+        private final double seatZ;
+        private final float yaw;
+        private final float riderYaw;
+
+        public Mount(String type, String nbt, double seatX, double seatY, double seatZ, float yaw, float riderYaw) {
+            this.type = type;
+            this.nbt = nbt;
+            this.seatX = seatX;
+            this.seatY = seatY;
+            this.seatZ = seatZ;
+            this.yaw = yaw;
+            this.riderYaw = riderYaw;
+        }
+
+        public String type() {
+            return type;
+        }
+
+        public String nbt() {
+            return nbt;
+        }
+
+        public double seatX() {
+            return seatX;
+        }
+
+        public double seatY() {
+            return seatY;
+        }
+
+        public double seatZ() {
+            return seatZ;
+        }
+
+        public float yaw() {
+            return yaw;
+        }
+
+        public float riderYaw() {
+            return riderYaw;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{type, nbt, seatX, seatY, seatZ, yaw, riderYaw};
+        }
+
+        /** Past this, a saved mount is left out: a message's text is at most 64 KiB. */
+        public static final int MAX_NBT = 32_000;
+    }
+
+    /**
+     * One remembered mob: its kind ({@code MobKinds}), its dimension's id, and what its look
+     * needs; {@code extra} is what it wears (saddle, harness, armour, carpet, chest), as the game
+     * saves it, or null.
+     */
+    public static final class Mob extends Value {
+        private final UUID id;
+        private final double x;
+        private final double y;
+        private final double z;
+        private final int kind;
+        private final String dimension;
+        private final boolean baby;
+        private final int variant;
+        private final String extra;
+
+        public Mob(UUID id, double x, double y, double z, int kind, String dimension, boolean baby, int variant,
+                String extra) {
+            this.id = id;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.kind = kind;
+            this.dimension = dimension;
+            this.baby = baby;
+            this.variant = variant;
+            this.extra = extra;
+        }
+
+        public UUID id() {
+            return id;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double y() {
+            return y;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        public int kind() {
+            return kind;
+        }
+
+        public String dimension() {
+            return dimension;
+        }
+
+        public boolean baby() {
+            return baby;
+        }
+
+        public int variant() {
+            return variant;
+        }
+
+        public String extra() {
+            return extra;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{id, x, y, z, kind, dimension, baby, variant, extra};
+        }
+
+        public Mob(UUID id, double x, double y, double z, int kind, String dimension, boolean baby, int variant) {
+            this(id, x, y, z, kind, dimension, baby, variant, null);
+        }
+    }
+
+    /**
+     * The mobs of one message, and the circle they were chosen in: a mob remembered inside it
+     * and not in the list is gone, one outside it is only out of reach.
+     */
+    public static final class Mobs extends Value {
+        private final List<Mob> mobs;
+        private final String dimension;
+        private final double x;
+        private final double z;
+        private final double radius;
+
+        public Mobs(List<Mob> mobs, String dimension, double x, double z, double radius) {
+            this.mobs = mobs;
+            this.dimension = dimension;
+            this.x = x;
+            this.z = z;
+            this.radius = radius;
+        }
+
+        public List<Mob> mobs() {
+            return mobs;
+        }
+
+        public String dimension() {
+            return dimension;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{mobs, dimension, x, z, radius};
+        }
+
+        public boolean covers(String dimension, double x, double z) {
+            return dimension.equals(this.dimension) && Math.hypot(x - this.x, z - this.z) <= radius;
+        }
+    }
+
+    /**
+     * A message read: its kind, and the list it carries (the other one is null). The players who
+     * logged off come in {@code part} of a list that may take several messages; null for the others.
+     * {@code listed}: with them, whether the server lets a client list them in its player list (Tab).
+     */
+    public static final class Decoded extends Value {
+        private final byte kind;
+        private final List<Player> players;
+        private final Mobs mobs;
+        private final Part part;
+        private final Seed seed;
+        private final boolean listed;
+
+        public Decoded(byte kind, List<Player> players, Mobs mobs, Part part, Seed seed, boolean listed) {
+            this.kind = kind;
+            this.players = players;
+            this.mobs = mobs;
+            this.part = part;
+            this.seed = seed;
+            this.listed = listed;
+        }
+
+        public byte kind() {
+            return kind;
+        }
+
+        public List<Player> players() {
+            return players;
+        }
+
+        public Mobs mobs() {
+            return mobs;
+        }
+
+        public Part part() {
+            return part;
+        }
+
+        public Seed seed() {
+            return seed;
+        }
+
+        public boolean listed() {
+            return listed;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{kind, players, mobs, part, seed, listed};
+        }
+
+        public Decoded(byte kind, List<Player> players, Mobs mobs) {
+            this(kind, players, mobs, null, null, true);
+        }
+
+        public Decoded(byte kind, List<Player> players, Mobs mobs, Part part) {
+            this(kind, players, mobs, part, null, true);
+        }
+
+        public Decoded(byte kind, List<Player> players, Mobs mobs, Part part,
+                       Seed seed) {
+            this(kind, players, mobs, part, seed, true);
+        }
+    }
+
+    /**
+     * The world's seed and the dimensions whose generator is the game's own, for a client to build
+     * it again ({@code SeedDraws#vanilla}); none when the server shares no seed.
+     */
+    public static final class Seed extends Value {
+        private final long seed;
+        private final List<SeedGround> dimensions;
+
+        public Seed(long seed, List<SeedGround> dimensions) {
+            this.seed = seed;
+            this.dimensions = dimensions;
+        }
+
+        public long seed() {
+            return seed;
+        }
+
+        public List<SeedGround> dimensions() {
+            return dimensions;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{seed, dimensions};
+        }
+
+        public static final Seed NONE = new Seed(0, Collections.<SeedGround>emptyList());
+    }
+
+    /** A dimension whose generator is the game's own: its noise settings and its biome preset, by id. */
+    public static final class SeedGround extends Value {
+        private final String dimension;
+        private final String settings;
+        private final String biomes;
+
+        public SeedGround(String dimension, String settings, String biomes) {
+            this.dimension = dimension;
+            this.settings = settings;
+            this.biomes = biomes;
+        }
+
+        public String dimension() {
+            return dimension;
+        }
+
+        public String settings() {
+            return settings;
+        }
+
+        public String biomes() {
+            return biomes;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{dimension, settings, biomes};
+        }
+    }
+
+    /** The seed message; {@link Seed#NONE} tells a client the server shares none (any more). */
+    public static byte[] seed(Seed seed) {
+        Encoder encoder = new Encoder(MAX_BYTES, 1 + COUNT + 8);
+        Records list = encoder.list();
+        for (SeedGround ground : seed.dimensions()) {
+            encoder.add(list, out -> {
+                writeVarint(out, encoder.dimension(ground.dimension()));
+                out.writeUTF(ground.settings());
+                out.writeUTF(ground.biomes());
+            });
+        }
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(SEED);
+            encoder.writeTable(out);
+            writeRecord(out, head -> head.writeLong(seed.seed()));
+            list.writeTo(out);
+        });
+    }
+
+    /** Which message of a list sent in several this one is, from 0, and how many there are. */
+    public static final class Part extends Value {
+        private final int index;
+        private final int count;
+
+        public Part(int index, int count) {
+            this.index = index;
+            this.count = count;
+        }
+
+        public int index() {
+            return index;
+        }
+
+        public int count() {
+            return count;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{index, count};
+        }
+
+        /** A list in one message. */
+        public static final Part WHOLE = new Part(0, 1);
+
+        public boolean last() {
+            return index == count - 1;
+        }
+    }
+
+    /**
+     * The version a message or a file was written in, and the oldest version that reads it
+     * ({@link #READABLE_FROM}; version 2 had no such field, and is read by itself only).
+     */
+    public static final class Format extends Value {
+        private final int version;
+        private final int readableFrom;
+
+        public Format(int version, int readableFrom) {
+            this.version = version;
+            this.readableFrom = readableFrom;
+        }
+
+        public int version() {
+            return version;
+        }
+
+        public int readableFrom() {
+            return readableFrom;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{version, readableFrom};
+        }
+
+        /** Whether a reader of version {@code reader} reads it. */
+        public boolean readableBy(int reader) {
+            return version == LEGACY || version > LEGACY && readableFrom <= reader;
+        }
+    }
+
+    /** What a record gives for free on newer Java: equality, hash and text from its fields. */
+    abstract static class Value {
+        abstract Object[] fields();
+
+        @Override
+        public final boolean equals(Object other) {
+            return other != null && other.getClass() == getClass() && Arrays.equals(fields(), ((Value) other).fields());
+        }
+
+        @Override
+        public final int hashCode() {
+            return Arrays.hashCode(fields());
+        }
+
+        @Override
+        public final String toString() {
+            return getClass().getSimpleName() + Arrays.toString(fields());
+        }
+    }
+
+    private PositionsMessage() {
+    }
+
+    /** What a message or file says of its version; null when it is too short to say. */
+    public static Format format(byte[] data) {
+        if (data.length < 4) return null;
+        int version = intAt(data, 0);
+        if (version <= LEGACY) return new Format(version, version);
+        return data.length < 8 ? null : new Format(version, intAt(data, 4));
+    }
+
+    // --- Messages ------------------------------------------------------------------------
+
+    /** The players online now, as many as fit in one message, the first ones first. */
+    public static byte[] players(List<Player> players) {
+        return players(PLAYERS, players, MAX_BYTES);
+    }
+
+    /**
+     * The players who logged off, where they were last: every one of them, in as many messages as
+     * it takes, in order. A client takes the list once the last has come.
+     */
+    public static List<byte[]> offline(List<Player> players) {
+        return offline(players, true, MAX_BYTES);
+    }
+
+    /** The same, saying whether a client may list them in its player list (Tab). */
+    public static List<byte[]> offline(List<Player> players, boolean listed) {
+        return offline(players, listed, MAX_BYTES);
+    }
+
+    /**
+     * The mobs around a player. When they do not all fit, the nearest are sent and the circle
+     * shrinks to them, so that a mob left out is not taken for gone.
+     */
+    public static byte[] mobs(Mobs mobs) {
+        return mobs(mobs, MAX_BYTES);
+    }
+
+    static byte[] players(byte kind, List<Player> players, int limit) {
+        Encoder encoder = new Encoder(limit, 0);
+        Records list = encoder.list();
+        int cut = 0;
+        for (Player player : players) {
+            if (encoder.add(list, out -> writePlayer(out, encoder, player))) continue;
+            cut++;
+            // Too much for one message: by their position alone, or not at all.
+            Player plain = player.plain();
+            if (plain != player) encoder.add(list, out -> writePlayer(out, encoder, plain));
+        }
+        if (cut > 0) warnCut(cut, "players");
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(kind);
+            encoder.writeTable(out);
+            list.writeTo(out);
+        });
+    }
+
+    static List<byte[]> offline(List<Player> players, int limit) {
+        return offline(players, true, limit);
+    }
+
+    static List<byte[]> offline(List<Player> players, boolean listed, int limit) {
+        // Each message says which part of the list it is, before the players: room kept for it.
+        int head = 1 + 2 * COUNT + 1;
+        List<Encoder> encoders = new ArrayList<>();
+        List<Records> lists = new ArrayList<>();
+        Encoder encoder = new Encoder(limit, head);
+        Records list = encoder.list();
+        int cut = 0;
+        for (Player player : players) {
+            if (addPlayer(encoder, list, player)) continue;
+            if (list.count > 0) {
+                // This one is full: the next one starts with them.
+                encoders.add(encoder);
+                lists.add(list);
+                encoder = new Encoder(limit, head);
+                list = encoder.list();
+                if (addPlayer(encoder, list, player)) continue;
+            }
+            // Too much alone for a message: by their position alone, or not at all.
+            cut++;
+            Player plain = player.plain();
+            if (plain != player) addPlayer(encoder, list, plain);
+        }
+        encoders.add(encoder);
+        lists.add(list);
+        if (cut > 0) warnCut(cut, "players");
+        List<byte[]> messages = new ArrayList<>(encoders.size());
+        for (int i = 0; i < encoders.size(); i++) {
+            Encoder each = encoders.get(i);
+            Records part = lists.get(i);
+            int index = i, count = encoders.size();
+            messages.add(write(VERSION, READABLE_FROM, out -> {
+                out.writeByte(OFFLINE);
+                each.writeTable(out);
+                writeRecord(out, which -> {
+                    writeVarint(which, index);
+                    writeVarint(which, count);
+                    // From version 6, last: version 5 leaves it unread.
+                    which.writeBoolean(listed);
+                });
+                part.writeTo(out);
+            }));
+        }
+        return messages;
+    }
+
+    private static boolean addPlayer(Encoder encoder, Records list, Player player) {
+        return encoder.add(list, out -> writePlayer(out, encoder, player));
+    }
+
+    static byte[] mobs(Mobs mobs, int limit) {
+        byte[] whole = mobs(mobs, mobs.mobs(), mobs.radius(), limit);
+        if (whole != null) return whole;
+        List<Mob> nearest = new ArrayList<>(mobs.mobs());
+        nearest.sort(Comparator.comparingDouble(mob -> Math.hypot(mob.x() - mobs.x(), mob.z() - mobs.z())));
+        byte[] cut = mobs(mobs, nearest, mobs.radius(), limit);
+        if (cut == null) throw new IllegalStateException("not even an empty list of mobs fits");
+        return cut;
+    }
+
+    /** The mobs, in this order, until one does not fit: then null, or the nearest with a smaller circle. */
+    private static byte[] mobs(Mobs mobs, List<Mob> order, double radius, int limit) {
+        // The circle comes before the mobs, but is written last: room kept for it (its length, index, x, z, radius).
+        Encoder encoder = new Encoder(limit, 1 + COUNT + 24);
+        Records list = encoder.list();
+        int index = encoder.dimension(mobs.dimension());
+        double reach = radius;
+        for (int i = 0; i < order.size(); i++) {
+            Mob mob = order.get(i);
+            if (encoder.add(list, out -> writeMob(out, encoder, mob))) continue;
+            if (order == mobs.mobs()) return null;
+            // Sorted by distance: the circle stops short of the first left out.
+            double distance = Math.hypot(mob.x() - mobs.x(), mob.z() - mobs.z());
+            reach = Math.min(radius, Math.nextDown(distance));
+            warnCut(order.size() - i, "mobs");
+            break;
+        }
+        double circle = reach;
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(MOBS);
+            encoder.writeTable(out);
+            writeRecord(out, head -> {
+                writeVarint(head, index);
+                head.writeDouble(mobs.x());
+                head.writeDouble(mobs.z());
+                head.writeDouble(circle);
+            });
+            list.writeTo(out);
+        });
+    }
+
+    /** Null for a message no version of this one reads, or one that does not read whole. */
+    public static Decoded read(byte[] data) {
+        Format format = format(data);
+        if (format == null || !format.readableBy(VERSION)) return null;
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
+            if (format.version() == LEGACY) {
+                skip(in, 4);
+                return readLegacy(in);
+            }
+            skip(in, 8);
+            byte kind = in.readByte();
+            List<String> dimensions = readTable(in);
+            if (kind == PLAYERS) return new Decoded(kind, readPlayers(in, dimensions), null);
+            if (kind == OFFLINE) {
+                DataInputStream head = readRecord(in);
+                Part part = new Part(readVarint(head), readVarint(head));
+                if (part.index() < 0 || part.index() >= part.count()) return null;
+                // Before version 6 the server did not say: listed.
+                boolean listed = head.available() <= 0 || head.readBoolean();
+                return new Decoded(kind, readPlayers(in, dimensions), null, part, null, listed);
+            }
+            if (kind == MOBS) {
+                DataInputStream head = readRecord(in);
+                String dimension = dimensions.get(readVarint(head));
+                double x = head.readDouble(), z = head.readDouble(), radius = head.readDouble();
+                return new Decoded(kind, null, new Mobs(readMobs(in, dimensions), dimension, x, z, radius));
+            }
+            if (kind == SEED) {
+                long seed = readRecord(in).readLong();
+                int count = readCount(in);
+                List<SeedGround> grounds = new ArrayList<>(Math.min(count, 64));
+                for (int i = 0; i < count; i++) {
+                    DataInputStream ground = readRecord(in);
+                    grounds.add(new SeedGround(dimensions.get(readVarint(ground)), ground.readUTF(), ground.readUTF()));
+                }
+                return new Decoded(kind, null, null, null, new Seed(seed, Collections.unmodifiableList(new ArrayList<>(grounds))));
+            }
+            return null;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    // --- The server's file ---------------------------------------------------------------
+
+    /** The server's own file: every player and every mob it knows, in the same layout, whatever its size. */
+    static byte[] saved(List<Player> players, List<Mob> mobs) {
+        Encoder encoder = new Encoder(Integer.MAX_VALUE, 0);
+        Records playerList = encoder.list();
+        for (Player player : players) encoder.add(playerList, out -> writePlayer(out, encoder, player));
+        Records mobList = encoder.list();
+        for (Mob mob : mobs) encoder.add(mobList, out -> writeMob(out, encoder, mob));
+        return write(FILE_VERSION, FILE_READABLE_FROM, out -> {
+            encoder.writeTable(out);
+            playerList.writeTo(out);
+            mobList.writeTo(out);
+        });
+    }
+
+    /**
+     * The server's file read back: the players and the mobs, or null when it does not read. A
+     * file of version 2 leaves out those it put in a dimension it could not name.
+     */
+    static Saved readSaved(byte[] data) {
+        Format format = format(data);
+        if (format == null || !format.readableBy(FILE_VERSION)) return null;
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
+            if (format.version() == LEGACY) {
+                skip(in, 4);
+                return new Saved(readLegacyPlayers(in), readLegacyMobs(in));
+            }
+            skip(in, 8);
+            List<String> dimensions = readTable(in);
+            return new Saved(readPlayers(in, dimensions), readMobs(in, dimensions));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    static final class Saved extends Value {
+        private final List<Player> players;
+        private final List<Mob> mobs;
+
+        public Saved(List<Player> players, List<Mob> mobs) {
+            this.players = players;
+            this.mobs = mobs;
+        }
+
+        public List<Player> players() {
+            return players;
+        }
+
+        public List<Mob> mobs() {
+            return mobs;
+        }
+
+        @Override
+        Object[] fields() {
+            return new Object[]{players, mobs};
+        }
+    }
+
+    // --- Writing -------------------------------------------------------------------------
+
+    private interface Writer {
+        void write(DataOutputStream out) throws IOException;
+    }
+
+    private static byte[] write(int version, int readableFrom, Writer writer) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeInt(version);
+            out.writeInt(readableFrom);
+            writer.write(out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return bytes.toByteArray();
+    }
+
+    private static byte[] bytes(Writer writer) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            writer.write(out);
+        }
+        return bytes.toByteArray();
+    }
+
+    /** A record: its length, then what it holds. */
+    private static void writeRecord(DataOutputStream out, Writer writer) throws IOException {
+        byte[] record = bytes(writer);
+        writeVarint(out, record.length);
+        out.write(record);
+    }
+
+    /** A list of records being written, its count written before them. */
+    private static final class Records {
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private int count;
+
+        void writeTo(DataOutputStream out) throws IOException {
+            writeVarint(out, count);
+            bytes.writeTo(out);
+        }
+    }
+
+    /**
+     * A message or a file being written: its lists of records, under a size, and the table of
+     * the dimensions they name, written before them.
+     */
+    private static final class Encoder {
+        private final long limit;
+        private final List<String> dimensions = new ArrayList<>();
+        private final Map<String, Integer> indices = new HashMap<>();
+        /** Bytes of the table's names, the lists, their counts, and what is written last. */
+        private long size;
+
+        Encoder(long limit, int reserved) {
+            this.limit = limit;
+            this.size = HEAD + COUNT + reserved;
+        }
+
+        /** The index of a dimension in the table, added to it the first time. */
+        int dimension(String id) {
+            Integer index = indices.get(id);
+            if (index != null) return index;
+            indices.put(id, dimensions.size());
+            dimensions.add(id);
+            size += 2 + utfLength(id);
+            return dimensions.size() - 1;
+        }
+
+        Records list() {
+            size += COUNT;
+            return new Records();
+        }
+
+        /** Adds a record to a list; false, with nothing added, when it does not fit. */
+        boolean add(Records list, Writer fields) {
+            int named = dimensions.size();
+            long before = size;
+            byte[] record;
+            try {
+                record = bytes(fields);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            long grown = size + varintSize(record.length) + record.length;
+            if (grown > limit) {
+                // The dimensions it named first go with it.
+                while (dimensions.size() > named) indices.remove(dimensions.remove(dimensions.size() - 1));
+                size = before;
+                return false;
+            }
+            size = grown;
+            try {
+                writeVarint(list.bytes, record.length);
+                list.bytes.write(record);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            list.count++;
+            return true;
+        }
+
+        void writeTable(DataOutputStream out) throws IOException {
+            writeVarint(out, dimensions.size());
+            for (String id : dimensions) out.writeUTF(id);
+        }
+    }
+
+    private static void writePlayer(DataOutputStream out, Encoder encoder, Player player) throws IOException {
+        out.writeUTF(player.name());
+        out.writeDouble(player.x());
+        out.writeDouble(player.y());
+        out.writeDouble(player.z());
+        out.writeFloat(player.yaw());
+        writeVarint(out, encoder.dimension(player.dimension()));
+        Mount mount = player.mount();
+        Look look = player.look();
+        out.writeByte((player.online() ? 1 : 0) | (player.riding() ? 2 : 0) | (player.vehicle() != null ? 4 : 0)
+                | (mount != null ? 8 : 0) | (look != null ? 16 : 0) | (player.test() ? 32 : 0)
+                | (player.lastSeen() != 0 ? 64 : 0) | (player.gliding() ? 128 : 0));
+        if (player.vehicle() != null) writeId(out, player.vehicle());
+        if (player.lastSeen() != 0) out.writeLong(player.lastSeen());
+        if (look != null) {
+            writeText(out, look.textures());
+            writeText(out, look.signature());
+            out.writeByte(look.gear().size());
+            for (String item : look.gear()) out.writeUTF(item);
+        }
+        if (mount != null) {
+            out.writeUTF(mount.type());
+            out.writeUTF(mount.nbt());
+            out.writeDouble(mount.seatX());
+            out.writeDouble(mount.seatY());
+            out.writeDouble(mount.seatZ());
+            out.writeFloat(mount.yaw());
+            out.writeFloat(mount.riderYaw());
+        }
+        // From version 4, last: version 3 reads the record without it.
+        if (player.gliding()) out.writeFloat(player.pitch());
+        // From version 5, with a look: its look with MCA, which version 4 leaves unread.
+        if (look != null) writeText(out, look.mca());
+    }
+
+    private static void writeMob(DataOutputStream out, Encoder encoder, Mob mob) throws IOException {
+        writeId(out, mob.id());
+        out.writeDouble(mob.x());
+        out.writeDouble(mob.y());
+        out.writeDouble(mob.z());
+        out.writeShort(mob.kind());
+        writeVarint(out, encoder.dimension(mob.dimension()));
+        out.writeByte((mob.baby() ? 1 : 0) | (mob.extra() != null ? 2 : 0));
+        out.writeInt(mob.variant());
+        if (mob.extra() != null) out.writeUTF(mob.extra());
+    }
+
+    private static void warnCut(int count, String what) {
+        if (warnedCut) return;
+        warnedCut = true;
+        LOGGER.warn("Living Horizon: {} {} left out of a message, which would have been larger than the game allows",
+                count, what);
+    }
+
+    // --- Reading -------------------------------------------------------------------------
+
+    private static List<String> readTable(DataInputStream in) throws IOException {
+        int count = readCount(in);
+        List<String> dimensions = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) dimensions.add(in.readUTF());
+        return dimensions;
+    }
+
+    /** A record's fields, from its length: what a later version added after them is left unread. */
+    private static DataInputStream readRecord(DataInputStream in) throws IOException {
+        return new DataInputStream(new ByteArrayInputStream(readBytes(in, readCount(in))));
+    }
+
+    /** A count or a length, never more than the bytes left: a damaged one allocates nothing. */
+    private static int readCount(DataInputStream in) throws IOException {
+        int count = readVarint(in);
+        if (count < 0 || count > in.available()) throw new EOFException("count past the end: " + count);
+        return count;
+    }
+
+    private static List<Player> readPlayers(DataInputStream in, List<String> dimensions) throws IOException {
+        int count = readCount(in);
+        List<Player> players = new ArrayList<>(Math.min(count, 1024));
+        for (int i = 0; i < count; i++) players.add(readPlayer(readRecord(in), dimensions));
+        return players;
+    }
+
+    private static Player readPlayer(DataInputStream in, List<String> dimensions) throws IOException {
+        String name = in.readUTF();
+        double x = in.readDouble(), y = in.readDouble(), z = in.readDouble();
+        float yaw = in.readFloat();
+        String dimension = dimensions.get(readVarint(in));
+        int flags = in.readUnsignedByte();
+        UUID vehicle = (flags & 4) != 0 ? readId(in) : null;
+        long lastSeen = (flags & 64) != 0 ? in.readLong() : 0;
+        Look look = (flags & 16) != 0 ? readLook(in) : null;
+        Mount mount = (flags & 8) != 0 ? readMount(in) : null;
+        boolean gliding = (flags & 128) != 0;
+        float pitch = gliding ? in.readFloat() : 0f;
+        if (look != null && in.available() > 0) look = look.withMca(readText(in));
+        return new Player(name, x, y, z, yaw, dimension, (flags & 1) != 0, (flags & 2) != 0, vehicle, mount, look,
+                lastSeen, (flags & 32) != 0, gliding, pitch);
+    }
+
+    private static List<Mob> readMobs(DataInputStream in, List<String> dimensions) throws IOException {
+        int count = readCount(in);
+        List<Mob> mobs = new ArrayList<>(Math.min(count, 4096));
+        for (int i = 0; i < count; i++) {
+            DataInputStream mob = readRecord(in);
+            UUID id = readId(mob);
+            double x = mob.readDouble(), y = mob.readDouble(), z = mob.readDouble();
+            int kind = mob.readShort();
+            String dimension = dimensions.get(readVarint(mob));
+            int flags = mob.readUnsignedByte();
+            int variant = mob.readInt();
+            String extra = (flags & 2) != 0 ? mob.readUTF() : null;
+            mobs.add(new Mob(id, x, y, z, kind, dimension, (flags & 1) != 0, variant, extra));
+        }
+        return mobs;
+    }
+
+    private static Look readLook(DataInputStream in) throws IOException {
+        String textures = readText(in), signature = readText(in);
+        int slots = in.readUnsignedByte();
+        List<String> gear = new ArrayList<>(slots);
+        for (int slot = 0; slot < slots; slot++) gear.add(in.readUTF());
+        return new Look(textures, signature, gear);
+    }
+
+    private static Mount readMount(DataInputStream in) throws IOException {
+        return new Mount(in.readUTF(), in.readUTF(), in.readDouble(), in.readDouble(), in.readDouble(),
+                in.readFloat(), in.readFloat());
+    }
+
+    // --- Version 2 -----------------------------------------------------------------------
+
+    /** A message of version 2, after its version: a player or a mob in a dimension it could not name is left out. */
+    private static Decoded readLegacy(DataInputStream in) throws IOException {
+        byte kind = in.readByte();
+        if (kind == PLAYERS) return new Decoded(kind, readLegacyPlayers(in), null);
+        if (kind == OFFLINE) return new Decoded(kind, readLegacyPlayers(in), null, Part.WHOLE);
+        if (kind == MOBS) {
+            String dimension = legacyDimension(in.readByte());
+            double x = in.readDouble(), z = in.readDouble(), radius = in.readDouble();
+            List<Mob> mobs = readLegacyMobs(in);
+            // Around a player in a dimension it could not name: nothing that can be placed.
+            if (dimension == null) return new Decoded(kind, null, new Mobs(Collections.<Mob>emptyList(), "", x, z, 0));
+            return new Decoded(kind, null, new Mobs(mobs, dimension, x, z, radius));
+        }
+        return null;
+    }
+
+    private static List<Player> readLegacyPlayers(DataInputStream in) throws IOException {
+        int count = in.readInt();
+        List<Player> players = new ArrayList<>(Math.min(Math.max(count, 0), 1024));
+        for (int i = 0; i < count; i++) {
+            String name = in.readUTF();
+            double x = in.readDouble(), y = in.readDouble(), z = in.readDouble();
+            float yaw = in.readFloat();
+            String dimension = legacyDimension(in.readByte());
+            int flags = in.readByte();
+            UUID vehicle = (flags & 4) != 0 ? readId(in) : null;
+            long lastSeen = (flags & 64) != 0 ? in.readLong() : 0;
+            Look look = (flags & 16) != 0 ? readLook(in) : null;
+            Mount mount = (flags & 8) != 0 ? readMount(in) : null;
+            if (dimension == null) continue;
+            players.add(new Player(name, x, y, z, yaw, dimension, (flags & 1) != 0, (flags & 2) != 0, vehicle, mount,
+                    look, lastSeen, (flags & 32) != 0));
+        }
+        return players;
+    }
+
+    private static List<Mob> readLegacyMobs(DataInputStream in) throws IOException {
+        int count = in.readInt();
+        List<Mob> mobs = new ArrayList<>(Math.min(Math.max(count, 0), 4096));
+        for (int i = 0; i < count; i++) {
+            UUID id = readId(in);
+            double x = in.readDouble(), y = in.readDouble(), z = in.readDouble();
+            int kind = in.readShort();
+            int flags = in.readByte();
+            int variant = in.readInt();
+            String extra = (flags & 0x20) != 0 ? in.readUTF() : null;
+            String dimension = legacyDimension(flags & 0x0F);
+            if (dimension == null) continue;
+            mobs.add(new Mob(id, x, y, z, kind, dimension, (flags & 0x10) != 0, variant, extra));
+        }
+        return mobs;
+    }
+
+    /** What version 2's number for a dimension meant; null for 3, any dimension of a mod. */
+    static String legacyDimension(int code) {
+        return code >= 0 && code < LEGACY_DIMENSIONS.size() ? LEGACY_DIMENSIONS.get(code) : null;
+    }
+
+    // --- Pieces --------------------------------------------------------------------------
+
+    /** {@code skipNBytes} of Java 12. */
+    private static void skip(DataInputStream in, int count) throws IOException {
+        in.readFully(new byte[count]);
+    }
+
+    /** {@code readNBytes} of Java 11. */
+    private static byte[] readBytes(DataInputStream in, int count) throws IOException {
+        byte[] bytes = new byte[count];
+        in.readFully(bytes);
+        return bytes;
+    }
+
+    /** A text that may be missing; longer than {@code writeUTF} allows, it is left out. */
+    private static void writeText(DataOutputStream out, String text) throws IOException {
+        boolean kept = text != null && text.length() < 16_000;
+        out.writeBoolean(kept);
+        if (kept) out.writeUTF(text);
+    }
+
+    private static String readText(DataInputStream in) throws IOException {
+        return in.readBoolean() ? in.readUTF() : null;
+    }
+
+    private static void writeId(DataOutputStream out, UUID id) throws IOException {
+        out.writeLong(id.getMostSignificantBits());
+        out.writeLong(id.getLeastSignificantBits());
+    }
+
+    private static UUID readId(DataInputStream in) throws IOException {
+        return new UUID(in.readLong(), in.readLong());
+    }
+
+    /** A number of 0 or more, seven bits per byte, the lowest first: one byte up to 127. */
+    private static void writeVarint(java.io.OutputStream out, int value) throws IOException {
+        while ((value & ~0x7F) != 0) {
+            out.write(value & 0x7F | 0x80);
+            value >>>= 7;
+        }
+        out.write(value);
+    }
+
+    private static int readVarint(DataInputStream in) throws IOException {
+        int value = 0;
+        for (int shift = 0; shift < 35; shift += 7) {
+            int b = in.readUnsignedByte();
+            value |= (b & 0x7F) << shift;
+            if ((b & 0x80) == 0) return value;
+        }
+        throw new IOException("number too long");
+    }
+
+    private static int varintSize(int value) {
+        int size = 1;
+        while ((value & ~0x7F) != 0) {
+            size++;
+            value >>>= 7;
+        }
+        return size;
+    }
+
+    /** Bytes {@code writeUTF} writes for a text, its length included. */
+    private static int utfLength(String text) {
+        int length = 2;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            length += c >= 1 && c <= 0x7F ? 1 : c <= 0x7FF ? 2 : 3;
+        }
+        return length;
+    }
+
+    private static int intAt(byte[] data, int at) {
+        return (data[at] & 0xFF) << 24 | (data[at + 1] & 0xFF) << 16 | (data[at + 2] & 0xFF) << 8 | data[at + 3] & 0xFF;
+    }
+}
