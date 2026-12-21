@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=Densità uccelli
 livinghorizon.options.birdDensity.tooltip=Quanti uccelli, di tutti i tipi insieme. 100% è normale, 200% il doppio.
 livinghorizon.options.birdMaxDistance=Distanza uccelli
 livinghorizon.options.birdMaxDistance.tooltip=Fin dove possono volare gli uccelli. Quelli lontani sono solo pochi pixel, come gli uccelli veri. Non oltre la distanza di rendering, oltre la quale la nebbia li nasconde.
+livinghorizon.options.open=Living Horizon...

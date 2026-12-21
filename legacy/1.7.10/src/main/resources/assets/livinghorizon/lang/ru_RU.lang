@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=Плотность птиц
 livinghorizon.options.birdDensity.tooltip=Сколько птиц, всех видов вместе. 100% — обычно, 200% — вдвое больше.
 livinghorizon.options.birdMaxDistance=Дальность птиц
 livinghorizon.options.birdMaxDistance.tooltip=Как далеко могут летать птицы. Далёкие занимают всего несколько пикселей, как настоящие птицы. Не дальше дальности прорисовки, за которой их скрывает туман.
+livinghorizon.options.open=Living Horizon...

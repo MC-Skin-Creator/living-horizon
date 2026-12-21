@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=Kuş Yoğunluğu
 livinghorizon.options.birdDensity.tooltip=Tüm türler bir arada kaç kuş olacağı. %100 normal, %200 iki katı.
 livinghorizon.options.birdMaxDistance=Kuş Mesafesi
 livinghorizon.options.birdMaxDistance.tooltip=Kuşların ne kadar uzağa uçabileceği. Uzaktakiler, gerçek kuşlar gibi yalnızca birkaç pikseldir. Sisin onları gizlediği görüş mesafesinden daha öteye gitmezler.
+livinghorizon.options.open=Living Horizon...

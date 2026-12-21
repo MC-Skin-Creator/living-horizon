@@ -30,3 +30,4 @@ livinghorizon.options.birdDensity=Densité des oiseaux
 livinghorizon.options.birdDensity.tooltip=Combien d'oiseaux, toutes espèces confondues. 100 % est normal, 200 % deux fois plus.
 livinghorizon.options.birdMaxDistance=Distance des oiseaux
 livinghorizon.options.birdMaxDistance.tooltip=Jusqu'où les oiseaux peuvent voler. Les plus lointains ne font que quelques pixels, comme de vrais oiseaux. Pas plus loin que la distance de rendu, au-delà de laquelle le brouillard les cache.
+livinghorizon.options.open=Living Horizon...
