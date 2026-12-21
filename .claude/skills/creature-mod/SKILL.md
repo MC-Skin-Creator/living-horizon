@@ -11,8 +11,8 @@ own draw of an entity, and often as **pictures** (impostors). Almost every probl
 creature has far away comes from one of those three facts. Part 2 lists the causes met so far and
 where each is handled; read it before anything else, since most new mods hit one of them.
 
-Everything about one mod is one adapter in `compat/`, listed on one line of
-`CreatureCompats.KNOWN`. Nothing outside `compat/` names a creature mod. `support.md` next to this
+Everything about one mod is one adapter in `compat/mob/mod/`, listed on one line of
+`MobCompats.KNOWN`. Nothing outside `compat/` names a creature mod. `support.md` next to this
 file says how well each one is supported; a pull request that changes that updates its row.
 
 ## 1. Before writing anything
@@ -34,19 +34,19 @@ file says how well each one is supported; a pull request that changes that updat
 
 | Symptom far away | Cause | Handled by | Seen with |
 |---|---|---|---|
-| T-pose, frozen pose, idle while walking | **A copy never ticks**: the animation chosen in the tick, or on the server | `CopyCompat.animate`, every tick its animation moves it; `MobMotion.apply` gives a copy the motion of its step (GeckoLib 4) | Useless Reptile, GeckoLib 4 |
-| Wrong state: perched in the sky, invisible, a newborn's size | **A copy never ticks**: a state set in the tick (fade-in, flight state), a size worked out there | `CopyCompat.prepareCopy`, once as the copy is made; `EntityNbt.load` refreshes every copy's box | Ambient Birds, The Graveyard, Ice and Fire |
+| T-pose, frozen pose, idle while walking | **A copy never ticks**: the animation chosen in the tick, or on the server | `MobCopyCompat.animate`, every tick its animation moves it; `MobMotion.apply` gives a copy the motion of its step (GeckoLib 4) | Useless Reptile, GeckoLib 4 |
+| Wrong state: perched in the sky, invisible, a newborn's size | **A copy never ticks**: a state set in the tick (fade-in, flight state), a size worked out there | `MobCopyCompat.prepareCopy`, once as the copy is made; `EntityNbt.load` refreshes every copy's box | Ambient Birds, The Graveyard, Ice and Fire |
 | Lost on the client: the server's data, a variant, a pet's sitting | **The client never saves it** (sent by the server only, or sized by a load the client never does) | `prepareCopy`; generic: `EntityNbt.fitHold` (a hold), `MobMemory.onUnload` (sitting), `EntityNbt.save` (a lead) | The Graveyard, Shippy Ships, Cobblemon (#432) |
-| Walks when it should fly | Its flight is not known by type | `CopyCompat.flight(type)`: `MobFlight.WHEEL`, `SOAR`... | Ambient Birds, The Graveyard |
-| Head shaking, missing light, nothing drawn, drawn through the far terrain | **Drawn outside the game's draw**: the mod's hooks on that draw never run | `DrawCompat`: `drawn` (told it is drawn), `drawing` (around each figure, before 1.21.9), `drawDeferred` (a queue drawn later) | Entity Culling, ETF, GeckoLib 5, Lycanites, FAUNA (#443) |
-| Drawn in the wrong place | Its mod places the entity itself (a shipyard) | `DrawCompat.leftToGame` | Valkyrien Skies |
+| Walks when it should fly | Its flight is not known by type | `MobCopyCompat.flight(type)`: `MobFlight.WHEEL`, `SOAR`... | Ambient Birds, The Graveyard |
+| Head shaking, missing light, nothing drawn, drawn through the far terrain | **Drawn outside the game's draw**: the mod's hooks on that draw never run | `MobDrawCompat`: `drawn` (told it is drawn), `drawing` (around each figure, before 1.21.9), `drawDeferred` (a queue drawn later) | Entity Culling, ETF, GeckoLib 5, Lycanites, FAUNA (#443) |
+| Drawn in the wrong place | Its mod places the entity itself (a shipyard) | `MobDrawCompat.leftToGame` | Valkyrien Skies |
 | A crash in the state, all drawn as one mob | Its renderer has no state of its own, or draws the entity it was last handed | generic: `render/ReusedStates` (1.21.2 to 1.21.8) | GeckoLib 4 and 5 |
 | Drawn black far away | Its renderer keeps its own light, read as it extracts | generic: `EntityRendererLightMixin` | Immersive Aircraft |
 | Gone while part of it is in view | Its model is bigger than its hitbox | generic: `render/CullBox` | modded bosses |
-| Every far one in one texture or model as a picture; a walk baked from another mob | **Two looks no synched value tells apart** | `TextureCompat.wornTexture`; `LookCompat.lookHash`, `modelVariant`, `reloaded`; generic: `ImpostorKey`'s `RESTLESS` learning, `ImpostorAtlas.walking` | ETF, EMF, MCA, Quark (#431) |
-| Picture seen from below looks flat | It flies over the player | `LookCompat.picturedFromHeights` | Ice and Fire |
+| Every far one in one texture or model as a picture; a walk baked from another mob | **Two looks no synched value tells apart** | `MobTextureCompat.wornTexture`; `MobLookCompat.lookHash`, `modelVariant`, `reloaded`; generic: `ImpostorKey`'s `RESTLESS` learning, `ImpostorAtlas.walking` | ETF, EMF, MCA, Quark (#431) |
+| Picture seen from below looks flat | It flies over the player | `MobLookCompat.picturedFromHeights` | Ice and Fire |
 | A close-up of part of it in its picture, or no picture | Its model reaches far past its box | generic: `MAX_GROW`, `ImpostorPixels.centred` | Ice and Fire, Shippy Ships |
-| A player who logged off in the wrong look, or frozen | The mod knows a player's look, or animates them, only while online or in the level | `OfflineLookCompat` (`seenLook`, `dressOffline`, `leftServer`); `PuppetTickCompat` | MCA, Epic Fight |
+| A player who logged off in the wrong look, or frozen | The mod knows a player's look, or animates them, only while online or in the level | `OfflinePlayerLookCompat` (`seenLook`, `dressOffline`, `leftServer`); `OfflinePlayerTickCompat` | MCA, Epic Fight |
 | Hangs still far away | It makes mobs on the client alone, which stop where no chunk is held | generic: `MobMemory.strand` | Ambient Birds |
 | A head alone, or its body in pieces | **A chain of entities**: parts that are not mobs, links strolling apart, what the head hands its parts | generic: `track/Segments`, by shape | Alex's Mobs (#435) |
 | Vanishes far away | Not alive (a vehicle), or its save throws ("is not drawn far away: its save failed") | generic: `track/Vehicles` by shape, the log | Immersive Aircraft, Shippy Ships |
@@ -57,12 +57,12 @@ cannot make). What is the mod's own goes into its adapter.
 
 ## 3. The adapter
 
-1. **A class in `compat/`**, named after the mod, `final class <Mod> extends ReflectiveCompat
-   implements <roles>`, package-private, with a no-argument constructor that reaches nothing of
+1. **A class in `compat/mob/mod/`**, named after the mod, `final class <Mod>MobCompat extends ReflectiveMobCompat
+   implements <roles>`, public, with a public no-argument constructor that reaches nothing of
    the mod: `super("<Mod name>", "<what is lost without it>")`.
 2. **Its roles**, only those it needs, each a small interface of hooks about one thing:
-   `CopyCompat` (copies), `DrawCompat` (a figure drawn outside the game's draw), `LookCompat` and
-   `TextureCompat` (what tells two pictures apart), `OfflineLookCompat` and `PuppetTickCompat`
+   `MobCopyCompat` (copies), `MobDrawCompat` (a figure drawn outside the game's draw), `MobLookCompat` and
+   `MobTextureCompat` (what tells two pictures apart), `OfflinePlayerLookCompat` and `OfflinePlayerTickCompat`
    (players who logged off). A hook it does not override does nothing.
 3. **`link()`** looks up its classes and members, once, by reflection: `Class.forName`,
    `MethodHandles.publicLookup()` (a `MethodHandle` per member, never `getMethod` per call).
@@ -74,14 +74,14 @@ cannot make). What is the mod's own goes into its adapter.
    none with `if (!ready()) return`. A call into the mod that throws: `fail(error)`, which turns
    the adapter off with one log line. Losing only part of it (ETF's textures and its draw hook are
    apart) is a field set to null and `warn(error)`.
-5. **One line in `CreatureCompats.KNOWN`**: its name, how it is found
+5. **One line in `MobCompats.KNOWN`**: its name, how it is found
    (`() -> Platform.isModLoaded("<mod id>")`, or its classes for a mod found that way), its
    constructor. The order of the list is the order hooks are asked.
 6. **Stonecutter branches** for the mod stay in its adapter. A hook that exists on some versions
    only (`drawing`, before 1.21.9) is overridden in a `//? if` block.
 7. **A hook none has yet**: one default method in its role, with how answers combine (first not 0,
-   any true, each handed the last), and one method in `CreatureCompats`. A new role: one interface
-   and one line in `CreatureRegistry.ROLES`. Add a hook only for a mod that uses it.
+   any true, each handed the last), and one method in `MobCompats`. A new role: one interface
+   and one line in `MobCompatRegistry.ROLES`. Add a hook only for a mod that uses it.
 
 ### Performance
 
@@ -99,7 +99,7 @@ thousands of times.
 
 ### Rules that always hold
 
-- Nothing a dedicated server loads reaches an adapter (`McaLook`, which reads MCA on the server, is
+- Nothing a dedicated server loads reaches an adapter (`MinecraftComesAliveLook`, which reads MCA on the server, is
   not one). CLAUDE.md, *Never change another mod's rendering*: draw our figures, never its.
 - Behaviour without the mod is unchanged: its adapter is never made.
 
@@ -108,8 +108,8 @@ thousands of times.
 | Item | Where |
 |---|---|
 | A game test scenario with the mod (`--with`), saying it checks nothing without it | `src/gametest`, its `run.sh` line in the class's comment |
-| A unit test for what the adapter answers without its mod (type ids, flights) | `CreatureAdaptersTest` |
-| `CreatureRegistryTest` and `ReflectiveCompatTest` still green | `src/test` |
+| A unit test for what the adapter answers without its mod (type ids, flights) | `MobCompatAdaptersTest` |
+| `MobCompatRegistryTest` and `ReflectiveMobCompatTest` still green | `src/test` |
 | A row in the adapters' table of `docs/technical.md` (*Other mods' creatures*), and its section where it draws differently | `docs/technical.md` |
 | A line in CLAUDE.md's debugging checklist: the symptom, the cause, the adapter, the scenario | `CLAUDE.md` |
 | Its row in `support.md` | this skill |

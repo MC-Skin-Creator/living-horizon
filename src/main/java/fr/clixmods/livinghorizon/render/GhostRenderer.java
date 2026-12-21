@@ -7,12 +7,12 @@ import fr.clixmods.livinghorizon.Stats;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.ambient.Herd;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.DrawnGround;
-import fr.clixmods.livinghorizon.compat.EcstaticLink;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarViewLink;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround;
+import fr.clixmods.livinghorizon.compat.terrain.mod.EcstaticLink;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewLink;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -461,7 +461,7 @@ public final class GhostRenderer {
      * when another mod places it itself (Valkyrien Skies, on a ship).
      */
     public static boolean drawable(EntityRenderDispatcher dispatcher, Entity entity) {
-        return !LEFT_OUT.contains(entity.getType()) && !CreatureCompats.leftToGame(entity);
+        return !LEFT_OUT.contains(entity.getType()) && !MobCompats.leftToGame(entity);
     }
 
     private static void leaveOut(EntityType<?> type, Throwable error) {
@@ -507,7 +507,7 @@ public final class GhostRenderer {
         Vec3 offset = renderer.getRenderOffset(state);
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
-        Runnable told = CreatureCompats.drawing(state, light);
+        Runnable told = MobCompats.drawing(state, light);
         Runnable back = null;
         PoseStack.Pose top = pose.last();
         try {
@@ -542,7 +542,7 @@ public final class GhostRenderer {
         pose.pushPose();
         pose.translate(x + offset.x, y + offset.y, z + offset.z);
         state.apply();
-        Runnable told = CreatureCompats.drawing(state, light);
+        Runnable told = MobCompats.drawing(state, light);
         try {
             renderer.render(entity, Mth.lerp(tick, entity.yRotO, entity.getYRot()), tick, pose, buffers, light);
         } finally {
@@ -624,7 +624,7 @@ public final class GhostRenderer {
                 // Out of view, with what it rides: a picture nobody sees would take a live tile under a pack.
                 // A mount the mod draws may reach into view while its rider does not (a happy ghast).
                 if (skipped(live, false) && (mount == live || EXTRACTED.contains(mount) || skipped(mount, false))) continue;
-                CreatureCompats.drawn(live);
+                MobCompats.drawn(live);
                 if (debug) DebugMarks.mark(live, Mark.PLAYER);
                 if (config.impostorPlayers.on() && (mount == live ? impostor(minecraft, eye, live, partialTick, config)
                         : !EXTRACTED.contains(mount) && impostorRiding(minecraft, eye, live, mount, partialTick, config))) {
@@ -702,7 +702,7 @@ public final class GhostRenderer {
      * dragons, and a boat or a vehicle, which an aircraft is, flying overhead or seen from a cliff.
      */
     private static boolean fromHeights(Entity entity) {
-        return MobFlight.pictured(entity) || !(entity instanceof LivingEntity) || CreatureCompats.picturedFromHeights(entity);
+        return MobFlight.pictured(entity) || !(entity instanceof LivingEntity) || MobCompats.picturedFromHeights(entity);
     }
 
     /**
@@ -924,7 +924,7 @@ public final class GhostRenderer {
                 if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.HIDDEN);
                 continue;
             }
-            CreatureCompats.drawn(entity);
+            MobCompats.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
             if (impostor(minecraft, eye, entity, partialTick, config)) continue;
             EntityRenderState body = extract(dispatcher, entity, partialTick);

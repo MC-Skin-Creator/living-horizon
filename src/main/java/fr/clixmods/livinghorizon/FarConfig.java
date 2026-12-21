@@ -583,7 +583,7 @@ public final class FarConfig {
 
     /**
      * Without a shader pack, the world's entities get Distant Horizons' far fog, which takes the
-     * game's away (see {@code DhFog}). Off: no fog on them, sharp against its fogged terrain.
+     * game's away (see {@code DistantHorizonsFog}). Off: no fog on them, sharp against its fogged terrain.
      */
     public boolean optDhFog = true;
     /** Saved mobs are read off the game's thread and built within 2 ms per tick. */

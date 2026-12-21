@@ -1,7 +1,7 @@
 //? if >=26.1 {
 /*package fr.clixmods.livinghorizon.mixin;
 
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;

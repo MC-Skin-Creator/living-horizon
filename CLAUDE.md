@@ -153,6 +153,11 @@ must look exactly the same with Living Horizon installed as without it:
 Writing the mobs into Voxy's depth over the whole screen, for Photon's shadows, broke Voxy's
 water under Photon. Check any change to `compat/` against this section.
 
+`compat/` has one package per family: `shader/` (shader packs), `terrain/` (far terrain: `depth/`,
+`world/`, and `mod/` for the adapters), `mob/` (other mods' creatures, adapters in `mod/`) and `gl/`.
+An adapter is named after its mod and its family: `IrisShaderPipeline`, `VoxyTerrain`,
+`CobblemonMobCompat`. A new class goes into its family, never into `compat/` itself.
+
 Supporting a new far-terrain mod, or saying how well one is supported: the `far-terrain-mod`
 skill (a new mod is one `FarTerrainMod` adapter, with the capabilities it has, and one line in
 `FarTerrainMods`) (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
@@ -388,7 +393,7 @@ come back, add it here in the same pull request: this file is what the next sess
   Something drawn past the render distance must hand its place over (`FarDepth.figure` or
   `around`) or say it has none (`neededAnywhere`), before `FarDepth.before`. Turn
   `optDepthRegion` off to tell.
-- **Distant Horizons version.** Players run old ones: `DhDepth` and `DhSource` work from
+- **Distant Horizons version.** Players run old ones: `DistantHorizonsDepth` and `DistantHorizonsWorld` work from
   2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
   (`getDepthRange`, `getDepthDirection`: OpenGL's usual one), before 3.3 the depth texture is
   `getDhDepthTextureId`, before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
@@ -397,8 +402,8 @@ come back, add it here in the same pull request: this file is what the next sess
   from Modrinth and running `javap` on the classes these two reach; a new requirement on
   its API gets a fallback, never a dead end.
   Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
-  far off often the coarser ones alone (generated there at a lower detail): `DhSource.holds` reads
-  the finest, then the coarser sections over it (`DhSource.coarser`, up to 4096 blocks). Read at the
+  far off often the coarser ones alone (generated there at a lower detail): `DistantHorizonsWorld.holds` reads
+  the finest, then the coarser sections over it (`DistantHorizonsWorld.coarser`, up to 4096 blocks). Read at the
   finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
@@ -436,8 +441,8 @@ come back, add it here in the same pull request: this file is what the next sess
   projection times the bobbing, which from 26.1 only the GPU gets (`GameRendererProjectionMixin`
   reads it for `FarDepth.noteView`). Distant Horizons takes that bobbed projection and replaces
   its two depth terms only, so its depth is converted through its whole matrix
-  (`DhFrame.inverse`), never through the two terms alone.
-- **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxySource` its world;
+  (`DistantHorizonsFrame.inverse`), never through the two terms alone.
+- **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxyWorld` its world;
   a renamed class turns them off ("Voxy found, but not the version this mod knows"). 0.2.18
   renamed `IGetVoxyRenderSystem` to `IVoxyRenderSystemHolder` (`VoxyLink.renderSystemGetter`
   tries both). Check a new version with `javap` on its jar from Modrinth, as for Distant
@@ -465,7 +470,7 @@ come back, add it here in the same pull request: this file is what the next sess
   write into the game's depth for every mod. Under a shader pack its API shares none (`lodFrame()`
   inactive): `FarfieldLink.packFrame` reads the depth texture it fills for the pack instead
   (`IrisLod.opaqueDepthTexture`, `dhProjection`); a rename there turns it off, said in the lod line.
-  Headless with a pack it is too slow to check (Farfield's server ingests a few chunks). Its world has no API: `FarfieldSource` reads its internal classes
+  Headless with a pack it is too slow to check (Farfield's server ingests a few chunks). Its world has no API: `FarfieldWorld` reads its internal classes
   by reflection (`LodWorldProvider.current`, `LodWorld.read`, `LodKey.pack`, its preview tiles);
   "its world is not the version this mod knows" in the log is one renamed. Its source is public
   (LGPL-3: read it, never copy it). Its fog needs nothing: it moves the game's, the entities' too.
@@ -474,7 +479,7 @@ come back, add it here in the same pull request: this file is what the next sess
   of its own; the game's projection must take the same one (`EcstaticLink.farPlane`, read from
   its private `LodRenderer.extendedFarPlaneBlocks`). `/livinghorizon lod` says whether it is
   matched; the depth view shows its terrain on its *Whole World* picture only, copied at the end
-  of `renderLevel` (`FarDepth.worldDrawn`): the others are taken before it draws. Its source is public (CC BY-NC-SA: read it, never copy it); `EcstaticSource` reads its
+  of `renderLevel` (`FarDepth.worldDrawn`): the others are taken before it draws. Its source is public (CC BY-NC-SA: read it, never copy it); `EcstaticWorld` reads its
   files only under their lock and while open, since Ecstatic frees them as its server stops.
   Distant mobs sharp on its fogged hills: it pushes the game's fog (the entities' too) a hundred
   far distances out and fogs its terrain with the game's ramp in its own shaders;
@@ -485,23 +490,23 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant mobs hidden or standing still over Distant Horizons' terrain in single player**
   (*Only Over Terrain* hiding them on its hills; depth view fine): in single player Distant
   Horizons' levels wrap the server's, one per dimension in no order, never the client's level.
-  `DhSource.open` takes the one of the player's dimension; taking the first read another
+  `DistantHorizonsWorld.open` takes the one of the player's dimension; taking the first read another
   dimension's ground. And Distant Horizons' read cache keeps an area as first read, empty if it
-  was not built yet: `DhSource.cache` empties it every 30 s, and 2 s after a column came back empty.
+  was not built yet: `DistantHorizonsWorld.cache` empties it every 30 s, and 2 s after a column came back empty.
 - **The game frozen for good as the player changes dimension or leaves** (a thread dump with the
-  render thread in `LodWorld.release`, on a write lock; issue #248): a reader held the lock inside a
+  render thread in `FarWorld.release`, on a write lock; issue #248): a reader held the lock inside a
   Distant Horizons read, which waits with no time limit for Distant Horizons' threads, while those
   waited for the render thread (to upload their terrain) or had been shut down with the world,
   dropping the read. Only a source that keeps what it reads between reads takes the lock
-  (`LodSource.keepsBetweenReads`, Voxy); a Distant Horizons read of a world left keeps nothing
-  (`DhSource.Opened`), and `LodWorld.suspend` interrupts those still waiting (`ModCalls`), which
+  (`FarWorldSource.keepsBetweenReads`, Voxy); a Distant Horizons read of a world left keeps nothing
+  (`DistantHorizonsWorld.Opened`), and `FarWorld.suspend` interrupts those still waiting (`ModCalls`), which
   Distant Horizons answers as cancelled. The game's thread never waits for a read of another mod.
 - **Depth view lighter or darker as far mobs show or hide**: the game's far plane follows the
   farthest figure drawn (`GhostRenderer.farPlane`); the view shades against `DepthView.VIEW_FAR`.
 - **Far View** (Forge and NeoForge, 1.20.1 to 1.21.4; no API, no source): it draws its height
   grid into the game's own depth, before the entities, with the game's projection pushed out, so
   nothing merges it. Every distant mob hidden past the render distance with it: its grid not read
-  (`FarViewSource`, *Only Over Terrain* sees void; `/livinghorizon lod` says why). A mob drawn
+  (`FarViewWorld`, *Only Over Terrain* sees void; `/livinghorizon lod` says why). A mob drawn
   twice, a box and a figure: its far mobs cancel the game's model past 128 blocks and draw a box,
   which `FarViewLink.drawsMob` leaves to it. Mobs through its hills with its *Seamless* option
   only: its terrain is squeezed into the back of the depth with a projection of its own, so hidden
@@ -512,20 +517,20 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant Horizons' rendering engine** (from 3.3: Blaze3D or OpenGL). With Iris installed,
   pack on or off, it switches itself to OpenGL and fills only `getDhDepthTextureGlId`; the
   Blaze3D wrapper the game's GPU device path reads stays empty ("has no depth texture").
-  `FarDepth.gpuPath` falls back to the OpenGL path when `DhDepth.drawsWithOpenGl`.
+  `FarDepth.gpuPath` falls back to the OpenGL path when `DistantHorizonsDepth.drawsWithOpenGl`.
 - **Distant mobs hidden by Distant Horizons' terrain under a shader pack on Forge** (worse as the
   render distance grows, depth view wrong; Oculus): Oculus is Iris under the mod id `oculus`, with
   Iris's classes. Missed, a pack read as none, and Distant Horizons' depth, which Oculus draws with
   Iris's near plane (it follows the render distance), was converted with Distant Horizons' own.
-  Anything that asks Iris goes through `IrisPipeline`, which looks for its classes, never a mod id.
+  Anything that asks Iris goes through `IrisShaderPipeline`, which looks for its classes, never a mod id.
   The rest of the mod asks `ShaderPacks` by intent (`fogsEntities`, `drawsFarTerrain`,
   `packPrograms`, `shadowPass`, `renderScale`), never `packOn()` to work the rest out itself: the
   facts come from the `ShaderPipeline` in use (`ShaderPipelines`, Iris or none), what one pack does
-  that another does not from its `PackProfile` (`PackProfiles`: Photon, a default), chosen once per pack.
+  that another does not from its `ShaderPackProfile` (`ShaderPackProfiles`: Photon, a default), chosen once per pack.
 - **Distant Horizons under a shader pack from 26.2** (depth view flat grey, or a grey veil, under
   shaders only): Iris draws its terrain with Iris's near and far planes, but in the depth layout
   Distant Horizons reports (`getDepthRange`, `getDepthDirection`: reversed and 0..1 on 26.2,
-  empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DhDepth.frame`
+  empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DistantHorizonsDepth.frame`
   combines the two from 26.2 only; older versions keep OpenGL's -1..1.
 - **Octahedral pictures jumping from one frame to the next under a shader pack** (they turn smoothly
   without one): a pack draws them as classic pictures. On every version our shader blends them into
@@ -561,7 +566,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **The game aborts on a Mac, no crash report** (macOS writes one with `jni_FatalError` on the
   render thread, from LWJGL; the log says "a function that is not available in the current
   context was called"): an OpenGL call past 4.1, which macOS never goes past. Every such call
-  goes through `compat/GlCalls`, which goes another way where the context lacks it;
+  goes through `compat/gl/GlCalls`, which goes another way where the context lacks it;
   `OpenGlVersionTest` finds one made anywhere else. Reproduce with Mesa held at 4.1 (see
   `docs/technical.md`, "OpenGL 4.1 and older"): the game aborts the same way.
 - **Before 1.21.5** the game's depth texture has an unsized format (`GL_DEPTH_COMPONENT`):
@@ -574,7 +579,7 @@ come back, add it here in the same pull request: this file is what the next sess
   in its `voxy.json`; Voxy's viewport `width`/`height` is that corner. `VoxyTerrain.picture`
   reads it, and anything drawn into or read from the game's depth must stay inside it.
   Distant Horizons is not told: `ShaderPacks.renderScale` reads Photon's own options
-  (`TAAU`, `TAAU_RENDER_SCALE`, `PackProfiles.PHOTON`) from Iris, the value its `voxy.json` gives Voxy.
+  (`TAAU`, `TAAU_RENDER_SCALE`, `ShaderPackProfiles.PHOTON`) from Iris, the value its `voxy.json` gives Voxy.
 - **Terrain shadows across distant mobs** (Photon with Voxy, the edge of a ledge's shadow on a
   mob standing in front of it): the pack shades fragments past the render distance plus 64
   blocks with shadows marched through Voxy's own depth. `VoxyTerrain.write` (its `FigureDepth`) writes our figures
@@ -586,7 +591,7 @@ come back, add it here in the same pull request: this file is what the next sess
   sight so that its own plane faces where the light should come from.
 - **Impostors without their normal maps under a pack that reads them** (*Shader Lighting* on,
   Photon's *Normal Mapping* on, the pictures flat): Iris looks a texture's normal map up by its
-  class, through the loader `compat/IrisNormals` registers, and only for textures it is told
+  class, through the loader `compat/shader/IrisNormalMaps` registers, and only for textures it is told
   are drawn. Check it with the `impostorshading` scenario (Sodium, Iris and Photon in
   `-Plh.mods` / `-Plh.shaderpack`, a real graphics card): its mobs stand past the game's
   entity distance, since a mob the game draws itself is never an impostor; closer, the counts
@@ -617,7 +622,7 @@ come back, add it here in the same pull request: this file is what the next sess
   with OpenGL follows `DepthFar.reversed()`, read from the projection, never `REVERSED`.
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
-  already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
+  already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DistantHorizonsTerrain.merge` does.
 - **Distant Horizons wrong only with Vulkan** (its terrain gone from the screen as distant mobs come
   into view, mobs through its terrain near the player or once flying high, a line of sky in the
   depth view; all fine with OpenGL): on the game's GPU device the sky, terrain, entities and
@@ -644,7 +649,7 @@ come back, add it here in the same pull request: this file is what the next sess
   takes `ShaderPacks.renderScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
   for the world's entities: the hand goes through the same `executeSolid`, in a pass that is not
   split. The guesses (`lhGameChunk`, Sodium's distances,
-  `DhComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
+  `DistantHorizonsComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
   that composite's class too, emptied. The `dhwater`, `dhheight`, `dhclimb`
   and `dhhill` scenarios check it (`LH_GRAPHICS=vulkan`, `--sodium --with distanthorizons`, and
   `dhhill` with `--shaders` too). On 26.3 the game may hang as a test world closes, with Distant
@@ -653,7 +658,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Mobs through Distant Horizons' terrain under a shader pack with OpenGL, fine with Vulkan**
   (26.3 and 26.4, Iris 1.12; `/livinghorizon lod` waits for "no depth texture"; issue #487): Iris draws that
   terrain into a depth of its own on OpenGL too, and Distant Horizons' own is gone.
-  `DhDepth.read` takes `ShaderPacks.farTerrainDepthView` first, as the GPU path does. A change to one path is
+  `DistantHorizonsDepth.read` takes `ShaderPacks.farTerrainDepthView` first, as the GPU path does. A change to one path is
   run on both: `dhhill` with `--shaders`, with and without `LH_GRAPHICS=vulkan`.
 - **Black screenshots on 26.3 with OpenGL and Distant Horizons, no Iris** (F2 and the game tests; the
   screen is fine; "No color buffer" in the log): Distant Horizons 3.4.1 reads the depth under the
@@ -798,7 +803,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant mobs only turning on the spot**, never walking, after the world was opened, while
   those met since walk: their ground was read (`MobPaths.plan`) where the far world had nothing
   (Voxy or Distant Horizons not open yet, or Voxy turned off for the session by one failed
-  read as its world opened: `VoxySource.fail` now pauses 20 s, as `DhSource` does), and the
+  read as its world opened: `VoxyWorld.fail` now pauses 20 s, as `DistantHorizonsWorld` does), and the
   mob got no animation. A ground read whole is saved with the mob (`Remembered.ground`,
   `MobPaths.Ground.save`) and walked on at once in the next session; a choice read with
   columns missing is not `complete()` and is read again, later and later.
@@ -812,17 +817,17 @@ come back, add it here in the same pull request: this file is what the next sess
   them go where this client holds no chunk, and the game stops moving an entity there.
   `MobMemory.strand` hands such a mob to its copy until its chunk is back. Another mod's mob
   drawn perched, invisible or walking far away when it should fly: its mod has no adapter yet
-  (`CopyCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
+  (`MobCopyCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
   was renamed (the log says "found, but not the version this mod knows").
 - **Supporting another mod's creatures**, or one broken far away: the `creature-mod` skill
   (`.claude/skills/creature-mod/`), whose table of causes covers most cases (a copy never ticks,
   data the client never saves, drawn outside the game's draw, two looks no value tells apart). One
-  adapter class in `compat/` (`extends ReflectiveCompat`, taking the roles it needs: `CopyCompat`,
-  `DrawCompat`, `LookCompat`, `TextureCompat`, `OfflineLookCompat`, `PuppetTickCompat`) and one
-  line in `CreatureCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter
+  adapter class in `compat/mob/mod/` (`extends ReflectiveMobCompat`, taking the roles it needs: `MobCopyCompat`,
+  `MobDrawCompat`, `MobLookCompat`, `MobTextureCompat`, `OfflinePlayerLookCompat`, `OfflinePlayerTickCompat`) and one
+  line in `MobCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter
   is never made. A hook that takes an entity is resolved once per entity class (`covers`, kept in
-  a `ClassValue` by `CreatureRegistry`): never a loop over every adapter, a map lookup or an
-  allocation per figure. `CreatureRegistryTest` and `ReflectiveCompatTest` check both with fakes;
+  a `ClassValue` by `MobCompatRegistry`): never a loop over every adapter, a map lookup or an
+  allocation per figure. `MobCompatRegistryTest` and `ReflectiveMobCompatTest` check both with fakes;
   the skill's `support.md` is updated by any pull request that changes a creature mod's support.
 - **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
   "Caught error loading resourcepacks, removing all selected resourcepacks", a
@@ -988,14 +993,14 @@ come back, add it here in the same pull request: this file is what the next sess
   Chloride or anything that makes the game stop drawing mobs sooner): Entity Culling holds every
   entity out of view until the game's own `renderEntity` draws it, and gives it a shorter tick
   that turns the head without `yHeadRotO`. A mob the mod draws in the game's place is told seen
-  (`compat/EntityCulling.drawn`, from `GhostRenderer`); the `headturn` scenario checks it with
+  (`compat/mob/mod/EntityCullingMobCompat.drawn`, from `GhostRenderer`); the `headturn` scenario checks it with
   Entity Culling in `-Plh.mods`.
 - **Distant mobs wrong with Entity Texture Features, Entity Model Features or Fresh Animations**
   (every far cow of a pack of random textures in one texture as an impostor; Fresh Animations'
   fish lying on their side far away; before 1.21.9, far mobs in the game's textures, or all in
   the texture and pose of one other mob):
   ETF picks a texture from the mob's UUID, which no synched value shows, so `ImpostorKey` asks
-  `EtfLink.wornTexture`; a pack's model variants (a ram with horns or not) likewise, `EmfLink.modelVariant`:
+  `EntityTextureFeaturesMobCompat.wornTexture`; a pack's model variants (a ram with horns or not) likewise, `EntityModelFeaturesMobCompat.modelVariant`:
   left out, a far sheep changed models as it walked, its walk baked from another sheep. Even
   with every variant in the key, two mobs of one look differ in what no key reads (Fresh
   Animations' `random(id)`, a pack's random parts): a look's resting picture and every step of
@@ -1008,7 +1013,7 @@ come back, add it here in the same pull request: this file is what the next sess
   stand upright without their animations). EMF asks the entity, not the render state, whether it is in water, and a copy
   never ticks: `Puppets.inWater` puts a fish's copy in water when it is made. Before 1.21.9 ETF
   and EMF act only inside the game's draw of an entity, which tells ETF which one; the mod draws
-  through the renderer and tells it itself (`EtfLink.drawing`); an EMF pack that walks the legs
+  through the renderer and tells it itself (`EntityTextureFeaturesMobCompat.drawing`); an EMF pack that walks the legs
   reads its limb speed from there too (legs still, arms swinging, before 1.21.2). The `entityfeatures` scenario
   checks it: `run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations`.
 - **Every far mob of a kind in one texture as a simplified image, without Entity Texture Features**
@@ -1028,58 +1033,58 @@ come back, add it here in the same pull request: this file is what the next sess
   was last handed, never the state. `ReusedStates` gives each figure a state of its own and hands
   the renderer its entity again in `drawState`, with what the mod changed in the state given to
   the entity. GeckoLib 5 ("Attempted to retrieve data from GeoRenderState that does not exist")
-  wants the light in its state, added only by its hook on the game's draw: `compat/GeckoLib.drawing`.
+  wants the light in its state, added only by its hook on the game's draw: `compat/mob/mod/GeckoLibMobCompat.drawing`.
   A renderer that throws while extracting or drawing is left out, logged once.
   GeckoLib copies sliding in their idle pose (up to 1.21.4): GeckoLib 4 plays a walk only from
   the entity's motion, which `MobMotion.apply` sets. The `geckolib` scenario checks it.
 - **Distant Pokémon turning into random other Pokémon** (Cobblemon, issue #97): on the client a
   `PokemonEntity` loaded from a save throws its saved Pokémon away and makes a blank one, of a
-  random species, which it is then drawn as. The `Cobblemon` adapter keeps the live one's synched
-  species and aspects in its copy's data (`CopyCompat.saved`, from `MobMemory.snapshot` and a
+  random species, which it is then drawn as. The `CobblemonMobCompat` adapter keeps the live one's synched
+  species and aspects in its copy's data (`MobCopyCompat.saved`, from `MobMemory.snapshot` and a
   resting player's mount) and sets them back once loaded (`loaded`); data kept without them gives
   the saved species and shiny state. Cobblemon does not start in a dev client (its Kotlin
   reflection asks for intermediary names): check it in a production Fabric 1.21.1 client.
 - **Useless Reptile's dragons in a T-pose far away** (copies drawn as models, wings and legs spread;
   from 1.21.11): it animates with Biscuit Roll, whose controllers play what the dragon's
   `tickAnimations` chose, on the client up to 0.14 and on the server only from 0.15, sent to the
-  client in an attachment a copy never gets. A copy never ticks: `compat/UselessReptile.animate`
+  client in an attachment a copy never gets. A copy never ticks: `compat/mob/mod/UselessReptileMobCompat.animate`
   chooses for it from `MobMotion` (`apply` and `rest`), and Biscuit Roll knows an animation's file
   only once the copy was drawn. The `uselessreptile` scenario checks it
   (`run.sh uselessreptile --with useless-reptile,yacl`). Another mod that picks its animations in
-  the tick needs an adapter with the same hook (`CopyCompat.animate`).
+  the tick needs an adapter with the same hook (`MobCopyCompat.animate`).
 - **Lycanites Mobs blank or through the far terrain** (Forge 1.20.1: its pictures empty in the
   impostor screen, its far models seen through Voxy's or Distant Horizons' hills): Lycanites queues
   the opaque parts of its OBJ models (`VBOBatcher.queueDeferred`) and draws them at Forge's
-  `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/LycaniteMobs.drawDeferred`
+  `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/mob/mod/LycanitesMobCompat.drawDeferred`
   draws the queue after each baked view and before the bracket closes. Another mod that defers its
-  draws that way needs an adapter with the same hook (`DrawCompat.drawDeferred`).
+  draws that way needs an adapter with the same hook (`MobDrawCompat.drawDeferred`).
 - **Book of Dragons' far dragons through the far terrain** (Forge 1.20.1, NeoForge 1.21.1; models
   only, its pictures fine): FAUNA Engine queues its creatures between the loader's `AFTER_SKY` and
   `AFTER_ENTITIES` stages (`SpeciesBatches.entityPass`) and draws them at the second, after
-  `FarDepth.after`. Its adapter (`compat/FaunaEngine`, `DrawCompat.drawing`) turns that flag off
+  `FarDepth.after`. Its adapter (`compat/mob/mod/FaunaEngineMobCompat`, `MobDrawCompat.drawing`) turns that flag off
   around each figure the mod draws, so only the mod's figures are drawn at once. In a headless
   test, the server's `entity-broadcast-range-percentage` (20) brings the copies inside the fog; at
   10 the dragons stop being sent inside `goneNear`'s 32 blocks and are forgotten as if killed.
 - **Entities on a Valkyrien Skies ship drawn in the wrong place far away** (a seat, a vehicle or its
   rider floating, or nowhere): Valkyrien Skies keeps them in its shipyard, far from the world, and its
   renderer moves them onto the ship from the camera, whatever place it is handed.
-  `compat/ValkyrienSkies.leftToGame` leaves them to the game (`GhostRenderer.drawable`).
+  `compat/mob/mod/ValkyrienSkiesMobCompat.leftToGame` leaves them to the game (`GhostRenderer.drawable`).
 - **Birds seen through the far terrain's hills** (a flock showing through a Voxy or Distant
   Horizons mountain): birds in open sky leave the far depth alone (`ambient/OpenSky`), from an
   answer of the far world asked once a second for a line 8 blocks under each, kept 3 s and while
   the camera stays within 6 blocks. A bird wrongly found clear is drawn over the terrain: check
-  `LodWorld.blocked` for that source (`firstHit`).
+  `FarWorld.blocked` for that source (`firstHit`).
 - **Simplified mobs dark at night where their models glow** (a blaze, a spider's eyes): the picture is
   lit by where the mob stands. Light a renderer gives its mob comes through `render/OwnLight`, glowing
   textures through the page's glow layer (`ImpostorAtlas.glows`), which only the picture thread draws:
   none with *Picture Thread* off, nor for a render type whose adapter does not say it `glows`
-  (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/IrisEntity`) not read,
+  (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/shader/IrisEntityId`) not read,
   the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
   several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
   The `nightglow` scenario checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
-  reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
+  reads the pack's normal maps a few times a second, `IrisShaderPipeline` keeps its methods and takes no lock
   once linked, and `ShaderPacks` reads a pack's options again only when Iris hands over another pack.
 - **Perched birds darting to and fro, standing in the air or inside a block** (tits, robins,
   ducks): a move's progress is `timer / length`, so the rest after landing is `rest`, never
@@ -1217,9 +1222,9 @@ come back, add it here in the same pull request: this file is what the next sess
   close while they played, Steve or their skin once they left): MCA gives a client a player's look
   only while that player is online, and draws a player by their id from `MCAClient.playerData`.
   The look goes with the spot (`PositionsMessage.Look.mca`, `RestingPlayers.Spot.mca`) and
-  `Mca.dressOffline` hands it to MCA as the puppet is made. Nothing happens: the log says "Minecraft
+  `MinecraftComesAliveMobCompat.dressOffline` hands it to MCA as the puppet is made. Nothing happens: the log says "Minecraft
   Comes Alive found, but not the version this mod knows" (a class or method of MCA renamed:
-  `McaLook.find`, `Mca.find`), or the server has no Living Horizon and this client never saw them.
+  `MinecraftComesAliveLook.find`, `MinecraftComesAliveMobCompat.find`), or the server has no Living Horizon and this client never saw them.
   Drawn as two eyes alone, no body: MCA had a look with no gender, clothes or hair (an MCA
   villager summoned with data skips its set-up; the `mca` scenario summons one without).
 - **Players who logged off jumping back a few blocks, near the camera** (as their skin arrives,
@@ -1358,7 +1363,7 @@ come back, add it here in the same pull request: this file is what the next sess
   they are held to the figures' rectangle (`FarDepth.gpuRegion`, whole with Vulkan), and the
   merge runs only inside the world's bracket (`gpuMerge` with `armed`), never in an impostor
   bake's pass. Anything read from Distant Horizons every frame goes through handles linked once
-  (`DhDepth.handles`), never `Method.invoke`, `Field.getFloat` or a `getMethod` per frame. And a
+  (`DistantHorizonsDepth.handles`), never `Method.invoke`, `Field.getFloat` or a `getMethod` per frame. And a
   map keyed by a chunk packed as `cx << 32 | cz` hashes it with `ChunkKey.hashed`: as a `Long` it
   hashes to `cx ^ cz`, the bins of a `ConcurrentHashMap` become trees, and each lookup reflects
   on the key's class (`Class.getGenericInterfaces` under `comparableClassFor` in a profile).
@@ -1384,8 +1389,8 @@ come back, add it here in the same pull request: this file is what the next sess
   otherwise (`NormalRenderPipeline.finish`, `javap`) needs `VoxyTerrain`'s `voxyLimit` to follow.
 - **Distant mobs sharp against Distant Horizons' fogged terrain** (no fog on them at all, without a
   shader pack): Distant Horizons pushes both of the game's fog ramps out to 4×10¹⁴ blocks and fogs
-  its terrain in a pass of its own. `DhFog` gives the entities its far fog through the game's two
-  ramps (one a floor at its thinnest, one the slope), fitted to its formula (`DhFogTest`); a new
+  its terrain in a pass of its own. `DistantHorizonsFog` gives the entities its far fog through the game's two
+  ramps (one a floor at its thinnest, one the slope), fitted to its formula (`DistantHorizonsFogTest`); a new
   Distant Horizons that fogs otherwise (`shaders/fog`, `GlDhFogShader.onApplyUniforms`) needs it to follow.
 - **Water gone under a shader pack whenever a distant figure is in view** (Photon with Distant
   Horizons on 26.3: the lake shows its bare, shadowed bed, with *Hide Behind Far Terrain* on; the
@@ -1511,8 +1516,8 @@ come back, add it here in the same pull request: this file is what the next sess
   `NumberSlider.afterRelease`; a screen of numbers that is not a `SideOptionsScreen` needs the same.
 - **Distant mobs over the far terrain marked "over the void"** (dark purple boxes on terrain that
   is drawn, *Only Over Terrain* hiding them): `DrawnGround` reads the far world with
-  `LodWorld.ground`, where only a column read as empty is void. A read that failed, no world open
-  yet, or Distant Horizons answering "failed" (`LodWorld.Unanswered`) is unknown, keeps the mob as
+  `FarWorld.ground`, where only a column read as empty is void. A read that failed, no world open
+  yet, or Distant Horizons answering "failed" (`FarWorld.Unanswered`) is unknown, keeps the mob as
   it was and is asked again a second later. As a world opens Distant Horizons answers "nothing"
   for a while: a chunk read as empty waits 1 to 10 s, and the first one found with terrain after
   that has every empty chunk asked again at once (`DrawnGround.revisit`). A mob with no answer
@@ -1521,14 +1526,14 @@ come back, add it here in the same pull request: this file is what the next sess
   `/livinghorizon lod` answered late too, its probe reading hundreds of columns. Now any read of
   the far world that finds blocks (a mob's ground above all, `MobPaths`) notes its chunk as
   terrain (`DrawnGround.noted`), and the chunks still unknown are read a column a task on four
-  threads of their own (`LodWorld.ground`, `URGENT`, never the probe), 256 at most at a time, each
+  threads of their own (`FarWorld.ground`, `URGENT`, never the probe), 256 at most at a time, each
   answered as it is read. `/livinghorizon lod` prints at once how many chunks have terrain, are
   empty, wait or were never asked, how fast the far world reads, and where a column read for a
   second or more waits. Never interrupt a Distant Horizons read to free a thread: it reads its
-  database, which an interrupt can close. An unanswered column (`LodWorld.Unanswered`) is never a
-  failure (`LodSource.fail` pauses every read 20 s). Even so a Distant Horizons column read through
+  database, which an interrupt can close. An unanswered column (`FarWorld.Unanswered`) is never a
+  failure (`FarWorldSource.fail` pauses every read 20 s). Even so a Distant Horizons column read through
   its API took 278 ms (it loads or builds its whole 64-block section), and thousands of chunks took
-  minutes: `DhSource.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
+  minutes: `DistantHorizonsWorld.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
   of each column of a section, one query for 16 chunks). "its database not read" in the lod line
   means a version whose classes differ: check them with `javap`, as for its API.
   Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view
@@ -1620,7 +1625,7 @@ the vocabulary and examples. In short:
 - one plain sentence, two at most, verb first, in the style of Zen Browser's release notes:
   "Added ...", "Fixed ..." naming the problem as the player saw it, a present sentence for
   what changed; no bold title. Everything about another mod is a Compatibility line, its name
-  first: `**Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon.` Where it
+  first: `**CobblemonMobCompat**: Fixed distant Pokémon turning into a random other Pokémon.` Where it
   applies goes last, then the refs: `Fixed mobs showing through Voxy's hills. (Minecraft
   26.1.) (#512)`. Shorten the wording, never the facts: every condition and caveat stays.
 - the refs are typed into `refs:`, never into the text: the scripts write `(#512)` after the
