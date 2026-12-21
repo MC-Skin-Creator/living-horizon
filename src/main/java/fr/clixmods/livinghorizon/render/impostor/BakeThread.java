@@ -458,7 +458,7 @@ public final class BakeThread {
     // --- On the thread -----------------------------------------------------------------------
 
     private static int program, vertexArray, vertexBuffer, sampler, framebuffer, colour, depthTexture;
-    private static int fbWidth, fbHeight, projection, light0, light1, lit, cutout;
+    private static int fbWidth, fbHeight, projection, light0, light1, lit, cutout, opaque;
     /** Bytes the vertex buffer was last given. */
     private static long vertexBytes;
     /** Bytes of video memory the thread's target and vertex buffer take, read on the render thread. */
@@ -537,13 +537,16 @@ public final class BakeThread {
             #version 330 core
             uniform sampler2D Sampler0;
             uniform float Cutout;
+            uniform int Opaque;
             in vec2 uv;
             in vec4 colour;
             out vec4 fragColor;
             void main() {
                 vec4 c = texture(Sampler0, uv) * colour;
                 if (c.a < Cutout) discard;
-                fragColor = c;
+                // Drawn unblended: kept with its colour times its alpha, as what is blended over the
+                // empty picture is, since the views are straightened as they are read (ImpostorPixels.straighten).
+                fragColor = Opaque == 1 ? vec4(c.rgb * c.a, c.a) : c;
             }
             """;
 
@@ -561,6 +564,7 @@ public final class BakeThread {
         light1 = GL33C.glGetUniformLocation(program, "Light1");
         lit = GL33C.glGetUniformLocation(program, "Lit");
         cutout = GL33C.glGetUniformLocation(program, "Cutout");
+        opaque = GL33C.glGetUniformLocation(program, "Opaque");
         GL33C.glUseProgram(program);
         GL33C.glUniform1i(GL33C.glGetUniformLocation(program, "Sampler0"), 0);
         vertexArray = GL33C.glGenVertexArrays();
@@ -667,6 +671,7 @@ public final class BakeThread {
             GL33C.glDepthMask(adapter.depthWrite());
             GL33C.glUniform1i(lit, adapter.lit() ? 1 : 0);
             GL33C.glUniform1f(cutout, adapter.cutout());
+            GL33C.glUniform1i(opaque, adapter.blend() == Blend.NONE ? 1 : 0);
             GL33C.glBindTexture(GL33C.GL_TEXTURE_2D, (int) piece.texture);
             FloatBuffer data = vertices(piece, job);
             try {
