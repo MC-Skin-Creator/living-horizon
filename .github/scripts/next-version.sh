@@ -29,8 +29,9 @@ case "${1:-}" in
     *) echo "usage: $0 [--min-patch]" >&2; exit 2 ;;
 esac
 
-# Stable tags only: a -dev. pre-release is never a baseline.
-last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-dev\.' | head -n 1 || true)
+# Stable tags only: a pre-release (-dev. for develop, -pr. for a pull request) is never a
+# baseline.
+last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
 
 if [ -n "$last_tag" ]; then
     base=${last_tag#v}
