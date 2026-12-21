@@ -160,7 +160,7 @@ page, one file per game version and loader:
 
 On 1.7.10 the mod is a first version: distant mobs stand still where they were last seen,
 players and offline players are shown, distant figures can be simplified images, and flocks
-of birds cross the sky. Its settings are in the mod list's *Config* button. A 1.7.10 server
+of birds cross the sky. Its settings open from the *Living Horizon...* button of the game's Options screen. A 1.7.10 server
 shares players with 1.7.10 players only.
 
 ## Compatibility
