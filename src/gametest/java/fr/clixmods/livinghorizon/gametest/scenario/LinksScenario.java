@@ -22,7 +22,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
  */
 public final class LinksScenario implements Scenario {
     /** Presses the button with the real mouse: the settings keep theirs in a list, which the helper does not search. */
-    private static void click(ClientGameTestContext context, String key, int index) {
+    static void click(ClientGameTestContext context, String key, int index) {
         int[] at = context.computeOnClient(minecraft -> {
             double scale = minecraft.getWindow().getGuiScale();
             java.util.List<AbstractWidget> found = new java.util.ArrayList<>();

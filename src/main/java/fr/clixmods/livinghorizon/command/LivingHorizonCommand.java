@@ -191,7 +191,7 @@ public final class LivingHorizonCommand {
                         .then(LiteralArgumentBuilder.<S>literal("config").executes(c -> {
                             // After the chat screen, which closes once the command has run.
                             Minecraft client = source.apply(c.getSource()).client();
-                            client.execute(() -> client.setScreen(new FarConfigScreen(null)));
+                            client.execute(() -> client.setScreen(FarConfigScreen.open(null)));
                             return 1;
                         }))
                         // Only in a game started with -Dlh.benchmark=true: not a player's command.

@@ -42,7 +42,7 @@ public final class OptionsButton {
             AbstractWidget telemetry = find(widgets, TELEMETRY);
             if (telemetry == null) return;
             Minecraft client = Minecraft.getInstance();
-            Button open = Button.builder(Component.translatable(OPEN), b -> client.setScreen(new FarConfigScreen(screen)))
+            Button open = Button.builder(Component.translatable(OPEN), b -> client.setScreen(FarConfigScreen.open(screen)))
                     .bounds(0, 0, telemetry.getWidth(), telemetry.getHeight()).build();
             place(screen, open, telemetry, buttons.list());
             buttons.add(open);
