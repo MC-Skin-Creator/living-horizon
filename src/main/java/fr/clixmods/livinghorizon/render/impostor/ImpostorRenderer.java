@@ -579,7 +579,7 @@ public final class ImpostorRenderer {
                     .setUv((float) board.size, code)
                     .setOverlay(corner | board.tilePixels << 16)
                     .setLight(board.tileOrigin)
-                    .setNormal(light[0], light[1], light[2]);
+                    .setNormal(at, light[0], light[1], light[2]);
         }
     }
 
