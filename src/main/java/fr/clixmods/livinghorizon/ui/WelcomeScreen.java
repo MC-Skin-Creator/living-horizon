@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * A word from the author, shown once over the settings the first time a player opens them: the
- * mod's logo beside the message, and under it a button in Discord's colours to its server, then
+ * mod's logo beside the message and its signature, and under it a button in Discord's colours to its server, then
  * Continue. Each message has a number, {@link #MESSAGE}: a release that changes the text of
  * {@code livinghorizon.welcome.*} raises it, and every player sees the new message once more.
  * Which one a player last saw is {@link FarConfig#welcomeSeen}.
@@ -31,8 +31,8 @@ public final class WelcomeScreen extends Screen {
     /** The panel at its widest, its padding, and the narrowest it keeps the logo at. */
     private static final int PANEL_MAX = 400, PAD = 10, LOGO_FROM = 260;
     private static final int BUTTON_WIDTH = 150, BUTTON_HEIGHT = 20, BUTTON_GAP = 8;
-    /** Between the title and the message, and from the panel to the buttons. */
-    private static final int TITLE_GAP = 6, BELOW_PANEL = 10;
+    /** Between the title and the message, the message and the signature, and from the panel to the buttons. */
+    private static final int TITLE_GAP = 6, SIGNATURE_GAP = 4, BELOW_PANEL = 10;
     private static final int LINE = 10;
 
     /** Discord's own blurple, the background of its logo, then the edges that make it a button. */
@@ -44,6 +44,7 @@ public final class WelcomeScreen extends Screen {
     private final Screen settings;
     private @Nullable Button discord;
     private List<FormattedCharSequence> lines = List.of();
+    private final Component signature = Component.translatable("livinghorizon.welcome.signature").withStyle(ChatFormatting.ITALIC);
     private int panelX, panelY, panelWidth, panelHeight, textX;
     private boolean logo;
 
@@ -73,7 +74,7 @@ public final class WelcomeScreen extends Screen {
         logo = panelWidth >= LOGO_FROM;
         textX = logo ? LOGO_SIZE + 2 * PAD : PAD;
         lines = font.split(Component.translatable("livinghorizon.welcome.message"), panelWidth - textX - PAD);
-        int text = font.lineHeight + TITLE_GAP + lines.size() * LINE;
+        int text = font.lineHeight + TITLE_GAP + lines.size() * LINE + SIGNATURE_GAP + font.lineHeight;
         panelHeight = Math.max(logo ? LOGO_SIZE : 0, text) + 2 * PAD;
         int total = panelHeight + BELOW_PANEL + BUTTON_HEIGHT;
         panelX = (width - panelWidth) / 2;
@@ -128,6 +129,8 @@ public final class WelcomeScreen extends Screen {
             graphics.drawString(font, line, textX, y, TEXT);
             y += LINE;
         }
+        // The author's name, at the right end of the message.
+        graphics.drawString(font, signature, panelX + panelWidth - PAD - font.width(signature), y + SIGNATURE_GAP, WHITE);
         if (discord != null) drawDiscord(graphics, discord);
     }
 

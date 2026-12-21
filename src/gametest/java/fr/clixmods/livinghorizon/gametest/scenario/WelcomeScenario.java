@@ -89,7 +89,7 @@ public final class WelcomeScenario implements Scenario {
             problems.add(language + ": the settings opened without the welcome message, on " + minecraft.screen);
             return problems;
         }
-        for (String key : List.of("livinghorizon.welcome.title", "livinghorizon.welcome.message")) {
+        for (String key : List.of("livinghorizon.welcome.title", "livinghorizon.welcome.message", "livinghorizon.welcome.signature")) {
             if (!net.minecraft.locale.Language.getInstance().has(key)) problems.add(language + ": " + key + " is not translated");
         }
         int buttons = 0;
