@@ -1,6 +1,6 @@
 part: client
 kind: changed
-refs: 553
+refs: 552
 
 en: Simplified images of distant mobs are ready sooner, most of all with Vulkan.
 
