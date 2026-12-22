@@ -962,7 +962,7 @@ public final class MobMemory {
         Entity mob = entity;
         FarConfig config = FarConfig.get();
         if (!config.shows(MobKinds.creature(mob.getType())) || !worthRemembering(mob, config)) return;
-        boolean dead = mob instanceof LivingEntity living && living.isDeadOrDying();
+        boolean dead = dying(mob);
         if (!dead && (carriesPlayer(mob) || takenAway.contains(mob.getUUID()))) {
             forget(mob.getUUID());
             return;
@@ -1145,6 +1145,11 @@ public final class MobMemory {
 
     private static boolean worthRemembering(Entity mob, FarConfig config) {
         return config.showsMob(EntityType.getKey(mob.getType()).toString(), mob.hasCustomName());
+    }
+
+    /** Dead, its animation maybe still playing: it left by dying, not by walking out of range. */
+    private static boolean dying(Entity entity) {
+        return entity instanceof LivingEntity living && living.isDeadOrDying();
     }
 
     /** A mount under another player belongs to that player's copy. */
@@ -1927,7 +1932,7 @@ public final class MobMemory {
      */
     private void learnReach(Entity entity) {
         if (entity.isPassenger() || entity.isVehicle()) return;
-        if (entity instanceof LivingEntity living && living.isDeadOrDying()) return;
+        if (dying(entity)) return;
         LocalPlayer self = Minecraft.getInstance().player;
         if (self == null) return;
         double across = Math.hypot(entity.getX() - self.getX(), entity.getZ() - self.getZ());
@@ -1941,7 +1946,7 @@ public final class MobMemory {
      */
     private void unlearnReach(Entity entity) {
         if (entity.isPassenger() || entity.isVehicle()) return;
-        if (entity instanceof LivingEntity living && living.isDeadOrDying()) return;
+        if (dying(entity)) return;
         MobCategory category = entity.getType().getCategory();
         Double known = reach.get(category);
         LocalPlayer self = Minecraft.getInstance().player;
