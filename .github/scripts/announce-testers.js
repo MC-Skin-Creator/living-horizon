@@ -16,7 +16,8 @@
  * alone (those that differ from its base, --within):
  *
  *   node .github/scripts/announce-testers.js --version 0.22.1-pr.512.1 --url <release page>
- *        --pr 512 --title <its title> --link <its page> --within HEAD^1 [--thread … --since …]
+ *        --pr 512 --title <its title> --link <its page> --base <its base> --within HEAD^1
+ *        [--thread … --since …]
  *
  * --thread and --since name the post and the tag of the version's (or the pull request's)
  * previous build, when there is one. The post's id is written to $GITHUB_OUTPUT as `thread=`, for the next
@@ -116,8 +117,9 @@ function changelogMessages(entries) {
 const TEMPLATE = path.join(fragments.ROOT, '.github', 'discord', 'testers.md');
 const PR_TEMPLATE = path.join(fragments.ROOT, '.github', 'discord', 'testing-pr.md');
 const SECTIONS = ['title', 'first', 'first-empty', 'next', 'next-empty'];
-// {pr}, {title} and {link} are the pull request's number, title and page, empty for develop.
-const PLACEHOLDERS = ['ping', 'version', 'base', 'url', 'since', 'pr', 'title', 'link'];
+// {pr}, {title}, {link} and {onto} are the pull request's number, title and page, and what it
+// is built on; empty for develop.
+const PLACEHOLDERS = ['ping', 'version', 'base', 'url', 'since', 'pr', 'title', 'link', 'onto'];
 
 /** The template's sections, by name: the text under each "## name", its comment left out. */
 function readTemplate(text) {
@@ -153,9 +155,11 @@ function announcement(template, { version, url, role, since, changes, opening, p
   });
 }
 
-/** The pull request's placeholders: { pr, title, link }, all empty for develop. */
+/** The pull request's placeholders: { pr, title, link, onto }, all empty for develop. */
 function valuesOf(pr) {
-  return { pr: pr ? pr.number : '', title: pr ? pr.title : '', link: pr ? pr.link : '' };
+  if (!pr) return { pr: '', title: '', link: '', onto: '' };
+  const onto = pr.base === 'main' ? 'the latest release' : 'the current development version';
+  return { pr: pr.number, title: pr.title, link: pr.link, onto };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -192,11 +196,11 @@ async function main(argv) {
   let thread = argument(argv, '--thread');
   const since = thread ? argument(argv, '--since') : '';
   const number = argument(argv, '--pr');
-  const pr = number ? { number, title: argument(argv, '--title'), link: argument(argv, '--link') } : null;
+  const pr = number ? { number, title: argument(argv, '--title'), link: argument(argv, '--link'), base: argument(argv, '--base') } : null;
   const within = argument(argv, '--within');
   if (!version || !url || (pr && !/^\d+$/.test(number))) {
     console.error('usage: announce-testers.js --version X.Y.Z-dev.N --url <release page> [--thread <id> --since <tag>]'
-      + ' [--pr <number> --title <title> --link <page> --within <base>] [--dry]');
+      + ' [--pr <number> --title <title> --link <page> --base <branch> --within <base>] [--dry]');
     return 2;
   }
   const what = pr ? 'pull request #' + pr.number : baseOf(version);

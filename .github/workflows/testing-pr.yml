@@ -7,7 +7,8 @@ name: testing-pr
 # opens the post, each later push replies in it. `testing-pr` posts without a ping,
 # `testing-pr-ping` pings the testers' role as well. Only from a branch of this repository:
 # a fork's run has no secret. The build is what the pull request would merge: its base with
-# the pull request on top.
+# the pull request on top, main for a hotfix. Its merge into main releases jars of its own,
+# never these.
 on:
   workflow_call:
     inputs:
@@ -144,12 +145,13 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           TITLE: ${{ github.event.pull_request.title }}
           LINK: ${{ github.event.pull_request.html_url }}
+          BASE: ${{ github.base_ref }}
           DISCORD_WEBHOOK_TESTERS: ${{ secrets.DISCORD_WEBHOOK_TESTERS }}
           # No role, no ping: the script then greets "Testers" and mentions nobody.
           DISCORD_ROLE_TESTERS: ${{ inputs.ping && vars.DISCORD_ROLE_TESTERS || '' }}
         run: |
           set -euo pipefail
-          args=(--version "$VERSION" --url "$URL" --pr "$NUMBER" --title "$TITLE" --link "$LINK" --within 'HEAD^1')
+          args=(--version "$VERSION" --url "$URL" --pr "$NUMBER" --title "$TITLE" --link "$LINK" --base "$BASE" --within 'HEAD^1')
           if [ -n "$THREAD" ]; then args+=(--thread "$THREAD" --since "$SINCE"); fi
           node .github/scripts/announce-testers.js "${args[@]}"
 

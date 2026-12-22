@@ -13,6 +13,8 @@ Placeholders:
   {link}     its page on GitHub
   {version}  this build, e.g. 0.22.1-pr.512.1
   {base}     the version it previews, e.g. 0.22.1
+  {onto}     what the change is built on: "the latest release" into main, "the current
+             development version" into any other branch
   {url}      the pre-release's page on GitHub, where the jars are
   {since}    the build before, e.g. v0.22.1-pr.512.1 (next and next-empty only)
 
@@ -31,7 +33,7 @@ Hello {ping}, a change is ready for testing before it is merged: **{title}**
 🔗 Download: {url}
 📝 Pull request: <{link}>
 
-This build is **v{version}**: the current development version with this change on top. Back up your worlds before trying it.
+This build is **v{version}**: {onto} with this change on top. Back up your worlds before trying it.
 
 What it changes is below, please keep your feedback in this post 👇
 
@@ -42,7 +44,7 @@ Hello {ping}, a change is ready for testing before it is merged: **{title}**
 🔗 Download: {url}
 📝 Pull request: <{link}>
 
-This build is **v{version}**: the current development version with this change on top. Back up your worlds before trying it.
+This build is **v{version}**: {onto} with this change on top. Back up your worlds before trying it.
 
 Please keep your feedback in this post 👇
 
