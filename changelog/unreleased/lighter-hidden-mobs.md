@@ -1,5 +1,6 @@
 part: client
 kind: changed
+refs: 549
 
 en: *Skip Hidden Mobs* weighs less on your frame rate, most of all without Voxy, Distant Horizons or another far-terrain mod. (With OpenGL.)
 
