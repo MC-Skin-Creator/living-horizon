@@ -957,6 +957,11 @@ come back, add it here in the same pull request: this file is what the next sess
   game's view is closed as the commands are submitted is too late: it was written in a descriptor set
   before. The `closedtextures` scenario checks it; a driver may take a destroyed view without a word
   (an RTX 5050 does), so count the pictures that come back, or read the validation layers.
+- **Simplified images long to come** (Vulkan most of all; the frame rate fine): a `-Dlh.perfLog=true` log
+  gives the sheets placed a second (`bakeStore`, calls/s). Nine a second, steady, on an RTX 5050 with
+  Vulkan, was the read-back buffer in memory not cached for the CPU (`VulkanBake.hostBuffer`), then one
+  thread for the pixels of every sheet (`ImpostorAtlas.PIXELS`). Every other jar of the mod or of another
+  mod makes them all again: `ImpostorDisk`'s fingerprint, said in the log.
 - **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
