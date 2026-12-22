@@ -1,6 +1,6 @@
 part: client
 kind: compat
-refs: 552
+refs: 554
 
 en: **Shader packs**: Fixed far mobs keeping their 3D model when many were in view with *Simplified Mobs* on *Octahedral*.
 
