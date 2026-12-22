@@ -267,10 +267,6 @@ public final class OcclusionQueries {
         if (broken) return false;
         everLookedAt++;
         half += MARGIN;
-        if (askedSize == askedKeys.length) {
-            askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
-            askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
-        }
         Sighting answer = ANSWERS.get(key);
         if (answer == null) ANSWERS.put(key, answer = new Sighting());
         return hidden(key, answer, x, y, z, half, height, waits);
@@ -285,10 +281,6 @@ public final class OcclusionQueries {
         if (broken) return false;
         everLookedAt++;
         half += MARGIN;
-        if (askedSize == askedKeys.length) {
-            askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
-            askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
-        }
         return hidden(key, (Sighting) sight, x, y, z, half, height, true);
     }
 
@@ -298,14 +290,7 @@ public final class OcclusionQueries {
         // Asked every other frame while its answer is recent: half the boxes for the GPU, and an
         // answer stays good a few frames longer (Sighting.MAX_AGE).
         if (!answer.fresh(frame) || !FarConfig.get().optOcclusionHalf || itsTurn(key.hashCode(), frame, oneDraw() && !gpuReady)) {
-            int at = 6 * askedSize;
-            askedKeys[askedSize++] = key;
-            askedBoxes[at] = (float) (x - half);
-            askedBoxes[at + 1] = (float) (y - MARGIN);
-            askedBoxes[at + 2] = (float) (z - half);
-            askedBoxes[at + 3] = (float) (x + half);
-            askedBoxes[at + 4] = (float) (y + height + MARGIN);
-            askedBoxes[at + 5] = (float) (z + half);
+            ask(key, x, z, half, y - MARGIN, y + height + MARGIN);
         }
         if (!answer.hidden(frame, frameTime, waits)) return false;
         culled++;
@@ -330,6 +315,14 @@ public final class OcclusionQueries {
     public static @org.jspecify.annotations.Nullable Boolean probe(Object key, double x, double y, double z,
                                                                   double half, double height) {
         if (broken) return null;
+        ask(key, x, z, half, y, y + height);
+        Sighting answer = ANSWERS.get(key);
+        if (answer == null || !answer.fresh(frame)) return null;
+        return answer.visible;
+    }
+
+    /** Adds a box to this frame's, from {@code bottom} to {@code top}, {@code half} to each side of {@code (x, z)}. */
+    private static void ask(Object key, double x, double z, double half, double bottom, double top) {
         if (askedSize == askedKeys.length) {
             askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
             askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
@@ -337,14 +330,11 @@ public final class OcclusionQueries {
         int at = 6 * askedSize;
         askedKeys[askedSize++] = key;
         askedBoxes[at] = (float) (x - half);
-        askedBoxes[at + 1] = (float) y;
+        askedBoxes[at + 1] = (float) bottom;
         askedBoxes[at + 2] = (float) (z - half);
         askedBoxes[at + 3] = (float) (x + half);
-        askedBoxes[at + 4] = (float) (y + height);
+        askedBoxes[at + 4] = (float) top;
         askedBoxes[at + 5] = (float) (z + half);
-        Sighting answer = ANSWERS.get(key);
-        if (answer == null || !answer.fresh(frame)) return null;
-        return answer.visible;
     }
 
     /** For the debug panel. */
@@ -612,7 +602,6 @@ public final class OcclusionQueries {
     private static final int[] BOUND = new int[2];
     private static final long[] STARTS = new long[2], SIZES = new long[2];
 
-    /** Shader storage buffers and early fragment tests, both in OpenGL 4.3. */
     /** Whether every box goes in one draw: one more box a mob costs next to nothing then. */
     public static boolean oneDraw() {
         return !broken && wordsUsable();
