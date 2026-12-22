@@ -391,16 +391,21 @@ final class VulkanBake {
         }
     }
 
-    /^* A memory type with the given properties among those a resource may use. ^/
-    private static int memoryType(int allowed, int properties) {
-        for (int i = 0; i < memory.memoryTypeCount(); i++) {
-            if ((allowed & (1 << i)) != 0 && (memory.memoryTypes(i).propertyFlags() & properties) == properties) return i;
-        }
-        throw new IllegalStateException("no memory type with " + Integer.toHexString(properties));
+    /^* A memory type with the given properties among those a resource may use, with the {@code better} ones too if any has them. ^/
+    private static int memoryType(int allowed, int properties, int better) {
+        int[] types = new int[memory.memoryTypeCount()];
+        for (int i = 0; i < types.length; i++) types[i] = memory.memoryTypes(i).propertyFlags();
+        int type = BakeThread.memoryType(types, allowed, properties, better);
+        if (type < 0) throw new IllegalStateException("no memory type with " + Integer.toHexString(properties));
+        return type;
     }
 
-    /^* A buffer the CPU writes or reads, mapped for good: its handle and memory. ^/
-    private static long[] hostBuffer(long bytes, int usage) {
+    /^*
+     * A buffer the CPU writes or reads, mapped for good: its handle and memory. One it reads is asked for
+     * in cached memory: a graphics card's first type is often not, and reading 8 MB of pictures back
+     * from it took a tenth of a second.
+     ^/
+    private static long[] hostBuffer(long bytes, int usage, boolean read) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer handle = stack.mallocLong(1);
             check(vkCreateBuffer(device, VkBufferCreateInfo.calloc(stack).sType$Default().size(bytes).usage(usage)
@@ -408,7 +413,8 @@ final class VulkanBake {
             long buffer = handle.get(0);
             VkMemoryRequirements needs = VkMemoryRequirements.calloc(stack);
             vkGetBufferMemoryRequirements(device, buffer, needs);
-            int type = memoryType(needs.memoryTypeBits(), VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            int type = memoryType(needs.memoryTypeBits(), VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                    read ? VK_MEMORY_PROPERTY_HOST_CACHED_BIT : 0);
             check(vkAllocateMemory(device, VkMemoryAllocateInfo.calloc(stack).sType$Default().allocationSize(needs.size())
                     .memoryTypeIndex(type), null, handle), "buffer memory");
             long memory = handle.get(0);
@@ -443,7 +449,7 @@ final class VulkanBake {
             long image = handle.get(0);
             VkMemoryRequirements needs = VkMemoryRequirements.calloc(stack);
             vkGetImageMemoryRequirements(device, image, needs);
-            int type = memoryType(needs.memoryTypeBits(), VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+            int type = memoryType(needs.memoryTypeBits(), VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
             check(vkAllocateMemory(device, VkMemoryAllocateInfo.calloc(stack).sType$Default().allocationSize(needs.size())
                     .memoryTypeIndex(type), null, handle), "image memory");
             long memory = handle.get(0);
@@ -487,7 +493,7 @@ final class VulkanBake {
         }
         // The colour, then the depth: 4 bytes a pixel each.
         readBytes = (long) w * h * 8;
-        long[] read = hostBuffer(readBytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+        long[] read = hostBuffer(readBytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true);
         readBuffer = read[0];
         readMemory = read[1];
         readMapped = map(readMemory, readBytes);
@@ -501,7 +507,7 @@ final class VulkanBake {
         if (bytes <= vertexBytes) return;
         freeBuffer(vertexBuffer, vertexMemory);
         long size = Math.max(bytes, Math.max(1 << 20, vertexBytes * 2));
-        long[] made = hostBuffer(size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        long[] made = hostBuffer(size, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false);
         vertexBuffer = made[0];
         vertexMemory = made[1];
         vertexMapped = map(vertexMemory, size);
