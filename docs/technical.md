@@ -2258,7 +2258,15 @@ the depth of the picture, where Voxy's or Distant Horizons' terrain already is (
    (`drawWords`): a dozen GL calls a frame, however many mobs. Without it, each box is drawn
    inside an occlusion query of its own (`GL_ANY_SAMPLES_PASSED_CONSERVATIVE`, or
    `GL_ANY_SAMPLES_PASSED` without `GL_ARB_ES3_compatibility`), five calls per box
-   (`drawQueries`); a failure of the one draw falls back to it for the session.
+   (`drawQueries`); a failure of the one draw falls back to it for the session. A mob whose answer
+   is recent is asked about every other frame (`OcclusionQueries.itsTurn`, `optOcclusionHalf`): with
+   the one draw, which costs the same for one box or a hundred, all of them in the same frame, the
+   next frame drawing nothing and asking OpenGL nothing; with a query per box, half of them each frame.
+   The depth is the merge's copy, or a copy of the game's where a far-terrain mod is installed but
+   nothing was merged. With no such mod installed it is the game's own depth, attached to the
+   test's framebuffer and never written: nothing is copied (`FarDepth.testOnGameDepth`). And no
+   copy is made for the test in a frame with no box to draw, or while the GPU is behind with its
+   answers (`OcclusionQueries.wantsDepth`).
 2. The answers are read once the GPU has them (the fence passed, or the last query of the
    batch done), up to 4 frames of them waiting, never waited for.
 3. A mob whose last answer is "no pixel passed" is not drawn, once it has not shown for 2 s

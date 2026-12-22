@@ -108,11 +108,22 @@ public final class FarTerrainMods {
         }
     }
 
-    /** The reader of each adapter's world, in the list's order. */
+    /**
+     * The world readers of the mods installed, in the list's order, found once: no mod comes or goes
+     * while the game runs, and asking the loader about each was a cost for every mob, every frame.
+     */
+    private static final class Installed {
+        static final FarWorldSource[] SOURCES = installed(All.LIST);
+    }
+
+    /** The reader of each installed mod's world, in the list's order. The array is shared: never written to. */
     public static FarWorldSource[] sources() {
-        FarWorldSource[] sources = new FarWorldSource[All.LIST.length];
-        for (int i = 0; i < sources.length; i++) sources[i] = All.LIST[i].source();
-        return sources;
+        return Installed.SOURCES;
+    }
+
+    /** Whether one of the list is installed, usable or not. */
+    public static boolean anyInstalled() {
+        return Installed.SOURCES.length > 0;
     }
 
     /** Each adapter's line for {@code /livinghorizon lod}, in the list's order. */
@@ -130,6 +141,15 @@ public final class FarTerrainMods {
             if (depth != null && depth.usable()) return mod;
         }
         return null;
+    }
+
+    static FarWorldSource[] installed(FarTerrainMod[] mods) {
+        List<FarWorldSource> sources = new ArrayList<>();
+        for (FarTerrainMod mod : mods) {
+            FarWorldSource source = mod.source();
+            if (source.loaded()) sources.add(source);
+        }
+        return sources.toArray(new FarWorldSource[0]);
     }
 
     public static String whyNone(FarTerrainMod[] mods, String none) {
