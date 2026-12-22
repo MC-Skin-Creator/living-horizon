@@ -208,4 +208,19 @@ class SharedPositionsTest {
             TagParser.parseCompoundFully(MobKinds.nbt(type, 3, true));
         }
     }
+
+    @Test
+    void aMobSeenToGoIsNotTakenBackFromAWordOlderThanThat() {
+        SharedPositions shared = received();
+        // It dies now: the word in hand still has it, and so may the next, gathered up to a second before.
+        int fresh = MobMemory.freshWord(shared.mobWords());
+        assertTrue(shared.mobWords() < fresh);
+        shared.receive(PositionsMessage.mobs(new PositionsMessage.Mobs(List.of(), END, 0, 0, 2048)));
+        assertTrue(shared.mobWords() < fresh);
+        // Where the players are comes several times a second and says nothing of the mobs.
+        for (int i = 0; i < 5; i++) shared.receive(PositionsMessage.players(List.of()));
+        assertTrue(shared.mobWords() < fresh);
+        shared.receive(PositionsMessage.mobs(new PositionsMessage.Mobs(List.of(), END, 0, 0, 2048)));
+        assertTrue(shared.mobWords() >= fresh);
+    }
 }
