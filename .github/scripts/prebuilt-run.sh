@@ -3,10 +3,10 @@
 # Prints the id of the pull request build run whose jars HEAD can publish as they are,
 # or nothing. The build workflow leaves a marker once every target of a pull request is
 # built at a stamped version (into main, or into develop with the `testing` or
-# `testing-ping` label), named after the merged files and that version. Its jars are
-# taken when both match HEAD's, and the run built the pull request HEAD merged: its head
-# is one of HEAD's parents, so the workflow that made them is the reviewed one now on this
-# branch. Anything else (a newer base, an expired artifact, a squash merge) prints
+# `testing-ping` label; never with a testing-pr one, whose jars are the testers' alone),
+# named after the merged files and that version. Its jars are taken when both match HEAD's,
+# and the run built the pull request HEAD merged: its head is one of HEAD's parents, so the
+# workflow that made them is the reviewed one now on this branch. Anything else (a newer base, an expired artifact, a squash merge) prints
 # nothing, and the caller builds.
 #
 #   prebuilt-run.sh <version>     GH_TOKEN and GITHUB_REPOSITORY set, as in a workflow

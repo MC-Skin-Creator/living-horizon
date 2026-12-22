@@ -8,8 +8,10 @@ description: Write the Discord message that asks testers to try the latest build
 A pull request merged into `develop` with the `testing` label (no ping) or `testing-ping` (the
 testers' role pinged) publishes a GitHub pre-release `vX.Y.Z-dev.N` and posts the call for
 testing in the testers' forum on its own
-(`.github/workflows/testing.yml`, `.github/scripts/announce-testers.js`, see `CLAUDE.md`). This
-skill is for the other cases: the workflow had no webhook, its post failed, or the user wants
+(`.github/workflows/testing.yml`, `.github/scripts/announce-testers.js`, see `CLAUDE.md`). A
+pull request labelled `testing-pr` or `testing-pr-ping` is sent to them before it merges, as a
+pre-release `vX.Y.Z-pr.<n>.B` in a post of its own (`.github/workflows/testing-pr.yml`): this
+skill is about develop's builds, not those. This skill is for the other cases: the workflow had no webhook, its post failed, or the user wants
 the text to paste elsewhere. Without the label, nothing is published, so the newest
 pre-release may be older than `develop`: say so to the user, and suggest running the testing
 workflow by hand from `develop`. This skill turns the newest pre-release into a Discord message
@@ -20,9 +22,10 @@ posted: the message is handed back to the user to paste.
 ## Steps
 
 1. **Find the build.** `mcp__github__list_releases` on `mc-skin-creator/living-horizon`
-   (`perPage: 3`, `fields: ["tag_name","html_url","published_at","prerelease"]`). Take the
-   first release with `prerelease: true`. Its `html_url` is the link to put in the message,
-   as is: the release page, never the compare view or a pull request.
+   (`perPage: 20`, `fields: ["tag_name","html_url","published_at","prerelease"]`). Take the
+   first release with `prerelease: true` and `-dev.` in its tag (a `-pr.` one is a pull
+   request's). Its `html_url` is the link to put in the message, as is: the release page,
+   never the compare view or a pull request.
 2. **Check it matches `develop`.** Compare `git rev-parse origin/develop` (after a
    `git fetch origin develop`) with the release's commit if the user asks about a specific
    state; if `develop` moved after the release, say so in one line to the user.
