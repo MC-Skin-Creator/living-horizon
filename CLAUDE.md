@@ -801,6 +801,13 @@ come back, add it here in the same pull request: this file is what the next sess
   server says it died (`ServerMobs`, `gone`), but the positions it shared before, every 7.5 s,
   were read again (`MobMemory.sync`) and made a new copy where they had it. A copy forgotten for
   something the server's last word does not know yet sets that word aside (`MobMemory.setAside`).
+- **A standing copy beside a mob that just died** (for half a second or so, a little to the side,
+  then a puff; issue #524; also with mods that turn the dead into ragdolls, which take the mob out of
+  the world at once): the server's last word on the mobs, up to 5 s old, still had it, and the next may
+  have been gathered a second before it was sent. `MobMemory.departed` believes only the second word after a mob
+  went. One taken away without dying past 32 blocks was remembered as if out of range: `goneInSight`
+  tells the two apart in single player, by how far the server sends that kind; on a server only the
+  nearest are sure, and a farther one's copy stays until `reconcile`. The `deadmobs` scenario checks it.
 - **Distant mobs flashing up in the air, then jumping to their place** (as they come into view far
   away, for a frame): a mob the server has just sent has not ticked, and its last position
   (`xOld`) is still 0, 0, 0; the game sets it to where it is before drawing one with `tickCount` 0.

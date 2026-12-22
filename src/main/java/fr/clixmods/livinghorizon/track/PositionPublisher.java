@@ -460,7 +460,7 @@ public final class PositionPublisher {
         for (ServerLevel level : server.getAllLevels()) {
             String dimension = SharedPositions.dimensionId(level.dimension());
             for (Entity entity : level.getAllEntities()) {
-                if (entity.isRemoved()) continue;
+                if (gone(entity)) continue;
                 int kind = kindOf(entity.getType());
                 if (kind == 0) continue;
                 UUID id = entity.getUUID();
@@ -488,6 +488,11 @@ public final class PositionPublisher {
         due.keySet().retainAll(mobs.keySet());
     }
 
+    /** Out of the world, or dying: a client that saw it die would draw it standing again. */
+    static boolean gone(Entity entity) {
+        return entity.isRemoved() || entity instanceof LivingEntity living && living.isDeadOrDying();
+    }
+
     /** Reads the saved data of a few mobs, at every publication: those never read first, then those due again. */
     private void readSome() {
         int left = readFrom(unread, READS_PER_RUN, true);
@@ -503,7 +508,7 @@ public final class PositionPublisher {
             waiting.remove();
             UUID id = entity.getUUID();
             // Gone since, or forgotten since (a mount taken away by a player who logged off).
-            if (entity.isRemoved() || !(entity.level() instanceof ServerLevel level) || (!fresh && !mobs.containsKey(id))) continue;
+            if (gone(entity) || !(entity.level() instanceof ServerLevel level) || (!fresh && !mobs.containsKey(id))) continue;
             budget--;
             Read read = read(entity, level, EntityType.getKey(entity.getType()).toString());
             reads.put(id, read);

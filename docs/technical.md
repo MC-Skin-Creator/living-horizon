@@ -503,6 +503,9 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   the file, which never brings it back. A save waits for the read first.
   A mob that leaves joins the list drawn at once, all those that left in one go added together.
 - **Forgetting.** Coming back within range of a remembered mob that is not there forgets it.
+  One seen to die, or taken out of the world where the server would still send it
+  (`MobMemory.goneInSight`), is forgotten at once, and the server's words on the mobs gathered
+  before that are not believed of it (`MobMemory.departed`, `SharedPositions.mobWords`).
 - **Every kind of mob**, the game's and other mods', is shown from the start, walking, then left
   as the player sets it (`knownMobTypes`, offered once the game has registered them). Each client
   remembers other mods' mobs itself: the server only shares vanilla kinds.
