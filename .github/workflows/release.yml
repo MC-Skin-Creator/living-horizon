@@ -3,6 +3,9 @@ name: release
 # Merging into main is what cuts a release. Tags are created here rather than being the
 # trigger. Doc-only changes are excluded: a jar carries no doc content worth a release.
 # develop runs nothing here: a merge into it publishes no pre-release.
+# A pull request merged with the `no-release` label releases nothing either (no-release.sh):
+# its commits wait for the next release. Remove the label and re-run the workflow, or run it
+# by hand, to release after all; a run by hand does not read the label.
 on:
   push:
     branches:
@@ -21,6 +24,8 @@ permissions:
   contents: write
   # Reads the pull request build's jars, which are artifacts of another run.
   actions: read
+  # Reads the labels of the pull request a push merged.
+  pull-requests: read
 
 # Two merges in a row must not compute the same number at once. Nothing is cancelled,
 # because a release may be halfway through tagging and pushing.
@@ -55,9 +60,19 @@ jobs:
       - name: Work out the version
         id: version
         env:
+          GH_TOKEN: ${{ github.token }}
           MANUAL_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            skipped=$(.github/scripts/no-release.sh "$GITHUB_SHA")
+            if [ -n "$skipped" ]; then
+              echo "Pull request #${skipped} has the no-release label. Nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo 'release=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
 
           if [ -n "$MANUAL_VERSION" ]; then
             # The manual path exists for the versions no commit message should
