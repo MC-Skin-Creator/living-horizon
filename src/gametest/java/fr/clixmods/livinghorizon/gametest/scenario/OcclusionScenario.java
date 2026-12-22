@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /**
  * Skip Hidden Mobs through the occlusion queries: a row of remembered cows 200 blocks away, a
  * wall in front of half of them, then no wall. The queries' answers are read back
- * a few frames later: half the row hidden behind the wall, none once it is gone.
+ * a few frames later: half the row hidden behind the wall, none once it is gone. Standing still, the
+ * boxes are drawn in every other frame at most, with nothing asked of OpenGL in the others.
  */
 public final class OcclusionScenario implements Scenario {
     private static final String[] MOBS = {"cow"};
@@ -53,6 +54,15 @@ public final class OcclusionScenario implements Scenario {
             Scene.log("occlusion with the wall: " + hidden + " hidden, " + context.computeOnClient(minecraft -> OcclusionQueries.state()));
             Scene.screenshot(context, this, "wall");
             if (hidden != COUNT / 2) throw new AssertionError("Behind the wall " + hidden + " cows hidden, not " + COUNT / 2);
+
+            long[] before = context.computeOnClient(minecraft -> new long[]{OcclusionQueries.frame(), OcclusionQueries.everDrawn});
+            context.waitTicks(100);
+            long[] after = context.computeOnClient(minecraft -> new long[]{OcclusionQueries.frame(), OcclusionQueries.everDrawn});
+            long frames = after[0] - before[0], drawn = after[1] - before[1];
+            Scene.log("occlusion standing still: boxes drawn in " + drawn + " of " + frames + " frames");
+            if (drawn == 0 || drawn > frames / 2 + 2) {
+                throw new AssertionError("The boxes were drawn in " + drawn + " of " + frames + " frames, not every other one");
+            }
 
             Scene.command(world, "execute at @p run fill ~0 ~-1 ~100 ~40 ~12 ~100 air");
             context.waitTicks(40);

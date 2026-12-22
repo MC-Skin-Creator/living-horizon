@@ -19,7 +19,9 @@ import java.util.Arrays;
  *       occlusion queries test lies inside it (one outside would show through the far terrain);</li>
  *   <li>the queries, tested against the copy of the depth that is only up to date inside it,
  *       hide the same mobs as with the whole screen;</li>
- *   <li>with the setting off, or the depth view on, the whole texture is worked on.</li>
+ *   <li>with the setting off, or the depth view on, the whole texture is worked on;</li>
+ *   <li>tested against the game's own depth, without a copy, as they are with no far-terrain mod
+ *       installed, the queries hide as many mobs.</li>
  * </ul>
  *
  * <p>Voxy and Distant Horizons cannot run here: the merge into the game's depth and its undoing
@@ -37,7 +39,10 @@ public final class DepthRegionScenario implements Scenario {
 
     @Override
     public void run(ClientGameTestContext context) {
-        context.runOnClient(minecraft -> minecraft.options.entityDistanceScaling().set(0.5));
+        context.runOnClient(minecraft -> {
+            minecraft.options.entityDistanceScaling().set(0.5);
+            FarDepth.testOnCopy = true;
+        });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.row(world, MOBS, 2, 40, 5.0);
             context.waitTicks(100);
@@ -72,11 +77,22 @@ public final class DepthRegionScenario implements Scenario {
                         + hiddenOff + " over the whole screen");
             }
 
+            context.runOnClient(minecraft -> FarDepth.testOnCopy = false);
+            context.waitTicks(40);
+            int hiddenDirect = context.computeOnClient(minecraft -> Occlusion.hiddenCount());
+            Scene.log("hidden behind the wall: " + hiddenDirect + " with no copy");
+            if (hiddenDirect != hiddenOn) {
+                throw new AssertionError("depthregion: " + hiddenOn + " mobs hidden on the copy, "
+                        + hiddenDirect + " on the game's own depth");
+            }
+
             Scene.configure(context, config -> {
                 config.optDepthRegion = true;
                 config.debugDepthView = 1;
             });
             whole(report(context, "depth view"), "with the depth view on");
+        } finally {
+            context.runOnClient(minecraft -> FarDepth.testOnCopy = false);
         }
     }
 

@@ -7,6 +7,9 @@ import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -49,6 +52,45 @@ class FarTerrainModsTest {
         assertSame(voxy, FarTerrainMods.first(new FarTerrainMod[]{voxy, dh}));
         assertSame(dh, FarTerrainMods.first(new FarTerrainMod[]{VOXY, dh}));
         assertNull(FarTerrainMods.first(new FarTerrainMod[]{VOXY, DH, LODISTANCE, FAR_VIEW}));
+    }
+
+    @Test
+    void onlyTheInstalledModsAreRead() {
+        FarWorldSource voxy = source(false), dh = source(true), lodistance = source(true);
+        assertArrayEquals(new FarWorldSource[]{dh, lodistance},
+                FarTerrainMods.installed(new FarTerrainMod[]{reading(voxy), reading(dh), reading(lodistance)}));
+        assertEquals(0, FarTerrainMods.installed(new FarTerrainMod[]{reading(voxy)}).length);
+    }
+
+    /** A world reader whose mod is installed or not; nothing else may be asked of it. */
+    private static FarWorldSource source(boolean loaded) {
+        return (FarWorldSource) Proxy.newProxyInstance(FarWorldSource.class.getClassLoader(), new Class<?>[]{FarWorldSource.class},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "loaded" -> loaded;
+                    case "equals" -> proxy == arguments[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "toString" -> "source";
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    private static FarTerrainMod reading(FarWorldSource source) {
+        return new FarTerrainMod() {
+            @Override
+            public String name() {
+                return "fake";
+            }
+
+            @Override
+            public String status() {
+                return "fake";
+            }
+
+            @Override
+            public FarWorldSource source() {
+                return source;
+            }
+        };
     }
 
     @Test

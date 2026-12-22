@@ -33,6 +33,9 @@ import java.util.function.Consumer;
  * <p>The game renders on the CPU here (llvmpipe): GPU work shows as CPU time, so the frame
  * times compare two runs on this machine, not what a graphics card does. What it compares
  * is the mod's own time per tick and per frame, and what it allocates.
+ *
+ * <p>{@code LH_PERF_QUICK=1} leaves the settings out and measures what the mod costs alone, the
+ * defaults and the mod off in turn: a minute or two, to compare a change with the code before it.
  */
 public final class PerfScenario implements Scenario {
     private static final String[] MOBS = {"cow", "sheep", "pig", "chicken"};
@@ -43,6 +46,9 @@ public final class PerfScenario implements Scenario {
     private static final int CROWD = 40;
     /** Ticks each phase is left to settle, then measured: one frame per tick in a game test. */
     private static final int SETTLE = 60, FRAMES = 200;
+    /** The settings left out, what the mod costs measured this many times instead. */
+    private static final boolean QUICK = System.getenv("LH_PERF_QUICK") != null;
+    private static final int QUICK_ROUNDS = 4;
     /** The mod's steps inside a frame, reported one by one: where a change in the frame time comes from. */
     private static final Profile.Section[] STEPS = {Profile.Section.EXTRACT, Profile.Section.DEPTH_BEFORE,
             Profile.Section.DEPTH_AFTER, Profile.Section.OCCLUSION_RUN, Profile.Section.OCCLUSION_COLLECT,
@@ -97,8 +103,11 @@ public final class PerfScenario implements Scenario {
             Row off = measure(context, base, PerfScenario::off, SETTLE);
             List<Row> defaults = new ArrayList<>();
             List<Row> settings = new ArrayList<>();
+            for (int round = 1; QUICK && round < QUICK_ROUNDS; round++) {
+                defaults.add(measure(context, base, PerfScenario::defaults, round == 1 ? 200 : SETTLE));
+            }
             for (Field field : FarConfig.class.getFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType() != boolean.class
+                if (QUICK || Modifier.isStatic(field.getModifiers()) || field.getType() != boolean.class
                         || !field.getName().startsWith("opt")) {
                     continue;
                 }
@@ -112,7 +121,8 @@ public final class PerfScenario implements Scenario {
                 settings.add(row);
             }
             // Simplified Mobs against its default, octahedral: off, then classic.
-            for (Simplification mode : new Simplification[]{Simplification.OFF, Simplification.CLASSIC}) {
+            for (Simplification mode : QUICK ? new Simplification[0]
+                    : new Simplification[]{Simplification.OFF, Simplification.CLASSIC}) {
                 defaults.add(measure(context, base, PerfScenario::defaults, SETTLE));
                 Row row = measure(context, base, config -> config.impostors = mode, SETTLE);
                 row.setting = "impostors";
@@ -272,6 +282,7 @@ public final class PerfScenario implements Scenario {
                 defaults.size(), frameNoise, codeNoise));
         line("of the mod's code. Smaller differences below are not results.");
 
+        if (settings.isEmpty()) return;
         line("");
         line("======== What each setting does (changed alone, against the defaults) ========");
         line("+ means slower, or more memory, once the setting is changed from its default.");
