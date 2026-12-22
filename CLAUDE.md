@@ -339,7 +339,11 @@ artifact expired, squash merge) it builds, target by target where a jar is missi
 `.github/workflows/release.yml` runs on every push to `main` (except doc-only ones) and by
 hand from `main`. A merge into `develop` builds and publishes nothing (only `cache.yml` runs,
 when the files that key the Gradle cache change), unless its pull request has the `testing`
-label (above). A push to `main` does this:
+label (above). **The `no-release` label on a pull request into `main` makes its merge release
+nothing**: no version, tag, GitHub release, platform or announcement (`no-release.sh`, read as
+the merge is pushed, so it must be on before merging). Its commits are not lost: the next release
+counts and ships them. Removed after the merge, re-running the release workflow releases them; a
+run by hand ignores the label. An AI agent adds it only when asked. Any other push to `main` does this:
 
 - `.github/scripts/next-version.sh` derives the version from the conventional-commit
   subjects since the last tag: `feat` is a minor, `fix`/`perf` a patch, a breaking change
