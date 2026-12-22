@@ -1061,6 +1061,10 @@ come back, add it here in the same pull request: this file is what the next sess
   the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
   several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
   The `nightglow` scenario checks it.
+- **`ArrayIndexOutOfBoundsException` in `ImpostorRenderer.submitImpostors`** (0.22.0, a world with many
+  looks pictured): a kind that gives itself light has a batch of its own, never in `byPage`, which only
+  the other batches grow; emptying its slot there threw from the ninth page on. Only a batch without a
+  `slot` of its own empties one. `ImpostorRendererTest` checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
