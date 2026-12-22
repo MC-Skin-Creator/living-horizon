@@ -7,6 +7,7 @@ import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
 import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
+import fr.clixmods.livinghorizon.ui.ImpostorScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
@@ -75,7 +76,10 @@ public final class LiveCrowdScenario implements Scenario {
                     FEW + MANY, models, pictures, live, before, after, blinks));
             Scene.screenshot(context, this, "crowd");
             // The impostor screen says how large the texture is.
-            Scene.screenshotAtlas(context, this);
+            context.runOnClient(minecraft -> minecraft.setScreen(new ImpostorScreen(null)));
+            context.waitTicks(5);
+            Scene.screenshot(context, this, "screen");
+            context.runOnClient(minecraft -> minecraft.setScreen(null));
             if (models > 0) throw new AssertionError("livecrowd: " + models + " mobs of " + (FEW + MANY) + " left as models");
             if (!live) {
                 Scene.log("livecrowd: no shader pack, the live tiles are not checked");
