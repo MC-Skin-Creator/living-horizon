@@ -18,10 +18,15 @@ import java.util.Map;
  * drawn in a tile leaves an empty pixel round it ({@link #GUTTER}), so that no filter reads the next
  * figure.
  *
+ * <p>The texture starts small and grows when it is out of room ({@link #side}), its side doubled up to
+ * the largest allowed: a crowd past it was drawn as models. A cell never moves as it does ({@link #column}),
+ * so a tile is where it was, and only what was drawn is lost with the texture ({@link #redraw}). Few cells
+ * taken for {@link #SHRINK_AFTER} frames, the figures left in the outer ones are moved in, and it shrinks back.
+ *
  * <p>A figure that stays a picture is never left without one ({@link #showing}): what a tile was drawn
  * with stays there until it is drawn again, however many frames its figure was not pictured; and a
  * figure given a tile of another size is shown from its old one until the new one is drawn. Out of
- * room, a figure that has a tile keeps it, and the tiles nobody claimed for longest give way to a
+ * room at its largest, a figure that has a tile keeps it, and the tiles nobody claimed for longest give way to a
  * newcomer, as few as make room ({@link #IDLE}), never those claimed in the last frame: a figure
  * hidden behind a hill for a moment finds its own when it shows again.
  */
@@ -38,6 +43,8 @@ final class LiveSlots {
     static final int PER_CELL = (CELL / SIZES[0]) * (CELL / SIZES[0]);
     /** Frames a tile nobody claims is kept for its owner, which may come back into view. */
     static final int KEEP = 120;
+    /** Frames few cells must be taken for before the texture shrinks: a crowd just out of view comes back. */
+    static final int SHRINK_AFTER = 300;
     /**
      * Frames unclaimed after which tiles give way to a newcomer when there is no room, the longest
      * first and the next only while there is still none: never 0, a tile claimed in the last frame.
@@ -47,21 +54,27 @@ final class LiveSlots {
     /** The owner of a tile its figure gave up for one of another size: shown until that one is drawn. */
     private static final Object HANDED_OVER = new Object();
 
-    private final int columns, cells;
+    /** Pixels along a side of the texture: as it starts, at most, and now. */
+    private final int smallest, largest;
+    private int side;
+    /** Cells of the texture now. */
+    private int cells;
+    /** Frames in a row the texture was {@link #sparse}. */
+    private int roomy;
     /** The size of each cell's tiles, by index in {@link #SIZES}; -1 for a cell with none. */
-    private final int[] cellSize;
+    private int[] cellSize;
     /** Tiles taken in each cell. */
-    private final int[] cellUsed;
+    private int[] cellUsed;
     /** By slot ({@code cell * PER_CELL + index}): its owner, null for a free one. */
-    private final Object[] owner;
+    private Object[] owner;
     /** The frame each slot was last claimed in, and last drawn in (-1 for never, since its owner took it). */
-    private final long[] claimed, drawn;
+    private long[] claimed, drawn;
     /** Pixels along a side of what each slot shows: wanted this frame, and as last drawn. */
-    private final int[] wanted, shown;
+    private int[] wanted, shown;
     /** Blocks along a side of the figure's sheet each slot was last drawn from: its quad is drawn that large. */
-    private final float[] drawnFor;
+    private float[] drawnFor;
     /** For a slot taking over from one of another size: that one, shown until this one is drawn; -1 for none. */
-    private final int[] standIn;
+    private int[] standIn;
     /** The slot of each owner. */
     private final Map<Object, Integer> slots = new HashMap<>();
     private long frame;
@@ -78,22 +91,20 @@ final class LiveSlots {
      */
     long freedIdle, freedUnclaimed;
 
-    LiveSlots(int width, int height) {
-        columns = width / CELL;
-        cells = columns * (height / CELL);
-        cellSize = new int[cells];
-        Arrays.fill(cellSize, -1);
-        cellUsed = new int[cells];
-        int slots = cells * PER_CELL;
-        owner = new Object[slots];
-        claimed = new long[slots];
-        drawn = new long[slots];
-        Arrays.fill(drawn, -1);
-        wanted = new int[slots];
-        shown = new int[slots];
-        drawnFor = new float[slots];
-        standIn = new int[slots];
-        Arrays.fill(standIn, -1);
+    /** A texture {@code smallest} pixels along a side, growing up to {@code largest}: {@link #CELL} times powers of two. */
+    LiveSlots(int smallest, int largest) {
+        this.smallest = smallest;
+        this.largest = largest;
+        cellSize = new int[0];
+        cellUsed = new int[0];
+        owner = new Object[0];
+        claimed = new long[0];
+        drawn = new long[0];
+        wanted = new int[0];
+        shown = new int[0];
+        drawnFor = new float[0];
+        standIn = new int[0];
+        resize(smallest);
     }
 
     /**
@@ -113,12 +124,15 @@ final class LiveSlots {
         if (previous >= 0) {
             int size = cellSize[previous / PER_CELL];
             claimed[previous] = frame;
-            if (keeps(size, need)) {
+            boolean keeps = keeps(size, need);
+            // The texture about to shrink: out of the cells it loses, for a tile as large in those it keeps.
+            int slot = keeps && shrinking() && previous / PER_CELL >= cellsOf(side / 2) ? allocate(size, cellsOf(side / 2)) : -1;
+            if (keeps && slot < 0) {
                 wanted[previous] = need;
                 lastClaim = KEPT;
                 return previous;
             }
-            int slot = room(sizeFor(need));
+            if (slot < 0) slot = room(sizeFor(need));
             if (slot < 0) {
                 // No room for another size: it keeps its own, drawn as large as it holds.
                 wanted[previous] = Math.min(need, SIZES[size] - 2 * GUTTER);
@@ -186,6 +200,94 @@ final class LiveSlots {
     void endFrame() {
         freedUnclaimed += freeBefore(frame - KEEP);
         frame++;
+        roomy = sparse() ? roomy + 1 : 0;
+        while (shrinking() && fitsHalf()) resize(side / 2);
+    }
+
+    /** Pixels along a side of the texture the slots need now: the one drawn into must be made that large. */
+    int side() {
+        return side;
+    }
+
+    /**
+     * The texture was made again: nothing is drawn in it yet. Called before this frame's tiles are drawn,
+     * so that every figure claiming one is drawn again at once, and no model shows; one out of view is
+     * its model for a frame when it comes back.
+     */
+    void redraw() {
+        Arrays.fill(drawn, -1);
+    }
+
+    private static int cellsOf(int side) {
+        return (side / CELL) * (side / CELL);
+    }
+
+    /** Whether the texture is to shrink: few cells taken for long enough. */
+    private boolean shrinking() {
+        return roomy > SHRINK_AFTER && sparse();
+    }
+
+    /** Whether the cells taken would fill no more than half a texture of half the side. */
+    private boolean sparse() {
+        if (side == smallest) return false;
+        int taken = 0;
+        for (int count : cellUsed) {
+            if (count > 0) taken++;
+        }
+        return taken <= (cellsOf(side / 2) + 1) / 2;
+    }
+
+    /** Whether every tile taken is in the cells a texture of half the side has. */
+    private boolean fitsHalf() {
+        for (int cell = cellsOf(side / 2); cell < cells; cell++) {
+            if (cellUsed[cell] > 0) return false;
+        }
+        return true;
+    }
+
+    /** The texture's side set to {@code to}: the cells of both sizes, with their tiles, stay as they are. */
+    private void resize(int to) {
+        int cellsBefore = cells, slotsBefore = cells * PER_CELL;
+        side = to;
+        cells = cellsOf(to);
+        int slotCount = cells * PER_CELL;
+        cellSize = Arrays.copyOf(cellSize, cells);
+        cellUsed = Arrays.copyOf(cellUsed, cells);
+        owner = Arrays.copyOf(owner, slotCount);
+        claimed = Arrays.copyOf(claimed, slotCount);
+        drawn = Arrays.copyOf(drawn, slotCount);
+        wanted = Arrays.copyOf(wanted, slotCount);
+        shown = Arrays.copyOf(shown, slotCount);
+        drawnFor = Arrays.copyOf(drawnFor, slotCount);
+        standIn = Arrays.copyOf(standIn, slotCount);
+        if (cells > cellsBefore) {
+            Arrays.fill(cellSize, cellsBefore, cells, -1);
+            Arrays.fill(drawn, slotsBefore, slotCount, -1);
+            Arrays.fill(standIn, slotsBefore, slotCount, -1);
+        }
+    }
+
+    /**
+     * The column and row of a cell, the same whatever the texture's side: the smallest texture's cells row
+     * by row, then, for each side doubled, those to the right of the texture before, and those under both.
+     */
+    private int column(int cell) {
+        int along = ring(cell), beyond = cell - along * along;
+        if (cell < cellsOf(smallest)) return cell % along;
+        return beyond < along * along ? along + beyond % along : (beyond - along * along) % (2 * along);
+    }
+
+    private int row(int cell) {
+        int along = ring(cell), beyond = cell - along * along;
+        if (cell < cellsOf(smallest)) return cell / along;
+        return beyond < along * along ? beyond / along : along + (beyond - along * along) / (2 * along);
+    }
+
+    /** Cells along a side of the largest texture that lacks the cell; of the smallest, for one of its own. */
+    private int ring(int cell) {
+        int along = smallest / CELL;
+        while (cell >= 4 * along * along) along *= 2;
+        return along;
     }
 
     /** Whether the slot is taken: what is drawn there and read from it is someone's. */
@@ -201,12 +303,12 @@ final class LiveSlots {
     /** Where what the slot shows starts, in pixels from the texture's left and top. */
     int x(int slot) {
         int cell = slot / PER_CELL, index = slot % PER_CELL, size = SIZES[cellSize[cell]];
-        return cell % columns * CELL + index % (CELL / size) * size + GUTTER;
+        return column(cell) * CELL + index % (CELL / size) * size + GUTTER;
     }
 
     int y(int slot) {
         int cell = slot / PER_CELL, index = slot % PER_CELL, size = SIZES[cellSize[cell]];
-        return cell / columns * CELL + index / (CELL / size) * size + GUTTER;
+        return row(cell) * CELL + index / (CELL / size) * size + GUTTER;
     }
 
     /** Pixels along a side of the slot's tile, the empty pixels round it included. */
@@ -236,8 +338,9 @@ final class LiveSlots {
         return used;
     }
 
-    /** Every slot given back: a new texture, a new world. */
+    /** Every slot given back, and the room taken for a crowd: no pack, a new world. */
     void clear() {
+        if (side > smallest) resize(smallest);
         Arrays.fill(owner, null);
         Arrays.fill(drawn, -1);
         Arrays.fill(standIn, -1);
@@ -245,11 +348,13 @@ final class LiveSlots {
         Arrays.fill(cellUsed, 0);
         slots.clear();
         swept = -1;
+        roomy = 0;
     }
 
     /**
      * A free slot of size {@code size}; full, the tiles nobody claimed for longest give way ({@link #IDLE}),
-     * those claimed in the last frame never: a figure may claim its tile again later in this frame.
+     * those claimed in the last frame never: a figure may claim its tile again later in this frame. Still
+     * full, the texture grows; -1 once it is at its largest.
      */
     private int room(int size) {
         int slot = allocate(size);
@@ -264,7 +369,9 @@ final class LiveSlots {
             freedIdle += freed;
             if (freed > 0 && (slot = allocate(size)) >= 0) return slot;
         }
-        return -1;
+        if (side == largest) return -1;
+        resize(side * 2);
+        return allocate(size);
     }
 
     /**
@@ -297,9 +404,14 @@ final class LiveSlots {
     }
 
     private int allocate(int size) {
+        return allocate(size, cells);
+    }
+
+    /** A free slot of size {@code size} in the first {@code within} cells; -1 for none. */
+    private int allocate(int size, int within) {
         int perCell = (CELL / SIZES[size]) * (CELL / SIZES[size]);
         int empty = -1;
-        for (int cell = 0; cell < cells; cell++) {
+        for (int cell = 0; cell < within; cell++) {
             if (cellSize[cell] == size && cellUsed[cell] < perCell) return reserve(cell, perCell);
             if (empty < 0 && cellSize[cell] < 0) empty = cell;
         }
