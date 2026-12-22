@@ -1442,6 +1442,11 @@ come back, add it here in the same pull request: this file is what the next sess
   on Mojang's repository name (the develop release failing on `guava-parent`, `netty-parent` for
   26.2 and 26.3, re-run or not). Taking the game's libraries as jars alone instead (as Quilt does)
   sent more to Central, not less: their own jars came from there.
+- **CI jobs failing on "Plugin [id: '...'] was not found in any of the following sources"** (a few
+  nodes of a run, three attempts each, `dev.kikugie.loom-back-compat` most often): the plugin is there.
+  The Gradle plugin portal sends whoever asks for a plugin it does not have to Maven Central, past the
+  mirror, and Central's 429 stops Gradle before the plugin's own repository. The portal stays last in
+  `settings.gradle.kts`. A pull request into `main` hits it most: it found no entry of `develop`'s cache.
 - **A Quilt node failing with "Could not find org.lwjgl:…-mojang-…"** (only Maven Central
   searched): Mojang republished a version's metadata with a library build only its own
   repository serves (26.2's on 2026-11-25: `lwjgl-freetype:3.4.1-mojang-2.15.0.3`), and Quilt
