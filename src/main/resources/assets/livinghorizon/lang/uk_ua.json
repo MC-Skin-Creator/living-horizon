@@ -567,6 +567,8 @@
   "livinghorizon.impostors.hint": "Натисніть на фігуру, щоб побачити всі її знімки.",
   "livinghorizon.impostors.back": "Натисніть будь-де або Esc, щоб повернутися.",
   "livinghorizon.impostors.memory": "Відеопам'ять: %s з %s - зображення: %s, очікує: %s",
+  "livinghorizon.impostors.live": "Жива текстура (пакети шейдерів): %s×%s, %s МБ - фігур: %s",
+  "livinghorizon.impostors.live.none": "Жива текстура (пакети шейдерів): не використовується",
   "livinghorizon.impostors.tab.mobs": "Моби",
   "livinghorizon.impostors.tab.entities": "Сутності",
   "livinghorizon.impostors.tab.players": "Гравці",

@@ -567,6 +567,8 @@
   "livinghorizon.impostors.hint": "Kliknij postać, aby zobaczyć wszystkie jej obrazy.",
   "livinghorizon.impostors.back": "Kliknij gdziekolwiek lub naciśnij Esc, aby wrócić.",
   "livinghorizon.impostors.memory": "Pamięć wideo: %s z %s - obrazy: %s, oczekujące: %s",
+  "livinghorizon.impostors.live": "Tekstura na żywo (paczki shaderów): %s×%s, %s MB - postacie: %s",
+  "livinghorizon.impostors.live.none": "Tekstura na żywo (paczki shaderów): nieużywana",
   "livinghorizon.impostors.tab.mobs": "Stworzenia",
   "livinghorizon.impostors.tab.entities": "Byty",
   "livinghorizon.impostors.tab.players": "Gracze",

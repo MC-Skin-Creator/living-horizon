@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.ui;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.debug.DebugHud;
 import fr.clixmods.livinghorizon.ambient.BirdFigure;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
@@ -51,7 +52,7 @@ import java.util.Map;
 public final class ImpostorScreen extends Screen {
     private static final String KEY = "livinghorizon.impostors.";
 
-    private static final int TOP = 70, GAP = 6, LINE = 10, CARD = 104, FIGURE = 64;
+    private static final int TOP = 82, GAP = 6, LINE = 10, CARD = 104, FIGURE = 64;
     /** A sky behind the pictures, as they are seen in the world. */
     private static final int SKY = 0xFF9DB8E8, NAME_COLOR = 0xFFFFFFFF, DIM = 0xFFA0A0A0, OVER = 0xFFFF6060;
     /** Where the pictures come from: shared from disk, new and saved, not saved. */
@@ -268,6 +269,7 @@ public final class ImpostorScreen extends Screen {
             }
             graphics.drawCenteredString(font, line, width / 2, 56, DIM);
         }
+        graphics.drawCenteredString(font, DebugHud.liveLine(), width / 2, 68, DIM);
         rows.sort(ORDER);
         scroll = Mth.clamp(scroll, 0, maxScroll());
 

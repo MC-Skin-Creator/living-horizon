@@ -567,6 +567,8 @@
   "livinghorizon.impostors.hint": "フィギュアをクリックするとすべての画像を表示します。",
   "livinghorizon.impostors.back": "どこかをクリックするかEscキーで戻ります。",
   "livinghorizon.impostors.memory": "ビデオメモリ：%s / %s - 画像：%s、待機中：%s",
+  "livinghorizon.impostors.live": "ライブテクスチャ（シェーダーパック）：%s×%s、%s MB - %s体",
+  "livinghorizon.impostors.live.none": "ライブテクスチャ（シェーダーパック）：未使用",
   "livinghorizon.impostors.tab.mobs": "Mob",
   "livinghorizon.impostors.tab.entities": "エンティティ",
   "livinghorizon.impostors.tab.players": "プレイヤー",

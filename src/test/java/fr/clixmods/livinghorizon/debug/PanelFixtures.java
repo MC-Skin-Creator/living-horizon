@@ -84,7 +84,8 @@ final class PanelFixtures {
         return new DebugPages.Readings("0.20.0", "1.23", "4.56", 12345, 6789, 26_000, 3000, 2950, 50, 412, marks,
                 "on (Voxy, lazy, region of 14 figures, merged in 0.31 ms)", true, 4, 1234, 456_789, true, 321,
                 "12345 asked, 234 hidden, 3 frames in flight, one query each (one draw failed: see the log)",
-                "creature 128 m, monster 128 m, ambient 64 m, water_creature 80 m, misc 96 m", 2, options, costs, 123.4);
+                "creature 128 m, monster 128 m, ambient 64 m, water_creature 80 m, misc 96 m", 2, options, costs, 123.4,
+                4096, 12_345);
     }
 
     static List<FrameHistory.Spike> spikes(long now) {
