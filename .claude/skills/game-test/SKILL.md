@@ -100,6 +100,10 @@ reports. llvmpipe draws on the CPU: the frame times say nothing of a graphics ca
 the settings marked `*` (Voxy's and Distant Horizons' terrain) cannot change anything
 here. It takes about 8 minutes.
 
+`LH_PERF_QUICK=1` leaves the settings out and measures the first part alone, in about 4 minutes. Two
+runs differ by more than most changes save: to measure one, switch between the old way and the new
+in the same game, turn about, and compare the step it touches (*steps inside a frame*).
+
 ## The room of the settings' labels
 
 The `options` scenario opens every settings screen in every language and fails on a button whose
