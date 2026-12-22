@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 545
 
 en: Fixed a crash when mobs that glow, such as blazes, are drawn as simplified images in the distance, in worlds with many different mobs.
 
