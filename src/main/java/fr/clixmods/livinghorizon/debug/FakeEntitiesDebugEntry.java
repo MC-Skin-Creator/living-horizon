@@ -57,6 +57,7 @@ public final class FakeEntitiesDebugEntry implements DebugScreenEntry {
             lines.add(I18n.get(ImpostorAtlas.failed() ? "livinghorizon.debug.f3.impostorsFailed"
                     : "livinghorizon.debug.f3.impostors", ImpostorAtlas.sheets(), ImpostorAtlas.waiting()));
             lines.add(DebugHud.memoryLine());
+            lines.add(DebugHud.liveLine());
         }
         //? if >=26.4 {
         /*displayer.addToGroup(GROUP, lines);

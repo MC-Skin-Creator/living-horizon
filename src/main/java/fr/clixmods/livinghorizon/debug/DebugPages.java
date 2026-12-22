@@ -36,12 +36,15 @@ public final class DebugPages {
      *
      * @param marks   how many mobs got each {@link Mark} last frame, by its ordinal
      * @param options whether each of {@link #OPTIONS} is on
+     * @param liveSide the live texture's side in pixels, 0 without one ({@code LiveTiles})
+     * @param liveUsed how many figures have a tile in it
      */
     public record Readings(String version, String tickMillis, String extractMillis, int drawn, int skipped,
                            int remembered, int chosen, int built, int waiting, int sent, int[] marks,
                            String depthState, boolean merged, int threads, int pending, int columns,
                            boolean occlusion, int hidden, String queries, String reach, int depthView,
-                           boolean[] options, List<ProfileLines.Cost> costs, double allocatedKilobytes) {
+                           boolean[] options, List<ProfileLines.Cost> costs, double allocatedKilobytes,
+                           int liveSide, int liveUsed) {
     }
 
     private DebugPages() {
@@ -86,7 +89,17 @@ public final class DebugPages {
         List<Row> rows = new ArrayList<>();
         rows.add(Row.of(lang.get(KEY + "hud.cost", r.tickMillis(), r.extractMillis(), r.drawn(), r.skipped()), GREY));
         rows.add(Row.of(lang.get(KEY + "hud.mobs", r.remembered(), r.chosen(), r.built(), r.waiting(), r.sent()), GREY));
+        rows.add(Row.of(live(lang, r.liveSide(), r.liveUsed()), GREY));
         return rows;
+    }
+
+    /**
+     * The live texture the octahedral pictures are drawn from under a shader pack: its size, the video
+     * memory it takes (four bytes a pixel) and how many figures have a tile in it.
+     */
+    static String live(Lang lang, int side, int used) {
+        return side == 0 ? lang.get("livinghorizon.impostors.live.none")
+                : lang.get("livinghorizon.impostors.live", side, side, (long) side * side * 4 >> 20, used);
     }
 
     /** What became of the mobs last frame, two kinds to a row: a label and its count, each in its colour. */

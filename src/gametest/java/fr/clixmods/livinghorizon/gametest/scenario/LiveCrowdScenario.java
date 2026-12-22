@@ -74,6 +74,8 @@ public final class LiveCrowdScenario implements Scenario {
             Scene.log(String.format(Locale.ROOT, "livecrowd: %d mobs, %d models, %d pictures, live %b, texture %d then %d, blinks %d",
                     FEW + MANY, models, pictures, live, before, after, blinks));
             Scene.screenshot(context, this, "crowd");
+            // The impostor screen says how large the texture is.
+            Scene.screenshotAtlas(context, this);
             if (models > 0) throw new AssertionError("livecrowd: " + models + " mobs of " + (FEW + MANY) + " left as models");
             if (!live) {
                 Scene.log("livecrowd: no shader pack, the live tiles are not checked");

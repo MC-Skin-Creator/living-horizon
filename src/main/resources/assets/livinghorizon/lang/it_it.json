@@ -564,6 +564,8 @@
   "livinghorizon.impostors.hint": "Clicca su una figura per vedere tutte le sue immagini.",
   "livinghorizon.impostors.back": "Clicca ovunque o premi Esc per tornare indietro.",
   "livinghorizon.impostors.memory": "Memoria video: %s su %s - immagini: %s, in attesa: %s",
+  "livinghorizon.impostors.live": "Texture dal vivo (pacchetti di shader): %s×%s, %s MB - %s figure",
+  "livinghorizon.impostors.live.none": "Texture dal vivo (pacchetti di shader): non in uso",
   "livinghorizon.impostors.tab.mobs": "Creature",
   "livinghorizon.impostors.tab.entities": "Entità",
   "livinghorizon.impostors.tab.players": "Giocatori",
