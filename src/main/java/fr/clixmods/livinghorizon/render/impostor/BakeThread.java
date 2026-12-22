@@ -49,6 +49,21 @@ public final class BakeThread {
     private BakeThread() {
     }
 
+    /**
+     * The first of a graphics card's memory types ({@code types}, the properties of each) that a resource
+     * may use ({@code allowed}, a bit each) with all of {@code needed}, and of {@code better} too if one has
+     * them; -1 for none.
+     */
+    static int memoryType(int[] types, int allowed, int needed, int better) {
+        int found = -1;
+        for (int i = 0; i < types.length; i++) {
+            if ((allowed & 1 << i) == 0 || (types[i] & needed) != needed) continue;
+            if ((types[i] & better) == better) return i;
+            if (found < 0) found = i;
+        }
+        return found;
+    }
+
     /** How pixels of a piece meet those already drawn. */
     enum Blend { NONE, ALPHA, ADDITIVE }
 
