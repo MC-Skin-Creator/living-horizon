@@ -5,9 +5,16 @@ name: build
 # Closing is listened to as well: merging a feature/, fix/ or hotfix/ branch cancels its
 # run still in progress, which the merge made pointless. Every job skips on that event.
 # Labels are listened to for the `build`, `testing`, `testing-ping`, `testing-pr` and
-# `testing-pr-ping` labels alone: adding one starts the full build without a new push, removing it falls back to the tests. Into
-# main (always built in full), adding `build` starts the full build again and anything else
-# runs nothing. Any other label runs nothing.
+# `testing-pr-ping` labels alone: adding one starts the full build without a new push, removing
+# it falls back to the tests. Any other label runs nothing. Into main, always built in full:
+#   - adding `build` starts the full build again, unless a testing-pr label is on: the run it
+#     started builds everything already, and a second one would call the testers twice;
+#   - adding `testing-pr` or `testing-pr-ping` sends the pull request to the testers, but
+#     adding `testing-pr` beside `testing-pr-ping` runs nothing, for the same reason;
+#   - removing the last of the two builds the release's jars again; removing one while the
+#     other stays runs nothing. So `testing-pr` added first, then `testing-pr-ping` removed,
+#     drops the ping without a call or a cancelled build;
+#   - `testing` and `testing-ping` are develop's and run nothing.
 # Editing is listened to for a new base alone: a pull request turned towards main for a
 # hotfix (or back to develop) is built for its new base, without a new push; a push made
 # while it pointed at a base it conflicted with started nothing, GitHub runs no workflow on
@@ -34,33 +41,47 @@ on:
 # A pull request into develop with the `testing` or `testing-ping` label does the same for
 # the pre-release its merge publishes for the testers (testing.yml), at develop's X.Y.Z-dev.N.
 #
-# A pull request with the `testing-pr` or `testing-pr-ping` label, into any branch but main,
+# A pull request with the `testing-pr` or `testing-pr-ping` label, into any branch,
 # is sent to the testers as it stands, before it merges: its jars are stamped X.Y.Z-pr.<n>.B,
 # published as a GitHub pre-release and posted in the testers' Discord forum, in a post of its
 # own (testing-pr.yml), at each push while the label stays on; `testing-pr-ping` pings the
 # testers' role too. Only from a branch of this repository: a fork's run has no secret.
+#
+# Into main (a hotfix) such a run builds the testers' jars instead of the release's, never
+# both: it leaves no marker, so the release never takes a jar stamped for the testers, and
+# builds every target itself. Removing the label before the merge builds the release's jars
+# on the pull request, as without it.
 permissions:
   contents: read
 
-# A newer push to the same branch or PR makes the run in progress obsolete, and so do
-# merging a feature/, fix/ or hotfix/ branch, adding or removing the `build`, `testing`,
-# `testing-ping`, `testing-pr` or `testing-pr-ping` label, and a new base. Any other close (develop into main, a PR closed
-# unmerged), any other label (or, into main, any label but `build` added) and any other
-# edit take a group of their own, so that they cancel nothing.
+# A newer push to the same branch or PR makes the run in progress obsolete, and so does any
+# other event that runs the jobs (their `if`, repeated here: a group cannot read a job's), and
+# merging a feature/, fix/ or hotfix/ branch. Any other event (another close, a label or an
+# edit that runs nothing) takes a group of its own, so that it cancels nothing.
+# build-workflow.test.js checks both conditions, event by event.
 concurrency:
   group: >-
-    ${{ ((github.event.action == 'closed'
-    && !(github.event.pull_request.merged
+    ${{ ((github.event.action == 'closed' && github.event.pull_request.merged
     && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/')
-    || startsWith(github.head_ref, 'hotfix/'))))
-    || ((github.event.action == 'labeled' || github.event.action == 'unlabeled')
-    && (!contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
-    github.event.label.name)
+    || startsWith(github.head_ref, 'hotfix/')))
+    || (github.event.action != 'closed'
+    && (github.event.action != 'edited' || github.event.changes.base)
+    && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
+    || (github.base_ref != 'main'
+    && contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
+    github.event.label.name))
     || (github.base_ref == 'main'
-    && !(github.event.action == 'labeled' && github.event.label.name == 'build'))))
-    || (github.event.action == 'edited' && !github.event.changes.base))
-    && format('{0}-idle-{1}', github.workflow, github.run_id)
-    || format('{0}-{1}', github.workflow, github.ref) }}
+    && ((github.event.action == 'labeled' && github.event.label.name == 'build'
+    && !contains(github.event.pull_request.labels.*.name, 'testing-pr')
+    && !contains(github.event.pull_request.labels.*.name, 'testing-pr-ping'))
+    || (github.event.pull_request.state == 'open'
+    && ((github.event.action == 'labeled' && github.event.label.name == 'testing-pr-ping')
+    || (startsWith(github.event.label.name, 'testing-pr')
+    && !contains(github.event.pull_request.labels.*.name, 'testing-pr-ping')
+    && (github.event.action == 'labeled'
+    || !contains(github.event.pull_request.labels.*.name, 'testing-pr'))))))))))
+    && format('{0}-{1}', github.workflow, github.ref)
+    || format('{0}-idle-{1}', github.workflow, github.run_id) }}
   cancel-in-progress: true
 
 jobs:
@@ -69,16 +90,25 @@ jobs:
   # nothing. The release turns the files into the version's section and posts it on
   # Modrinth, CurseForge and Discord.
   changelog:
-    # Nothing on a close, nor on a label other than `build` or one of the testing ones,
-    # nor into main on any label but `build` added, nor on an edit that keeps the base.
-    if: >-
+    # Nothing on a close, on an edit that keeps the base, nor on a label that starts nothing
+    # (the top of this file says which do). The version job has the same condition.
+    if: &runs >-
       github.event.action != 'closed'
       && (github.event.action != 'edited' || github.event.changes.base)
       && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || (contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
-      github.event.label.name)
-      && (github.base_ref != 'main'
-      || (github.event.action == 'labeled' && github.event.label.name == 'build'))))
+      || (github.base_ref != 'main'
+      && contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
+      github.event.label.name))
+      || (github.base_ref == 'main'
+      && ((github.event.action == 'labeled' && github.event.label.name == 'build'
+      && !contains(github.event.pull_request.labels.*.name, 'testing-pr')
+      && !contains(github.event.pull_request.labels.*.name, 'testing-pr-ping'))
+      || (github.event.pull_request.state == 'open'
+      && ((github.event.action == 'labeled' && github.event.label.name == 'testing-pr-ping')
+      || (startsWith(github.event.label.name, 'testing-pr')
+      && !contains(github.event.pull_request.labels.*.name, 'testing-pr-ping')
+      && (github.event.action == 'labeled'
+      || !contains(github.event.pull_request.labels.*.name, 'testing-pr'))))))))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -90,28 +120,20 @@ jobs:
         run: node .github/scripts/changelog-check.js "origin/${{ github.base_ref }}"
 
       - name: Test the CI scripts
-        # The scripts that turn the changelog into the testers' Discord messages, and
-        # the one that works out the next version from the commits.
+        # The scripts that turn the changelog into the testers' Discord messages, the ones
+        # that work out the versions, and which events this workflow runs on.
         run: node --test .github/scripts/*.test.js
 
   # The version the merge releases, worked out once on the merge GitHub prepared, with
   # the same script as the release. Into develop, only with the `testing` or
   # `testing-ping` label, whose merge publishes a pre-release for the testers; into any
-  # branch but main with `testing-pr` or `testing-pr-ping`, the pull request's own
-  # pre-release (`pr` true); empty otherwise, and when the merge releases nothing: the jars
-  # then keep the version in the file. Also says whether the full build runs: always into
-  # main, elsewhere with the `build` label or a testing one.
+  # branch with `testing-pr` or `testing-pr-ping`, the pull request's own pre-release
+  # (`pr` true) and nothing for the merge; empty otherwise, and when the merge releases
+  # nothing: the jars then keep the version in the file (build-version.sh). Also says
+  # whether the full build runs: always into main, elsewhere with the `build` label or a
+  # testing one.
   version:
-    # Nothing on a close, nor on a label other than `build` or one of the testing ones,
-    # nor into main on any label but `build` added, nor on an edit that keeps the base.
-    if: >-
-      github.event.action != 'closed'
-      && (github.event.action != 'edited' || github.event.changes.base)
-      && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-      || (contains(fromJSON('["build","testing","testing-ping","testing-pr","testing-pr-ping"]'),
-      github.event.label.name)
-      && (github.base_ref != 'main'
-      || (github.event.action == 'labeled' && github.event.label.name == 'build'))))
+    if: *runs
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -147,33 +169,11 @@ jobs:
             || contains(github.event.pull_request.labels.*.name, 'testing-pr-ping') }}
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
-          # A fork's run gets no secret and a read-only token: it cannot publish nor post.
           OWN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
-          version=''
-          pr=false
-          if [ "$BASE" = main ]; then
-            version=$(.github/scripts/release-version.sh main)
-          elif [ "$TESTING_PR" = true ] && [ "$OWN" != true ]; then
-            echo "::warning::A pull request from a fork cannot be sent to the testers: push its branch to this repository."
-          elif [ "$TESTING_PR" = true ] && [ "$ACTION" = unlabeled ]; then
-            # Swapping `testing-pr-ping` for `testing-pr` must not call the testers again.
-            echo 'A label was removed: built, not sent to the testers.'
-          elif [ "$TESTING_PR" = true ]; then
-            # Before `testing`: the pull request's jars are its own pre-release's, and its
-            # merge into develop then builds the testers' pre-release itself.
-            version=$(.github/scripts/release-version.sh pr "$NUMBER")
-            pr=true
-          elif [ "$BASE" = develop ] && [ "$TESTING" = true ]; then
-            version=$(.github/scripts/release-version.sh develop)
-          fi
-          echo "Version: ${version:-unchanged}"
-          {
-            echo "version=${version}"
-            echo "pr=${pr}"
-            echo "tree=$(git rev-parse 'HEAD^{tree}')"
-          } >> "$GITHUB_OUTPUT"
+          .github/scripts/build-version.sh >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
 
       - name: List the game versions
         # One Fabric node per Minecraft version of stonecutter.properties.toml, for the tests.
@@ -421,7 +421,8 @@ jobs:
   # jars of every target for these files (the merge's tree) at this version. Skipped with
   # the build, and without a version (into develop without the `testing` or
   # `testing-ping` label): the release then builds itself. Skipped as well when only
-  # documentation changed, and for a pull request's own pre-release, which nothing builds again.
+  # documentation changed, and for a pull request's own pre-release: its
+  # jars are the testers', into main too, never a release's.
   prebuilt:
     needs: [version, build]
     if: needs.version.outputs.version != '' && needs.version.outputs.pr != 'true'

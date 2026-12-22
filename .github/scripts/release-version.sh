@@ -15,8 +15,8 @@
 # prepared merge and the merge commit that lands it have the same history, so the same
 # count, and develop only ever grows, so each build gets a higher number than the one before.
 # A pull request labelled `testing-pr` or `testing-pr-ping` is released for the testers as it
-# stands, before it merges (build.yml, testing-pr.yml): a new push or a force-push may keep
-# the count of commits, so its builds are counted by its own tags instead.
+# stands, before it merges, into main too (build.yml, testing-pr.yml): a new push or a
+# force-push may keep the count of commits, so its builds are counted by its own tags instead.
 set -euo pipefail
 
 here=$(dirname "$0")
