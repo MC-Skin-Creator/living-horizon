@@ -532,7 +532,7 @@ public final class FarDepth {
 
     /**
      * Without a far-terrain mod, the hidden-mob boxes are tested against the game's own depth, which
-     * they never write: the copy they had was the mod's largest cost on the GPU, every frame.
+     * they never write: a copy would be made for them alone.
      */
     private static void testOnGameDepth() throws ReflectiveOperationException {
         int depth = mainTexture(true);
