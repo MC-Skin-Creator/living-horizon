@@ -111,6 +111,12 @@ test("a pull request's post is named after it, and links it", () => {
   assert.match(reply, /No new changelog entry since v0\.22\.1-pr\.512\.1\./);
 });
 
+test("a pull request's call says what it is built on", () => {
+  const call = base => announcement(prTemplate, { version: '0.22.1-pr.512.1', url: 'u', role: '', changes: true, opening: true, pr: { ...pr, base } });
+  assert.match(call('main'), /: the latest release with this change on top\./);
+  assert.match(call('develop'), /: the current development version with this change on top\./);
+});
+
 test("a pull request's call lists only the entries it changed", () => {
   // Nothing differs between HEAD and itself: no entry, though changelog/unreleased/ may hold some.
   assert.deepStrictEqual(entriesOf('', 'HEAD'), []);

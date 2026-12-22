@@ -291,7 +291,7 @@ deleted every testing version. Pre-releases are never "Latest" and never go to M
 or Nexus Mods.
 
 **The `testing-pr` and `testing-pr-ping` labels send one pull request to the testers, before it
-merges.** On a pull request into any branch but `main`, either runs the full build at
+merges.** On a pull request into any branch, `main` included (a hotfix), either runs the full build at
 `vX.Y.Z-pr.<n>.B` (`release-version.sh pr <n>`: B counts that pull request's tags, so a
 force-push gets a new number), and the same run (`.github/workflows/testing-pr.yml`, called by
 `build.yml`) publishes its jars as a pre-release, tagged at the merge GitHub prepared, and posts
@@ -304,6 +304,16 @@ testers' pre-release again. As for `testing`, the user decides: an AI agent adds
 when asked to have a pull request tested before it merges, `testing-pr-ping` only when asked to
 ping the testers, and never unasked. The last release is the newest tag of the form `vX.Y.Z` alone
 (`next-version.sh`): a `-dev.` or `-pr.` tag taken for one would stop every release.
+
+Into `main`, a run with a testing-pr label builds the testers' jars **instead of** the release's
+(`.github/scripts/build-version.sh`) and leaves no `prebuilt` marker, so the release never takes a
+jar stamped `-pr.`. Merged with the label on, the release builds every target itself; to have it
+take the pull request's jars, remove the label before the merge and wait for the build that starts.
+There, adding `testing-pr` beside `testing-pr-ping`, removing one while the other stays, and adding
+`build` beside either run nothing, so nobody is called twice: to drop the ping, add `testing-pr`
+first, then remove `testing-pr-ping`. `build-workflow.test.js` checks which events run and cancel.
+GitHub runs a pull request's workflows from its merge with the base: a change to them serves pull
+requests into `main` only once it is on `main`.
 
 A pre-release's number says nothing of what it holds next to a stable release: `v0.22.0-dev.1335`
 was published from a `develop` that `main`'s `v0.21.0` had not reached yet, and lacked its
@@ -326,7 +336,7 @@ for seven days is dropped; running the workflow by hand from `develop` fills it 
 The release does not build again what a pull request built. A pull request into `main`
 stamps the version its merge will release (`.github/scripts/release-version.sh`, shared by
 both workflows) and, once every target is built, leaves a `prebuilt-<tree>-<version>`
-marker; a pull request into `develop` leaves one only with `testing` or `testing-ping`, for its
+marker, unless it has a testing-pr label (above); a pull request into `develop` leaves one only with `testing` or `testing-ping`, for its
 pre-release. The release (or the testing build) takes that run's jars when the pushed commit has the same tree and
 version and one of its parents is the run's head; otherwise (base moved since the build,
 artifact expired, squash merge) it builds, target by target where a jar is missing.
