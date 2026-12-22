@@ -1611,6 +1611,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `RenderSystem.queueFencedTask` instead of a callback. On NeoForge, any loading warning (such as
   the deprecated `logoFile`, `iconFile` from 26.4) opens its warnings screen, which its first
   26.4 betas crash on at once: check `runClient` reaches the title screen.
+- **An easter egg's far light a square that never changes size** (larger than its figure, white under
+  Photon): it was held at so many pixels at least, and a pack draws anything that glows far brighter,
+  a faint halo as solid as its core. `LightSize` gives a light its own size and fades it once too small,
+  and `SkyGlow.round` has no edge. The `skylight` scenario checks it, with `--shaders` too.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.
