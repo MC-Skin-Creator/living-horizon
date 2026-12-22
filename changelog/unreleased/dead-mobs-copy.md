@@ -1,6 +1,6 @@
 part: client
 kind: fixed
-refs: 524
+refs: 548
 
 en: Fixed a standing copy of a mob appearing for a moment near where it had just died.
 
