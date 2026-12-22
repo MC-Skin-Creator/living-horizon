@@ -33,6 +33,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortRangeScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.SkyLightScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SmallMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ComebackScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortViewScenario;
@@ -270,6 +271,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new StrandedScenario(),
             new EasterEggsScenario(),
             new MoreEggsScenario(),
+            new SkyLightScenario(),
             new EggFiguresScenario(),
             new BirdsScenario(),
             new PerchersScenario(),
