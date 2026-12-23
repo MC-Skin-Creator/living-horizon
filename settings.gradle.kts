@@ -50,7 +50,7 @@ stonecutter {
             "26.1.x" to "26.1.2",
             "26.2.x" to "26.2",
             "26.3.x" to "26.3",
-            "26.4.x" to "26.4",
+            "26.4.x" to "26.4.1",
         )
 
         // Fabric targets: named after the game version alone.
