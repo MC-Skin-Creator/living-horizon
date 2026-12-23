@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat.terrain.depth;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.compat.gl.GlCalls;
@@ -108,8 +109,12 @@ public final class OcclusionQueries {
     /** When this frame started, in nanoseconds. */
     private static long frameTime;
     private static int culled, asked;
+    /** {@link #asked} of the frame before: every other frame asks about nothing, see {@link #itsTurn}. */
+    private static int askedBefore;
     /** Mobs looked at and mobs hidden since the game started, a frame at a time: for the game tests. */
     public static long everLookedAt, everHidden;
+    /** Frames that drew boxes since the game started: for the game tests. */
+    public static long everDrawn;
 
     private OcclusionQueries() {
     }
@@ -127,6 +132,8 @@ public final class OcclusionQueries {
         frameTime = System.nanoTime();
         clearAsked();
         culled = 0;
+        askedBefore = asked;
+        asked = 0;
         // With Vulkan (26.2 on), there is no OpenGL to ask.
         if (broken || !DepthFar.openGl()) return;
         try {
@@ -237,28 +244,27 @@ public final class OcclusionQueries {
         if (broken) return false;
         everLookedAt++;
         half += MARGIN;
-        if (askedSize == askedKeys.length) {
-            askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
-            askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
-        }
         Sighting answer = ANSWERS.get(key);
         if (answer == null) ANSWERS.put(key, answer = new Sighting());
-        // Asked every other frame, by turns, while its answer is recent: half the boxes for the GPU,
-        // and an answer stays good a few frames longer (Sighting.MAX_AGE).
-        if (!answer.fresh(frame) || !fr.clixmods.livinghorizon.FarConfig.get().optOcclusionHalf || ((key.hashCode() ^ (int) frame) & 1) == 0) {
-            int at = 6 * askedSize;
-            askedKeys[askedSize++] = key;
-            askedBoxes[at] = (float) (x - half);
-            askedBoxes[at + 1] = (float) (y - MARGIN);
-            askedBoxes[at + 2] = (float) (z - half);
-            askedBoxes[at + 3] = (float) (x + half);
-            askedBoxes[at + 4] = (float) (y + height + MARGIN);
-            askedBoxes[at + 5] = (float) (z + half);
+        // Asked every other frame while its answer is recent: half the boxes for the GPU, and an
+        // answer stays good a few frames longer (Sighting.MAX_AGE).
+        if (!answer.fresh(frame) || !FarConfig.get().optOcclusionHalf || itsTurn(key.hashCode(), frame, oneDraw() && !gpuReady)) {
+            ask(key, x, z, half, y - MARGIN, y + height + MARGIN);
         }
         if (!answer.hidden(frame, frameTime, waits)) return false;
         culled++;
         everHidden++;
         return true;
+    }
+
+    /**
+     * Whether a mob whose answer is recent is asked about again in this frame. Where all the boxes
+     * go in {@code oneDraw}, it is that draw which costs, with the state read and put back round it,
+     * hardly the boxes: they all go in the same frame, and the next one draws nothing. Otherwise
+     * each box costs its own, and half of them go in each frame.
+     */
+    static boolean itsTurn(int key, long frame, boolean oneDraw) {
+        return (((oneDraw ? 0 : key) ^ frame) & 1) == 0;
     }
 
     /**
@@ -268,6 +274,14 @@ public final class OcclusionQueries {
     public static @org.jspecify.annotations.Nullable Boolean probe(Object key, double x, double y, double z,
                                                                   double half, double height) {
         if (broken) return null;
+        ask(key, x, z, half, y, y + height);
+        Sighting answer = ANSWERS.get(key);
+        if (answer == null || !answer.fresh(frame)) return null;
+        return answer.visible;
+    }
+
+    /** Adds a box to this frame's, from {@code bottom} to {@code top}, {@code half} to each side of {@code (x, z)}. */
+    private static void ask(Object key, double x, double z, double half, double bottom, double top) {
         if (askedSize == askedKeys.length) {
             askedKeys = Arrays.copyOf(askedKeys, askedSize * 2);
             askedBoxes = Arrays.copyOf(askedBoxes, 6 * askedSize * 2);
@@ -275,21 +289,18 @@ public final class OcclusionQueries {
         int at = 6 * askedSize;
         askedKeys[askedSize++] = key;
         askedBoxes[at] = (float) (x - half);
-        askedBoxes[at + 1] = (float) y;
+        askedBoxes[at + 1] = (float) bottom;
         askedBoxes[at + 2] = (float) (z - half);
         askedBoxes[at + 3] = (float) (x + half);
-        askedBoxes[at + 4] = (float) (y + height);
+        askedBoxes[at + 4] = (float) top;
         askedBoxes[at + 5] = (float) (z + half);
-        Sighting answer = ANSWERS.get(key);
-        if (answer == null || !answer.fresh(frame)) return null;
-        return answer.visible;
     }
 
     /** For the debug panel. */
     public static String state() {
         if (broken) return "off: " + reason;
         int inFlight = IN_FLIGHT.size() + WORDS_IN_FLIGHT.size();
-        return asked + " asked, " + culled + " hidden, " + inFlight + " frames in flight, "
+        return Math.max(asked, askedBefore) + " asked, " + culled + " hidden, " + inFlight + " frames in flight, "
                 + (wordsUsable() ? "one draw" : wordsBroken ? "one query each (one draw failed: see the log)"
                         : "one query each (no shader storage buffers)")
                 + (reason.isEmpty() ? "" : " (" + reason + ")");
@@ -304,7 +315,8 @@ public final class OcclusionQueries {
 
     /**
      * Draws this frame's boxes against a depth texture holding the terrain and no entity yet,
-     * and arranges for the answers to come back. Called just before the entities are drawn.
+     * and arranges for the answers to come back. Called just before the entities are drawn, in a
+     * frame that {@link #wantsDepth()}.
      */
     static void run(int depthTexture, int width, int height) {
         long started = Profile.begin(Profile.Section.OCCLUSION_RUN);
@@ -315,20 +327,29 @@ public final class OcclusionQueries {
         }
     }
 
-    /** {@code width} by {@code height}: the depth texture's size, known to whoever made it. */
-    private static void drawBoxes(int depthTexture, int width, int height) {
+    /**
+     * Whether {@link #run} has boxes to draw this frame: some were asked about, and the GPU is not
+     * behind with its answers. Asked first, since the depth they are tested against may be copied for them.
+     */
+    static boolean wantsDepth() {
         asked = askedSize;
-        if (broken || askedSize == 0) return;
+        if (broken || askedSize == 0) return false;
         if (!viewNoted) {
             reason = "no view this frame";
-            return;
+            return false;
         }
         if (IN_FLIGHT.size() + WORDS_IN_FLIGHT.size() >= IN_FLIGHT_MAX) {
             reason = "the GPU is behind";
-            return;
+            return false;
         }
         reason = "";
+        return true;
+    }
+
+    /** {@code width} by {@code height}: the depth texture's size, known to whoever made it. */
+    private static void drawBoxes(int depthTexture, int width, int height) {
         FarDepth.viewProjection().get(MATRIX);
+        everDrawn++;
         try {
             if (width <= 0 || height <= 0) {
                 reason = "the depth texture has no size";
@@ -537,7 +558,6 @@ public final class OcclusionQueries {
     private static final int[] BOUND = new int[2];
     private static final long[] STARTS = new long[2], SIZES = new long[2];
 
-    /** Shader storage buffers and early fragment tests, both in OpenGL 4.3. */
     /** Whether every box goes in one draw: one more box a mob costs next to nothing then. */
     public static boolean oneDraw() {
         return !broken && wordsUsable();
@@ -617,6 +637,8 @@ public final class OcclusionQueries {
         long[] starts = STARTS, sizes = SIZES;
         for (int i = 0; i < 2; i++) {
             bound[i] = GL30C.glGetIntegeri(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING, i);
+            // Nothing bound there, most often: no range to ask for.
+            if (bound[i] == 0) continue;
             starts[i] = GL32C.glGetInteger64i(GL43C.GL_SHADER_STORAGE_BUFFER_START, i);
             sizes[i] = GL32C.glGetInteger64i(GL43C.GL_SHADER_STORAGE_BUFFER_SIZE, i);
         }

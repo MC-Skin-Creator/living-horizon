@@ -477,18 +477,24 @@ public final class ImpostorPixels {
     }
 
     /** Left, right, bottom and top of the figure in a picture, in pixels; null when it shows nowhere. */
-    private static int @Nullable [] bounds(int[] picture, int size) {
-        int left = size, right = -1, bottom = size, top = -1;
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                if (picture[y * size + x] >>> 24 < 128) continue;
-                left = Math.min(left, x);
-                right = Math.max(right, x);
-                bottom = Math.min(bottom, y);
-                top = Math.max(top, y);
-            }
+    static int @Nullable [] bounds(int[] picture, int size) {
+        // From each edge inwards, up to the figure: its inside is never read.
+        int bottom = 0, top = size - 1, left = 0, right = size - 1;
+        while (bottom < size && !shows(picture, bottom * size, 1, size)) bottom++;
+        if (bottom == size) return null;
+        while (!shows(picture, top * size, 1, size)) top--;
+        int rows = top - bottom + 1, from = bottom * size;
+        while (!shows(picture, from + left, size, rows)) left++;
+        while (!shows(picture, from + right, size, rows)) right--;
+        return new int[]{left, right, bottom, top};
+    }
+
+    /** Whether one of {@code count} pixels, {@code step} apart from {@code from}, belongs to the figure. */
+    private static boolean shows(int[] picture, int from, int step, int count) {
+        for (int i = 0, at = from; i < count; i++, at += step) {
+            if (picture[at] >>> 24 >= 128) return true;
         }
-        return right < 0 ? null : new int[]{left, right, bottom, top};
+        return false;
     }
 
     /**

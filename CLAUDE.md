@@ -1392,6 +1392,11 @@ come back, add it here in the same pull request: this file is what the next sess
   The one-draw path itself costing frames on 26.x (10 % on an RTX 3050 Ti, 26.1, the regression
   bench's spot): a fence (`glFenceSync`, polled with `glGetSynci`) every frame. It waits on a
   timestamp query instead (`glQueryCounter`), polled like the per-box queries; never a fence there.
+  That draw costs the same for one box or a hundred (the state read and put back, a framebuffer, the
+  depth copied for it): the boxes all go in the same frame and the next one does nothing
+  (`OcclusionQueries.itsTurn`), and without a far-terrain mod nothing is copied, the game's own depth
+  is tested (`FarDepth.testOnGameDepth`). Half the mobs each frame, on a copy made every frame, took
+  almost twice the time. The `occlusion` scenario counts the frames that draw boxes.
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with
@@ -1534,7 +1539,7 @@ come back, add it here in the same pull request: this file is what the next sess
   On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
-  boxes go to the GPU every other frame, by turns (`optOcclusionHalf`, `MAX_AGE` 8).
+  boxes go to the GPU every other frame (`optOcclusionHalf`, `MAX_AGE` 8).
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in

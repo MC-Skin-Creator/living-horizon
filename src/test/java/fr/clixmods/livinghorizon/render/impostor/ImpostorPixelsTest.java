@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,6 +70,35 @@ class ImpostorPixelsTest {
             assertEquals(255, alpha(level[side / 2 * side + side / 2]));
             assertEquals(0, alpha(level[0]));
         }
+    }
+
+    @Test
+    void theEdgesOfAFigureAreThoseOfEveryPixelRead() {
+        Random random = new Random(7);
+        for (int round = 0; round < 500; round++) {
+            int size = 1 + random.nextInt(24);
+            int[] picture = new int[size * size];
+            // From nothing at all to a crowded picture, with pixels too faint to count.
+            for (int i = random.nextInt(size * 2); i > 0; i--) {
+                picture[random.nextInt(picture.length)] = random.nextInt(256) << 24 | 0xFF;
+            }
+            assertArrayEquals(everyPixel(picture, size), ImpostorPixels.bounds(picture, size), "round " + round);
+        }
+    }
+
+    /** Left, right, bottom and top of what shows, every pixel looked at; null for nothing. */
+    private static int[] everyPixel(int[] picture, int size) {
+        int left = size, right = -1, bottom = size, top = -1;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                if (alpha(picture[y * size + x]) < 128) continue;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+                bottom = Math.min(bottom, y);
+                top = Math.max(top, y);
+            }
+        }
+        return right < 0 ? null : new int[]{left, right, bottom, top};
     }
 
     @Test
