@@ -966,6 +966,8 @@ def command_jars(args, config: dict) -> list[Path]:
     launch per release, node and profile, several at once. The later releases are compared with
     the first (or with --against); one release alone is compared with this machine's references,
     which are made first from the newest full release where there are none yet."""
+    # The crowds are played only when named.
+    args.profiles = args.profiles or ",".join(n for n, p in config["profiles"].items() if not p.get("crowd"))
     import jars
     from concurrent.futures import ThreadPoolExecutor
     tables = nodes_of(REPO)
