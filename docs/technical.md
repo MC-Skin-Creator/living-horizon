@@ -48,7 +48,7 @@ never added to a level (`track/Puppets`).
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
 | `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
-| `compat/` | Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`LodWorld`, `VoxySource`, `DhSource`, `LodistanceSource`, `FarfieldSource`, `FarViewSource`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DhDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DhLink`, `LodistanceLink`, `FarViewLink`), shader packs through `ShaderPacks` ([Shader packs](#shader-packs)); the creatures of other mods, one adapter per mod taking the `CreatureCompat` roles it needs, asked through `CreatureCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCulling`); Lycanites Mobs, whose queued models are drawn in time (`LycaniteMobs`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngine`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkies`); Minecraft Comes Alive, handed the look of the players who logged off (`Mca`; `McaLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EtfLink`); Entity Model Features, asked which of a pack's models a mob wears (`EmfLink`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
+| `compat/` | Other mods, one package per family: `terrain/` the far-terrain mods (their contract and fog; `depth/` the merge of their depth, `world/` the reading of their world, `mod/` one adapter per mod, `<Mod>Terrain`, `<Mod>Link`, `<Mod>World`), `shader/` the shader packs, `mob/` other mods' creatures (the roles and their registry; `mod/` one adapter per mod, `<Mod>MobCompat`), `gl/` the OpenGL helpers they share. Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`FarWorld`, `VoxyWorld`, `DistantHorizonsWorld`, `LodistanceWorld`, `FarfieldWorld`, `FarViewWorld`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DistantHorizonsDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DistantHorizonsLink`, `LodistanceLink`, `FarViewLink`), shader packs through `ShaderPacks` ([Shader packs](#shader-packs)); the creatures of other mods, one adapter per mod taking the `MobCompat` roles it needs, asked through `MobCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCullingMobCompat`); Lycanites Mobs, whose queued models are drawn in time (`LycanitesMobCompat`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngineMobCompat`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkiesMobCompat`); Minecraft Comes Alive, handed the look of the players who logged off (`MinecraftComesAliveMobCompat`; `MinecraftComesAliveLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EntityTextureFeaturesMobCompat`); Entity Model Features, asked which of a pack's models a mob wears (`EntityModelFeaturesMobCompat`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
 | `ui/` | The settings screens (`FarConfigScreen` and its sub-screens, `SodiumOptions`), the impostor screen, the text under the crosshair (`OfflineHud`) |
@@ -273,12 +273,12 @@ on this client: nothing is sent to the server, they block nobody, and nothing ca
   shaped as one. MCA hands that look to a client only while the player is online, by their id
   (`MCAClient.playerData`), so the puppet of one who logged off wore their plain skin. The
   look, MCA's saved villager without what is long (an inventory, memories, the chat prompt;
-  `compat/McaLook.trim`), now goes with the spot: the server reads it from MCA's player data as
+  `compat/mob/mod/MinecraftComesAliveLook.trim`), now goes with the spot: the server reads it from MCA's player data as
   they log off and shares it with their look (message version 5, last in the record; read once
   for those offline when the server starts), and a client without the server's word keeps
-  what MCA showed it as they left (`Mca.seenLook`). As a puppet is made, `Mca.dressOffline` puts a villager
+  what MCA showed it as they left (`MinecraftComesAliveMobCompat.seenLook`). As a puppet is made, `MinecraftComesAliveMobCompat.dressOffline` puts a villager
   of that look into MCA's map under the puppet's id, unless MCA has one of its own; the
-  impostor key counts it (`Mca.lookHash`). All by reflection, `net.mca` on 1.20.1 and
+  impostor key counts it (`MinecraftComesAliveMobCompat.lookHash`). All by reflection, `net.mca` on 1.20.1 and
   `net.conczin.mca` after.
 - `offlinePlayers` off turns all of it off: nobody is shown or remembered.
 - `maxOfflinePlayers` of them are drawn at once (256; up to 1000 on the slider, then no limit): the nearest the
@@ -555,12 +555,12 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   or copy still fails is not drawn far away, and the log says why, once per kind.
 - **Other mods' mobs known by name**, through their mod's adapter
   ([Other mods' creatures](#other-mods-creatures)), get more: how they fly far away
-  (`CopyCompat.flight`, read by `MobFlight`), and what their copy needs to be drawn the way
+  (`MobCopyCompat.flight`, read by `MobFlight`), and what their copy needs to be drawn the way
   their mod draws them (`prepareCopy`). Known now: the nine birds of
-  [Ambient Birds](https://modrinth.com/mod/ambient-birds) (`compat/AmbientBirds`), which wheel
+  [Ambient Birds](https://modrinth.com/mod/ambient-birds) (`compat/mob/mod/AmbientBirdsMobCompat`), which wheel
   in the sky, their copy told it flies past as Ambient Birds tells its flocks (wings out, and
   past its fade-in, or it would be drawn perched and invisible); and the crows, ravens and
-  magpies of [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) (`compat/Graveyard`),
+  magpies of [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) (`compat/mob/mod/GraveyardMobCompat`),
   which wheel the same way, their copy put in the flight state the server would send (flapping:
   the state is not saved, and a copy kept the idle one).
 - **Mobs this client made itself** (Ambient Birds' birds, which no server knows) can go where
@@ -814,11 +814,11 @@ below), and other flyers and swimmers get a flat disc at their own height.
   every choice: with more mobs than places, a few fewer than the limit may be drawn. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
   are applied after the choice, so copies there still take places and fewer may show.
 - With `onlyOverTerrain` (*Only Over Terrain*, in *Debug Options...*, on), a mob is drawn only where terrain is drawn
-  under it (`compat/DrawnGround`): a chunk the game holds within its render distance, measured
+  under it (`compat/terrain/world/DrawnGround`): a chunk the game holds within its render distance, measured
   as the game picks its sections, or else a chunk the far world has terrain in, within Voxy's or
-  Distant Horizons' own render distance (`LodWorld.drawnDistance`). The far world is asked a
-  chunk at a time, on four threads of their own (`LodWorld.ground`), 256 chunks at most waiting,
-  each answered as it comes. Distant Horizons is asked through its database (`DhSource.holds`):
+  Distant Horizons' own render distance (`FarWorld.drawnDistance`). The far world is asked a
+  chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
+  each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsWorld.holds`):
   it keeps its terrain by sections of 4 by 4 chunks, with how far each column was generated, and
   one small query a section says which of its chunks hold terrain; a column read through its API
   loads or builds the section's terrain, a quarter of a second each. A version whose classes
@@ -893,16 +893,16 @@ entitytexturefeatures,entity-model-features --pack fresh-animations`). What they
 - **Seated**: a pack's `is_riding` reads the entity too (`EMFMath.isRiding`), and a figure the mod
   draws seated (a player who logged off, sitting on the ground or on its mount; before 1.21.2 any
   figure in the riding pose, a far player drawn on its mount too) rides nothing the game knows of.
-  `EmfMathMixin` answers true for it (`CreatureCompats.animatesSeated`, `EmfLink.animatesSeated`,
+  `EmfMathMixin` answers true for it (`MobCompats.animatesSeated`, `EntityModelFeaturesMobCompat.animatesSeated`,
   `Posture.drawnSeated`). The entity itself never says it rides: other mods walk a passenger's
   vehicles (`getRootVehicle`), and a far player on its mount, said to ride with no vehicle,
   crashed Hybrid Aquatic (NeoForge 1.21.1).
 - **Before 1.21.9**, ETF and EMF only act inside the game's own draw of an entity, which tells
   ETF which entity it draws; the mod draws through the renderer, and tells ETF itself
-  (`EtfLink.drawing`), as that draw does.
+  (`EntityTextureFeaturesMobCompat.drawing`), as that draw does.
 - **Impostors**: the texture ETF picks is in the impostor key (see
   [Same look, same picture](#same-look-same-picture)), and so is the model EMF picks when a pack
-  gives a kind several (`EmfLink.modelVariant`: its model root's picker, ETF's
+  gives a kind several (`EntityModelFeaturesMobCompat.modelVariant`: its model root's picker, ETF's
   `ETFVariantSuffixProvider.getSuffixForEntity`; Fresh Animations picks a cow's, a pig's, a
   villager's from the block under it). A model EMF changes on a resource reload is baked again:
   the fingerprint on disk holds the packs.
@@ -921,24 +921,24 @@ entitytexturefeatures,entity-model-features --pack fresh-animations`). What they
 ### Other mods' creatures
 
 Everything the mod does for another mod's creatures goes through one adapter per mod in
-`compat/`; the rest of the mod asks `CreatureCompats`, never a mod by name. Supporting a mod is
-one adapter class and one line in `CreatureCompats.KNOWN`: the `creature-mod` skill holds the
+`compat/mob/mod/`; the rest of the mod asks `MobCompats`, never a mod by name. Supporting a mod is
+one adapter class and one line in `MobCompats.KNOWN`: the `creature-mod` skill holds the
 causes that come back, how to write one and how well each is supported.
 
 - **Roles.** An adapter takes only the roles its mod needs, each a small interface whose hooks
-  do nothing unless overridden: `CopyCompat` (`flight` by type id, `prepareCopy`, `animate`,
-  `saved` and `loaded` around a copy's data: the copies, made from saves and never ticked), `DrawCompat` (`leftToGame`, `drawn`, `drawing` around each figure
+  do nothing unless overridden: `MobCopyCompat` (`flight` by type id, `prepareCopy`, `animate`,
+  `saved` and `loaded` around a copy's data: the copies, made from saves and never ticked), `MobDrawCompat` (`leftToGame`, `drawn`, `drawing` around each figure
   before 1.21.9, `drawDeferred`: a figure drawn outside the game's own draw of an entity),
-  `LookCompat` (`picturedFromHeights`, `lookHash`, `modelVariant`, `reloaded`) and
-  `TextureCompat` (`wornTexture`: what tells two pictures apart), `OfflineLookCompat`
-  (`seenLook`, `dressOffline`, `leftServer`) and `PuppetTickCompat` (`beforePuppetTick`,
-  `afterPuppetTick`: players who logged off). `CreatureCompats` says how answers combine (any
+  `MobLookCompat` (`picturedFromHeights`, `lookHash`, `modelVariant`, `reloaded`) and
+  `MobTextureCompat` (`wornTexture`: what tells two pictures apart), `OfflinePlayerLookCompat`
+  (`seenLook`, `dressOffline`, `leftServer`) and `OfflinePlayerTickCompat` (`beforePuppetTick`,
+  `afterPuppetTick`: players who logged off). `MobCompats` says how answers combine (any
   true, first not 0, each handed the last). A new role is an interface and a line in
-  `CreatureRegistry.ROLES`.
+  `MobCompatRegistry.ROLES`.
 - **Made only when installed.** Each line of `KNOWN` names the mod, how it is found (its mod id,
   or its classes for Entity Texture Features and Entity Model Features) and the adapter's
   constructor, run only then, which reaches nothing of the mod: an absent mod costs nothing.
-- **One way to reach a mod.** Every adapter extends `ReflectiveCompat`: its `link()` looks the
+- **One way to reach a mod.** Every adapter extends `ReflectiveMobCompat`: its `link()` looks the
   mod's classes and members up once, from any thread, the first time they are needed; a version
   it does not know is said once in the log ("found, but not the version this mod knows", and what
   is lost) and the adapter is off; a call that throws later turns it off the same way (`fail`).
@@ -949,25 +949,25 @@ causes that come back, how to write one and how well each is supported.
   (Entity Culling, ETF). A role no installed adapter takes returns at once, without looking at the
   class. These are asked for every figure, every frame, of thousands of copies: never a loop over
   every adapter, a map lookup, an allocation or a reflective lookup per call.
-- **Client only.** A dedicated server never loads an adapter; `McaLook`, which reads MCA's
+- **Client only.** A dedicated server never loads an adapter; `MinecraftComesAliveLook`, which reads MCA's
   player data on the server, is not one.
 
 | Mod | Adapter | Roles: hooks |
 |---|---|---|
-| Ambient Birds | `AmbientBirds` | copy: `flight`, `prepareCopy` |
-| The Graveyard | `Graveyard` | copy: `flight`, `prepareCopy` |
-| Ice and Fire | `IceAndFire` | look: `picturedFromHeights` |
-| Entity Culling | `EntityCulling` | draw: `drawn` |
-| Valkyrien Skies | `ValkyrienSkies` | draw: `leftToGame` |
-| GeckoLib | `GeckoLib` | draw: `drawing` (its state's light, 1.21.5 to 1.21.8) |
-| Lycanites Mobs | `LycaniteMobs` | draw: `drawDeferred` |
-| FAUNA Engine (Book of Dragons) | `FaunaEngine` | draw: `drawing` |
-| Cobblemon | `Cobblemon` | copy: `saved`, `loaded` (a Pokémon's species and aspects, which its client-side load throws away) |
-| Useless Reptile | `UselessReptile` | copy: `animate` |
-| Entity Texture Features | `EtfLink` | texture: `wornTexture`; draw: `drawing` (before 1.21.9) |
-| Entity Model Features | `EmfLink` | look: `modelVariant`, `reloaded`; draw: `animatesSeated` |
-| Minecraft Comes Alive | `Mca` | look: `lookHash`; offline look: `seenLook`, `dressOffline`, `leftServer` |
-| Epic Fight | `EpicFight` | puppet tick: `beforePuppetTick`, `afterPuppetTick` |
+| Ambient Birds | `AmbientBirdsMobCompat` | copy: `flight`, `prepareCopy` |
+| The Graveyard | `GraveyardMobCompat` | copy: `flight`, `prepareCopy` |
+| Ice and Fire | `IceAndFireMobCompat` | look: `picturedFromHeights` |
+| Entity Culling | `EntityCullingMobCompat` | draw: `drawn` |
+| Valkyrien Skies | `ValkyrienSkiesMobCompat` | draw: `leftToGame` |
+| GeckoLib | `GeckoLibMobCompat` | draw: `drawing` (its state's light, 1.21.5 to 1.21.8) |
+| Lycanites Mobs | `LycanitesMobCompat` | draw: `drawDeferred` |
+| FAUNA Engine (Book of Dragons) | `FaunaEngineMobCompat` | draw: `drawing` |
+| Cobblemon | `CobblemonMobCompat` | copy: `saved`, `loaded` (a Pokémon's species and aspects, which its client-side load throws away) |
+| Useless Reptile | `UselessReptileMobCompat` | copy: `animate` |
+| Entity Texture Features | `EntityTextureFeaturesMobCompat` | texture: `wornTexture`; draw: `drawing` (before 1.21.9) |
+| Entity Model Features | `EntityModelFeaturesMobCompat` | look: `modelVariant`, `reloaded`; draw: `animatesSeated` |
+| Minecraft Comes Alive | `MinecraftComesAliveMobCompat` | look: `lookHash`; offline look: `seenLook`, `dressOffline`, `leftServer` |
+| Epic Fight | `EpicFightMobCompat` | puppet tick: `beforePuppetTick`, `afterPuppetTick` |
 
 ## Birds
 
@@ -999,8 +999,8 @@ Purely a picture, on this client (`ambient/Ambience`): nothing is spawned and no
 ### Where they go
 
 Where each kind goes is read off the terrain a few columns at a time: from the chunks loaded
-here, or farther from the far world (`compat/LodWorld`, which reads Voxy through
-`VoxySource` or Distant Horizons through `DhSource`, its public API). Robins look for crops or
+here, or farther from the far world (`compat/terrain/world/FarWorld`, which reads Voxy through
+`VoxyWorld` or Distant Horizons through `DistantHorizonsWorld`, its public API). Robins look for crops or
 farmland, tits for leaves, ducks for water, pigeons for a man-made block well above its
 neighbours, gulls for a beach, shore or ocean biome.
 
@@ -1015,7 +1015,7 @@ neighbours, gulls for a beach, shore or ocean biome.
   (`ambient/AmbientRenderer`). Flying, seen from above, one plane per wing; perched, seen from
   the side, facing the camera.
 - Bats and parrots are the game's own either way.
-- Without a far-terrain mod (`LodWorld.installed`), the game's fog ends at the render distance
+- Without a far-terrain mod (`FarWorld.installed`), the game's fog ends at the render distance
   and paints a bird past it the colour of the fog, a pale ghost against the sky. Birds then live
   and are drawn within the render distance only (`Ambience.seenWithin`): with 800 blocks of
   *Bird Distance*, three groups in four used to fly where nobody could see them.
@@ -1027,7 +1027,7 @@ neighbours, gulls for a beach, shore or ocean biome.
   writes them, its wings turned on their hinges as they are written.
 - Birds past the render distance in open sky leave the far terrain's depth alone
   (`ambient/OpenSky`): once a second the far world is asked, off the game's thread
-  (`LodWorld.blocked`), whether its terrain stands on the line from the eye to 8 blocks under
+  (`FarWorld.blocked`), whether its terrain stands on the line from the eye to 8 blocks under
   each of them. A bird found clear only pushes the far plane out (`GhostRenderer.noteFarthest`)
   while the camera stays within 6 blocks of where it was asked from, for 3 seconds at most;
   otherwise, or under Distant Horizons' fade (`FarDepth.fadesOverFigures`), it asks for the far
@@ -1178,14 +1178,23 @@ are still there.
 **Live tiles** (`LiveTiles`, on every version: `BakeBackend.drawsLive`): under a pack the sheets
 stay our shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a
 pack on", read once in `settle`), and our shader draws each figure into a tile of a texture of the
-mod's own, `livinghorizon:impostors/live` (1024 square, one level, read texel by texel), as it would
+mod's own, `livinghorizon:impostors/live` (1024 to 4096 square, one level, read texel by texel), as it would
 on screen: its `LIVE` variant (`OctahedralImpostors.LIVE`, `liveType`) places the corners at the
 tile through an orthographic projection, while the point of the quad stays the billboard square
-(`octaCorner`), so the frames, weights, parallax and normal-mapped light (the world's) are worked
-out as on screen; no fog, no light where it stands, no cut-out: the coverage goes into the alpha on
-the pages' ramp (`octaCutoutAlpha`), where the pack's cut-out at 0.1 cuts it at half. The pack then
-draws each figure as one classic picture of that tile (`ImpostorRenderer.liveQuad`: the same square,
-leant by `ImpostorLean`); from 1.21.9 to 26.1, where impostors have outlines, one drawn from its
+(`octaCorner`), so the frames, weights and parallax are worked out as on screen; no fog, no light
+where it stands, no cut-out: the coverage goes into the alpha on the pages' ramp (`octaCutoutAlpha`),
+where the pack's cut-out at 0.1 cuts it at half. The pack then draws each figure as one classic
+picture of that tile (`ImpostorRenderer.liveQuad`: the same square, square to the line of sight, never
+leant). The pack lights that quad as one side facing the camera, so the tile is shaded for the pack,
+not with the game's light: each pixel by how the pack lights a side facing its normal, against how it
+lights the quad (`octaPackShade`, in `include/octahedral_impostor.glsl`), from the pack's sun or moon,
+which the tiles' vertices carry in their normal (`ShaderPacks.shadowLight`: Iris's own
+`CelestialUniforms`, made with the pack's `sunPathRotation`). A side facing the camera, most of what
+shows of a model, gets the quad's light exactly, whatever share of the pack's light is ambient; the
+others are off by that share only (`OCTA_PACK_AMBIENT`). Shaded with the game's light, on a quad leant
+up towards the sun, the pictures were lit twice: 10 to 20 % brighter than their models under most
+packs, twice as bright under MakeUp, and flat. Without the pack's light (an Iris without
+`CelestialUniforms`), the game's light is used as before. From 1.21.9 to 26.1, where impostors have outlines, one drawn from its
 tile is outlined through that tile's cut-out (`ImpostorRenderer.drawOutlines`). The tiles are drawn
 once a frame, before the bakes, which may give a sheet's rows to another: in the GUI pass from
 1.21.6 (`GuiRendererMixin`, at the end of `preparePictureInPicture`), from that frame's figures;
@@ -1225,6 +1234,15 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
   so the one bound before is bound again. The target stays out of `GlBake`'s own, so the live
   texture is counted once (`LiveTiles.memory`).
 
+**The live texture's size** (`LiveSlots.side`): 1024 square (4 MB), it holds a few hundred figures.
+When no tile is free, once those nobody claims have given way, its side doubles, up to 4096 (64 MB);
+past that a figure is its model. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
+new cells go to the right and under), so the slots are kept. `LiveTiles.make` makes the texture again
+right before the tiles are drawn, after the world drew from the old one, and every figure in view is
+drawn in the new one at once: none shows its model for it. Until then the quads read the old one at its
+own size (`LiveTiles.side`). It shrinks the same way once few of its cells have been taken for 300 frames, the
+figures left in the outer ones moved in first, shown from their old tile until the new one is drawn.
+
 Up to 1.21.10 the tiles' render types set the game's shader textures 0 to 2 (a page, its normal map
 or table, the lightmap), which its texture states never clear, and the next draw binds whatever it
 finds there: before 1.21.5 Iris binds them for each shader of its own, the sky's first; from 1.21.5
@@ -1247,7 +1265,7 @@ tiles is a model for a frame, and a mob the game left to the mod is then drawn a
 mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
 The `liveflicker` scenario counts, frame by frame and by cause, each figure drawn otherwise than
 from its tile (`LiveTrace`). The read-back rows run bottom up on OpenGL and Vulkan alike
-(`BakeBackend.liveFlipped`). The pack gets no normal map for a tile: `IrisNormals` registers its
+(`BakeBackend.liveFlipped`). The pack gets no normal map for a tile: `IrisNormalMaps` registers its
 loader for the pages' class, and the live texture is another (each backend's `LiveTexture`, never a
 `PageTexture`), so the pack lights each tile as a flat picture over the light our shader gave it.
 *Shader Lighting* (`impostorShading`, `relief`) then changes only the classic pictures; the
@@ -1313,7 +1331,7 @@ spyglass is its model, not a magnified picture.
   A backend still draws the views a few at a time (`BakeBackend.start`, `resume`;
   `ImpostorAtlas.PENDING`), which a limit set again would spread over frames. Its frames are drawn at 64 pixels, half a
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
-  thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
+  few threads of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
 - **Replayed views** (from 1.21.11, `BakeReplay`). The game builds every vertex of a figure on
   the CPU for each view: most of a sheet's cost. The first view of a mob or a player is drawn by the
@@ -1348,7 +1366,13 @@ spyglass is its model, not a magnified picture.
   coordinates, not in quads, or whose texture is not found keeps the figure on the game's path, said
   once per type in the log. The `threadadapters` scenario bakes a spider, an enderman, a charged
   creeper and an enchanted zombie both ways. The game hands every SDL window's events to its own window, so
-  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows. The colours and depth
+  the thread's hidden one is left out (`WindowEventMixin`): its 1×1 size made the game 1×1 on Windows.
+  From 26.3 its context is made with SDL's own `SDL_GL_CreateContext`, past LWJGL's Java method, on the
+  game's thread, where the game's context is current: Ixeris hands that method to the main thread, where
+  none is, and the context shared nothing (every picture red, from the thread's own depth texture). Not
+  on macOS, whose contexts are made on the main thread. Whatever the cause, the first job checks that its
+  textures are textures in the thread's context (`glIsTexture`, before the thread makes any of its own),
+  and turns the thread off if not. The colours and depth
   come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
   thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
   **With Vulkan** (26.2 and later, `VulkanBake`) the same jobs are drawn with the game's own Vulkan
@@ -1363,7 +1387,9 @@ spyglass is its model, not a magnified picture.
   `BakeThread.finish`): the game destroys an image only once its last view is closed, so a texture it
   closes while the job waits stays readable, and neither thread waits for the other. The texture is
   looked up by its location for every job, never kept: one made again has another view, and another
-  OpenGL name. The `closedtextures` scenario closes the mobs' textures between jobs and under them. The thread waits on its fence, reads colour and depth back,
+  OpenGL name. The `closedtextures` scenario closes the mobs' textures between jobs and under them. The thread waits on its fence, reads colour and depth back
+  from memory asked for cached (`BakeThread.memoryType`: 8 MB a sheet, which took a tenth of a second from the first
+  type NVIDIA lists),
   laid out as the OpenGL thread's (its projection's depth from 0 to 1). Replayed octahedral views
   need their depth, which only the thread reads with Vulkan: without the thread they are drawn view by
   view. `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` runs the game tests with Vulkan and its validation
@@ -1371,8 +1397,10 @@ spyglass is its model, not a magnified picture.
   but the leaks reported as the game closes.
 - **Nearest first.** The queue hands out the figure nearest the camera first, one behind it as if
   sixteen times farther (`ImpostorAtlas.nearest`): what the player looks at gets its picture first.
-  The steps of a walk are octahedral sheets of at most 4×4 frames (`ImpostorAtlas.WALK_GRID`): at the
-  full grid they made most of the waiting, for pictures seen a moment far away.
+  The steps of a walk wait in a queue of their own, behind every resting picture. They are octahedral
+  sheets on the resting picture's grid, whatever it is (`ImpostorAtlas.shown`): on 4×4 sheets, whose only
+  frames above the horizon stand 63 degrees up, a step seen from above or half way up was another
+  figure for a moment, stretched or cut, between two resting pictures (the `octawalktop` scenario).
 - **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
   is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
   for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
@@ -1417,21 +1445,28 @@ spyglass is its model, not a magnified picture.
   extract (Immersive Aircraft's, from 26.1), so `GhostRenderer.extract` hands the light over
   then too, through `EntityRendererLightMixin`, and does the same for the models it draws far
   away, where the client may have no light yet.
+- **Translucent parts** (a slime's outer layer, an allay's wings) are blended over the empty picture
+  as they are drawn, their colour multiplied by their alpha, while every reader of a picture takes
+  the colour as it is beside its alpha. The views are straightened as they are stored
+  (`ImpostorPixels.straighten`); the picture thread keeps its opaque parts multiplied by their alpha
+  too, so that it is exact there. Left so, a slime had a dark edge round its core.
 - **What glows.** The light where a figure stands would put out what the game draws bright in the
   dark. A kind whose renderer answers for its own light (a blaze, an allay: `render/OwnLight`, found
   by the method's shape) hands it to its picture, and under a shader pack the picture is drawn under
-  the kind's number in the pack's `entity.properties` (`compat/IrisEntity`, put back right after),
+  the kind's number in the pack's `entity.properties` (`compat/shader/IrisEntityId`, put back right after),
   in a batch of its own on its page (`ImpostorRenderer.litBatch`): a page holds several kinds.
   Glowing eyes and emissive textures (`BakeThread.Adapter.glows`) get a **glow layer**: the picture
   thread draws the views twice, the second time with everything else black (`BakeThread.withGlow`),
   and the lit pixels go into a texture beside the page (`ImpostorAtlas.glowId`), made only for the
   pages with such a figure. It is drawn over the picture at full light, a hair nearer: by the
-  octahedral shader (`GLOW`), or as the game draws a spider's eyes for classic pictures and packs.
+  octahedral shader (`GLOW`: a pixel only part of which glows is that much as bright, as the model's
+  eyes are on average; twice as bright, an enderman's eyes came out larger and brighter), or as the game draws a spider's eyes for classic pictures and packs.
   An octahedral figure drawn from its live tile under a pack gets the frame nearest the camera of its
   glow layer over the tile, as without live tiles (`ImpostorRenderer`: the board goes into its page's
   batch for that layer alone), and the tiles are handed over in a batch per kind that gives itself
   light, each under that kind's number.
-  Glints and a charged creeper's swirl stay in the picture alone. A figure drawn on the game's
+  Glints and a charged creeper's swirl stay in the picture alone: at night they come out dimmer than
+  on the model, which draws them at full light. A figure drawn on the game's
   thread has no glow layer. Its levels are kept apart from the colours and the normal map, in memory
   and on disk (after them, counted on their own), so that how many levels a sheet has always says how
   it is laid out. On an octahedral sheet it is cut by the rectangles of the trimmed frames and put
@@ -1445,7 +1480,7 @@ spyglass is its model, not a magnified picture.
   between neighbouring pixels gives each pixel's normal (`ImpostorPixels.normals`, no slope read
   across a step of more than 3 pixels), turned onto the quad `ImpostorLean` leans back by 45
   degrees, red along the picture's right, green along its down. Iris is handed them by a loader
-  registered for the page textures' class (`compat/IrisNormals`, its loader registry, not its
+  registered for the page textures' class (`compat/shader/IrisNormalMaps`, its loader registry, not its
   API), which answers with a texture that only borrows the normal map, since Iris closes what
   it is handed when it reloads. A sheet then has twice the levels, saved under a fingerprint
   of its own, and takes twice the memory in the budgets below. Only the classic sheets get one:
@@ -1497,10 +1532,10 @@ has returned.
   it wears, however worn, and its box to about 6%: some mods' mobs take their size from a
   value that keeps changing (an Ice and Fire dragon's age), which the key leaves out.
 - **Random textures**: with Entity Texture Features, the texture a pack dresses the mob in, by
-  name, when it is not the game's own (`compat/EtfLink`); never a blink. It comes from the mob's
+  name, when it is not the game's own (`compat/mob/mod/EntityTextureFeaturesMobCompat`); never a blink. It comes from the mob's
   UUID, which is in none of its synched data: without it, every far cow of a pack of random cows
   wore the first one baked. The game's texture it stands in for is asked of the renderer once per
-  look. With Entity Model Features, which of a pack's models it wears too (`compat/EmfLink`).
+  look. With Entity Model Features, which of a pack's models it wears too (`compat/mob/mod/EntityModelFeaturesMobCompat`).
 - **Left out**: what never shows (positions, times, owners, sound variants, names but the four
   the game draws differently: Dinnerbone, Grumm, jeb_ and Toast) and,
   learnt per kind of mob, what keeps changing on one (a dolphin drying, a zombie raising its
@@ -1687,7 +1722,7 @@ that a mob met in an earlier game is read back rather than baked.
   turned round their middle (`ImpostorAtlas.MIDDLE`), facing the camera entirely when drawn.
   All four are asked for together; kept on disk like any mob's. Boats and vehicles are
   pictured the same way, and so are Ice and Fire's flying mobs (dragons, amphitheres,
-  hippogryphs: its `IFlyingMount`, looked up by name in `compat/IceAndFire`). A picture turned up to the camera round the middle shows what is
+  hippogryphs: its `IFlyingMount`, looked up by name in `compat/mob/mod/IceAndFireMobCompat`). A picture turned up to the camera round the middle shows what is
   nearer than that middle (an aircraft's nose, the wheels under it) farther along the line of
   sight, under the ground the figure stands on when seen from above: `GhostRenderer.picture`
   moves it nearer by half its size and makes it as much smaller, the same on screen.
@@ -1718,7 +1753,7 @@ that a mob met in an earlier game is read back rather than baked.
 - **Never impostors**: a vehicle carrying more than one passenger (drawn as models, all of
   them), a mob carrying another that is not a player, the 2D birds, parrots and bats, and the
   types whose renderer failed once (`GhostRenderer.drawable`). Nor drawn far away at all: what
-  Valkyrien Skies carries on a ship (`compat/ValkyrienSkies`), which sits in its shipyard and which
+  Valkyrien Skies carries on a ship (`compat/mob/mod/ValkyrienSkiesMobCompat`), which sits in its shipyard and which
   its renderer places on the ship itself.
 - **GeckoLib** mobs. From 1.21.2 to 1.21.8 its renderers (GeckoLib 4, then 5 from 1.21.5) make
   no state of their own: `createRenderState()` returns null and `createRenderState(entity, tick)`
@@ -1727,8 +1762,8 @@ that a mob met in an earlier game is read back rather than baked.
   drawn, since GeckoLib 4 draws the entity it was last handed, whatever state it is given. What
   the mod changed in the state since (the body turned for each view, the legs stilled) is given
   to the entity while it is drawn, then put back. GeckoLib 5 throws when its state lacks the
-  light, which it adds only in its hook on the game's own draw of an entity: `compat/GeckoLib`
-  gives it, by reflection, around each figure drawn (`CreatureCompats.drawing`). A renderer that throws while it draws is left out, and the poses it
+  light, which it adds only in its hook on the game's own draw of an entity: `compat/mob/mod/GeckoLibMobCompat`
+  gives it, by reflection, around each figure drawn (`MobCompats.drawing`). A renderer that throws while it draws is left out, and the poses it
   pushed are popped. GeckoLib 4
   (up to 1.21.4) plays a mob's walk only when it moves, read from its motion: `MobMotion.apply`
   gives a copy the step it just took as its motion. GeckoLib 5 reads the legs' speed, which
@@ -1736,12 +1771,12 @@ that a mob met in an earlier game is read back rather than baked.
   `geckolib` scenario checks it (`run.sh geckolib --with geckolib,untitled-duck-mod`).
 - **Useless Reptile** (from 1.21.11) animates its dragons with Biscuit Roll, whose controllers
   play what the dragon chose in its tick (on the server only from 0.15), and a copy never ticks:
-  `compat/UselessReptile` chooses walk or idle, and blink, from the copy's motion (`MobMotion`).
+  `compat/mob/mod/UselessReptileMobCompat` chooses walk or idle, and blink, from the copy's motion (`MobMotion`).
 - **Lycanites Mobs** (Forge 1.20.1) queues most of its models and draws them at a later stage of
-  the frame: `compat/LycaniteMobs` draws that queue after each view is baked, and after the far
+  the frame: `compat/mob/mod/LycanitesMobCompat` draws that queue after each view is baked, and after the far
   figures, before the far terrain's depth is taken back.
 - **FAUNA Engine** (Book of Dragons; Forge 1.20.1, NeoForge 1.21.1) queues its creatures during the
-  entity pass and draws them at the loader's "after entities" stage: `compat/FaunaEngine` tells it
+  entity pass and draws them at the loader's "after entities" stage: `compat/mob/mod/FaunaEngineMobCompat` tells it
   the pass is over around each figure the mod draws (`drawing`), so they are drawn at once, inside
   the bracket.
 
@@ -1760,7 +1795,7 @@ disk too, and bakes the figures on hand anew, even after a failed bake.
 
 Our figures must hide behind the far terrain pixel by pixel, like any mob behind any block.
 That needs the far terrain's depth in the game's depth buffer while the entities are drawn,
-and only then (`depthOcclusion`). `compat/FarDepth` does it, then puts everything back, so
+and only then (`depthOcclusion`). `compat/terrain/depth/FarDepth` does it, then puts everything back, so
 that the far terrain mod and the shader pack see exactly what they would without Living
 Horizon (on 26.3 the game's GPU device path works otherwise, see
 [Distant Horizons](#distant-horizons)).
@@ -1769,7 +1804,7 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 |---|---|
 | Voxy, no shader pack | Voxy itself, for good: nothing to do |
 | Voxy, under a pack that keeps it out of the game's depth (Photon sets `excludeLodsFromVanillaDepth`) | `FarDepth`, around the entities only |
-| Distant Horizons | `FarDepth`, from Distant Horizons' own depth texture (`compat/DhDepth`) |
+| Distant Horizons | `FarDepth`, from Distant Horizons' own depth texture (`compat/terrain/mod/DistantHorizonsDepth`) |
 | Lodistance with Sodium | Lodistance, at twice its terrain's distance: `FarDepth` moves it to its real depth, around the entities only |
 | Lodistance without Sodium | `FarDepth`, from Lodistance's own depth texture, the same way as Distant Horizons' |
 | Farfield | `FarDepth`, from the copy of its depth its client API shares, the same way as Distant Horizons' ([Farfield](#farfield)) |
@@ -1779,8 +1814,8 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 ### Links to Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic and Iris
 
 None of the seven has an API for what the mod needs, or not all of it: they are reached by
-reflection, each through one class, `VoxyLink`, `DhLink` (what `DhDepth` and `DhSource` share),
-`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisPipeline`. A rename on their side is
+reflection, each through one class, `VoxyLink`, `DistantHorizonsLink` (what `DistantHorizonsDepth` and `DistantHorizonsWorld` share),
+`LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisShaderPipeline`. A rename on their side is
 followed there and nowhere else. What an older or newer version lacks and the mod can do
 without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
 that part off for the session. `/livinghorizon lod` has one line per link: linked, not
@@ -1792,12 +1827,12 @@ installed or off and why, the fallbacks in use, and how often the mixins into Vo
 
 Shader packs are reached the way the far-terrain mods are: through adapters, and nothing else in
 the mod names Iris or a pack. A `ShaderPipeline` is a mod that draws the world with packs
-(`IrisPipeline` for Iris and Oculus, found by Iris's classes, never by a mod id; `ShaderPipelines.NONE`
+(`IrisShaderPipeline` for Iris and Oculus, found by Iris's classes, never by a mod id; `ShaderPipelines.NONE`
 without one), held in order in `ShaderPipelines`, the first installed being the one in use. It
 answers facts: whether a pack is on, whether its shadow pass is drawing, the planes it draws
 Distant Horizons' terrain with, whether it samples normal maps (and takes the impostors' through
-`IrisNormals`), and the pack in use with its options. What one pack does that another does not is
-a `PackProfile`, chosen from those options by `PackProfiles` once per pack (Iris builds a new pack
+`IrisNormalMaps`), and the pack in use with its options. What one pack does that another does not is
+a `ShaderPackProfile`, chosen from those options by `ShaderPackProfiles` once per pack (Iris builds a new pack
 whenever an option changes): `PHOTON`, known by its `TAAU` options, gives the render scale its
 TAAU draws the world at; `DEFAULT`, any other pack, says what the mod has always assumed of a pack
 (it draws the far terrain itself, fogs the entities, shades past the render distance from the far
@@ -1805,14 +1840,13 @@ terrain's depth, at the full scale).
 
 The rest of the mod asks `ShaderPacks`, by what it wants to know: `fogsEntities` (`FarFog`),
 `drawsFarTerrain` (Distant Horizons' fade and GPU path, Farfield's depth), `packPrograms` (the
-mod's own shaders and the game's debug quads), `shadowPass` (`FarDepth`'s brackets),
+mod's own shaders, the game's debug quads, Lodistance's merge and Far View's *Seamless*), `shadowPass` (`FarDepth`'s brackets),
 `renderScale` (`DepthMerge.picture`), `shadowsFromFarDepth` (our figures in Voxy's depth),
-`readsNormalMaps`; `packOn` alone only where nothing more is meant (the benchmark's report,
-Lodistance and Far View, which say what they do under any pack). Nothing there takes a lock or
+`readsNormalMaps`; `packOn` alone only for a report that says a pack is on (the benchmark's). Nothing there takes a lock or
 looks anything up by name after the first call. `/livinghorizon lod` has a line per pipeline and
 one for the pack in use: its profile and the render scale read. Another pipeline (Angelica on
 1.7.10, OptiFine) is an adapter and a line in `ShaderPipelines`; another pack, a profile and a
-line in `PackProfiles`.
+line in `ShaderPackProfiles`.
 
 ### One frame
 
@@ -1831,10 +1865,10 @@ worked on, the spheres handed over), `DepthCopies` (the copies of the depth and 
 `DepthView` (the debug view), `GlState` (the GL state a step saves). `FarFog`, `ForeignDepth`
 and the interfaces below name no mod either.
 
-A far-terrain mod is an adapter, a `FarTerrainMod` (`VoxyTerrain`, `DhTerrain`,
+A far-terrain mod is an adapter, a `FarTerrainMod` (`VoxyTerrain`, `DistantHorizonsTerrain`,
 `LodistanceTerrain`, `FarfieldTerrain`, `FarViewTerrain`, `EcstaticTerrain`), held in order in `FarTerrainMods`. The
 interface is small: `name()`, `status()` (its line in `/livinghorizon lod`, `Links.report`),
-`source()` (its world, for `LodWorld`), `whyNot()`, and what the mod can do, each a capability
+`source()` (its world, for `FarWorld`), `whyNot()`, and what the mod can do, each a capability
 it has or not:
 
 - `depth()`, a `DepthMerge`: `usable()`, worked out once a frame in `noteView` (a few cached
@@ -1847,15 +1881,15 @@ it has or not:
   programs, for the `depthview` game test). Two capabilities of its own: `figures()`, a
   `FigureDepth` (our figures written into its own depth, for a pack's shadows), and `gpu()`, a
   `GpuDepth` (its depth through the game's GPU device, `FarDepthGpu`);
-- `fade()`, a `TerrainFade`: it fades its terrain over the picture (`active()`, `hooked()`
+- `fade()`, a `FarTerrainFade`: it fades its terrain over the picture (`active()`, `hooked()`
   through `FarDepth.beforeFade`), and our figures are kept out of it;
-- `fog()`, a `TerrainFog`: asked by `FarFog.ask` in the list's order, the mods that take the
+- `fog()`, a `FarTerrainFog`: asked by `FarFog.ask` in the list's order, the mods that take the
   game's fog away before those that cap it; whose fog it is goes to the `Note` it is handed.
 
 None usable: `whyNot()` of the first that says why, for `/livinghorizon lod`. Far View and
 Ecstatic have no `depth()`. The adapters reach their mods through the `*Link` classes, by
 reflection, as before. Supporting a new far-terrain mod is one adapter and one line in
-`FarTerrainMods`; `FarTerrainModsTest` checks the choice and the reasons, `TerrainFogChoiceTest`
+`FarTerrainMods`; `FarTerrainModsTest` checks the choice and the reasons, `FarTerrainFogChoiceTest`
 the order of the fogs, both with fake adapters.
 
 The shaders' depth arithmetic is written once, `shaders/include/far_depth.glsl`: the OpenGL
@@ -1888,7 +1922,7 @@ The pack still finds the depth it expects.
 ### Distant Horizons
 
 Distant Horizons draws its terrain into a framebuffer of its own and never writes its depth
-into the game's. `compat/DhDepth` reads that depth texture and the projection it was made
+into the game's. `compat/terrain/mod/DistantHorizonsDepth` reads that depth texture and the projection it was made
 with, and `FarDepth` converts it into the game's depth the same way (and undoes it after the
 entities).
 
@@ -1898,7 +1932,7 @@ paints its terrain over distant mobs.
 
 **On 26.3**, with Vulkan, or with OpenGL over Distant Horizons without a shader pack (unless
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
-through the game's own GPU device (`compat/FarDepthGpu`). Nothing can be copied in the middle
+through the game's own GPU device (`compat/terrain/depth/FarDepthGpu`). Nothing can be copied in the middle
 of the world's pass there, so the merge is a draw in that pass and is not taken back: Distant
 Horizons' depth stays in the game's for the rest of the frame.
 It is merged only where its terrain lies past the chunks the game holds: over them the game
@@ -1908,7 +1942,7 @@ the game holds goes to the shaders as a texture, a texel per chunk, written befo
 pass (`FarDepthGpu.uploadChunks`): one it has not loaded yet is Distant Horizons' to draw, and
 its depth is merged there as past the render distance.
 From Distant Horizons 3.4.1 on 26.4 its terrain is laid into the picture inside the world's
-pass, after the entities, where the game left sky (`BlazeDhMcCompositeRenderer`): `DhComposite`
+pass, after the entities, where the game left sky (`BlazeDhMcCompositeRenderer`): `DistantHorizonsComposite`
 has it laid in before the merge, and again after *Improved Fog*'s sky.
 
 All of this guessing is only the fallback now. The game's main pass is handed to it as a
@@ -1930,8 +1964,8 @@ OpenGL path: read after them, mobs a few pixels high were hidden by their own pi
 
 **Under a shader pack** (Iris 1.12) Distant Horizons draws nothing into its
 own depth: Iris draws its terrain, as the main pass opens, into a depth of its own, which
-`ShaderPacks.farTerrainDepthView` reads, with Iris's planes (`DhDepth.frame`). With OpenGL the merge stays the
-OpenGL path's, from that depth's texture (`DhDepth.read`). With Vulkan, Iris's pass in place of the
+`ShaderPacks.farTerrainDepthView` reads, with Iris's planes (`DistantHorizonsDepth.frame`). With OpenGL the merge stays the
+OpenGL path's, from that depth's texture (`DistantHorizonsDepth.read`). With Vulkan, Iris's pass in place of the
 game's draws only what the pack has a program for, and leaves alone a pass with no colour: the
 reason the merge has its own. Before the translucent step Iris closes the main pass, copies the
 depth for the pack (`beginTranslucents`) and opens another: the depth was given back by then, and
@@ -1990,9 +2024,9 @@ the entities its ramp alone, so within the game's render distance they are a lit
 than the game's terrain behind them; where the atmospheric fog ends before the render distance
 (the Nether, thick weather) the game's stays.
 
-`LodistanceSource` reads the ground of its regions held in memory (up to three runs of blocks
+`LodistanceWorld` reads the ground of its regions held in memory (up to three runs of blocks
 per column, the block at the top of each, water over them; no biomes) without its locks, and
-`LodWorld.drawnDistance` its distance setting. Not done yet: Vulkan (the GPU device path, where
+`FarWorld.drawnDistance` its distance setting. Not done yet: Vulkan (the GPU device path, where
 the merge could not be taken back and would change how its terrain looks against clouds and
 particles) and shader packs, where it is left alone (`LodistanceTerrain.merge` says why).
 
@@ -2024,7 +2058,7 @@ it is merged the same way. Not checked in game yet: under Complementary on llvmp
 too slow for the `farfield` scenario. Its fog needs nothing: it moves the game's fog out to its
 own distance (from six tenths of it), the entities' with it, and fogs its terrain with that fog.
 
-Its world has no API: `FarfieldSource` reads its internal classes by reflection (read, never
+Its world has no API: `FarfieldWorld` reads its internal classes by reflection (read, never
 copied): the world of the player's dimension (`LodWorldProvider.current`, asked on the game's
 thread twice a second), whose sections of 32³ voxels at 16 levels of detail are decoded from
 its store on every read, a copy of their own, safe on any thread. A column is read at the finest
@@ -2043,7 +2077,7 @@ game's projection pushed out to its distance (`getProjectionMatrix`). Our figure
 behind it like any mob behind a block, and the occlusion queries see it; its haze is the game's
 terrain fog, which the entities share. Under a shader pack it draws in Iris's terrain phase.
 
-- **Its world** (`compat/FarViewSource`): the top block of each column and, under trees, the
+- **Its world** (`compat/terrain/mod/FarViewWorld`): the top block of each column and, under trees, the
   ground and where the leaves start. Its map of regions is a plain one, filled on the game's
   thread: once a second the game's thread copies the regions' arrays into a map of ours
   (`tick`), which the reader threads read. It draws nothing in a dimension with a ceiling,
@@ -2090,7 +2124,7 @@ checked by starting the `1.21.1-neoforge` client. Its source was read at 1.4.1 (
 network at all, no process, no class loading; files only under `config/ecstatic` and the
 world's save, and a PNG the player picks in a file dialog; `Unsafe` only to unmap its files.
 
-`compat/EcstaticSource` reads its grid of heights and biomes (one file per level of detail, a
+`compat/terrain/mod/EcstaticWorld` reads its grid of heights and biomes (one file per level of detail, a
 sample every 2 to 32 blocks): the ground for the mobs and *Only Over Terrain*. Ecstatic frees a
 file's memory as its server stops, without forgetting it; a read holds the file's lock, as its
 own reads and its closing do, and reads nothing from a closed file.
@@ -2145,7 +2179,7 @@ every `glGet*`, `glIsEnabled` or `glGetQueryObject` stops the game until the dri
 up. The depth steps and the occlusion test keep those few:
 
 - **Uniform locations** are looked up once, when each program is made (`GlPrograms.uniforms`).
-- **Texture sizes and formats, framebuffer attachments** come from `compat/GlCache`. It asks
+- **Texture sizes and formats, framebuffer attachments** come from `compat/gl/GlCache`. It asks
   again once the main render target changes size, and once a second whatever happens. The
   copies `FarDepth` makes are noted as they are made (`GlCache.made`, `deleted`), never asked
   about.
@@ -2164,7 +2198,7 @@ up. The depth steps and the occlusion test keep those few:
 
 macOS never goes past OpenGL 4.1, and LWJGL answers a call to a function the context lacks
 by aborting the JVM (`jni_FatalError`, no exception, no crash report). Every call past 4.1
-goes through `compat/GlCalls`, which asks the context once and goes another way where the
+goes through `compat/gl/GlCalls`, which asks the context once and goes another way where the
 function is missing:
 
 - **Direct state access** (4.5): objects are bound, changed, and the binding found there put
@@ -2193,7 +2227,7 @@ fog on entities has no such limit: past it, a far mob was paler than the land un
 to a flat patch of fog colour near the fog's end.
 
 The game's shaders mix an entity's colour with the fog colour by the fog times that colour's
-alpha. `compat/FarFog` ends the fog at Voxy's limit and multiplies the alpha by the fog Voxy
+alpha. `compat/terrain/FarFog` ends the fog at Voxy's limit and multiplies the alpha by the fog Voxy
 reaches there: the same fog up to the limit, Voxy's from there on.
 
 - `FogRendererMixin` writes that fog into the game's fog buffer, after the game's own (256
@@ -2216,14 +2250,14 @@ distance `d` (`shaders/fog/*/frag.fsh`, its settings through its API) is, with `
 render distance `R` in blocks) and `u = (x - start) / (end - start)`, `min + (max - min)` times
 `u` kept to 0..1 (linear), `1 - e^(-u·density)` (exponential) or `1 - e^(-(u·density)²)`
 (exponential squared, its default), across the ground or in every direction (height fog mixed
-`SPHERICAL`). `compat/DhFog` gives the entities the same through the game's two ramps, whose
+`SPHERICAL`). `compat/terrain/mod/DistantHorizonsFog` gives the entities the same through the game's two ramps, whose
 larger one times the colour's alpha is the fog: the alpha is `max`, one ramp a floor at `min`
 (running from 10⁷ blocks behind to as far ahead, flat over any distance seen), the other the
 slope, on the distance Distant Horizons uses. The slope is exact for a linear fog and a least
 squares fit over two render distances for the others (off by 0.12 at most for the exponential
 squared, 0.2 for the exponential, which thickens fastest at its start). Fitted again when its
 settings change, read once a second. Left out: its height fog, and its *sky colour* fog colour
-(the world's stays). *DH Fog Fix* (`optDhFog`, debug screen, on) turns it off. `DhFogTest`
+(the world's stays). *DH Fog Fix* (`optDhFog`, debug screen, on) turns it off. `DistantHorizonsFogTest`
 checks the fit against Distant Horizons' formula, and the `dhfog` scenario the mobs in the real
 game with Distant Horizons (26.3, `--with distanthorizons`), its fog made thick from 0 to 205
 blocks. `/livinghorizon lod` says whose fog the figures get, its ramps in blocks, and how many
@@ -2234,9 +2268,9 @@ shape and colour; `FogParameters` from 1.21.2), read by every draw until it is s
 a single ramp, smooth (`smoothstep`) from its start to its end. Distant Horizons pushes it out
 to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain. `FarFog.begin` and `end`,
 around the world's entities in `LevelRendererMixin`, set Distant Horizons' fog through
-`compat/GameFog` and put the game's back: one smooth ramp, in every direction or across the
+`compat/terrain/GameFog` and put the game's back: one smooth ramp, in every direction or across the
 ground, its colour's alpha times `max`, fitted by least squares over two render distances
-(`DhFog.fitSmooth`; off by 0.044 at most for its default, 0.04 for a linear fog, 0.19 for the
+(`DistantHorizonsFog.fitSmooth`; off by 0.044 at most for its default, 0.04 for a linear fog, 0.19 for the
 exponential). There is no floor: a `min` above 0 is only followed on average. Voxy is not
 there before 1.21.6, so nothing else changes. The block entities, drawn after, keep the game's.
 
@@ -2251,7 +2285,7 @@ a foggy biome or a boss keep the game's.
 ## Skipping hidden mobs
 
 *Skip Hidden Mobs* (`hideOccludedMobs`) does not draw a distant mob the terrain hides
-entirely, which is cheaper with many mobs. `compat/OcclusionQueries` asks the GPU, against
+entirely, which is cheaper with many mobs. `compat/terrain/depth/OcclusionQueries` asks the GPU, against
 the depth of the picture, where Voxy's or Distant Horizons' terrain already is (merged by
 `FarDepth`):
 
@@ -2272,7 +2306,7 @@ the depth of the picture, where Voxy's or Distant Horizons' terrain already is (
    comes back as soon as one pixel of it would show.
 
 On 26.3's GPU device path (see [Distant Horizons](#distant-horizons)), the boxes are tested
-in `compat/FarDepthGpu` and the answers read back from there, a capped number per frame.
+in `compat/terrain/depth/FarDepthGpu` and the answers read back from there, a capped number per frame.
 
 Why the answer can be trusted:
 

@@ -35,6 +35,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortRangeScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.SkyLightScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SmallMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ComebackScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortViewScenario;
@@ -55,9 +56,12 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSharingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PictureThreadScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.VillagerVariantsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaSwitchScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.LiveCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveFlickerScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveReloadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
@@ -67,6 +71,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFrontScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOrbitScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkTopScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctahedralScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
@@ -136,6 +141,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.UnloadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VehiclesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MobCategoriesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.WalkingPicturesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.WelcomeScenario;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
@@ -156,6 +162,8 @@ import java.util.stream.Collectors;
 public final class LivingHorizonGameTests implements FabricClientGameTest {
     private static final List<Scenario> SCENARIOS = List.of(
             new ImpostorsScenario(),
+            new PictureThreadScenario(),
+            new VillagerVariantsScenario(),
             new DebugPanelScenario(),
             new RestingCostScenario(),
             new PublishCostScenario(),
@@ -168,6 +176,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             OctaFrontScenario.hard(),
             new OctaOrbitScenario(),
             new OctaWalkScenario(),
+            new OctaWalkTopScenario(),
             new SimplificationModesScenario(),
             new BakeReplayScenario(),
             new ThreadAdaptersScenario(),
@@ -176,6 +185,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctaOptionsScenario(),
             new OctaSwitchScenario(),
             new LiveFlickerScenario(),
+            new LiveCrowdScenario(),
             new LiveReloadScenario(),
             new OctaFullScenario(),
             new VideoMemoryScenario(),
@@ -233,6 +243,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OptionsScreenScenario(),
             new DistancePreviewScenario(),
             new LinksScenario(),
+            new WelcomeScenario(),
             new DebugEntriesScenario(),
             new SodiumPagesScenario(),
             new SodiumControlsScenario(),
@@ -266,6 +277,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new StrandedScenario(),
             new EasterEggsScenario(),
             new MoreEggsScenario(),
+            new SkyLightScenario(),
             new EggFiguresScenario(),
             new BirdsScenario(),
             new PerchersScenario(),

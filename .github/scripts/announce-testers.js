@@ -10,12 +10,22 @@
  *   node .github/scripts/announce-testers.js --version 0.21.0-dev.990 --url <release page>
  *        [--thread <post id> --since v0.21.0-dev.984] [--dry]
  *
- * --thread and --since name the post and the tag of the version's previous build, when
- * there is one. The post's id is written to $GITHUB_OUTPUT as `thread=`, for the next
+ * A pull request labelled `testing-pr` or `testing-pr-ping` is called to the testers before
+ * it merges (testing-pr.yml), in a post of its own, in the words of
+ * .github/discord/testing-pr.md, with the changelog entries that pull request adds or changes
+ * alone (those that differ from its base, --within):
+ *
+ *   node .github/scripts/announce-testers.js --version 0.22.1-pr.512.1 --url <release page>
+ *        --pr 512 --title <its title> --link <its page> --base <its base> --within HEAD^1
+ *        [--thread … --since …]
+ *
+ * --thread and --since name the post and the tag of the version's (or the pull request's)
+ * previous build, when there is one. The post's id is written to $GITHUB_OUTPUT as `thread=`, for the next
  * build to find. A post deleted since, or one Discord refuses, gets a new post.
  *
  * DISCORD_ROLE_TESTERS (a repository variable) holds the ID of the role to ping; without
- * it, no ping. testing.yml hands it over only for the `testing-ping` label. Without a webhook the script says so and exits cleanly.
+ * it, no ping. testing.yml hands it over only for the `testing-ping` label, testing-pr.yml for
+ * `testing-pr-ping`. Without a webhook the script says so and exits cleanly.
  */
 'use strict';
 
@@ -27,26 +37,37 @@ const fragments = require('./changelog-fragments');
 const LIMIT = 2000;
 const PROJECT = 'Living Horizon';
 
-/** The release X.Y.Z a dev version previews: 0.21.0-dev.990 -> 0.21.0. */
-const baseOf = version => version.replace(/^v/, '').replace(/-dev\.\d+$/, '');
+/** The release X.Y.Z a dev or pull request version previews: 0.21.0-dev.990, 0.21.0-pr.512.3 -> 0.21.0. */
+const baseOf = version => version.replace(/^v/, '').replace(/-(dev\.\d+|pr\.\d+\.\d+)$/, '');
 
-/** The entries a build announces, as changelog-fragments gives them: [{ part, kind, text }]. */
-function entriesOf(since) {
+/** The entry files added or changed between `ref` and HEAD, or null when git cannot compare them. */
+function changedSince(ref) {
+  try {
+    const diff = execFileSync('git', ['diff', '--name-only', '--diff-filter=AM', ref, 'HEAD', '--', 'changelog/unreleased/'],
+      { encoding: 'utf8', cwd: fragments.ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Set(diff.split('\n').filter(Boolean).map(f => f.replace(/^changelog\/unreleased\//, '')));
+  } catch (e) {
+    console.log('::warning::' + ref + ' cannot be compared with this build: its entries are not told apart.');
+    return null;
+  }
+}
+
+/**
+ * The entries a build announces, as changelog-fragments gives them: [{ part, kind, text }].
+ * Those added or changed since the build before (`since`) and since the pull request's base
+ * (`within`), each when given; the whole changelog with neither.
+ */
+function entriesOf(since, within) {
   const { fragments: waiting, errors } = fragments.read();
   for (const e of errors) console.log('::warning::' + e);
-  if (since) {
-    let diff = null;
-    try {
-      diff = execFileSync('git', ['diff', '--name-only', '--diff-filter=AM', since, 'HEAD', '--', 'changelog/unreleased/'],
-        { encoding: 'utf8', cwd: fragments.ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch (e) {
-      console.log('::warning::' + since + ' cannot be compared with this build: the whole changelog is posted.');
-    }
-    if (diff !== null) {
-      const changed = new Set(diff.split('\n').filter(Boolean).map(f => f.replace(/^changelog\/unreleased\//, '')));
-      return waiting.filter(f => changed.has(f.file))
-        .map(f => ({ part: f.part, kind: f.kind, text: f.kind === fragments.SUMMARY ? f.en : fragments.bullet(f.en, f.refs) }));
-    }
+  let kept = null;
+  for (const ref of [since, within].filter(Boolean)) {
+    const changed = changedSince(ref);
+    if (changed) kept = kept ? new Set([...kept].filter(f => changed.has(f))) : changed;
+  }
+  if (kept) {
+    return waiting.filter(f => kept.has(f.file))
+      .map(f => ({ part: f.part, kind: f.kind, text: f.kind === fragments.SUMMARY ? f.en : fragments.bullet(f.en, f.refs) }));
   }
   const file = fragments.ROOT + '/changelog/en.md';
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -94,8 +115,11 @@ function changelogMessages(entries) {
 }
 
 const TEMPLATE = path.join(fragments.ROOT, '.github', 'discord', 'testers.md');
+const PR_TEMPLATE = path.join(fragments.ROOT, '.github', 'discord', 'testing-pr.md');
 const SECTIONS = ['title', 'first', 'first-empty', 'next', 'next-empty'];
-const PLACEHOLDERS = ['ping', 'version', 'base', 'url', 'since'];
+// {pr}, {title}, {link} and {onto} are the pull request's number, title and page, and what it
+// is built on; empty for develop.
+const PLACEHOLDERS = ['ping', 'version', 'base', 'url', 'since', 'pr', 'title', 'link', 'onto'];
 
 /** The template's sections, by name: the text under each "## name", its comment left out. */
 function readTemplate(text) {
@@ -124,11 +148,18 @@ function fill(template, section, values) {
 }
 
 /** The message that calls the testers, from the template. */
-function announcement(template, { version, url, role, since, changes, opening }) {
+function announcement(template, { version, url, role, since, changes, opening, pr }) {
   const section = (opening ? 'first' : 'next') + (changes ? '' : '-empty');
   return fill(template, section, {
-    ping: role ? '<@&' + role + '>' : 'Testers', version, base: baseOf(version), url, since: since || ''
+    ping: role ? '<@&' + role + '>' : 'Testers', version, base: baseOf(version), url, since: since || '', ...valuesOf(pr)
   });
+}
+
+/** The pull request's placeholders: { pr, title, link, onto }, all empty for develop. */
+function valuesOf(pr) {
+  if (!pr) return { pr: '', title: '', link: '', onto: '' };
+  const onto = pr.base === 'main' ? 'the latest release' : 'the current development version';
+  return { pr: pr.number, title: pr.title, link: pr.link, onto };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -164,10 +195,15 @@ async function main(argv) {
   const url = argument(argv, '--url');
   let thread = argument(argv, '--thread');
   const since = thread ? argument(argv, '--since') : '';
-  if (!version || !url) {
-    console.error('usage: announce-testers.js --version X.Y.Z-dev.N --url <release page> [--thread <id> --since <tag>] [--dry]');
+  const number = argument(argv, '--pr');
+  const pr = number ? { number, title: argument(argv, '--title'), link: argument(argv, '--link'), base: argument(argv, '--base') } : null;
+  const within = argument(argv, '--within');
+  if (!version || !url || (pr && !/^\d+$/.test(number))) {
+    console.error('usage: announce-testers.js --version X.Y.Z-dev.N --url <release page> [--thread <id> --since <tag>]'
+      + ' [--pr <number> --title <title> --link <page> --base <branch> --within <base>] [--dry]');
     return 2;
   }
+  const what = pr ? 'pull request #' + pr.number : baseOf(version);
   let role = (process.env.DISCORD_ROLE_TESTERS || '').trim();
   if (role && !/^\d+$/.test(role)) {
     console.log('::warning::DISCORD_ROLE_TESTERS is not a role ID: announced without a ping.');
@@ -179,15 +215,15 @@ async function main(argv) {
     return 0;
   }
 
-  const template = readTemplate(fs.readFileSync(TEMPLATE, 'utf8'));
+  const template = readTemplate(fs.readFileSync(pr ? PR_TEMPLATE : TEMPLATE, 'utf8'));
   const send = async (opening, entries) => {
     const changes = changelogMessages(entries);
     const first = {
       username: PROJECT,
-      content: announcement(template, { version, url, role, since, changes: changes.length > 0, opening }),
+      content: announcement(template, { version, url, role, since, changes: changes.length > 0, opening, pr }),
       allowed_mentions: role ? { parse: [], roles: [role] } : { parse: [] }
     };
-    if (opening) first.thread_name = fill(template, 'title', { base: baseOf(version), version }).slice(0, 100);
+    if (opening) first.thread_name = fill(template, 'title', { base: baseOf(version), version, ...valuesOf(pr) }).slice(0, 100);
     const rest = changes.map(content => ({ username: PROJECT, content, allowed_mentions: { parse: [] } }));
     if (dry) {
       console.log(JSON.stringify({ thread: opening ? '(new post)' : thread, messages: [first].concat(rest) }, null, 2));
@@ -209,15 +245,15 @@ async function main(argv) {
 
   let result = null;
   if (thread) {
-    result = await send(false, entriesOf(since));
+    result = await send(false, entriesOf(since, within));
     if (!result.ok) {
       // Deleted, locked, or the webhook moved to another channel: a new post, from the start.
-      console.log('::warning::The post of ' + baseOf(version) + ' refused the message (' + result.answer.status + ' '
+      console.log('::warning::The post of ' + what + ' refused the message (' + result.answer.status + ' '
         + result.answer.text.slice(0, 200) + '): opening a new one.');
       thread = '';
     }
   }
-  if (!thread) result = await send(true, entriesOf(''));
+  if (!thread) result = await send(true, entriesOf('', within));
   if (!result.ok) {
     console.log('::error::Discord answered ' + result.answer.status + ' ' + result.answer.text.slice(0, 200));
     return 1;
@@ -227,7 +263,7 @@ async function main(argv) {
   return result.partial ? 1 : 0;
 }
 
-module.exports = { baseOf, changelogMessages, readTemplate, announcement, TEMPLATE, LIMIT };
+module.exports = { baseOf, changelogMessages, readTemplate, announcement, fill, entriesOf, TEMPLATE, PR_TEMPLATE, LIMIT };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(code => process.exit(code), e => { console.error(e); process.exit(1); });

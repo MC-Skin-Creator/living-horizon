@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -35,14 +35,20 @@ import java.util.function.Consumer;
  * failed, the pack draws the nearest frame as before ({@link ImpostorAtlas#octahedralLive()}).
  */
 public final class LiveTiles {
-    /** Pixels along a side of the live texture. */
-    static final int SIZE = 1024;
+    /**
+     * Pixels along a side of the live texture: as it is made, and at most. It grows as the figures in view
+     * ask for more room, and shrinks back once they are gone ({@link LiveSlots#side}): 4 MB for a few
+     * hundred figures, 16 for about a thousand, 64 at most.
+     */
+    static final int SMALLEST = 1024, LARGEST = 4096;
 
     /** The live texture, as render types name it. */
     public static final Identifier ID = Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/live");
 
-    private static final LiveSlots SLOTS = new LiveSlots(SIZE, SIZE);
+    private static final LiveSlots SLOTS = new LiveSlots(SMALLEST, LARGEST);
     private static @Nullable AbstractTexture texture;
+    /** Pixels along a side of {@link #texture}, 0 without one: what the tiles are read by, until it is made again. */
+    private static int side;
     private static @Nullable RenderType type;
     /** Set once drawing them threw: the pack draws the nearest frame for the rest of the game. */
     private static boolean failed;
@@ -114,7 +120,7 @@ public final class LiveTiles {
      */
     static void tileUv(int slot, float[] uv) {
         int x = SLOTS.x(slot), y = SLOTS.y(slot), shown = SLOTS.shown(slot);
-        float size = SIZE;
+        float size = side;
         uv[0] = x / size;
         uv[1] = (x + shown) / size;
         if (ImpostorAtlas.backend().liveFlipped()) {
@@ -167,16 +173,15 @@ public final class LiveTiles {
         try {
             scale = ShaderPacks.renderScale();
             drawnLast = 0;
-            if (!ImpostorRenderer.anyLive()) return;
+            boolean any = ImpostorRenderer.anyLive();
+            // Shrunk with nobody left in view: its room is given back all the same.
+            if (!any && texture == null) return;
             Minecraft minecraft = Minecraft.getInstance();
-            if (texture == null) {
-                texture = ImpostorAtlas.backend().createLive("living horizon live impostors", SIZE, SIZE);
-                if (texture == null) {
-                    failed = true;
-                    return;
-                }
-                ImpostorAtlas.register(ID, texture);
+            if (side != SLOTS.side() && !make(SLOTS.side())) {
+                failed = true;
+                return;
             }
+            if (!any) return;
             ImpostorAtlas.backend().drawLive(minecraft, texture, LiveTiles::submit);
             drawnTotal += drawnLast;
         } catch (RuntimeException | LinkageError e) {
@@ -190,6 +195,22 @@ public final class LiveTiles {
         }
     }
 
+    /**
+     * The live texture made, or made again at another size, just before this frame's tiles are drawn: the
+     * world drew from the one before already, and the next frame's from this one, where every tile claimed
+     * is by then. False when the backend makes none.
+     */
+    private static boolean make(int pixels) {
+        AbstractTexture made = ImpostorAtlas.backend().createLive("living horizon live impostors", pixels, pixels);
+        if (made == null) return false;
+        if (texture != null) ImpostorAtlas.release(ID, texture);
+        texture = made;
+        side = pixels;
+        ImpostorAtlas.register(ID, made);
+        SLOTS.redraw();
+        return true;
+    }
+
     private static void submit(Sink sink) {
         drawnLast = ImpostorRenderer.submitLive(sink);
     }
@@ -199,13 +220,14 @@ public final class LiveTiles {
         if (texture != null) {
             ImpostorAtlas.release(ID, texture);
             texture = null;
+            side = 0;
         }
         if (SLOTS.used() > 0) SLOTS.clear();
     }
 
     /** Bytes of video memory the live texture takes, once made. */
     public static long memory() {
-        return texture == null ? 0 : (long) SIZE * SIZE * ImpostorAtlas.PIXEL_BYTES;
+        return (long) side * side * ImpostorAtlas.PIXEL_BYTES;
     }
 
     /** Tiles drawn in the last frame. */
@@ -234,7 +256,7 @@ public final class LiveTiles {
     }
 
     /**
-     * What the live texture holds, {@link #SIZE} square, rows as {@link BakeBackend#read} gives them,
+     * What the live texture holds, {@link #size} square, rows as {@link BakeBackend#read} gives them,
      * handed to {@code done} on the render thread, now or frames later; null without one. For the game tests.
      */
     public static void read(Consumer<int @Nullable []> done) {
@@ -242,11 +264,11 @@ public final class LiveTiles {
             done.accept(null);
             return;
         }
-        ImpostorAtlas.backend().read(texture, 0, SIZE, SIZE, done);
+        ImpostorAtlas.backend().read(texture, 0, side, side, done);
     }
 
-    /** Pixels along a side of the live texture. */
+    /** Pixels along a side of the live texture now, 0 without one. */
     public static int size() {
-        return SIZE;
+        return side;
     }
 }

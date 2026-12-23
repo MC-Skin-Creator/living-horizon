@@ -21,7 +21,9 @@ Windows only for the keys (the bench machine).
 from __future__ import annotations
 
 import json
+import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -197,6 +199,31 @@ def install(game: str, loader: str, home: Path, version_of_loader: str | None = 
     return version
 
 
+# --- The crowd ---------------------------------------------------------------------------------
+# A view of its own, in a world of its own: a usual world nobody explored, where the mod foresees
+# thousands of mobs, as for a player who raised *Max Mobs* and *Mob Render Distance*. The scene
+# above holds 300, too few to show what they cost. Change the world or the view: raise CROWD_VERSION.
+CROWD_VERSION = 1
+CROWD_VIEW = (0.5, 150, 0.5, 0, 25)
+# With a shader pack, a crowd of its own: a thousand mobs standing on flat ground, large on screen (a
+# narrow field of view), all pictured. More than a pack's live texture first holds (about 600), where
+# those left out stay 3D models. Change them: raise CROWD_SHADED_VERSION.
+CROWD_SHADED_VERSION = 1
+CROWD_SHADED_VIEW = (0.5, -48, 0.5, 0, 5)
+CROWD_SHADED_MOBS = 1000
+CROWD_SHADED = {"maxDistantMobs": 4000, "mobMaxDistance": 4000, "onlyOverTerrain": False, "seedMobs": False,
+                "optTinyCulling": False, "hideOccludedMobs": False, "debugAllPictured": True}
+CROWD_RENDER_DISTANCE = 8
+CROWD_MOBS = {"seedMobs": True, "maxDistantMobs": 4000, "mobMaxDistance": 4000, "onlyOverTerrain": False,
+              # Most of them are smaller than a pixel this far, and skipped: 18 of 3900 were drawn.
+              "optTinyCulling": False}
+# Seconds: the longest wait for every mob to be foreseen and chosen, and the shortest measure
+# (the mod writes what it costs every five).
+CROWD_MOST, CROWD_MEASURE = 240, 20
+# Fewer mobs held is no crowd: the view failed. Their fog hides most of them in the picture, without
+# a far terrain mod: this view is for what they cost.
+CROWD_LEAST = 3000
+
 # --- The scene ---------------------------------------------------------------------------------
 
 def scene_commands() -> list[str]:
@@ -285,16 +312,11 @@ def golem(x: int, z: int, yaw: int, number: int) -> str:
     return mob("iron_golem", x, FEET, z, 1, number)
 
 
-def scene(home: Path, game: str) -> Path:
-    """The scene's world for a game version, made once by that version's own dedicated server and
-    kept (`worlds/<game>/scene-<SCENE_VERSION>`) until the scene changes: no upgrade at each launch."""
-    world = home / "worlds" / game / f"scene-{SCENE_VERSION}"
-    if (world / "level.dat").is_file():
-        return world
+def start_server(home: Path, game: str, folder: str, level_type: str) -> tuple[subprocess.Popen, Path]:
+    """A game version's own dedicated server, started on a new world named `scene` in `worlds/<game>/<folder>`."""
     install(game, "vanilla", home)
-    mc = minecraft_dir(home)
-    data = json.loads((mc / "versions" / game / f"{game}.json").read_text("utf-8"))
-    server_dir = home / "worlds" / game / f"server-{SCENE_VERSION}"
+    data = json.loads((minecraft_dir(home) / "versions" / game / f"{game}.json").read_text("utf-8"))
+    server_dir = home / "worlds" / game / folder
     if server_dir.is_dir():
         shutil.rmtree(server_dir)
     server_dir.mkdir(parents=True)
@@ -302,7 +324,7 @@ def scene(home: Path, game: str) -> Path:
     download(data["downloads"]["server"]["url"], server_dir / "server.jar")
     (server_dir / "eula.txt").write_text("eula=true\n")
     (server_dir / "server.properties").write_text("\n".join([
-        "level-name=scene", "level-type=minecraft\\:flat", f"level-seed={SEED}", "generate-structures=false",
+        "level-name=scene", f"level-type={level_type}", f"level-seed={SEED}", "generate-structures=false",
         "spawn-protection=0", "online-mode=false", "gamemode=spectator",
         # Not peaceful: the Nether's and the End's monsters would be refused, or removed as the world
         # opens. They have no AI, and nothing spawns on its own (the spawn rules are off).
@@ -311,9 +333,103 @@ def scene(home: Path, game: str) -> Path:
         # animal and villager, summoned ones too. The spawn rules are off, and whatever came while the
         # chunks were made is removed before the mobs are placed.
         "view-distance=10", ""]))
-    say(f"making the scene's world with the vanilla {game} server (once)")
-    server = subprocess.Popen([java_for(game, home), "-Xmx3G", "-jar", "server.jar", "--nogui"], cwd=server_dir,
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    say(f"making a world with the vanilla {game} server (once)")
+    return subprocess.Popen([java_for(game, home), "-Xmx3G", "-jar", "server.jar", "--nogui"], cwd=server_dir,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True), server_dir
+
+
+def crowd_world(home: Path, game: str) -> Path:
+    """The crowd's world, made once (`worlds/<game>/crowd-<CROWD_VERSION>`): a usual one, left
+    unexplored but for its spawn, its time and weather stopped. Mobs may spawn: with that rule off
+    the game puts none in new land, and the mod foresees none. The player is a spectator, round whom
+    nothing spawns later."""
+    world = home / "worlds" / game / f"crowd-{CROWD_VERSION}"
+    if (world / "level.dat").is_file():
+        return world
+    server, server_dir = start_server(home, game, f"crowd-server-{CROWD_VERSION}", "minecraft\\:normal")
+    out: list[str] = []
+    try:
+        for line in server.stdout:
+            out.append(line)
+            if "Done (" in line:
+                rules = [c for c in scene_commands() if c.startswith(("gamerule", "time", "weather"))
+                         and not re.match(r"gamerule (doMobSpawning|spawn_mobs) ", c)]
+                server.stdin.write("\n".join([*rules, "save-all flush", "stop", ""]))
+                server.stdin.flush()
+        server.wait(timeout=300)
+    finally:
+        if server.poll() is None:
+            server.kill()
+    if server.returncode != 0 or not (server_dir / "scene" / "level.dat").is_file():
+        raise RuntimeError(f"the crowd's world was not made:\n{''.join(out[-30:])}")
+    shutil.copytree(server_dir / "scene", world)
+    (world / "session.lock").unlink(missing_ok=True)
+    shutil.rmtree(server_dir, ignore_errors=True)
+    return world
+
+
+def crowd_shaded_world(home: Path, game: str) -> Path:
+    """The world of the crowd seen with a shader pack, made once: flat, its mobs without AI in front
+    of the view, 45 to 125 blocks away (nearer, the game draws them itself)."""
+    world = home / "worlds" / game / f"crowd-shaded-{CROWD_SHADED_VERSION}"
+    if (world / "level.dat").is_file():
+        return world
+    server, server_dir = start_server(home, game, f"crowd-shaded-server-{CROWD_SHADED_VERSION}", "minecraft\\:flat")
+    out: list[str] = []
+
+    def wait_for(pattern: str) -> str:
+        for line in server.stdout:
+            out.append(line)
+            if re.search(pattern, line):
+                return line
+        raise RuntimeError(f"the crowd's server never said {pattern!r}:\n{''.join(out[-30:])}")
+
+    def run(*commands: str) -> None:
+        server.stdin.write("\n".join([*commands, ""]))
+        server.stdin.flush()
+
+    rows = random.Random(CROWD_SHADED_MOBS)
+    summons = []
+    for number in range(CROWD_SHADED_MOBS):
+        z = math.sqrt(rows.uniform(45 ** 2, 125 ** 2))
+        summons.append(mob(["cow", "pig", "sheep", "wolf"][number % 4], int(rows.uniform(-0.42, 0.42) * z), FEET, int(z), 4, number))
+    try:
+        wait_for(r"Done \(")
+        run(*[c for c in scene_commands() if c.startswith(("gamerule", "time", "weather"))], "forceload add -64 -16 63 143")
+        # The entities load after the blocks: placed again until all of them stay.
+        for attempt in range(4):
+            time.sleep(15 + 20 * attempt)
+            run("kill @e[type=!minecraft:player]")
+            time.sleep(3)
+            run(*summons, "say crowd placed")
+            wait_for("crowd placed")
+            time.sleep(3)
+            run(f"execute if entity @e[tag={TAG}]")
+            found = re.search(r"count: (\d+)", wait_for(r"Test (passed|failed)"), re.IGNORECASE)
+            if found and int(found.group(1)) == CROWD_SHADED_MOBS:
+                break
+        else:
+            raise RuntimeError(f"the crowd's mobs did not all stay: {found and found.group(1)} of {CROWD_SHADED_MOBS}")
+        run("forceload remove all", "save-all flush", "stop")
+        # Its last lines read, or it would wait for room to write them.
+        out.extend(server.stdout)
+        server.wait(timeout=300)
+    finally:
+        if server.poll() is None:
+            server.kill()
+    shutil.copytree(server_dir / "scene", world)
+    (world / "session.lock").unlink(missing_ok=True)
+    shutil.rmtree(server_dir, ignore_errors=True)
+    return world
+
+
+def scene(home: Path, game: str) -> Path:
+    """The scene's world for a game version, made once by that version's own dedicated server and
+    kept (`worlds/<game>/scene-<SCENE_VERSION>`) until the scene changes: no upgrade at each launch."""
+    world = home / "worlds" / game / f"scene-{SCENE_VERSION}"
+    if (world / "level.dat").is_file():
+        return world
+    server, server_dir = start_server(home, game, f"server-{SCENE_VERSION}", "minecraft\\:flat")
     out: list[str] = []
 
     def wait_for(pattern: str, seconds: int) -> str:
@@ -425,19 +541,23 @@ def scene(home: Path, game: str) -> Path:
 
 # --- One launch, every viewpoint ---------------------------------------------------------------
 
-def prepare(game_dir: Path, mods: list[Path], world: Path, packs: list[Path], version: int | None,
-            uncapped: bool = False) -> None:
-    """A game's folder: its mods, a copy of the scene, its settings. `uncapped`: no frame rate cap
-    (260 is the game's "unlimited"), for a run whose frame rate is measured; 60 otherwise, so that
-    games side by side share the graphics card."""
-    # A game just stopped may hold its files for a moment longer.
+def clear(game_dir: Path) -> None:
+    """Deletes a game's folder. A game just stopped may hold its files for a moment longer."""
     for _ in range(30):
         try:
             if game_dir.is_dir():
                 shutil.rmtree(game_dir)
-            break
+            return
         except PermissionError:
             time.sleep(2)
+
+
+def prepare(game_dir: Path, mods: list[Path], world: Path, packs: list[Path], version: int | None,
+            uncapped: bool = False, crowd: bool = False) -> None:
+    """A game's folder: its mods, a copy of the scene, its settings. `uncapped`: no frame rate cap
+    (260 is the game's "unlimited"), for a run whose frame rate is measured; 60 otherwise, so that
+    games side by side share the graphics card."""
+    clear(game_dir)
     (game_dir / "mods").mkdir(parents=True)
     for jar in mods:
         try:
@@ -452,7 +572,8 @@ def prepare(game_dir: Path, mods: list[Path], world: Path, packs: list[Path], ve
     level["Data"]["allowCommands"] = nbtlib.Byte(1)
     level.save()
     (game_dir / "options.txt").write_text("\n".join(([f"version:{version}"] if version else []) + [
-        f"renderDistance:{RENDER_DISTANCE}", "simulationDistance:12", "fov:0.0", "guiScale:2", "bobView:false",
+        f"renderDistance:{CROWD_RENDER_DISTANCE if crowd else RENDER_DISTANCE}", "simulationDistance:12",
+        f"fov:{-1.0 if crowd and packs else 0.0}", "guiScale:2", "bobView:false",
         'renderClouds:"false"', "entityDistanceScaling:0.5", "pauseOnLostFocus:false", "onboardAccessibility:false",
         "skipMultiplayerWarning:true", "joinedFirstServer:true", "tutorialStep:none", "fullscreen:false",
         "soundCategory_master:0.0", f"maxFps:{260 if uncapped else 60}", "enableVsync:false", "lang:en_us", "darkMojangStudiosBackground:false",
@@ -469,6 +590,10 @@ def prepare(game_dir: Path, mods: list[Path], world: Path, packs: list[Path], ve
                    | {"minecraft:happy_ghast", "minecraft:mannequin"})
     config = {"version": 1000, "skyBirds": False, "easterEggs": False, "offlineLife": False,
               "animationMaxDistance": 1, "seedMobs": False, "debugHud": False, "stillMobTypes": still}
+    if crowd:
+        # The mod's own settings but for the crowd's: its mobs stroll, as a player's do.
+        config = {"version": 1000, "skyBirds": False, "easterEggs": False, "debugHud": False,
+                  **(CROWD_SHADED if packs else CROWD_MOBS)}
     (game_dir / "config" / "livinghorizon.json").write_text(json.dumps(config, indent=2), "utf-8")
     # Distant Horizons draws clouds of its own, which drift with time: no two runs would match.
     (game_dir / "config" / "DistantHorizons.toml").write_text(
@@ -519,9 +644,12 @@ class Guard:
       put back where and as it was first seen, without being activated;
     - a window that has the focus gives it up: the game lets the mouse go."""
 
-    def __init__(self, root: int):
+    def __init__(self, root: int, sdl: bool = False):
         import threading
         self.root = root
+        # Known from the start, not once the world is open: the window takes the focus as it opens,
+        # and SDL keeps it, with the user's mouse, whatever it is told.
+        self.sdl = sdl
         self.places: dict[int, tuple] = {}
         self.stopped = threading.Event()
         self.thread = threading.Thread(target=self.run, daemon=True)
@@ -563,7 +691,7 @@ class Guard:
                 user32.SetWindowPos(hwnd, 0, x, y, w, h, 0x0004 | 0x0010)  # SWP_NOZORDER, SWP_NOACTIVATE
             if user32.GetForegroundWindow() == hwnd:
                 release(hwnd)
-                if hwnd in SDL_WINDOWS:
+                if self.sdl:
                     give_focus_away(hwnd)
 
     def stop(self) -> None:
@@ -873,17 +1001,21 @@ def pids(root: int) -> set[int]:
 
 def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wait: float, out: Path,
            warm: bool = False, packs: list[Path] = (), shader_settle: int = 40, voxy: bool = False,
-           memory: str = "3G", timeout: int = 900, fps: int = 0) -> dict:
+           memory: str = "3G", timeout: int = 900, fps: int = 0, crowd: bool = False, drive=None) -> dict:
     """Starts the game in the scene, lets it settle, then goes from viewpoint to viewpoint and takes
     a pair of pictures at each, without shaders, then once more with each pack; closes the game.
     `warm`: a tour of the scene instead of the pictures, so that the far terrain mods build all of
     it, then a clean close so that they write it out. `fps`: the frame rate read for that many
-    seconds at the spot, without shaders."""
+    seconds at the spot, without shaders. `crowd`: the crowd's view alone, with what the mod costs.
+    `drive`: what to do in the game instead of all that, once it has settled, called with the
+    process, the window, the log, the screenshots' folder and the result to fill (the shader bench)."""
     import minecraft_launcher_lib as mll
     from bench import stop_tree
     arguments = [f"-Xmx{memory}"]
     inbox = game_dir / "lh-bench-inbox"
     arguments.append(f"-javaagent:{agent_jar(home)}={inbox}")
+    if crowd:
+        arguments.append("-Dlh.perfLog=true")
     options = {"username": USERNAME, "uuid": PLAYER_UUID, "token": "0", "gameDirectory": str(game_dir),
                "executablePath": java_for(game, home), "jvmArguments": arguments,
                "customResolution": True, "resolutionWidth": str(WIDTH), "resolutionHeight": str(HEIGHT),
@@ -898,7 +1030,7 @@ def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wai
     joined = None
     hwnd = None
     result: dict = {"ok": False, "stopped": None, "shots": []}
-    guard = Guard(process.pid)
+    guard = Guard(process.pid, sdl(game))
     try:
         while process.poll() is None and time.time() - started < timeout:
             time.sleep(2)
@@ -928,6 +1060,9 @@ def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wai
             SDL_WINDOWS.add(hwnd)
         shots = game_dir / "screenshots"
         pictures = time.time()
+        if drive:
+            drive(process, hwnd, latest, shots, result)
+            return result
         if warm and voxy:
             # Voxy reads the save into its terrain, one dimension at a time: the one the player is in.
             for dimension in ["minecraft:overworld", *OTHER_TOURS]:
@@ -964,6 +1099,10 @@ def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wai
                 result["stopped"] = "the game did not close by itself: its far terrain may be half written"
             return result
         press(hwnd, "F1")
+        if crowd:
+            result["stopped"] = crowd_view(hwnd, latest, game_dir, out, result, max(fps, CROWD_MEASURE), next(iter(packs), None))
+            result["ok"] = result["stopped"] is None
+            return result
         # Without shaders, then with each pack: changed in the same game (Iris's settings read again
         # on its reload key, Oculus's too).
         for pack in [None, *packs]:
@@ -1036,6 +1175,80 @@ def launch(home: Path, version: str, game: str, game_dir: Path, settle: int, wai
         result["seconds"] = int(time.time() - started)
         if latest.is_file():
             shutil.copy2(latest, out / "game.log")
+
+
+def perf_windows(log: Path) -> list[dict]:
+    """What the mod's performance log says (`-Dlh.perfLog=true`, a window every five seconds): the
+    milliseconds its code takes a frame, in all and by section, and a tick, the copies it holds and
+    the figures drawn."""
+    windows: list[dict] = []
+    for line in log.read_text("utf-8", "replace").splitlines() if log.is_file() else []:
+        if "[LH-PERF] " not in line:
+            continue
+        said = line.split("[LH-PERF] ", 1)[1]
+        if re.match(r"window \d+:", said):
+            windows.append({})
+        elif windows and (found := re.match(r"cpu ([\d.]+) ms/frame in all: (.*)", said)):
+            windows[-1]["cpu"] = float(found.group(1))
+            windows[-1]["sections"] = {name: float(ms) for name, ms in re.findall(r"(?:^|\| )(.+?) ([\d.]+) ms/frame", found.group(2))}
+        elif windows and (found := re.match(r"drawn last frame: (\d+) models .*?(\d+) pictures", said)):
+            windows[-1]["models"], windows[-1]["pictures"] = int(found.group(1)), int(found.group(2))
+            windows[-1]["drawn"] = int(found.group(1)) + int(found.group(2))
+        elif windows and (found := re.match(r"panel Cost: ([\d.]+) ms/tick", said)):
+            windows[-1]["tick"] = float(found.group(1))
+        elif windows and (found := re.match(r"panel Mobs: .*?(\d+) built, (\d+) waiting", said)):
+            windows[-1]["copies"], windows[-1]["waiting"] = int(found.group(1)), int(found.group(2))
+    return [w for w in windows if "drawn" in w]
+
+
+def crowd_view(hwnd: int, log: Path, game_dir: Path, out: Path, result: dict, seconds: int,
+               pack: Path | None = None) -> str | None:
+    """The crowd's view, with a shader pack if one is given: waits until as many figures
+    are drawn as will be, a pair of pictures, the
+    frame rate, and what the mod's code took of each frame meanwhile. What went wrong, if anything."""
+    x, y, z, yaw, pitch = CROWD_SHADED_VIEW if pack else CROWD_VIEW
+    if not teleport(hwnd, log, x, y, z, yaw, pitch):
+        return "crowd: the teleport never ran"
+    if pack and not shaders_on(hwnd, log, game_dir, pack.name):
+        return f"crowd: the shader pack {pack.name} never loaded, or Iris gave it up"
+    terrain = terrain_ready(hwnd, game_dir)
+    # Foreseen a batch at a time, then built a few a tick, and the nearest chosen again meanwhile (620
+    # drawn for 25 s, then 265): done once eight windows draw the same.
+    first, deadline = len(perf_windows(log)), time.time() + CROWD_MOST
+    while time.time() < deadline:
+        last = perf_windows(log)[first:][-8:]
+        drawn = [w["drawn"] for w in last]
+        if len(last) == 8 and (min(drawn) >= CROWD_SHADED_MOBS * 0.8 if pack else min(w.get("copies", 0) for w in last) >= CROWD_LEAST) \
+                and max(drawn) - min(drawn) <= max(5, max(drawn) * 0.05):
+            break
+        time.sleep(1)
+    else:
+        return f"crowd: the mobs never settled in {CROWD_MOST} s, the last windows drew {drawn}"
+    shots = game_dir / "screenshots"
+    pair, waited = settled_pair(hwnd, shots, set(shots.glob("*.png")) if shots.is_dir() else set(),
+                                still=SHADED_STILL if pack else PLAIN_STILL)
+    if not pair:
+        return "crowd: no screenshot came"
+    for picture, letter in zip(pair, "ab"):
+        shutil.copy2(picture, out / f"crowd-{letter}.png")
+    result["shots"].append("crowd")
+    result["terrain"], result["waited"] = {"crowd": terrain}, {"crowd": waited}
+    # The window the pictures were taken in is left out of the measure.
+    started = len(perf_windows(log)) + 1
+    result["fps"] = measure_fps(hwnd, game_dir, seconds + 5)
+    windows = perf_windows(log)[started:]
+    if not result["fps"] or not windows:
+        return "crowd: the frame rate or the mod's cost was not read"
+    names = sorted({name for w in windows for name in w["sections"]})
+    result["mod"] = {"cpu": round(sum(w["cpu"] for w in windows) / len(windows), 3),
+                     "tick": round(sum(w.get("tick", 0) for w in windows) / len(windows), 3),
+                     "copies": windows[-1].get("copies"), "drawn": windows[-1]["drawn"], "models": windows[-1]["models"],
+                     # Models and pictures drawn, every five seconds since the view was reached: how soon they come.
+                     "since": [[w["models"], w["pictures"]] for w in perf_windows(log)[first:]], "windows": len(windows),
+                     "sections": {n: round(sum(w["sections"].get(n, 0) for w in windows) / len(windows), 3) for n in names}}
+    say(f"  crowd: {result['fps']['mean']} fps, the mod {result['mod']['cpu']} ms a frame and {result['mod']['tick']} a tick, "
+        f"{windows[-1]['drawn']} figures drawn of {result['mod']['copies']}, {windows[-1]['models']} as models")
+    return None
 
 
 def terrain_ready(hwnd: int, game_dir: Path, most: float = 40) -> str:
@@ -1222,26 +1435,26 @@ def warm_up(home: Path, node: str, tables: dict, jar: Path, extra_mods: list[Pat
 
 def play(home: Path, node: str, tables: dict, jar: Path, extra_mods: list[Path], packs: list[Path], out: Path,
          settle: int, wait: float, version_of_loader: str | None, instance: str, shader_settle: int = 40,
-         memory: str = "3G", fps: int = 0) -> dict:
+         memory: str = "3G", fps: int = 0, crowd: bool = False) -> dict:
     """One jar on one node with a set of mods: one launch, every viewpoint. The far terrain a
     warm-up built is put back into the world first."""
     game, loader = node_parts(node, tables)
     version = install(game, loader, home, version_of_loader)
-    world = scene(home, game)
+    world = (crowd_shaded_world if packs else crowd_world)(home, game) if crowd else scene(home, game)
     out.mkdir(parents=True, exist_ok=True)
     # A folder per game: several run at once.
     game_dir = home / "instances-jar" / instance
-    prepare(game_dir, [jar, *extra_mods], world, packs, data_version(home, game), uncapped=fps > 0)
+    prepare(game_dir, [jar, *extra_mods], world, packs, data_version(home, game), uncapped=fps > 0 or crowd, crowd=crowd)
     key = lod_key(extra_mods)
     if key and lod_cache(home, game, key).is_dir():
         restore_lod(game_dir, lod_cache(home, game, key))
     result = launch(home, version, game, game_dir, settle, wait, out, packs=packs,
-                    shader_settle=shader_settle, memory=memory, fps=fps)
+                    shader_settle=shader_settle, memory=memory, fps=fps, crowd=crowd)
     failures = [result["stopped"]] if result["stopped"] else []
     if not result["ok"] and (out / "game.log").is_file():
         text = (out / "game.log").read_text("utf-8", "replace")
         failures += [l.strip() for l in text.splitlines() if re.search(r"Exception|ERROR|FATAL", l)][:8]
     return {"ok": result["ok"], "stopped": result["stopped"], "failures": failures, "shots": result["shots"],
             "stats": {}, "waited": result.get("waited", {}), "terrain": result.get("terrain", {}),
-            "fps": result.get("fps", {}),
+            "fps": result.get("fps", {}), **({"mod": result["mod"]} if "mod" in result else {}),
             "minutes": round(result.get("seconds", 0) / 60, 1)}

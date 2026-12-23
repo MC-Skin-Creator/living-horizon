@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * far terrain's depth worked on that frame ({@code FarDepth.needed}), around it: with birds
  * all over the sky, that was most of the picture, every frame, for birds nothing could hide.
  *
- * <p>Once a second the far world is asked, off the game's thread ({@link LodWorld#blocked}),
+ * <p>Once a second the far world is asked, off the game's thread ({@link FarWorld#blocked}),
  * whether its terrain stands on the line from the eye to a point {@link #BELOW} blocks under
  * each such bird. Terrain is a height field: a line clear to that point is clear to the bird
  * too, with room for the bird to move, or the eye, until the next answer. A bird found clear
@@ -69,7 +69,7 @@ final class OpenSky {
         }
         long now = System.nanoTime();
         asking.set(true);
-        LodWorld.blocked(eye, xs, ys, zs, 1).whenComplete((blocked, error) -> {
+        FarWorld.blocked(eye, xs, ys, zs, 1).whenComplete((blocked, error) -> {
             asking.set(false);
             for (int i = 0; i < xs.length; i++) {
                 boolean clear = error == null && blocked != null && !blocked[i];

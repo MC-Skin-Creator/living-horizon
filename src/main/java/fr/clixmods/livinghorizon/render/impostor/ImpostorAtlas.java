@@ -8,8 +8,8 @@ import net.minecraft.client.renderer.state.CameraRenderState;
 //? if <1.21.6
 //import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
-import fr.clixmods.livinghorizon.compat.ShaderPacks;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
@@ -545,13 +545,6 @@ public final class ImpostorAtlas {
     private static boolean octahedralNormals;
     /** Frames along a side of the octahedral sheets ({@code impostorOctaGrid}). */
     private static int grid = 8;
-    /** Frames along a side of the octahedral sheets of a walk's steps, at most. */
-    static final int WALK_GRID = 4;
-
-    /** Frames along a side of the octahedral sheets of a walk's steps, beside resting ones of {@code grid}. */
-    public static int walkGrid(int grid) {
-        return Math.min(grid, WALK_GRID);
-    }
     /** The mod's own figures (birds): never octahedral, one tile tall. */
     private static final Set<ImpostorKey> FIGURES = new HashSet<>();
 
@@ -644,10 +637,9 @@ public final class ImpostorAtlas {
     public static ImpostorKey shown(ImpostorKey key) {
         if (ImpostorKey.octahedral(key) != null || !octahedral(key)) return key;
         boolean shader = octahedralShader;
-        // The steps of a walk are seen for a moment, far away: a coarser grid, a quarter of the
-        // views of a 8×8 sheet, since baked from every side they made most of the waiting.
-        int frames = ImpostorKey.walk(key) != null ? walkGrid(grid) : grid;
-        return ImpostorKey.octahedral(key, frames, shader, shader ? octahedralNormals : relief);
+        // The steps of a walk on the resting picture's grid too: on a coarser one, a step seen
+        // from above is not the figure its resting picture shows a moment before.
+        return ImpostorKey.octahedral(key, grid, shader, shader ? octahedralNormals : relief);
     }
 
     /** Blocks along a side of an octahedral frame: the box seen across, from any side or above. */
@@ -884,7 +876,7 @@ public final class ImpostorAtlas {
     /** The game's textures were reloaded: every picture may be out of date. */
     public static void invalidate() {
         dirty = true;
-        CreatureCompats.reloaded();
+        MobCompats.reloaded();
     }
 
     /**
@@ -1956,7 +1948,7 @@ public final class ImpostorAtlas {
                         pose, buffers, FULL_BRIGHT);
             }
             // Lycanites Mobs queues most of its models for later: drawn into this picture now.
-            CreatureCompats.drawDeferred();
+            MobCompats.drawDeferred();
         }
     }
     *///?}
@@ -1987,6 +1979,7 @@ public final class ImpostorAtlas {
             int views = request.views();
             int[][] pictures = read.length > views ? Arrays.copyOf(read, views) : read;
             int[][] lit = read.length > views ? Arrays.copyOfRange(read, views, read.length) : null;
+            ImpostorPixels.straighten(pictures);
             double growth = request.figure != null ? 1 : growth(pictures, request.render(), request.feet());
             if (growth > 1.01 && turns(request)) {
                 // Pictured round its middle and cut off: moved to the middle of its pictures first,
@@ -2020,7 +2013,7 @@ public final class ImpostorAtlas {
                 }
                 return;
             }
-            // The pixels are worked out on a thread of their own, then placed on the render thread
+            // The pixels are worked out on threads of their own, then placed on the render thread
             // (finish): a sheet of 64 frames took 14 ms of the frame it was read back in.
             boolean normals = normalMaps(request), reliefNow = relief, pack = ALLOCATOR.layout(index / SheetAllocator.STRIDE) == PACKED;
             ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
@@ -2061,12 +2054,18 @@ public final class ImpostorAtlas {
 
     private static final Queue<Pictured> PICTURED = new ConcurrentLinkedQueue<>();
 
-    /** The thread the pictures' pixels are worked out on: their mip levels, normal maps, frames laid out. */
-    private static final java.util.concurrent.ExecutorService PIXELS = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "Living Horizon pictures");
-        thread.setDaemon(true);
-        return thread;
-    });
+    /**
+     * The threads the pictures' pixels are worked out on: their mip levels, normal maps, frames laid out.
+     * A sheet of 64 frames takes tens of milliseconds, and each is worked out on its own: half the cores,
+     * four at most, behind the game's own threads.
+     */
+    private static final java.util.concurrent.ExecutorService PIXELS = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), task -> {
+                Thread thread = new Thread(task, "Living Horizon pictures");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.NORM_PRIORITY - 1);
+                return thread;
+            });
 
     /**
      * The levels of a sheet from its views as read back: its colours, then its normal map's

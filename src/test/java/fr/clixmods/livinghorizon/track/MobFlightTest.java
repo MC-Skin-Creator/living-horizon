@@ -22,7 +22,7 @@ class MobFlightTest {
 
     @Test
     void anotherModsMobWalksUnlessItsAdapterSaysOtherwise() {
-        // Other mods' flyers are their adapters' (CreatureAdaptersTest); none is installed here.
+        // Other mods' flyers are their adapters' (MobCompatAdaptersTest); none is installed here.
         assertNull(MobFlight.of("othermod:crow"));
         assertNull(MobFlight.of("ambientbirds:tit"));
     }

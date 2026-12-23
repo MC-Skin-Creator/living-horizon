@@ -54,6 +54,14 @@ public final class FarConfigScreen extends SideOptionsScreen {
         this.parent = parent;
     }
 
+    /**
+     * The settings as a player opens them, from any of the mod's entries: the welcome message
+     * first, once ({@link WelcomeScreen}). A screen of the mod reopening them keeps the constructor.
+     */
+    public static Screen open(@Nullable Screen parent) {
+        return WelcomeScreen.before(new FarConfigScreen(parent));
+    }
+
     @Override
     protected void addOptions() {
         if (list == null) return;

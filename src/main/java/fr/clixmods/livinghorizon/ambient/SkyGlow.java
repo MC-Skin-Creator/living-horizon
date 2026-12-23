@@ -2,20 +2,24 @@ package fr.clixmods.livinghorizon.ambient;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import fr.clixmods.livinghorizon.compat.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Lights high in the sky for the easter eggs (the saucer's, a falling star): glowing cubes a few
- * pixels across however far they are, drawn near the camera, smaller in proportion, where the
- * game's fog cannot paint them the colour of the sky.
+ * Lights high in the sky for the easter eggs (the saucer's, a falling star): glowing cubes and
+ * round lights, drawn near the camera, smaller in proportion, where the game's fog cannot paint
+ * them the colour of the sky.
  */
 final class SkyGlow {
     /** Blocks from the camera a far light is drawn at, the same on screen. */
     static final double DRAWN_AT = 24;
+    /** Corners round a round light, an even count; how much of its middle's alpha is left at its core's edge. */
+    private static final int CORNERS = 16;
+    private static final float EDGE = 0.25f;
     //? if >=1.21.11
     private static final RenderType PLAIN = RenderTypes.debugQuads();
 
@@ -74,11 +78,45 @@ final class SkyGlow {
         float[][] corners = {a, b, c, d, d, c, b, a};
         for (int i = 0; i < 8; i++) {
             float[] p = corners[i];
-            if (plain) {
-                out.addVertex(at, p[0], p[1], p[2]).setColor(red, green, blue, alpha);
-            } else {
-                Ufo.point(at, out, p[0], p[1], p[2], red, green, blue, alpha, Ufo.BRIGHT, 0, 1, 0);
-            }
+            corner(at, out, p, 1, red, green, blue, alpha, plain);
         }
+    }
+
+    /**
+     * A round light at the pose's origin, turned to the camera, which is towards {@code toCamera}: brightest in
+     * its middle, faint past {@code core} blocks from it, and gone at {@code halo}, with no edge to see.
+     */
+    static void round(PoseStack.Pose at, VertexConsumer out, Vec3 toCamera, float core, float halo,
+                      int red, int green, int blue, int alpha, boolean plain) {
+        Vec3 side = new Vec3(0, 1, 0).cross(toCamera);
+        Vec3 right = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize(), up = toCamera.cross(right);
+        float[][] rim = new float[CORNERS + 1][];
+        for (int i = 0; i <= CORNERS; i++) {
+            double a = i * Math.PI * 2 / CORNERS, c = Math.cos(a), s = Math.sin(a);
+            rim[i] = new float[]{(float) (right.x * c + up.x * s), (float) (right.y * c + up.y * s), (float) (right.z * c + up.z * s)};
+        }
+        int edge = Math.round(alpha * EDGE);
+        // The core: a fan round the middle, two slices a quad.
+        for (int i = 0; i < CORNERS; i += 2) {
+            corner(at, out, rim[i], 0, red, green, blue, alpha, plain);
+            corner(at, out, rim[i], core, red, green, blue, edge, plain);
+            corner(at, out, rim[i + 1], core, red, green, blue, edge, plain);
+            corner(at, out, rim[i + 2], core, red, green, blue, edge, plain);
+        }
+        // The halo: a ring round it.
+        for (int i = 0; i < CORNERS; i++) {
+            corner(at, out, rim[i], core, red, green, blue, edge, plain);
+            corner(at, out, rim[i], halo, red, green, blue, 0, plain);
+            corner(at, out, rim[i + 1], halo, red, green, blue, 0, plain);
+            corner(at, out, rim[i + 1], core, red, green, blue, edge, plain);
+        }
+    }
+
+    /** One corner, {@code far} blocks out along {@code way}; a position and a colour only when {@code plain}. */
+    private static void corner(PoseStack.Pose at, VertexConsumer out, float[] way, float far,
+                               int red, int green, int blue, int alpha, boolean plain) {
+        float x = way[0] * far, y = way[1] * far, z = way[2] * far;
+        if (plain) out.addVertex(at, x, y, z).setColor(red, green, blue, alpha);
+        else Ufo.point(at, out, x, y, z, red, green, blue, alpha, Ufo.BRIGHT, 0, 1, 0);
     }
 }

@@ -189,6 +189,26 @@ public final class ImpostorPixels {
     }
 
     /**
+     * Turns the views as drawn into straight colours, in place: what was drawn translucent over the
+     * empty picture (a slime's outer layer round its core) was blended with its black, its colour
+     * multiplied by its alpha, and every reader of a picture takes the colour as it is beside its
+     * alpha. Left so, the edge of a slime came out dark. A pixel of a solid part drawn over nothing
+     * keeps its alpha of 255, and is left as it is.
+     */
+    public static void straighten(int[][] views) {
+        for (int[] view : views) {
+            for (int i = 0; i < view.length; i++) {
+                int pixel = view[i], a = pixel >>> 24;
+                if (a == 0 || a == 255) continue;
+                int r = Math.min(255, ((pixel & 0xFF) * 255 + a / 2) / a);
+                int g = Math.min(255, ((pixel >> 8 & 0xFF) * 255 + a / 2) / a);
+                int b = Math.min(255, ((pixel >> 16 & 0xFF) * 255 + a / 2) / a);
+                view[i] = a << 24 | b << 16 | g << 8 | r;
+            }
+        }
+    }
+
+    /**
      * The views read back from the graphics card, one after the other in {@code data}, each
      * {@code render * render} pixels packed as {@code 0xAABBGGRR}.
      */

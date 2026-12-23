@@ -1,6 +1,7 @@
 <!--
 The messages .github/scripts/announce-testers.js posts in the testers' Discord forum when a
-pull request labelled `testing` or `testing-ping` is merged into develop (testing.yml). Edit the text under
+pull request labelled `testing` or `testing-ping` is merged into develop (testing.yml); a pull
+request labelled `testing-pr` has its own, testing-pr.md. Edit the text under
 each heading; keep the headings. Each message is Discord Markdown, 2000 characters at most.
 
 Placeholders:

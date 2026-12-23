@@ -2,6 +2,52 @@
 
 ## Próxima versão
 
+## 0.22.0 — 2026-12-20
+
+Suporte ao Minecraft 26.4, um modo de simplificação para cada tipo de figura, e imagens simplificadas mais leves e mais nítidas.
+
+### Servidor
+
+#### Mudanças
+- A atualização completa que o servidor envia a cada cinco segundos agora é distribuída ao longo desses segundos, alguns jogadores por vez, então servidores cheios travam menos. (#481)
+
+#### Correções
+- Corrigidos os picos de lag a cada poucos segundos em servidores com muitas criaturas, e a cada minuto ao salvar o que eles compartilham. Os servidores também iniciam mais rápido: os jogadores que o mundo tinha antes do mod são lidos só na primeira vez. (#212)
+
+### Cliente
+
+#### Adições
+- Adicionado o suporte ao Minecraft 26.4, no Fabric e no NeoForge, com os ajustes também nas configurações de vídeo do Sodium. Forge e Quilt ainda não são suportados nesta versão. (#369)
+- Adicionado o impacto no desempenho de cada ajuste de *Simplificação* à sua dica, de *Baixo* a *Alto*, como o Sodium faz com os seus, para facilitar a escolha do que reduzir num computador menos potente. (#444)
+
+#### Mudanças
+- As imagens octaédricas agora ocupam muito menos memória de vídeo, sem nenhuma mudança visível, mesmo com pacotes de recursos de muitas cores, então muitas mais cabem em *Memória de imagens de criaturas* e *Memória de imagens de jogadores*. (#464)
+- *Criaturas simplificadas*, *Entidades simplificadas* e *Jogadores simplificados* agora escolhem cada um entre *Não*, *Clássico* e *Octaédrico*, e *Aves simplificadas* entre *Não* e *Clássico*: as criaturas podem manter imagens octaédricas enquanto os jogadores usam as clássicas. O botão separado *Modo octaédrico* deixa de existir; suas escolhas atuais são mantidas. (#444)
+
+#### Correções
+- Corrigido o problema em que as imagens simplificadas às vezes mostravam pedaços de outra criatura, como um blaze com partes de uma vaca. (Minecraft 1.20.1 a 1.21.5.) (#493)
+- Corrigido o problema em que criaturas distantes piscavam quando uma colina as escondia quase por inteiro. (#529)
+- Corrigido o problema em que criaturas distantes sumiam e voltavam sem parar, mesmo com você parado, em mundos onde você encontrou muitas criaturas. (#529)
+- Corrigido o problema em que criaturas sumiam por um instante perto da *Distância de simplificação* ao passarem da imagem simplificada de volta para o modelo. (#501)
+- Corrigido o problema em que criaturas distantes corriam para o lugar delas quando você se aproximava em um jogador: agora elas vão andando. (#529)
+- Corrigido o problema em que criaturas sumiam na borda de uma distância de renderização curta e voltavam em outro lugar quando você ia e vinha. (#529)
+- Corrigido o problema em que as imagens octaédricas pareciam mais finas e borradas que os modelos, principalmente de frente: um cavalo ou uma galinha vistos de frente não se reduzem mais a uma tira fina, e os olhos de um aldeão ou o focinho de um porco ficam tão nítidos quanto nas imagens clássicas. (#464)
+- Corrigido o problema em que criaturas distantes ficavam como modelos 3D completos depois que a *Memória de imagens de criaturas* enchia, após mudar *Mapa de normais* ou *Grade octaédrica*, ativar ou desativar um pacote de shaders, trocar o modo de simplificação ou encontrar um novo tipo de criatura. (#464)
+- Corrigido o problema em que as imagens simplificadas de blazes e serenos, e os olhos das aranhas e dos endermen, se apagavam na noite em vez de brilharem como as próprias criaturas, com ou sem shaders. (#492)
+- Corrigido o problema em que as imagens simplificadas das criaturas e dos jogadores distantes nunca voltavam após a troca do pacote de recursos com o Vulkan, até você reiniciar o jogo. (Minecraft 26.2 e posteriores.) (#494)
+- Mais correções e melhorias.
+
+#### Compatibilidade
+- **Book of Dragons**: Corrigido o problema em que dragões distantes apareciam através das colinas do Voxy e do Distant Horizons. (Forge 1.20.1 e NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Corrigido o problema em que anacondas, serpentes de ossos, centopeias das cavernas e vermes do vazio mostravam só a cabeça ou se desfaziam ao longe, com cada parte saindo andando sozinha; elas mantêm o corpo inteiro, com as próprias cores, e ficam onde foram vistas pela última vez. (#435)
+- **Cobblemon**: Corrigido o problema em que Pokémon distantes viravam outro Pokémon aleatório ao sair de vista; agora mantêm a espécie, a forma e as cores brilhantes. (#432)
+- **Distant Horizons**: Mais leve para os FPS junto com ele: no Minecraft 26.3, esconder as criaturas atrás das colinas dele e mantê-las fora do esmaecimento dele agora só afeta a parte da tela onde elas estão. (#438)
+- **Distant Horizons**: Corrigida uma borda brusca, mais visível na água, onde o terreno do jogo encontra o dele: os dois voltam a se misturar suavemente. (Minecraft 26.3 e posteriores, sem pacote de shaders.) (#530)
+- **Farfield**: Adicionado o suporte. As criaturas distantes aparecem sobre o terreno distante dele e andam sobre o seu solo em vez de sumirem além da distância de renderização, e as criaturas e os jogadores distantes se escondem atrás das suas colinas como atrás de qualquer outra. (Sem shaders.) (#451)
+- **Pacotes de shaders**: As imagens octaédricas agora giram suavemente quando você anda ao redor delas, como sem shaders, em vez de pular de uma imagem para outra, e mantêm o sombreamento do modelo, então *Iluminação de shaders* não as muda mais. (#501)
+- **Quark**: Corrigido o problema em que as imagens simplificadas de vacas, porcos e galinhas distantes usavam todas a textura variada da primeira retratada; o mesmo vale para qualquer outro mod que dê a cada criatura uma textura própria. (#431)
+- **Distant Horizons com Iris**: Corrigido o problema em que criaturas distantes apareciam através das colinas dele com um pacote de shaders. (Minecraft 26.3, com o Iris 1.12.) (#484)
+
 ## 0.21.1 — 2026-12-18
 
 ### Cliente

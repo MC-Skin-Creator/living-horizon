@@ -529,6 +529,12 @@ public final class FarConfig {
      */
     public List<String> seatedVehicles = new ArrayList<>();
 
+    /**
+     * The welcome message last shown ({@link fr.clixmods.livinghorizon.ui.WelcomeScreen#MESSAGE}),
+     * 0 for none: a newer one opens once in front of the settings. Not a choice: a reset keeps it.
+     */
+    public int welcomeSeen = 0;
+
     // --- Optimisations: each one can be switched off, to see what it saves -----------------
 
     /** Copies outside the view are not prepared at all. */
@@ -588,7 +594,7 @@ public final class FarConfig {
 
     /**
      * Without a shader pack, the world's entities get Distant Horizons' far fog, which takes the
-     * game's away (see {@code DhFog}). Off: no fog on them, sharp against its fogged terrain.
+     * game's away (see {@code DistantHorizonsFog}). Off: no fog on them, sharp against its fogged terrain.
      */
     public boolean optDhFog = true;
     /** Saved mobs are read off the game's thread and built within 2 ms per tick. */
@@ -1002,6 +1008,7 @@ public final class FarConfig {
         // Which kinds are vehicles is what the game is, not a setting.
         instance.knownVehicles = old.knownVehicles;
         instance.seatedVehicles = old.seatedVehicles;
+        instance.welcomeSeen = old.welcomeSeen;
         instance.adopt(types);
         save();
     }

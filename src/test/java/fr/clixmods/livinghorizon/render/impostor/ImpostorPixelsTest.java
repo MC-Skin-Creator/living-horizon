@@ -34,6 +34,21 @@ class ImpostorPixelsTest {
     }
 
     @Test
+    void whatWasBlendedOverTheEmptyPictureKeepsItsOwnColour() {
+        // A slime's outer layer, green at 60 % over nothing: drawn as green times 0.6 beside an alpha
+        // of 0.6, which read as a dark green edge. Straightened, it is its own green again; a solid
+        // pixel and an empty one are left as they are.
+        int green = 200, a = 153;
+        int blended = a << 24 | (green * a / 255) << 8;
+        int[][] views = {{blended, RED, CLEAR}};
+        ImpostorPixels.straighten(views);
+        assertEquals(green, views[0][0] >> 8 & 0xFF, 1);
+        assertEquals(a, alpha(views[0][0]));
+        assertEquals(RED, views[0][1]);
+        assertEquals(CLEAR, views[0][2]);
+    }
+
+    @Test
     void seeThroughPixelsTakeTheColourOfTheFigureNextToThem() {
         int[] pixels = {RED, CLEAR, CLEAR, CLEAR};
         ImpostorPixels.bleed(pixels, 2);

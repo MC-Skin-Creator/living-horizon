@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The regression bench: plays the `regression` game test scenario on every game version, once
 per set of mods (a profile: Sodium, Voxy, Distant Horizons, Iris with a shader pack...), and
-compares the pictures and numbers with the last approved run and between versions.
+compares the pictures and numbers with the reference the user validated and between versions.
 
 Each game version is installed once (the node's Gradle run); a profile is only a folder of mods
 Fabric Loader is pointed at (-Plh.mods, fabric.addMods). See SKILL.md next to this file.
@@ -102,14 +102,6 @@ def latest_dev(repository: str) -> str:
         if release.get("prerelease") and "-dev." in release.get("tag_name", ""):
             return release["tag_name"]
     sys.exit("bench: no develop pre-release found")
-
-
-def latest_stable(repository: str) -> str:
-    """The tag of the newest full release, never a pre-release: what the references start from."""
-    release = github("releases/latest", repository)
-    if not release.get("tag_name"):
-        sys.exit("bench: no full release found")
-    return release["tag_name"]
 
 
 def references(stale: bool = False) -> dict[tuple[str, str], dict]:
@@ -933,7 +925,7 @@ def command_run(args, config: dict) -> Path:
     tables = nodes_of(src)
     base_loader = tables["deps"]["fabric_loader"] if "deps" in tables else "0"
     nodes = pick(args.nodes, config["nodes"], "node")
-    names = pick(args.profiles, list(config["profiles"]), "profile")
+    names = pick(args.profiles, [n for n, p in config["profiles"].items() if not p.get("crowd")], "profile")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
     run = HOME / "results" / f"{label}_{stamp}"
     run.mkdir(parents=True)
@@ -966,6 +958,8 @@ def command_jars(args, config: dict) -> list[Path]:
     launch per release, node and profile, several at once. The later releases are compared with
     the first (or with --against); one release alone is compared with this machine's references,
     which are made first from the newest full release where there are none yet."""
+    # The crowds are played only when named.
+    args.profiles = args.profiles or ",".join(n for n, p in config["profiles"].items() if not p.get("crowd"))
     import jars
     from concurrent.futures import ThreadPoolExecutor
     tables = nodes_of(REPO)
@@ -975,16 +969,14 @@ def command_jars(args, config: dict) -> list[Path]:
     else:
         nodes = pick(args.nodes, known, "node") if args.nodes else config["jar_nodes"]
     names = pick(args.profiles, list(config["profiles"]), "profile")
-    if len(args.tag) == 1 and not args.against and not getattr(args, "no_init", False):
+    if len(args.tag) == 1 and not args.against:
+        # References are only ever made by `approve`, once the user has validated a run: a release
+        # approved on its own would hide the regressions it brought.
         have = references()
         missing = [(n, p) for n in nodes for p in names if (n, p) not in have]
-        stable = latest_stable(config["repository"])
-        if missing and args.tag[0] != stable:
-            say(f"no reference yet for {len(missing)} game(s) on this machine: playing {stable}, the newest full"
-                " release, and approving it first")
-            first = argparse.Namespace(**{**vars(args), "tag": [stable], "no_init": True})
-            for run in command_jars(first, config):
-                approve_run(run, cells=set(missing))
+        if missing:
+            say(f"no validated reference for {len(missing)} game(s) and profile(s) on this machine: "
+                + ", ".join(f"{n}/{p}" for n, p in missing) + "; they come out as new")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
     pins = load_pins()
     runs: dict[str, Path] = {}
@@ -1003,7 +995,9 @@ def command_jars(args, config: dict) -> list[Path]:
         loader_pin = jars.loader_version(game, loader, pins, args.update_mods)
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
-        jars.scene(HOME, game)
+        for name in names:
+            played = config["profiles"][name]
+            (jars.scene if not played.get("crowd") else jars.crowd_shaded_world if packs_of(played) else jars.crowd_world)(HOME, game)
         for name in names:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]
@@ -1056,6 +1050,14 @@ def command_jars(args, config: dict) -> list[Path]:
                             wait, loader_pin, instance=f"{node}-{name}-warmup")
         say(f"{node} / {name}: {said}")
 
+    parallel = args.parallel or games_at_once()
+
+    def game_folder(node: str, name: str, tag: str) -> str:
+        """One folder per game and profile, kept and used again by every build: one per build filled
+        the disk (53 GB). Builds played side by side take one each, numbered."""
+        place = args.tag.index(tag) if parallel > 1 else 0
+        return f"{node}-{name}" + (f"-{place + 1}" if place else "")
+
     def one(task):
         tag, node, name, jar, extra, packs, settle, versions, loader_pin = task
         out = runs[tag] / node / name
@@ -1066,15 +1068,14 @@ def command_jars(args, config: dict) -> list[Path]:
             # The far terrain is kept, but loaded from disk as the camera moves: a little more time.
             settle, wait = args.settle + 10, max(args.wait, 1.0)
         result = jars.play(HOME, node, tables, jar, extra, packs, out, settle, wait, loader_pin,
-                           instance=f"{node}-{name}-{tag}", shader_settle=args.shader_settle, memory=args.memory,
-                           fps=args.fps)
+                           instance=game_folder(node, name, tag), shader_settle=args.shader_settle, memory=args.memory,
+                           fps=args.fps, crowd=config["profiles"][name].get("crowd", False))
         result["versions"] = versions
         (out / "stats.json").write_text(json.dumps(result.pop("stats", {}), indent=2), "utf-8")
         (out / "run.json").write_text(json.dumps(result, indent=2), "utf-8")
         say(f"{tag} {node} / {name}: {'ok' if result['ok'] else 'FAILED (' + str(result['stopped']) + ')'}"
             f" in {result['minutes']} min")
 
-    parallel = args.parallel or games_at_once()
     if warmups:
         say(f"{len(warmups)} far terrain(s) to build first, {parallel} at a time")
         with ThreadPoolExecutor(max_workers=parallel) as pool:
@@ -1257,8 +1258,8 @@ def main() -> None:
     elif args.command == "status":
         have = references()
         if not have:
-            print(f"no reference on this machine yet: the first `jars` run plays "
-                  f"{latest_stable(config['repository'])}, the newest full release, and approves it")
+            print("no validated reference on this machine yet: play a release, check its pictures with the "
+                  "user, then `approve <run>`")
         for (node, profile), approved in sorted(have.items()):
             print(f"{node:16} {profile:8} {approved.get('tag')}  (approved {approved.get('at', '')[:16]})")
         old = references(stale=True)

@@ -202,7 +202,7 @@ public final class OptionsScreenScenario implements Scenario {
     }
 
     /** The languages the mod has a file for, English first. */
-    private static List<String> languages(Minecraft minecraft) {
+    static List<String> languages(Minecraft minecraft) {
         List<String> codes = new ArrayList<>(minecraft.getResourceManager()
                 .listResources("lang", id -> id.getNamespace().equals("livinghorizon") && id.getPath().endsWith(".json"))
                 .keySet().stream()
@@ -214,7 +214,7 @@ public final class OptionsScreenScenario implements Scenario {
     }
 
     /** Switches the game's language and waits for it to be read. */
-    private static void setLanguage(ClientGameTestContext context, String code) {
+    static void setLanguage(ClientGameTestContext context, String code) {
         boolean changed = context.computeOnClient(minecraft -> {
             if (minecraft.getLanguageManager().getSelected().equals(code)) return false;
             minecraft.getLanguageManager().setSelected(code);

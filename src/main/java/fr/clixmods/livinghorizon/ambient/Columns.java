@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -97,12 +97,12 @@ final class Columns {
             fx[k] = Mth.floor(xs[far.get(k)]);
             fz[k] = Mth.floor(zs[far.get(k)]);
         }
-        return LodWorld.surfaces(fx, fz).handle((surfaces, error) -> {
+        return FarWorld.surfaces(fx, fz).handle((surfaces, error) -> {
             // A far world that fails leaves those columns unknown, never the search hanging; so
             // does one with nothing above the bottom of the world.
             for (int k = 0; k < far.size(); k++) {
                 int i = far.get(k);
-                LodWorld.Surface surface = surfaces == null ? null : surfaces[k];
+                FarWorld.Surface surface = surfaces == null ? null : surfaces[k];
                 found[i] = surface == null || surface.y() <= bottom ? new Column(xs[i], zs[i], Double.NaN, false, "", false, null)
                         : new Column(xs[i], zs[i], surface.y() + 1, surface.water(), surface.biome(),
                         surface.block() != null && surface.block().is(BlockTags.LEAVES), surface.block());

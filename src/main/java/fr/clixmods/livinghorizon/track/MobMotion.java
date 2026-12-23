@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -148,7 +148,7 @@ final class MobMotion {
         int steps = puppet.walkAnimation.speed() == 0f ? 1 : Math.min(ticks, 64);
         for (int i = steps; i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
         puppet.tickCount += ticks;
-        CreatureCompats.animate(puppet, false);
+        MobCompats.animate(puppet, false);
     }
 
     double x() {
@@ -517,7 +517,7 @@ final class MobMotion {
         // mob's walk only when it moves, read there, and a copy walking with none slid in its idle.
         puppet.setDeltaMovement(puppet.getX() - puppet.xo, puppet.getY() - puppet.yo, puppet.getZ() - puppet.zo);
         // A mod that chooses its animations in the tick, which a copy never runs.
-        CreatureCompats.animate(puppet, moved > 0.01);
+        MobCompats.animate(puppet, moved > 0.01);
         puppet.setYRot(body + backwards);
         puppet.setXRot(pitch);
         puppet.yBodyRot = body + backwards;

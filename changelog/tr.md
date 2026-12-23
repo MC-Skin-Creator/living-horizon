@@ -2,6 +2,52 @@
 
 ## Sonraki sürüm
 
+## 0.22.0 — 2026-12-20
+
+Minecraft 26.4 desteği, her figür türü için bir basitleştirme modu ve daha hafif, daha net basit resimler.
+
+### Sunucu
+
+#### Değişiklikler
+- Sunucunun beş saniyede bir gönderdiği tam güncelleme artık bu saniyelere, her seferinde birkaç oyuncu olmak üzere yayılıyor; böylece kalabalık sunucular daha az takılıyor. (#481)
+
+#### Düzeltmeler
+- Çok sayıda canlısı olan sunucularda birkaç saniyede bir ve paylaştıklarını kaydederken dakikada bir yaşanan gecikme sıçramaları düzeltildi. Sunucular ayrıca daha hızlı başlıyor: dünyanın moddan önceki oyuncuları yalnızca ilk seferde okunuyor. (#212)
+
+### İstemci
+
+#### Eklenenler
+- Fabric ve NeoForge'da, ayarları Sodium'un görüntü ayarlarında da yer alan Minecraft 26.4 desteği eklendi. Forge ve Quilt bu sürümde henüz desteklenmiyor. (#369)
+- Daha zayıf bir bilgisayarda neyi düşüreceğinizi seçmeyi kolaylaştırmak için, Sodium'un kendi ayarlarında yaptığı gibi, her *Basitleştirme* ayarının ipucuna *Düşük* ile *Yüksek* arasında performans etkisi eklendi. (#444)
+
+#### Değişiklikler
+- Oktahedral resimler artık görünürde hiçbir değişiklik olmadan, çok renkli kaynak paketleriyle bile çok daha az video belleği kullanıyor; böylece *Canlı Resimleri Belleği* ve *Oyuncu Resimleri Belleği* çok daha fazlasını alıyor. (#464)
+- *Basit Canlılar*, *Basit Varlıklar* ve *Basit Oyuncular* artık her biri *KAPALI*, *Klasik* ve *Oktahedral* arasında, *Basit Kuşlar* ise *KAPALI* ve *Klasik* arasında seçim yapıyor: canlılar oktahedral resimleri korurken oyuncular klasik olanları kullanabilir. Ayrı *Oktahedral Mod* düğmesi kaldırıldı; mevcut seçimleriniz korunur. (#444)
+
+#### Düzeltmeler
+- Basit resimlerin bazen başka bir canlının parçalarını, örneğin inek parçaları olan bir blaze'i göstermesi düzeltildi. (Minecraft 1.20.1 ile 1.21.5 arası.) (#493)
+- Bir tepe büyük bölümünü gizlediğinde uzaktaki canlıların yanıp sönmesi düzeltildi. (#529)
+- Çok sayıda canlıyla karşılaştığın dünyalarda, sen hareketsiz dururken bile uzaktaki canlıların sürekli kaybolup geri gelmesi düzeltildi. (#529)
+- Canlıların *Basitleştirme Mesafesi* yakınında basit resimlerinden yeniden modellerine dönerken bir an kaybolması düzeltildi. (#501)
+- Tek oyunculuda yaklaştığınızda uzaktaki canlıların yerlerine koşması düzeltildi: artık oraya yürüyorlar. (#529)
+- İleri geri yürürken canlıların kısa bir görüş mesafesinin sınırında kaybolup başka bir yerde yeniden belirmesi düzeltildi. (#529)
+- Oktahedral resimlerin, özellikle önden, modellerinden daha ince ve bulanık görünmesi düzeltildi: önden görülen bir at ya da tavuk artık ince bir şeride dönüşmüyor ve bir köylünün gözleri ya da bir domuzun burnu klasik resimlerdeki kadar net. (#464)
+- *Canlı Resimleri Belleği* dolduğunda, *Normal Haritası* veya *Oktahedral Izgara* değiştirildikten, bir gölgelendirici paketi açılıp kapatıldıktan, basitleştirme modu değiştirildikten ya da yeni bir canlı türüyle karşılaşıldıktan sonra uzaktaki canlıların tam 3B model olarak kalması düzeltildi. (#464)
+- Blaze'lerin ve huzurverenlerin basit resimlerinin ve örümceklerin ve Enderman'lerin gözlerinin, gölgelendiricilerle ya da onlar olmadan, canlıların kendileri gibi parlamak yerine gecede sönmesi düzeltildi. (#492)
+- Vulkan ile kaynak paketi değiştikten sonra uzaktaki canlıların ve oyuncuların basit resimlerinin oyun yeniden başlatılana kadar hiç geri gelmemesi düzeltildi. (Minecraft 26.2 ve sonrası.) (#494)
+- Daha fazla hata düzeltmesi ve iyileştirme.
+
+#### Uyumluluk
+- **Book of Dragons**: Uzaktaki ejderhaların Voxy'nin ve Distant Horizons'ın tepelerinin içinden görünmesi düzeltildi. (Forge 1.20.1 ve NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Anakondaların, kemik yılanlarının, mağara kırkayaklarının ve boşluk solucanlarının uzakta yalnızca başlarını göstermesi ya da her parçası kendi yoluna giderek dağılması düzeltildi; bütün gövdelerini kendi renkleriyle koruyor ve en son görüldükleri yerde kalıyorlar. (#435)
+- **Cobblemon**: Uzaktaki Pokémonların gözden kaybolunca rastgele başka bir Pokémona dönüşmesi düzeltildi; artık türlerini, formlarını ve parlak renklerini koruyorlar. (#432)
+- **Distant Horizons**: Onunla birlikte kare hızı için daha hafif: Minecraft 26.3'te canlıları onun tepelerinin arkasında gizlemek ve onun geçiş efektinin dışında tutmak artık yalnızca ekranın canlıların durduğu kısmını etkiliyor. (#438)
+- **Distant Horizons**: Oyunun arazisinin onun arazisiyle birleştiği yerde, en çok suda görünen keskin kenar düzeltildi: ikisi artık yeniden yumuşakça birbirine karışıyor. (Minecraft 26.3 ve sonrası, gölgelendirici paketi olmadan.) (#530)
+- **Farfield**: Desteği eklendi. Uzaktaki canlılar görüş mesafesinin ötesinde kaybolmak yerine onun uzak arazisinde beliriyor ve zemininde yürüyor; uzaktaki canlılar ve oyuncular da onun tepelerinin arkasında, diğer tüm tepelerde olduğu gibi gizleniyor. (Gölgelendiriciler olmadan.) (#451)
+- **Gölgelendirici paketleri**: Oktahedral resimler artık etraflarında dolaştıkça, gölgelendiriciler olmadan olduğu gibi, bir resimden diğerine atlamak yerine akıcı biçimde dönüyor ve modellerinin gölgelendirmesini koruyor; böylece *Gölgelendirici Işığı* artık onları değiştirmiyor. (#501)
+- **Quark**: Uzaktaki ineklerin, domuzların ve tavukların basit resimlerinin hepsinin ilk resmedilenin doku çeşidini taşıması düzeltildi; aynısı her canlıya kendine ait bir doku veren diğer tüm modlar için de geçerli. (#431)
+- **Iris ile Distant Horizons**: Bir gölgelendirici paketiyle uzaktaki canlıların onun tepelerinin içinden görünmesi düzeltildi. (Minecraft 26.3, Iris 1.12 ile.) (#484)
+
 ## 0.21.1 — 2026-12-18
 
 ### İstemci

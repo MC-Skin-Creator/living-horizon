@@ -9,9 +9,9 @@ import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Herd;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.LodWorld;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.core.SectionPos;
@@ -595,7 +595,7 @@ public final class MobMemory {
         if (entity == null) return null;
         try {
             EntityNbt.load(entity, level, tag);
-            CreatureCompats.loaded(entity, tag);
+            MobCompats.loaded(entity, tag);
         } catch (RuntimeException e) {
             return null;
         }
@@ -613,7 +613,7 @@ public final class MobMemory {
         file = Platform.configDir()
                 .resolve("livinghorizon").resolve("mobs").resolve(RestingPlayers.safe(server) + ".json");
         foresight.open(Platform.configDir().resolve("livinghorizon").resolve("foreseen").resolve(RestingPlayers.safe(server)));
-        fr.clixmods.livinghorizon.compat.GroundMemory.open(
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.open(
                 Platform.configDir().resolve("livinghorizon").resolve("ground").resolve(RestingPlayers.safe(server)));
         // No file yet: the mod has never been in this world.
         firstVisit = !Files.exists(file);
@@ -707,7 +707,7 @@ public final class MobMemory {
         forgottenWhileReading.clear();
         told.clear();
         foresight.close();
-        fr.clixmods.livinghorizon.compat.GroundMemory.close();
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.close();
         firstVisit = false;
         mobs.clear();
         live.clear();
@@ -1178,7 +1178,7 @@ public final class MobMemory {
     private static @Nullable CompoundTag snapshot(Entity mob, ClientLevel level) {
         try {
             CompoundTag tag = EntityNbt.save(mob, level);
-            CreatureCompats.saved(mob, tag);
+            MobCompats.saved(mob, tag);
             return tag;
         } catch (RuntimeException e) {
             unkept(mob.getType(), "its save failed", e);
@@ -1208,7 +1208,7 @@ public final class MobMemory {
             shownIn = level;
         }
         world = worldOf(level);
-        fr.clixmods.livinghorizon.compat.GroundMemory.at(world, SharedPositions.dimensionId(level.dimension()));
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.at(world, SharedPositions.dimensionId(level.dimension()));
         selfX = self.getX();
         selfY = self.getY();
         selfZ = self.getZ();
@@ -2231,7 +2231,7 @@ public final class MobMemory {
             mob.undergroundAskedAt = clock;
             mob.undergroundAsking = true;
         }
-        LodWorld.surfaces(xs, zs).whenComplete((surfaces, error) -> {
+        FarWorld.surfaces(xs, zs).whenComplete((surfaces, error) -> {
             for (int i = 0; i < far.size(); i++) {
                 Remembered mob = far.get(i);
                 // Moved by the server meanwhile: asked again where it is now.
@@ -2532,7 +2532,7 @@ public final class MobMemory {
                 return;
             }
             EntityNbt.load(entity, level, tag);
-            CreatureCompats.loaded(entity, tag);
+            MobCompats.loaded(entity, tag);
             Puppets.inWater(entity);
             if (entity instanceof LivingEntity living) {
                 // A puppet never ticks, so a hit taken just before it was remembered would
@@ -2548,7 +2548,7 @@ public final class MobMemory {
                 living.yHeadRotO = living.yHeadRot;
             }
             // Another mod's bird: wings out, drawn as that mod draws one flying.
-            CreatureCompats.prepareCopy(mob.type, entity);
+            MobCompats.prepareCopy(mob.type, entity);
             // A body part of a chain: what its head hands it, and nobody saves (the anaconda's colour).
             Segments.inherit(entity, id -> builtCopy(id, level));
             MobMotion motion = mob.motion;
@@ -2578,7 +2578,7 @@ public final class MobMemory {
             CompoundTag tag = parsed.join();
             if (tag == null || !(Puppets.create(type, level) instanceof LivingEntity twin)) return null;
             EntityNbt.load(twin, level, tag);
-            CreatureCompats.loaded(twin, tag);
+            MobCompats.loaded(twin, tag);
             Puppets.inWater(twin);
             twin.setUUID(UUID.randomUUID());
             twin.setCustomName(null);
@@ -2602,7 +2602,7 @@ public final class MobMemory {
         reading = null;
         forgottenWhileReading.clear();
         foresight.forgetAll();
-        fr.clixmods.livinghorizon.compat.GroundMemory.forgetAll();
+        fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.forgetAll();
         for (Remembered mob : mobs.values()) mob.gone = true;
         mobs.clear();
         joining.clear();

@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+## 0.22.0 — 2026-12-20
+
+Minecraft 26.4 support, a simplification mode for each kind of figure, and lighter, sharper simplified images.
+
+### Server
+
+#### Changed
+- The full update the server sends every five seconds is now spread across those seconds, a few players at a time, so busy servers stutter less. (#481)
+
+#### Fixed
+- Fixed lag spikes every few seconds on servers with many mobs, and every minute while saving what they share. Servers also start faster: the players a world had before the mod are read only the first time. (#212)
+
+### Client
+
+#### Added
+- Added Minecraft 26.4 support, on Fabric and NeoForge, with the settings in Sodium's video settings too. Forge and Quilt are not supported on this version yet. (#369)
+- Added the performance impact of each *Simplification* setting to its tooltip, from *Low* to *High*, as Sodium does for its own, to make it easier to choose what to lower on a weaker computer. (#444)
+
+#### Changed
+- Octahedral images now take much less video memory, with no visible change, even with resource packs of many colours, so many more fit within *Mob Picture Memory* and *Player Picture Memory*. (#464)
+- *Simplified Mobs*, *Simplified Entities* and *Simplified Players* now each choose between *OFF*, *Classic* and *Octahedral*, and *Simplified Birds* between *OFF* and *Classic*: mobs can keep octahedral images while players use classic ones. The separate *Octahedral Mode* button is gone; your current choices are kept. (#444)
+
+#### Fixed
+- Fixed simplified images sometimes showing pieces of another mob, such as a blaze with parts of a cow. (Minecraft 1.20.1 to 1.21.5.) (#493)
+- Fixed distant mobs blinking when a hill hides most of them. (#529)
+- Fixed distant mobs vanishing and coming back over and over, even while you stand still, in worlds where you met many mobs. (#529)
+- Fixed mobs vanishing for a moment near *Simplification Distance* as they turn from their simplified image back into their model. (#501)
+- Fixed distant mobs running to their place as you come near them in single player: they now walk there. (#529)
+- Fixed mobs vanishing near the edge of a short render distance, then coming back somewhere else, when you walk to and fro. (#529)
+- Fixed octahedral images looking thinner and blurrier than their models, most of all from the front: a horse or a chicken seen face on no longer shrinks to a sliver, and a villager's eyes or a pig's snout are as sharp as in classic images. (#464)
+- Fixed distant mobs staying full 3D models once *Mob Picture Memory* was full, after changing *Normal Map* or *Octahedral Grid*, turning a shader pack on or off, switching the simplification mode or meeting a new kind of mob. (#464)
+- Fixed the simplified images of blazes and allays, and the eyes of spiders and endermen, fading into the night instead of glowing as the mobs themselves do, with or without shaders. (#492)
+- Fixed the simplified images of distant mobs and players never coming back after a resource pack change with Vulkan, until you restarted the game. (Minecraft 26.2 and later.) (#494)
+- More bug fixes and improvements.
+
+#### Compatibility
+- **Book of Dragons**: Fixed distant dragons showing through Voxy's and Distant Horizons' hills. (Forge 1.20.1 and NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Fixed anacondas, bone serpents, cave centipedes and void worms showing only their head or coming apart far away, each part wandering off on its own; they keep their whole body, in their own colours, and stay where they were last seen. (#435)
+- **Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon once out of sight; they now keep their species, form and shiny colours. (#432)
+- **Distant Horizons**: Lighter on the frame rate alongside it: on Minecraft 26.3, hiding mobs behind its hills and keeping them out of its fade now only touches the part of the screen where they stand. (#438)
+- **Distant Horizons**: Fixed a hard edge, most visible on water, where the game's terrain meets its own: the two now blend smoothly again. (Minecraft 26.3 and later, without a shader pack.) (#530)
+- **Farfield**: Added support for it. Distant mobs appear on its far terrain and walk on its ground instead of vanishing past the render distance, and distant mobs and players hide behind its hills like behind any other. (Without shaders.) (#451)
+- **Shader packs**: Octahedral images now turn smoothly as you walk round them, as they do without shaders, instead of jumping from one picture to the next, and keep their model's shading, so *Shader Lighting* no longer changes them. (#501)
+- **Quark**: Fixed the simplified images of distant cows, pigs and chickens all wearing the variant texture of the first one pictured; the same goes for any other mod that gives each mob a texture of its own. (#431)
+- **Distant Horizons with Iris**: Fixed distant mobs showing through its hills with a shader pack. (Minecraft 26.3, with Iris 1.12.) (#484)
+
 ## 0.21.1 — 2026-12-18
 
 ### Client
