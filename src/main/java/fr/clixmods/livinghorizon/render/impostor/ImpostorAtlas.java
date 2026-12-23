@@ -1979,6 +1979,7 @@ public final class ImpostorAtlas {
             int views = request.views();
             int[][] pictures = read.length > views ? Arrays.copyOf(read, views) : read;
             int[][] lit = read.length > views ? Arrays.copyOfRange(read, views, read.length) : null;
+            ImpostorPixels.straighten(pictures);
             double growth = request.figure != null ? 1 : growth(pictures, request.render(), request.feet());
             if (growth > 1.01 && turns(request)) {
                 // Pictured round its middle and cut off: moved to the middle of its pictures first,

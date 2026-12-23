@@ -33,11 +33,13 @@ flat in vec3 weights;
 flat in vec2 sheetV;
 flat in ivec2 gridTall;
 flat in float yaw;
+flat in vec3 packLight;
 
 out vec4 fragColor;
 
-// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel.
-const float GLOW_CUTOUT = 0.2;
+// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel:
+// a pixel only part of which glows is as bright as that part, as the model's eyes are on average.
+const float GLOW_CUTOUT = 0.1;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
@@ -109,7 +111,7 @@ void main() {
     if (lit < GLOW_CUTOUT) {
         discard;
     }
-    vec4 color = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
+    vec4 color = vec4(colour.rgb / colour.a * lit, 1.0) * ColorModulator;
 #else
 #ifdef LIVE
     // Every texel written, the empty ones clear: the pack cuts where the coverage is under half.
@@ -126,7 +128,17 @@ void main() {
 #ifdef NORMALS
     vec3 n = length(normal.xyz) < 1e-4 ? vec3(0.0, 1.0, 0.0) : normalize(normal.xyz);
     // Baked lit evenly: shaded here as a model is, from its own normals.
+#ifdef LIVE
+    // Under a shader pack: as the pack lights each side of the model, not as the game would, since the
+    // pack lights the tile again. The game's light added to the pack's made the pictures too bright.
+    if (dot(packLight, packLight) > 0.25) {
+        color.rgb *= octaPackShade(n, normalize(packLight), middleSize.xyz);
+    } else {
+        color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+    }
+#else
     color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+#endif
 #endif
     // Without normal maps the frames carry the game's shading already.
 #ifdef LIVE

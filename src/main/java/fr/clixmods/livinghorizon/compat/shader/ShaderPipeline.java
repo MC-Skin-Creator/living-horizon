@@ -58,6 +58,15 @@ interface ShaderPipeline {
         return false;
     }
 
+    /**
+     * Where the light the pack casts its shadows from is (its sun by day, its moon by night), a
+     * direction in the world, as the pack's own lighting reads it; null without a pack, or when it
+     * cannot be read.
+     */
+    default float @Nullable [] shadowLight() {
+        return null;
+    }
+
     /** Hands it the normal maps of {@code type}'s textures, once per class: null for none. */
     default void handNormalMaps(Class<?> type, Function<Object, @Nullable Object> normals) {
     }

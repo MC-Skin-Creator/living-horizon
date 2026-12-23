@@ -43,6 +43,8 @@ flat out vec2 sheetV;
 flat out ivec2 gridTall;
 // The figure's yaw, in radians.
 flat out float yaw;
+// LIVE: where the shader pack's sun or moon is (ImpostorRenderer.liveLight), zero when not known.
+flat out vec3 packLight;
 
 void main() {
     vec3 middle = Position;
@@ -79,7 +81,9 @@ void main() {
     sphericalVertexDistance = 0.0;
     cylindricalVertexDistance = 0.0;
     lightMapColor = vec4(1.0);
+    packLight = Normal;
 #else
+    packLight = vec3(0.0);
     gl_Position = ProjMat * ModelViewMat * vec4(position, 1.0);
     sphericalVertexDistance = fog_spherical_distance(position);
     cylindricalVertexDistance = fog_cylindrical_distance(position);
