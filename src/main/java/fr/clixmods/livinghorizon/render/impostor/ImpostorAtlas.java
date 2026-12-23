@@ -2012,7 +2012,7 @@ public final class ImpostorAtlas {
                 }
                 return;
             }
-            // The pixels are worked out on a thread of their own, then placed on the render thread
+            // The pixels are worked out on threads of their own, then placed on the render thread
             // (finish): a sheet of 64 frames took 14 ms of the frame it was read back in.
             boolean normals = normalMaps(request), reliefNow = relief, pack = ALLOCATOR.layout(index / SheetAllocator.STRIDE) == PACKED;
             ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
@@ -2053,12 +2053,18 @@ public final class ImpostorAtlas {
 
     private static final Queue<Pictured> PICTURED = new ConcurrentLinkedQueue<>();
 
-    /** The thread the pictures' pixels are worked out on: their mip levels, normal maps, frames laid out. */
-    private static final java.util.concurrent.ExecutorService PIXELS = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "Living Horizon pictures");
-        thread.setDaemon(true);
-        return thread;
-    });
+    /**
+     * The threads the pictures' pixels are worked out on: their mip levels, normal maps, frames laid out.
+     * A sheet of 64 frames takes tens of milliseconds, and each is worked out on its own: half the cores,
+     * four at most, behind the game's own threads.
+     */
+    private static final java.util.concurrent.ExecutorService PIXELS = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), task -> {
+                Thread thread = new Thread(task, "Living Horizon pictures");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.NORM_PRIORITY - 1);
+                return thread;
+            });
 
     /**
      * The levels of a sheet from its views as read back: its colours, then its normal map's

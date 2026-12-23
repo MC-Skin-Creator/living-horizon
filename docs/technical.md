@@ -1166,7 +1166,7 @@ are still there.
 **Live tiles** (`LiveTiles`, on every version: `BakeBackend.drawsLive`): under a pack the sheets
 stay our shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a
 pack on", read once in `settle`), and our shader draws each figure into a tile of a texture of the
-mod's own, `livinghorizon:impostors/live` (1024 square, one level, read texel by texel), as it would
+mod's own, `livinghorizon:impostors/live` (1024 to 4096 square, one level, read texel by texel), as it would
 on screen: its `LIVE` variant (`OctahedralImpostors.LIVE`, `liveType`) places the corners at the
 tile through an orthographic projection, while the point of the quad stays the billboard square
 (`octaCorner`), so the frames, weights, parallax and normal-mapped light (the world's) are worked
@@ -1212,6 +1212,15 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
   (`Lighting.setupLevel(new Matrix4f())`). Making or deleting a target leaves no framebuffer bound,
   so the one bound before is bound again. The target stays out of `GlBake`'s own, so the live
   texture is counted once (`LiveTiles.memory`).
+
+**The live texture's size** (`LiveSlots.side`): 1024 square (4 MB), it holds a few hundred figures.
+When no tile is free, once those nobody claims have given way, its side doubles, up to 4096 (64 MB);
+past that a figure is its model. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
+new cells go to the right and under), so the slots are kept. `LiveTiles.make` makes the texture again
+right before the tiles are drawn, after the world drew from the old one, and every figure in view is
+drawn in the new one at once: none shows its model for it. Until then the quads read the old one at its
+own size (`LiveTiles.side`). It shrinks the same way once few of its cells have been taken for 300 frames, the
+figures left in the outer ones moved in first, shown from their old tile until the new one is drawn.
 
 Up to 1.21.10 the tiles' render types set the game's shader textures 0 to 2 (a page, its normal map
 or table, the lightmap), which its texture states never clear, and the next draw binds whatever it
@@ -1301,7 +1310,7 @@ spyglass is its model, not a magnified picture.
   A backend still draws the views a few at a time (`BakeBackend.start`, `resume`;
   `ImpostorAtlas.PENDING`), which a limit set again would spread over frames. Its frames are drawn at 64 pixels, half a
   classic view's. The read-back pixels are worked out (mip levels, normal maps, frames laid out) on a
-  thread of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
+  few threads of their own (`ImpostorAtlas.PIXELS`, `levels`), and only placed in the pages on the render
   thread (`finish`). `ImpostorAtlas.costs` sums the render thread's time per step for the game tests.
 - **Replayed views** (from 1.21.11, `BakeReplay`). The game builds every vertex of a figure on
   the CPU for each view: most of a sheet's cost. The first view of a mob or a player is drawn by the
@@ -1357,7 +1366,9 @@ spyglass is its model, not a magnified picture.
   `BakeThread.finish`): the game destroys an image only once its last view is closed, so a texture it
   closes while the job waits stays readable, and neither thread waits for the other. The texture is
   looked up by its location for every job, never kept: one made again has another view, and another
-  OpenGL name. The `closedtextures` scenario closes the mobs' textures between jobs and under them. The thread waits on its fence, reads colour and depth back,
+  OpenGL name. The `closedtextures` scenario closes the mobs' textures between jobs and under them. The thread waits on its fence, reads colour and depth back
+  from memory asked for cached (`BakeThread.memoryType`: 8 MB a sheet, which took a tenth of a second from the first
+  type NVIDIA lists),
   laid out as the OpenGL thread's (its projection's depth from 0 to 1). Replayed octahedral views
   need their depth, which only the thread reads with Vulkan: without the thread they are drawn view by
   view. `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` runs the game tests with Vulkan and its validation

@@ -591,6 +591,11 @@ come back, add it here in the same pull request: this file is what the next sess
   model and nothing causes. Run `octaswitch,liveflicker,videomemory` with `--shaders`, with OpenGL and
   with Vulkan from 26.3 (Iris for 26.2 has no Vulkan); the client game tests start at 1.21.4, so check
   an older version by hand (`runClient`, Iris and Sodium in `-Dfabric.addMods`, a villager to walk round).
+- **Far mobs as 3D models under a shader pack, with a crowd in view** (pictures again with the pack off,
+  *Always Simplify* or not; issue #551): the live texture was full, and a figure without a tile is its
+  model (`LiveTrace`: `model/full`). It was 1024 square for good, about 600 mobs; it grows up to 4096
+  (`LiveSlots.side`). In a player's `-Dlh.perfLog=true` log, "drawn last frame" gives models against
+  pictures, pack on and off. The `livecrowd` scenario checks it (`--shaders`).
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.
@@ -952,6 +957,11 @@ come back, add it here in the same pull request: this file is what the next sess
   game's view is closed as the commands are submitted is too late: it was written in a descriptor set
   before. The `closedtextures` scenario checks it; a driver may take a destroyed view without a word
   (an RTX 5050 does), so count the pictures that come back, or read the validation layers.
+- **Simplified images long to come** (Vulkan most of all; the frame rate fine): a `-Dlh.perfLog=true` log
+  gives the sheets placed a second (`bakeStore`, calls/s). Nine a second, steady, on an RTX 5050 with
+  Vulkan, was the read-back buffer in memory not cached for the CPU (`VulkanBake.hostBuffer`), then one
+  thread for the pixels of every sheet (`ImpostorAtlas.PIXELS`). Every other jar of the mod or of another
+  mod makes them all again: `ImpostorDisk`'s fingerprint, said in the log.
 - **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
@@ -1115,6 +1125,10 @@ come back, add it here in the same pull request: this file is what the next sess
   the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
   several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
   The `nightglow` scenario checks it.
+- **`ArrayIndexOutOfBoundsException` in `ImpostorRenderer.submitImpostors`** (0.22.0, a world with many
+  looks pictured): a kind that gives itself light has a batch of its own, never in `byPage`, which only
+  the other batches grow; emptying its slot there threw from the ninth page on. Only a batch without a
+  `slot` of its own empties one. `ImpostorRendererTest` checks it.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
   reads the pack's normal maps a few times a second, `IrisShaderPipeline` keeps its methods and takes no lock
@@ -1453,6 +1467,11 @@ come back, add it here in the same pull request: this file is what the next sess
   on Mojang's repository name (the develop release failing on `guava-parent`, `netty-parent` for
   26.2 and 26.3, re-run or not). Taking the game's libraries as jars alone instead (as Quilt does)
   sent more to Central, not less: their own jars came from there.
+- **CI jobs failing on "Plugin [id: '...'] was not found in any of the following sources"** (a few
+  nodes of a run, three attempts each, `dev.kikugie.loom-back-compat` most often): the plugin is there.
+  The Gradle plugin portal sends whoever asks for a plugin it does not have to Maven Central, past the
+  mirror, and Central's 429 stops Gradle before the plugin's own repository. The portal stays last in
+  `settings.gradle.kts`. A pull request into `main` hits it most: it found no entry of `develop`'s cache.
 - **A Quilt node failing with "Could not find org.lwjgl:…-mojang-…"** (only Maven Central
   searched): Mojang republished a version's metadata with a library build only its own
   repository serves (26.2's on 2026-11-25: `lwjgl-freetype:3.4.1-mojang-2.15.0.3`), and Quilt

@@ -567,6 +567,8 @@
   "livinghorizon.impostors.hint": "Click a figure to see all its pictures.",
   "livinghorizon.impostors.back": "Click anywhere or press Escape to go back.",
   "livinghorizon.impostors.memory": "Video memory: %s of %s - pictures: %s, waiting: %s",
+  "livinghorizon.impostors.live": "Live texture (shader packs): %s×%s, %s MB - %s figures",
+  "livinghorizon.impostors.live.none": "Live texture (shader packs): not in use",
   "livinghorizon.impostors.tab.mobs": "Mobs",
   "livinghorizon.impostors.tab.entities": "Entities",
   "livinghorizon.impostors.tab.players": "Players",

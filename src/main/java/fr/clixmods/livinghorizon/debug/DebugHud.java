@@ -13,6 +13,7 @@ import fr.clixmods.livinghorizon.debug.panel.PanelCanvas;
 import fr.clixmods.livinghorizon.debug.panel.PanelLayout;
 import fr.clixmods.livinghorizon.render.Occlusion;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import net.minecraft.client.KeyMapping;
@@ -339,7 +340,7 @@ public final class DebugHud {
         double allocated = costs ? Allocation.kilobytesPerTick() : -1;
         if (!state) {
             return new DebugPages.Readings(ModVersion.get(), "", "", 0, 0, 0, 0, 0, 0, 0, marks, "", false, 0, 0, 0,
-                    false, 0, "", "", config.debugDepthView, options, sections, allocated);
+                    false, 0, "", "", config.debugDepthView, options, sections, allocated, 0, 0);
         }
         MobMemory mobs = FarPlayerTracker.get().mobs();
         int waiting = 0, built = 0;
@@ -357,7 +358,8 @@ public final class DebugHud {
                 mobs.size(), mobs.shown().size(), built, waiting, mobs.live().size(), marks,
                 FarDepth.state(), FarDepth.mergedLastFrame(), FarWorld.threads(), FarWorld.pending(), FarWorld.columnsKnown(),
                 config.hideOccludedMobs, Occlusion.hiddenCount(), OcclusionQueries.state(),
-                reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, sections, allocated);
+                reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, sections, allocated,
+                LiveTiles.size(), LiveTiles.used());
     }
 
     /**
@@ -370,6 +372,11 @@ public final class DebugHud {
         return I18n.get("livinghorizon.debug.f3.impostorMemory", megabytes(memory.total()), megabytes(memory.mobs()),
                 megabytes(ImpostorAtlas.memoryLimit(false)), megabytes(memory.players()),
                 megabytes(ImpostorAtlas.memoryLimit(true)), megabytes(memory.previews()), megabytes(memory.baking()));
+    }
+
+    /** The live texture in words ({@link DebugPages#live}): for F3 and the impostor screen. On the render thread. */
+    public static String liveLine() {
+        return DebugPages.live(I18n::get, LiveTiles.size(), LiveTiles.used());
     }
 
     /** Bytes as megabytes, a decimal below ten and none for nothing: "0", "4.7", "512". */

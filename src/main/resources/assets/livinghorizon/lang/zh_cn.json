@@ -567,6 +567,8 @@
   "livinghorizon.impostors.hint": "点击一个形体以查看它的全部图像。",
   "livinghorizon.impostors.back": "点击任意位置或按 Esc 返回。",
   "livinghorizon.impostors.memory": "显存：%s / %s - 图片：%s，等待中：%s",
+  "livinghorizon.impostors.live": "实时纹理（光影包）：%s×%s，%s MB - %s 个形象",
+  "livinghorizon.impostors.live.none": "实时纹理（光影包）：未使用",
   "livinghorizon.impostors.tab.mobs": "生物",
   "livinghorizon.impostors.tab.entities": "实体",
   "livinghorizon.impostors.tab.players": "玩家",

@@ -333,8 +333,9 @@ public final class ImpostorRenderer {
             }
             ImpostorAtlas.Sheet sheet = batch.boards.get(0).sheet;
             int page = sheet.page();
-            byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
             boolean shaded = shaded(sheet);
+            // A batch of one kind that gives itself light was never in byPage, which may be too short for its slot.
+            if (batch.slot < 0) byPage[page * 2 + (shaded ? 1 : 0)] = null;
             if (batch.pictures) {
                 int before = batch.lit == null ? ShaderPacks.NO_ENTITY : ShaderPacks.beginEntity(batch.lit);
                 collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);

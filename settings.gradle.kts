@@ -1,13 +1,15 @@
 pluginManagement {
     repositories {
         mavenCentral()
-        gradlePluginPortal()
         maven("https://maven.fabricmc.net/")
         maven("https://maven.kikugie.dev/releases") { name = "KikuGie Releases" }
         maven("https://maven.kikugie.dev/snapshots") { name = "KikuGie Snapshots" }
         maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" }
         maven("https://maven.neoforged.net/releases") { name = "NeoForged" }
         maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
+        // Last: asked for a plugin it does not have, it sends to Maven Central, whose "429 Too
+        // Many Requests" stops Gradle before the repository that has it.
+        gradlePluginPortal()
     }
 
     // The NeoForge targets' build plugin, pinned here because their buildscript is
