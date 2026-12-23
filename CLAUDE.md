@@ -1179,6 +1179,16 @@ come back, add it here in the same pull request: this file is what the next sess
   The server names what each player rides by its id, whatever it is (a plane, a modded mount):
   named only for the shared kinds, a plane taken out of this client's sight had no id, and its
   remembered copy was drawn on its own as well as under the rider (`FarPlayer.mountFrom`).
+- **A far boat or ship drawn once per player aboard, beside its place, or turning with their look** (Small
+  Ships' above all, whose seats are far from the middle): `FarPlayer.share` names the one rider who draws the
+  mount several ride, the others only sit (`aboard`). The server may stop sending a vehicle a few ticks before
+  its riders, and the game then has them get off: `observeLive` keeps their seat 20 ticks, or the copy came
+  right under their feet. Standing still, only a living mount turns with its rider's look. The `crew` scenario
+  checks it, with `--with small-ships` on 1.21.4 too.
+- **A dead player shown standing where they fell** (until they respawn; reported with ragdoll mods): the
+  server still lists them. `PositionPublisher.update` leaves them out while `gone`, as it does the invisible:
+  Sable: Ragdolls makes a living player in a ragdoll invisible, so with *hideInvisible* off on the server
+  their copy may show. The `deadplayers` scenario checks it.
 - **A plane left in the air hovering or on the ground, when its pilot logged off flying** (the
   debug command's test players circle; a real player's plane does not): what the client sees of
   a vehicle the server moves has no motion, its last positions stop before the player leaves, and

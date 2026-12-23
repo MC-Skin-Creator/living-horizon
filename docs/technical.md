@@ -81,7 +81,12 @@ client class.
   of it) is drawn closer along the same line of sight and smaller by the same ratio: the same
   picture, but in front of the terrain between.
 - **Mounts.** A player is drawn on the mob they ride (`FarPlayer.mountPuppet`), and the
-  remembered mobs leave that mob out (`MobMemory.carried`), so it is never drawn twice.
+  remembered mobs leave that mob out (`MobMemory.carried`), so it is never drawn twice. Several
+  players on one mount or ship: `FarPlayer.share` names the one who draws it, the others only sit.
+  A boat or a ship standing still keeps the way it faced, or the server's last word on it; a living
+  mount turns with its rider.
+- **The dead.** A player waiting to respawn is left out by the server (`PositionPublisher.gone`),
+  or their copy would stand where they fell.
 - **Elytras.** A player the server says is gliding flies: `FarPlayer.glide` sets the copy's
   gliding flag, counts its `fallFlyTicks` (the body lies along the flight after ten) and, from
   1.21.2, ticks its `ElytraAnimationState` (the wings spread), all of which the game does in

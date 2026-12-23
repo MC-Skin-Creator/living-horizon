@@ -149,7 +149,7 @@ public final class PositionPublisher {
     private volatile @Nullable List<PositionsMessage.Player> offered;
     /** The owner's settings, read again when their file changes. */
     private final ServerConfig.Watched settings;
-    /** The players online left out right now, by name: in spectator mode or invisible. */
+    /** The players online left out right now, by name: dead, in spectator mode or invisible. */
     private final Set<String> hidden = new HashSet<>();
     /** The players already sent everything: one who is not gets it all at once. */
     private Set<UUID> greeted = new HashSet<>();
@@ -311,8 +311,10 @@ public final class PositionPublisher {
             String name = player.getScoreboardName();
             names.add(name);
             ids.put(name, player.getUUID());
-            // Left as they were last seen, online or not: they log off from there.
-            if (config.hideSpectators && player.isSpectator() || config.hideInvisible && player.isInvisible()) {
+            // Left as they were last seen, online or not: they log off from there. Dead, they are still
+            // online until they respawn, and a client drew them standing where they fell.
+            if (gone(player) || config.hideSpectators && player.isSpectator()
+                    || config.hideInvisible && player.isInvisible()) {
                 hidden.add(name);
                 continue;
             }
@@ -488,7 +490,7 @@ public final class PositionPublisher {
         due.keySet().retainAll(mobs.keySet());
     }
 
-    /** Out of the world, or dying: a client that saw it die would draw it standing again. */
+    /** Out of the world, or dying, a player included: a client that saw it die would draw it standing again. */
     static boolean gone(Entity entity) {
         return entity.isRemoved() || entity instanceof LivingEntity living && living.isDeadOrDying();
     }

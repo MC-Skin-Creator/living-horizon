@@ -9,7 +9,9 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A far player's mount is drawn under them, never again on its own: the remembered copy of
@@ -61,5 +63,40 @@ class CarriedMountTest {
         assertEquals(List.of(other), memory.shown());
         memory.carried(Set.of());
         assertEquals(List.of(other), memory.shown(), "back on the next choice, not at once");
+    }
+
+    private static FarPlayer rider(FarPlayer.Source source, UUID mount) throws ReflectiveOperationException {
+        FarPlayer player = new FarPlayer(UUID.randomUUID());
+        player.source = source;
+        Field riding = FarPlayer.class.getDeclaredField("riding");
+        riding.setAccessible(true);
+        riding.setBoolean(player, true);
+        Field id = FarPlayer.class.getDeclaredField("mountId");
+        id.setAccessible(true);
+        id.set(player, mount);
+        return player;
+    }
+
+    @Test
+    void oneRiderDrawsTheMountSeveralShare() throws ReflectiveOperationException {
+        UUID ship = UUID.randomUUID();
+        FarPlayer pilot = rider(FarPlayer.Source.SHARED, ship), mate = rider(FarPlayer.Source.SHARED, ship);
+        FarPlayer alone = rider(FarPlayer.Source.SHARED, UUID.randomUUID());
+        FarPlayer.share(List.of(pilot, mate, alone));
+        assertTrue(pilot.aboard() != mate.aboard(), "one of the two, whichever");
+        assertFalse(alone.aboard());
+        boolean pilotSat = pilot.aboard();
+        FarPlayer.share(List.of(alone, mate, pilot));
+        assertEquals(pilotSat, pilot.aboard(), "the same one, in any order");
+
+        // One the server still sends has the real ship under them.
+        FarPlayer sent = rider(FarPlayer.Source.LIVE, ship);
+        FarPlayer.share(List.of(pilot, mate, sent));
+        assertTrue(pilot.aboard() && mate.aboard());
+        assertFalse(sent.aboard());
+
+        // The others gone: the last one draws it again.
+        FarPlayer.share(List.of(pilot));
+        assertFalse(pilot.aboard());
     }
 }
