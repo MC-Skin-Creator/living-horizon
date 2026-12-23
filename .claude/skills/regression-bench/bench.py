@@ -1004,7 +1004,8 @@ def command_jars(args, config: dict) -> list[Path]:
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
         for name in names:
-            (jars.crowd_world if config["profiles"][name].get("crowd") else jars.scene)(HOME, game)
+            played = config["profiles"][name]
+            (jars.scene if not played.get("crowd") else jars.crowd_shaded_world if packs_of(played) else jars.crowd_world)(HOME, game)
         for name in names:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]
