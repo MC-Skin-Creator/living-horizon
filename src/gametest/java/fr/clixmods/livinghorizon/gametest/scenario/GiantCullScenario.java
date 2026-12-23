@@ -1,13 +1,14 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.Stats;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-//? if >=1.21.11 {
+//? if >=1.21.11 && <26.4 {
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.entity.CowRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -34,7 +35,9 @@ public final class GiantCullScenario implements Scenario {
 
     @Override
     public void run(ClientGameTestContext context) {
-        //? if >=1.21.11 {
+        // From 26.4 the game's entity renderers are a registry of its own, and the Fabric API has no
+        // way to put another one in it yet.
+        //? if >=1.21.11 && <26.4 {
         EntityRendererRegistry.register(EntityType.COW, GiantCow::new);
         GiantCow.on = true;
         try {
@@ -45,18 +48,18 @@ public final class GiantCullScenario implements Scenario {
             GiantCow.on = false;
         }
         //?} else {
-        /*Scene.log("giantcull runs from 1.21.11 only");
+        /*Scene.log("giantcull runs from 1.21.11 to 26.3 only");
         *///?}
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.11 && <26.4 {
     private void giant(ClientGameTestContext context) {
         context.runOnClient(minecraft -> {
             minecraft.options.entityDistanceScaling().set(0.5);
             minecraft.options.renderDistance().set(16);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {

@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Ambience;
@@ -70,7 +71,7 @@ public final class BirdCostScenario implements Scenario {
             measure(context, "3D birds", config -> config.skyBirds = true);
             measure(context, "3D birds, Simplified Birds off", config -> {
                 config.skyBirds = true;
-                config.impostorBirds = false;
+                config.impostorBirds = Simplification.OFF;
             });
             measure(context, "2D birds", config -> {
                 config.skyBirds = true;
@@ -89,7 +90,7 @@ public final class BirdCostScenario implements Scenario {
         Scene.configure(context, config -> {
             config.skyBirds = true;
             config.birdStyle = "3d";
-            config.impostorBirds = false;
+            config.impostorBirds = Simplification.OFF;
         });
         int[] distances = {100, 160, 220, 300, 400};
         for (int i = 0; i < distances.length; i++) {
@@ -115,7 +116,7 @@ public final class BirdCostScenario implements Scenario {
         Scene.configure(context, config -> {
             config.skyBirds = false;
             config.birdStyle = "3d";
-            config.impostorBirds = true;
+            config.impostorBirds = Simplification.CLASSIC;
         });
         context.waitTicks(2);
         Scene.configure(context, change);

@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.ambient;
 
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -225,9 +225,10 @@ public final class AmbientRenderer {
      */
     private static boolean impostor(Ambience.Flyer bird, double x, double y, double z, double distance, double pull,
                                     float yaw, float wingDegrees, FarConfig config, double pixelsPerRadian) {
-        if (!config.impostorBirds || !ImpostorAtlas.usable()) return false;
+        if (!config.impostorBirds.on() || !ImpostorAtlas.usable()) return false;
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : extent(bird) / distance * pixelsPerRadian;
-        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, config.impostorDistance, config.impostorPixels)) {
+        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, GhostRenderer.simplifyDistance(config),
+                GhostRenderer.simplifySize(config))) {
             return false;
         }
         // Degrees the camera looks down on the bird from.

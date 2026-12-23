@@ -42,17 +42,6 @@ class ImpostorThresholdTest {
     }
 
     @Test
-    void aPictureIsNeverBlownUpPastTwiceItsPixels() {
-        // A 64-pixel tile: a cow's at 130 blocks is a dozen pixels, a grown dragon's hundreds.
-        assertFalse(ImpostorThreshold.enlarged(13, 64, false));
-        assertFalse(ImpostorThreshold.enlarged(128, 64, false));
-        assertTrue(ImpostorThreshold.enlarged(300, 64, false));
-        // Its picture kept until a little past the limit, its model until a little inside it.
-        assertFalse(ImpostorThreshold.enlarged(132, 64, true));
-        assertTrue(ImpostorThreshold.enlarged(132, 64, false));
-    }
-
-    @Test
     void neverAtTheEye() {
         assertFalse(ImpostorThreshold.pictured(0, 0, true, 128, 20));
     }
@@ -89,5 +78,19 @@ class ImpostorThresholdTest {
         // Both off: never turned.
         assertEquals(0, ImpostorThreshold.approach(5000, 1, 0, 0, 5));
         assertEquals(0, ImpostorThreshold.approach(0, 0, 128, 20, 5));
+    }
+
+    @Test
+    void throughASpyglassOnlyTheSizeCounts() {
+        // Far past the distance, but large on screen through the spyglass: its model.
+        assertFalse(ImpostorThreshold.pictured(200, 40, false, ImpostorThreshold.fromDistance(40, true),
+                ImpostorThreshold.belowPixels(0, true)));
+        // Small even through it: a picture, at 10 pixels when no size is set.
+        assertTrue(ImpostorThreshold.pictured(200, 6, false, ImpostorThreshold.fromDistance(40, true),
+                ImpostorThreshold.belowPixels(0, true)));
+        // A size set is kept, and without a spyglass nothing changes.
+        assertEquals(24, ImpostorThreshold.belowPixels(24, true));
+        assertEquals(40, ImpostorThreshold.fromDistance(40, false));
+        assertEquals(0, ImpostorThreshold.belowPixels(0, false));
     }
 }

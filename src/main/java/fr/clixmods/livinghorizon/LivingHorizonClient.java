@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.clixmods.livinghorizon.command.LivingHorizonCommand;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.debug.BenchmarkWorld;
 import fr.clixmods.livinghorizon.debug.Allocation;
 import fr.clixmods.livinghorizon.debug.DebugHud;
@@ -77,7 +77,7 @@ public final class LivingHorizonClient {
     /*public LivingHorizonClient(IEventBus modBus, ModContainer container) {
         Events.init(modBus);
         // The "Configure" button on the mod list, where Fabric has Mod Menu's.
-        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new FarConfigScreen(parent));
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> FarConfigScreen.open(parent));
         start();
     }
     *///?} elif <1.21.6 {
@@ -90,10 +90,10 @@ public final class LivingHorizonClient {
         // (1.20.4) the loading context of any mod took it, and the factory was handed the game too.
         //? if >=1.20.4 {
         context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> new FarConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> FarConfigScreen.open(parent)));
         //?} else {
         /^net.minecraftforge.fml.ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new FarConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> FarConfigScreen.open(parent)));
         ^///?}
         start();
     }
@@ -102,7 +102,7 @@ public final class LivingHorizonClient {
         Events.init(context.getModBusGroup());
         // The "Configure" button on the mod list, where Fabric has Mod Menu's.
         context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> new FarConfigScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((Function<Screen, Screen>) parent -> FarConfigScreen.open(parent)));
         start();
     }
     *///?}
@@ -125,15 +125,27 @@ public final class LivingHorizonClient {
                 "key.livinghorizon.underground", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         settings = Events.register(new KeyMapping(
                 "key.livinghorizon.settings", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
+        // The debug panel's: keys the game leaves free, and that do nothing while the panel is off.
+        DebugHud.keys(
+                Events.register(new KeyMapping("key.livinghorizon.debugNext", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_PAGEDOWN, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugPrevious", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_PAGEUP, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugFreeze", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_END, category)),
+                Events.register(new KeyMapping("key.livinghorizon.debugReset", InputConstants.Type.KEYSYM,
+                        InputConstants.KEY_HOME, category)));
 
         Events.tick(LivingHorizonClient::tick);
         Events.hud(LivingHorizonClient::drawHud);
+        // Before 1.21.2 the game makes only the shaders it is told of, as resources load.
+        fr.clixmods.livinghorizon.render.impostor.OctahedralImpostors.register();
         OptionsButton.register();
         // Every mod has registered its mobs by now: kinds met for the first time are shown far away.
         Events.started(() -> FarConfig.adoptNewMobs(MobList.all()));
         // Voxy's world cannot close while the readers still hold its sections.
-        Events.disconnect(LodWorld::suspend);
-        Events.stopping(LodWorld::suspend);
+        Events.disconnect(FarWorld::suspend);
+        Events.stopping(FarWorld::suspend);
         Events.entityLoad((entity, level) -> FarPlayerTracker.get().mobs().onLoad(entity));
         Events.entityUnload((entity, level) -> FarPlayerTracker.get().mobs().onUnload(entity, level));
         //? if fabric || quilt {
@@ -171,6 +183,7 @@ public final class LivingHorizonClient {
      */
     public static void drawHud(GuiGraphics graphics) {
         OfflineHud.draw(graphics);
+        fr.clixmods.livinghorizon.ui.BakeProgress.draw(graphics);
         DebugHud.draw(graphics);
     }
 
@@ -199,14 +212,15 @@ public final class LivingHorizonClient {
             overlay(minecraft, config.hideUndergroundMobs ? "livinghorizon.underground.hidden" : "livinghorizon.underground.shown");
         }
         while (settings.consumeClick()) {
-            minecraft.setScreen(new FarConfigScreen(minecraft.screen));
+            minecraft.setScreen(FarConfigScreen.open(minecraft.screen));
         }
+        DebugHud.tick();
         BenchmarkWorld.tick(minecraft);
         long started = System.nanoTime();
         long allocated = Allocation.begin();
         FarPlayerTracker.get().tick(minecraft);
         if (minecraft.level != null) {
-            LodWorld.tick();
+            FarWorld.tick();
             long occluding = Profile.begin(Profile.Section.TICK_OCCLUSION);
             try {
                 Occlusion.tick(minecraft.gameRenderer.getMainCamera().position());

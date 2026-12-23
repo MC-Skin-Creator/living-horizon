@@ -15,6 +15,7 @@ Source and issues: this repository, the official home of the project.
 Added by the maintainer when a pull request is merged, in the order of the first
 contribution: name, link to the profile, a few words on what they brought.
 
+- [**ISessen**](https://github.com/ISessen).
 - [**JonesJugHead**](https://github.com/JonesJugHead), who made distant mannequins hang
   their capes from where they stand (#190).
 - [**deanxbox**](https://github.com/deanxbox), who made offline players stand, walk and sit
@@ -24,7 +25,6 @@ contribution: name, link to the profile, a few words on what they brought.
 
 ## Testers
 
-- **ISessen**.
 - **largitalian**, who found how to reproduce distant mobs vanishing under shaders with
   Distant Horizons on Forge, and tested the fix (#89).
 

@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.debug.Benchmark;
 import fr.clixmods.livinghorizon.debug.BenchmarkWorld;
@@ -112,7 +113,7 @@ public final class RegressionScenario implements Scenario {
         context.runOnClient(minecraft -> {
             minecraft.options.cloudStatus().set(CloudStatus.OFF);
             minecraft.options.bobView().set(false);
-            hideGui(minecraft, true);
+            Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, config -> {
             config.skyBirds = false;
@@ -126,14 +127,6 @@ public final class RegressionScenario implements Scenario {
         });
     }
 
-    /** The interface hidden (F1) or shown. From 26.2 the HUD holds it, and only toggles. */
-    private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hide) {
-        //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
-        *///?} else
-        minecraft.options.hideGui = hide;
-    }
-
     /** The shots of one view: models, simplified mobs, the debug boxes, the depth view. */
     private void view(ClientGameTestContext context, String view, int renderDistance, int fov) {
         context.runOnClient(minecraft -> {
@@ -143,14 +136,14 @@ public final class RegressionScenario implements Scenario {
         });
         context.waitTicks(200);
         for (boolean impostors : new boolean[]{false, true}) {
-            Scene.configure(context, config -> config.impostors = impostors);
+            Scene.configure(context, config -> config.impostors = impostors ? Simplification.OCTAHEDRAL : Simplification.OFF);
             if (impostors) context.waitFor(minecraft -> ImpostorAtlas.sheets() > 0 || ImpostorAtlas.failed(), 2000);
             String mode = impostors ? "impostors" : "models";
             pair(context, view + "-" + mode, false);
             numbers(context, view + "." + mode);
         }
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.debugBoxes = true;
         });
         pair(context, view + "-boxes", true);
@@ -159,9 +152,9 @@ public final class RegressionScenario implements Scenario {
             config.debugDepthView = 4;
         });
         // The depth view is drawn with the HUD.
-        context.runOnClient(minecraft -> hideGui(minecraft, false));
+        context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         pair(context, view + "-depth", true);
-        context.runOnClient(minecraft -> hideGui(minecraft, true));
+        context.runOnClient(minecraft -> Scene.hideGui(minecraft, true));
         Scene.configure(context, config -> config.debugDepthView = 0);
     }
 

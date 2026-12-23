@@ -63,6 +63,8 @@ import java.util.function.IntConsumer;
  * them there (a chunk the game only began, around one it generated, still gets them). Its own
  * mobs are there, the server remembers them ({@link PositionPublisher}) and they take the place of
  * those foreseen. Only a dimension of the game's usual terrain has any ({@link SeedDraws.Source#of}).
+ * In the End, whose monsters are guessed ({@link SeedDraws.Source#filled}), a chunk keeps none once
+ * nobody is near: only those loaded are left out.
  *
  * <p>The work is done on threads of their own; the server's thread only reads what the last pass
  * found. Nothing here reaches a class of the client's.
@@ -366,7 +368,7 @@ public final class SeedMobs {
             int scans = 0;
             for (Long2DoubleOpenHashMap.Entry entry : wanted.long2DoubleEntrySet()) {
                 long chunk = entry.getLongKey();
-                State state = generated.state(area.source().regions(), chunk);
+                State state = area.source().draws().filled() ? State.FREE : generated.state(area.source().regions(), chunk);
                 if (state != State.FREE) {
                     // Asked once, in the background: taken as generated until it answers.
                     if (state == State.UNKNOWN && !generated.asking.contains(chunk) && scans++ < SCANS_AT_ONCE) {
@@ -468,6 +470,12 @@ public final class SeedMobs {
 
     /** The chunks given that are neither loaded now nor saved past the step that puts their animals. */
     private static long[] free(Source source, long[] chunks, LongOpenHashSet loadedNow) {
+        // Mobs guessed whether the land is generated or not: only those loaded have theirs.
+        if (source.draws().filled()) {
+            LongArrayList kept = new LongArrayList();
+            for (long chunk : chunks) if (!loadedNow.contains(chunk)) kept.add(chunk);
+            return kept.toLongArray();
+        }
         Generated generated = new Generated();
         generated.known.addAll(loadedNow);
         generated.nextRound();

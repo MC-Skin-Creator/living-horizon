@@ -17,8 +17,14 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 
 /**
@@ -29,6 +35,22 @@ import java.util.function.Supplier;
 public final class OptionsScreenScenario implements Scenario {
     /** The room a button leaves its text: the game scrolls whatever is wider, and that reads badly. */
     private static final int TEXT_MARGIN = 4;
+    /**
+     * The game version whose room is written for {@code ButtonRoomTest}: the active one, which the
+     * unit tests of the CI check every translation against.
+     */
+    private static final String ROOM_VERSION = "1.21.11";
+    /** Where it is written, from the project's folder. */
+    private static final String ROOM_FILE = "src/test/resources/button-room.json";
+
+    /**
+     * By language, then by label key: the narrowest room any button leaves that label (its width
+     * less the margin and the value shown after the label), and the label as the game measured it.
+     */
+    private static final Map<String, Map<String, Room>> ROOMS = new TreeMap<>();
+
+    private record Room(int room, String label, int width) {
+    }
 
     @Override
     public String name() {
@@ -51,6 +73,10 @@ public final class OptionsScreenScenario implements Scenario {
                     setLanguage(context, language);
                     look(context, language + "-settings", () -> new FarConfigScreen(null), problems);
                     look(context, language + "-debug", () -> new DebugScreen(null), problems);
+                    look(context, language + "-simplification", () -> new fr.clixmods.livinghorizon.ui.SimplificationAdvancedScreen(null), problems);
+                    look(context, language + "-players", () -> new fr.clixmods.livinghorizon.ui.PlayersAdvancedScreen(null), problems);
+                    look(context, language + "-mobs", () -> new fr.clixmods.livinghorizon.ui.MobsAdvancedScreen(null), problems);
+                    look(context, language + "-birds", () -> new fr.clixmods.livinghorizon.ui.BirdsAdvancedScreen(null), problems);
                     look(context, language + "-boxes", () -> new BoxesScreen(null), problems);
                     look(context, language + "-outlines", () -> new OutlinesScreen(null), problems);
                     look(context, language + "-stats", () -> new fr.clixmods.livinghorizon.ui.StatsScreen(null), problems);
@@ -59,6 +85,7 @@ public final class OptionsScreenScenario implements Scenario {
                 setLanguage(context, "en_us");
             }
             context.setScreen(() -> null);
+            writeRooms();
             problems.forEach(problem -> Scene.log("options: " + problem));
             if (!problems.isEmpty()) throw new AssertionError(problems.size() + " problems on the settings screens");
         }
@@ -91,8 +118,75 @@ public final class OptionsScreenScenario implements Scenario {
             if (width > widget.getWidth() - TEXT_MARGIN) {
                 problems.add(name + ": \"" + text + "\" is " + width + " px wide, its button " + widget.getWidth());
             }
+            noteRoom(minecraft, widget);
         }
         return problems;
+    }
+
+    /**
+     * Notes the room a button leaves its label, in the language shown now: the label is the first of
+     * the mod's strings in its text, and whatever else the text holds (": ON", a number of blocks)
+     * stays as wide as the game measured it.
+     */
+    private static void noteRoom(Minecraft minecraft, AbstractWidget widget) {
+        net.minecraft.network.chat.contents.TranslatableContents label = label(widget.getMessage());
+        if (label == null) return;
+        net.minecraft.network.chat.Component caption = net.minecraft.network.chat.MutableComponent.create(label);
+        int labelWidth = minecraft.font.width(caption);
+        int room = widget.getWidth() - TEXT_MARGIN - (minecraft.font.width(widget.getMessage()) - labelWidth);
+        String language = minecraft.getLanguageManager().getSelected();
+        ROOMS.computeIfAbsent(language, l -> new TreeMap<>()).merge(label.getKey(),
+                new Room(room, caption.getString(), labelWidth), (a, b) -> a.room() <= b.room() ? a : b);
+    }
+
+    /** The first of the mod's strings in a text, read in order: its own, its arguments, what follows it. */
+    private static net.minecraft.network.chat.contents.@org.jspecify.annotations.Nullable TranslatableContents label(
+            net.minecraft.network.chat.Component text) {
+        if (text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents translatable) {
+            if (translatable.getKey().startsWith("livinghorizon.")) return translatable;
+            for (Object argument : translatable.getArgs()) {
+                if (argument instanceof net.minecraft.network.chat.Component inner) {
+                    var found = label(inner);
+                    if (found != null) return found;
+                }
+            }
+        }
+        for (net.minecraft.network.chat.Component sibling : text.getSiblings()) {
+            var found = label(sibling);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Writes the rooms noted, on {@link #ROOM_VERSION} only, where {@code ButtonRoomTest} reads them. */
+    private static void writeRooms() {
+        String version = System.getProperty("livinghorizon.gameVersion");
+        String project = System.getProperty("livinghorizon.projectDir");
+        if (!ROOM_VERSION.equals(version) || project == null || ROOMS.isEmpty()) return;
+        com.google.gson.JsonObject languages = new com.google.gson.JsonObject();
+        ROOMS.forEach((language, labels) -> {
+            com.google.gson.JsonObject byKey = new com.google.gson.JsonObject();
+            labels.forEach((key, room) -> {
+                com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
+                entry.addProperty("room", room.room());
+                entry.addProperty("text", room.label());
+                entry.addProperty("width", room.width());
+                byKey.add(key, entry);
+            });
+            languages.add(language, byKey);
+        });
+        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+        root.addProperty("game", version);
+        root.add("languages", languages);
+        Path file = Path.of(project).resolve(ROOM_FILE);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
+                    .toJson(root) + "\n", StandardCharsets.UTF_8);
+            Scene.log("options: the room of each label written to " + ROOM_FILE);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** Scrolls the screen's list most of a screen down; whether it moved. */
@@ -108,7 +202,7 @@ public final class OptionsScreenScenario implements Scenario {
     }
 
     /** The languages the mod has a file for, English first. */
-    private static List<String> languages(Minecraft minecraft) {
+    static List<String> languages(Minecraft minecraft) {
         List<String> codes = new ArrayList<>(minecraft.getResourceManager()
                 .listResources("lang", id -> id.getNamespace().equals("livinghorizon") && id.getPath().endsWith(".json"))
                 .keySet().stream()
@@ -120,7 +214,7 @@ public final class OptionsScreenScenario implements Scenario {
     }
 
     /** Switches the game's language and waits for it to be read. */
-    private static void setLanguage(ClientGameTestContext context, String code) {
+    static void setLanguage(ClientGameTestContext context, String code) {
         boolean changed = context.computeOnClient(minecraft -> {
             if (minecraft.getLanguageManager().getSelected().equals(code)) return false;
             minecraft.getLanguageManager().setSelected(code);

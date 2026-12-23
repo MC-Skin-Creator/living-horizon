@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.gametest.Scenario;
@@ -30,7 +31,7 @@ public final class OutlinesScenario implements Scenario {
             minecraft.options.renderDistance().set(16);
         });
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 215;
             config.impostorPixels = 0;
             config.hideOccludedMobs = false;

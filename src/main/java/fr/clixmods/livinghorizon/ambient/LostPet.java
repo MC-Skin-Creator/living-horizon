@@ -277,7 +277,7 @@ public final class LostPet implements Egg {
         return (float) (Mth.atan2(self.getZ() - z, self.getX() - x) * Mth.RAD_TO_DEG) - 90f;
     }
 
-    /** {@code quiet}: no other easter egg under way, so this one may start by chance. */
+    /** {@code quiet}: the calendar lets this one start by chance today. */
     @Override
     public void tick(ClientLevel current, LocalPlayer self, boolean enabled, boolean quiet) {
         if (busy() && (!enabled || current != level)) clear();

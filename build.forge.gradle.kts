@@ -90,9 +90,10 @@ val obfuscatedRuntime = sc.current.parsed < "1.20.5"
 val refmap = "livinghorizon.refmap.json"
 // The task whose jar is the one that ships: jarJar's, renamed where Forge needs it.
 val shippedJar: String = if (obfuscatedRuntime) "renameJarJar" else "jarJar"
-// Forge before 1.20.4 reads a mod's resources - its translations among them - only if
-// the jar carries a pack.mcmeta, and logs "Missing metadata in pack" otherwise; from
-// 1.20.4 Forge writes that metadata itself. Declared in the TOML where it is needed.
+// Forge reads a mod's resources - its translations among them - only if the jar carries a
+// pack.mcmeta. Without one it logs "Missing metadata in pack", stops on a warning screen
+// before the title screen, and the mod's strings show as their keys (issue #390). Every
+// Forge node declares the game's resource pack format in the TOML.
 val packFormat = findProperty("mod.pack_format")?.toString()
 
 dependencies {
@@ -195,8 +196,12 @@ tasks {
             inputs.property("packFormat", packFormat)
             val output = destinationDir
             doLast {
+                // From format 65 (1.21.9) the game reads the range of formats a pack supports,
+                // and a pack_format alone is refused.
+                val format = packFormat.toInt()
+                val range = if (format >= 65) "\"min_format\": $format, \"max_format\": $format" else "\"pack_format\": $format"
                 output.resolve("pack.mcmeta").writeText(
-                    "{\"pack\": {\"description\": \"$description\", \"pack_format\": $packFormat}}\n")
+                    "{\"pack\": {\"description\": \"$description\", $range}}\n")
             }
         }
     }

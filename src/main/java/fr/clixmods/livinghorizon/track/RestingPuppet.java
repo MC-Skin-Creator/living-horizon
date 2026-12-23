@@ -2,8 +2,8 @@ package fr.clixmods.livinghorizon.track;
 
 import com.mojang.authlib.GameProfile;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.EpicFight;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -216,7 +216,7 @@ public final class RestingPuppet extends RemotePlayer {
     private boolean guessed;
     /** The far world was asked what is under its spot; its answer, once there. */
     private boolean askedFar;
-    private LodWorld.@Nullable Surface farSurface;
+    private FarWorld.@Nullable Surface farSurface;
 
     private boolean placed;
     private boolean lively;
@@ -341,22 +341,14 @@ public final class RestingPuppet extends RemotePlayer {
     }
 
     /**
-     * Seated or riding counts as a passenger for whatever reads the entity rather than its render state
-     * (Entity Model Features' Fresh Animations players): otherwise they stand up on the cushion and sink.
+     * Drawn seated, on the ground or on its mount: what only its render state says, since it rides
+     * nothing the game knows of. For an animation that asks the entity instead (an Entity Model
+     * Features pack: Fresh Animations' players), which would stand it up on the cushion.
      */
-    @Override
-    public boolean isPassenger() {
-        if (super.isPassenger()) return true;
+    public boolean drawnSeated() {
         if (activity == null) return false;
         Look look = look();
         return look == Look.SIT || look == Look.RIDE;
-    }
-
-    /** Vanilla walks getVehicle() while isPassenger() is true, which is null for a seated puppet. */
-    @Override
-    public Entity getRootVehicle() {
-        Entity vehicle = getVehicle();
-        return vehicle == null ? this : vehicle.getRootVehicle();
     }
 
     /** How it is drawn this tick. */
@@ -465,14 +457,14 @@ public final class RestingPuppet extends RemotePlayer {
 
     void tick(ClientLevel level, FarConfig config, Around around, int[] work, @Nullable Entity you) {
         // Never in the level, so never ticked by it: Epic Fight's hooks around its own tick.
-        EpicFight.beforeTick(this);
+        MobCompats.beforePuppetTick(this);
         try {
             tickOwn(level, config, around, work, you);
         } finally {
             // It never moves through the game, which says whether it stands; animations ask
             // (Epic Fight, Entity Model Features packs). On its feet unless thrown or carried.
-            setOnGround(!riding && activity != Activity.FLY);
-            EpicFight.afterTick(this);
+            Puppets.stand(this, !riding && activity != Activity.FLY);
+            MobCompats.afterPuppetTick(this);
         }
     }
 
@@ -775,7 +767,7 @@ public final class RestingPuppet extends RemotePlayer {
      * boat. A guess only: found again from the blocks once they are loaded.
      */
     private void guess(ClientLevel level) {
-        LodWorld.Surface under = farSurface;
+        FarWorld.Surface under = farSurface;
         if (under != null) {
             farSurface = null;
             double top = under.y() + 1;
@@ -795,7 +787,7 @@ public final class RestingPuppet extends RemotePlayer {
         }
         if (askedFar || boat != null || shore != null) return;
         askedFar = true;
-        LodWorld.surface(Mth.floor(spot.x()), Mth.floor(spot.z()))
+        FarWorld.surface(Mth.floor(spot.x()), Mth.floor(spot.z()))
                 .thenAcceptAsync(found -> farSurface = found.orElse(null), Minecraft.getInstance());
     }
 

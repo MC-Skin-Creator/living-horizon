@@ -1,9 +1,11 @@
 package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
+import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 
 /**
@@ -33,6 +35,19 @@ public final class Posture {
     }
 
     /**
+     * Whether this figure is being drawn seated, which its render state says and the entity does not:
+     * it rides nothing the game knows of, and must never say it does (other mods walk a passenger's
+     * vehicles). For an animation that asks the entity rather than the state (Entity Model Features).
+     */
+    public static boolean drawnSeated(Entity entity) {
+        if (entity instanceof RestingPuppet puppet && puppet.drawnSeated()) return true;
+        //? if <1.21.2 {
+        /*if (entity instanceof net.minecraft.world.entity.LivingEntity living && HumanoidRenderState.seated(living)) return true;
+        *///?}
+        return false;
+    }
+
+    /**
      * Asleep: in a bed, laid along it by the game; otherwise along its body rotation, as the
      * game lays a sleeper with no bed. False for a figure that cannot lie down.
      */
@@ -47,6 +62,17 @@ public final class Posture {
     public static void baked(EntityRenderState state, int posture) {
         if (posture == ImpostorKey.SEATED) seat(state);
         else if (posture == ImpostorKey.LYING) lie(state, false);
+        //? if >=1.21.2 {
+        else if (posture == ImpostorKey.CROUCHING && state instanceof HumanoidRenderState humanoid) {
+            humanoid.isCrouching = true;
+            humanoid.pose = Pose.CROUCHING;
+        } else if (posture == ImpostorKey.SWIMMING && state instanceof HumanoidRenderState humanoid) {
+            // Laid along the water, face down, as a player swimming is drawn.
+            humanoid.isVisuallySwimming = true;
+            humanoid.swimAmount = 1f;
+            humanoid.pose = Pose.SWIMMING;
+        }
+        //?}
     }
 
     /** Blocks a figure is raised by in a picture baked in {@code posture}. */

@@ -4,7 +4,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Ambience;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -74,7 +74,12 @@ public final class FarPlayerTracker {
 
     /** A message from the server ({@code PositionsMessage}), on the game's thread. */
     public void receive(byte[] data) {
-        shared.receive(data);
+        long started = Profile.begin(Profile.Section.RECEIVE_POSITIONS);
+        try {
+            shared.receive(data);
+        } finally {
+            Profile.end(Profile.Section.RECEIVE_POSITIONS, started, data.length);
+        }
     }
 
     public Collection<FarPlayer> players() {
@@ -113,7 +118,7 @@ public final class FarPlayerTracker {
             shared.clear();
             level = null;
             if (server != null) {
-                LodWorld.suspend();
+                FarWorld.suspend();
                 resting.close();
                 mobs.close();
                 ambience.calendar().close();
@@ -127,7 +132,7 @@ public final class FarPlayerTracker {
             lastCarried = Map.of();
             resting.forgetPuppets();
             mobs.forgetPuppets(current);
-            LodWorld.clear();
+            FarWorld.clear();
             Underground.clear();
             level = current;
             String joined = serverKey(minecraft);

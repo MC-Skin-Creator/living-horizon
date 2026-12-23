@@ -9,8 +9,14 @@
 #   fix: / perf:               -> patch
 #   anything else              -> no release
 #
-# With --min-patch, a patch bump is produced even when nothing earns a release.
-# Kept for builds that must always carry a version, even with nothing release-worthy.
+# A minor is for what players get: a feature (an optimisation such as the octahedral
+# pictures), another mod's support (`feat(compat)`) or a new Minecraft version
+# (`feat(targets): support Minecraft X`). So a feat whose subject says "debug", in its
+# scope or its text, counts for nothing: a tool to look and measure is none of those,
+# and one such commit made the fixes of v0.21.0 a minor.
+#
+# With --min-patch, a patch bump is produced even when nothing earns a release: a
+# pre-release of develop for the testers always previews a version above the last one.
 #
 # The Minecraft version is deliberately absent: game compatibility is carried by
 # the artifact name, never by the mod version.
@@ -23,8 +29,9 @@ case "${1:-}" in
     *) echo "usage: $0 [--min-patch]" >&2; exit 2 ;;
 esac
 
-# Stable tags only: a -dev. pre-release is never a baseline.
-last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -v -- '-dev\.' | head -n 1 || true)
+# Stable tags only: a pre-release (-dev. for develop, -pr. for a pull request) is never a
+# baseline.
+last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
 
 if [ -n "$last_tag" ]; then
     base=${last_tag#v}
@@ -54,6 +61,9 @@ else
     subjects=$(git log --format='%s')
     bodies=$(git log --format='%b')
 fi
+
+# The debug features are left out before anything else is read.
+subjects=$(grep -viE '^feat(\(|!|:).*debug' <<<"$subjects" || true)
 
 bump=none
 if grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' <<<"$subjects" \

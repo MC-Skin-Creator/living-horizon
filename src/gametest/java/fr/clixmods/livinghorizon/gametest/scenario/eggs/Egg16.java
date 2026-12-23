@@ -59,7 +59,7 @@ public final class Egg16 {
         context.waitTicks(10);
         if (!context.computeOnClient(minecraft -> egg().busy())) throw new AssertionError("ee16 gone 50 blocks away");
         context.runOnClient(minecraft -> {
-            lookAt(minecraft.player, at.x, at.y + 0.5, at.z);
+            Aim.lookAt(minecraft.player, at.x, at.y + 0.5, at.z);
             minecraft.options.fov().set(30);
         });
         context.waitTicks(10);
@@ -108,7 +108,7 @@ public final class Egg16 {
         Scene.log("eggs2 ee16 with a pet at " + again);
         pet(context, YELLOW, "ee16 with a pet");
         context.runOnClient(minecraft -> {
-            lookAt(minecraft.player, again.x, again.y + 0.5, again.z);
+            Aim.lookAt(minecraft.player, again.x, again.y + 0.5, again.z);
             minecraft.options.fov().set(30);
         });
         Scene.screenshot(context, scenario, "ee16-own-wolf");
@@ -176,11 +176,5 @@ public final class Egg16 {
                 throw new AssertionError(egg + " at height " + at.y + ", the ground there at " + ground);
             }
         });
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

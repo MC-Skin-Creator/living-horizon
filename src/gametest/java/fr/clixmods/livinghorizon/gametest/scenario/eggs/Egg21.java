@@ -6,7 +6,6 @@ import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -45,7 +44,7 @@ public final class Egg21 {
             Scene.log("eggs2 ee21 at " + village + ", " + (int) across + " blocks, on " + java.time.LocalDate.now());
             // Over the village, not the spot in front of the player it takes without one.
             if (Math.abs(across - 90) > 15) throw new AssertionError("ee21 at " + (int) across + " blocks, not over the village");
-            lookAt(minecraft.player, village.x, village.y + 45, village.z);
+            Aim.lookAt(minecraft.player, village.x, village.y + 45, village.z);
             minecraft.options.fov().set(30);
         });
         // The first bursts.
@@ -83,11 +82,5 @@ public final class Egg21 {
             context.waitTick();
         }
         throw new AssertionError("ee21 found no place");
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

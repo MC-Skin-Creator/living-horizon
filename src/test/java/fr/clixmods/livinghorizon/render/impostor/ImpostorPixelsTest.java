@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ImpostorPixelsTest {
@@ -30,6 +31,21 @@ class ImpostorPixelsTest {
         assertEquals(1, half.length);
         assertEquals(255, red(half[0]));
         assertEquals(64, alpha(half[0]));
+    }
+
+    @Test
+    void whatWasBlendedOverTheEmptyPictureKeepsItsOwnColour() {
+        // A slime's outer layer, green at 60 % over nothing: drawn as green times 0.6 beside an alpha
+        // of 0.6, which read as a dark green edge. Straightened, it is its own green again; a solid
+        // pixel and an empty one are left as they are.
+        int green = 200, a = 153;
+        int blended = a << 24 | (green * a / 255) << 8;
+        int[][] views = {{blended, RED, CLEAR}};
+        ImpostorPixels.straighten(views);
+        assertEquals(green, views[0][0] >> 8 & 0xFF, 1);
+        assertEquals(a, alpha(views[0][0]));
+        assertEquals(RED, views[0][1]);
+        assertEquals(CLEAR, views[0][2]);
     }
 
     @Test
@@ -186,5 +202,54 @@ class ImpostorPixelsTest {
         int[][] views = ImpostorPixels.views(data, 2, 2);
         assertArrayEquals(new int[]{0, 1, 2, 3}, views[0]);
         assertArrayEquals(new int[]{4, RED, 6, 7}, views[1]);
+    }
+
+    @Test
+    void onlyWhatIsLitInTheDarkGoesInTheGlowLayer() {
+        // As drawn with everything that does not glow black: an eye, the body, nothing.
+        int[][] glow = ImpostorPixels.glow(new int[][]{{RED, 0xFF000000, CLEAR, 0xFF000000}});
+        assertArrayEquals(new int[]{RED, CLEAR, CLEAR, CLEAR}, glow[0]);
+        assertNull(ImpostorPixels.glow(new int[][]{{0xFF000000, CLEAR}}), "nothing glows: no layer");
+    }
+
+    @Test
+    void aGlowLayerKeepsHowMuchOfAPixelGlows() {
+        // One lit pixel of the four a tile's pixel averages: a quarter, where a picture's cut-out keeps none.
+        int render = 2 * ImpostorViews.TILE;
+        int[] picture = new int[render * render];
+        picture[0] = RED;
+        int[] level = ImpostorPixels.glowSheet(new int[][]{picture}, render, ImpostorViews.TILE, 1)[0];
+        int corner = level[(ImpostorViews.TILE - 1) * ImpostorViews.TILE];
+        assertEquals(64, alpha(corner));
+        assertEquals(255, red(corner));
+    }
+
+    @Test
+    void aGlowLayerFitsAsASheetOfItsOwn() {
+        int[][] levels = new int[3 * ImpostorAtlas.MIPS][];
+        for (int level = 0; level < levels.length; level++) {
+            int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
+            levels[level] = new int[tile * ImpostorViews.VIEWS * tile];
+        }
+        // Kept apart from the colours and the normal map: three sets are no sheet.
+        assertFalse(ImpostorPixels.fits(levels, 2 * ImpostorAtlas.MIPS));
+        assertTrue(ImpostorPixels.fits(java.util.Arrays.copyOf(levels, ImpostorAtlas.MIPS), ImpostorAtlas.MIPS));
+    }
+
+    @Test
+    void crispLevelsKeepATexelsColourWhole() {
+        // Two texels side by side, each two pixels wide at 4 by 4: halved, every pixel is one of them.
+        int red = 0xFF0000FF, blue = 0xFFFF0000;
+        int[] picture = new int[16];
+        for (int i = 0; i < 16; i++) picture[i] = i % 4 < 2 ? red : blue;
+        // Shifted by one pixel, so that each pixel of the half straddles both, as an edge of a texel does.
+        int[] shifted = new int[16];
+        for (int i = 0; i < 16; i++) shifted[i] = i % 4 == 0 || i % 4 == 3 ? red : blue;
+        for (int pixel : ImpostorPixels.crisp(shifted, 4)) assertTrue(pixel == red || pixel == blue, Integer.toHexString(pixel));
+        for (int pixel : ImpostorPixels.halve(shifted, 4)) assertTrue(pixel != red && pixel != blue, Integer.toHexString(pixel));
+        // The outline's coverage stays averaged.
+        int[] edge = {red, 0, red, 0};
+        assertEquals(128, ImpostorPixels.crisp(edge, 2)[0] >>> 24, 1);
+        assertEquals(red & 0xFFFFFF, ImpostorPixels.crisp(edge, 2)[0] & 0xFFFFFF);
     }
 }

@@ -28,7 +28,7 @@ public final class ImpostorPixels {
     /** The alpha below which the game's cut-out shader drops a pixel, out of 255. */
     static final int CUT = 26;
     /** How steep the stored alpha ramp is round half coverage. */
-    private static final int STEEP = 4;
+    static final int STEEP = 4;
 
     /** Passes of {@link #bleed} on each level: enough for the filter's reach at the next one. */
     private static final int BLEED_PASSES = 3;
@@ -45,18 +45,32 @@ public final class ImpostorPixels {
      * @param levels  how many levels, each half the side of the one before
      */
     public static int[][] mips(int[] picture, int size, int tile, int levels) {
+        return mips(picture, size, tile, levels, false);
+    }
+
+    /**
+     * The same, {@code crisp}: each pixel takes the colour of one of the four it stands for
+     * ({@link #crisp}), never their average, as a model's texels are drawn whole however small,
+     * while its alpha stays their coverage.
+     */
+    public static int[][] mips(int[] picture, int size, int tile, int levels, boolean crisp) {
+        return mips(picture, size, tile, levels, crisp, true);
+    }
+
+    /** The same; {@code cut} false keeps each level's alpha as the share of it that shows, for a glow layer, which is blended. */
+    private static int[][] mips(int[] picture, int size, int tile, int levels, boolean crisp, boolean cut) {
         int[][] out = new int[levels][];
         int[] level = picture;
         int side = size;
         while (side > tile) {
-            level = halve(level, side);
+            level = crisp ? crisp(level, side) : halve(level, side);
             side /= 2;
         }
-        out[0] = cut(level, side);
+        out[0] = cut ? cut(level, side) : bled(level, side);
         for (int i = 1; i < levels; i++) {
-            level = halve(level, side);
+            level = crisp ? crisp(level, side) : halve(level, side);
             side /= 2;
-            out[i] = cut(level, side);
+            out[i] = cut ? cut(level, side) : bled(level, side);
         }
         return out;
     }
@@ -70,9 +84,23 @@ public final class ImpostorPixels {
      * @param levels   how many levels
      */
     public static int[][] sheet(int[][] pictures, int render, int tile, int levels) {
+        return sheet(pictures, render, tile, levels, false);
+    }
+
+    /** The same, its colours {@code crisp} ({@link #mips(int[], int, int, int, boolean)}). */
+    public static int[][] sheet(int[][] pictures, int render, int tile, int levels, boolean crisp) {
+        return sheet(pictures, render, tile, levels, crisp, true);
+    }
+
+    /** The same for a glow layer ({@link #glow}): its alpha the share of a pixel that glows, blended rather than cut out. */
+    public static int[][] glowSheet(int[][] pictures, int render, int tile, int levels) {
+        return sheet(pictures, render, tile, levels, false, false);
+    }
+
+    private static int[][] sheet(int[][] pictures, int render, int tile, int levels, boolean crisp, boolean cut) {
         int views = pictures.length;
         int[][][] mips = new int[views][][];
-        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels);
+        for (int view = 0; view < views; view++) mips[view] = mips(pictures[view], render, tile, levels, crisp, cut);
         int[][] out = new int[levels][];
         for (int level = 0; level < levels; level++) {
             int side = tile >> level;
@@ -96,11 +124,36 @@ public final class ImpostorPixels {
      * Written by another format otherwise.
      */
     public static boolean fits(int[][] levels, int count) {
-        if (levels.length != count) return false;
-        for (int level = 0; level < count; level++) {
+        return fits(levels, count, 1);
+    }
+
+    /** The same, for a sheet one tile tall or {@code tall} tiles (an octahedral one), every level alike. */
+    public static boolean fits(int[][] levels, int count, int tall) {
+        // A figure's glow layer is kept apart, and checked on its own as a set of ImpostorAtlas.MIPS.
+        if (levels.length != count || levels[0] == null) return false;
+        int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE;
+        int rows = levels[0].length == base ? 1 : levels[0].length == base * tall ? tall : 0;
+        if (rows == 0) return false;
+        for (int level = 0; level < levels.length; level++) {
             // Past the colours, the normal maps' levels, of the same sizes.
             int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
-            if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile) return false;
+            if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The same for a trimmed octahedral sheet ({@link TrimmedFrames}): {@code count} levels (its
+     * colours, packed or not, then its normal map's if any), its frames trimmed into 1 to {@code tall}
+     * tile rows, then its row, {@code row} texels.
+     */
+    public static boolean fitsTrimmed(int[][] levels, int count, int tall, int row) {
+        if (levels.length != count + 1 || levels[count] == null || levels[count].length != row || levels[0] == null) return false;
+        int base = ImpostorViews.TILE * ImpostorViews.VIEWS * ImpostorViews.TILE, rows = levels[0].length / base;
+        if (rows < 1 || rows > tall || levels[0].length != rows * base) return false;
+        for (int level = 0; level < count; level++) {
+            int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
+            if (levels[level] == null || levels[level].length != tile * ImpostorViews.VIEWS * tile * rows) return false;
         }
         return true;
     }
@@ -110,6 +163,49 @@ public final class ImpostorPixels {
         long hash = 1125899906842597L;
         for (int pixel : level) hash = hash * 31 + pixel;
         return hash;
+    }
+
+    /** The brightest channel under which a pixel of a glow layer is taken for unlit. */
+    private static final int GLOWS = 24;
+
+    /**
+     * The glow layers of a figure's views, from the views drawn with everything that does not glow
+     * black: the pixels with light of their own opaque, the rest empty. Null when nothing glows.
+     */
+    public static int @Nullable [][] glow(int[][] lit) {
+        int[][] out = new int[lit.length][];
+        boolean any = false;
+        for (int view = 0; view < lit.length; view++) {
+            int[] from = lit[view], to = out[view] = new int[from.length];
+            for (int i = 0; i < from.length; i++) {
+                int pixel = from[i];
+                int brightest = Math.max(pixel & 0xFF, Math.max(pixel >> 8 & 0xFF, pixel >> 16 & 0xFF));
+                if (brightest < GLOWS) continue;
+                to[i] = 0xFF000000 | pixel;
+                any = true;
+            }
+        }
+        return any ? out : null;
+    }
+
+    /**
+     * Turns the views as drawn into straight colours, in place: what was drawn translucent over the
+     * empty picture (a slime's outer layer round its core) was blended with its black, its colour
+     * multiplied by its alpha, and every reader of a picture takes the colour as it is beside its
+     * alpha. Left so, the edge of a slime came out dark. A pixel of a solid part drawn over nothing
+     * keeps its alpha of 255, and is left as it is.
+     */
+    public static void straighten(int[][] views) {
+        for (int[] view : views) {
+            for (int i = 0; i < view.length; i++) {
+                int pixel = view[i], a = pixel >>> 24;
+                if (a == 0 || a == 255) continue;
+                int r = Math.min(255, ((pixel & 0xFF) * 255 + a / 2) / a);
+                int g = Math.min(255, ((pixel >> 8 & 0xFF) * 255 + a / 2) / a);
+                int b = Math.min(255, ((pixel >> 16 & 0xFF) * 255 + a / 2) / a);
+                view[i] = a << 24 | b << 16 | g << 8 | r;
+            }
+        }
     }
 
     /**
@@ -128,7 +224,8 @@ public final class ImpostorPixels {
 
     /**
      * The depth of each view as read back, bottom row first, turned into how far each pixel
-     * stands out towards the camera, in pixels of the picture; {@code NaN} where nothing was drawn.
+     * stands out towards the camera from the plane through the figure's middle, in pixels of the
+     * picture; {@code NaN} where nothing was drawn.
      * The views are drawn with an orthographic projection 2000 pixels deep.
      *
      * @param reversed whether the depth runs from 1 near to 0 far (from 26.2)
@@ -149,7 +246,8 @@ public final class ImpostorPixels {
         for (int i = 0; i < depth.length; i++) {
             float d = depth[i];
             boolean empty = reversed ? d <= 0f : d >= 1f;
-            depth[i] = empty ? Float.NaN : (reversed ? d : -d) * DEPTH_RANGE;
+            // From the plane through the figure's middle, half way between the near and the far plane.
+            depth[i] = empty ? Float.NaN : (reversed ? d - 0.5f : 0.5f - d) * DEPTH_RANGE;
         }
         return depth;
     }
@@ -225,6 +323,119 @@ public final class ImpostorPixels {
         return out;
     }
 
+    /**
+     * The normal map of one octahedral frame: each pixel's normal as the frame's camera saw it,
+     * right and up in red and green ({@link #channel}); its part towards the camera is never
+     * negative, and the shader works it out from the two. Blue is the depth, for the parallax:
+     * 0 at the front of the sphere the frame is cut round, 1 at its back, half way on the frame's
+     * plane through the figure's middle. Not leant as {@link #normals} leans them for a shader
+     * pack: the mod's own shader turns them into the world's, frame by frame, and lights them.
+     */
+    public static int[] frameNormals(int[] picture, float[] height, int side) {
+        int[] out = new int[picture.length];
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                int i = y * side + x;
+                int alpha = picture[i] >>> 24;
+                float h = height[i];
+                if (alpha == 0 || Float.isNaN(h)) {
+                    out[i] = alpha << 24 | FRAME_FLAT;
+                    continue;
+                }
+                double dx = slope(height, h, x > 0 ? i - 1 : -1, x < side - 1 ? i + 1 : -1);
+                double dy = slope(height, h, y > 0 ? i - side : -1, y < side - 1 ? i + side : -1);
+                double nx = -dx, ny = -dy, nz = 1;
+                double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                // Pixels out towards the camera, of a frame `side` pixels across: the sphere's radius is half of it.
+                int depth = (int) Math.round(Math.clamp(0.5 - h / side, 0.0, 1.0) * 255);
+                out[i] = alpha << 24 | depth << 16 | channel(ny / length) << 8 | channel(nx / length);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The frames of an octahedral sheet laid out as views of a classic one, {@code tall} times as
+     * many ({@link #stack} then puts each eight under the last), so that the same mip levels, page
+     * rows and files hold them: frame {@code f} is view {@code f}, a tile of its own
+     * ({@link ImpostorViews#frameX}, {@link ImpostorViews#frameY}); the views past the last frame are empty.
+     *
+     * @param frames {@code render * render} pixels each, bottom row first
+     */
+    public static int[][] octahedral(int[][] frames, int render, int tall) {
+        int[][] views = new int[ImpostorViews.VIEWS * tall][];
+        for (int view = 0; view < views.length; view++) {
+            views[view] = view < frames.length ? frames[view] : new int[render * render];
+        }
+        return views;
+    }
+
+    /**
+     * The levels of a sheet whose views are side by side ({@link #sheet}), cut into rows of
+     * {@link ImpostorViews#VIEWS} views stacked {@code tall} high, top row first: the levels of
+     * a sheet several tiles tall. Left as they are for one tile.
+     */
+    public static int[][] stack(int[][] levels, int tile, int tall) {
+        if (tall <= 1) return levels;
+        int[][] out = new int[levels.length][];
+        for (int level = 0; level < levels.length; level++) {
+            int side = tile >> level, wide = side * ImpostorViews.VIEWS;
+            int[] strip = levels[level], stacked = new int[strip.length];
+            for (int row = 0; row < tall; row++) {
+                for (int y = 0; y < side; y++) {
+                    System.arraycopy(strip, y * wide * tall + row * wide, stacked, (row * side + y) * wide, wide);
+                }
+            }
+            out[level] = stacked;
+        }
+        return out;
+    }
+
+    /** Strips down an octahedral frame, and columns across it, of its bands. */
+    public static final int BANDS = 8, BAND_COLUMNS = 16;
+
+    /**
+     * The bands of each frame of an octahedral sheet, from its colours at level 0 (eight tiles a
+     * row, top row first): {@link #BANDS} strips down a frame, top first, each a byte of the
+     * frame's long, its leftmost column with anything in it in the low four bits and its
+     * rightmost in the high four, of {@link #BAND_COLUMNS}, a texel wider each side for the
+     * filter and rounded outwards. An empty strip has its left past its right.
+     */
+    public static long[] bands(int[] level0, int grid) {
+        return bands(level0, grid, false);
+    }
+
+    /** The same, from a level of packed texels ({@link PackedTexels}) when {@code fromPacked}. */
+    public static long[] bands(int[] level0, int grid, boolean fromPacked) {
+        int frames = ImpostorViews.frames(grid), wide = ImpostorViews.TILE * ImpostorViews.VIEWS, side = ImpostorViews.FRAME;
+        int rows = side / BANDS, columns = side / BAND_COLUMNS;
+        long[] out = new long[frames];
+        for (int frame = 0; frame < frames; frame++) {
+            int x0 = ImpostorViews.frameX(frame), y0 = ImpostorViews.frameY(frame);
+            long packed = 0;
+            for (int band = 0; band < BANDS; band++) {
+                int left = side, right = -1;
+                for (int y = band * rows; y < (band + 1) * rows; y++) {
+                    int at = (y0 + y) * wide + x0;
+                    if (at + side > level0.length) continue;
+                    for (int x = 0; x < side; x++) {
+                        if ((fromPacked ? PackedTexels.alphaOfTexel(level0[at + x]) : level0[at + x] >>> 24) == 0) continue;
+                        left = Math.min(left, x);
+                        right = Math.max(right, x);
+                    }
+                }
+                int l = BAND_COLUMNS - 1, r = 0;
+                if (right >= 0) {
+                    l = Math.max(0, (left - 1) / columns);
+                    r = Math.min(BAND_COLUMNS - 1, (right + 1) / columns);
+                }
+                packed |= (long) (l | r << 4) << (8 * band);
+            }
+            out[frame] = packed;
+        }
+        return out;
+    }
+
     /** A normal map with every pixel straight out of the quad, for a view read back without its depth. */
     public static int[] flat(int[] picture) {
         int[] out = new int[picture.length];
@@ -233,7 +444,14 @@ public final class ImpostorPixels {
     }
 
     /** A normal straight out of the quad, without alpha. */
-    private static final int FLAT = 0xFF << 16 | 128 << 8 | 128;
+    /** A normal for a shader pack facing the camera, where nothing shows (its alpha 0). */
+    static final int FLAT = 0xFF << 16 | 128 << 8 | 128;
+
+    /**
+     * A texel of {@link #frameNormals} where nothing shows: the normal facing the camera, the depth
+     * of the frame's plane, alpha 0.
+     */
+    static final int FRAME_FLAT = 128 << 16 | 128 << 8 | 128;
 
     /** The slope of the depth through a pixel, from its neighbours {@code before} and {@code after} (-1 for none). */
     private static double slope(float[] height, float h, int before, int after) {
@@ -327,12 +545,18 @@ public final class ImpostorPixels {
 
     /** A level as it is stored: coloured round the figure, its alpha a ramp through the cut. */
     static int[] cut(int[] level, int side) {
-        int[] out = level.clone();
-        bleed(out, side);
+        int[] out = bled(level, side);
         for (int i = 0; i < out.length; i++) {
             int alpha = (int) Math.clamp((long) ((out[i] >>> 24) - 128) * STEEP + CUT, 0, 255);
             out[i] = alpha << 24 | (out[i] & 0x00FFFFFF);
         }
+        return out;
+    }
+
+    /** A copy of a level, coloured round the figure. */
+    private static int[] bled(int[] level, int side) {
+        int[] out = level.clone();
+        bleed(out, side);
         return out;
     }
 
@@ -348,6 +572,42 @@ public final class ImpostorPixels {
                 int a = pixels[2 * y * side + 2 * x], b = pixels[2 * y * side + 2 * x + 1];
                 int c = pixels[(2 * y + 1) * side + 2 * x], d = pixels[(2 * y + 1) * side + 2 * x + 1];
                 out[y * half + x] = average(a, b, c, d);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Half the side, crisp: each pixel's alpha the average of the four it stands for, its colour
+     * the one most of their opaque pixels have (the first of them on a tie), never a blend. A texel's
+     * edge stays an edge, as when the game draws the model: averaged, every edge of every texel
+     * became a half tone, and a picture looked blurred next to the model. See-through all four:
+     * averaged, for {@link #bleed}.
+     */
+    static int[] crisp(int[] pixels, int side) {
+        int half = side / 2;
+        int[] out = new int[half * half];
+        int[] four = new int[4];
+        for (int y = 0; y < half; y++) {
+            for (int x = 0; x < half; x++) {
+                four[0] = pixels[2 * y * side + 2 * x];
+                four[1] = pixels[2 * y * side + 2 * x + 1];
+                four[2] = pixels[(2 * y + 1) * side + 2 * x];
+                four[3] = pixels[(2 * y + 1) * side + 2 * x + 1];
+                int averaged = average(four);
+                int colour = -1, most = 0;
+                for (int i = 0; i < 4; i++) {
+                    if (four[i] >>> 24 < 128) continue;
+                    int count = 0;
+                    for (int j = 0; j < 4; j++) {
+                        if (four[j] >>> 24 >= 128 && (four[j] & 0xFFFFFF) == (four[i] & 0xFFFFFF)) count++;
+                    }
+                    if (count > most) {
+                        most = count;
+                        colour = four[i] & 0xFFFFFF;
+                    }
+                }
+                out[y * half + x] = colour < 0 ? averaged : averaged & 0xFF000000 | colour;
             }
         }
         return out;

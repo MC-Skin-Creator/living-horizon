@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Keeps a mob the server sends again out of the frame while its copy walks up to it:
  * the copy stands for it until both are in the same place, so that it never jumps. And
- * another player small or far enough to be a picture, with their mount: the mod draws them.
+ * another player small or far enough to be a picture, with their mount: the mod draws them. And,
+ * with Always Simplify (a debug switch), every mob whose picture is baked.
  */
 @Mixin(EntityRenderDispatcher.class)
 abstract class EntityRenderDispatcherMixin {
@@ -25,7 +26,8 @@ abstract class EntityRenderDispatcherMixin {
     private void livinghorizon$hiddenWhileJoined(Entity entity, Frustum frustum, double camX, double camY, double camZ,
                                                  CallbackInfoReturnable<Boolean> cir) {
     //?}
-        if (FarPlayerTracker.get().mobs().hides(entity) || GhostRenderer.pictureInstead(entity, camX, camY, camZ)) {
+        if (FarPlayerTracker.get().mobs().hides(entity) || GhostRenderer.pictureInstead(entity, camX, camY, camZ)
+                || GhostRenderer.leftToMod(entity)) {
             cir.setReturnValue(false);
         }
     }

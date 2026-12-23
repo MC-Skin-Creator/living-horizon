@@ -18,6 +18,9 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.LevelHeightAccessor;
+//? if >=26.4 {
+/*import net.minecraft.world.level.levelgen.NoiseColumn;
+*///?} else
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -25,6 +28,7 @@ import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.minecraft.world.level.biome.TheEndBiomeSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -61,6 +65,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * The look (colour, coat, age) the game draws with a random nothing can foresee: it is drawn here
  * from the mob's own id, with the game's odds.
  *
+ * <p>The End gets no first animals: its endermen spawn
+ * around the players and despawn once they leave. There a few of the monsters its biomes list are
+ * drawn at random on every column of land ({@link #filled}), generated or not: a guess, so that its
+ * far islands are not empty.
+ *
  * <p>Each foreseen mob has an id of its own, the same every time (a name-based one, version 3,
  * that no mob the game makes has: {@link #foreseen}).
  *
@@ -71,18 +80,25 @@ public final class SeedDraws {
     private SeedDraws() {
     }
 
-    /** What making a dimension's first animals needs: its generator, seed, height and sea. */
+    /**
+     * What making a dimension's first animals needs: its generator, seed, height and sea, and
+     * whether its mobs are {@link #filled} at random instead (the End).
+     */
     public record Source(String dimension, ChunkGenerator generator, RandomState random, long seed,
-                         LevelHeightAccessor height, DimensionType type, int seaLevel, @Nullable Tags tags) {
-        /** The server's own, or null where the game puts no first animals (see {@link SeedMobs}). */
+                         LevelHeightAccessor height, DimensionType type, int seaLevel, @Nullable Tags tags,
+                         boolean filled) {
+        /**
+         * The server's own, or null where nothing is foreseen (see {@link SeedMobs}): a dimension
+         * with a ceiling, another generator than the game's noise, or no mob spawning.
+         */
         public static @Nullable Source of(ServerLevel level) {
             if (level.dimensionType().hasCeiling() || !spawnsMobs(level)) return null;
             ChunkGenerator generator = level.getChunkSource().getGenerator();
-            if (!(generator instanceof NoiseBasedChunkGenerator noise) || noise.generatorSettings().value().disableMobGeneration()) {
-                return null;
-            }
+            if (!(generator instanceof NoiseBasedChunkGenerator noise)) return null;
+            boolean filled = fills(generator);
+            if (!filled && noise.generatorSettings().value().disableMobGeneration()) return null;
             return new Source(SharedPositions.dimensionId(level.dimension()), generator, level.getChunkSource().randomState(),
-                    level.getSeed(), level, level.dimensionType(), level.getSeaLevel(), null);
+                    level.getSeed(), level, level.dimensionType(), level.getSeaLevel(), null, filled);
         }
 
         /**
@@ -137,15 +153,27 @@ public final class SeedDraws {
         }
     }
 
+    /** Whether a dimension's mobs are drawn at random: the End's, told by its biomes. */
+    static boolean fills(ChunkGenerator generator) {
+        return generator.getBiomeSource() instanceof TheEndBiomeSource;
+    }
+
+    /** The biome key {@link #vanillaKeys} gives for the End's own biome source, which has no preset. */
+    static final String END_BIOMES = "minecraft:the_end";
+
     /**
      * What a server says of a dimension whose generator is the game's own, for a client to build it
      * again from the seed: the noise settings ({@code minecraft:overworld}, {@code large_biomes},
-     * {@code amplified}) and the biome preset. Null for any other generator: a mod's or a data
-     * pack's, which the client cannot build.
+     * {@code amplified}, {@code end}) and the biome preset ({@link #END_BIOMES} for the End's). Null
+     * for any other generator: a mod's or a data pack's, which the client cannot build.
      */
     public static String @Nullable [] vanillaKeys(ServerLevel level) {
         if (Source.of(level) == null) return null;
         if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise)) return null;
+        if (noise.getBiomeSource() instanceof TheEndBiomeSource) {
+            return noise.stable(NoiseGeneratorSettings.END)
+                    ? new String[]{NoiseGeneratorSettings.END.identifier().toString(), END_BIOMES} : null;
+        }
         if (!(noise.getBiomeSource() instanceof MultiNoiseBiomeSource biomes)
                 || !biomes.stable(MultiNoiseBiomeSourceParameterLists.OVERWORLD)) return null;
         // A data pack that adds biomes to the preset keeps its name: its biomes tell it apart.
@@ -172,17 +200,26 @@ public final class SeedDraws {
                                            HolderLookup.@Nullable Provider tags) {
         HolderLookup.Provider lookup = VanillaLookup.get();
         var settings = lookup.lookupOrThrow(Registries.NOISE_SETTINGS).get(key(Registries.NOISE_SETTINGS, settingsKey));
-        var preset = lookup.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
-                .get(key(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST, biomesKey));
-        if (settings.isEmpty() || preset.isEmpty()) return null;
-        Holder<MultiNoiseBiomeSourceParameterList> list = preset.get();
-        NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(MultiNoiseBiomeSource.createFromPreset(list), settings.get());
-        //? if >=26.3 {
+        if (settings.isEmpty()) return null;
+        net.minecraft.world.level.biome.BiomeSource biomeSource;
+        if (biomesKey.equals(END_BIOMES)) {
+            biomeSource = TheEndBiomeSource.create(lookup.lookupOrThrow(Registries.BIOME));
+        } else {
+            var preset = lookup.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+                    .get(key(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST, biomesKey));
+            if (preset.isEmpty()) return null;
+            Holder<MultiNoiseBiomeSourceParameterList> list = preset.get();
+            biomeSource = MultiNoiseBiomeSource.createFromPreset(list);
+        }
+        NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(biomeSource, settings.get());
+        //? if >=26.4 {
+        /*RandomState random = RandomState.createForGenerator(lookup.lookupOrThrow(Registries.NOISE), seed, generator, height);
+        *///?} else if >=26.3 {
         /*RandomState random = RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed, settings.get().value());
         *///?} else
         RandomState random = RandomState.create(settings.get().value(), lookup.lookupOrThrow(Registries.NOISE), seed);
         return new Source(dimension, generator, random, seed, height, type, settings.get().value().seaLevel(),
-                new Tags(tags));
+                new Tags(tags), fills(generator));
     }
 
     /** The game's own registries, as built for {@link #vanilla}. */
@@ -220,11 +257,17 @@ public final class SeedDraws {
      * the game, and those a server shares ({@link MobKinds}) kept. Throws what the generator throws.
      */
     public static List<PositionsMessage.Mob> spawns(Source source, BiomeManager biomes, int cx, int cz) {
+        if (source.filled()) return filled(source, biomes, cx, cz);
         int minX = cx << 4, minZ = cz << 4;
         // The biome the game reads for them: at the chunk's corner, at the top of the world.
         Holder<Biome> biome = biomes.getBiome(new BlockPos(minX, topY(source.height()), minZ));
         // From 26.3 the animals and their odds are environment attributes: the dimension's, then the biome's.
-        //? if >=26.3 {
+        // 26.4 reads both from the zoomed biome of that block; 26.3 the odds from the unzoomed one.
+        //? if >=26.4 {
+        /*MobSpawnSettings settings = attribute(source, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS);
+        float probability = attribute(source, biome, EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY);
+        var creatures = settings.getMobsToSpawn(MobCategory.CREATURE);
+        *///?} else if >=26.3 {
         /*MobSpawnSettings settings = attribute(source, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS);
         Holder<Biome> noiseBiome = biomes.getNoiseBiomeAtPosition(minX + 0.5, topY(source.height()) + 0.5, minZ + 0.5);
         float probability = attribute(source, noiseBiome, EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY);
@@ -240,6 +283,7 @@ public final class SeedDraws {
         random.setDecorationSeed(source.seed(), minX, minZ);
         Map<Long, Integer> tops = new HashMap<>();
         List<PositionsMessage.Mob> mobs = new ArrayList<>();
+        List<Float> widths = new ArrayList<>();
         int index = 0;
         while (random.nextFloat() < probability) {
             var picked = creatures.getRandom(random);
@@ -270,6 +314,7 @@ public final class SeedDraws {
                             Random own = new Random(uuid.getLeastSignificantBits());
                             mobs.add(new PositionsMessage.Mob(uuid, px, y, pz, kind, source.dimension(),
                                     look.baby(own), look.variant(own), null));
+                            widths.add(width);
                         }
                         index++;
                     }
@@ -282,6 +327,121 @@ public final class SeedDraws {
                 }
             }
             index++;
+        }
+        if (mobs.isEmpty()) return List.of();
+        return List.copyOf(apart(mobs, widths, minX, minZ, (x, z) -> top(source, tops, x, z)));
+    }
+
+    /** How many times the animals of a chunk are pushed apart, as many ticks of the game's pushing. */
+    private static final int PUSHES = 8;
+
+    /**
+     * The animals of a chunk moved off each other, as the game's pushing moves them on their first
+     * ticks: it places a group's members a few blocks apart at random, often none, and two chickens
+     * born on one block part at once. A copy pushes nothing, and two guessed there stood on each
+     * other for good, one mob drawn twice. Each overlapping pair is moved apart along the line
+     * between them, or a way its id picks when they stand on one spot, inside the chunk and onto
+     * the ground there; the same animals always end in the same places, here and on a server.
+     */
+    static List<PositionsMessage.Mob> apart(List<PositionsMessage.Mob> mobs, List<Float> widths, int minX, int minZ,
+                                             java.util.function.IntBinaryOperator ground) {
+        int n = mobs.size();
+        double[] x = new double[n], z = new double[n];
+        for (int i = 0; i < n; i++) {
+            x[i] = mobs.get(i).x();
+            z[i] = mobs.get(i).z();
+        }
+        boolean moved = false;
+        for (int push = 0; push < PUSHES; push++) {
+            boolean overlap = false;
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    // A block apart in height still overlaps on screen, and one may be set down to the other's level.
+                    if (Math.abs(mobs.get(i).y() - mobs.get(j).y()) >= 2) continue;
+                    double room = (widths.get(i) + widths.get(j)) / 2 + GAP;
+                    double dx = x[j] - x[i], dz = z[j] - z[i], d = Math.hypot(dx, dz);
+                    if (d >= room) continue;
+                    overlap = true;
+                    if (d < 1e-6) {
+                        // On one spot: a way of its own, from the id, the same every time.
+                        double angle = (mobs.get(j).id().getMostSignificantBits() & 0xFFFF) / 65536.0 * Math.PI * 2;
+                        dx = Math.cos(angle);
+                        dz = Math.sin(angle);
+                        d = 1;
+                    }
+                    double half = (room - Math.hypot(x[j] - x[i], z[j] - z[i])) / 2;
+                    x[i] -= dx / d * half;
+                    z[i] -= dz / d * half;
+                    x[j] += dx / d * half;
+                    z[j] += dz / d * half;
+                    for (int k : new int[]{i, j}) {
+                        x[k] = Mth.clamp(x[k], minX + widths.get(k), minX + 16.0 - widths.get(k));
+                        z[k] = Mth.clamp(z[k], minZ + widths.get(k), minZ + 16.0 - widths.get(k));
+                    }
+                }
+            }
+            if (!overlap) break;
+            moved = true;
+        }
+        if (!moved) return mobs;
+        List<PositionsMessage.Mob> placed = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            PositionsMessage.Mob mob = mobs.get(i);
+            if (x[i] == mob.x() && z[i] == mob.z()) {
+                placed.add(mob);
+                continue;
+            }
+            // On the ground where it was moved to: a step up or down, never in the air.
+            int y = ground.applyAsInt(Mth.floor(x[i]), Mth.floor(z[i]));
+            if (y == Integer.MIN_VALUE || Math.abs(y - mob.y()) > 1) y = (int) mob.y();
+            placed.add(new PositionsMessage.Mob(mob.id(), x[i], y, z[i], mob.kind(), mob.dimension(), mob.baby(),
+                    mob.variant(), mob.extra()));
+        }
+        return placed;
+    }
+
+    /** Blocks left between two animals pushed apart. */
+    private static final double GAP = 0.05;
+
+    /** Chunks of land, out of a hundred, given a group of monsters in a dimension {@link Source#filled}. */
+    private static final int FILL_CHANCE = 30;
+
+    /**
+     * A guess at the monsters of a chunk where the game puts none as it generates it, the End: they
+     * spawn around the players and despawn once they leave. One group of the kinds its biome lists
+     * now and then, the same for the same chunk every time, on columns of land. Never the game's draws.
+     */
+    private static List<PositionsMessage.Mob> filled(Source source, BiomeManager biomes, int cx, int cz) {
+        int minX = cx << 4, minZ = cz << 4;
+        Holder<Biome> biome = biomes.getBiome(new BlockPos(minX + 8, topY(source.height()), minZ + 8));
+        //? if >=26.3 {
+        /*var monsters = attribute(source, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS).getMobsToSpawn(MobCategory.MONSTER);
+        *///?} else
+        var monsters = biome.value().getMobSettings().getMobs(MobCategory.MONSTER);
+        if (monsters.isEmpty()) return List.of();
+        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(mix(source.seed(), cx, cz, 0x456E64L)));
+        if (random.nextInt(100) >= FILL_CHANCE) return List.of();
+        var picked = monsters.getRandom(random);
+        if (picked.isEmpty()) return List.of();
+        EntityType<?> type = type(picked.get());
+        int kind = MobKinds.kind(EntityType.getKey(type).toString());
+        if (kind <= 0 || !type.canSummon()) return List.of();
+        int count = 1 + random.nextInt(Math.max(1, count(picked.get(), random)));
+        float width = type.getWidth();
+        Map<Long, Integer> tops = new HashMap<>();
+        List<PositionsMessage.Mob> mobs = new ArrayList<>();
+        int index = 0;
+        for (int member = 0; member < count; member++) {
+            for (int attempt = 0; attempt < 4; attempt++) {
+                int x = minX + random.nextInt(16), z = minZ + random.nextInt(16);
+                int y = top(source, tops, x, z);
+                if (y == Integer.MIN_VALUE) continue;
+                double px = Mth.clamp(x + 0.5, minX + width, minX + 16.0 - width);
+                double pz = Mth.clamp(z + 0.5, minZ + width, minZ + 16.0 - width);
+                mobs.add(new PositionsMessage.Mob(id(source.seed(), source.dimension(), cx, cz, index++), px, y, pz, kind,
+                        source.dimension(), false, 0, null));
+                break;
+            }
         }
         return mobs.isEmpty() ? List.of() : List.copyOf(mobs);
     }
@@ -305,6 +465,9 @@ public final class SeedDraws {
             NoiseColumn column = source.generator().getBaseColumn(x, z, height, source.random());
             for (int y = height.getMinY() + height.getHeight() - 1; y >= height.getMinY(); y--) {
                 BlockState state = column.getBlock(y);
+                // From 26.4 the column leaves its solid blocks null: the dimension's default block,
+                // put in later.
+                if (state == null) return y + 1;
                 if (state.isAir()) continue;
                 return state.getFluidState().isEmpty() ? y + 1 : Integer.MIN_VALUE;
             }

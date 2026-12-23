@@ -7,7 +7,6 @@ import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -66,7 +65,7 @@ public final class Egg12 {
             if (!him.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
                 throw new AssertionError("ee12's player wears no elytra: " + him.getItemBySlot(EquipmentSlot.CHEST));
             }
-            lookAt(minecraft.player, first.x, first.y, first.z);
+            Aim.lookAt(minecraft.player, first.x, first.y, first.z);
             minecraft.options.fov().set(30);
         });
 
@@ -78,7 +77,7 @@ public final class Egg12 {
         double moved = later.distanceTo(first);
         Scene.log("eggs2 ee12 moved " + (int) moved + " blocks in 100 ticks, now at " + later);
         if (moved < 15) throw new AssertionError("ee12 moved only " + moved + " blocks in 100 ticks");
-        context.runOnClient(minecraft -> lookAt(minecraft.player, later.x, later.y, later.z));
+        context.runOnClient(minecraft -> Aim.lookAt(minecraft.player, later.x, later.y, later.z));
         Scene.screenshot(context, scenario, "ee12-far");
         started += 5;
 
@@ -95,7 +94,7 @@ public final class Egg12 {
         context.runOnClient(minecraft -> {
             Vec3 here = egg().position();
             if (here == null) throw new AssertionError("ee12 gone with the player 44 blocks away");
-            lookAt(minecraft.player, here.x, here.y + 0.3, here.z);
+            Aim.lookAt(minecraft.player, here.x, here.y + 0.3, here.z);
         });
         Scene.screenshot(context, scenario, "ee12-close");
         started += 5;
@@ -139,11 +138,5 @@ public final class Egg12 {
                     || minecraft.level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz) <= minecraft.level.getMinY()) return false;
         }
         return true;
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

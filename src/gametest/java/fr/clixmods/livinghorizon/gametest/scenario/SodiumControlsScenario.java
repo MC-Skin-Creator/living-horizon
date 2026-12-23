@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.clixmods.livinghorizon.FarConfig;
@@ -19,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -26,7 +28,7 @@ import java.util.function.Function;
  * Every row of the mod's pages in Sodium's video settings used as a player would, with the
  * mouse: each slider dragged, each choice and tick box clicked, "Apply", and every value read
  * back from the mod's settings and from the file; the preset; each button's screen opened and
- * closed back to Sodium's; "Restore defaults"; the scan. Needs Sodium 0.8 or later.
+ * closed back to Sodium's; "Restore defaults". Needs Sodium 0.8 or later.
  */
 public final class SodiumControlsScenario implements Scenario {
     private static final int LEFT = InputConstants.MOUSE_BUTTON_LEFT;
@@ -51,10 +53,12 @@ public final class SodiumControlsScenario implements Scenario {
                 minecraft.options.hideGui = true;
                 //?}
             });
-            // Every switch on, so that no row starts greyed out.
+            // Every switch on, so that no row starts greyed out; the kinds pictured classic, so that one
+            // click on each goes on to octahedral rather than off, which would grey the pictures' rows.
             Scene.configure(context, c -> {
                 c.skyBirds = true;
-                c.offlinePlayers = c.offlineLife = c.impostors = true;
+                c.offlinePlayers = c.offlineLife = true;
+                c.impostors = c.impostorEntities = c.impostorPlayers = Simplification.CLASSIC;
             });
             Object firstPage = context.computeOnClient(minecraft -> SodiumUi.pages().get(0));
             List<String> failures = new ArrayList<>();
@@ -151,7 +155,7 @@ public final class SodiumControlsScenario implements Scenario {
             // 4. The buttons: each opens its screen, which goes back to Sodium's when closed with Escape.
             for (String name : names(context, "button")) {
                 // These close the screen and start their work: no screen to come back from.
-                if (name.equals("scanMobs") || name.equals("foreseeMobs") || name.equals("restoreDefaults")) continue;
+                if (name.equals("restoreDefaults")) continue;
                 click(context, name);
                 context.waitTicks(5);
                 String opened = context.computeOnClient(minecraft -> minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
@@ -191,12 +195,6 @@ public final class SodiumControlsScenario implements Scenario {
             if (reset != defaults.impostorDistance || !resetShown.equals(reset)) failures.add("restoreDefaults: impostor distance " + resetShown + " / " + reset);
             if (!birdsShown.equals(defaults.skyBirds)) failures.add("restoreDefaults: birds shown " + birdsShown);
             screenshot(context, "restored");
-
-            // 6. The scan: back to the game, where the chat says what it reads.
-            click(context, "scanMobs");
-            context.waitTicks(20);
-            if (screen(context) != null) failures.add("scanMobs: the screen stayed open");
-            screenshot(context, "scan");
 
             context.setScreen(() -> null);
             context.getInput().resizeWindow(854, 480);
@@ -381,6 +379,7 @@ public final class SodiumControlsScenario implements Scenario {
     private static String read(FarConfig config, String name) {
         try {
             Object value = FarConfig.class.getField(name).get(config);
+            if (value instanceof Enum<?> e) return e.name().toLowerCase(Locale.ROOT);
             return value instanceof Double d && d == Math.rint(d) ? String.valueOf(d.longValue()) : String.valueOf(value);
         } catch (ReflectiveOperationException e) {
             return "no field " + name;
@@ -395,8 +394,20 @@ public final class SodiumControlsScenario implements Scenario {
         return json.getAsString();
     }
 
-    /** A row's value as the settings keep it: an enum by the text the file holds. */
+    /**
+     * A row's value as the settings keep it: an enum by the text the file holds, one standing for
+     * another (the birds' modes) by that one's.
+     */
     private static String expected(Object value) {
+        if (value instanceof Enum<?> wrapper) {
+            try {
+                var field = wrapper.getClass().getDeclaredField("mode");
+                field.setAccessible(true);
+                value = field.get(wrapper);
+            } catch (ReflectiveOperationException ignored) {
+                // An enum of the page's own.
+            }
+        }
         if (value instanceof Enum<?> e) {
             Function<Enum<?>, String> id = v -> {
                 try {
@@ -404,7 +415,7 @@ public final class SodiumControlsScenario implements Scenario {
                     field.setAccessible(true);
                     return String.valueOf(field.get(v));
                 } catch (ReflectiveOperationException ex) {
-                    return v.name();
+                    return v.name().toLowerCase(Locale.ROOT);
                 }
             };
             return id.apply(e);

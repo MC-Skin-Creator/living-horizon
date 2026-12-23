@@ -63,18 +63,30 @@ shows the problem (the `game-test` skill; a jar from outside Modrinth goes in
 
 ## 3. The work, in order
 
-1. **Link** (`compat/<Mod>Link`): finds its classes and fields once, by reflection, never
+Everything the mod does with one far-terrain mod is one adapter, `compat/terrain/mod/<Mod>Terrain`
+implementing `FarTerrainMod`, added on one line of `FarTerrainMods.All.LIST` (its place in the
+list is its priority when several are installed). The interface is small; what the mod can do
+is a capability it returns or not (`depth()`, `fade()`, `fog()`), and an adapter implements only
+the interfaces of the capabilities it has. `FarDepth` and `FarFog` run them; nothing else names
+the mod.
+
+1. **Link** (`compat/terrain/mod/<Mod>Link`): finds its classes and fields once, by reflection, never
    writes one of them, turns itself off for the session with one log line when something is
-   missing ("<Mod> found, but not the version this mod knows"), and has a line in `Links.report()`
-   for `/livinghorizon lod`. A newer or older version's missing piece is a fallback, noted once.
-2. **Depth** (`compat/FarDepth`, `FarDepthGpu` on 26.3's GPU path): the far terrain in the
-   game's depth around the entities only, put back after (`restore`), so that its own rendering
-   is untouched (CLAUDE.md, "Never change another mod's rendering"). A `merge<Mod>` beside
-   `merge` and `mergeDh`, picked in `beforeEntities` and `mergeFar`. Its arithmetic in
-   `render/DepthMath` with a `DepthMathTest` case, mirrored in `shaders/include/far_depth.glsl`.
-3. **World** (`compat/<Mod>Source`, one more `LodSource` in `LodWorld.SOURCES`): columns,
-   slices, rays, its distances.
-4. **Fog** (`compat/FarFog`, `DhFog`): distant mobs fogged like its terrain.
+   missing ("<Mod> found, but not the version this mod knows"), and gives its line in
+   `/livinghorizon lod` through the adapter's `status()`. A newer or older version's missing
+   piece is a fallback, noted once. `whyNot()` says why its depth is of no use.
+2. **Depth** (a `DepthMerge` from `depth()`; `GpuDepth` from its `gpu()` for 26.3's GPU device
+   path): the far terrain in the game's depth around the entities only, put back after by
+   `FarDepth` (`restore`), so that its own rendering is untouched (CLAUDE.md, "Never change
+   another mod's rendering"). `merge(frame, late)` works only through the `MergeFrame` it is
+   handed (`useTarget`, `begin`, `written`; `ForeignDepth` for a depth texture of its own), and
+   `glSave()` declares the GL state it touches. A mod that draws into the game's depth itself has
+   no `depth()`. A fade over the picture is a `FarTerrainFade`; our figures written into its own
+   depth, a `FigureDepth`. Its arithmetic in `render/DepthMath` with a `DepthMathTest` case,
+   mirrored in `shaders/include/far_depth.glsl`.
+3. **World** (`compat/terrain/mod/<Mod>World`, the `FarWorldSource` the adapter's `source()` returns, read by
+   `FarWorld` in the list's order): columns, slices, rays, its distances.
+4. **Fog** (a `FarTerrainFog` from `fog()`, asked by `FarFog.ask`): distant mobs fogged like its terrain.
 5. **Shader packs and Vulkan**: each checked, or left alone with the reason in `FarDepth.state()`.
 6. **Everything around it**: the items of part 7 of the checklist.
 7. **Tell the players** (part 8 of the checklist), once the mod is well supported: its terrain
@@ -88,22 +100,22 @@ shows the problem (the `game-test` skill; a jar from outside Modrinth goes in
 
 | Item | Where | How to check |
 |---|---|---|
-| Found by reflection, never crashes, off for the session when a class is missing | `compat/<Mod>Link` | Remove or rename a field it reads: one warning, the game runs on |
-| Its line in `/livinghorizon lod`: linked, not installed, or off and why | `Links.report()` | Run the command with and without the mod |
+| Found by reflection, never crashes, off for the session when a class is missing | `compat/terrain/mod/<Mod>Link` | Remove or rename a field it reads: one warning, the game runs on |
+| Its line in `/livinghorizon lod`: linked, not installed, or off and why | its adapter's `status()`, `whyNot()` | Run the command with and without the mod |
 | Fallbacks for its older and newer versions, each noted once | `Links.optional…`, `Status.fallback` | `javap` on the classes it reaches, across the versions players run |
-| Counters on our mixins into it, which stay at 0 when a method was renamed | `VoxyLink.targetHooked`, `DhLink.fadeHooked` | The counters in `/livinghorizon lod` while it draws |
+| Counters on our mixins into it, which stay at 0 when a method was renamed | `VoxyLink.targetHooked`, `DistantHorizonsLink.fadeHooked` | The counters in `/livinghorizon lod` while it draws |
 | Loaders and game versions covered, said in the docs | its section in `docs/technical.md` | Build each node it ships for |
 
-### 2. Its world (`LodSource`)
+### 2. Its world (`FarWorldSource`)
 
 | Item | Where | How to check |
 |---|---|---|
-| Height, block and water of a column: ground for the mobs | `column` | `LodWorld.surface` in a game test, `/livinghorizon lod` details |
+| Height, block and water of a column: ground for the mobs | `column` | `FarWorld.surface` in a game test, `/livinghorizon lod` details |
 | Biome of a column: the birds look for coasts, fields, forests by it | `Surface.biome` | Birds over its terrain; an empty biome is a partial ✅ |
 | The blocks of a column: where mobs walk (`MobPaths`) | `slice` | Distant mobs walking, not turning on the spot |
-| First block along a ray: lines of sight, *Skip Hidden Mobs* with the queries off, `/livinghorizon lod` | `firstHit` | `LodWorld.probe` at a known hill |
+| First block along a ray: lines of sight, *Skip Hidden Mobs* with the queries off, `/livinghorizon lod` | `firstHit` | `FarWorld.probe` at a known hill |
 | How far it draws, and how far its fog leaves it clear | `drawnDistance`, `clearDistance` | Compare with its settings |
-| An area not built yet is read again later, never kept empty | `DhSource.cache`, `VoxySource.fail` (20 s pause), `MobPaths.Ground.complete` | Open a new world and wait: mobs start walking |
+| An area not built yet is read again later, never kept empty | `DistantHorizonsWorld.cache`, `VoxyWorld.fail` (20 s pause), `MobPaths.Ground.complete` | Open a new world and wait: mobs start walking |
 | A world or dimension left: nothing held, no read waiting on it (issue #248) | `clear`, `cancel`, `keepsBetweenReads` | Change dimension and leave the world many times while mobs are far |
 | The player's dimension, in single player too | `open` | Two dimensions with terrain, mobs in each |
 | Reads on several threads (`optParallelRead`) do not break it | its locks, or none | The `perf` scenario |
@@ -112,13 +124,13 @@ shows the problem (the `game-test` skill; a jar from outside Modrinth goes in
 
 | Item | Where | How to check |
 |---|---|---|
-| Without a shader pack, every renderer it has (with and without Sodium, its own settings) | `FarDepth.merge…` | A wall of its terrain, remembered mobs behind it: `OcclusionQueries.culled()` hides them all, none with *Hide Behind Far Terrain* off (the `lodistance` scenario) |
-| The translucent step from 26.1 (a slime's outer layer, players) | `beforeTranslucent`, `mergeFar` | A slime behind its hill |
-| Iris's shadow pass from 26.2 left out | `irisShadowPass` | Under a pack, the depth view |
-| Under a shader pack (Iris, Oculus on Forge, Photon, Complementary) | `IrisLink`, its `merge…` | `--shaders`, the depth view |
-| A pack's render scale (Photon's TAAU) | `notePicture`, `IrisLink.packScale` | Photon with TAAU on: no gap in the depth view |
-| Vulkan, and 26.3's GPU device path | `FarDepthGpu`, `gpuPath()` | The game in Vulkan |
-| View bobbing: no blinking mobs as the player walks | the exact projection (`DhFrame.inverse`) | Walk with bobbing on, watch the depth view |
+| Without a shader pack, every renderer it has (with and without Sodium, its own settings) | its adapter's `merge` | A wall of its terrain, remembered mobs behind it: `OcclusionQueries.culled()` hides them all, none with *Hide Behind Far Terrain* off (the `lodistance` scenario) |
+| The translucent step from 26.1 (a slime's outer layer, players) | `beforeTranslucent`, its adapter's `merge(true)` | A slime behind its hill |
+| Iris's shadow pass from 26.2 left out | `ShaderPacks.shadowPass` | Under a pack, the depth view |
+| Under a shader pack (Iris, Oculus on Forge, Photon, Complementary) | `ShaderPacks`, its `merge…` | `--shaders`, the depth view |
+| A pack's render scale (Photon's TAAU) | its adapter's `picture`, `ShaderPacks.renderScale` (`ShaderPackProfiles`) | Photon with TAAU on: no gap in the depth view |
+| Vulkan, and 26.3's GPU device path | `FarDepthGpu`, its `GpuDepth` | The game in Vulkan |
+| View bobbing: no blinking mobs as the player walks | the exact projection (`DistantHorizonsFrame.inverse`) | Walk with bobbing on, watch the depth view |
 | Its far plane and ours: a figure near our far plane, its terrain beyond | `DepthFar`, `DepthMath` | A `DepthMathTest` case over the whole range |
 | *Skip Hidden Mobs* (the occlusion queries read the merged depth) | `OcclusionQueries` | `culled()` behind its wall |
 | The debug depth view shows its terrain at its real distance | `drawDebugView` | `depthview`, a screenshot |
@@ -131,13 +143,13 @@ shows the problem (the `game-test` skill; a jar from outside Modrinth goes in
 | Item | Where | How to check |
 |---|---|---|
 | A fade or composite after the entities that would paint over distant figures | `beforeFade` (`optDhFade`) | Distant mobs in front of its terrain stay visible |
-| A pack's shadows marched through its own depth (Photon over Voxy) | `intoVoxy` (`optVoxyShadows`) | Photon: no terrain shadow across a mob standing in front |
+| A pack's shadows marched through its own depth (Photon over Voxy) | its `FigureDepth` (`optVoxyShadows`) | Photon: no terrain shadow across a mob standing in front |
 
 ### 5. Fog
 
 | Item | Where | How to check |
 |---|---|---|
-| Distant mobs the same tone as its terrain at the same distance, in its fog | `FarFog` (Voxy), `DhFog` (Distant Horizons) | Its fog made thick close by: mobs fade like the land (the `dhfog` scenario) |
+| Distant mobs the same tone as its terrain at the same distance, in its fog | `FarFog` (Voxy), `DistantHorizonsFog` (Distant Horizons) | Its fog made thick close by: mobs fade like the land (the `dhfog` scenario) |
 
 ### 6. What the player sees
 

@@ -29,6 +29,41 @@ float lhDhViewZ(float d, vec4 dh, bool exact, mat4 dhInverse, vec2 at) {
     return -dh.y / (ndc + dh.x);
 }
 
+// Whether two depths are the same one worked out twice (DepthMath.sameDepth), a few last digits
+// apart. Reversed, a depth shrinks with distance and its digits with it: a fixed margin there is a
+// hair up close and a whole block 200 blocks away.
+bool lhSameDepth(float depth, float other, bool reversed) {
+    return abs(depth - other) <= (reversed ? other * 2.0e-6 : 2.5e-7);
+}
+
+// Whether a point, relative to the camera, stands over the game's own chunks: chunks holds
+// their lowest x, lowest z, highest x and highest z, relative to the camera (DepthMath.chunks).
+bool lhOverChunks(vec3 at, vec4 chunks) {
+    return at.x >= chunks.x && at.x <= chunks.z && at.z >= chunks.y && at.z <= chunks.w;
+}
+
+// Whether a point, relative to the camera, stands where the game draws its own terrain: over a
+// chunk it holds and draws (marked in loaded, a texel per chunk from the lowest x and z of chunks:
+// DepthMath.chunkCell), and, with Sodium, within its render distance up or down (vertical: the
+// camera's height in its section, Sodium's distance or 0 without it; DepthMath.sodiumDrawsHeight).
+// Elsewhere Distant Horizons draws alone, as past the render distance.
+float lhSectionGap(float low) {
+    float near = low - 1.0, far = low + 17.0;
+    return near > 0.0 ? near : (far < 0.0 ? -far : 0.0);
+}
+
+bool lhGameChunk(vec3 at, vec4 chunks, sampler2D loaded, vec4 vertical) {
+    if (!lhOverChunks(at, chunks)) return false;
+    ivec2 size = textureSize(loaded, 0);
+    ivec2 cell = clamp(ivec2(floor((at.xz - chunks.xy) / 16.0)), ivec2(0), size - 1);
+    if (!(texelFetch(loaded, cell, 0).r > 0.5)) return false;
+    if (vertical.y > 0.0) {
+        float bottom = floor((vertical.x + at.y) / 16.0) * 16.0 - vertical.x;
+        if (!(abs(lhSectionGap(bottom)) < vertical.y)) return false;
+    }
+    return true;
+}
+
 // The depth view's colour for a stored depth: near white to black at planes.y, logarithmic so
 // that a block away and the horizon are both readable; the sky in dark blue.
 vec4 lhDepthShade(float d, vec2 terms, vec2 planes, bool reversed, bool zeroToOne) {

@@ -21,6 +21,24 @@ class MobMotionTest {
     }
 
     @Test
+    void aCopyKeepsToAMobTheServerWalks() {
+        // A cow walking 0.064 blocks a tick, an answer every 5 ticks: the copy is there by the next one.
+        double walk = 0.064, moved = walk * ServerMobs.EVERY;
+        assertEquals(moved / ServerMobs.EVERY, MobMotion.followPace(moved, moved, walk), 1e-9);
+        // One that runs, hurt, is followed at its run.
+        assertEquals(0.2, MobMotion.followPace(1, 1, walk), 1e-9);
+    }
+
+    @Test
+    void aCopyFarFromItsMobWalksToIt() {
+        double walk = 0.064;
+        for (double d : new double[]{2, 6, 30}) {
+            assertEquals(walk, MobMotion.followPace(d, 0, walk), 1e-9, "walks, never runs, " + d + " blocks off");
+        }
+        assertTrue(MobMotion.followPace(30, 30, walk) <= 0.5, "nor follows a teleport at any pace");
+    }
+
+    @Test
     void glanceStaysWithinAHalfTurnAndMovesContinuously() {
         float last = MobMotion.glance(99L, 0);
         for (int tick = 1; tick < 2000; tick++) {

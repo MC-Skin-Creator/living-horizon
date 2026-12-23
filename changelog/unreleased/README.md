@@ -9,26 +9,34 @@ Name the file after the change (`mac-crash.md`, or the branch's name), and write
 ```
 part: client
 kind: fixed
+refs: 512
 
-en: **Crash on Mac fixed** — The game no longer crashes about a second after you join a world on a Mac.
+en: Fixed the game crashing about a second after you join a world on a Mac.
 
-fr: **Plantage sur Mac corrigé** — Le jeu ne plante plus environ une seconde après que vous avez rejoint un monde sur Mac.
+fr: Correction du plantage du jeu environ une seconde après avoir rejoint un monde sur Mac.
 
-de: **Absturz auf dem Mac behoben** — Das Spiel stürzt nicht mehr etwa eine Sekunde nach dem Betreten einer Welt auf einem Mac ab.
+de: Absturz des Spiels etwa eine Sekunde nach dem Betreten einer Welt auf einem Mac behoben.
 
 es: ...
 ```
 
 - `part`: `server` or `client` (*Server* / *Client* in the changelog);
-- `kind`: `new`, `improved` or `fixed`;
+- `kind`: `added`, `changed` or `fixed` (*Added*, *Changed*, *Fixed*); `compat` for what
+  changes with another mod (*Compatibility*), whose bullet opens with the mod's name:
+  `**Cobblemon**: Fixed distant Pokémon turning into another Pokémon.`; or `summary`, the one
+  sentence under the version's title that says what the release is about (one at most per
+  version: two are joined);
+- `refs` (optional): the pull request or issue numbers, `512` or `512, 514`, shown after the
+  bullet as `(#512)`, a link on Modrinth, CurseForge and Discord, left out in the game. Add it
+  once the pull request is open;
 - then one line per language of `changelog/languages.json`: `en`, `fr`, `de`, `es`, `it`,
   `pt_br`, `pl`, `tr`, `ru`, `uk`, `zh_cn`, `zh_tw`, `ja`, `ko`. Each is the bullet, without
-  its leading `- `, as the `changelog-writing` skill says to write it, every one required.
-  A line that names no field carries the one above on.
+  its leading `- ` and without a bold title, as the `changelog-writing` skill says to write
+  it, every one required. A line that names no field carries the one above on.
 
 One file is one bullet: a change with two entries has two files. The release puts them all
-under the version it dates, in the order of their names, Server then Client, and deletes
-them; the jar's changelog screen shows them under *Unreleased* until then. See them as they
+under the version it dates, in the order of their names, Server then Client, ends the
+Client's *Fixed* list with "More bug fixes and improvements.", and deletes them; the jar's changelog screen shows them under *Unreleased* until then. See them as they
 will read, in any language:
 
 ```

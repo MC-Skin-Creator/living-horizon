@@ -4,7 +4,7 @@ name: sync develop
 # with a release commit or a hotfix. Two triggers: a push to main (a merge, a hotfix,
 # a doc-only change the release skips), and the end of a release run, because the
 # version commit it pushes with GITHUB_TOKEN starts no push run of its own. For the
-# same reason, the push to develop made here does not cut a dev pre-release.
+# same reason, the push to develop made here starts no workflow run.
 on:
   push:
     branches:
@@ -12,7 +12,7 @@ on:
   workflow_run:
     workflows: [release]
     types: [completed]
-    # release also runs on develop for the dev pre-releases; only main's runs matter.
+    # release runs on main only; the filter keeps a run started by hand elsewhere out.
     branches: [main]
   workflow_dispatch:
 

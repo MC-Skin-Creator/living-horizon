@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
@@ -37,7 +38,7 @@ public final class ImpostorSharingScenario implements Scenario {
     @Override
     public void run(ClientGameTestContext context) {
         Scene.configure(context, config -> {
-            config.impostors = true;
+            config.impostors = Simplification.OCTAHEDRAL;
             config.impostorDistance = 32;
             config.impostorPixels = 0;
         });
@@ -150,9 +151,11 @@ public final class ImpostorSharingScenario implements Scenario {
         }
     }
 
+    /** Where the sheet shown for {@code key} comes from: in the Octahedral mode, its octahedral one's. */
     private static ImpostorAtlas.@Nullable Origin origin(ImpostorKey key) {
+        ImpostorKey shown = ImpostorAtlas.shown(key);
         for (ImpostorAtlas.Baked baked : ImpostorAtlas.baked()) {
-            if (baked.key().equals(key)) return baked.origin();
+            if (baked.key().equals(shown)) return baked.origin();
         }
         return null;
     }

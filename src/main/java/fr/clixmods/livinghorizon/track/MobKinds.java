@@ -1,5 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +31,20 @@ public final class MobKinds {
             "minecraft:oak_chest_boat", "minecraft:spruce_chest_boat", "minecraft:birch_chest_boat",
             "minecraft:jungle_chest_boat", "minecraft:acacia_chest_boat", "minecraft:cherry_chest_boat",
             "minecraft:dark_oak_chest_boat", "minecraft:pale_oak_chest_boat", "minecraft:mangrove_chest_boat",
-            "minecraft:bamboo_chest_raft");
+            "minecraft:bamboo_chest_raft",
+            // Guessed in the End, where the game puts no mob as it generates the land (SeedDraws.filled).
+            "minecraft:enderman");
+
+    /**
+     * Kinds numbered only to be guessed ({@link SeedDraws}): a server never remembers nor shares a
+     * real one, which despawns as soon as nobody is around.
+     */
+    private static final java.util.Set<String> GUESSED_ONLY = java.util.Set.of("minecraft:enderman");
+
+    /** Whether a server remembers and shares the real mobs of this kind. */
+    public static boolean shared(String type) {
+        return TYPES.contains(type) && !GUESSED_ONLY.contains(type);
+    }
 
     /**
      * A mob, as the list of mobs files it: a living kind, mannequins excepted. Boats, vehicles and
@@ -43,6 +58,20 @@ public final class MobKinds {
         }
         return known;
     }
+
+    /**
+     * {@link #creature(EntityType)} by the type's id, as a picture's key holds it; a type the game
+     * does not know is taken for a mob.
+     */
+    public static boolean creature(String id) {
+        return CREATURE_IDS.computeIfAbsent(id, key -> {
+            Identifier parsed = Identifier.tryParse(key);
+            return parsed == null || BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).map(MobKinds::creature).orElse(true);
+        });
+    }
+
+    /** {@link #creature(String)}, worked out once per id: it is asked for every picture drawn, every frame. */
+    private static final Map<String, Boolean> CREATURE_IDS = new ConcurrentHashMap<>();
 
     /** {@link #creature} by type, worked out once: it is asked for every distant figure, every frame. */
     private static final Map<EntityType<?>, Boolean> CREATURES = new ConcurrentHashMap<>();

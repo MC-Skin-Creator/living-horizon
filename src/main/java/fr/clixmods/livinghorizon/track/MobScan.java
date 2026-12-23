@@ -55,9 +55,75 @@ public final class MobScan {
     /** The top of the settings slider; the command takes any radius. */
     public static final int MAX_RADIUS = 1024;
 
+    /** Saved chunks asked of the game's storage at once: a scan stops within one such part. */
+    private static final int BATCH = 1024;
+
     private static boolean running;
+    /** The scan under way, or the last one; null before any. Written on the game's thread. */
+    private static volatile @Nullable Progress progress;
+
+    /**
+     * How far a scan has come, for its map ({@code ui/ProgressMapScreen}): its middle and radius
+     * in chunks, the chunks read so far (the server's thread marks them), the mobs found once done.
+     */
+    public static final class Progress {
+        public final String dimension;
+        public final int centerX, centerZ, radius;
+        private final int side;
+        private final java.util.BitSet read;
+        private volatile int chunks, done, found = -1;
+        private volatile boolean stopping, finished;
+
+        Progress(String dimension, int centerX, int centerZ, int radius) {
+            this.dimension = dimension;
+            this.centerX = centerX;
+            this.centerZ = centerZ;
+            this.radius = radius;
+            this.side = 2 * radius + 1;
+            this.read = new java.util.BitSet(side * side);
+        }
+
+        /** Marked on the server's thread. */
+        private synchronized void mark(int cx, int cz) {
+            int dx = cx - centerX + radius, dz = cz - centerZ + radius;
+            if (dx < 0 || dz < 0 || dx >= side || dz >= side) return;
+            if (!read.get(dx * side + dz)) {
+                read.set(dx * side + dz);
+                done++;
+            }
+        }
+
+        /** Whether this scan has read a chunk. */
+        public synchronized boolean read(int cx, int cz) {
+            int dx = cx - centerX + radius, dz = cz - centerZ + radius;
+            return dx >= 0 && dz >= 0 && dx < side && dz < side && read.get(dx * side + dz);
+        }
+
+        public int chunks() { return chunks; }
+        public int done() { return Math.min(done, chunks); }
+        /** Mobs found, once it is done; -1 before. */
+        public int found() { return found; }
+        public boolean running() { return !finished; }
+        public boolean stopped() { return stopping; }
+    }
 
     private MobScan() {
+    }
+
+    /** How many chunks are within {@code radius} chunks of one, middle to middle. */
+    public static int chunksWithin(int radius) {
+        return Foresight.chunksWithin(radius);
+    }
+
+    /** The scan under way, or the last one; null before any. */
+    public static @Nullable Progress progress() {
+        return progress;
+    }
+
+    /** Stops the scan under way: what it found is dropped, and the remembered mobs left as they are. */
+    public static void stop() {
+        Progress now = progress;
+        if (now != null && !now.finished) now.stopping = true;
     }
 
     /**
@@ -75,9 +141,15 @@ public final class MobScan {
             return;
         }
         running = true;
+        Progress now = progress;
         tell(client, Component.translatable("livinghorizon.scan.started", Math.max(radius, MIN_RADIUS)));
         scan.whenComplete((result, error) -> client.execute(() -> {
             running = false;
+            if (now != null) now.finished = true;
+            if (now != null && now.stopping) {
+                tell(client, Component.translatable("livinghorizon.scan.stopped"));
+                return;
+            }
             if (error != null || result == null) {
                 LivingHorizonClient.LOGGER.warn("Could not scan the chunks around", error);
                 tell(client, Component.translatable("livinghorizon.scan.failed"));
@@ -86,6 +158,7 @@ public final class MobScan {
             // Left the world, or another dimension, while it was reading: what it found is not here.
             if (client.level == null || !client.level.dimension().identifier().toString().equals(result.dimension())) return;
             int found = FarPlayerTracker.get().mobs().adopt(result);
+            if (now != null) now.found = found;
             tell(client, Component.translatable("livinghorizon.scan.done", found, result.radius()));
         }));
     }
@@ -117,6 +190,8 @@ public final class MobScan {
         FarConfig config = FarConfig.get();
         Filter filter = new Filter(Set.copyOf(config.mobTypes), Set.copyOf(config.hiddenMobs), config.rememberNamedMobs);
         String dimension = key.identifier().toString();
+        Progress now = new Progress(dimension, x(center), z(center), r);
+        progress = now;
 
         // The world belongs to the server's thread: everything it holds is read there.
         return server.submit(() -> {
@@ -130,26 +205,57 @@ public final class MobScan {
                 if (dx * dx + dz * dz > r * r || entity.isRemoved()) continue;
                 add(entity, level, filter, found, seen);
             }
-            // The others, from the save, without loading them.
+            // The others, from the save, without loading them: the nearest first, a part at a time,
+            // each asked once the one before is read, so that a scan stops between two.
             Saves storage = Saves.of(level);
-            List<CompletableFuture<Void>> reads = new ArrayList<>();
             int[] chunks = {0};
-            if (storage != null) {
-                for (int dx = -r; dx <= r; dx++) {
-                    for (int dz = -r; dz <= r; dz++) {
+            List<ChunkPos> saved = new ArrayList<>();
+            int cx = x(center), cz = z(center);
+            now.chunks = chunksWithin(r);
+            for (int ring = 0; ring <= r; ring++) {
+                // Round the edge of each ring only: its two rows, then its two columns between them.
+                for (int i = -ring; i <= ring; i++) {
+                    for (int[] at : ring == 0 ? new int[][]{{0, 0}}
+                            : i == -ring || i == ring ? edge(i, ring) : new int[][]{{i, -ring}, {i, ring}}) {
+                        int dx = at[0], dz = at[1];
                         if (dx * dx + dz * dz > r * r) continue;
-                        ChunkPos pos = new ChunkPos(x(center) + dx, z(center) + dz);
-                        if (level.areEntitiesLoaded(pack(pos))) continue;
-                        chunks[0]++;
-                        reads.add(storage.read(pos)
-                                .thenAcceptAsync(saved -> saved.ifPresent(tag -> load(storage, tag, level, filter, found, seen)), server)
-                                .exceptionally(error -> null));
+                        ChunkPos pos = new ChunkPos(cx + dx, cz + dz);
+                        if (storage == null || level.areEntitiesLoaded(pack(pos))) now.mark(cx + dx, cz + dz);
+                        else saved.add(pos);
                     }
+                    if (ring == 0) break;
                 }
             }
-            return CompletableFuture.allOf(reads.toArray(CompletableFuture[]::new)).thenApply(
-                    done -> new Result(dimension, x(center), z(center), r, chunks[0], found));
+            CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+            for (int from = 0; from < saved.size(); from += BATCH) {
+                List<ChunkPos> part = saved.subList(from, Math.min(saved.size(), from + BATCH));
+                chain = chain.thenComposeAsync(previous -> {
+                    if (now.stopping) return CompletableFuture.completedFuture(null);
+                    List<CompletableFuture<Void>> reads = new ArrayList<>();
+                    for (ChunkPos pos : part) {
+                        chunks[0]++;
+                        reads.add(storage.read(pos)
+                                .thenAcceptAsync(tag -> {
+                                    tag.ifPresent(chunk -> load(storage, chunk, level, filter, found, seen));
+                                    now.mark(x(pos), z(pos));
+                                }, server)
+                                .exceptionally(error -> {
+                                    now.mark(x(pos), z(pos));
+                                    return null;
+                                }));
+                    }
+                    return CompletableFuture.allOf(reads.toArray(CompletableFuture[]::new));
+                }, server);
+            }
+            return chain.thenApply(done -> new Result(dimension, cx, cz, r, chunks[0], found));
         }).thenCompose(future -> future);
+    }
+
+    /** The column {@code dx} of a ring's edge: every chunk of it, from one row to the other. */
+    private static int[][] edge(int dx, int ring) {
+        int[][] column = new int[2 * ring + 1][];
+        for (int dz = -ring; dz <= ring; dz++) column[dz + ring] = new int[]{dx, dz};
+        return column;
     }
 
     /** Read on the server's thread: a copy of the lists, never the config itself. */

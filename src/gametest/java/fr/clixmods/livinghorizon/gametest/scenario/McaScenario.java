@@ -1,7 +1,8 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.Mca;
-import fr.clixmods.livinghorizon.compat.McaLook;
+import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -39,7 +40,7 @@ public final class McaScenario implements Scenario {
 
     @Override
     public void run(ClientGameTestContext context) {
-        if (!Platform.isModLoaded(McaLook.MOD)) {
+        if (!Platform.isModLoaded(MinecraftComesAliveLook.MOD)) {
             Scene.log("mca: Minecraft Comes Alive is not installed, nothing checked");
             return;
         }
@@ -56,7 +57,7 @@ public final class McaScenario implements Scenario {
             String look = world.getServer().computeOnServer(server -> {
                 for (Entity entity : server.overworld().getAllEntities()) {
                     if (EntityType.getKey(entity.getType()).toString().equals("mca:female_villager")) {
-                        return McaLook.trim(EntityNbt.save(entity, entity.level()));
+                        return MinecraftComesAliveLook.trim(EntityNbt.save(entity, entity.level()));
                     }
                 }
                 return null;
@@ -83,10 +84,10 @@ public final class McaScenario implements Scenario {
             // From 150 blocks, zoomed in: as models, then as simplified pictures, each its own.
             Scene.command(world, "tp @a 0.5 " + GROUND + " -143.5 0 0");
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
-            Scene.configure(context, config -> config.impostorPlayers = false);
+            Scene.configure(context, config -> config.impostorPlayers = Simplification.OFF);
             share(context, shared, 60);
             Scene.screenshot(context, this, "far-models");
-            Scene.configure(context, config -> config.impostorPlayers = true);
+            Scene.configure(context, config -> config.impostorPlayers = Simplification.OCTAHEDRAL);
             String why = null;
             for (int i = 0; i < 30 && (why = pictured(context)) != null; i++) share(context, shared, 10);
             Scene.log("mca far: " + (why == null ? "both pictured, apart" : why));
@@ -150,8 +151,8 @@ public final class McaScenario implements Scenario {
                 new PositionsMessage.Look(null, null, List.of(), mca), 0, false);
     }
 
-    /** What MCA was handed for the puppet of {@code name} ({@link Mca#lookHash}), 0 for nothing. */
+    /** What MCA was handed for the puppet of {@code name} ({@link MobCompats#lookHash}), 0 for nothing. */
     private static int lookHash(Minecraft minecraft, String name) {
-        return Mca.lookHash(puppet(minecraft, name));
+        return MobCompats.lookHash(puppet(minecraft, name));
     }
 }

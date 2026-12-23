@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.client.Minecraft;
@@ -54,14 +55,18 @@ import java.util.zip.GZIPOutputStream;
  */
 public final class ImpostorDisk {
     /** Bumped whenever a sheet is baked differently: part of the fingerprint, every sheet is baked again. */
-    private static final int BAKE = 3;
+    private static final int BAKE = 4;
     /**
      * Bumped whenever the file holds something else. 3 added when and where a sheet was baked;
      * a file of 2 is still read, its date unknown. 4 added how far down its tiles the figure's
      * origin is, which a figure pictured round its middle may have moved; one of 3 has it where
-     * the kind of figure puts it.
+     * the kind of figure puts it. 5 keeps a glow layer apart, after the other levels: a file of 4
+     * that has one after them does not fit its sheet, and the sheet is baked again. 6 may hold a
+     * packed sheet, its palette a level of its own ({@link PackedTexels}); an older game reads none
+     * of 6. 7 may hold any octahedral sheet trimmed ({@link TrimmedFrames}), its table a level of its
+     * own after its colours and normal map: a sheet of 6 or older is trimmed as it is read.
      */
-    private static final int FORMAT = 4;
+    private static final int FORMAT = 7;
     private static final int MAGIC = 0x4C484953;
     /** Sheet files kept per fingerprint: the ones read or written longest ago go first. */
     private static final int KEEP = 4096;
@@ -75,11 +80,12 @@ public final class ImpostorDisk {
     static final int SCALE = 1;
 
     /**
-     * A sheet as read from disk: its size in blocks, the rows of each mip level, when it was baked
-     * (milliseconds since 1970, 0 when not known), in which world (empty when not known) and how
-     * far down its tiles the figure's origin is (NaN when not known: where its kind puts it).
+     * A sheet as read from disk: its size in blocks, the rows of each mip level, those of its glow
+     * layer (null when nothing on it glows), when it was baked (milliseconds since 1970, 0 when not
+     * known), in which world (empty when not known) and how far down its tiles the figure's origin
+     * is (NaN when not known: where its kind puts it).
      */
-    public record Stored(double worldSize, int[][] levels, long bakedAt, String world, float feet) {
+    public record Stored(double worldSize, int[][] levels, int @Nullable [][] glow, long bakedAt, String world, float feet) {
     }
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(task -> {
@@ -99,7 +105,8 @@ public final class ImpostorDisk {
     }
 
     /** What the render thread knows of the game to work the fingerprint out from. */
-    private record Inputs(Path base, File gameDirectory, String game, List<String> packs, boolean relief) {
+    private record Inputs(Path base, File gameDirectory, String game, List<String> packs, boolean relief,
+                          String octahedral) {
     }
 
     /** The disk's thread working out the current fingerprint; null until asked for after a reload. */
@@ -146,6 +153,11 @@ public final class ImpostorDisk {
         return true;
     }
 
+    /** How many sheets earlier games saved for the current fingerprint; 0 until {@link #ready()}. */
+    public static int saved() {
+        return ready() ? SAVED.size() : 0;
+    }
+
     /** Whether a sheet is on disk, never for a player. False until {@link #ready()}. */
     public static boolean has(ImpostorKey key) {
         return ready() && SAVED.contains(key);
@@ -160,12 +172,28 @@ public final class ImpostorDisk {
                 Stored stored = decode(in);
                 // Read again: kept over the ones not met for longer.
                 if (stored != null) file.toFile().setLastModified(System.currentTimeMillis());
-                return stored;
+                return stored == null ? null : trimmed(key, stored);
             } catch (IOException | RuntimeException e) {
                 LivingHorizonClient.LOGGER.warn("Could not read the impostor {}, baking it again", file, e);
                 return null;
             }
         }, IO);
+    }
+
+    /**
+     * An octahedral sheet saved before its frames were trimmed ({@link TrimmedFrames}): trimmed now,
+     * as baked today, and packed for the mod's shader with normal maps when its colours fit a palette
+     * and it has no glow layer.
+     */
+    private static Stored trimmed(ImpostorKey key, Stored stored) {
+        ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+        int count = stored.levels().length;
+        if (octa == null || TrimmedFrames.trimmed(stored.levels()) || count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
+            return stored;
+        }
+        int[][] levels = TrimmedFrames.sheet(octa, stored.levels(), octa.normals() && stored.glow() == null);
+        int[][] glow = stored.glow() == null ? null : TrimmedFrames.cut(stored.glow(), levels, ImpostorViews.frames(octa.grid()));
+        return new Stored(stored.worldSize(), levels, glow, stored.bakedAt(), stored.world(), stored.feet());
     }
 
     /** A sheet that could not be read: dropped, and baked again. */
@@ -181,8 +209,9 @@ public final class ImpostorDisk {
         });
     }
 
-    /** Saves a mob's sheet just baked, when and where, and what has been learnt to leave out of keys. */
-    public static void write(ImpostorKey key, double worldSize, float feet, int[][] levels, long bakedAt, String world) {
+    /** Saves a mob's sheet just baked, its glow layer, when and where, and what has been learnt to leave out of keys. */
+    public static void write(ImpostorKey key, double worldSize, float feet, int[][] levels, int @Nullable [][] glow,
+                             long bakedAt, String world) {
         SAVED.add(key);
         Map<String, Map<Integer, Long>> restless = null;
         if (ImpostorKey.learnt() != savedLearnt) {
@@ -198,7 +227,7 @@ public final class ImpostorDisk {
                 Files.createDirectories(file.getParent());
                 Path part = file.resolveSibling(file.getFileName() + ".part");
                 try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(part))))) {
-                    encode(out, worldSize, feet, SCALE, levels, bakedAt, world);
+                    encode(out, worldSize, feet, SCALE, levels, glow, bakedAt, world);
                 }
                 Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
                 if (learnt != null) writeRestless(root, learnt);
@@ -208,9 +237,15 @@ public final class ImpostorDisk {
         });
     }
 
-    /** A sheet as {@link #decode} reads it back, its tiles {@code scale} times larger: {@link #SCALE}. */
+    /** A sheet with nothing that glows, as {@link #decode} reads it back. */
     static void encode(DataOutputStream out, double worldSize, float feet, int scale, int[][] levels, long bakedAt,
                        String world) throws IOException {
+        encode(out, worldSize, feet, scale, levels, null, bakedAt, world);
+    }
+
+    /** A sheet as {@link #decode} reads it back, its tiles {@code scale} times larger: {@link #SCALE}. */
+    static void encode(DataOutputStream out, double worldSize, float feet, int scale, int[][] levels,
+                       int @Nullable [][] glow, long bakedAt, String world) throws IOException {
         out.writeInt(MAGIC);
         out.writeInt(FORMAT);
         out.writeLong(bakedAt);
@@ -220,6 +255,12 @@ public final class ImpostorDisk {
         out.writeInt(scale);
         out.writeInt(levels.length);
         for (int[] level : levels) {
+            out.writeInt(level.length);
+            for (int pixel : level) out.writeInt(pixel);
+        }
+        out.writeInt(glow == null ? 0 : glow.length);
+        if (glow == null) return;
+        for (int[] level : glow) {
             out.writeInt(level.length);
             for (int pixel : level) out.writeInt(pixel);
         }
@@ -242,20 +283,50 @@ public final class ImpostorDisk {
         int scale = in.readInt();
         if (scale != SCALE) throw new IOException("tiles " + scale + " times larger");
         int count = in.readInt();
-        // With their normal maps, twice as many (ImpostorAtlas.relief).
-        if (count != ImpostorAtlas.MIPS && count != 2 * ImpostorAtlas.MIPS) {
+        // With their normal maps, twice as many (ImpostorAtlas.relief); trimmed, one more: the table.
+        // A file of 4 may hold a glow layer after them, three times as many.
+        int mips = ImpostorAtlas.MIPS;
+        if (count != mips && count != mips + 1 && count != 2 * mips && count != 2 * mips + 1 && (format > 4 || count != 3 * mips)) {
             throw new IOException(count + " levels, not " + ImpostorAtlas.MIPS);
         }
+        boolean table = count == mips + 1 || count == 2 * mips + 1;
         int[][] levels = new int[count][];
+        // Tiles down the sheet: one, or several for an octahedral one, as its first level says.
+        int[] tall = {1};
         for (int level = 0; level < count; level++) {
-            int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
-            int expected = tile * ImpostorViews.VIEWS * tile;
-            int length = in.readInt();
-            if (length != expected) throw new IOException("level " + level + " of " + length + " pixels, not " + expected);
-            levels[level] = new int[length];
-            for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
+            if (table && level == count - 1) {
+                // A trimmed sheet's table: its palette's colours, then its frames' rectangles.
+                int length = in.readInt();
+                if (length != TrimmedFrames.ROW) throw new IOException("a table of " + length + " texels");
+                levels[level] = new int[length];
+                for (int i = 0; i < length; i++) levels[level][i] = in.readInt();
+                continue;
+            }
+            levels[level] = level(in, level, tall);
         }
-        return new Stored(worldSize, levels, bakedAt, world, feet);
+        int glowing = format >= 5 ? in.readInt() : 0;
+        if (glowing != 0 && glowing != mips) throw new IOException("a glow layer of " + glowing + " levels");
+        int[][] glow = glowing == 0 ? null : new int[glowing][];
+        for (int level = 0; level < glowing; level++) glow[level] = level(in, level, tall);
+        return new Stored(worldSize, levels, glow, bakedAt, world, feet);
+    }
+
+    /**
+     * Level {@code level} of a sheet, checked against its size: its first sets how many tiles down
+     * the sheet is ({@code tall}, one, or several for an octahedral one), which the others follow.
+     */
+    private static int[] level(DataInputStream in, int level, int[] tall) throws IOException {
+        int tile = ImpostorViews.TILE >> level % ImpostorAtlas.MIPS;
+        int length = in.readInt();
+        int base = tile * ImpostorViews.VIEWS * tile;
+        if (level == 0 && length > base && length % base == 0 && length / base <= ImpostorViews.tall(FarConfig.MAX_OCTA_GRID)) {
+            tall[0] = length / base;
+        }
+        int expected = base * tall[0];
+        if (length != expected) throw new IOException("level " + level + " of " + length + " pixels, not " + expected);
+        int[] pixels = new int[length];
+        for (int i = 0; i < length; i++) pixels[i] = in.readInt();
+        return pixels;
     }
 
     /**
@@ -266,7 +337,8 @@ public final class ImpostorDisk {
         Minecraft minecraft = Minecraft.getInstance();
         Inputs inputs = new Inputs(Platform.configDir().resolve("livinghorizon").resolve("impostors"),
                 minecraft.gameDirectory, minecraft.getLaunchedVersion(),
-                List.copyOf(minecraft.getResourcePackRepository().getSelectedIds()), ImpostorAtlas.relief());
+                List.copyOf(minecraft.getResourcePackRepository().getSelectedIds()), ImpostorAtlas.relief(),
+                "");
         return CompletableFuture.supplyAsync(() -> find(inputs), IO).exceptionally(error -> {
             LivingHorizonClient.LOGGER.warn("Could not look for the saved impostors", error);
             return new Found(Set.of(), Map.of());
@@ -342,6 +414,10 @@ public final class ImpostorDisk {
         // Baked evenly lit, with normal maps, for a shader pack: sheets of their own. Without,
         // the line is left out, so that the fingerprints of before stay the same.
         if (inputs.relief) text.append("relief\n");
+        // Octahedral sheets: frames from all round and above, with normal maps of their own, a tile each
+        // (those saved at four to a tile are laid out otherwise, and baked again).
+        if (!inputs.octahedral.isEmpty()) text.append("octahedral ").append(inputs.octahedral).append(" frame ")
+                .append(ImpostorViews.FRAME).append('\n');
         text.append("game ").append(inputs.game).append('\n');
         File packs = new File(inputs.gameDirectory, "resourcepacks");
         for (String pack : inputs.packs) {

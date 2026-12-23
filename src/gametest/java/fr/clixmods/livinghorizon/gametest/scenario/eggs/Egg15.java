@@ -54,7 +54,7 @@ public final class Egg15 {
         context.waitTicks(35);
         facing(context, "turned");
         context.runOnClient(minecraft -> {
-            lookAt(minecraft.player, at.x, at.y + 1, at.z);
+            Aim.lookAt(minecraft.player, at.x, at.y + 1, at.z);
             minecraft.options.fov().set(30);
         });
         Scene.screenshot(context, scenario, "ee15-herd");
@@ -75,7 +75,7 @@ public final class Egg15 {
         facing(context, "turned again");
         context.runOnClient(minecraft -> {
             egg().standIn(true);
-            lookAt(minecraft.player, at.x, at.y + 1, at.z);
+            Aim.lookAt(minecraft.player, at.x, at.y + 1, at.z);
         });
         context.waitTicks(20);
         if (!context.computeOnClient(minecraft -> egg().busy())) throw new AssertionError("ee15 let go while still looked at");
@@ -119,11 +119,5 @@ public final class Egg15 {
                 if (off > OFF) throw new AssertionError("ee15 head " + (int) off + " degrees off the player " + when);
             }
         });
-    }
-
-    private static void lookAt(LocalPlayer player, double x, double y, double z) {
-        double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
-        player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        player.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 }

@@ -2,425 +2,650 @@
 
 ## Prochaine version
 
+## 0.22.0 — 2026-12-20
+
+Prise en charge de Minecraft 26.4, un mode de simplification pour chaque type de créature, d'entité et de joueur, et des images simplifiées plus légères et plus nettes.
+
+### Serveur
+
+#### Changements
+- La mise à jour complète que le serveur envoie toutes les cinq secondes est maintenant répartie sur ces secondes, quelques joueurs à la fois : les serveurs très fréquentés saccadent moins. (#481)
+
+#### Corrections
+- Correction des pics de lag toutes les quelques secondes sur les serveurs avec beaucoup de créatures, et chaque minute pendant la sauvegarde de ce qu'ils partagent. Les serveurs démarrent aussi plus vite : les joueurs que le monde avait avant le mod ne sont lus que la première fois. (#212)
+
+### Client
+
+#### Ajouts
+- Ajout de la prise en charge de Minecraft 26.4, sur Fabric et NeoForge, avec les réglages aussi dans les paramètres vidéo de Sodium. Forge et Quilt ne sont pas encore pris en charge sur cette version. (#369)
+- Ajout de l'impact sur les performances de chaque réglage de *Simplification* dans son infobulle, de *Faible* à *Élevé*, comme Sodium le fait pour les siens, pour choisir plus facilement quoi baisser sur un ordinateur moins puissant. (#444)
+
+#### Changements
+- Les images octaédriques prennent maintenant bien moins de mémoire vidéo, sans changement visible, même avec des packs de ressources aux nombreuses couleurs : bien plus d'entre elles tiennent dans *Mémoire des images de créatures* et *Mémoire des images de joueurs*. (#464)
+- *Créatures simplifiées*, *Entités simplifiées* et *Joueurs simplifiés* choisissent maintenant chacun entre *Non*, *Classique* et *Octaédrique*, et *Oiseaux simplifiés* entre *Non* et *Classique* : les créatures peuvent garder des images octaédriques pendant que les joueurs en ont des classiques. Le bouton séparé *Mode octaédrique* disparaît ; vos choix actuels sont conservés. (#444)
+
+#### Corrections
+- Correction des images simplifiées qui montraient parfois des morceaux d'une autre créature, comme un Blaze avec des parties de vache. (Minecraft 1.20.1 à 1.21.5.) (#493)
+- Correction des créatures lointaines qui clignotaient quand une colline les cachait presque entièrement. (#529)
+- Correction des créatures lointaines qui disparaissaient et revenaient sans cesse, même sans bouger, dans les mondes où vous en avez croisé beaucoup. (#529)
+- Correction des créatures qui disparaissaient un instant près de la *Distance de simplification* en repassant de leur image simplifiée à leur modèle. (#501)
+- Correction des créatures lointaines qui couraient rejoindre leur place à votre approche en solo : elles y vont maintenant en marchant. (#529)
+- Correction des créatures qui disparaissaient au bord d'une courte distance d'affichage, puis revenaient ailleurs, lors de vos allers-retours. (#529)
+- Correction des images octaédriques qui paraissaient plus minces et plus floues que leurs modèles, surtout de face : un cheval ou un poulet vu de face ne se réduit plus à une fine lamelle, et les yeux d'un villageois ou le groin d'un cochon sont aussi nets que dans les images classiques. (#464)
+- Correction des créatures lointaines qui restaient des modèles 3D complets une fois la *Mémoire des images de créatures* pleine, après un changement de *Normal map* ou de *Grille octaédrique*, l'activation ou la désactivation d'un pack de shaders, un changement de mode de simplification ou la rencontre d'un nouveau type de créature. (#464)
+- Correction des images simplifiées des Blazes et des Allays, et des yeux des araignées et des Endermen, qui s'éteignaient dans la nuit au lieu de briller comme les créatures elles-mêmes, avec ou sans shaders. (#492)
+- Correction des images simplifiées des créatures et joueurs lointains qui ne revenaient plus après un changement de pack de ressources avec Vulkan, jusqu'au redémarrage du jeu. (Minecraft 26.2 et plus.) (#494)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Book of Dragons**: Correction des dragons lointains visibles à travers les collines de Voxy et de Distant Horizons. (Forge 1.20.1 et NeoForge 1.21.1.) (#443)
+- **Alex's Mobs**: Correction des anacondas, serpents d'os, scolopendres des cavernes et vers du Néant qui n'affichaient que leur tête ou se disloquaient au loin, chaque partie partant de son côté ; ils gardent tout leur corps, dans leurs propres couleurs, et restent là où ils ont été vus pour la dernière fois. (#435)
+- **Cobblemon**: Correction des Pokémon lointains qui se changeaient en un autre Pokémon au hasard une fois hors de vue ; ils gardent maintenant leur espèce, leur forme et leurs couleurs chromatiques. (#432)
+- **Distant Horizons**: Plus léger pour les FPS à ses côtés : sur Minecraft 26.3, cacher les créatures derrière ses collines et les garder hors de son fondu ne touche plus que la partie de l'écran où elles se trouvent. (#438)
+- **Distant Horizons**: Correction d'une démarcation nette, surtout visible sur l'eau, là où le terrain du jeu rejoint le sien : les deux se fondent de nouveau en douceur. (Minecraft 26.3 et plus, sans pack de shaders.) (#530)
+- **Farfield**: Ajout de sa prise en charge. Les créatures lointaines apparaissent sur son terrain lointain et marchent sur son sol au lieu de disparaître au-delà de la distance d'affichage, et les créatures et joueurs lointains se cachent derrière ses collines comme derrière n'importe quelle autre. (Sans shaders.) (#451)
+- **Packs de shaders**: Les images octaédriques tournent maintenant en douceur quand vous en faites le tour, comme sans shaders, au lieu de sauter d'une image à l'autre, et gardent l'ombrage de leur modèle, si bien qu'*Éclairage des shaders* ne les modifie plus. (#501)
+- **Quark**: Correction des images simplifiées des vaches, cochons et poules lointains qui portaient toutes la texture variante du premier représenté ; il en va de même pour tout autre mod qui donne à chaque créature sa propre texture. (#431)
+- **Distant Horizons avec Iris**: Correction des créatures lointaines visibles à travers ses collines avec un pack de shaders. (Minecraft 26.3, avec Iris 1.12.) (#484)
+
+## 0.21.1 — 2026-12-18
+
+### Client
+
+#### Corrections
+- Correction des créatures lointaines cachées derrière les collines et les constructions qui étaient redessinées un instant quand vous tourniez vite la caméra ou vous déplaciez, avec *Ignorer cachés* activé, ce qui coûtait des images par seconde pour rien. (#520)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Distant Horizons**: Correction d'*Ignorer cachés* qui dessinait inutilement toutes les créatures derrière ses collines ; vous retrouvez les images par seconde qu'elles coûtaient. (Minecraft 26.3 avec OpenGL, sans shaders.) (#520)
+- **Distant Horizons**: Correction de l'eau en bordure de la distance d'affichage qui scintillait contre son eau. (Minecraft 26.3, sans Iris.) (#520)
+
+## 0.21.0 — 2026-12-16
+
+### Client
+
+#### Corrections
+- Correction des copies de créatures lointaines qui restaient figées sur place pour toujours, en jouant leur animation, même juste à côté de la vraie créature, dans un monde exploré depuis un moment ou sur un serveur qui partage beaucoup de créatures. (#503)
+- Correction des créatures devinées qui se tenaient à deux ou trois exactement au même endroit, ou juste sur la vraie créature dans les terres explorées depuis, par exemple après un passage dans une autre dimension. (#503)
+- Correction d'une créature qu'un autre mod remplaçait ou retirait du monde et qui restait affichée au loin pour toujours, à côté de la vraie, même après *Tout oublier*. (#503)
+- Autres corrections et améliorations.
+
+## 0.20.1 — 2026-12-15
+
+### Client
+
+#### Compatibilité
+- **Hybrid Aquatic et d'autres mods**: Correction d'un plantage quand un joueur assis ou sur une monture apparaît au loin. (Minecraft 1.20.1 à 1.21.1.) (#465)
+
+## 0.20.0 — 2026-12-06
+
+Les images simplifiées entièrement repensées avec le mode octaédrique, et les grandes foules de créatures lointaines bien plus légères pour vos FPS.
+
+### Client
+
+#### Ajouts
+- Voici le mode octaédrique ! Les créatures et entités lointaines sont prises en photo tout autour et par-dessus : leurs images simplifiées ne sautent plus d'un angle à l'autre et restent justes vues d'une colline ou d'une tour. *Réglages octaédriques...* règle le nombre de photos ; expérimental, activé par défaut, et demande plus de mémoire vidéo. (#388)
+- Ajout d'images simplifiées des joueurs lointains accroupis, en train de nager, assis et allongés : un joueur au loin garde la bonne forme au lieu de devenir une image debout (*Postures des joueurs*, activé par défaut ; désactivez-le pour économiser la mémoire vidéo). (Minecraft 1.21.2 et plus.) (#414)
+- Ajout d'Endermen sur les îles lointaines de l'End avec *Créatures devinées* activé : une supposition, pas leur position réelle. (#386)
+- Ajout d'un bouton *Filtre* dans *Créatures et entités lointaines* qui liste une catégorie de créatures (hostiles, amicales, aquatiques ou autres) ; *Tout masquer* les masque alors en un clic, poissons et calmars des autres mods compris. (#385)
+- Ajout d'un écran pour suivre *Deviner les créatures* et *Scanner les créatures* : une clôture dans le monde montre les chunks faits au fur et à mesure, et *Arrêter* l'interrompt à tout moment. *Démarrer* est grisé quand tous les chunks sont déjà devinés, et une nouvelle devinette passe les chunks faits auparavant. (#389)
+
+#### Changements
+- Les images simplifiées sont préparées bien plus vite et surtout à côté du jeu, les plus proches et celles en vue en premier, pour des saccades plus courtes (au plus vite sur Minecraft 1.21.11 et plus) ; un message dans le chat prévient de la toute première, et les créatures ne s'affichent plus en modèles complets pendant qu'elles attendent. (#388, #414)
+- Les grandes foules de créatures lointaines coûtent moins à chaque image, et choisir lesquelles dessiner ne bloque plus le jeu quelques millisecondes chaque seconde. (#406, #415)
+- Les joueurs déconnectés qui se reposent autour de vous prennent environ deux fois moins de temps au jeu. (#415)
+- Chaque préréglage active maintenant le *Mode octaédrique* et simplifie les créatures à partir de 24 blocs (Patate) jusqu'à 64 (Ultra), y compris celles que le jeu dessine lui-même près de vous ; les réglages personnalisés gardent leurs propres valeurs. (#388)
+- À la longue-vue, les créatures et entités lointaines gardent leur modèle complet tant qu'elles paraissent grandes à l'écran ; seules les toutes petites sont encore simplifiées. (#414)
+- *Aperçu des images* devient *Images simplifiées* : chaque créature et entité tourne sur elle-même dans sa propre carte, indique si ses images sont octaédriques ou classiques, et un clic montre toutes les photos prises pour elle. (#388)
+- La bouffée de fumée quand une créature lointaine s'avère disparue est maintenant désactivée par défaut ; activez *Fumée de disparition* dans les réglages *Avancés* des créatures pour la retrouver. (#392)
+
+#### Corrections
+- Correction des oiseaux qui flottaient un demi-bloc au-dessus des dalles et des escaliers. (#422)
+- Correction des géants, chevaux et autres grandes créatures qui redevenaient des modèles complets au-delà de la *Distance de simplification*, de près ou avec une *Taille minimale* augmentée. (#388)
+- Correction des lamas de marchand et autres créatures en laisse qui disparaissaient au-delà de la distance d'affichage. (Minecraft 1.21.5 et plus.) (#395)
+- Correction des créatures que le jeu dessine autour de vous qui attendaient leur image simplifiée quand vous vous retourniez. (#414)
+- Correction d'un clic sur une créature réglée sur *Immobile* dans *Créatures et entités lointaines* qui la remettait sur *En balade* au lieu de la masquer. (Minecraft 1.21.10 et antérieures.) (#385)
+- Correction des onglets *Créatures* et *Entités* de *Créatures et entités lointaines* affichés en simple texte au lieu de boutons. (Minecraft 1.20.1.) (#385)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Distant Horizons**: Correction des créatures sur son terrain lointain cachées comme au-dessus du vide avec *Sur terrain seulement*, là où il conserve les terres avec moins de détails. (#387)
+- **Voxy et Distant Horizons**: Correction des créatures devinées qui restaient longtemps invisibles pendant que vous exploriez de nouvelles terres, à la longue-vue aussi ; là où leur terrain a déjà été affiché, les créatures apparaissent maintenant tout de suite, y compris lors des sessions suivantes. (#387)
+- **Forge**: Correction du mod qui ne faisait rien : un avertissement au démarrage du jeu, des menus affichant des clés brutes et, à partir de Minecraft 1.21.6, plus aucune créature ni aucun joueur lointain. (Minecraft 1.20.4 et plus.) (#391)
+- **Forge et NeoForge**: Correction du bouton *Living Horizon...* qui chevauchait *Terminé* dans l'écran *Options* en revenant de l'un de ses menus. (#376)
+- **Packs de shaders**: Le mode octaédrique affiche l'image la plus proche, éclairée par le pack. (#388)
+- **Cartes graphiques NVIDIA**: Correction d'*Ignorer cachés* qui passait à une méthode bien plus lente pour cacher les créatures derrière le terrain, ce qui coûtait beaucoup d'images par seconde avec des centaines de créatures lointaines. (Minecraft 26.3.) (#414)
+
+## 0.19.0 — 2026-11-28
+
+Des images simplifiées qui continuent de marcher, les joueurs déconnectés dans la liste des joueurs, et un nouveau préréglage *Patate* pour les ordinateurs les plus modestes.
+
+### Serveur
+
+#### Ajouts
+- Ajout des joueurs déconnectés à la liste des joueurs (Tab) des joueurs qui ont le mod. Les propriétaires de serveur peuvent la réserver aux joueurs en ligne avec `offlineInTabList` dans `config/livinghorizon-server.json` ; les joueurs avec une version plus ancienne du mod les affichent toujours. (#361)
+
+### Client
+
+#### Ajouts
+- Voici les images simplifiées animées ! Les créatures, joueurs et entités lointains dessinés en images simplifiées marchent maintenant, chevauchent avec les pattes de leur monture en mouvement et rament dans leur bateau, au lieu de glisser figés dans une seule pose. Chacun de ceux qui bougent prend trois fois plus de mémoire vidéo pour ses images ; *Distance des images animées* règle jusqu'où ils bougent, *Images animées* permet de le désactiver, et *Aperçu des images...* montre lesquels sont animés. (#353)
+- Ajout des joueurs déconnectés à la liste des joueurs (Tab), après ceux en ligne, avec leur tête et leur pseudo grisé, les derniers partis en premier. Désactivez-le avec *Déconnectés dans Tab* ; même seul dans un monde, la liste s'ouvre maintenant quand elle a des joueurs déconnectés à montrer. (#361)
+- Ajout du préréglage *Patate*, qui met tout au plus bas pour les ordinateurs les plus modestes : presque toutes les créatures lointaines sont alors des images simplifiées, qui marchent toujours, plutôt que des modèles complets. (#353)
+
+#### Changements
+- Les paramètres qu'on change rarement se trouvent maintenant derrière un bouton *Avancé...* dans chaque section, sur l'écran du mod et sur sa page dans les paramètres vidéo de Sodium, et les *Paramètres de débogage* ne gardent que les outils pour voir ce que fait le mod. Aucun paramètre ne change de valeur. (#378)
+- Toutes les versions de Minecraft et tous les chargeurs sont maintenant publiés en bêta, pour apparaître sur CurseForge et dans les launchers qui masquent les versions alpha. (#375)
+- Le (hors ligne) après le pseudo au-dessus des joueurs déconnectés peut maintenant être masqué avec *Mention hors ligne*, pour ne laisser que leur pseudo. (#361)
+- Les joueurs en ligne au loin pivotent maintenant en douceur vers l'angle sous lequel leur image simplifiée les montre, comme les créatures, au lieu de tourner d'un coup quand l'image prend le relais, et chaque figure prend les mêmes quelques blocs pour pivoter, quelle que soit la *Distance de simplification*. (Minecraft 1.21.2 et plus pour les joueurs en ligne.) (#353)
+- Une créature lointaine que vous voyez et qui n'est en fait plus là (morte ou partie pendant votre absence) disparaît maintenant dans le nuage de fumée du jeu au lieu de s'effacer d'un coup, selon le réglage *Particules* du jeu ; les Endermen, eux, se téléportent. (#377)
+
+#### Corrections
+- Correction des créatures géantes d'autres mods, comme les boss dont le modèle dépasse largement leur hitbox, qui disparaissaient au loin dès que leur centre sortait de l'écran ou qu'une colline cachait leurs pieds : elles s'affichent maintenant dès qu'une partie d'elles est visible. (#373)
+- Correction des créatures qui arrivaient au loin et apparaissaient un instant dans les airs avant de sauter à leur place. (#377)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **GeckoLib**: Les créatures des mods qui l'utilisent, comme Naturalist, sont maintenant affichées au loin et en images simplifiées (*Créatures simplifiées*) au lieu de disparaître au-delà de la distance d'affichage (Minecraft 1.21.2 à 1.21.8), et jouent leur animation de marche en se déplaçant au lieu de glisser dans leur pose de repos (Minecraft 1.20.1 à 1.21.4). (#372)
+- **Fresh Animations**: Correction des images simplifiées des créatures lointaines qui penchaient, la tête en bas ou dans une pose différente d'un angle à l'autre : elles se tiennent maintenant droites, pareilles sous tous les angles, et gardent leur propre aspect donné par le pack, cornes comprises, au lieu de prendre parfois celui d'une autre créature. (#353)
+- **The Graveyard**: Correction des corneilles, corbeaux et pies lointains qui marchaient au sol : ils volent maintenant en battant des ailes. (#372)
+- **Useless Reptile**: Correction des dragons lointains figés, ailes et pattes écartées : ils jouent maintenant leurs animations. (Minecraft 1.21.11 et plus.) (#372)
+
 ## 0.18.1 — 2026-11-24
 
 ### Client
 
-#### Corrections
-- **Joueurs et créatures lointains animés par les packs d'Entity Model Features** — Avec Entity Model Features et un pack de ressources qui anime les joueurs ou les créatures, les joueurs et créatures que Living Horizon dessine bougent désormais comme le pack le prévoit, au lieu de marcher avec les bras seulement, les jambes immobiles. Les joueurs déconnectés assis gardent les jambes pliées. (Minecraft 1.20.1 à 1.21.1.)
-- **Axolotls et poissons lointains nagent normalement** — Avec Entity Model Features et Fresh Animations, les axolotls, poulpes et poissons lointains nagent maintenant normalement, au lieu d'être couchés sur le flanc à se débattre, comme hors de l'eau.
-- **Les joueurs déconnectés bougent avec Epic Fight** — Avec Epic Fight installé, les joueurs déconnectés marchent, s'assoient, dorment et chevauchent désormais avec ses animations, au lieu de rester figés dans une seule pose pendant qu'ils se déplacent. (NeoForge, Minecraft 1.21.1, avec Epic Fight 21.)
-- **Les créatures lointaines gardent les textures de leur pack** — Avec Entity Texture Features et Entity Model Features, comme Fresh Animations en a besoin, les créatures lointaines gardent maintenant les textures du pack, au lieu de les perdre ou de toutes prendre la texture et la pose d'une même autre créature. (Minecraft 1.20.1 à 1.21.8.)
-- **Chaque créature lointaine garde sa texture aléatoire** — Avec Entity Texture Features et un pack de ressources aux textures de créatures aléatoires, les images simplifiées des créatures lointaines (*Créatures simplifiées*) gardent maintenant chacune leur propre texture, au lieu de toutes porter celle de la première dessinée.
+#### Compatibilité
+- **Entity Model Features**: Correction des joueurs et créatures dessinés par Living Horizon qui marchaient avec les bras seulement, les jambes immobiles, avec un pack de ressources qui les anime : ils bougent maintenant comme le pack le prévoit, et les joueurs déconnectés assis gardent les jambes pliées. (Minecraft 1.20.1 à 1.21.1.)
+- **Entity Model Features et Fresh Animations**: Correction des axolotls, poulpes et poissons lointains couchés sur le flanc à se débattre, comme hors de l'eau : ils nagent maintenant normalement.
+- **Epic Fight**: Correction des joueurs déconnectés figés dans une seule pose pendant qu'ils se déplacent : ils marchent, s'assoient, dorment et chevauchent maintenant avec ses animations. (NeoForge, Minecraft 1.21.1, avec Epic Fight 21.)
+- **Entity Texture Features et Entity Model Features**: Correction des créatures lointaines qui perdaient les textures du pack, ou prenaient toutes la texture et la pose d'une même autre créature, comme avec Fresh Animations. (Minecraft 1.20.1 à 1.21.8.)
+- **Entity Texture Features**: Correction des images simplifiées des créatures lointaines (*Créatures simplifiées*) qui portaient toutes la texture de la première représentée avec un pack de textures de créatures aléatoires : chacune garde maintenant la sienne.
 
 ## 0.18.0 — 2026-11-21
 
+Les oiseaux repensés : simplifiés à part, bien plus légers pour vos FPS, et répartis sur tout le paysage lointain.
+
 ### Client
 
-#### Nouveautés
-- **Oiseaux simplifiés** — Un nouveau réglage dans *Performance*, activé par défaut, dessine les oiseaux en 3D lointains comme des images simplifiées, comme les créatures. Il fonctionne maintenant seul : les oiseaux gardaient leur modèle complet dès que les joueurs, créatures et entités lointains étaient tous désactivés. Les oiseaux posés changent maintenant à la taille qu'ils occupent vraiment à l'écran, au lieu de garder leur modèle plus loin que ne l'indique *Taille de simplification*.
+#### Ajouts
+- Ajout d'*Oiseaux simplifiés* dans *Performance*, activé par défaut, qui dessine les oiseaux en 3D lointains en images simplifiées, comme les créatures. Il fonctionne seul (les oiseaux gardaient leur modèle complet dès que les joueurs, créatures et entités lointains étaient tous désactivés), et les oiseaux posés changent maintenant à la taille qu'ils occupent vraiment à l'écran, au lieu de garder leur modèle complet plus loin que ne l'indique *Taille de simplification*. (#356)
 
-#### Améliorations
-- **Des oiseaux bien moins gourmands en images par seconde** — Les oiseaux ne volent plus que là où vous pouvez les voir : sans Voxy, Distant Horizons ou un autre mod de terrain lointain, aucun n'est gardé au-delà de la distance de rendu, où le brouillard les cachait de toute façon. Leurs images simplifiées sont enregistrées d'une partie à l'autre, si bien que rejoindre un monde ne saccade plus pendant plusieurs secondes, et les oiseaux en 3D comme les images simplifiées demandent moins de travail à dessiner, avec des shaders aussi. Cela peut apporter plus d'images par seconde partout où il y a des oiseaux.
+#### Changements
+- Les oiseaux coûtent bien moins d'images par seconde : ils ne volent plus que là où vous pouvez les voir (sans Voxy, Distant Horizons ou un autre mod de terrain lointain, aucun n'est gardé au-delà de la distance d'affichage, où le brouillard les cachait de toute façon), leurs images simplifiées sont enregistrées d'une partie à l'autre, si bien que rejoindre un monde ne saccade plus pendant plusieurs secondes, et les oiseaux en 3D comme leurs images demandent moins de travail à dessiner, avec des shaders aussi. (#356)
 
 #### Corrections
-- **Oiseaux cachés par les collines lointaines** — Les oiseaux disparaissent maintenant derrière les collines du terrain lointain même quand les joueurs, créatures et entités lointains sont tous désactivés, au lieu d'apparaître à travers. (Avec Voxy, Distant Horizons ou Lodistance.)
-- **Les oiseaux se rassemblent sur les lacs, forêts et côtes lointains** — Les oiseaux trouvent maintenant l'eau, les arbres, les champs et les côtes sur le terrain de Voxy et de Distant Horizons au-delà de votre distance d'affichage, au lieu de seulement autour de vous. Les nuées et les oiseaux marins se répartissent ainsi naturellement sur tout le paysage.
-- **Joueurs déconnectés corrects avec Fresh Animations** — Les joueurs déconnectés ne ressemblent plus à des robots volants et ne s'enfoncent plus dans le sol quand ils marchent avec le modèle de joueur de Fresh Animations, et ils s'assoient maintenant correctement sur les coussins et les tapis.
-- **Retour plus fluide des créatures quand vous approchez** — Lorsque vous revenez près d'une créature affichée comme une copie lointaine, la copie se presse maintenant vers la vraie créature, qui prend ainsi le relais plus tôt et sans saut, au lieu de rester cachée plusieurs secondes. La copie d'une créature qui n'est plus là disparaît en moins d'une seconde.
-- **Créatures gardées sur les serveurs qui ne les montrent que de près** — Sur les serveurs qui n'envoient les créatures qu'à quelques dizaines de blocs, celles dont vous vous éloignez restent maintenant affichées au loin au lieu de disparaître pour de bon. Jusqu'ici, elles n'étaient gardées que si vous vous éloigniez rapidement.
-- **Les petites créatures restent visibles avec une distance des entités réduite** — Avec une *Distance des entités* inférieure à 100 %, les petites créatures comme les poulets, les chats et les loups restent maintenant visibles jusqu'au loin, au lieu de disparaître sur quelques blocs avant que Living Horizon ne prenne le relais.
+- Correction des oiseaux visibles à travers les collines du terrain lointain quand les joueurs, créatures et entités lointains étaient tous désactivés. (Avec Voxy, Distant Horizons ou Lodistance.) (#356)
+- Correction des oiseaux qui ne trouvaient l'eau, les arbres, les champs et les côtes qu'autour de vous : ils les trouvent maintenant sur le terrain de Voxy et de Distant Horizons au-delà de votre distance d'affichage, et les nuées et oiseaux marins se répartissent sur tout le paysage. (#355)
+- Correction des copies de créatures lointaines qui restaient cachées plusieurs secondes quand vous reveniez près d'elles : la copie se presse maintenant vers la vraie créature, qui prend le relais plus tôt et sans saut, et la copie d'une créature qui n'est plus là disparaît en moins d'une seconde. (#346)
+- Correction des créatures qui disparaissaient pour de bon sur les serveurs qui n'envoient les créatures qu'à quelques dizaines de blocs : celles dont vous vous éloignez restent maintenant au loin, et pas seulement quand vous partiez vite. (#346)
+- Correction des petites créatures comme les poulets, les chats et les loups qui disparaissaient sur quelques blocs avant que Living Horizon ne prenne le relais, avec une *Distance des entités* inférieure à 100 %. (#346)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Fresh Animations**: Correction des joueurs déconnectés qui ressemblaient à des robots volants ou s'enfonçaient dans le sol en marchant avec son modèle de joueur ; ils s'assoient maintenant correctement sur les coussins et les tapis. (#348)
 
 ## 0.17.0 — 2026-11-20
 
+Un jeu plus fluide avec des milliers de créatures lointaines, fini les à-coups réguliers, et une option pour masquer les créatures sous terre.
+
 ### Serveur
 
-#### Améliorations
-- **Apparences Minecraft Comes Alive partagées** — Sur un serveur avec Minecraft Comes Alive, Living Horizon partage maintenant l'apparence que chaque joueur y a choisie une fois qu'il se déconnecte. Les joueurs utilisant le mod voient alors les joueurs déconnectés tels que Minecraft Comes Alive les affiche, même ceux partis avant leur arrivée.
+#### Compatibilité
+- **Minecraft Comes Alive**: Le serveur partage maintenant l'apparence que chaque joueur y a choisie une fois qu'il se déconnecte : les joueurs qui ont le mod voient les joueurs déconnectés tels que Minecraft Comes Alive les affiche, même ceux partis avant leur arrivée. (#341)
 
 ### Client
 
-#### Nouveautés
-- **Journal des modifications dans votre langue** — Le journal des modifications du jeu est maintenant disponible dans toutes les langues dans lesquelles Living Horizon est traduit, et plus seulement en anglais et en français. Il suit la langue du jeu, et s'affiche en anglais pour les autres langues.
-- **Liste de créatures masquées à partager** — `config/livinghorizon.json` contient maintenant une liste `hiddenMobs` des créatures jamais affichées au loin, par identifiant (`"minecraft:pig"`) ou pour tout un mod (`"cobblemon:*"`). Les modpacks peuvent ainsi partager leurs choix en une courte liste, et les créatures passées en *Masqué* dans *Créatures et entités...* y sont ajoutées.
-- **Option pour masquer les créatures sous terre** — Le nouveau réglage *Masquer sous terre*, désactivé par défaut, ne dessine plus les créatures lointaines des grottes, des mines et des caves, que personne ne voit de loin. Cela allège le jeu là où beaucoup de créatures vivent sous terre et laisse les *Créatures max* à celles en surface. Une touche, non attribuée par défaut, l'active ou le désactive en jeu ; le Nether et l'End ne sont jamais concernés.
+#### Ajouts
+- Ajout du journal des modifications en jeu dans toutes les langues dans lesquelles Living Horizon est traduit, et plus seulement en anglais et en français. Il suit la langue du jeu, et s'affiche en anglais pour les autres. (#340)
+- Ajout d'une liste `hiddenMobs` dans `config/livinghorizon.json` des créatures jamais affichées au loin, par identifiant (`"minecraft:pig"`) ou pour tout un mod (`"cobblemon:*"`), pour que les modpacks partagent leurs choix en une courte liste ; les créatures passées en *Masqué* dans *Créatures et entités...* y sont ajoutées. (#292)
+- Ajout de *Masquer sous terre*, désactivé par défaut, qui ne dessine plus les créatures lointaines des grottes, des mines et des caves, pour alléger le jeu et laisser les *Créatures max* à celles en surface. Une touche, non attribuée par défaut, l'active ou le désactive en jeu ; le Nether et l'End ne sont jamais concernés. (#90)
 
-#### Améliorations
-- **Fini les à-coups réguliers** — Living Horizon enregistre désormais en arrière-plan les créatures qu'il mémorise et les joueurs déconnectés, au lieu de faire saccader le jeu une fois par minute ou quand des joueurs se déconnectent.
-- **Moins de travail graphique pour les créatures lointaines** — Cacher les créatures lointaines derrière le terrain lointain ne sollicite maintenant que la partie de l'écran où elles se trouvent, au lieu de tout l'écran. Cela peut apporter un peu de performances, surtout en haute résolution. (Minecraft 1.21.9 et plus, avec Voxy et des shaders, Distant Horizons ou Lodistance.)
-- **Ouverture des mondes plus rapide** — Ouvrir un monde ou rejoindre un serveur où Living Horizon mémorise de nombreuses créatures ne fige plus le jeu un instant : elles apparaissent dès qu'elles sont lues.
-- **Les wagonnets continuent de rouler au loin** — Un wagonnet encore en mouvement quand il sort de votre vue continue maintenant sur ses rails, aussi loin que le jeu le ferait avancer, au lieu de s'arrêter là où vous l'avez vu en dernier. Cela concerne les wagonnets activés dans *Créatures et entités...*.
-- **Monstres des autres mods affichés au loin** — Les monstres des autres mods que les versions antérieures à 0.13 masquaient par défaut sont maintenant affichés au loin comme toutes les autres créatures. Si vous en aviez désactivé vous-même, masquez-les à nouveau dans *Créatures et entités...*.
-- **Arrivée plus fluide sur les serveurs** — Rejoindre un serveur ne fige plus le jeu un instant quand de nombreuses créatures lointaines ou de nombreux joueurs déconnectés sont à afficher. Ils apparaissent désormais au fil des premières secondes.
-- **Téléportations et vols rapides plus fluides** — Le jeu ne saccade plus quand vous vous téléportez, changez de dimension ou volez vite en élytres, pendant que Living Horizon mémorise les nombreuses créatures que vous laissez derrière vous.
-- **Plus fluide avec des milliers de créatures lointaines** — Avec des milliers de créatures lointaines en vue, créatures estimées comprises, Living Horizon passe maintenant environ deux fois moins de temps sur elles à chaque image, et moins pour choisir celles à afficher et les faire bouger. La différence se voit surtout avec des valeurs élevées de *Créatures max* ou de *Distance d'affichage des créatures*.
+#### Changements
+- Les créatures que Living Horizon mémorise et les joueurs déconnectés sont maintenant enregistrés en arrière-plan, au lieu de faire saccader le jeu une fois par minute ou quand des joueurs se déconnectent.
+- Cacher les créatures lointaines derrière le terrain lointain ne travaille maintenant que sur la partie de l'écran où elles se trouvent, pour un peu plus de performances, surtout en haute résolution. (Minecraft 1.21.9 et plus, avec Voxy et des shaders, Distant Horizons ou Lodistance.) (#199)
+- Ouvrir un monde ou rejoindre un serveur où Living Horizon mémorise de nombreuses créatures ne fige plus le jeu un instant : elles apparaissent dès qu'elles sont lues. (#335)
+- Un wagonnet encore en mouvement quand il sort de votre vue continue maintenant sur ses rails, aussi loin que le jeu le ferait avancer, au lieu de s'arrêter là où vous l'avez vu en dernier ; cela concerne les wagonnets activés dans *Créatures et entités...*. (#120)
+- Les monstres des autres mods que les versions antérieures à 0.13 masquaient par défaut sont maintenant affichés au loin comme toutes les autres créatures ; si vous en aviez désactivé vous-même, masquez-les à nouveau dans *Créatures et entités...*. (#292)
+- Rejoindre un serveur ne fige plus le jeu un instant quand de nombreuses créatures lointaines ou de nombreux joueurs déconnectés sont à afficher : ils apparaissent au fil des premières secondes.
+- Se téléporter, changer de dimension ou voler vite en élytres ne fait plus saccader le jeu pendant que Living Horizon mémorise les nombreuses créatures que vous laissez derrière vous.
+- Avec des milliers de créatures lointaines en vue, créatures devinées comprises, Living Horizon passe maintenant environ deux fois moins de temps sur elles à chaque image, et moins pour choisir celles à afficher et les faire bouger ; cela compte surtout avec des valeurs élevées de *Créatures max* ou de *Distance d'affichage des créatures*. (#323)
 
 #### Corrections
-- **Les oiseaux d'Ambient Birds continuent de voler au loin** — Les oiseaux du mod Ambient Birds continuent maintenant de voler, ailes déployées, une fois au-delà de votre distance d'affichage, au lieu de rester figés dans le ciel.
-- **Les oiseaux et les chauves-souris gardent leurs distances** — Les chauves-souris s'éloignent maintenant quand vous marchez vers elles, et aucun oiseau ni aucune chauve-souris en vol ne passe à portée de main. Vous ne pouvez plus vous tenir au milieu d'eux et les traverser en frappant.
-- **Les créatures mortes au loin ne reviennent plus** — En solo, une créature qui meurt hors de votre vue ne réapparaît plus au loin pendant quelques secondes.
-- **Le dragon de l'Ender prend vie au loin** — Un dragon de l'Ender lointain bat maintenant des ailes, vole la tête en avant et courbe son cou et sa queue dans les virages, au lieu de planer tout raide, les ailes immobiles. Il décrit de larges cercles comme le vrai, et garde toujours son modèle complet plutôt qu'une image simplifiée.
-- **Créatures lointaines toujours visibles en LAN** — Les créatures lointaines restent maintenant affichées quand le joueur qui héberge un monde en LAN baisse sa *Distance des entités*, au lieu de disparaître pour de bon ou sur une partie du chemin quand vous revenez vers elles.
-- **Créatures de Lycanites Mobs correctement affichées au loin** — Les créatures lointaines de Lycanites Mobs, comme le Jouste, le Krake ou le Bobeko, apparaissent maintenant en images simplifiées au lieu de disparaître, et se cachent correctement derrière les collines de Voxy ou de Distant Horizons au lieu de se voir à travers. (Forge, Minecraft 1.20.1.)
-- **Plantage sur Mac corrigé** — Le jeu ne plante plus environ une seconde après que vous avez rejoint un monde sur Mac ou avec une carte graphique ancienne. Les créatures lointaines s'y cachent toujours derrière le terrain lointain, et *Ignorer cachés* continue de fonctionner.
-- **Les joueurs déconnectés gardent leur apparence Minecraft Comes Alive** — Avec Minecraft Comes Alive, les joueurs déconnectés sont maintenant affichés avec le modèle de villageois ou de joueur personnalisé qu'ils ont choisi, au lieu de leur simple skin. Pour les joueurs déconnectés avant votre arrivée, le mod doit aussi être installé sur le serveur.
-- **Les créatures restent dans leur dimension** — Les créatures lointaines ne s'affichent maintenant que dans la dimension où vous les avez vues, au lieu d'apparaître dans une autre, comme des calmars flottant dans les airs du Nether.
-- **Les créatures restent dans leur bateau ou wagonnet** — Les créatures montées dans un bateau ou un wagonnet restent maintenant visibles au loin avec lui, assises à l'intérieur où qu'il aille, au lieu de disparaître ou de partir seules de leur côté.
-- **Les joueurs déconnectés tombent dans le vide** — Un joueur déconnecté que vous poussez au bord d'un précipice tombe maintenant, au lieu de rester en l'air au bord.
-- **Les joueurs déconnectés restent où ils sont** — Les joueurs déconnectés proches de vous ne sautent plus de quelques blocs vers l'endroit où ils se sont déconnectés quand leur skin ou leur tenue apparaît. Ils continuent depuis là où ils se trouvent, avec leur nouvelle apparence.
-- **Les réglages de simplification s'appliquent aux joueurs** — Les autres joueurs en ligne deviennent maintenant des images simplifiées au-delà de la *Distance de simplification* ou une fois plus petits à l'écran que la *Taille de simplification*, comme les créatures, au lieu de garder leur modèle complet tant que le jeu les affiche. Il faut pour cela que *Joueurs simplifiés* soit activé, ce qui est le cas par défaut.
-- **Passagers des vaisseaux de Valkyrien Skies au bon endroit** — Les sièges, véhicules et passagers d'un vaisseau de Valkyrien Skies ne flottent plus au mauvais endroit au loin, loin de leur vaisseau. (Minecraft 1.20.1.)
+- Correction des chauves-souris qui ne s'éloignaient pas quand vous marchiez vers elles, et des oiseaux et chauves-souris en vol qui passaient à portée de main, où vous pouviez vous tenir au milieu d'eux et les traverser en frappant. (#41)
+- Correction d'une créature morte hors de votre vue qui revenait au loin pendant quelques secondes. (Solo.) (#323)
+- Correction du dragon de l'Ender lointain qui planait tout raide, les ailes immobiles : il bat maintenant des ailes, vole la tête en avant, courbe son cou et sa queue dans les virages et décrit de larges cercles comme le vrai, et garde toujours son modèle complet plutôt qu'une image simplifiée. (#337)
+- Correction des créatures lointaines qui disparaissaient pour de bon, ou sur une partie du chemin quand vous reveniez vers elles, après que le joueur qui héberge un monde en LAN avait baissé sa *Distance des entités*. (#283)
+- Correction des créatures lointaines qui apparaissaient dans une autre dimension que celle où vous les aviez vues, comme des calmars flottant dans les airs du Nether. (#344)
+- Correction des créatures montées dans un bateau ou un wagonnet qui disparaissaient ou partaient seules de leur côté au loin : elles restent maintenant assises à l'intérieur où qu'il aille. (#120)
+- Correction d'un joueur déconnecté que vous poussiez au bord d'un précipice et qui restait en l'air au bord au lieu de tomber. (#338)
+- Correction des joueurs déconnectés proches de vous qui sautaient de quelques blocs vers l'endroit où ils s'étaient déconnectés quand leur skin ou leur tenue apparaissait : ils continuent depuis là où ils se trouvent, avec leur nouvelle apparence. (#338)
+- Correction des autres joueurs en ligne qui gardaient leur modèle complet tant que le jeu les affichait : ils deviennent maintenant des images simplifiées au-delà de la *Distance de simplification* ou en dessous de la *Taille de simplification*, comme les créatures, avec *Joueurs simplifiés* activé, comme c'est le cas par défaut. (#336)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Ambient Birds**: Correction de ses oiseaux figés dans le ciel au-delà de votre distance d'affichage : ils continuent maintenant de voler, ailes déployées. (#251)
+- **Lycanites Mobs**: Correction des créatures lointaines comme le Jouste, le Krake ou le Bobeko qui disparaissaient ou se voyaient à travers les collines de Voxy ou de Distant Horizons : elles apparaissent maintenant en images simplifiées et se cachent correctement derrière les collines. (Forge, Minecraft 1.20.1.) (#255)
+- **Mac et cartes graphiques anciennes**: Correction d'un plantage environ une seconde après avoir rejoint un monde ; les créatures lointaines s'y cachent toujours derrière le terrain lointain, et *Ignorer cachés* continue de fonctionner. (#334)
+- **Minecraft Comes Alive**: Correction des joueurs déconnectés affichés avec leur simple skin au lieu du modèle de villageois ou de joueur personnalisé qu'ils ont choisi ; pour les joueurs déconnectés avant votre arrivée, le mod doit aussi être sur le serveur. (#341)
+- **Valkyrien Skies**: Correction des sièges, véhicules et passagers d'un vaisseau qui flottaient au mauvais endroit au loin, loin de leur vaisseau. (Minecraft 1.20.1.) (#255)
 
 ## 0.16.0 — 2026-11-05
 
+Les joueurs déconnectés prennent vie autour de vous, et trois nouveaux mods de terrain lointain sont pris en charge : Lodistance, Far View et Ecstatic.
+
 ### Client
 
-#### Nouveautés
-- **Prise en charge du terrain de Lodistance** — Les créatures et joueurs lointains se cachent maintenant derrière le terrain lointain de Lodistance comme derrière n'importe quelle colline et se fondent dans son brouillard, et les créatures lointaines marchent sur son sol, comme avec Voxy et Distant Horizons. (Minecraft 26.3, avec OpenGL, sans shaders.)
-- **Prise en charge du terrain de Far View** — Les créatures lointaines s'affichent et marchent maintenant sur le terrain lointain de Far View et se cachent derrière ses collines, au lieu d'être masquées au-delà de la distance d'affichage. (Forge et NeoForge, Minecraft 1.20.1 à 1.21.4.)
-- **Prise en charge du terrain d'Ecstatic** — Les créatures lointaines apparaissent maintenant sur le terrain d'Ecstatic et marchent sur son sol, au lieu de disparaître au-delà de la distance d'affichage. Elles se cachent correctement derrière ses collines, restent visibles devant elles et se fondent dans son brouillard. (NeoForge, Minecraft 1.21.1, solo ; le brouillard sans shaders.)
-- **Créatures simplifiées éclairées par les shaders** — Avec un pack de shaders qui lit les normal maps, comme Photon avec *Normal Mapping* activé, les images simplifiées des créatures lointaines sont maintenant éclairées par le pack comme leurs modèles 3D, un côté au soleil et l'autre à l'ombre, au lieu de paraître plates et plus sombres. Ces images prennent deux fois plus de mémoire vidéo ; le nouveau réglage *Éclairage des shaders* permet de le désactiver. (Minecraft 1.21.6 et plus.)
-- **Pousser les joueurs déconnectés** — Vous pouvez maintenant écarter un joueur déconnecté de votre chemin en avançant dans lui. Lui ne vous repousse jamais, puisqu'il n'existe que dans votre jeu.
-- **Les joueurs déconnectés vont pêcher** — Les joueurs déconnectés près de l'eau peuvent maintenant s'arrêter au bord pour pêcher un moment. Un seul pêche à la fois sur un même bout de rive.
-- **Les joueurs déconnectés s'abritent de la pluie** — Quand il pleut, certains joueurs déconnectés vont maintenant se mettre sous un toit ou un arbre à leur portée, et y attendent la fin de l'averse. Les autres continuent comme si de rien n'était.
-- **Les joueurs déconnectés se réunissent près du feu** — Le soir, les joueurs déconnectés vont maintenant se tenir devant un feu de camp ou un four à leur portée, chacun à sa place.
-- **Les joueurs déconnectés discutent entre eux** — Deux joueurs déconnectés proches l'un de l'autre peuvent maintenant se rejoindre et discuter un moment, face à face. Jamais plus de deux à la fois, et une seule conversation dans un même coin.
-- **Les joueurs déconnectés vous regardent** — Les joueurs déconnectés se tournent maintenant vers vous quand vous les regardez de près. Si l'un d'eux vous fait face et que vous vous accroupissez, il s'accroupit aussi.
+#### Ajouts
+- Ajout de la possibilité de pousser les joueurs déconnectés hors de votre chemin en avançant dans eux ; eux ne vous repoussent jamais, puisqu'ils n'existent que dans votre jeu.
+- Ajout des joueurs déconnectés qui pêchent : près de l'eau, ils peuvent s'arrêter au bord pour pêcher un moment, un seul à la fois sur un même bout de rive.
+- Ajout des joueurs déconnectés qui s'abritent de la pluie : certains vont se mettre sous un toit ou un arbre à leur portée et y attendent la fin de l'averse, tandis que les autres continuent comme si de rien n'était.
+- Ajout des joueurs déconnectés qui se réunissent près du feu : le soir, ils vont se tenir devant un feu de camp ou un four à leur portée, chacun à sa place.
+- Ajout des joueurs déconnectés qui discutent : deux joueurs proches l'un de l'autre peuvent se rejoindre et discuter un moment, face à face, jamais plus de deux à la fois et une seule conversation dans un même coin.
+- Ajout des joueurs déconnectés qui vous regardent : ils se tournent vers vous quand vous les regardez de près, et celui qui vous fait face s'accroupit quand vous le faites.
 
-#### Améliorations
-- **Des nuits plus naturelles pour les joueurs déconnectés** — Les joueurs déconnectés dorment maintenant dans un lit à leur portée, ou restent debout, au lieu de s'allonger par terre.
-- **Navires lointains plus nets** — Les images simplifiées des bateaux et véhicules élevés, comme les voiliers de Shippy Ships, sont maintenant plus nettes. Les plus grands, comme le galion, en ont maintenant une aussi, au lieu d'être toujours affichés en modèle complet, plus coûteux en performances.
-- **Passage plus doux aux images simplifiées** — Les créatures et les joueurs lointains se tournent maintenant peu à peu vers l'angle sous lequel leur image simplifiée les montre, à l'approche de la distance où elle les remplace, au lieu de pivoter d'un coup au moment du passage. La transition du modèle 3D à l'image se remarque ainsi moins.
-- **Versions NeoForge 1.21.4 et 1.21.11 plus faciles à trouver** — Les versions NeoForge pour Minecraft 1.21.4 et 1.21.11 sont maintenant publiées en bêta. Elles apparaissent ainsi sur CurseForge et dans les launchers qui masquent les versions alpha.
+#### Changements
+- Les joueurs déconnectés dorment maintenant dans un lit à leur portée, ou restent debout, au lieu de s'allonger par terre la nuit.
+- Les images simplifiées des bateaux et véhicules élevés, comme les voiliers de Shippy Ships, sont maintenant plus nettes, et les plus grands, comme le galion, en ont une aussi, au lieu d'être toujours affichés en modèle complet, plus coûteux en performances.
+- Les créatures et les joueurs lointains se tournent maintenant peu à peu vers l'angle sous lequel leur image simplifiée les montre à l'approche de la distance où elle les remplace, au lieu de pivoter d'un coup au moment du passage : la transition du modèle 3D à l'image se remarque moins.
 
 #### Corrections
-- **Créatures affichées une seule fois avec Far View** — Les créatures que Far View dessine en boîtes entre 128 blocs et la distance d'affichage ne sont maintenant affichées qu'une fois, au lieu de deux fois l'une sur l'autre. (Forge et NeoForge, Minecraft 1.20.1 à 1.21.4.)
-- **Nom des joueurs déconnectés affiché sur Forge** — Viser un joueur déconnecté affiche maintenant son nom et quand il a été vu pour la dernière fois, au lieu de ne rien afficher. (Forge, Minecraft 1.20.1 à 1.20.4.)
-- **Meilleure intégration avec Bobby** — Les créatures lointaines restent maintenant visibles juste au-delà de la distance jusqu'où le serveur les envoie, sur le terrain que Bobby conserve, au lieu de disparaître. Les joueurs lointains ne s'arrêtent plus net non plus en sortant de cette distance.
-- **Galion de Shippy Ships visible au loin** — Le galion de Shippy Ships reste maintenant visible au loin, là où vous l'avez laissé, comme les autres navires du mod, au lieu de disparaître dès qu'il sort de la distance d'affichage.
-- **Les joueurs déconnectés restent animés au loin** — Quand vous vous éloignez, les joueurs déconnectés continuent maintenant de se promener là où ils sont, au lieu de revenir à l'endroit où ils se sont déconnectés ou de rester parfaitement immobiles. Là où ils n'ont pas la place de se promener, ils font quelques pas, se retournent ou s'assoient un moment.
+- Correction des joueurs déconnectés qui revenaient à l'endroit où ils s'étaient déconnectés ou restaient parfaitement immobiles quand vous vous éloigniez : ils continuent maintenant de se promener là où ils sont, et là où ils n'ont pas la place de se promener, ils font quelques pas, se retournent ou s'assoient un moment.
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Lodistance**: Ajout de sa prise en charge. Les créatures et joueurs lointains se cachent derrière son terrain lointain comme derrière n'importe quelle colline et se fondent dans son brouillard, et les créatures lointaines marchent sur son sol, comme avec Voxy et Distant Horizons. (Minecraft 26.3, avec OpenGL, sans shaders.)
+- **Far View**: Ajout de sa prise en charge. Les créatures lointaines s'affichent et marchent maintenant sur son terrain lointain et se cachent derrière ses collines, au lieu d'être masquées au-delà de la distance d'affichage, et les créatures qu'il dessine en boîtes entre 128 blocs et la distance d'affichage ne sont plus affichées deux fois l'une sur l'autre. (Forge et NeoForge, Minecraft 1.20.1 à 1.21.4.)
+- **Ecstatic**: Ajout de sa prise en charge. Les créatures lointaines apparaissent maintenant sur son terrain et marchent sur son sol au lieu de disparaître au-delà de la distance d'affichage, se cachent correctement derrière ses collines, restent visibles devant elles et se fondent dans son brouillard. (NeoForge, Minecraft 1.21.1, solo ; le brouillard sans shaders.)
+- **Packs de shaders**: Ajout de l'éclairage des images simplifiées par les packs qui lisent les normal maps, comme Photon avec *Normal Mapping* activé : un côté au soleil et l'autre à l'ombre, comme leurs modèles 3D, au lieu de paraître plates et plus sombres. Ces images prennent deux fois plus de mémoire vidéo ; le nouveau réglage *Éclairage des shaders* permet de le désactiver. (Minecraft 1.21.6 et plus.)
+- **NeoForge**: Les versions pour Minecraft 1.21.4 et 1.21.11 sont maintenant publiées en bêta, pour apparaître sur CurseForge et dans les launchers qui masquent les versions alpha.
+- **Forge**: Correction de la visée d'un joueur déconnecté qui n'affichait rien : elle affiche maintenant son nom et quand il a été vu pour la dernière fois. (Forge, Minecraft 1.20.1 à 1.20.4.)
+- **Bobby**: Correction des créatures lointaines qui disparaissaient juste au-delà de la distance jusqu'où le serveur les envoie, sur le terrain que Bobby conserve, et des joueurs lointains qui s'arrêtaient net en sortant de cette distance.
+- **Shippy Ships**: Correction du galion qui disparaissait dès qu'il sortait de la distance d'affichage : il reste maintenant visible au loin là où vous l'avez laissé, comme les autres navires du mod.
 
 ## 0.15.0 — 2026-10-31
 
+Les créatures devinées peuplent les terres que personne n'a encore explorées, et les réglages gagnent la saisie des valeurs, un aperçu des distances dans le monde et des limites plus sûres.
+
 ### Serveur
 
-#### Nouveautés
-- **Créatures dans les terres inexplorées** — Living Horizon montre maintenant aux joueurs d'un serveur les créatures que le monde placerait dans les régions que personne n'a encore explorées, jusqu'à 512 blocs autour de chacun par défaut. Leur position est estimée à partir de la seed : elles peuvent être différentes ou absentes une fois sur place. Cette fonctionnalité peut être désactivée ou sa portée modifiée dans les réglages du serveur.
-- **Partage de la seed** — Les serveurs peuvent maintenant autoriser Living Horizon à partager la seed du monde avec les joueurs qui ont le mod, pour que leur jeu estime lui-même les créatures partout, à la longue-vue ou avec *Deviner les créatures*. Cette option est désactivée par défaut, car connaître la seed permet de tout savoir du monde.
+#### Ajouts
+- Ajout des créatures dans les terres inexplorées : le serveur montre à ses joueurs les créatures que le monde placerait dans les régions que personne n'a encore explorées, jusqu'à 512 blocs autour de chacun par défaut. Elles sont devinées à partir de la seed et peuvent être différentes, ou absentes, une fois sur place ; désactivez-le ou changez sa portée dans les réglages du serveur.
+- Ajout du partage de la seed, désactivé par défaut : le serveur peut partager la seed du monde avec les joueurs qui ont le mod, pour que leur jeu devine lui-même les créatures partout, à la longue-vue ou avec *Deviner les créatures*. Connaître la seed révèle tout du monde.
 
-#### Améliorations
-- **Vol en élytres visible au loin** — Le serveur indique maintenant quels joueurs volent avec des élytres, afin qu'ils soient correctement affichés en train de planer à longue distance.
+#### Changements
+- Le serveur indique maintenant quels joueurs volent avec des élytres, pour qu'ils soient affichés en train de planer à longue distance.
 
 ### Client
 
-#### Nouveautés
-- **Accès rapide aux pages de Living Horizon** — Les réglages du mod proposent maintenant des raccourcis vers Modrinth, CurseForge, Nexus Mods et le site officiel, en plus de Discord.
-- **Créatures dans les zones inexplorées** — Les régions que personne n'a encore explorées ne sont plus vides : Living Horizon estime à partir de la seed les créatures que le monde y placerait, jusqu'à la *Distance d'affichage des créatures*. Comme elles sont seulement estimées, elles peuvent être différentes ou absentes une fois sur place. Disponible en solo et sur les serveurs équipés du mod ; le réglage *Créatures devinées* permet de les masquer.
-- **Créatures estimées à la longue-vue** — Regarder dans une longue-vue affiche maintenant les créatures estimées des zones inexplorées là où vous visez, quelle que soit la distance. Sur un serveur, celui-ci doit partager sa seed.
-- **Estimation des créatures alentour** — Le nouveau bouton *Deviner les créatures* affiche d'un coup les créatures estimées jusqu'à 1024 chunks autour de vous, et les conserve pour vos prochaines sessions. Sur un serveur, celui-ci doit partager sa seed.
-- **Saisie des valeurs au clavier** — Les curseurs des réglages du mod qui se terminent par *Illimité* (nombres maximum et distances d'affichage) acceptent maintenant une valeur tapée au clavier, même au-delà de leur dernier cran, et la page de Sodium l'affiche aussi. Faites un clic droit sur un curseur pour saisir une valeur précise ; les flèches du clavier ajustent aussi chaque curseur cran par cran.
-- **Aperçu des distances dans le monde** — Lorsque vous survolez ou modifiez un réglage de distance, sa limite s'affiche maintenant directement dans le monde, derrière le menu. Vous voyez ainsi d'un coup d'œil jusqu'où porte la valeur choisie.
+#### Ajouts
+- Voici les créatures devinées ! Les régions que personne n'a encore explorées ne sont plus vides : Living Horizon devine à partir de la seed les créatures que le monde y placerait, jusqu'à la *Distance d'affichage des créatures*. Ce n'est qu'une supposition : elles peuvent être différentes ou absentes une fois sur place. En solo et sur les serveurs avec le mod ; *Créatures devinées* permet de les masquer.
+- Ajout des créatures devinées à la longue-vue : elle affiche les créatures devinées des zones inexplorées là où vous visez, quelle que soit la distance. Sur un serveur, celui-ci doit partager sa seed.
+- Ajout du bouton *Deviner les créatures*, qui affiche d'un coup les créatures devinées jusqu'à 1024 chunks autour de vous et les conserve pour vos prochaines sessions. Sur un serveur, celui-ci doit partager sa seed.
+- Ajout de raccourcis dans les réglages du mod vers Modrinth, CurseForge, Nexus Mods et le site officiel, en plus de Discord.
+- Ajout de la saisie des valeurs : les curseurs qui se terminent par *Illimité* (nombres maximum et distances d'affichage) acceptent une valeur tapée au clavier, même au-delà de leur dernier cran, et la page de Sodium l'affiche aussi. Faites un clic droit sur un curseur pour saisir une valeur précise ; les flèches du clavier déplacent chaque curseur cran par cran.
+- Ajout d'un aperçu des distances : survoler ou modifier un réglage de distance affiche sa limite directement dans le monde, derrière le menu.
 
-#### Améliorations
-- **Distance de simplification facultative** — La *Distance de simplification* peut maintenant être désactivée. Les créatures, entités, joueurs et oiseaux ne deviennent alors des images simplifiées que lorsqu'ils paraissent assez petits à l'écran.
-- **Jusqu'à 4000 créatures lointaines** — Le réglage *Créatures max* va maintenant jusqu'à 4000 avant *Illimité*.
-- **Illimité en bout de curseur** — *Illimitée* se trouve maintenant tout à droite des curseurs de distance d'affichage, après 4000 blocs, au lieu de tout à gauche. Les curseurs se lisent ainsi de la plus courte à la plus longue distance.
-- **Confirmation avant Illimité** — Le jeu demande maintenant confirmation avant de régler sur *Illimité* un nombre de créatures, d'entités ou de joueurs déconnectés, ou une distance d'affichage. Ces valeurs peuvent faire fortement chuter les FPS, voire faire planter le jeu. Sur la page de Sodium, la question s'affiche au moment d'*Appliquer*.
-- **Limites par défaut plus raisonnables** — Plus aucun réglage n'est illimité par défaut, pour éviter les grosses chutes de performances : *Distance d'affichage des joueurs*, *Distance des animations* et *Distance d'affichage des entités* s'arrêtent à 4000 blocs. Les préréglages *Élevé* et *Ultra* affichent au plus 1500 et 3000 créatures, *Ultra* jusqu'à 2048 blocs, et les réglages restés sur les anciennes valeurs par défaut passent aux nouvelles.
-- **Vol en élytres plus naturel** — Les joueurs lointains qui volent avec des élytres sont maintenant affichés ailes déployées, dans une vraie posture de vol, au lieu de courir debout dans les airs.
-- **Changement de pack de ressources plus fluide** — Les images simplifiées des créatures ne sont plus recréées inutilement quand un pack de ressources est désactivé puis réactivé. Le chargement des ressources ne fige plus non plus le jeu pendant leur recherche.
-- **Créatures volantes d'Ice and Fire vues sous tous les angles** — Les dragons, amphithères et hippogriffes d'Ice and Fire ont maintenant des images simplifiées vues d'en dessous et d'au-dessus, comme les phantoms et les avions, au lieu d'être vus seulement de côté. Ils restent ainsi fidèles quand ils vous survolent ou que vous les regardez d'en haut.
-- **Créatures géantes plus nettes au loin** — Les très grandes créatures gardent maintenant leur modèle 3D complet tant qu'elles paraissent grandes à l'écran, au lieu de devenir une image simplifiée pixelisée.
+#### Changements
+- La *Distance de simplification* peut maintenant être désactivée : les créatures, entités, joueurs et oiseaux ne deviennent alors des images simplifiées que lorsqu'ils paraissent assez petits à l'écran.
+- *Créatures max* va maintenant jusqu'à 4000 avant *Illimité*.
+- *Illimité* se trouve maintenant tout à droite des curseurs de distance d'affichage, après 4000 blocs, au lieu de tout à gauche : ils se lisent de la plus courte à la plus longue distance.
+- Le jeu demande maintenant confirmation avant de régler sur *Illimité* un nombre de créatures, d'entités ou de joueurs déconnectés, ou une distance d'affichage, ce qui peut faire fortement chuter les FPS, voire planter le jeu. Sur la page de Sodium, la question s'affiche au moment d'*Appliquer*.
+- Plus aucun réglage n'est illimité par défaut : *Distance d'affichage des joueurs*, *Distance des animations* et *Distance d'affichage des entités* s'arrêtent à 4000 blocs, les préréglages *Élevé* et *Ultra* affichent au plus 1500 et 3000 créatures, *Ultra* jusqu'à 2048 blocs, et les réglages restés sur les anciennes valeurs par défaut passent aux nouvelles.
+- Les joueurs lointains qui volent avec des élytres sont maintenant affichés ailes déployées, dans une vraie posture de vol, au lieu de courir debout dans les airs.
+- Les images simplifiées des créatures ne sont plus recréées quand un pack de ressources est désactivé puis réactivé, et le chargement des ressources ne fige plus le jeu pendant leur recherche.
+- Les très grandes créatures gardent maintenant leur modèle 3D complet tant qu'elles paraissent grandes à l'écran, au lieu de devenir une image simplifiée pixelisée.
 
 #### Corrections
-- **Créatures lointaines visibles sur le terrain lointain** — Les créatures lointaines, estimées comprises, restent maintenant visibles sur le terrain lointain, au lieu d'être masquées comme s'il n'y avait rien sous elles : un moment après l'ouverture d'un monde, parmi des milliers de créatures estimées, ou quand Voxy ou Distant Horizons tarde à répondre.
-- **Brouillard de Distant Horizons appliqué aux créatures** — Les créatures lointaines reçoivent maintenant le même brouillard que le terrain de Distant Horizons et s'estompent avec lui, au lieu de ressortir nettement sur le paysage. (Sans shaders.)
-- **Créatures d'Ice and Fire correctement simplifiées** — Les dragons lointains d'Ice and Fire ont maintenant des images simplifiées entières à leur vraie taille, au lieu d'un gros plan de leurs pattes ou d'une aile. Des dragons d'âges différents ne partagent plus la même image, et les serpents de mer gardent leur modèle 3D au lieu d'une image coupée.
-- **Les joueurs déconnectés gardent leur bateau** — Un joueur déconnecté au milieu de l'eau ne perd plus le bateau où il se repose quand vous vous éloignez : il le garde de près comme de loin, et la prochaine fois que vous jouez.
-- **Les joueurs déconnectés ne flottent plus dans les airs** — Un joueur déconnecté en l'air, en vol plané avec des élytres ou en pleine chute, n'y remonte plus quand vous vous éloignez : il se repose sur le sol sous lui. Avec Voxy ou Distant Horizons, il est au sol avant même que vous vous approchiez.
-- **Créatures lointaines au repos naturel** — Les créatures lointaines au-delà de la *Distance des animations*, ou plus petites que la *Taille min. animée*, restent maintenant à leur place, au lieu de glisser d'avant en arrière les pattes immobiles en tremblant. Elles reprennent leur marche là où elles s'étaient arrêtées une fois suffisamment proches.
+- Correction des créatures lointaines, devinées comprises, masquées sur le terrain lointain comme s'il n'y avait rien sous elles : un moment après l'ouverture d'un monde, parmi des milliers de créatures devinées, ou quand Voxy ou Distant Horizons tardait à répondre.
+- Correction d'un joueur déconnecté au milieu de l'eau qui perdait son bateau quand vous vous éloigniez : il le garde de près comme de loin, et la prochaine fois que vous jouez.
+- Correction d'un joueur déconnecté en l'air, en vol plané avec des élytres ou en pleine chute, qui y remontait quand vous vous éloigniez : il se repose sur le sol sous lui, et avec Voxy ou Distant Horizons avant même que vous vous approchiez.
+- Correction des créatures lointaines au-delà de la *Distance des animations*, ou plus petites que la *Taille min. animée*, qui glissaient d'avant en arrière, les pattes immobiles, en tremblant : elles restent à leur place et reprennent leur marche là où elles s'étaient arrêtées une fois assez proches.
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Distant Horizons**: Correction des créatures lointaines qui ressortaient nettement sur son paysage dans le brouillard : elles reçoivent maintenant le même brouillard que son terrain et s'estompent avec lui. (Sans shaders.)
+- **Ice and Fire**: Les dragons, amphithères et hippogriffes ont maintenant des images simplifiées vues d'en dessous et d'au-dessus, comme les phantoms et les avions, pour rester fidèles quand ils vous survolent ou que vous les regardez d'en haut. Correction des dragons lointains représentés par un gros plan de leurs pattes ou d'une aile : ils ont maintenant des images entières à leur vraie taille, des dragons d'âges différents n'en partagent plus une seule, et les serpents de mer gardent leur modèle 3D au lieu d'une image coupée.
 
 ## 0.14.0 — 2026-10-29
 
+Les bateaux, véhicules et mannequins ont leurs propres réglages et images simplifiées, et le journal des modifications est maintenant dans le jeu.
+
 ### Client
 
-#### Nouveautés
-- **Véhicules des autres mods visibles au loin** — Les véhicules ajoutés par d'autres mods, comme les avions d'Immersive Aircraft, restent maintenant visibles au-delà de la distance d'affichage, là où ils ont été laissés, comme les bateaux. Ceux qu'on monte sans les diriger, comme les wagonnets, sont désactivés par défaut et peuvent être activés dans *Créatures et entités...*.
-- **Réglages dédiés aux entités** — Les bateaux, véhicules et mannequins ont maintenant leurs propres réglages, séparés de ceux des créatures : affichage, nombre maximum et distance d'affichage. Leur distance est illimitée par défaut.
-- **Simplification séparée pour les créatures et les entités** — *Entités simplifiées* devient deux options : *Créatures simplifiées* et *Entités simplifiées*. Les bateaux, véhicules et mannequins peuvent ainsi devenir eux aussi des images simplifiées au loin, y compris vus d'au-dessus et d'en dessous. *Joueurs simplifiés* devient indépendant, et l'écran des images s'appelle désormais *Aperçu des images...*, avec un onglet pour les entités.
-- **Journal des modifications en jeu** — Un nouveau bouton dans les réglages du mod affiche les nouveautés de chaque version, sans quitter le jeu. Il est aussi disponible sur la page de Sodium.
+#### Ajouts
+- Ajout des véhicules des autres mods, comme les avions d'Immersive Aircraft : ils restent maintenant visibles au-delà de la distance d'affichage là où ils ont été laissés, comme les bateaux. Ceux qu'on monte sans les diriger, comme les wagonnets, sont désactivés par défaut et peuvent être activés dans *Créatures et entités...*.
+- Ajout de réglages propres aux bateaux, véhicules et mannequins, séparés de ceux des créatures : affichage, nombre maximum et distance. Leur distance d'affichage est illimitée par défaut.
+- Ajout d'une simplification séparée pour les créatures et les entités : *Entités simplifiées* devient deux options, *Créatures simplifiées* et *Entités simplifiées*. Les bateaux, véhicules et mannequins peuvent maintenant devenir eux aussi des images simplifiées au loin, y compris vus d'au-dessus ou d'en dessous ; *Joueurs simplifiés* devient indépendant, et l'écran des images s'appelle désormais *Aperçu des images...*, avec un onglet pour les entités.
+- Ajout d'un journal des modifications en jeu : un nouveau bouton dans les réglages du mod, aussi sur la page de Sodium, montre ce qui a changé dans chaque version sans quitter le jeu.
 
-#### Améliorations
-- **Message sur les serveurs incompatibles** — En rejoignant un serveur sans Living Horizon, ou avec une version trop ancienne ou trop récente, un message dans le tchat vous prévient maintenant que les joueurs lointains n'y seront pas affichés. Ce message n'apparaît pas si *Afficher les joueurs* est désactivé.
-- **Créatures et entités en deux onglets** — L'écran *Créatures et entités...* sépare maintenant les créatures et les autres entités dans deux onglets, pour s'y retrouver plus facilement. Les bateaux et véhicules s'y affichent ou se masquent simplement.
-- **Choix des créatures appliqués immédiatement** — Afficher ou masquer un type dans *Créatures et entités...* se voit maintenant aussitôt dans le monde derrière le menu, sans avoir à le fermer.
-- **Réglages des créatures mieux organisés** — Les réglages *Créatures et entités lointaines* sont maintenant répartis en trois parties : *Général*, *Créatures* et *Entités*.
-- **Joueurs montés plus fidèles au loin** — Avec *Joueurs simplifiés*, un joueur lointain en bateau, en wagonnet, en avion ou sur un ghast joyeux est maintenant correctement représenté vu d'en haut et d'en bas, au lieu d'apparaître toujours de profil.
-- **Avions qui restent en vol** — Un joueur qui se déconnecte en plein vol reste maintenant en l'air dans son avion, qui fait du surplace ou tourne en rond selon qu'il était à l'arrêt ou en mouvement.
-- **Origine des images visible** — L'écran *Aperçu des images* indique maintenant d'où vient chaque image (partagée, reprise d'une session précédente, nouvelle ou non sauvegardée), ainsi que la date et le monde où elle a été créée.
-- **Animaux assis qui restent assis** — Les chats, loups et perroquets à qui vous avez ordonné de s'asseoir restent maintenant assis au loin, au lieu de se lever et de partir se promener.
+#### Changements
+- Rejoindre un serveur sans Living Horizon, ou avec une version trop ancienne ou trop récente, affiche maintenant un message dans le chat indiquant que les joueurs lointains n'y seront pas affichés. Il n'apparaît pas si *Afficher les joueurs* est désactivé.
+- L'écran *Créatures et entités...* sépare maintenant les créatures et les autres entités dans deux onglets ; les bateaux et véhicules s'y affichent ou se masquent simplement.
+- Afficher ou masquer un type dans *Créatures et entités...* prend maintenant effet aussitôt dans le monde derrière le menu, sans le fermer.
+- Les réglages *Créatures et entités lointaines* sont maintenant répartis en trois parties : *Général*, *Créatures* et *Entités*.
+- Avec *Joueurs simplifiés*, un joueur lointain en bateau, en wagonnet, en avion ou sur un ghast joyeux est maintenant correctement représenté vu d'en haut et d'en bas, au lieu de toujours apparaître de profil.
+- Un joueur qui se déconnecte en plein vol reste maintenant en l'air dans son avion, qui fait du surplace ou tourne en rond selon qu'il était à l'arrêt ou en mouvement.
+- L'écran *Aperçu des images* indique maintenant d'où vient chaque image (partagée, reprise d'une session précédente, nouvelle ou non sauvegardée), ainsi que la date et le monde où elle a été créée.
+- Les chats, loups et perroquets à qui vous avez ordonné de s'asseoir restent maintenant assis au loin, au lieu de se lever et de partir se promener.
 
 #### Corrections
-- **Plantage de Créatures et entités corrigé** — Ouvrir *Créatures et entités...* depuis l'écran titre ne fait plus planter le jeu. (Minecraft 26.x.)
-- **Véhicules moddés qui gardent leurs couleurs** — Les véhicules et créatures lointains de certains mods, comme les avions d'Immersive Aircraft, gardent maintenant leurs couleurs quand vous vous en approchez, au lieu de devenir noirs un instant.
-- **Montures affichées une seule fois** — La monture ou le véhicule d'un joueur lointain, comme un avion moddé, n'apparaît plus en double à côté de lui.
+- Correction d'un plantage à l'ouverture de *Créatures et entités...* depuis l'écran titre. (Minecraft 26.x.)
+- Correction des véhicules et créatures lointains de certains mods, comme les avions d'Immersive Aircraft, qui devenaient noirs un instant à votre approche.
+- Correction de la monture ou du véhicule d'un joueur lointain, comme un avion moddé, qui apparaissait une deuxième fois à côté de lui.
+- Autres corrections et améliorations.
 
 ## 0.13.0 — 2026-10-28
 
+Toutes les créatures vivent maintenant à l'horizon par défaut, les phantoms et les ghasts y volent, et le jeu est plus fluide avec les créatures lointaines.
+
 ### Client
 
-#### Améliorations
-- **Jeu plus fluide avec les créatures lointaines** — Living Horizon calcule maintenant en arrière-plan où les créatures lointaines et les joueurs déconnectés peuvent marcher, sans ralentir le jeu.
-- **Rendu plus fluide avec Voxy et Distant Horizons** — Le jeu attend moins le pilote graphique à chaque image quand des créatures lointaines sont affichées sur le terrain de Voxy ou de Distant Horizons. Le gain est surtout visible sur les cartes NVIDIA avec l'*Optimisation threadée* activée.
-- **Phantoms et ghasts qui volent au loin** — Les phantoms lointains tournent maintenant en rond dans le ciel et les ghasts dérivent lentement, au lieu de rester figés en l'air.
-- **Phantoms et ghasts vus d'en dessous** — En images simplifiées, les phantoms et les ghasts sont maintenant aussi représentés vus d'en dessous et d'au-dessus, comme les oiseaux, et plus seulement de profil.
-- **Plus fluide avec beaucoup de créatures lointaines** — Le jeu ne perd plus de temps sur chaque créature lointaine à chaque image. (Vulkan sur Minecraft 26.2 et plus, Distant Horizons sur Minecraft 26.3.)
-- **Toutes les créatures visibles au loin** — Les monstres, chauves-souris, poissons et toutes les autres créatures sont maintenant affichés au loin par défaut et s'y promènent comme les animaux. Les endermen restent ainsi visibles à travers l'End. Les animaux que vous aviez masqués le restent.
+#### Changements
+- Living Horizon calcule maintenant en arrière-plan où les créatures lointaines et les joueurs déconnectés peuvent marcher, sans ralentir le jeu.
+- Les phantoms lointains tournent maintenant en rond dans le ciel et les ghasts dérivent lentement, au lieu de rester figés en l'air.
+- En images simplifiées, les phantoms et les ghasts sont maintenant aussi représentés vus d'en dessous et d'au-dessus, comme les oiseaux, et plus seulement de profil.
+- Le jeu ne perd plus de temps sur chaque créature lointaine à chaque image. (Vulkan sur Minecraft 26.2 et plus, Distant Horizons sur Minecraft 26.3.)
+- Les monstres, chauves-souris, poissons et toutes les autres créatures sont maintenant affichés au loin par défaut et s'y promènent comme les animaux ; les Endermen, par exemple, restent visibles à travers l'End. Les créatures que vous aviez masquées le restent.
 
 #### Corrections
-- **Boutons des réglages remis en ordre** — Les boutons en bas de *Créatures et entités lointaines* ne se chevauchent plus, et *Réinitialiser* retrouve sa place à gauche de *Terminé*. (Minecraft 1.20.1.)
-- **Blocage en changeant de dimension corrigé** — Le jeu ne se bloque plus définitivement lorsque vous traversez un portail ou quittez un monde. (Avec Distant Horizons.)
+- Correction des boutons en bas de *Créatures et entités lointaines* qui se chevauchaient ; *Réinitialiser* retrouve sa place à gauche de *Terminé*. (Minecraft 1.20.1.)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Voxy et Distant Horizons**: Le jeu attend moins le pilote graphique à chaque image quand des créatures lointaines sont affichées sur leur terrain. Le gain est surtout visible sur les cartes NVIDIA avec l'*Optimisation threadée* activée.
+- **Distant Horizons**: Correction du jeu qui se bloquait définitivement quand vous traversiez un portail ou quittiez un monde.
 
 ## 0.12.1 — 2026-10-27
 
 ### Client
 
 #### Corrections
-- **Commande de benchmark réservée aux tests** — `/livinghorizon benchmark` n'est plus proposée aux joueurs : elle sert uniquement à tester le mod.
+- Correction de la commande `/livinghorizon benchmark` qui était proposée aux joueurs : elle sert uniquement à tester le mod.
+- Autres corrections et améliorations.
 
 ## 0.12.0 — 2026-10-23
 
+Les propriétaires de serveur choisissent maintenant ce que Living Horizon partage, et les foules lointaines coûtent bien moins avec la nouvelle *Taille de simplification*.
+
 ### Serveur
 
-#### Nouveautés
-- **Réglages du serveur** — Les propriétaires de serveur peuvent maintenant choisir ce que Living Horizon partage : joueurs connectés, joueurs déconnectés et créatures, jusqu'à quelle distance, uniquement entre coéquipiers si vous le souhaitez, et quels joueurs ou quelles dimensions ne sont jamais partagés. Les réglages se trouvent dans `config/livinghorizon-server.json` et s'appliquent en quelques secondes, sans redémarrage.
+#### Ajouts
+- Ajout des réglages du serveur : choisissez ce que Living Horizon partage (joueurs connectés, joueurs déconnectés et créatures), jusqu'à quelle distance, uniquement entre coéquipiers si vous le souhaitez, et quels joueurs ou quelles dimensions ne sont jamais partagés. Ils se trouvent dans `config/livinghorizon-server.json` et s'appliquent en quelques secondes, sans redémarrage.
 
 #### Corrections
-- **Connexion aux serveurs Forge corrigée** — Les joueurs qui ont le mod ne sont plus éjectés d'un serveur Forge qui l'a aussi, avec le message « mismatched mod channel list ». (Forge 1.20.2 et plus.)
-- **Spectateurs et joueurs invisibles bien cachés** — Les joueurs en mode spectateur ou invisibles ne sont plus visibles au loin par les autres joueurs, ni à l'endroit où ils se sont déconnectés.
+- Correction des joueurs en mode spectateur ou invisibles qui étaient visibles au loin par les autres, ainsi qu'à l'endroit où ils s'étaient déconnectés.
+
+#### Compatibilité
+- **Forge**: Correction des joueurs qui ont le mod éjectés d'un serveur Forge qui l'a aussi, avec le message « mismatched mod channel list ». (Forge 1.20.2 et plus.)
 
 ### Client
 
-#### Nouveautés
-- **Bouton Discord** — Les réglages du mod permettent maintenant de rejoindre le Discord de Living Horizon en un clic, pour poser une question ou signaler un problème. Le bouton est aussi disponible sur la page de Sodium.
-- **Version du mod affichée** — Les écrans de réglages et le panneau de debug indiquent maintenant la version de Living Horizon, pratique à préciser dans un signalement de bug.
-- **Taille de simplification** — Un nouveau réglage transforme les créatures, joueurs et oiseaux lointains en images simplifiées dès qu'ils paraissent plus petits qu'une certaine taille à l'écran (10 pixels par défaut), même avant la *Distance de simplification*. Ce qui est à peine visible coûte ainsi beaucoup moins cher à afficher.
+#### Ajouts
+- Ajout d'un bouton Discord dans les réglages du mod, aussi sur la page de Sodium, pour rejoindre le Discord de Living Horizon en un clic et poser une question ou signaler un problème.
+- Ajout de la version de Living Horizon dans les écrans de réglages et le panneau de debug, pratique à préciser dans un signalement de bug.
+- Ajout de la *Taille de simplification* : les créatures, joueurs et oiseaux lointains deviennent des images simplifiées dès qu'ils paraissent plus petits qu'une certaine taille à l'écran (10 pixels par défaut), même avant la *Distance de simplification*. Ce qui est à peine visible coûte ainsi beaucoup moins cher à dessiner.
 
-#### Améliorations
-- **Plus fluide avec des centaines de créatures lointaines** — *Ignorer cachés* coûte beaucoup moins cher quand de nombreuses créatures et de nombreux joueurs lointains sont à l'écran, et Living Horizon effectue moins de travail en coulisses.
-- **Versions pour Minecraft 1.21.1 plus faciles à trouver** — Les versions Fabric, Quilt et NeoForge pour Minecraft 1.21 et 1.21.1 sont maintenant publiées en bêta. Elles apparaissent ainsi sur CurseForge et dans les launchers qui masquent les versions alpha.
-- **Moins de saccades avec beaucoup de monde au loin** — Les créatures, joueurs et oiseaux lointains demandent beaucoup moins de mémoire au jeu à chaque image, ce qui réduit les saccades.
-- **Plus fluide avec beaucoup d'oiseaux** — Les oiseaux situés derrière vous ou trop petits pour être vus ne sont plus dessinés.
+#### Changements
+- *Ignorer cachés* coûte beaucoup moins cher avec de nombreuses créatures et de nombreux joueurs lointains à l'écran, et Living Horizon effectue moins de travail en coulisses.
+- Les versions Fabric, Quilt et NeoForge pour Minecraft 1.21 et 1.21.1 sont maintenant publiées en bêta, pour apparaître sur CurseForge et dans les launchers qui masquent les versions alpha.
+- Les créatures, joueurs et oiseaux lointains demandent maintenant beaucoup moins de mémoire au jeu à chaque image, ce qui réduit les saccades.
+- Les oiseaux situés derrière vous ou trop petits pour être vus ne sont plus dessinés.
 
 #### Corrections
-- **Créatures toujours posées sur le terrain** — Les créatures lointaines ne sont plus affichées là où aucun terrain n'est encore visible sous elles, qu'il s'agisse de celui du jeu, de Voxy ou de Distant Horizons. Elles ne flottent donc plus dans le vide.
-- **Mondes solo qui s'ouvrent de nouveau sur Forge** — Un monde solo ne se ferme plus dès son ouverture avec le message « mismatched mod channel list ». (Forge 1.20.2 et plus.)
-- **Créatures stables sur le terrain de Distant Horizons** — En solo, les créatures lointaines ne disparaissent plus et continuent de marcher sur les collines et les montagnes de Distant Horizons.
+- Correction des créatures lointaines qui flottaient dans le vide, dessinées là où aucun terrain n'était encore visible sous elles, qu'il s'agisse de celui du jeu, de Voxy ou de Distant Horizons.
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Forge**: Correction des mondes solo qui se fermaient dès leur ouverture avec le message « mismatched mod channel list ». (Forge 1.20.2 et plus.)
+- **Distant Horizons**: Correction des créatures lointaines qui disparaissaient ou cessaient de marcher sur ses collines et ses montagnes en solo.
 
 ## 0.11.0 — 2026-10-22
 
+Un benchmark pour mesurer ce que coûte le mod, et des sauvegardes plus sûres sur le serveur comme sur le client.
+
 ### Serveur
 
-#### Améliorations
-- **Plus léger sur les gros serveurs** — Le serveur passe moins de temps à choisir les skins et montures à envoyer à chaque joueur. Les longues listes de joueurs déconnectés sont maintenant envoyées en plusieurs fois, au lieu d'un seul message trop volumineux pour le jeu.
-- **Mise à jour requise pour les joueurs** — Sur un serveur qui utilise cette version, les joueurs doivent aussi l'installer pour voir les joueurs lointains.
+#### Changements
+- Le serveur passe moins de temps à choisir les skins et montures à envoyer à chaque joueur, et envoie les longues listes de joueurs déconnectés en plusieurs fois, au lieu d'un seul message trop volumineux pour le jeu.
+- Sur un serveur qui utilise cette version, les joueurs doivent aussi l'avoir pour voir les joueurs lointains.
 
 #### Corrections
-- **Fichier des joueurs déconnectés protégé** — Si le serveur ne parvient pas à lire `livinghorizon-positions.dat`, le fichier n'est plus écrasé : il est conservé sous le nom `livinghorizon-positions.dat.bad` et la console le signale.
+- Correction de `livinghorizon-positions.dat` écrasé quand le serveur ne parvient pas à le lire : il est maintenant conservé sous le nom `livinghorizon-positions.dat.bad` et la console le signale.
 
 ### Client
 
-#### Nouveautés
-- **Benchmark** — La commande `/livinghorizon benchmark` mesure ce que coûte chaque partie du mod dans votre monde et produit un rapport à joindre à un signalement de bug.
-- **Monde de benchmark** — `/livinghorizon benchmark world` crée un monde de test toujours identique, peuplé de créatures et de joueurs déconnectés, pour que les mesures puissent être comparées d'une fois sur l'autre. Votre propre monde n'est pas modifié.
-- **Déconnectés max** — Un nouveau réglage limite le nombre de joueurs déconnectés affichés en même temps, en commençant par les plus proches (256 par défaut). Les autres réapparaissent quand vous vous en approchez.
+#### Ajouts
+- Ajout de la commande `/livinghorizon benchmark` : elle mesure ce que coûte chaque partie du mod dans votre monde et produit un rapport à joindre à un signalement de bug.
+- Ajout de `/livinghorizon benchmark world` : elle crée un monde de test toujours identique, peuplé de créatures et de joueurs déconnectés, pour que les mesures se comparent d'une fois sur l'autre. Votre propre monde n'est pas modifié.
+- Ajout de *Déconnectés max* : il limite le nombre de joueurs déconnectés affichés en même temps, les plus proches en premier (256 par défaut). Les autres réapparaissent quand vous vous en approchez.
 
-#### Améliorations
-- **Message plus clair quand les versions diffèrent** — Quand le mod du serveur est trop ancien ou trop récent par rapport au vôtre, le journal indique maintenant lequel mettre à jour, au lieu d'affirmer que le serveur n'a pas le mod.
-- **Plus fluide avec beaucoup de joueurs déconnectés** — Les joueurs déconnectés coûtent moins cher à afficher au loin, et ceux cachés derrière les collines ne sont plus dessinés.
+#### Changements
+- Quand le mod du serveur est trop ancien ou trop récent par rapport au vôtre, le journal indique maintenant lequel mettre à jour, au lieu d'affirmer que le serveur n'a pas le mod.
+- Les joueurs déconnectés coûtent moins cher à afficher au loin, et ceux cachés derrière les collines ne sont plus dessinés.
 
 #### Corrections
-- **Distance d'affichage des joueurs respectée** — Les joueurs déconnectés ne sont plus affichés au-delà de la *Distance d'affichage des joueurs*.
-- **Mannequins lointains avec leur vrai skin** — Les mannequins lointains gardent maintenant le skin qu'ils portent de près, qu'il vienne d'un joueur ou d'un pack de ressources, au lieu d'apparaître en Alex. (Minecraft 1.21.9 et plus.)
-- **Eau préservée sous Photon avec Distant Horizons** — Avec *Masquer par le relief* activé, l'eau reste maintenant normale quand une créature ou un joueur lointain est en vue, au lieu de laisser voir son fond nu et ombré. (Minecraft 26.3.)
-- **Capes des mannequins qui pendent normalement** — Les capes des mannequins lointains pendent maintenant comme de près, au lieu de se dresser en l'air. (Minecraft 1.21.9 et plus.)
-- **Fichier de réglages protégé** — Une erreur en modifiant `livinghorizon.json` à la main n'efface plus le fichier : il est conservé sous le nom `livinghorizon.json.bad` et le journal le signale.
-- **Sauvegardes protégées** — Si le jeu se ferme pendant une sauvegarde, les fichiers des créatures mémorisées (celles que Living Horizon continue d'afficher au loin) et des joueurs déconnectés ne sont plus abîmés. Un fichier abîmé est conservé en `.bad` au lieu d'être vidé.
-- **Connexion plus fluide aux gros serveurs** — Rejoindre un serveur avec beaucoup de joueurs déconnectés ne fait plus saccader le jeu.
-- **Images abîmées recréées automatiquement** — Une image simplifiée sauvegardée et abîmée ne peut plus faire manquer de mémoire au jeu : elle est simplement recréée.
-- **Créatures visibles devant le terrain de Distant Horizons avec Oculus** — Avec Oculus et un pack de shaders, les créatures lointaines ne disparaissent plus derrière le terrain de Distant Horizons, un problème qui s'aggravait avec la distance d'affichage. (Forge.)
-- **Mouvements de tête naturels avec Entity Culling** — Les créatures et joueurs lointains ne secouent plus la tête à toute vitesse avec Entity Culling, seul ou avec Chloride.
-- **Joueurs dans la bonne dimension moddée** — Les joueurs, connectés ou déconnectés, d'une dimension moddée comme l'Aether ne sont plus affichés dans une autre, comme la Twilight Forest. Sur un serveur, celui-ci doit aussi utiliser cette version.
-- **Brouillard de Voxy appliqué aux créatures** — Les créatures lointaines sur le terrain de Voxy reçoivent maintenant le même brouillard que le paysage autour d'elles, au lieu de pâlir jusqu'à la couleur du brouillard au-delà d'une certaine distance. (Sans shaders.)
+- Correction des joueurs déconnectés affichés au-delà de la *Distance d'affichage des joueurs*.
+- Correction des mannequins lointains qui devenaient Alex au lieu de garder le skin qu'ils portent de près, celui d'un joueur ou d'un pack de ressources. (Minecraft 1.21.9 et plus.)
+- Correction des capes des mannequins lointains qui se dressaient en l'air au lieu de pendre comme de près. (Minecraft 1.21.9 et plus.)
+- Correction d'une erreur en modifiant `livinghorizon.json` à la main qui effaçait le fichier : il est maintenant conservé sous le nom `livinghorizon.json.bad` et le journal le signale.
+- Correction des fichiers des créatures mémorisées (celles que Living Horizon continue d'afficher au loin) et des joueurs déconnectés abîmés si le jeu se fermait pendant une sauvegarde. Un fichier abîmé est conservé en `.bad` au lieu d'être vidé.
+- Correction des saccades en rejoignant un serveur avec beaucoup de joueurs déconnectés.
+- Correction d'une image simplifiée sauvegardée et abîmée qui faisait manquer de mémoire au jeu : elle est maintenant simplement recréée.
+- Correction des joueurs, connectés ou déconnectés, d'une dimension moddée comme l'Aether affichés dans une autre, comme la Twilight Forest. Sur un serveur, celui-ci doit aussi utiliser cette version.
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Photon et Distant Horizons**: Correction de l'eau qui laissait voir son fond nu et ombré avec *Masquer par le relief* activé dès qu'une créature ou un joueur lointain était en vue. (Minecraft 26.3.)
+- **Oculus**: Correction des créatures lointaines qui disparaissaient derrière le terrain de Distant Horizons avec un pack de shaders, de plus en plus avec la distance d'affichage. (Forge.)
+- **Entity Culling**: Correction des créatures et joueurs lointains qui secouaient la tête à toute vitesse, avec Entity Culling seul ou avec Chloride.
+- **Voxy**: Correction des créatures lointaines sur son terrain qui pâlissaient jusqu'à la couleur du brouillard au-delà d'une certaine distance ; elles reçoivent maintenant le même brouillard que le paysage autour d'elles. (Sans shaders.)
 
 ## 0.10.0 — 2026-10-20
 
+Voici Living Horizon sur les serveurs : chaque joueur, chaque créature et chaque joueur déconnecté partagés à n'importe quelle distance.
+
 ### Serveur
 
-#### Nouveautés
-- **Living Horizon sur les serveurs** — Le mod s'installe maintenant aussi sur le serveur : placez le jar dans son dossier `mods` (Fabric, Quilt, NeoForge ou Forge, avec la Fabric API sur Fabric et Quilt). Aucune configuration n'est nécessaire, et il remplace le data pack.
-- **Joueurs partagés en temps réel** — Le serveur envoie la position de chaque joueur cinq fois par seconde aux joueurs qui ont le mod, avec son skin, son armure, ses objets en main et sa monture.
-- **Créatures partagées** — Le serveur envoie les créatures situées jusqu'à 2048 blocs autour de chaque joueur, même celles qu'il n'a jamais croisées : animaux, villageois, golems, allays et bateaux, avec leur selle, harnais, armure ou coffre.
-- **Joueurs déconnectés partagés** — Le serveur retient où chaque joueur s'est déconnecté, son apparence, sa monture et l'heure de son départ, et les transmet à tous, y compris aux joueurs qui arrivent plus tard.
-- **Joueurs d'avant l'installation** — Au premier démarrage, le serveur retrouve les joueurs que le monde connaissait déjà et les affiche comme joueurs déconnectés, là où ils sont partis, avec leur équipement.
-- **Sauvegarde dans le monde** — Tout est enregistré dans `livinghorizon-positions.dat`, dans le dossier du monde. Une créature est oubliée lorsque son chunk se charge et qu'elle n'y est plus.
-- **Mondes en LAN** — Un monde ouvert en LAN partage tout depuis le jeu de l'hôte, sans rien installer de plus.
-- **Joueurs sans le mod bienvenus** — Les joueurs qui n'ont pas le mod peuvent toujours se connecter ; le serveur ne leur envoie simplement rien.
-- **Même version des deux côtés** — Gardez le mod à jour sur le serveur comme chez les joueurs : un jeu qui ne comprend pas les messages du serveur les ignore.
-- **Confidentialité : positions partagées** — Le serveur partage la position de chaque joueur avec tous les joueurs qui ont le mod, quelle que soit la distance. Pensez à prévenir vos joueurs.
-- **Fin du data pack** — Le data pack n'est plus utilisé : retirez-le du dossier `datapacks` du monde. Les coordonnées ne passent plus par le tableau des scores et n'apparaissent donc plus dans les scores ni dans la barre latérale.
+#### Ajouts
+- Voici Living Horizon sur les serveurs ! Placez le jar dans le dossier `mods` du serveur (Fabric, Quilt, NeoForge ou Forge, avec la Fabric API sur Fabric et Quilt). Aucune configuration n'est nécessaire, et il remplace le data pack.
+- Ajout du partage des joueurs en temps réel : le serveur envoie la position de chaque joueur cinq fois par seconde aux joueurs qui ont le mod, avec son skin, son armure, ses objets en main et sa monture.
+- Ajout du partage des créatures : le serveur envoie les créatures situées jusqu'à 2048 blocs autour de chaque joueur, même celles qu'il n'a jamais croisées (animaux, villageois, golems, allays et bateaux), avec leur selle, harnais, armure ou coffre.
+- Ajout du partage des joueurs déconnectés : le serveur retient où chaque joueur s'est déconnecté, son apparence, sa monture et l'heure de son départ, et les transmet à tous, y compris aux joueurs qui arrivent plus tard.
+- Ajout des joueurs d'avant l'installation : au premier démarrage, le serveur retrouve les joueurs que le monde connaissait déjà et les affiche comme joueurs déconnectés là où ils sont partis, avec leur équipement.
+- Ajout de la sauvegarde avec le monde : tout est enregistré dans `livinghorizon-positions.dat`, dans le dossier du monde. Une créature est oubliée lorsque son chunk se charge et qu'elle n'y est plus.
+- Ajout des mondes en LAN : un monde ouvert en LAN partage tout depuis le jeu de l'hôte, sans rien installer de plus.
+- Les joueurs sans le mod peuvent toujours se connecter ; le serveur ne leur envoie simplement rien.
+- Gardez le mod à jour sur le serveur comme dans le jeu des joueurs : un jeu qui ne comprend pas les messages du serveur les ignore.
+- Confidentialité : le serveur partage la position de chaque joueur avec tous les joueurs qui ont le mod, quelle que soit la distance. Pensez à prévenir vos joueurs.
+- Le data pack n'est plus utilisé : retirez-le du dossier `datapacks` du monde. Les coordonnées ne passent plus par le tableau des scores et n'apparaissent donc plus dans les scores ni dans la barre latérale.
 
 #### Corrections
-- **Joueurs conservés à la fermeture d'un monde** — Quand un serveur ou un monde en LAN se ferme, les joueurs encore présents restent maintenant là où ils étaient, en tant que joueurs déconnectés, au lieu de disparaître.
+- Correction des joueurs encore présents sur un serveur ou dans un monde en LAN qui disparaissaient à sa fermeture : ils restent maintenant là où ils étaient, en tant que joueurs déconnectés.
 
 ### Client
 
-#### Nouveautés
-- **Tous les joueurs, à n'importe quelle distance** — Sur un serveur équipé du mod, vous voyez maintenant tous les autres joueurs, où qu'ils soient, avec leur skin, leur armure, leurs objets en main et leur monture.
-- **Créatures jamais croisées** — Sur un serveur équipé du mod, les créatures lointaines apparaissent immédiatement, même celles dont vous ne vous êtes jamais approché, avec leur selle, harnais, armure ou coffre.
-- **Joueurs déconnectés visibles dès votre arrivée** — Vous voyez les joueurs déconnectés là où ils sont partis, avec leur apparence et leur monture, même s'ils sont partis avant votre arrivée.
-- **Joueurs déconnectés en solo** — En solo, les joueurs déconnectés de votre monde apparaissent dès son ouverture, y compris ceux d'avant l'installation du mod.
-- **Horizon vivant dès la connexion** — Les créatures lointaines et les joueurs déconnectés apparaissent dès que vous rejoignez, et non quelques secondes plus tard.
-- **Serveurs sans le mod** — Vous pouvez toujours les rejoindre. Seules les créatures que vous avez déjà croisées y sont affichées, sans joueurs lointains, et le journal le signale une fois.
+#### Ajouts
+- Ajout de tous les joueurs à n'importe quelle distance : sur un serveur avec le mod, vous voyez maintenant tous les autres joueurs, où qu'ils soient, avec leur skin, leur armure, leurs objets en main et leur monture.
+- Ajout des créatures jamais croisées : sur un serveur avec le mod, les créatures lointaines apparaissent tout de suite, même celles dont vous ne vous êtes jamais approché, avec leur selle, harnais, armure ou coffre.
+- Ajout des joueurs déconnectés dès votre arrivée : vous les voyez là où ils sont partis, avec leur apparence et leur monture, même s'ils sont partis avant votre arrivée.
+- Ajout des joueurs déconnectés en solo : ceux de votre monde apparaissent dès son ouverture, y compris ceux d'avant l'installation du mod.
+- Les créatures lointaines et les joueurs déconnectés apparaissent maintenant dès que vous rejoignez, et non quelques secondes plus tard.
+- Vous pouvez toujours rejoindre les serveurs sans le mod : seules les créatures que vous avez déjà croisées y sont affichées, sans joueurs lointains, et le journal le signale une fois.
 
-#### Améliorations
-- **Position des joueurs lointains plus fiable** — Les joueurs lointains sont maintenant placés uniquement d'après les positions partagées par le serveur. L'estimation par la barre de localisation disparaît, ainsi que le réglage *Délai joueur perdu*.
+#### Changements
+- Les joueurs lointains sont maintenant placés uniquement d'après les positions partagées par le serveur. L'estimation par la barre de localisation disparaît, ainsi que le réglage *Délai joueur perdu*.
 
 #### Corrections
-- **Ghast joyeux affiché correctement** — Un joueur lointain sur un ghast joyeux n'a plus de second ghast à côté de lui, et celui qui le chevauchait déjà à votre arrivée ne flotte plus dans le vide.
-- **Ghast joyeux qui reste où il a été laissé** — Quand un joueur lointain descend de son ghast joyeux, celui-ci reste maintenant là où il a été laissé, au lieu de réapparaître à son point de départ pour revenir en volant.
-- **Nouveau skin visible au loin** — Un joueur lointain qui change de skin apparaît maintenant avec le nouveau, au lieu de garder l'ancien au loin.
-- **Joueurs bien assis dans les bateaux** — Un joueur qui se déconnecte dans un bateau regarde maintenant dans le sens du bateau, au lieu d'être assis de travers.
-- **Cavaliers bien en selle** — Un joueur lointain à cheval est maintenant assis correctement, en modèle complet comme en image simplifiée, au lieu de s'enfoncer dans le cheval ou de s'asseoir sur sa croupe.
-- **Un seul cheval après la déconnexion** — Un joueur qui se déconnecte à cheval ne laisse plus une copie du cheval à côté de celui sur lequel il reste.
-- **Boutons Website et Issues actifs** — Les boutons Website et Issues de la page du mod dans Mod Menu ne sont plus grisés. (Fabric.)
+- Correction d'un joueur lointain sur un ghast joyeux qui avait un second ghast à côté de lui, et de celui qui le chevauchait déjà à votre arrivée et flottait dans le vide.
+- Correction d'un ghast joyeux qui réapparaissait là où il avait été monté pour la première fois et revenait en volant une fois que son cavalier lointain en descendait : il reste maintenant là où il a été laissé.
+- Correction d'un joueur lointain qui changeait de skin et gardait l'ancien au loin.
+- Correction d'un joueur qui se déconnectait dans un bateau et était assis de travers au lieu de regarder dans le sens du bateau.
+- Correction d'un joueur lointain à cheval qui s'enfonçait dans le cheval ou s'asseyait sur sa croupe, en modèle complet comme en image simplifiée.
+- Correction d'un joueur qui se déconnectait à cheval et laissait une copie du cheval à côté de celui sur lequel il est assis.
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Mod Menu**: Correction des boutons Website et Issues de la page du mod qui étaient grisés. (Fabric.)
 
 ## 0.9.0 — 2026-10-19
 
 ### Corrections
-- **Joueurs déconnectés sortis de l'eau** — Les joueurs qui se sont déconnectés en nageant ne restent plus debout dans l'eau : ils attendent sur le rivage le plus proche, ou rament dans un bateau si celui-ci est à plus de 10 blocs.
-- **Eau intacte autour des bateaux** — L'eau ne devient plus transparente autour des joueurs déconnectés qui rament avec un pack de shaders comme Photon, et ne disparaît plus en un grand carré autour des bateaux lointains.
-- **Rameurs toujours dans leur bateau** — Au loin, les joueurs déconnectés qui rament gardent maintenant leur bateau pendant que leur image simplifiée est créée, au lieu d'apparaître debout sans lui.
+- Correction des joueurs déconnectés en train de nager qui restaient debout dans l'eau : ils attendent maintenant sur le rivage le plus proche, ou rament dans un bateau si celui-ci est à plus de 10 blocs.
+- Correction de l'eau qui devenait transparente autour des joueurs déconnectés qui rament avec un pack de shaders comme Photon, et disparaissait en un grand carré autour des bateaux lointains.
+- Correction des joueurs déconnectés qui rament au loin et apparaissaient debout sans leur bateau pendant que leur image simplifiée était créée.
+- Autres corrections et améliorations.
 
 ## 0.8.0 — 2026-10-18
 
-### Nouveautés
-- **Joueurs simplifiés** — Un nouveau réglage permet de garder les joueurs lointains en modèles 3D complets, tandis que les créatures lointaines continuent de devenir des images simplifiées.
-- **12 nouvelles langues** — Living Horizon est maintenant disponible en allemand, espagnol, italien, portugais du Brésil, polonais, turc, russe, ukrainien, chinois simplifié et traditionnel, japonais et coréen.
-- **Réglages dans Sodium** — Les réglages de Living Horizon sont maintenant accessibles depuis les *Paramètres vidéo* de Sodium, sur leurs propres pages. (Sodium 0.8 et plus.)
-- **Joueurs déconnectés avec leur monture** — Un joueur parti à cheval, en bateau ou sur un ghast joyeux continue de le monter autour de l'endroit où il s'est déconnecté.
-- **Contrôle de la mémoire vidéo** — L'écran *Entités simplifiées...* indique la mémoire vidéo utilisée par les images des créatures et des joueurs, et deux nouveaux réglages fixent une limite pour chacun.
+Les joueurs déconnectés montent leurs montures, les joueurs lointains ont leur propre réglage, et Living Horizon parle maintenant 12 langues de plus.
 
-### Améliorations
-- **Réglages plus clairs** — Chaque réglage a maintenant un nom et une description plus clairs, dans le style des options de Minecraft, et les curseurs de distance occupent toute la largeur de l'écran.
-- **Joueurs déconnectés plus vivants** — Les joueurs déconnectés font maintenant une petite ronde autour de l'endroit où ils sont partis. Au loin, ils deviennent des images simplifiées comme les joueurs connectés, qu'ils soient debout, assis, allongés ou dans un lit.
-- **Cavaliers plus légers à afficher** — Au loin, un joueur sur un cheval, dans un bateau, un wagonnet ou toute autre monture forme maintenant une seule image simplifiée avec elle, bien plus légère que deux modèles complets.
-- **Grandes foules de joueurs plus fluides** — Au-delà d'une centaine de joueurs lointains, les suivants deviennent eux aussi des images simplifiées au lieu de rester en modèles complets.
+### Ajouts
+- Ajout de *Joueurs simplifiés*, un réglage pour garder les joueurs lointains en modèles 3D complets tandis que les créatures lointaines deviennent toujours des images simplifiées.
+- Ajout de 12 langues : allemand, espagnol, italien, portugais du Brésil, polonais, turc, russe, ukrainien, chinois simplifié et traditionnel, japonais et coréen.
+- Ajout des montures pour les joueurs déconnectés : un joueur parti à cheval, en bateau ou sur un ghast joyeux continue de le monter autour de l'endroit où il s'est déconnecté.
+- Ajout du contrôle de la mémoire vidéo : l'écran *Entités simplifiées...* indique la mémoire vidéo utilisée par les images des créatures et des joueurs, et deux nouveaux réglages fixent une limite pour chacun.
+
+### Changements
+- Chaque réglage a maintenant un nom et une description plus clairs, dans le style des options de Minecraft, et les curseurs de distance occupent toute la largeur de l'écran.
+- Les joueurs déconnectés font maintenant une petite ronde autour de l'endroit où ils sont partis et, au loin, deviennent des images simplifiées comme les joueurs connectés, qu'ils soient debout, assis, allongés ou dans un lit.
+- Au loin, un joueur sur un cheval, dans un bateau, un wagonnet ou toute autre monture forme maintenant une seule image simplifiée avec elle, bien plus légère que deux modèles complets.
+- Au-delà d'une centaine de joueurs lointains, les suivants deviennent eux aussi des images simplifiées au lieu de rester en modèles complets.
 
 ### Corrections
-- **Créatures bien cachées après un redimensionnement** — Les créatures lointaines ne traversent plus les collines, y compris celles de Voxy et de Distant Horizons, après un changement de taille de la fenêtre du jeu.
-- **Joueurs et slimes visibles avec Distant Horizons** — Les joueurs lointains, les joueurs déconnectés et les slimes ne disparaissent plus sous le terrain de Distant Horizons. (Minecraft 26.1 et plus.)
-- **Créatures entières devant le terrain de Distant Horizons** — Le terrain de Distant Horizons ne mord plus sur les créatures et les joueurs placés devant lui. (Minecraft 26.1 et plus.)
-- **Créatures stables avec le balancement de la vue** — Avec le balancement de la vue activé, les créatures lointaines ne clignotent plus et le terrain de Distant Horizons ne vacille plus devant elles à chaque pas. (Minecraft 26.1 et plus.)
+- Correction des créatures lointaines qui traversaient les collines, y compris celles de Voxy et de Distant Horizons, après un changement de taille de la fenêtre du jeu.
+- Autres corrections et améliorations.
+
+### Compatibilité
+- **Sodium**: Ajout des réglages de Living Horizon aux *Paramètres vidéo* de Sodium, sur leurs propres pages. (Sodium 0.8 et plus.)
+- **Distant Horizons**: Correction des joueurs lointains, joueurs déconnectés et slimes qui disparaissaient sous son terrain. (Minecraft 26.1 et plus.)
+- **Distant Horizons**: Correction de son terrain qui mordait sur les créatures et les joueurs placés devant lui. (Minecraft 26.1 et plus.)
+- **Distant Horizons**: Correction des créatures lointaines qui clignotaient et de son terrain qui vacillait devant elles à chaque pas avec le balancement de la vue activé. (Minecraft 26.1 et plus.)
 
 ## 0.7.0 — 2026-10-17
 
-### Nouveautés
-- **Les joueurs déconnectés prennent vie** — Les joueurs déconnectés vivent maintenant autour de l'endroit où ils sont partis : ils se promènent, s'assoient, regardent les coffres et les blocs de métier, vont se coucher la nuit et lèvent leur bouclier quand on les frappe ou que des monstres approchent. Ils restent toujours au sol : ils tombent si vous cassez le bloc sous eux, et remontent si vous les enterrez.
-- **Mention « hors ligne »** — Les joueurs déconnectés affichent *(hors ligne)* après leur pseudo, et en viser un de près indique quand il a été vu pour la dernière fois. Leurs pseudos, ou les joueurs déconnectés eux-mêmes, peuvent être masqués dans les réglages.
-- **Oiseaux en 3D** — Les oiseaux sont maintenant de petits modèles 3D, comme les créatures de Minecraft : ils battent des ailes, se posent sur leurs pattes et deviennent des images simplifiées au loin. Le réglage *Style des oiseaux* permet de retrouver les anciens oiseaux en 2D.
-- **Hmm…** — J'ai cru voir quelque chose dans le ciel. 😉
+Les joueurs déconnectés prennent vie autour de l'endroit où ils sont partis, et les oiseaux deviennent de petits modèles 3D.
 
-### Améliorations
-- **Créatures qui sautent** — Les slimes, cubes de magma et lapins lointains se déplacent maintenant par bonds au lieu de glisser. Les slimes s'écrasent en retombant, et les poules battent des ailes en descendant d'un bloc.
-- **Canards plus naturels** — Les canards s'envolent maintenant ensemble à votre approche et se posent plus loin sur l'eau, au lieu de partir pour de bon.
+### Ajouts
+- Voici les joueurs déconnectés vivants ! Ils se promènent, s'assoient, regardent les coffres et les blocs de métier, vont se coucher la nuit et lèvent leur bouclier quand on les frappe ou que des monstres approchent ; ils restent toujours au sol, tombent si vous cassez le bloc sous eux et remontent si vous les enterrez.
+- Ajout d'une mention *(hors ligne)* après le pseudo des joueurs déconnectés, et en viser un de près indique quand il a été vu pour la dernière fois. Leurs pseudos, ou les joueurs déconnectés eux-mêmes, peuvent être masqués dans les réglages.
+- Ajout des oiseaux en 3D : de petits modèles comme les créatures de Minecraft, qui battent des ailes, se tiennent sur leurs pattes une fois posés et deviennent des images simplifiées au loin. Le réglage *Style des oiseaux* permet de retrouver les anciens oiseaux en 2D.
+- Hmm… J'ai cru voir quelque chose dans le ciel. 😉
+
+### Changements
+- Les slimes, cubes de magma et lapins lointains se déplacent maintenant par bonds au lieu de glisser ; les slimes s'écrasent en retombant, et les poules battent des ailes en descendant d'un bloc.
+- Les canards s'envolent maintenant ensemble à votre approche et se posent plus loin sur l'eau, au lieu de partir pour de bon.
 
 ### Corrections
-- **Créatures animées à la longue-vue** — Les créatures lointaines vues à la longue-vue sont maintenant prises en compte à leur taille zoomée et continuent de marcher quand elles paraissent grandes, au lieu de se figer. (Réglage *Taille min. animée*.)
-- **Créatures animées dès l'ouverture d'un monde** — Les créatures lointaines marchent et broutent maintenant dès le début, au lieu de tourner sur place.
-- **Oiseaux posés plus naturels** — Les mésanges, rouges-gorges et canards ne font plus de va-et-vient, ne flottent plus dans le vide, ne se posent plus dans les feuilles et ne nagent plus sur la terre ferme. Les canards n'apparaissent plus juste à côté de vous pour s'envoler aussitôt et nagent maintenant sur leur mare, et les rouges-gorges et mésanges sautillent davantage et s'envolent moins.
-- **Bonne licence dans la liste des mods** — Living Horizon affiche maintenant la bonne licence dans la liste des mods. (Forge, NeoForge et Quilt.)
+- Correction des créatures lointaines vues à la longue-vue qui se figeaient : elles comptent maintenant à leur taille zoomée pour la *Taille min. animée* et continuent de marcher quand elles paraissent grandes.
+- Correction des créatures lointaines qui tournaient sur place à l'ouverture d'un monde, au lieu de marcher et de brouter dès le début.
+- Correction des mésanges, rouges-gorges et canards qui faisaient des va-et-vient, flottaient dans les airs, se tenaient dans les feuilles ou nageaient sur la terre ferme. Les canards nagent maintenant sur leur mare au lieu d'apparaître juste à côté de vous pour s'envoler aussitôt, et les rouges-gorges et mésanges sautillent davantage et s'envolent moins.
+- Autres corrections et améliorations.
+
+### Compatibilité
+- **Forge, NeoForge et Quilt**: Correction de la mauvaise licence affichée pour Living Horizon dans la liste des mods.
 
 ## 0.6.0 — 2026-10-15
 
-### Nouveautés
-- **Images des créatures conservées** — Les images simplifiées des créatures lointaines sont maintenant enregistrées sur le disque et réutilisées d'une session à l'autre. Elles ne sont recréées qu'après un changement de packs de ressources, de mods ou de version du jeu.
+Les images simplifiées des créatures lointaines sont maintenant conservées d'une session à l'autre, et Living Horizon a une nouvelle icône.
 
-### Améliorations
-- **Nouvelle icône** — Living Horizon a une nouvelle icône en pixel art : Steve au premier plan, entouré de créatures, de villageois, de joueurs et d'oiseaux jusqu'aux montagnes.
-- **Créatures lointaines plus cohérentes à votre retour** — En solo, les créatures lointaines se téléportent ou foncent beaucoup moins souvent vers un autre endroit quand vous revenez : elles suivent les vraies créatures tant que le jeu les fait bouger, et disparaissent quand celles-ci meurent.
+### Ajouts
+- Ajout de l'enregistrement sur le disque des images simplifiées des créatures lointaines, réutilisées d'une session à l'autre ; elles ne sont recréées qu'après un changement de packs de ressources, de mods ou de version du jeu.
+
+### Changements
+- Living Horizon a une nouvelle icône en pixel art : Steve au premier plan, entouré de créatures, de villageois, de joueurs et d'oiseaux jusqu'aux montagnes.
+- En solo, les créatures lointaines se téléportent ou foncent beaucoup moins souvent vers un autre endroit quand vous revenez : elles suivent les vraies créatures tant que le jeu les fait bouger, et disparaissent quand celles-ci meurent.
 
 ### Corrections
-- **Écran Entités simplifiées sans clignotement** — Deux créatures du même nom, comme des villageois aux tenues différentes, n'échangent plus leur place en clignotant.
-- **Images des créatures plus propres** — Les créatures lointaines en images simplifiées n'ont plus de fins traits sombres ni de points noirs en haut ou en bas. Les créatures longues comme les chevaux et les renifleurs ne sont plus coupées au museau ou à la queue.
-- **Plantage avec les créatures GeckoLib corrigé** — Un monde ne plante plus quelques secondes après son chargement quand une créature d'un mod utilisant GeckoLib a été vue au loin. Ces créatures ne sont pas encore affichées au loin. (Minecraft 1.21.2 à 1.21.8.)
-- **Entités simplifiées plus rapides** — Le jeu ne ralentit plus avec les images simplifiées : les mêmes créatures ne sont plus redessinées en boucle, et celles qui se ressemblent partagent une seule image.
+- Correction de deux créatures du même nom, comme des villageois aux tenues différentes, qui clignotaient en échangeant leur place dans l'écran *Entités simplifiées*.
+- Correction des fins traits sombres et points noirs en haut ou en bas des images simplifiées des créatures lointaines, et des créatures longues comme les chevaux et les renifleurs coupées au museau ou à la queue.
+- Correction du jeu qui ralentissait avec les images simplifiées : les mêmes créatures ne sont plus redessinées en boucle, et celles qui se ressemblent partagent une seule image.
+- Autres corrections et améliorations.
+
+### Compatibilité
+- **GeckoLib**: Correction d'un monde qui plantait quelques secondes après son chargement une fois qu'une créature d'un mod GeckoLib avait été vue au loin. Ces créatures ne sont pas encore affichées au loin. (Minecraft 1.21.2 à 1.21.8.)
 
 ## 0.5.0 — 2026-10-13
 
-### Nouveautés
-- **Entités simplifiées sur Minecraft 1.20.1 à 1.21.8** — Les créatures et joueurs très lointains peuvent maintenant être affichés en images simplifiées sur ces versions aussi, ce qui allège beaucoup le travail de votre ordinateur.
+Les images simplifiées des créatures et joueurs très lointains arrivent sur Minecraft 1.20.1 à 1.21.8.
+
+### Ajouts
+- Ajout d'*Entités simplifiées* sur ces versions aussi : les créatures et joueurs très lointains peuvent être affichés en images simplifiées, ce qui allège beaucoup le travail de votre ordinateur. (Minecraft 1.20.1 à 1.21.8.)
 
 ### Corrections
-- **Plantage au démarrage corrigé** — Le jeu ne plante plus au démarrage avec le mod installé. (Forge, Minecraft 1.20.1 à 1.20.4.)
-- **Plantage de l'écran Entités simplifiées corrigé** — Ouvrir l'écran *Entités simplifiées* ne fait plus planter le jeu. (Minecraft 1.21.8 et antérieures.)
-- **Créatures présentes dès votre arrivée** — Les créatures déjà autour de vous quand vous rejoignez un monde apparaissent maintenant elles aussi à l'horizon, et plus seulement celles rencontrées ensuite.
+- Correction d'un plantage à l'ouverture de l'écran *Entités simplifiées*. (Minecraft 1.21.8 et antérieures.)
+- Correction des créatures déjà autour de vous quand vous rejoigniez un monde qui manquaient à l'horizon, où seules celles rencontrées ensuite apparaissaient.
+- Autres corrections et améliorations.
+
+### Compatibilité
+- **Forge**: Correction d'un plantage au démarrage avec le mod installé. (Minecraft 1.20.1 à 1.20.4.)
 
 ## 0.4.2 — 2026-10-12
 
 ### Corrections
-- **Créatures stables en s'éloignant** — Une créature qui sort de votre distance d'affichage ne disparaît plus un instant et ne se tourne plus dans une autre direction.
-- **Créatures entièrement cachées par les collines** — Les vêtements d'un villageois, un objet tenu en main ou l'enveloppe d'un slime ne traversent plus les collines de Voxy ou de Distant Horizons quand le reste de la créature est caché. (Minecraft 1.21.9 et plus, avec Distant Horizons, ou avec Voxy et des shaders.)
+- Correction d'une créature qui sortait de votre distance d'affichage et disparaissait un instant ou se tournait dans une autre direction.
+- Autres corrections et améliorations.
+
+### Compatibilité
+- **Voxy et Distant Horizons**: Correction des vêtements d'un villageois, d'un objet tenu en main ou de l'enveloppe d'un slime qui traversaient leurs collines alors que le reste de la créature était caché. (Minecraft 1.21.9 et plus, avec Distant Horizons, ou avec Voxy et des shaders.)
 
 ## 0.4.1 — 2026-10-11
 
-### Corrections
-- **Créatures bien éclairées avec les shaders** — Les créatures lointaines en images simplifiées sont maintenant éclairées par le soleil comme les modèles complets, au lieu d'être trop sombres avec les packs de shaders d'Iris comme Photon ou Complementary.
-- **Ombres du terrain corrigées** — Les créatures lointaines ne portent plus l'ombre du terrain situé derrière elles, et l'eau de Voxy s'affiche normalement. (Photon avec Voxy.)
-- **Créatures bien cachées par les collines** — Les créatures lointaines ne traversent plus les collines de Voxy ou de Distant Horizons. (Minecraft 26.1 ; Minecraft 26.2 et plus avec des shaders, anciennes versions d'Iris comprises ; Minecraft 26.3 avec Iris installé.)
-- **Compatibilité avec Voxy 0.2.18** — Le mod fonctionne de nouveau avec Voxy 0.2.18 : les créatures lointaines se tiennent sur son terrain et ne traversent plus ses collines.
-- **Créatures cachées par les bonnes collines avec Distant Horizons** — Les créatures lointaines ne sont plus cachées par des collines qui ne se trouvent pas devant elles. (Distant Horizons avec l'upscaling TAAU de Photon.)
+### Compatibilité
+- **Packs de shaders**: Correction des créatures lointaines en images simplifiées trop sombres avec les packs de shaders d'Iris comme Photon ou Complementary ; elles sont maintenant éclairées par le soleil comme les modèles complets.
+- **Photon avec Voxy**: Correction des créatures lointaines qui portaient l'ombre du terrain situé derrière elles ; l'eau de Voxy s'affiche de nouveau normalement.
+- **Voxy et Distant Horizons**: Correction des créatures lointaines qui traversaient leurs collines. (Minecraft 26.1 ; Minecraft 26.2 et plus avec des shaders, anciennes versions d'Iris comprises ; Minecraft 26.3 avec Iris installé.)
+- **Voxy**: Correction de la prise en charge de Voxy 0.2.18 : les créatures lointaines se tiennent de nouveau sur son terrain et ne traversent plus ses collines.
+- **Distant Horizons**: Correction des créatures lointaines cachées par des collines qui ne se trouvent pas devant elles. (Avec l'upscaling TAAU de Photon.)
 
 ## 0.4.0 — 2026-10-10
 
-### Nouveautés
-- **Premier scan automatique** — La première fois que vous entrez dans un monde solo, Living Horizon recherche aussitôt les créatures dans un rayon de 32 chunks, pour que l'horizon soit vivant dès le départ. Le rayon du scan se règle maintenant en chunks, comme la distance d'affichage.
-- **Réglages d'animation** — Deux nouveaux curseurs arrêtent l'animation des créatures lointaines trop petites à l'écran ou trop éloignées, pour gagner en performances.
-- **Préréglages de qualité** — Bas, Normal, Élevé et Ultra règlent en un clic combien de créatures lointaines et d'oiseaux vous voyez, et jusqu'où. Élevé et Ultra sont destinés aux ordinateurs puissants.
+Des préréglages de qualité, des réglages d'animation et un premier scan automatique rendent l'horizon plus simple à configurer et vivant dès le départ.
+
+### Ajouts
+- Ajout d'un premier scan automatique : la première fois que vous entrez dans un monde solo, Living Horizon recherche aussitôt les créatures dans un rayon de 32 chunks, pour que l'horizon soit vivant dès le départ. Le rayon du scan se règle maintenant en chunks, comme la distance d'affichage.
+- Ajout de deux curseurs d'animation qui arrêtent d'animer les créatures lointaines trop petites à l'écran ou trop éloignées, pour gagner en performances.
+- Ajout de préréglages de qualité : Bas, Normal, Élevé et Ultra règlent en un clic combien de créatures lointaines et d'oiseaux vous voyez, et jusqu'où. Élevé et Ultra sont destinés aux ordinateurs puissants.
 
 ### Corrections
-- **Créatures qui gardent leurs couleurs** — Sans shaders, les créatures lointaines ne deviennent plus noires par moments, notamment en vol.
+- Correction des créatures lointaines qui devenaient noires un instant sans shaders, surtout en vol.
+- Autres corrections et améliorations.
 
 ## 0.3.2 — 2026-10-09
 
-### Corrections
-- **Créatures cachées par les bonnes collines avec Photon** — Avec Voxy et l'upscaling TAAU de Photon, les créatures lointaines sont de nouveau cachées par les bonnes collines.
+### Compatibilité
+- **Voxy et Photon**: Correction des créatures lointaines cachées par les mauvaises collines avec l'upscaling TAAU de Photon.
 
 ## 0.3.1 — 2026-10-08
 
-### Corrections
-- **Collines prises en compte sur les anciennes versions** — Les créatures lointaines se cachent maintenant derrière les collines de Voxy et de Distant Horizons, comme sur les versions récentes, au lieu de les traverser. (Minecraft 1.20 à 1.21.4.)
-- **Anciennes versions de Distant Horizons prises en charge** — Le mod fonctionne maintenant avec Distant Horizons 2.3 et plus, et plus seulement avec la dernière version.
+### Compatibilité
+- **Voxy et Distant Horizons**: Correction des créatures lointaines qui traversaient leurs collines au lieu de se cacher derrière, comme sur les versions récentes. (Minecraft 1.20 à 1.21.4.)
+- **Distant Horizons**: Ajout de la prise en charge de Distant Horizons 2.3 et plus, et plus seulement de la dernière version.
 
 ## 0.3.0 — 2026-10-07
 
-### Nouveautés
-- **Compatibilité Vulkan** — Avec le moteur de rendu Vulkan du jeu, les créatures lointaines se cachent aussi derrière les collines, y compris celles de Distant Horizons.
+Les créatures lointaines se cachent maintenant derrière les collines avec le moteur de rendu Vulkan du jeu aussi.
 
-### Corrections
-- **Créatures visibles devant le terrain de Distant Horizons** — Sans shaders, les créatures lointaines ne disparaissent plus dans le terrain de Distant Horizons.
-- **Plus de traînées en bordure de la distance d'affichage** — Les traînées qui apparaissaient là où s'arrête la distance d'affichage normale ont disparu. (Distant Horizons.)
+### Ajouts
+- Ajout de la prise en charge de Vulkan : avec le moteur de rendu Vulkan du jeu, les créatures lointaines se cachent aussi derrière les collines, y compris le terrain de Distant Horizons.
+
+### Compatibilité
+- **Distant Horizons**: Correction des créatures lointaines qui disparaissaient dans son terrain sans shaders.
+- **Distant Horizons**: Correction des traînées qui apparaissaient là où s'arrête la distance d'affichage normale.
 
 ## 0.2.0 — 2026-10-07
 
-### Nouveautés
-- **Créatures lointaines** — Les animaux, villageois et golems restent vivants à l'horizon, au-delà de votre distance d'affichage : ils broutent et se promènent.
-- **Joueurs lointains** — Les autres joueurs continuent de marcher au loin, avec leur skin, leur armure et leur monture. Les joueurs qui se déconnectent restent endormis là où ils sont partis.
-- **Oiseaux** — Des nuées d'oiseaux, des oies en V, des goélands sur la côte et des chauves-souris la nuit animent le ciel.
-- **Compatibilité Distant Horizons** — Living Horizon fonctionne avec Distant Horizons comme avec Voxy.
-- **Créatures cachées derrière les collines** — Les créatures lointaines situées derrière une colline ne sont pas dessinées, pour garder le jeu fluide.
-- **Images simplifiées au loin** — Très loin, les créatures et les joueurs peuvent être affichés en images simplifiées, bien plus légères à afficher quand ils sont nombreux. Cette option est désactivée par défaut.
-- **Scan des alentours** — En solo, un scan lit les créatures des chunks autour de vous pour les faire apparaître tout de suite à l'horizon, sans avoir à les croiser d'abord.
-- **Écran de réglages** — Un bouton *Living Horizon...* dans le menu Options ouvre les réglages du mod, avec le monde toujours visible derrière, et un bouton permet de revenir aux valeurs par défaut.
-- **Quilt, NeoForge et Forge** — Living Horizon fonctionne aussi sur Quilt, NeoForge et Forge, de Minecraft 1.20 à 26.3.
-- **Logo du mod** — Living Horizon a maintenant un logo dans la liste des mods et dans celle des data packs.
+La première version de Living Horizon : les créatures, les joueurs et les oiseaux continuent de vivre à l'horizon au-delà de votre distance d'affichage.
+
+### Ajouts
+- Voici les créatures lointaines ! Les animaux, villageois et golems restent vivants à l'horizon au-delà de votre distance d'affichage : ils broutent et se promènent.
+- Ajout des joueurs lointains : les autres joueurs continuent de marcher au loin, avec leur skin, leur armure et leur monture, et les joueurs qui se déconnectent restent endormis là où ils sont partis.
+- Ajout des oiseaux : des nuées, des oies en V, des goélands sur la côte et des chauves-souris la nuit animent le ciel.
+- Ajout du masquage des créatures lointaines derrière les collines : elles ne sont pas dessinées, ce qui garde le jeu fluide.
+- Ajout d'images simplifiées des créatures et joueurs très lointains, bien plus légères à dessiner quand ils sont nombreux. Désactivées par défaut.
+- Ajout d'un scan des alentours : en solo, il lit les créatures des chunks autour de vous pour les faire apparaître tout de suite à l'horizon, sans avoir à les croiser d'abord.
+- Ajout d'un écran de réglages : un bouton *Living Horizon...* dans le menu Options ouvre les réglages du mod, avec le monde toujours visible derrière, et un bouton permet de revenir aux valeurs par défaut.
+- Ajout d'un logo pour Living Horizon dans la liste des mods et dans celle des data packs.
+
+### Compatibilité
+- **Distant Horizons**: Ajout de sa prise en charge, ainsi que de celle de Voxy.
+- **Quilt, NeoForge et Forge**: Ajout de leur prise en charge, de Minecraft 1.20 à 26.3.

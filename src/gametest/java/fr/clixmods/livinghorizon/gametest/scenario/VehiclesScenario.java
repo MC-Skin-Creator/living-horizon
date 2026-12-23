@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -59,7 +60,7 @@ public final class VehiclesScenario implements Scenario {
             minecraft.options.renderDistance().set(16);
         });
         Scene.configure(context, config -> {
-            config.impostors = false;
+            config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
         });
         // From the title screen, before a world: from 26.1 the items have no components yet there.
@@ -165,13 +166,13 @@ public final class VehiclesScenario implements Scenario {
             preview(context);
             // As much of them shows as of their models: a picture turned up to the camera round
             // their middle once sank its lower half into the ground they stand on.
-            Scene.configure(context, config -> config.impostorEntities = false);
+            Scene.configure(context, config -> config.impostorEntities = Simplification.OFF);
             Path aboveModels = Scene.screenshot(context, this, "from-above-models");
             Scene.configure(context, config -> config.distantEntities = false);
             Path aboveNothing = Scene.screenshot(context, this, "from-above-nothing");
             Scene.configure(context, config -> {
                 config.distantEntities = true;
-                config.impostorEntities = true;
+                config.impostorEntities = Simplification.OCTAHEDRAL;
             });
             int pictured = differing(abovePictures, aboveNothing, 0), modelled = differing(aboveModels, aboveNothing, 0);
             Scene.command(world, "tp @a 0 -60 -160 0 0");
@@ -183,7 +184,7 @@ public final class VehiclesScenario implements Scenario {
                 throw new AssertionError("vehicles: the pictures from above show " + pictured + " pixels, the models "
                         + modelled + ": sunk into the ground");
             }
-            Scene.configure(context, config -> config.impostorEntities = false);
+            Scene.configure(context, config -> config.impostorEntities = Simplification.OFF);
             Scene.screenshot(context, this, "remembered-models");
             Scene.log("vehicles: " + impostors + " drawn as pictures with Simplified Entities");
             if (impostors < AIRCRAFT.length) throw new AssertionError("vehicles: the aircraft are not pictures past the simplification distance");
@@ -210,7 +211,7 @@ public final class VehiclesScenario implements Scenario {
         Scene.configure(context, config -> {
             config.offlinePlayers = true;
             config.offlineLife = true;
-            config.impostorPlayers = false;
+            config.impostorPlayers = Simplification.OFF;
         });
         leftAloft(context, world, "Circler", AIRCRAFT[0], 0.5, "{Motion:[0.0d,0.0d,0.8d],Rotation:[0f,0f]}");
         leftAloft(context, world, "Hoverer", AIRCRAFT[1], 40.5, "{Rotation:[0f,0f]}");
@@ -273,8 +274,8 @@ public final class VehiclesScenario implements Scenario {
      */
     private void fleet(ClientGameTestContext context, TestSingleplayerContext world) {
         Scene.configure(context, config -> {
-            config.impostorPlayers = true;
-            config.impostorEntities = true;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
+            config.impostorEntities = Simplification.OCTAHEDRAL;
         });
         Scene.command(world, "tp @a 0.5 -60 -14.5 0 0");
         context.waitTicks(10);
@@ -392,8 +393,8 @@ public final class VehiclesScenario implements Scenario {
     private void pilot(ClientGameTestContext context, TestSingleplayerContext world) {
         Scene.configure(context, config -> {
             config.distantEntities = true;
-            config.impostorEntities = true;
-            config.impostorPlayers = true;
+            config.impostorEntities = Simplification.OCTAHEDRAL;
+            config.impostorPlayers = Simplification.OCTAHEDRAL;
         });
         Scene.command(world, "tp @a 0.5 -60 -14.5 0 0");
         context.waitTicks(10);
@@ -434,7 +435,7 @@ public final class VehiclesScenario implements Scenario {
         Scene.log("vehicles: pilot " + (why.isEmpty() ? "pictured from a height" : why));
         context.waitTicks(60);
         Scene.screenshot(context, this, "pilot-above");
-        Scene.configure(context, config -> config.impostorPlayers = false);
+        Scene.configure(context, config -> config.impostorPlayers = Simplification.OFF);
         Scene.screenshot(context, this, "pilot-above-models");
         Scene.screenshotAtlas(context, this);
         context.runOnClient(minecraft -> minecraft.player.connection.sendCommand("livinghorizon debug offline test clear"));

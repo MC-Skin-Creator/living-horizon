@@ -1,13 +1,15 @@
 pluginManagement {
     repositories {
         mavenCentral()
-        gradlePluginPortal()
         maven("https://maven.fabricmc.net/")
         maven("https://maven.kikugie.dev/releases") { name = "KikuGie Releases" }
         maven("https://maven.kikugie.dev/snapshots") { name = "KikuGie Snapshots" }
         maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" }
         maven("https://maven.neoforged.net/releases") { name = "NeoForged" }
         maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
+        // Last: asked for a plugin it does not have, it sends to Maven Central, whose "429 Too
+        // Many Requests" stops Gradle before the repository that has it.
+        gradlePluginPortal()
     }
 
     // The NeoForge targets' build plugin, pinned here because their buildscript is
@@ -50,6 +52,7 @@ stonecutter {
             "26.1.x" to "26.1.2",
             "26.2.x" to "26.2",
             "26.3.x" to "26.3",
+            "26.4.x" to "26.4.1",
         )
 
         // Fabric targets: named after the game version alone.
@@ -57,7 +60,13 @@ stonecutter {
 
         // Quilt targets: the same game versions, the same sources, another build script.
         // The -quilt suffix is what stonecutter.gradle.kts reads the loader from.
-        for ((name, minecraft) in targets) version("$name-quilt", minecraft).buildscript("build.quilt.gradle.kts")
+        // None yet where the Fabric API asks for a Fabric Loader newer than the one Quilt
+        // Loader stands in for: 26.4's wants 0.20, Quilt Loader 0.30 and 0.31 say 0.19.5. Those
+        // for 26.4 up to 0.163.0 take 0.19.3, but were made for its snapshots and crash the release.
+        val noQuiltYet = setOf("26.4.x")
+        for ((name, minecraft) in targets.filter { it.first !in noQuiltYet }) {
+            version("$name-quilt", minecraft).buildscript("build.quilt.gradle.kts")
+        }
 
         // NeoForge targets, built by ModDevGradle: the -neoforge suffix is read the same way.
         // None before 1.20.6: 1.20.1's NeoForge is Forge 47 under another name, and 1.20.2
@@ -69,7 +78,9 @@ stonecutter {
 
         // Forge targets, built by ForgeGradle. "-neoforge" does not end in "-forge", so the
         // two suffixes never answer to each other's name.
-        for ((name, minecraft) in targets) version("$name-forge", minecraft).buildscript("build.forge.gradle.kts")
+        for ((name, minecraft) in targets) {
+            version("$name-forge", minecraft).buildscript("build.forge.gradle.kts")
+        }
 
         vcsVersion = "1.21.11"
     }

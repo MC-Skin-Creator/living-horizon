@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 
 import java.util.List;
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 //?} elif neoforge {
 /*import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -51,6 +53,7 @@ import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.minecraftforge.eventbus.api.listener.Priority;
 *///?} elif forge {
 /*import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 *///?}
 
@@ -119,6 +122,42 @@ public final class Events {
         return key;
         *///?}
     }
+
+    // A core shader of the mod's, assets/livinghorizon/shaders/core/<name>.json, made by the game with
+    // its own as resources load and handed to the consumer each time. Before 1.21.2 the game makes no
+    // shader it was not told of; from 1.21.2 it makes them when asked, and this is not there.
+    //? if (fabric || quilt) && <1.21.2 {
+    /*public static void shader(String name, com.mojang.blaze3d.vertex.VertexFormat format,
+                              Consumer<net.minecraft.client.renderer.ShaderInstance> loaded) {
+        Identifier id = Identifier.fromNamespaceAndPath(fr.clixmods.livinghorizon.LivingHorizonClient.MOD_ID, name);
+        net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback.EVENT.register(context ->
+                context.register(id, format, loaded::accept));
+    }
+    *///?} elif neoforge && <1.21.2 {
+    /*public static void shader(String name, com.mojang.blaze3d.vertex.VertexFormat format,
+                              Consumer<net.minecraft.client.renderer.ShaderInstance> loaded) {
+        Identifier id = Identifier.fromNamespaceAndPath(fr.clixmods.livinghorizon.LivingHorizonClient.MOD_ID, name);
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterShadersEvent.class, event -> {
+            try {
+                event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), id, format), loaded);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+    *///?} elif forge && <1.21.2 {
+    /*public static void shader(String name, com.mojang.blaze3d.vertex.VertexFormat format,
+                              Consumer<net.minecraft.client.renderer.ShaderInstance> loaded) {
+        Identifier id = Identifier.fromNamespaceAndPath(fr.clixmods.livinghorizon.LivingHorizonClient.MOD_ID, name);
+        modBus.addListener((net.minecraftforge.client.event.RegisterShadersEvent event) -> {
+            try {
+                event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(), id, format), loaded);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+    *///?}
 
     /** Every client tick, after the game has done its own. */
     /**
@@ -194,16 +233,19 @@ public final class Events {
         //? if fabric || quilt {
         ClientEntityEvents.ENTITY_LOAD.register(listener::accept);
         //?} elif neoforge {
-        /*NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, event -> {
+        /*// Last, and only if no other mod cancelled it: a cancelled arrival never leaves again.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, EntityJoinLevelEvent.class, event -> {
             if (event.getLevel() instanceof ClientLevel level) listener.accept(event.getEntity(), level);
         });
         *///?} elif forge && >=1.21.6 {
         /*// The event can be cancelled; a listener that never cancels it says so by its priority.
-        EntityJoinLevelEvent.BUS.addListener(Priority.NORMAL, event -> {
+        // Last: a later listener's cancel stops the event before it, and a cancelled arrival never leaves.
+        EntityJoinLevelEvent.BUS.addListener(Priority.LOWEST, event -> {
             if (event.getLevel() instanceof ClientLevel level) listener.accept(event.getEntity(), level);
         });
         *///?} elif forge {
-        /*MinecraftForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
+        /*// Last, and only if no other mod cancelled it: a cancelled arrival never leaves again.
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, EntityJoinLevelEvent.class, (EntityJoinLevelEvent event) -> {
             if (event.getLevel() instanceof ClientLevel level) listener.accept(event.getEntity(), level);
         });
         *///?}

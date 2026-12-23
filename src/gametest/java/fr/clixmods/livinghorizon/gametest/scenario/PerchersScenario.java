@@ -8,11 +8,14 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -20,8 +23,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tits on a tree top, ducks on a pond, robins in a field, left to themselves: a perched
- * bird must stand on what it belongs on (leaves, water, dry ground) at its height, and a
+ * Tits on a tree top, ducks on a pond, robins in a field crossed by rows of slabs, left to
+ * themselves: a perched bird must stand on what it belongs on (leaves, water, dry ground) at
+ * its height, on a slab half a block lower than on a full block (issue #396), and a
  * hop must never cross more ground than a hop. Then the player walks up to the tits and
  * away again, and the leaves under one of them are broken: each time the birds must land
  * properly, without darting to and fro. Last, the player walks up to the ducks: they must
@@ -36,7 +40,7 @@ public final class PerchersScenario implements Scenario {
     private TestSingleplayerContext world;
     private int ground;
     private final Map<Ambience.Flyer, double[]> last = new IdentityHashMap<>();
-    private int misplaced, darts, checked;
+    private int misplaced, darts, checked, onSlabs;
     /** Per species, how many times a bird took off. */
     private final Map<Ambience.Species, Integer> takeoffs = new java.util.EnumMap<>(Ambience.Species.class);
     /** Per species, how many birds were seen. */
@@ -69,6 +73,12 @@ public final class PerchersScenario implements Scenario {
             Scene.command(world, "fill -24 " + (ground - 1) + " -68 24 " + (ground - 1) + " -20 water");
             Scene.command(world, "fill 30 " + (ground - 1) + " -24 70 " + (ground - 1) + " 24 farmland");
             Scene.command(world, "fill 30 " + ground + " -24 70 " + ground + " 24 wheat");
+            // Rows of bottom slabs across the field, where robins stand half a block lower.
+            for (int z = -23; z <= 23; z += 3) {
+                Scene.command(world, "fill 30 " + ground + " " + z + " 70 " + ground + " " + z + " air");
+                Scene.command(world, "fill 30 " + (ground - 1) + " " + z + " 70 " + (ground - 1) + " " + z
+                        + " smooth_stone_slab[type=bottom]");
+            }
 
             int waited = 0;
             while (waited < 3000 && (count(context, Ambience.Species.TIT) == 0 || count(context, Ambience.Species.DUCK) == 0)) {
@@ -96,6 +106,20 @@ public final class PerchersScenario implements Scenario {
             Scene.screenshot(context, this, "tits");
             look(context, 0, ground + 6, -6, 180f, 25f);
             Scene.screenshot(context, this, "ducks");
+            // A robin resting on a slab, close up from beside it: its feet on the slab's top.
+            double[] robin = onSlab(context);
+            Scene.log("perchers robin on a slab: " + (robin == null ? "none" : robin[0] + " " + robin[1] + " " + robin[2]));
+            if (robin != null) {
+                // Along the row of slabs, at the robin's height, the farmland a step higher each
+                // side; zoomed in from past the distance that scares it off.
+                context.runOnClient(minecraft -> minecraft.options.fov().set(30));
+                Scene.command(world, "tp @a " + (robin[0] - 9) + " " + (robin[1] + 0.2) + " " + robin[2] + " -90 1");
+                context.waitTicks(3);
+                Scene.screenshot(context, this, "robin-slab");
+                Scene.command(world, "tp @a " + (robin[0] - 4) + " " + (robin[1] + 7) + " " + robin[2] + " -90 60");
+                context.waitTicks(3);
+                Scene.screenshot(context, this, "robin-slab-above");
+            }
             context.runOnClient(minecraft -> minecraft.options.fov().set(70));
             Scene.command(world, "gamemode survival @a");
 
@@ -142,7 +166,8 @@ public final class PerchersScenario implements Scenario {
                 Scene.log("perchers ducks after being approached: " + (lost == null ? "all moved on the water" : lost));
                 if (lost != null) throw new AssertionError("Ducks approached: " + lost);
             }
-            Scene.log("perchers checked=" + checked + " misplaced=" + misplaced + " darts=" + darts);
+            Scene.log("perchers checked=" + checked + " misplaced=" + misplaced + " darts=" + darts
+                    + " onSlabs=" + onSlabs);
             if (checked == 0) throw new AssertionError("No perched bird to check");
             if (misplaced * 50 > checked) throw new AssertionError("Birds standing where they should not: " + misplaced);
             if (darts > 0) throw new AssertionError("Birds darting faster than a hop: " + darts);
@@ -181,6 +206,26 @@ public final class PerchersScenario implements Scenario {
         });
     }
 
+    /** A robin resting on a slab, still for a moment, or null. */
+    private static double[] onSlab(ClientGameTestContext context) {
+        for (int tries = 0; tries < 200; tries++) {
+            double[] found = context.computeOnClient(minecraft -> {
+                for (Ambience.Flyer flyer : FarPlayerTracker.get().ambience().flyers()) {
+                    if (flyer.species != Ambience.Species.ROBIN || !flyer.perched) continue;
+                    BlockPos under = BlockPos.containing(flyer.x, flyer.y - 0.25, flyer.z);
+                    if (minecraft.level.getBlockState(under).getBlock() instanceof SlabBlock
+                            && Math.abs(flyer.y - (under.getY() + 0.5)) < 0.05) {
+                        return new double[]{flyer.x, flyer.y, flyer.z};
+                    }
+                }
+                return null;
+            });
+            if (found != null) return found;
+            context.waitTick();
+        }
+        return null;
+    }
+
     /** Every tick for a while: where each perched bird stands, and how far it moved. */
     private void watch(ClientGameTestContext context, int ticks, String phase) {
         int before = misplaced, dartsBefore = darts;
@@ -209,8 +254,13 @@ public final class PerchersScenario implements Scenario {
                     BlockState below = level.getBlockState(new BlockPos(bx, top - 1, bz));
                     boolean water = below.getFluidState().is(FluidTags.WATER);
                     boolean on = tree ? below.is(BlockTags.LEAVES) : duck == water;
+                    // Where the block under it ends: a slab or farmland lower than a full block.
+                    BlockPos under = new BlockPos(bx, top - 1, bz);
+                    VoxelShape shape = below.getCollisionShape(level, under);
+                    double surface = water || shape.isEmpty() ? top : top - 1 + shape.max(Direction.Axis.Y);
+                    if (below.getBlock() instanceof SlabBlock) onSlabs++;
                     // A peck dips a bird a little, a duck rocks a little below the surface.
-                    double off = flyer.y - top;
+                    double off = flyer.y - surface;
                     if (!on || off > 0.4 || off < -0.25) {
                         misplaced++;
                         if (misplaced - before <= 3) {
