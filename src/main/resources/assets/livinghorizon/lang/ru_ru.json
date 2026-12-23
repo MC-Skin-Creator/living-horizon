@@ -564,6 +564,8 @@
   "livinghorizon.impostors.hint": "Нажмите на фигуру, чтобы увидеть все её снимки.",
   "livinghorizon.impostors.back": "Нажмите в любом месте или Esc, чтобы вернуться.",
   "livinghorizon.impostors.memory": "Видеопамять: %s из %s - картинки: %s, ожидает: %s",
+  "livinghorizon.impostors.live": "Живая текстура (пакеты шейдеров): %s×%s, %s МБ - фигур: %s",
+  "livinghorizon.impostors.live.none": "Живая текстура (пакеты шейдеров): не используется",
   "livinghorizon.impostors.tab.mobs": "Мобы",
   "livinghorizon.impostors.tab.entities": "Сущности",
   "livinghorizon.impostors.tab.players": "Игроки",

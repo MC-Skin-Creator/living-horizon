@@ -564,6 +564,8 @@
   "livinghorizon.impostors.hint": "Tüm resimlerini görmek için bir figüre tıklayın.",
   "livinghorizon.impostors.back": "Geri dönmek için herhangi bir yere tıklayın ya da Esc'ye basın.",
   "livinghorizon.impostors.memory": "Video belleği: %s / %s - resimler: %s, bekleyen: %s",
+  "livinghorizon.impostors.live": "Canlı doku (gölgelendirici paketleri): %s×%s, %s MB - %s figür",
+  "livinghorizon.impostors.live.none": "Canlı doku (gölgelendirici paketleri): kullanılmıyor",
   "livinghorizon.impostors.tab.mobs": "Canlılar",
   "livinghorizon.impostors.tab.entities": "Varlıklar",
   "livinghorizon.impostors.tab.players": "Oyuncular",

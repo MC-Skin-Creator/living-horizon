@@ -291,6 +291,121 @@ class LiveSlotsTest {
         assertFalse(slots.held(slot));
     }
 
+    @Test
+    void aCrowdMakesTheTextureGrowInsteadOfLeavingFiguresOut() {
+        LiveSlots slots = new LiveSlots(SIZE, 4 * SIZE);
+        // A crowd as it is seen: few near, most of them far. A texture of 1024 holds a few hundred.
+        double[] sizes = new double[50];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = i < 1 ? 200 : i < 4 ? 100 : i < 12 ? 40 : i < 40 ? 25 : 12;
+        Map<Integer, int[]> places = new HashMap<>();
+        int figures = 3000;
+        int[] held = new int[figures];
+        for (int i = 0; i < figures; i++) {
+            held[i] = slots.claim("mob " + i, -1, sizes[i % sizes.length]);
+            assertTrue(held[i] >= 0, "mob " + i + " left out");
+            places.put(held[i], new int[]{slots.x(held[i]), slots.y(held[i])});
+            slots.drawn(held[i], 1f);
+        }
+        assertEquals(figures, places.size());
+        assertEquals(4 * SIZE, slots.side());
+        slots.endFrame();
+        for (int i = 0; i < figures; i++) {
+            assertEquals(held[i], slots.claim("mob " + i, held[i], sizes[i % sizes.length]), "growing took a tile");
+            assertEquals(places.get(held[i])[0], slots.x(held[i]));
+            assertEquals(places.get(held[i])[1], slots.y(held[i]));
+        }
+    }
+
+    @Test
+    void theCellsStayWhereTheyWereAsTheTextureGrowsAndNeverOverlap() {
+        LiveSlots slots = new LiveSlots(SIZE, 4 * SIZE);
+        Set<Integer> taken = new HashSet<>();
+        for (int cell = 0; cell < 256; cell++) {
+            int slot = slots.claim("mob " + cell, -1, 250);
+            int side = slots.side(), x = slots.x(slot) - LiveSlots.GUTTER, y = slots.y(slot) - LiveSlots.GUTTER;
+            assertEquals(cell < 16 ? SIZE : cell < 64 ? 2 * SIZE : 4 * SIZE, side, "no larger than needed");
+            assertTrue(x >= 0 && y >= 0 && x + LiveSlots.CELL <= side && y + LiveSlots.CELL <= side, "cell " + cell + " out of the texture");
+            assertTrue(taken.add(y / LiveSlots.CELL * 256 + x / LiveSlots.CELL), "cell " + cell + " over another");
+        }
+        assertEquals(-1, slots.claim("one more", -1, 250), "full at its largest: its model");
+    }
+
+    @Test
+    void tilesNobodyClaimedGiveWayBeforeTheTextureGrows() {
+        LiveSlots slots = new LiveSlots(256, 512);
+        slots.claim("gone", -1, 250);
+        slots.endFrame();
+        slots.endFrame();
+        assertTrue(slots.claim("new", -1, 250) >= 0);
+        assertEquals(256, slots.side());
+    }
+
+    @Test
+    void aTextureMadeAgainShowsNothingUntilItsTilesAreDrawn() {
+        LiveSlots slots = new LiveSlots(256, 512);
+        int cow = slots.claim("cow", -1, 250);
+        slots.drawn(cow, 1f);
+        slots.endFrame();
+        slots.claim("cow", cow, 250);
+        int pig = slots.claim("pig", -1, 250);
+        assertEquals(512, slots.side());
+        assertEquals(cow, slots.showing(cow), "from the texture before, this frame still");
+        // The texture is made again after the world drew: the tiles claimed this frame are drawn in it at once.
+        slots.redraw();
+        assertEquals(-1, slots.showing(cow));
+        assertTrue(slots.drawn(cow, 1f));
+        assertTrue(slots.drawn(pig, 1f));
+        slots.endFrame();
+        assertEquals(cow, slots.showing(slots.claim("cow", cow, 250)), "no frame of model");
+    }
+
+    @Test
+    void theTextureShrinksBackOnceTheCrowdIsGoneForAWhile() {
+        LiveSlots slots = new LiveSlots(256, 1024);
+        int cow = slots.claim("cow", -1, 250);
+        slots.drawn(cow, 1f);
+        for (int i = 0; i < 10; i++) slots.claim("crowd " + i, -1, 250);
+        assertEquals(1024, slots.side());
+        for (int frame = 0; frame < LiveSlots.SHRINK_AFTER; frame++) {
+            assertEquals(cow, slots.claim("cow", cow, 250));
+            slots.endFrame();
+        }
+        assertEquals(1024, slots.side(), "not at once: the crowd may come back into view");
+        for (int frame = 0; frame < LiveSlots.KEEP + 2; frame++) {
+            assertEquals(cow, slots.claim("cow", cow, 250), "the figure left keeps its tile");
+            slots.endFrame();
+        }
+        assertEquals(256, slots.side());
+        slots.claim("pig", cow, 250);
+        assertEquals(512, slots.side());
+        slots.clear();
+        assertEquals(256, slots.side(), "a world left gives the room back");
+        assertEquals(0, slots.used());
+    }
+
+    @Test
+    void theFiguresLeftMoveInSoThatTheTextureShrinksAndNoneShowsItsModel() {
+        LiveSlots slots = new LiveSlots(SIZE, 4 * SIZE);
+        int[] held = new int[100];
+        for (int i = 0; i < 100; i++) held[i] = slots.claim("mob " + i, -1, 250);
+        assertEquals(4 * SIZE, slots.side());
+        // Four left, in the outermost cells, and never out of view.
+        for (int i = 0; i < 100; i++) slots.drawn(held[i], 1f);
+        slots.endFrame();
+        for (int frame = 0; frame < 2 * LiveSlots.KEEP + 2 * LiveSlots.SHRINK_AFTER; frame++) {
+            int before = slots.side();
+            for (int i = 96; i < 100; i++) {
+                held[i] = slots.claim("mob " + i, held[i], 250);
+                assertTrue(slots.showing(held[i]) >= 0, "mob " + i + " its model in frame " + frame);
+            }
+            assertEquals(before, slots.side(), "shrinks between frames only");
+            for (int i = 96; i < 100; i++) slots.drawn(held[i], 1f);
+            slots.endFrame();
+        }
+        assertEquals(SIZE, slots.side());
+        assertEquals(4, slots.used());
+    }
+
     /**
      * Frames of figures coming and going, growing and shrinking, handed over between two entities and
      * crowding the texture: a figure is only ever drawn from a tile last drawn with its own picture, two
@@ -300,7 +415,9 @@ class LiveSlotsTest {
     void manyFiguresNeverReadAnotherFiguresTile() {
         Random random = new Random(20261213);
         for (int round = 0; round < 20; round++) {
-            LiveSlots slots = new LiveSlots(round % 2 == 0 ? SIZE : 256, round % 2 == 0 ? SIZE : 256);
+            // One round in three growing from the smallest, its texture made again as LiveTiles does.
+            LiveSlots slots = round % 3 == 0 ? new LiveSlots(256, SIZE) : new LiveSlots(round % 2 == 0 ? SIZE : 256, round % 2 == 0 ? SIZE : 256);
+            int side = slots.side();
             int figures = 20 + random.nextInt(round % 2 == 0 ? 400 : 40);
             UUID[] ids = new UUID[figures];
             double[] pixels = new double[figures];
@@ -355,6 +472,11 @@ class LiveSlotsTest {
                     }
                 }
                 // The GUI pass: each tile drawn once, from the first of its figures.
+                if (side != slots.side()) {
+                    side = slots.side();
+                    slots.redraw();
+                    shows.clear();
+                }
                 for (int[] board : boards) {
                     if (slots.held(board[0]) && slots.drawn(board[0], 1f)) shows.put(board[0], ids[board[1]]);
                 }
