@@ -172,6 +172,7 @@ page, one file per game version and loader:
 | [Sodium](https://modrinth.com/mod/sodium) | From 0.8, the settings are also in Sodium's *Video Settings*. |
 | [GeckoLib](https://modrinth.com/mod/geckolib) | Its mobs are shown far away, animated, and as simplified pictures. |
 | [Immersive Aircraft](https://modrinth.com/mod/immersive-aircraft) | Its aircraft stay visible far away, where you left them. |
+| [Small Ships](https://modrinth.com/mod/small-ships) | Its ships stay visible far away, where you left them or with their crew aboard. |
 | [Ambient Birds](https://modrinth.com/mod/ambient-birds) | Its birds keep flying far away. |
 | [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) | Its crows, ravens and magpies keep flying far away. |
 | [Useless Reptile](https://modrinth.com/mod/useless-reptile) | Its dragons stay animated far away. |

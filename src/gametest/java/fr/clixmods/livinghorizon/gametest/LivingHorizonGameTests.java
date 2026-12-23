@@ -1,7 +1,10 @@
 package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.CrewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DeadMobsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DeadPlayersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
@@ -34,6 +37,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortRangeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SmallMobsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.SmallShipsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ComebackScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ShortViewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PopInScenario;
@@ -213,6 +217,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new VehiclesScenario(),
             new MobCategoriesScenario(),
             new ShipsScenario(),
+            new SmallShipsScenario(),
             new GlidersScenario(),
             new OutlinesScenario(),
             new RestingScenario(),
@@ -288,7 +293,10 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new RegressionScenario(),
             new BlinksScenario(),
             new MinecartsScenario(),
-            new OtherDimensionScenario());
+            new OtherDimensionScenario(),
+            new DeadMobsScenario(),
+            new DeadPlayersScenario(),
+            new CrewScenario());
 
     @Override
     public void runTest(ClientGameTestContext context) {

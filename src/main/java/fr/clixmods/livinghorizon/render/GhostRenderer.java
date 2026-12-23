@@ -641,14 +641,16 @@ public final class GhostRenderer {
                 if (skipped(puppet, false)) continue;
                 if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
                 Entity mount = config.showVehicles ? player.mountPuppet() : null;
-                if (config.impostorPlayers.on() && (mount == null ? impostor(minecraft, eye, puppet, partialTick, config)
+                // On a ship drawn under another player: seated, and a model like anyone on a vehicle with several.
+                boolean aboard = config.showVehicles && player.aboard();
+                if (config.impostorPlayers.on() && !aboard && (mount == null ? impostor(minecraft, eye, puppet, partialTick, config)
                         : impostorRiding(minecraft, eye, puppet, mount, partialTick, config))) {
                     continue;
                 }
                 EntityRenderState body = extract(dispatcher, puppet, partialTick);
-                if (mount == null) turned(puppet, body, partialTick);
+                if (mount == null && !aboard) turned(puppet, body, partialTick);
                 EntityRenderState mountState = mount == null ? null : extract(dispatcher, mount, partialTick);
-                if (mountState != null) Posture.seat(body);
+                if (mountState != null || aboard) Posture.seat(body);
                 add(frame, minecraft, eye, body, mountState, true, Mark.PLAYER, config, player.id());
             }
         }

@@ -1,6 +1,6 @@
 # How well each creature mod is supported
 
-One row per mod with an adapter in `compat/` (`CreatureCompats.KNOWN`). A pull request that
+One row per mod with an adapter in `compat/` (`CreatureCompats.KNOWN`), or checked without needing one. A pull request that
 changes the support of one updates its row in the same pull request; one that adds a mod adds it.
 
 Marks: ✅ checked in game by its scenario · 🟡 written and compiled, not checked in game here (a
@@ -22,6 +22,7 @@ loader or version the client game tests do not run, or a mod set that does not s
 | Entity Model Features | `EmfLink`: look, draw | every version | Which of a pack's models a mob wears in its picture's key (`modelVariant`, `reloaded`); figures drawn seated read as riding by its packs (`animatesSeated`, through `EmfMathMixin`) | `entityfeatures`, as above | ✅ | no |
 | Minecraft Comes Alive | `Mca`: look, offline look | 1.20.1 to 1.20.4, 1.21.1, 26.1 to 26.3 (all it ships) | The look of players who logged off kept and handed back (`seenLook`, `dressOffline`, `leftServer`), in their picture's key (`lookHash`); `McaLook` reads it on the server | `mca --with minecraft-comes-alive-reborn` (26.2: none for 1.21.11) | ✅ | no |
 | Epic Fight | `EpicFight`: puppet tick | NeoForge 1.21.1 (checked against 21.17) | Players who logged off animated by it (`beforePuppetTick`, `afterPuppetTick`) | none | 🟡 | no |
+| Small Ships | none: its ships are vehicles by shape (`track/Vehicles`) | Fabric up to 1.21.4, NeoForge and Forge | Its seven ships keep a copy with their sails; one ship drawn whoever is aboard (`FarPlayer.share`). In 2.0.2 the cog, the dhow and the galleon stay models: they do not fit a picture (`MAX_GROW`), their box being far smaller than they are | `smallships,crew --with small-ships` on 1.21.4 | ✅ 2.0.0-b2.1 on Fabric 1.21.4; 2.0.2 by hand on NeoForge 1.21.1 | yes |
 
 ## Open pull requests that add one
 

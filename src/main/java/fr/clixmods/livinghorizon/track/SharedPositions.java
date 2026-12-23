@@ -44,6 +44,8 @@ public final class SharedPositions {
     /** The last word on each player that came with their look and mount, which come every few seconds only. */
     private final Map<String, PositionsMessage.Player> dressed = new HashMap<>();
     private PositionsMessage.@Nullable Mobs lastMobs;
+    /** How many times the server said where the mobs are, never set back: tells a newer word from an older one. */
+    private int mobWords;
     /** The world's seed, when the server shares it, for this client to foresee the first animals itself. */
     private PositionsMessage.@Nullable Seed seed;
     private int ticksSinceNews = STALE_TICKS;
@@ -84,6 +86,7 @@ public final class SharedPositions {
                         mob.baby(), mob.variant(), mob.extra()));
             }
             lastMobs = message.mobs();
+            mobWords++;
         }
     }
 
@@ -198,6 +201,11 @@ public final class SharedPositions {
 
     public List<UUID> mobs() {
         return new ArrayList<>(mobs.keySet());
+    }
+
+    /** How many times the server said where the mobs are: {@link #mobs} is the last. */
+    int mobWords() {
+        return mobWords;
     }
 
     public @Nullable MobReport readMob(UUID id) {
