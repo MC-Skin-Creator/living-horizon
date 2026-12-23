@@ -1,5 +1,6 @@
 part: client
 kind: added
+refs: 555
 
 en: Added Minecraft 26.4.1 support, on Fabric and NeoForge.
 
