@@ -2,6 +2,20 @@
 
 ## Następna wersja
 
+## 0.22.1 — 2026-12-23
+
+### Klient
+
+#### Zmiany
+- Uproszczone obrazy odległych stworzeń są gotowe szybciej, zwłaszcza z Vulkanem. (#554)
+
+#### Poprawki
+- Naprawiono awarię, gdy świecące stworzenia, takie jak płomyki, są rysowane w oddali jako uproszczone obrazy, w światach z wieloma różnymi stworzeniami. (#545)
+- Więcej poprawek i ulepszeń.
+
+#### Zgodność
+- **Paczki shaderów**: Naprawiono odległe stworzenia, które zachowywały model 3D, gdy wiele z nich było w zasięgu wzroku przy opcji *Uproszczone stworzenia* ustawionej na *Oktaedryczny*. (#554)
+
 ## 0.22.0 — 2026-12-20
 
 Obsługa Minecrafta 26.4, tryb uproszczenia dla każdego rodzaju postaci oraz lżejsze i ostrzejsze uproszczone obrazy.

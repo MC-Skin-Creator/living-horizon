@@ -2,6 +2,20 @@
 
 ## Próxima versión
 
+## 0.22.1 — 2026-12-23
+
+### Cliente
+
+#### Cambios
+- Las imágenes simplificadas de las criaturas lejanas están listas antes, sobre todo con Vulkan. (#554)
+
+#### Correcciones
+- Corregido un cierre inesperado cuando criaturas que brillan, como los blazes, se dibujan a lo lejos como imágenes simplificadas, en mundos con muchas criaturas distintas. (#545)
+- Más correcciones y mejoras.
+
+#### Compatibilidad
+- **Paquetes de shaders**: Corregido que las criaturas lejanas conservaran su modelo 3D cuando había muchas a la vista con *Criaturas simplificadas* en *Octaédrico*. (#554)
+
 ## 0.22.0 — 2026-12-20
 
 Compatibilidad con Minecraft 26.4, un modo de simplificación para cada tipo de figura, e imágenes simplificadas más ligeras y nítidas.

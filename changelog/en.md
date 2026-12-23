@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.22.1 — 2026-12-23
+
+### Client
+
+#### Changed
+- Simplified images of distant mobs are ready sooner, most of all with Vulkan. (#554)
+
+#### Fixed
+- Fixed a crash when mobs that glow, such as blazes, are drawn as simplified images in the distance, in worlds with many different mobs. (#545)
+- More bug fixes and improvements.
+
+#### Compatibility
+- **Shader packs**: Fixed far mobs keeping their 3D model when many were in view with *Simplified Mobs* on *Octahedral*. (#554)
+
 ## 0.22.0 — 2026-12-20
 
 Minecraft 26.4 support, a simplification mode for each kind of figure, and lighter, sharper simplified images.

@@ -2,6 +2,20 @@
 
 ## Nächste Version
 
+## 0.22.1 — 2026-12-23
+
+### Client
+
+#### Geändert
+- Vereinfachte Bilder ferner Kreaturen sind schneller fertig, vor allem mit Vulkan. (#554)
+
+#### Behoben
+- Absturz behoben, der auftrat, wenn leuchtende Kreaturen wie Lohen in der Ferne als vereinfachte Bilder gezeichnet werden, in Welten mit vielen verschiedenen Kreaturen. (#545)
+- Weitere Fehlerbehebungen und Verbesserungen.
+
+#### Kompatibilität
+- **Shaderpakete**: Fehler behoben, bei dem ferne Kreaturen ihr 3D-Modell behielten, wenn viele zu sehen waren und *Vereinfachte Kreaturen* auf *Oktaeder* stand. (#554)
+
 ## 0.22.0 — 2026-12-20
 
 Unterstützung für Minecraft 26.4, ein Vereinfachungsmodus für jede Art von Figur und leichtere, schärfere vereinfachte Bilder.
