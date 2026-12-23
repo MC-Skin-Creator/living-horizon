@@ -572,3 +572,13 @@ deps.forge = "66.0.9"
 deps.forge_compat = "[66.0.9,)"
 # Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
 mod.pack_format = "97"
+
+["26.4.x-forge"]
+# Forge has no recommended 26.4 build yet; this is 26.4.1's latest. 67 is 26.4's Forge.
+mod.mc_compat = "[26.4,26.5)"
+mod.mc_releases = ["26.4", "26.4.1"]
+
+deps.forge = "68.0.1"
+deps.forge_compat = "[67.0.8,)"
+# Forge reads a mod's resources only through a pack.mcmeta: the game's resource pack format.
+mod.pack_format = "104"
