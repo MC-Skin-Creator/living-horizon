@@ -72,7 +72,7 @@ client class.
 |---|---|
 | Mod id / package | `livinghorizon` / `fr.clixmods.livinghorizon` |
 | Loaders | Fabric, Quilt (on the Fabric API), NeoForge (from 1.20.6), Forge: one node per game version and loader |
-| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x`, `26.3.x` and `26.4.x` (Fabric and NeoForge only: Forge has no build yet, and Quilt Loader stands in for a Fabric Loader older than 26.4's Fabric API asks for), through Stonecutter; a node covers the releases its table names |
+| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x`, `26.3.x` and `26.4.x` (not on Quilt: Quilt Loader stands in for a Fabric Loader older than 26.4's Fabric API asks for), through Stonecutter; a node covers the releases its table names |
 | Mappings | Official Mojang mappings on every target |
 | Java | 17 up to 1.20.4, 21 from 1.20.5, 25 on 26.x |
 | Command | `/livinghorizon` |
@@ -1611,8 +1611,10 @@ come back, add it here in the same pull request: this file is what the next sess
   access transformer, and a protected method made public there breaks every subclass that
   overrides it as protected. Fabric's access widener does not mind. Such a method is reached
   through a mixin `@Invoker` instead (`EntityRendererCullingInvoker`, `TextureStateAccessor`).
-- **26.4** (Fabric and NeoForge; no Forge build yet, and no Quilt node: Quilt Loader 0.30 and
-  0.31 say they are Fabric Loader 0.19.5, and 26.4's Fabric API wants 0.20, set for the node).
+- **26.4** (no Quilt node: Quilt Loader 0.30 and 0.31 say they are Fabric Loader 0.19.5, and
+  26.4's Fabric API wants 0.20, set for the node; those up to 0.163.0 take 0.19.3 but were made
+  for the snapshots, and the release crashes on them before any mod of ours. One Forge jar serves
+  26.4 and 26.4.1, whose Forge are 67 and 68).
   Loom 1.17 reads the game's LWJGL version as numbers and 26.4's is `3.4.3-mojang`: the node sets
   `fabric.loom.runtimeJavaCompatibilityVersion` below 19, which skips that check (Loom 1.18 and
   later fix it but need Gradle on Java 25). A pre-release is built the same way: the node and

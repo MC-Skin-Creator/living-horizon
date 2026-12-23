@@ -331,6 +331,7 @@ jobs:
           - '26.1.x-forge'
           - '26.2.x-forge'
           - '26.3.x-forge'
+          - '26.4.x-forge'
 
     name: build ${{ matrix.minecraft }}
     runs-on: ubuntu-latest
