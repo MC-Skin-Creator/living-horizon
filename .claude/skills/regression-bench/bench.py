@@ -958,6 +958,8 @@ def command_jars(args, config: dict) -> list[Path]:
     launch per release, node and profile, several at once. The later releases are compared with
     the first (or with --against); one release alone is compared with this machine's references,
     which are made first from the newest full release where there are none yet."""
+    # The crowds are played only when named.
+    args.profiles = args.profiles or ",".join(n for n, p in config["profiles"].items() if not p.get("crowd"))
     import jars
     from concurrent.futures import ThreadPoolExecutor
     tables = nodes_of(REPO)
@@ -994,7 +996,8 @@ def command_jars(args, config: dict) -> list[Path]:
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
         for name in names:
-            (jars.crowd_world if config["profiles"][name].get("crowd") else jars.scene)(HOME, game)
+            played = config["profiles"][name]
+            (jars.scene if not played.get("crowd") else jars.crowd_shaded_world if packs_of(played) else jars.crowd_world)(HOME, game)
         for name in names:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]

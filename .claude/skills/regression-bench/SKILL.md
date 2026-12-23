@@ -329,6 +329,13 @@ It is never part of a run unless named. Play two builds side by side, one game a
 bench.cmd jars --tag v0.22.0 --tag <build> --profiles crowd --parallel 1
 ```
 
+`crowd-shaders` is the same with a shader pack (Complementary, Sodium and Iris), for the live
+texture simplified mobs are drawn from there: a thousand mobs without AI on flat ground
+(`worlds/<game>/crowd-shaded-<CROWD_SHADED_VERSION>`), 45 to 125 blocks away, large on screen (field
+of view 30) and all pictured (`debugAllPictured`). The crowd above does not test it: its mobs are so
+small that they all fit. Read `mod.models` in `run.json`, the mobs left as 3D models: 166 to 208 with
+v0.22.0, none once the texture grows. `mod.since` holds the models and pictures every five seconds.
+
 ## Profiles
 
 `bench.toml` next to this file; `LH_BENCH_HOME/bench.toml` overrides it per key. A profile

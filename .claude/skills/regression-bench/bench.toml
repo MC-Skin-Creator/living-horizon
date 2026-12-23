@@ -90,6 +90,15 @@ crowd = true
 noise = 2
 tolerance = 6
 
+# A thousand mobs large on screen, all pictured, with a shader pack: those left as 3D models (`mod.models`).
+[profiles.crowd-shaders]
+max_pixels = 1000000
+mods = ["sodium", "iris"]
+shaderpacks = ["complementary-reimagined"]
+crowd = true
+noise = 10
+tolerance = 16
+
 # Between versions the game itself draws a little differently (its sky, its lighting): those
 # comparisons only inform, with these looser limits: `max_changed` is a share of the steady pixels.
 [cross_version]
