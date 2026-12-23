@@ -2,6 +2,20 @@
 
 ## Sonraki sürüm
 
+## 0.22.1 — 2026-12-23
+
+### İstemci
+
+#### Değişiklikler
+- Uzaktaki canlıların basit resimleri, özellikle Vulkan ile daha çabuk hazır oluyor. (#554)
+
+#### Düzeltmeler
+- Çok sayıda farklı canlının bulunduğu dünyalarda, blaze gibi parlayan canlılar uzakta basit resimler olarak çizildiğinde oluşan çökme düzeltildi. (#545)
+- Daha fazla hata düzeltmesi ve iyileştirme.
+
+#### Uyumluluk
+- **Gölgelendirici paketleri**: *Basit Canlılar* *Oktahedral* iken görüş alanında çok sayıda canlı olduğunda uzaktaki canlıların 3B modellerini koruması düzeltildi. (#554)
+
 ## 0.22.0 — 2026-12-20
 
 Minecraft 26.4 desteği, her figür türü için bir basitleştirme modu ve daha hafif, daha net basit resimler.

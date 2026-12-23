@@ -2,6 +2,20 @@
 
 ## Prochaine version
 
+## 0.22.1 — 2026-12-23
+
+### Client
+
+#### Changements
+- Les images simplifiées des créatures lointaines sont prêtes plus vite, surtout avec Vulkan. (#554)
+
+#### Corrections
+- Correction d'un plantage quand des créatures lumineuses, comme les Blazes, sont dessinées en images simplifiées au loin, dans les mondes aux nombreuses créatures différentes. (#545)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Packs de shaders**: Correction des créatures lointaines qui gardaient leur modèle 3D quand beaucoup étaient en vue avec *Créatures simplifiées* sur *Octaédrique*. (#554)
+
 ## 0.22.0 — 2026-12-20
 
 Prise en charge de Minecraft 26.4, un mode de simplification pour chaque type de créature, d'entité et de joueur, et des images simplifiées plus légères et plus nettes.
