@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -48,6 +49,8 @@ final class DistantHorizonsWorld implements FarWorldSource {
     private volatile @Nullable MethodHandle generationSteps;
     private MethodHandle dhWorld, loadedLevels, levelWrapper, dataProvider, providerRepo, sectionAt, newBytes, bytesOf;
     private @Nullable MethodHandle timestampAt;
+    /** The detail of its coarsest sections, as it says it: 14 (16 384 blocks across) up to 3.4.1, 26 from 3.5.0. */
+    private int coarsest = 14;
     /** Sections asked of its database, and those holding at least one chunk. */
     private final AtomicInteger sections = new AtomicInteger(), sectionsHeld = new AtomicInteger();
 
@@ -84,11 +87,17 @@ final class DistantHorizonsWorld implements FarWorldSource {
         final ConcurrentHashMap<Long, Long> tops = new ConcurrentHashMap<>();
         /** Which chunks of each section its database holds ({@link #holds}), and when that was read. */
         final ConcurrentHashMap<Long, long[]> held = new ConcurrentHashMap<>();
+        /** Its coarser sections, shared by many 64-block ones ({@link #coarseSteps}). */
+        final ConcurrentHashMap<Long, Steps> coarse = new ConcurrentHashMap<>();
         /** The database of the level last asked about, and that level. */
         volatile @Nullable Database database;
     }
 
     private record Database(Object level, Object repo) {
+    }
+
+    /** How far each column of a section was generated ({@code x * 64 + z}, 0 never), empty where there is no such section, and when it was read. */
+    private record Steps(byte[] columns, long readAt) {
     }
 
     /** A level opened for a read, in the era it was opened in. */
@@ -404,6 +413,8 @@ final class DistantHorizonsWorld implements FarWorldSource {
             newBytes = lookup.findConstructor(bytes, MethodType.methodType(void.class));
             bytesOf = lookup.findVirtual(bytes, "toByteArray", MethodType.methodType(byte[].class));
             timestampAt = Links.optional(lookup, repo, "getTimestampForPos", MethodType.methodType(Long.class, long.class));
+            Field root = Links.optionalField(provider, "ROOT_SECTION_DETAIL_LEVEL");
+            if (root != null) coarsest = root.getByte(null);
             generationSteps = lookup.findVirtual(repo, "getColumnGenerationStepForPos", MethodType.methodType(void.class, long.class, bytes));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             generationSteps = null;
@@ -451,66 +462,76 @@ final class DistantHorizonsWorld implements FarWorldSource {
         Object repo = repoOf(opened);
         if (repo == null) return null;
         long section = (long) sectionAt.invoke((byte) 6, sx, sz);
-        Object list = newBytes.invoke();
-        steps.invoke(repo, section, list);
-        byte[] generated = (byte[]) bytesOf.invoke(list);
-        sections.incrementAndGet();
-        if (generated.length == 0) {
-            // No steps: no such section, unless a row without them (cannot tell, then).
-            if (timestampAt != null && timestampAt.invoke(repo, section) != null) return null;
-            // Far off, Distant Horizons often keeps only coarser sections (generated there at a lower
-            // detail): 128 blocks and up, each column standing for several blocks. Read at the
-            // finest alone, all of its far terrain read as void (the End's islands past 1300 m).
-            return coarser(steps, repo, sx, sz);
-        }
-        if (generated.length != 64 * 64) return null;
-        long mask = 0;
-        // A column at (x, z) within the section is at x * 64 + z; 0 is a column never generated.
-        for (int chunk = 0; chunk < 16; chunk++) {
-            int fromX = (chunk >> 2) * 16, fromZ = (chunk & 3) * 16;
-            search:
-            for (int i = 0; i < 16; i++) {
-                for (int j = 0; j < 16; j++) {
-                    if (generated[(fromX + i) * 64 + fromZ + j] != 0) {
-                        mask |= 1L << chunk;
-                        break search;
-                    }
-                }
-            }
-        }
+        byte[] generated = steps(steps, repo, section);
+        // No steps: no such section, unless a row without them (cannot tell, then).
+        if (generated.length == 0 && timestampAt != null && timestampAt.invoke(repo, section) != null) return null;
+        if (generated.length != 0 && generated.length != COLUMNS) return null;
+        long mask = generated.length == 0 ? 0 : sectionMask(generated, sx, sz, 0);
+        mask = withCoarser(mask, sx, sz, coarsest,
+                (detail, x, z) -> coarseSteps(steps, repo, opened.era, (long) sectionAt.invoke((byte) detail, x, z)));
         if (mask != 0) sectionsHeld.incrementAndGet();
         return mask;
     }
 
-    /** The coarsest sections looked at for a chunk missing at the finest: 4096 blocks across. */
-    private static final int COARSEST = 12;
+    /** The columns of the section of a detail level at a place, in sections of that level, as {@link #steps}. */
+    interface CoarseSections {
+        byte[] at(int detail, int x, int z) throws Throwable;
+    }
 
     /**
-     * The chunks of a 64-block section that a coarser section holds terrain in, from the finest
-     * coarser one that exists: a bit each, as {@link #chunksHeld}; 0 where none does.
+     * The chunks of a 64-block section held at the finest ({@code mask}), with those its coarser
+     * sections hold. Far off, Distant Horizons often keeps only coarser ones (generated there at a
+     * lower detail): 128 blocks and up, each column standing for several blocks. Read at the finest
+     * alone, all of its far terrain read as void (the End's islands past 1300 m). From 3.5.0 it also
+     * draws a coarser section over the holes of a finer one, until those are generated.
      */
-    private long coarser(MethodHandle steps, Object repo, int sx, int sz) throws Throwable {
-        for (int detail = 7; detail <= COARSEST; detail++) {
+    static long withCoarser(long mask, int sx, int sz, int coarsest, CoarseSections sections) throws Throwable {
+        for (int detail = 7; detail <= coarsest && mask != ALL_CHUNKS; detail++) {
             int shift = detail - 6;
-            long section = (long) sectionAt.invoke((byte) detail, sx >> shift, sz >> shift);
-            Object list = newBytes.invoke();
-            steps.invoke(repo, section, list);
-            byte[] generated = (byte[]) bytesOf.invoke(list);
-            sections.incrementAndGet();
-            if (generated.length != 64 * 64) continue;
-            long mask = coarseMask(generated, sx, sz, shift);
-            if (mask != 0) sectionsHeld.incrementAndGet();
-            return mask;
+            byte[] generated = sections.at(detail, sx >> shift, sz >> shift);
+            if (generated.length == COLUMNS) mask |= sectionMask(generated, sx, sz, shift);
         }
-        return 0L;
+        return mask;
+    }
+
+    /** The columns of a section, 64 by 64 at every detail. */
+    private static final int COLUMNS = 64 * 64;
+    /** The 16 chunks of a 64-block section, a bit each. */
+    private static final long ALL_CHUNKS = 0xFFFFL;
+    /** Coarser sections kept, 4 kB each at most. */
+    private static final int COARSE_KEPT = 2_000;
+
+    /** How far each column of a section was generated, from its database: empty where it has no such section. */
+    private byte[] steps(MethodHandle steps, Object repo, long section) throws Throwable {
+        Object list = newBytes.invoke();
+        steps.invoke(repo, section, list);
+        sections.incrementAndGet();
+        return (byte[]) bytesOf.invoke(list);
+    }
+
+    /** {@link #steps} of a coarser section, kept for {@link #HELD_NANOS}: thousands of 64-block sections ask for the same ones. */
+    private byte[] coarseSteps(MethodHandle steps, Object repo, Era era, long section) throws Throwable {
+        long now = System.nanoTime();
+        Steps known = era.coarse.get(section);
+        if (known == null || now - known.readAt > HELD_NANOS) {
+            if (era.coarse.size() > COARSE_KEPT) era.coarse.clear();
+            era.coarse.put(section, known = new Steps(steps(steps, repo, section), now));
+        }
+        return known.columns;
     }
 
     /**
      * The chunks of the 64-block section {@code (sx, sz)} held in a section {@code shift} detail
-     * levels coarser, from its columns' generation steps ({@code x * 64 + z}, 0 never generated):
-     * a column covers 2^shift blocks, and the 64-block section is 64 >> shift of them from a corner.
+     * levels coarser (0: that section itself), from its columns' generation steps ({@code x * 64 + z},
+     * 0 never generated): a bit each, {@code x * 4 + z}. A column covers 2^shift blocks. Up to a
+     * shift of 6 the 64-block section is {@code 64 >> shift} columns from a corner; past it, it lies
+     * within a single column, which Distant Horizons only marks once all of it is generated.
      */
-    static long coarseMask(byte[] generated, int sx, int sz, int shift) {
+    static long sectionMask(byte[] generated, int sx, int sz, int shift) {
+        if (shift > 6) {
+            int x = sx >> (shift - 6) & 63, z = sz >> (shift - 6) & 63;
+            return generated[x * 64 + z] != 0 ? ALL_CHUNKS : 0L;
+        }
         int span = 64 >> shift, fromX = (sx & ((1 << shift) - 1)) * span, fromZ = (sz & ((1 << shift) - 1)) * span;
         // A chunk's 16 blocks, as columns of that section: one at least.
         int cols = Math.max(1, 16 >> shift);

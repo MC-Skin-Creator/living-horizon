@@ -16,7 +16,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 |---|---|---|---|---|---|---|
 | Found by reflection, off for the session when something is missing | ✅ `VoxyLink` | ✅ `DistantHorizonsLink` | ✅ `LodistanceLink` | 🟡 `FarViewLink` | 🟡 `EcstaticLink` | ✅ `FarfieldLink` (its client API), `FarfieldWorld` (its internals) |
 | Line in `/livinghorizon lod` | ✅ | ✅ | ✅ | 🟡 | 🟡 (says whether its far plane is matched) | ✅ linked |
-| Fallbacks across its versions | ✅ (0.2.18's rename; its shader pipeline looked up only with Iris, #467) | ✅ (2.3 to 3.3.4) | ❌ 0.8.7 only | 🟡 0.1.5 and 0.1.6 (no far mobs, no *Seamless*) to 0.1.7 | ❌ 1.4.1 only; its fog falloff falls back to its default | ❌ 1.3.2 only (API 1, from 1.2.0) |
+| Fallbacks across its versions | ✅ (0.2.18's rename; its shader pipeline looked up only with Iris, #467) | ✅ (2.3 to 3.5.0) | ❌ 0.8.7 only | 🟡 0.1.5 and 0.1.6 (no far mobs, no *Seamless*) to 0.1.7 | ❌ 1.4.1 only; its fog falloff falls back to its default | ❌ 1.3.2 only (API 1, from 1.2.0) |
 | Counters on our mixins into it | ✅ `renderOpaque` | ✅ its fades | — no mixin into it | — no mixin into it | — no mixin into it | — no mixin into it |
 | Loaders and versions | several | several | Fabric 26.3 only (all it ships) | Forge and NeoForge 1.20.1 to 1.21.4 (all it ships) | NeoForge 1.21.1 only (all it ships) | Fabric 1.20.1 to 26.3, NeoForge 1.21.1 to 26.3, Forge 1.20.1 (all it ships); checked on Fabric 1.21.11 |
 
@@ -33,7 +33,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | World or dimension left without a freeze | ✅ | ✅ (#248) | 🟡 reads take no lock | 🟡 reads take no lock and never call it | 🟡 no wait on it; a closed file is never read (it frees its memory) | 🟡 reads take no lock; its world asked again twice a second |
 | The player's dimension in single player | ✅ | ✅ | 🟡 its world follows the client's level | 🟡 its grid follows the client's level | — overworld only, single player only (all it draws) | 🟡 `LodWorldProvider.current`, its own choice |
 | Parallel reads | ✅ | ✅ | 🟡 | 🟡 a copy of its grid, read without locks | 🟡 its files' own locks | 🟡 its store's reads are thread-safe, each decoded section ours |
-| Terrain far off kept at a lower detail | — | ✅ its coarser database sections read (`DistantHorizonsWorld.coarser`) | — | — | — | 🟡 read at the finest level that holds it, down to 16-block voxels; its seed preview past that |
+| Terrain far off kept at a lower detail | — | ✅ its coarser database sections read, in the holes of the finer ones too, as coarse as that version keeps them (`DistantHorizonsWorld.withCoarser`) | — | — | — | 🟡 read at the finest level that holds it, down to 16-block voxels; its seed preview past that |
 
 ## 3. Depth
 
