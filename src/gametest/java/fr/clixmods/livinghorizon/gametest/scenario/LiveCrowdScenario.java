@@ -91,7 +91,7 @@ public final class LiveCrowdScenario implements Scenario {
                 return;
             }
             if (blinks > 0) throw new AssertionError("livecrowd: " + blinks + " blinks as the texture grew");
-            pastTheLargest(context);
+            pastTheLargest(context, world);
             // A few stay in view, wherever their tiles are: they must not hold the large texture.
             Scene.command(world, "kill @e[type=!player,sort=furthest,limit=" + (FEW + MANY - LEFT) + "]");
             // Fewer blocks to draw: the texture shrinks after a count of frames, slow without a graphics card.
@@ -109,13 +109,19 @@ public final class LiveCrowdScenario implements Scenario {
     }
 
     /** A crowd the largest texture has no room for at its size on screen: all pictures all the same, then sharp again. */
-    private void pastTheLargest(ClientGameTestContext context) {
+    private void pastTheLargest(ClientGameTestContext context, TestSingleplayerContext world) {
         double size = context.computeOnClient(minecraft -> FarConfig.get().minApparentPixels);
         context.runOnClient(minecraft -> {
             // Little *Mob Picture Memory* holds the texture to 4096, light enough for a machine without a graphics card.
             FarConfig.get().impostorMobMemory = 256;
             FarConfig.get().minApparentPixels = LARGE;
         });
+        // Out of view until their tiles are given back: a mob that still has one keeps it, however small.
+        Scene.command(world, "tp @a 0 -48 0 180 5");
+        for (int i = 0; i < 60 && context.computeOnClient(minecraft -> LiveTiles.used()) > 0; i++) context.waitTicks(10);
+        int kept = context.computeOnClient(minecraft -> LiveTiles.used());
+        if (kept > 0) throw new AssertionError("livecrowd: " + kept + " tiles still held by mobs out of view");
+        Scene.command(world, "tp @a 0 -48 0 0 5");
         context.waitTicks(20);
         int models = context.computeOnClient(minecraft -> PolygonStats.models());
         int pictures = context.computeOnClient(minecraft -> PolygonStats.impostors());
