@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import urllib.error
 import sys
@@ -440,6 +441,9 @@ def stop_tree(pid: int) -> None:
     except Exception:
         if WINDOWS:
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+        else:
+            # Gradle's own process: its daemon then stops the game it started.
+            os.kill(pid, signal.SIGTERM)
 
 
 def stray_games() -> None:
