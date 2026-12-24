@@ -1,5 +1,6 @@
 part: client
 kind: added
+refs: 558
 
 en: Added the video memory your graphics card has left under *Mob Picture Memory* and *Player Picture Memory*, with an error when it is full or when these settings may take more than is left. Not every graphics card says how much is free.
 

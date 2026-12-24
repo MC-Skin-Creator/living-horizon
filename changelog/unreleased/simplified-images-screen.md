@@ -1,5 +1,6 @@
 part: client
 kind: changed
+refs: 558
 
 en: The *Simplified Images* screen has a new look: search a figure, turn it with the mouse to see it from any side, and look at each of its images. It also opens from *Debug Options*.
 
