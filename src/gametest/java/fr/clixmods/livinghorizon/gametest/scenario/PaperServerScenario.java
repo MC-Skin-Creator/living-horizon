@@ -75,12 +75,14 @@ public final class PaperServerScenario implements Scenario {
                     false, true, null, new PositionsMessage.Mount("minecraft:horse", "{Tame:1b,Variant:513}", 0, 0.85, 0,
                     45f, 0f), new PositionsMessage.Look(null, null,
                     List.of("", "", "", "", "", "{count:1,id:\"minecraft:iron_helmet\"}")), 1_760_000_000_000L, false);
-            PositionsMessage.Mob cow = new PositionsMessage.Mob(FAR_COW, 3000, -60, 3000, MobKinds.kind("minecraft:cow"),
+            PositionsMessage.Mob cow = new PositionsMessage.Mob(FAR_COW, 600, -60, 600, MobKinds.kind("minecraft:cow"),
                     "minecraft:overworld", false, 0);
             Files.write(world.resolve("livinghorizon-positions.dat"), PositionsMessage.saved(List.of(ghost), List.of(cow)));
             Path log = dir.resolve("server.log");
             Process process = new ProcessBuilder(javaBinary(), "-Xmx2G", "-jar", "paper.jar", "nogui")
                     .directory(dir.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            // Stopped with the game whatever happens: a crashed run must not leave the port taken.
+            Runtime.getRuntime().addShutdownHook(new Thread(process::destroyForcibly));
             long until = System.nanoTime() + TimeUnit.MINUTES.toNanos(8);
             while (!Files.exists(log) || !Files.readString(log).contains("Done (")) {
                 if (!process.isAlive()) throw new AssertionError("the Paper server stopped as it started, see " + log);

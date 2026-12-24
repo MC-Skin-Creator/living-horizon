@@ -107,7 +107,11 @@ loom {
         // Resource packs to turn on, every zip in a folder: -Plh.resourcepacks=<folder>.
         findProperty("lh.resourcepacks")?.let { property("livinghorizon.resourcepacks", it.toString()) }
         // A Paper server's folder for the paperserver scenario (run.sh's --paper): -Plh.paper=<folder>.
-        findProperty("lh.paper")?.let { property("livinghorizon.paper", it.toString()) }
+        // The Fabric API's network synchronizer only knows its own test servers: off with a Paper one.
+        findProperty("lh.paper")?.let {
+            property("livinghorizon.paper", it.toString())
+            property("fabric.client.gametest.disableNetworkSynchronizer", "true")
+        }
         // The regression scenario runs /livinghorizon benchmark at its end: -Plh.perf=true.
         findProperty("lh.perf")?.let { property("livinghorizon.perf", it.toString()) }
         // The graphics backend, from 26.2: -Plh.graphics=vulkan; -Plh.vulkanValidation=true adds Vulkan's checks.

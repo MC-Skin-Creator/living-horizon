@@ -132,7 +132,7 @@ builds = [b for b in json.load(sys.stdin) if b["channel"] == "STABLE"]
 print(builds[0]["downloads"]["server:default"]["url"] if builds else "")')"
         [ -n "$url" ] && curl -sSfL -o "$PAPER_DIR/paper.jar" "$url" || { echo "game-test: no Paper build for $GAME_VERSION"; exit 2; }
     fi
-    (cd "$ROOT" && ./gradlew -p plugins jar --console=plain -q) || { echo "game-test: the plugin does not build"; exit 2; }
+    (cd "$ROOT" && ./gradlew -p plugins jar --console=plain -q --init-script "$ROOT/.github/scripts/central-mirror.gradle") || { echo "game-test: the plugin does not build"; exit 2; }
     rm -f "$PAPER_DIR"/plugins/livinghorizon-plugin-*.jar
     cp "$ROOT"/plugins/paper/build/libs/livinghorizon-plugin-*[0-9].jar "$PAPER_DIR/plugins/"
     # A new world every run: the scenario writes the world's file before the server starts.
