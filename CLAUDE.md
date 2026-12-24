@@ -179,7 +179,10 @@ years. Before such a pull request is opened:
   supported, not only the one just before;
 - add a unit test of the older versions' behaviour, which fails if the new one's applies to them;
 - run the game tests with the new version, the one before it, and the oldest that runs there. The
-  pull request says which versions were run, and which were only compared.
+  pull request says which versions were run, and which were only compared;
+- add the version that was the newest until then to the regression bench, as a profile of its own
+  (`distanthorizons@3.4`; `bench.toml`, *Older versions of a mod* in its `SKILL.md`), and run those
+  profiles there: each plays the `dhhill` and `guessedground` scenarios with no shader pack.
 
 What this comes from: Distant Horizons 3.5.0 draws coarse terrain in the holes of the finer one. Read
 that way for every version, *Only Over Terrain* would have left mobs floating over the holes that

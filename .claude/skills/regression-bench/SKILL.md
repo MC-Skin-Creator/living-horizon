@@ -71,7 +71,7 @@ bench.cmd mods [--update]                   # the mod versions pinned per game v
 bench.cmd runs
 ```
 
-A full run is 8 nodes by up to 7 profiles, a few minutes each: hours. Results are in
+A full run is 9 nodes by up to 9 profiles, a few minutes each: hours (`--profiles` for less). Results are in
 `LH_BENCH_HOME/results/<build>_<time>/`: `report.html` (open it, or publish it as an
 artifact for the user), per node and profile the pictures, `stats.json`, `game.log`.
 
@@ -345,6 +345,29 @@ on Forge); a pack missing for it is left out, and where no Iris fits the far ter
 Horizons on 1.20.2 and 1.20.4) the profile is played without Iris and its packs. Defaults: `vanilla`, `sodium`, `dh` (Distant
 Horizons) and `voxy` (Voxy), each without shaders, then with Photon, then with Complementary.
 `run` keeps a profile's first pack on from the start.
+
+### Older versions of a mod
+
+Players keep an old Distant Horizons for years, and what the mod does with one version must not
+break the others (CLAUDE.md, *A newer version of a mod never breaks the older ones*). A profile's mod
+may name a line of versions, `distanthorizons@2.4`: the newest 2.4.x, pinned apart from the others.
+`dh-plain` plays the newest version, `dh-2.3`, `dh-2.4`, `dh-3.2` and `dh-3.4` the older ones, all
+**without a shader pack**: `run` keeps `dh`'s first pack on, which turns Distant Horizons' fade off, and
+mobs painted over by that fade before 1.21.5 went unseen for it. Each lists its own `nodes`, played by
+default; `--nodes` plays it on any other.
+
+`run` also plays their `scenarios` in the same game: `dhhill` (mobs before its hill drawn, those behind
+hidden, with the GPU's answers too) and `guessedground` (*Only Over Terrain*). A scenario that fails
+marks the game **failed**, with no reference needed: these profiles are worth running before any is
+approved. `jars` plays no scenario, only the pictures.
+
+```
+bench.cmd run --ref develop --profiles dh-plain,dh-2.3,dh-2.4,dh-3.2,dh-3.4
+```
+
+**When a far terrain mod gets a new version**: add a profile for the line that was the newest until
+then, with the nodes where players keep it, in the pull request that supports the new one. `bench_test.py`
+(run by the CI) checks that the profiles name nodes and scenarios that exist.
 
 `speed_mods` are added to every game where they exist and fit: FerriteCore, Lithium (Canary on
 Forge), FastLoad, Smooth Boot, Noisium. Never one that changes what is drawn or slows

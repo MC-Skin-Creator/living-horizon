@@ -72,6 +72,59 @@ noise = 10
 tolerance = 16
 max_pixels = 12
 
+# Distant Horizons again, with no shader pack from start to end, its newest version then the older
+# ones players keep for years: what the mod does with one version must not break the others (CLAUDE.md,
+# "A newer version of a mod never breaks the older ones"). A shader pack hides some of it: it turns
+# Distant Horizons' fade off. `project@2.3` is the newest 2.3.x. One version per change in how the mod
+# reads Distant Horizons:
+#   2.3: the oldest supported, its database out of reach; 2.4: its database read, the oldest most played;
+#   3.2: before its rendering engines (3.3), no depth layout; 3.4: before coarse land fills holes (3.5)
+# `scenarios` are game tests `run` plays after the others, in the same game: one that fails marks the
+# game failed, with no reference needed. `nodes` are where the profile is played, unless `--nodes` says.
+[profiles.dh-plain]
+mods = ["sodium", "distanthorizons"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-2.3"]
+mods = ["sodium", "distanthorizons@2.3"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.20.1-forge", "1.21.1", "1.21.4", "1.21.8"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-2.4"]
+mods = ["sodium", "distanthorizons@2.4"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.20.1-forge", "1.21.1", "1.21.1-neoforge", "1.21.4", "1.21.11"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-3.2"]
+mods = ["sodium", "distanthorizons@3.2"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.21.1", "1.21.4", "1.21.11", "26.1.x", "26.2.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-3.4"]
+mods = ["sodium", "distanthorizons@3.4"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.21.1", "1.21.4", "1.21.11", "26.1.x", "26.2.x", "26.3.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
 [profiles.voxy]
 mods = ["sodium", "iris", "voxy"]
 shaderpacks = ["photon-shader", "complementary-reimagined"]

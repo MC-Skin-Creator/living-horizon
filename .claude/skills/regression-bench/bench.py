@@ -41,7 +41,7 @@ HOME = Path(os.environ.get("LH_BENCH_HOME", Path.home() / "living-horizon-bench"
 WINDOWS = os.name == "nt"
 SCENARIO = "regression"
 # Played right after it in the same game: mobs that vanish and come back, which no still picture shows.
-MOTION, MOTION_CLASS = "blinks", "BlinksScenario.java"
+MOTION = "blinks"
 SCENARIOS = Path("src/gametest/java/fr/clixmods/livinghorizon/gametest/scenario")
 USER_AGENT = "living-horizon-regression-bench"
 
@@ -171,15 +171,30 @@ def save_pins(pins: dict) -> None:
     pins_file().write_text(json.dumps(pins, indent=2, sort_keys=True), "utf-8")
 
 
+def named(mod: str) -> tuple[str, str]:
+    """A profile's mod, `project` or `project@line`: its Modrinth project, and the line of its versions
+    kept to ("2.4": the newest 2.4.x), "" for any."""
+    project, _, line = mod.partition("@")
+    return project, line
+
+
+def published(mod: str, game: str, loader: str) -> list[dict]:
+    """A mod's versions for a game version and loader, the newest first, of its line only."""
+    project, line = named(mod)
+    query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{loader}"]'
+    versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
+    return [v for v in versions if not line or re.match(re.escape(line) + r"(?![0-9])", v["version_number"])]
+
+
 def resolve(project: str, game: str, loader: str, pins: dict, update: bool) -> dict | None:
-    """The pinned version of a project for a game version: the newest release, else beta, else alpha
-    when first asked (or with --update). None when the project has none for that version."""
+    """The pinned version of a project (or of a line of it, `project@2.4`) for a game version: the
+    newest release, else beta, else alpha when first asked (or with --update). None when the project
+    has none for that version."""
     key = f"{project}@{loader}"
     if key in pins.setdefault(game, {}) and not update:
         return pins[game][key] or None
-    query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{loader}"]'
     try:
-        versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
+        versions = published(project, game, loader)
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
@@ -198,7 +213,7 @@ def resolve(project: str, game: str, loader: str, pins: dict, update: bool) -> d
 
 
 def fetched(project: str, pin: dict) -> Path:
-    path = HOME / "downloads" / project / pin["file"]
+    path = HOME / "downloads" / named(project)[0] / pin["file"]
     if not path.is_file():
         say(f"downloading {project} {pin['version']}")
         download(pin["url"], path)
@@ -329,12 +344,10 @@ def fitting(projects: list[str], game: str, loader: str, pins: dict, update: boo
         # (the newest Sodium breaks with every Iris of 1.21.3: an older Sodium does not). Never a far
         # terrain mod: an alpha of Distant Horizons from before the mod supports it is no test, and
         # the profile is played without shaders instead (command_jars).
-        for project in (target, asker) if asker not in FAR_TERRAIN else (target,):
+        for project in (target, asker) if named(asker)[0] not in FAR_TERRAIN else (target,):
             tried.setdefault(project, set()).add(jars[project].name)
-            query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{modrinth_loader}"]'
-            versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
             moved = False
-            for candidate in versions:
+            for candidate in published(project, game, modrinth_loader):
                 file = next((f for f in candidate["files"] if f["primary"]), candidate["files"][0])
                 if file["filename"] in tried[project]:
                     continue
@@ -410,6 +423,7 @@ def instance(node: str, game: str, name: str, profile: dict, pins: dict, update:
             shutil.copy2(jar, mods / jar.name)
     loaders = [v for v in (loader_needed(j) for j in jars) if v]
     return {"mods": mods if jars else None, "pack": pack, "loader": max(loaders, key=version_key) if loaders else None,
+            "scenarios": list(profile.get("scenarios", [])),
             "versions": {p: pins[game][f"{p}@fabric"]["version"] for p in profile.get("mods", [])}
             | ({project: pins[game][f"{project}@iris"]["version"]} if pack else {})}
 
@@ -440,13 +454,20 @@ def stray_games() -> None:
             process.kill()
 
 
+def scenarios_of(src: Path, more: list[str]) -> list[str]:
+    """What one game plays: the still scene, the one in motion, then a profile's own scenarios. An
+    older build that does not have one yet is played without it."""
+    known = "\n".join(f.read_text("utf-8") for f in sorted((src / SCENARIOS).glob("*.java")))
+    return [SCENARIO] + [name for name in (MOTION, *more) if f'return "{name}";' in known]
+
+
 def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     gradlew = src / ("gradlew.bat" if WINDOWS else "gradlew")
-    # An older build has no scene in motion: its still pictures alone.
-    last = MOTION if (src / SCENARIOS / MOTION_CLASS).is_file() else SCENARIO
+    scenarios = scenarios_of(src, setup["scenarios"])
+    last = scenarios[-1]
     command = [str(gradlew), f":{node}:runClientGameTest", "--configure-on-demand", "--console=plain",
-               f"-Plh.scenario={SCENARIO}" + (f",{MOTION}" if last == MOTION else "")]
+               "-Plh.scenario=" + ",".join(scenarios)]
     if setup["mods"]:
         command.append(f"-Plh.mods={setup['mods']}")
     if setup["pack"]:
@@ -513,7 +534,7 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     if perf_lines:
         (out / "perf.txt").write_text("\n".join(perf_lines) + "\n", "utf-8")
     result = {"ok": bool(ok), "exit": process.returncode, "stopped": stopped, "failures": failures,
-              "minutes": round((time.time() - started) / 60, 1), "versions": setup["versions"],
+              "minutes": round((time.time() - started) / 60, 1), "scenarios": scenarios, "versions": setup["versions"],
               "loader": setup["loader"]}
     (out / "run.json").write_text(json.dumps(result, indent=2), "utf-8")
     return result
@@ -918,6 +939,12 @@ def report(run: Path, summary: dict, config: dict) -> None:
 
 # --- Commands ----------------------------------------------------------------------------------
 
+def plays(profile: dict, node: str, asked: bool) -> bool:
+    """Whether a profile is played on a node: on its own `nodes` where it lists some (an old version
+    of a mod needs no check on every game version), unless the nodes were asked for by name."""
+    return asked or not profile.get("nodes") or node in profile["nodes"]
+
+
 def command_run(args, config: dict) -> Path:
     src, label = checkout(args.ref, config)
     if not (src / SCENARIOS / "RegressionScenario.java").is_file():
@@ -939,6 +966,8 @@ def command_run(args, config: dict) -> Path:
             continue
         game = tables[node]["mod"]["mc_releases"][-1]
         for name in names:
+            if not plays(config["profiles"][name], node, bool(args.nodes)):
+                continue
             setup = instance(node, game, name, config["profiles"][name], pins, args.update_mods,
                              config.get("speed_mods", []))
             save_pins(pins)
@@ -973,7 +1002,8 @@ def command_jars(args, config: dict) -> list[Path]:
         # References are only ever made by `approve`, once the user has validated a run: a release
         # approved on its own would hide the regressions it brought.
         have = references()
-        missing = [(n, p) for n in nodes for p in names if (n, p) not in have]
+        missing = [(n, p) for n in nodes for p in names
+                   if (n, p) not in have and plays(config["profiles"][p], n, bool(args.nodes))]
         if missing:
             say(f"no validated reference for {len(missing)} game(s) and profile(s) on this machine: "
                 + ", ".join(f"{n}/{p}" for n, p in missing) + "; they come out as new")
@@ -995,10 +1025,11 @@ def command_jars(args, config: dict) -> list[Path]:
         loader_pin = jars.loader_version(game, loader, pins, args.update_mods)
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
-        for name in names:
+        here = [name for name in names if plays(config["profiles"][name], node, bool(args.nodes))]
+        for name in here:
             played = config["profiles"][name]
             (jars.scene if not played.get("crowd") else jars.crowd_shaded_world if packs_of(played) else jars.crowd_world)(HOME, game)
-        for name in names:
+        for name in here:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]
             if loader in ("fabric", "quilt"):
