@@ -608,6 +608,14 @@ come back, add it here in the same pull request: this file is what the next sess
   (`ImpostorAtlas.awaited`, no time limit; `GhostRenderer.picture`). Never add a "meanwhile, its model", nor
   thresholds of the moment (the spyglass had its own): *Simplification Distance* and *Size* alone decide.
   The `nomodels` scenario checks it every tick, with and without `--shaders`.
+- **Ten times more mobs drawn through a spyglass than without** (the panel's *outside the view* the same
+  with and without it; the frame rate gone, mobs behind hills drawn though nothing shows): the view was
+  taken from the field of view in the options, and the zoom made every mob in it large enough to draw.
+  One out of the picture is never answered hidden by the GPU either. `GhostRenderer.view` reads the zoom of this
+  frame (`DepthFar.tanHalfFov`), never `options.fov()` alone. The `spyglassview` scenario checks it.
+- **The game frozen, then gone with nothing in the log, with *Boxes on Mobs* on** (thousands of mobs):
+  a box and a label were drawn for each mob remembered, 37 000 of them, those behind the player included.
+  `DebugMarks` draws the nearest in view, `MOST_BOXES` and `MOST_LABELS`; anything drawn once per mob needs a limit.
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.

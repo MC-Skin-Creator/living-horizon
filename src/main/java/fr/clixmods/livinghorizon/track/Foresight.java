@@ -785,11 +785,6 @@ public final class Foresight {
         }
     }
 
-    /** Whether the player looks through a spyglass now: what it shows is drawn however far. */
-    public boolean scoping() {
-        return scope != null;
-    }
-
     /** Whether a point is where the spyglass looks now: drawn there whatever <i>Mob Render Distance</i> says. */
     public boolean inScope(double x, double y, double z) {
         Scope seen = scope;

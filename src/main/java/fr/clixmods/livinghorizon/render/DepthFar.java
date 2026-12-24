@@ -55,9 +55,27 @@ public final class DepthFar {
      * view the game really draws with, which the option does not say while a spyglass is up.
      */
     public static double pixelsPerRadian(Minecraft minecraft) {
-        double height = Math.max(1, minecraft.getWindow().getHeight());
-        if (focal > 0f) return height * 0.5 * focal;
-        return height / (2.0 * Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0));
+        return Math.max(1, minecraft.getWindow().getHeight()) * 0.5 / tanHalfFov(minecraft);
+    }
+
+    /**
+     * The tangent of half the angle this frame shows from top to bottom, a spyglass's zoom included.
+     * From 26.1 the world is extracted before its projection is noted, which would be the last
+     * frame's: the camera, updated by then, says.
+     */
+    public static double tanHalfFov(Minecraft minecraft) {
+        //? if >=26.1 {
+        /*float fov = minecraft.gameRenderer.getMainCamera().getFov();
+        if (fov > 0f) return Math.tan(Math.toRadians(fov) / 2.0);
+        *///?} else {
+        if (focal > 0f) return 1.0 / focal;
+        //?}
+        return tanHalfFovOption(minecraft);
+    }
+
+    /** The same for the field of view set in the options, with nothing zooming. */
+    public static double tanHalfFovOption(Minecraft minecraft) {
+        return Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0);
     }
 
     /** The game's depth terms, read from this frame's projection: see {@link #terms(Minecraft)}. */

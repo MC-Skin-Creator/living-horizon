@@ -124,6 +124,8 @@ stonecutter parameters {
     replacements.regex(current.parsed >= "1.21.11") {
         replace("\\bIN_F3\\b", "IN_OVERLAY", "\\bIN_OVERLAY\\b", "IN_F3")
         replace("\\.getLookVector\\(\\)", ".forwardVector()", "\\.forwardVector\\(\\)", ".getLookVector()")
+        replace("\\.getUpVector\\(\\)", ".upVector()", "\\.upVector\\(\\)", ".getUpVector()")
+        replace("\\.getLeftVector\\(\\)", ".leftVector()", "\\.leftVector\\(\\)", ".getLeftVector()")
         replace("\\.location\\(\\)", ".identifier()", "\\.identifier\\(\\)", ".location()")
         replace("\\bnet\\.minecraft\\.Util\\b", "net.minecraft.util.Util", "\\bnet\\.minecraft\\.util\\.Util\\b", "net.minecraft.Util")
         replace("\\bnet\\.minecraft\\.client\\.renderer\\.RenderType\\b", "net.minecraft.client.renderer.rendertype.RenderType",

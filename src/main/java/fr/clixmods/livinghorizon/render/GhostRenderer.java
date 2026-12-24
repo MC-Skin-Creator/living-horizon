@@ -184,6 +184,12 @@ public final class GhostRenderer {
 
     /** The view this frame: where the camera looks, how wide, how many pixels a radian is. */
     private static double eyeX, eyeY, eyeZ, lookX, lookY, lookZ, viewCos, viewSin, pixelsPerRadian, drawnRange;
+    /**
+     * Through a spyglass, the picture's own sides as well as the circle round its corners: how far up and
+     * across it reaches, as tangents, and its two directions; 0 without one. That circle holds twice the
+     * picture, and the whole horizon just above it. Not without a spyglass: a mod may roll the camera.
+     */
+    private static double scopeHigh, scopeWide, upX, upY, upZ, leftX, leftY, leftZ;
     /** Figures drawn this frame, models or pictures, and those left out: for the debug panel. */
     private static int drawn, skipped;
     /** Pictures drawn this frame at a step of their walk, and the frame before: for the game tests. */
@@ -203,11 +209,20 @@ public final class GhostRenderer {
         lookX = look.x();
         lookY = look.y();
         lookZ = look.z();
-        double fov = Math.toRadians(minecraft.options.fov().get());
         int width = Math.max(1, minecraft.getWindow().getWidth()), height = Math.max(1, minecraft.getWindow().getHeight());
-        // Half the screen's diagonal, as an angle, with a margin for a quick turn of the head.
-        double aspect = width / (double) height;
-        double viewAngle = Math.atan(Math.tan(fov / 2) * Math.sqrt(1 + aspect * aspect)) + 0.15;
+        // As this frame is zoomed: with the options' field of view, a spyglass drew every mob round what it shows.
+        double tan = DepthFar.tanHalfFov(minecraft), usual = DepthFar.tanHalfFovOption(minecraft), aspect = width / (double) height;
+        double viewAngle = Apparent.viewAngle(tan, usual, aspect);
+        boolean scoping = minecraft.player != null && minecraft.player.isScoping();
+        scopeHigh = scoping ? Apparent.viewSide(tan, tan, usual) : 0;
+        scopeWide = scoping ? Apparent.viewSide(tan * aspect, tan, usual) : 0;
+        Vector3fc up = camera.upVector(), left = camera.leftVector();
+        upX = up.x();
+        upY = up.y();
+        upZ = up.z();
+        leftX = left.x();
+        leftY = left.y();
+        leftZ = left.z();
         viewCos = Math.cos(viewAngle);
         viewSin = Math.sin(viewAngle);
         pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
@@ -281,10 +296,7 @@ public final class GhostRenderer {
         FarConfig config = FarConfig.get();
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (distance < size * 2 + 4) return null;
-        if (config.optViewCulling
-                && Apparent.outsideView((dx * lookX + dy * lookY + dz * lookZ) / distance, size / distance, viewCos, viewSin)) {
-            return Mark.OUTSIDE;
-        }
+        if (config.optViewCulling && outsideView(dx, dy, dz, distance, size)) return Mark.OUTSIDE;
         if (mayVanish && config.optTinyCulling && config.minApparentPixels <= 0
                 && size / distance * pixelsPerRadian < 0.6) {
             return Mark.TINY;
@@ -293,11 +305,19 @@ public final class GhostRenderer {
     }
 
     /** Whether something {@code size} blocks tall standing at {@code x, y, z} is in the view this frame, or right by the camera. */
-    private static boolean inView(double x, double y, double z, double size) {
+    public static boolean inView(double x, double y, double z, double size) {
         double dx = x - eyeX, dy = y + size * 0.5 - eyeY, dz = z - eyeZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (distance < size * 2 + 4) return true;
-        return !Apparent.outsideView((dx * lookX + dy * lookY + dz * lookZ) / distance, size / distance, viewCos, viewSin);
+        return !outsideView(dx, dy, dz, distance, size);
+    }
+
+    /** Whether something {@code size} blocks across, its middle this far from the camera, is outside what this frame shows. */
+    private static boolean outsideView(double dx, double dy, double dz, double distance, double size) {
+        double ahead = dx * lookX + dy * lookY + dz * lookZ;
+        if (Apparent.outsideView(ahead / distance, size / distance, viewCos, viewSin)) return true;
+        return scopeHigh > 0 && (Apparent.pastSide(ahead, dx * upX + dy * upY + dz * upZ, size, scopeHigh)
+                || Apparent.pastSide(ahead, dx * leftX + dy * leftY + dz * leftZ, size, scopeWide));
     }
 
     private static @Nullable Mark count(@Nullable Mark why) {
@@ -881,8 +901,8 @@ public final class GhostRenderer {
         MobMemory memory = FarPlayerTracker.get().mobs();
         List<MobMemory.Remembered> shown = memory.shown(minecraft.level);
         // Out of view at a glance (Glance): not while each copy must say why it is left out (boxes,
-        // the trace of pictures), nor through the spyglass, which shows them however far.
-        Glance rows = config.optGlance && !LiveTrace.on && !(debug && DebugMarks.drawing()) && !memory.foresight().scoping()
+        // the trace of pictures).
+        Glance rows = config.optGlance && !LiveTrace.on && !(debug && DebugMarks.drawing())
                 ? memory.glance(shown) : null;
         // Behind terrain at a glance too, while the depth says which are.
         boolean hides = rows != null && config.hideOccludedMobs && Occlusion.atAGlance();
@@ -897,8 +917,10 @@ public final class GhostRenderer {
                 double dx = rows.x(row) - eyeX, dy = rows.y(row) - eyeY, dz = rows.z(row) - eyeZ;
                 double square = dx * dx + dy * dy + dz * dz;
                 int limit = creature ? config.mobMaxDistance : config.entityMaxDistance;
-                if (limit > 0 && square > (double) limit * limit) continue;
                 double width = rows.width(row), tall = rows.tall(row);
+                // Where the spyglass looks, as far as it looks.
+                if (limit > 0 && square > (double) limit * limit
+                        && !memory.foresight().inScope(rows.x(row), rows.y(row) + tall * 0.5, rows.z(row))) continue;
                 Mark why = count(why(dx + rows.middleX(row), dy + rows.middleY(row), dz + rows.middleZ(row),
                         Math.max(0.5, Math.max(tall, width)), true));
                 if (why != null) {
