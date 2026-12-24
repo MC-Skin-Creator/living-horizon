@@ -69,7 +69,7 @@ without the mod shares nothing. Code that a dedicated server loads (`LivingHoriz
 client class. What is shared, to whom and when lives in `PublisherCore`, plain Java with no game
 class, which the server plugins of `plugins/` run too (Paper and its forks), so that a server that
 cannot load the mod shares the same bytes: the `server-plugin` skill
-(`.claude/skills/server-plugin/`) says how they are built (Paper and Spigot, one jar), kept in step with `PositionsMessage`,
+(`.claude/skills/server-plugin/`) says how they are built (Paper, Spigot and Folia, one jar), kept in step with `PositionsMessage`,
 tested against a real server and released, and its `support.md` which platform shares what.
 
 | | |
@@ -1411,6 +1411,8 @@ come back, add it here in the same pull request: this file is what the next sess
   (`fabric.client.gametest.disableNetworkSynchronizer`, set with `-Plh.server`), or the first plugin
   message fails the run with "Network synchronizer in invalid state". A run that crashed leaves no
   server behind (a shutdown hook): "Failed to bind to port" in `server.log` is one still running.
+  On Folia, "Thread failed main thread check" or an entity read wrong: something read a player or a
+  mob off its region's thread; only `FoliaServer.capture` (on the player's own scheduler) reads them.
 - **Distant players gone after an update, the log saying "the server shares format vN"**: the
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else

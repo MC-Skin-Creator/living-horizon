@@ -188,8 +188,8 @@ sends goes out when that tick flushes the connections.
 
 A server that cannot load the mod shares the same positions with the plugin of `plugins/`
 (`livinghorizon-plugin-<version>.jar`), so that a client with the mod sees it as a modded server;
-the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, Leaf) and
-**Spigot**, from 1.20.1, one jar.
+the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, Leaf),
+**Spigot** and **Folia**, from 1.20.1, one jar.
 
 - It runs the mod's own `PublisherCore`, compiled into the plugin from the mod's sources with
   `PositionsMessage`, `ShareRules`, `ServerConfig` and what they use (plain Java, no class of the
@@ -203,6 +203,9 @@ the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, 
   without their variant, players who log off without their mount.
 - The plugin's code is compiled against Spigot's API, which Paper keeps; what only Paper has
   (`plugin/PaperData`) is compiled apart and loaded on Paper only.
+- On Folia, which has no main thread, each player's region thread takes a snapshot of them and of
+  the mobs around them every publication, and the core runs on the global thread from those
+  (`plugin/FoliaServer`). The mobs shared are those within the simulation distance of a player.
 - A message goes on `livinghorizon:positions` as a plugin message, its length first as a VarInt,
   which is how every loader's codec reads a byte array (`plugin/Channel`); only to a player whose
   client registered the channel (`minecraft:register`).
