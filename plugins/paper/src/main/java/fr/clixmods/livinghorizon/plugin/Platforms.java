@@ -10,6 +10,11 @@ final class Platforms {
         return present("com.destroystokyo.paper.profile.PlayerProfile");
     }
 
+    /** Folia: regions on threads of their own, no main thread. */
+    static boolean folia() {
+        return present("io.papermc.paper.threadedregions.RegionizedServer");
+    }
+
     private static boolean present(String name) {
         try {
             Class.forName(name, false, Platforms.class.getClassLoader());

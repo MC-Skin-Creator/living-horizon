@@ -6,3 +6,5 @@ description: Shares the positions of the players and the remembered mobs with th
 authors: [clixmods]
 website: https://github.com/MC-Skin-Creator/living-horizon
 load: POSTWORLD
+# Folia loads only the plugins that say they run on it; Paper and Spigot leave this out.
+folia-supported: true

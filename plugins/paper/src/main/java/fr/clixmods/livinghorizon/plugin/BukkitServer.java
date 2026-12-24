@@ -51,7 +51,7 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
     /** The players whose client registered the channel: those with the mod. */
     private final Set<UUID> listening = ConcurrentHashMap.newKeySet();
     /** Each kind of entity's number, 0 for those not shared: worked out once per type. */
-    private final Map<EntityType, Integer> kinds = new HashMap<>();
+    private final Map<EntityType, Integer> kinds = new ConcurrentHashMap<>();
     /** Each world by its dimension's id, as of the last time they were asked for. */
     private final Map<String, World> worlds = new HashMap<>();
 
