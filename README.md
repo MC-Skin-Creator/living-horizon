@@ -2,16 +2,10 @@
 
 # Living Horizon
 
-**LOD for mobs, players and entities: see them far past your render distance.**
-
-Distant Horizons and Voxy are level of detail (LOD) mods for the terrain. **Living Horizon**
-is one for what lives on it: distant mobs, villagers, players, boats and birds. It works with
-them, and with the game alone.
-
-- **See mobs from far away**, on the game's terrain and on Distant Horizons and Voxy terrain.
-- **See other players** thousands of blocks away, on a server with the mod.
-- **Built for large crowds**: distant entities have no AI and become simple pictures.
-- **Fabric, Quilt, NeoForge and Forge**, from Minecraft 1.20 to 26.4.
+**Living Horizon** is an LOD (level of detail) mod for mobs, players and other entities. It
+shows them far past your render distance, on the game's terrain and on the terrain of
+**Distant Horizons** and **Voxy**. It can also help performance: you can lower your simulation
+distance and still see a living world.
 
 > ⚠️ **This is a beta, so expect bugs.** I mainly play on 1.21.11 with Voxy, and it works
 > there. I have not tested every loader and game version. Found a bug? Tell me on the
@@ -20,75 +14,68 @@ them, and with the game alone.
 
 ## Features
 
-### Distant mobs and entities
+### Mobs on the horizon
 
-Mobs stay visible far past your render distance: animals, villagers, golems, monsters. So do
-boats and vehicles, where they were left. This works for any entity Minecraft can draw, those
-of other mods included. Choose which ones in *Mobs & Entities...*.
+You see mobs from far away, on the game's terrain and **on Distant Horizons and Voxy
+terrain**. This works for any entity Minecraft can draw, mobs and vehicles from other mods
+included. Choose which ones in *Mobs & Entities...*.
 
-Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
-mobs the game will put there, and where. A guessed mob may not be there when you arrive.
-This needs the mod on the server, and works in single player. Look through a spyglass to
-see them farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
+Land nobody has explored yet has mobs too. The mod guesses them from the world's seed, so a
+guessed mob may not be there when you arrive. This works in single player, and on a server
+with the mod. *Guess Nearby Mobs* shows them farther around you.
 
-### Distant players
+### Players at any distance
 
-Other players are visible thousands of blocks away, with their gear and their mount. This needs
-the mod on the server.
+Other players stay visible far past your render distance, with their gear and their mount.
+This needs the mod on the server.
 
-### Offline players
+**Players who logged off live on.** When a player logs off, a copy with their name appears
+where they left. It walks around, sits, opens chests and sleeps at night, until the player
+comes back.
 
-When a player logs off, a copy with their name appears where they left. It walks around, sits,
-opens chests and sleeps at night, until the player comes back. It is only visual: it cannot
-block you, and mobs ignore it.
-
-### Birds
+### Birds in the sky
 
 Birds fly over the land and are visible from far away: flocks, geese, birds of prey, gulls,
 ducks, bats... They land on trees, buildings, fields and beaches.
 
-## How the entity LOD works
+## Performance
 
-The farther an entity is, the less it costs:
+### No AI far away
 
-1. **Near you**, the game's own mobs, unchanged.
-2. **Where the game stops showing them**, light copies with no AI. They play ready-made
-   animations that fit the ground around them: they walk, graze and look around.
-3. **Farther away**, flat pictures instead of 3D models. Many games do this and call them
-   **impostors**. They cost much less to draw, so you can show many more entities.
+Distant mobs have no AI. They play ready-made animations that fit the ground around them.
+Players who logged off and birds have a small AI only when you are close.
 
-Mobs that the terrain hides are not drawn at all (*Skip Hidden Mobs*).
+Players who logged off are only visual. The world does not know they exist: they cannot block
+or push you, and mobs ignore them.
 
-It can also help performance: lower your simulation distance and still see a living world.
+### Simplified Entities
 
-### Settings that matter
+Far away, the mod draws a flat picture instead of a 3D model. Many games do this and call it
+an **impostor**. It costs much less to draw, so you can show many more entities.
 
-- A *Preset* (*Potato*, *Low*, *Normal*, *High*, *Ultra*) sets how many mobs and birds are
-  shown, how far, and from where they become pictures.
-- *Mob Render Distance*, *Entity Render Distance* and *Player Render Distance* choose how far
-  each is shown. *Max Mobs* chooses how many mobs at once.
-- *Simplified Mobs*, *Simplified Entities*, *Simplified Players* and *Simplified Birds* turn the
-  pictures on. *Classic* is a picture from eight sides. *Octahedral* is pictured from all
-  round and from above; birds do not have it. Keep *Simplified Mobs* on if you raise
-  *Mob Render Distance* or *Max Mobs*.
+Mobs, vehicles, players and birds each have their own setting: *Simplified Mobs*, *Simplified
+Entities*, *Simplified Players* and *Simplified Birds*. *Classic* takes pictures from eight
+sides. *Octahedral* takes them from all round and from above. Birds are *Classic* only.
+
+A *Preset* (*Potato*, *Low*, *Normal*, *High*, *Ultra*) sets how many mobs and birds are shown,
+and how far. Keep *Simplified Mobs* on if you raise *Mob Render Distance* or *Max Mobs*.
 
 **Careful:** *Max Mobs* and *Mob Render Distance* both on *Unlimited* can crash the game.
 
 ### Everything runs on your computer
 
-Your game handles the far animations, the offline players and the birds. The server only
-shares positions. So two players can see the same far mob doing different things.
+The server only shares positions. So two players can see the same far mob doing different
+things.
 
 ## Multiplayer
 
-Everything works in single player. You can join any server with the mod, and some features need
-it on the server too:
+Everything works in single player. On a server, some features need the mod on the server:
 
 | Feature | Single player | World opened to LAN | Server with the mod | Server without the mod |
 |---|---|---|---|---|
-| Distant mobs | ✓ | ✓ | ✓ | Only the mobs you met |
-| Distant players | — | ✓ | ✓ | ✗ |
-| Offline players | ✓ | ✓ | ✓, even those who left before you joined | Only those you saw leave |
+| Mobs on the horizon | ✓ | ✓ | ✓ | Only the mobs you met |
+| Players at any distance | — | ✓ | ✓ | ✗ |
+| Players who logged off | ✓ | ✓ | ✓, even those who left before you joined | Only those you saw leave |
 | Birds | ✓ | ✓ | ✓ | ✓ |
 
 - **Server**: put the same jar in the server's `mods/` folder (with the Fabric API on Fabric
@@ -200,16 +187,16 @@ label.
 <details>
 <summary>Why do mobs disappear in the distance in Minecraft?</summary>
 
-The server only sends mobs up to a certain distance, and the game stops drawing small ones even
-sooner. The game's *Entity Distance* setting moves that limit, but not past your render
-distance. Living Horizon keeps showing them from there on.
+The server only sends mobs up to a certain distance, and the game hides small ones even sooner.
+The game's *Entity Distance* setting changes that, but not past your render distance. Living
+Horizon keeps showing them.
 
 </details>
 
 <details>
 <summary>Do Distant Horizons and Voxy show mobs?</summary>
 
-They draw the far terrain, not the mobs on it. Living Horizon adds the mobs and players there.
+No, they draw the terrain. Living Horizon shows mobs and players on it.
 
 </details>
 
@@ -319,8 +306,8 @@ On a server, the mod only sends positions to the players who have it.
 <summary>Does the server need the mod?</summary>
 
 No. Almost everything works in single player, and you can join any server with it. But
-distant players need the mod on the server, and the server then shares more mobs and offline
-players. See *Multiplayer*.
+players at any distance need the mod on the server, and the server then shares more mobs and
+players who logged off. See *Multiplayer*.
 
 </details>
 
