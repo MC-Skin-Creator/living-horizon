@@ -1,5 +1,6 @@
 part: server
 kind: added
+refs: 559
 
 en: The server plugin now also runs on Spigot, sharing the same as on Paper. Before Minecraft 1.20.6, Spigot gives no mob's data: mobs are shared without their colours, and players who log off without their mount. (Minecraft 1.20.1 and later.)
 
