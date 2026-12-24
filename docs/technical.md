@@ -1797,14 +1797,48 @@ that a mob met in an earlier game is read back rather than baked.
 
 ### Preview
 
-*Simplified Images...* in the settings, or `/livinghorizon impostors` (`ui/ImpostorScreen`): every
-figure baked, a card each in a row that scrolls across, the figure turning round on itself (the
-eight views of a classic sheet, or the frames on the horizon of an octahedral one, in the order a
-camera going round meets them) and walking when its pictures walk; under it its name, *Classic* or
-*Octahedral*, and where, when and in which world its pictures were made. A click on a card shows
-its whole sheet as the atlas holds it; a click or Escape goes back. `ImpostorScreen.still` stops
-the figures for the game tests, which compare screenshots. *Rebuild* throws every picture away, on
-disk too, and bakes the figures on hand anew, even after a failed bake.
+*Simplified Images...* in the settings and in *Debug Options*, or `/livinghorizon impostors`
+(`ui/ImpostorScreen`). On the left, the figures baked, by tab (mobs, entities, players) and by name;
+on the right, the one chosen, in one of four views:
+
+- *Figure*: what a camera sees that the mouse turns round it (`OrbitCamera`, which picks a picture as
+  the world does, through `ImpostorViews`), beside a map of its pictures: the octahedral grid, its
+  middle straight above and its edge the horizon, or the eight classic views round the figure. The one
+  shown is outlined in yellow, the three the octahedral shader blends in blue, with their weights;
+- *Images*: the whole sheet, a tile a picture, numbered, with the side each was taken from;
+- *Atlas*: a page as the graphics card holds it, the rows of the figure outlined; its colours, its
+  texels as stored (a packed page), its normal map, its glow layer;
+- *Live*: the texture octahedral pictures are drawn from under a shader pack (`LiveTiles`).
+
+The first two show a layer (`SheetLayer`): the colours, the alpha, the normals, the depth or the glow,
+those the sheet has. `ImpostorPreview` reads the page back, once however many layers are asked for,
+and lays each out in a texture of its own, dropped 5 s after the screen last asked for it. A walk
+plays, or stops at one of its steps. The sheet and the two textures are zoomed with the wheel and
+moved with the mouse (`PanZoom`). `ImpostorScreen.still` stops the figures for the game tests, which
+compare screenshots. *Rebuild* throws every picture away, on disk too, and bakes the figures on hand
+anew, even after a failed bake.
+
+### The graphics card's memory
+
+Under *Mob Picture Memory* and *Player Picture Memory* a bar stands for the whole card: what others
+use, what the pictures take now, what these settings still let them take, what is free. When that is
+more than is left, or nothing is left, the text under it is an error in red; Sodium's page says the
+same at the end of both settings' tooltips, and the debug panel, F3 and the pictures' screen too.
+`GraphicsMemory` asks the driver, once a second at most and only while something shows it:
+
+| Graphics | Total | Free |
+|---|---|---|
+| OpenGL, NVIDIA's `GL_NVX_gpu_memory_info` (Mesa answers it too) | yes | yes |
+| OpenGL, AMD's `GL_ATI_meminfo` | asked of the system (OSHI) | yes |
+| OpenGL, neither (Intel on Windows, macOS) | asked of the system | no |
+| Vulkan with `VK_EXT_memory_budget` | yes | yes |
+| OpenGL on the processor (llvmpipe, the game tests) | no: it answers random numbers | no |
+
+Without the free part there is nothing to compare with, and never an error. A processor's own
+graphics count the system's memory they may take. `CardMemory` compares and `VideoMemoryText` puts it
+in words, both without the game: `CardMemoryTest` and `VideoMemoryTextTest` check them; the
+`videomemoryleft` scenario puts made-up cards (`GraphicsMemory.pretend`) under the settings, and the `sodium` one
+reads Sodium's tooltips.
 
 ## Far terrain depth
 
@@ -2347,12 +2381,17 @@ the GPU path asks Distant Horizons and Iris through reflection, too much for eve
 The switches are in *Debug Options...* in the settings, the F3 entries in the game's own
 debug options. `/livinghorizon debug` turns the panel and the boxes on or off together.
 
+What the mod says of itself is a list of subjects, `debug/DebugTopic`: mobs, impostors, far terrain,
+costs, spikes. Every view goes through that list, never one of its own: the panel has a page for each,
+the F3 screen an entry (`DebugHudEntry`), the performance log a group of lines (`PerfLog`). A new
+subject has to say what it shows to compile, and is then in all three; `DebugTopicTest` checks it.
+
 | Tool | Switch | What it shows |
 |---|---|---|
-| Panel | `debugHud` | Top left, in pages that fit the screen at any window size and GUI scale (`debug/panel/PanelLayout`: columns as tall as the screen, a page too wide for it split into parts, long text wrapped, tables shortened). A header on every page: the frame rate, the average frame time, the slowest 1 in 100 kept frames and the worst of 10 s, and a graph of the last 240 frames, a bar every two pixels for the worst of two frames (green, yellow over 33 ms, red a spike, cyan the mod's costliest section in that frame; `debug/FrameHistory`). The pages: *Mobs* (cost per tick and frame, the mobs remembered, chosen and built, and what became of every distant mob in the last frame), *Far terrain* (its reads and depth, occlusion, how far this server sends mobs, which optimisations are on), *Costs* (the cost per section below, as a table), *Spikes* (the 8 worst frames of the last 30 s, a spike being a frame over twice the usual and 8 ms longer, each with the three sections of the mod that cost the most in that very frame, or none). Page Down and Page Up turn the pages and their parts, End freezes the panel (numbers, graph and spikes) and lets it go on, Home (or `/livinghorizon debug reset`) forgets everything measured so far: the frames, the spikes, every section's times; rebound in the game's Controls. Only the page shown is read and laid out, once a tick (the numbers change no faster), and drawn every frame from what was laid out; only the *Costs* page asks for the GPU's times. With the panel off nothing is recorded. `DebugPages` builds the pages from numbers read beforehand, so `DebugPanelLayoutTest` lays them out in every language at the issue's window sizes and scales with the game's font and draws them into `build/ui-preview/debug-panel/` |
+| Panel | `debugHud` | Top left, hidden with the interface (F1) and while the F3 screen is open, under the lines kept on without F3 (`DebugOverlayMixin` says how far down they go), in pages that fit the screen at any window size and GUI scale (`debug/panel/PanelLayout`: columns as tall as the screen, a page too wide for it split into parts, long text wrapped, tables shortened). A header on every page: the frame rate, the average frame time, the slowest 1 in 100 kept frames and the worst of 10 s, and a graph of the last 240 frames, a bar every two pixels for the worst of two frames (green, yellow over 33 ms, red a spike, cyan the mod's costliest section in that frame; `debug/FrameHistory`). The pages: *Mobs* (cost per tick and frame, the mobs remembered, chosen and built, and what became of every distant mob in the last frame), *Impostors* (the polygons, birds and simplified images of the last frame, the video memory these take, the graphics card's), *Far terrain* (its reads and depth, occlusion, how far this server sends mobs, which optimisations are on), *Costs* (the cost per section below, as a table), *Spikes* (the 8 worst frames of the last 30 s, a spike being a frame over twice the usual and 8 ms longer, each with the three sections of the mod that cost the most in that very frame, or none). Page Down and Page Up turn the pages and their parts, End freezes the panel (numbers, graph and spikes) and lets it go on, Home (or `/livinghorizon debug reset`) forgets everything measured so far: the frames, the spikes, every section's times; rebound in the game's Controls. Only the page shown is read and laid out, once a tick (the numbers change no faster), and drawn every frame from what was laid out; only the *Costs* page asks for the GPU's times. With the panel off nothing is recorded. `DebugPages` builds the pages from numbers read beforehand, so `DebugPanelLayoutTest` lays them out in every language at the issue's window sizes and scales with the game's font and draws them into `build/ui-preview/debug-panel/` |
 | Cost per section | `debugHud` | The panel's *Costs* page, and `/livinghorizon`: for each part of the mod the last time, a smoothed average and the worst of the last 5 seconds, which an average alone hides (a save of 100 ms once a minute). A time is that of one call: choosing runs once a second (guessed mobs included, nested in it), so its time is spread over twenty ticks, while the other parts of the tick run every tick and those of the frame every frame. Sections: the client tick (following the server's mobs, choosing, building copies, reading the ground, motion, the copies resting between two looks included, resting players, birds, hidden mobs), the frame (extraction, each step of the far terrain's depth, the occlusion queries, baking and storing the flat pictures, submitting birds and flat pictures, drawing the debug panel itself), the saves with their size in bytes, the server's publication (whole, then its parts: reading the mobs, the guessed mobs, building and sending the messages, with the bytes sent) and the client's handling of what it receives. Over 2 ms shows yellow, over 8 ms red. With OpenGL the GPU's time is shown too for the depth steps, the occlusion boxes and the baking (`GL_TIME_ELAPSED` queries read a few frames later, never waited for), and so is what the game's thread allocates per tick; both are measured only while the panel or the command was asked for in the last 10 seconds. Each section is named `livinghorizon:<section>` in the game's profiler (F3 pie chart, spark). Code: `Profile`, `debug/ProfileHook`, `debug/GpuTimer` |
-| Panel in F3 | `living_horizon_mobs`, `living_horizon_terrain`, `living_horizon_costs` in the game's debug options (F3 + F6, from 1.21.9) | The panel's lines in the F3 screen, in three entries turned on one by one: the mobs on screen, the far terrain and the optimisations, the cost per section. Each is a group under a title with the mod's name (the group's own title from 26.4, a first line before), which no line of it repeats. `/livinghorizon debug` turns the three on too |
-| Polygons in F3 | `fake_entities` in the game's debug options (F3 + F6, from 1.21.9) | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; and a line of impostor sheets baked and waiting; under the title "Living Horizon: polygons, birds and impostors"; and the video memory the impostors take now, from the textures and buffers that exist (`ImpostorAtlas.videoMemory`): the mobs' pages (normal maps, glow layers and tables included) out of *Mob Picture Memory*, the players' out of *Player Picture Memory*, the impostor screen's previews, and what drawing views keeps (targets, read-back buffers, the picture thread's) and the live tiles' texture under a shader pack (`LiveTiles.memory`, 4 MB once made), the last two under *baking*. The `videomemory` scenario checks it against OpenGL's own sizes |
+| Panel in F3 | `living_horizon_mobs`, `fake_entities`, `living_horizon_terrain`, `living_horizon_costs`, `living_horizon_spikes` in the game's debug options (F3 + F6, from 1.21.9) | Each page of the panel as an entry of the F3 screen, turned on one by one; `/livinghorizon debug` turns them all on. Each is a group under a title with the mod's name (the group's own title from 26.4, a first line before), which no line of it repeats. `fake_entities` (*Impostors*) is on from the start |
+| Impostors | the panel's *Impostors* page, `fake_entities` in F3 | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; a line of impostor sheets baked and waiting; the video memory the impostors take now, from the textures and buffers that exist (`ImpostorAtlas.videoMemory`): the mobs' pages (normal maps, glow layers and tables included) out of *Mob Picture Memory*, the players' out of *Player Picture Memory*, the impostor screen's previews, and what drawing views keeps (targets, read-back buffers, the picture thread's) and the live tiles' texture under a shader pack (`LiveTiles.memory`, 4 MB once made), the last two under *baking*; the live texture; and the graphics card's memory. The `videomemory` scenario checks the count against OpenGL's own sizes |
 | Boxes (from 1.21.11) | `debugBoxes` | A box around every distant mob and player, seen through terrain, coloured by what became of it (below). A dot in the middle keeps it visible when the box is smaller than its lines. The nearest 1500 in view only, and the nearest 300 labels (`DebugMarks.MOST_BOXES`, `MOST_LABELS`) |
 | Game's mobs | `debugGameMobs` | Boxes around the mobs the game draws itself too |
 | Boxes per kind | `box*`, in *Boxes...* | The boxes and labels of one kind on their own switch: real ones drawn by the mod, copies, foreseen animals, players, those not drawn (the game's are `debugGameMobs`) |
