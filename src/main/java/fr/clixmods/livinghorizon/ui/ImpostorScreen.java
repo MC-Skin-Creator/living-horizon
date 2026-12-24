@@ -667,7 +667,7 @@ public final class ImpostorScreen extends Screen {
         lines.add(Component.translatable(KEY + "hint.page", wide, tall));
     }
 
-    /** The live texture, whole. */
+    /** The live texture, the figures upright; opened on the part that holds some. */
     private void drawLive(GuiGraphics graphics, int x, int y, int w, int h, List<Component> lines) {
         int side = LiveTiles.size();
         lines.add(Component.literal(DebugPages.live(I18n::get, side, LiveTiles.used())));
@@ -678,10 +678,11 @@ public final class ImpostorScreen extends Screen {
             }
             return;
         }
-        pan.fit(x, y, w, h, side, side, false, 0);
+        if (pan.fit(x, y, w, h, side, side, false, 0)) pan.enlarge(side / (double) Math.max(1, LiveTiles.reach()));
         int left = pan.screenX(0), top = pan.screenY(0), size = pan.screenX(side) - left;
         graphics.fill(left, top, left + size, top + size, SKY);
-        SheetDrawing.texture(graphics, LiveTiles.ID, side, side, 0, 0, side, side, left, top, size, size);
+        boolean flipped = LiveTiles.flipped();
+        SheetDrawing.texture(graphics, LiveTiles.ID, side, side, 0, flipped ? side : 0, side, flipped ? -side : side, left, top, size, size);
     }
 
     /** What a figure's pictures are and where they are, then where they come from. */

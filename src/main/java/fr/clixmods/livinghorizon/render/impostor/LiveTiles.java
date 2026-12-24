@@ -313,6 +313,16 @@ public final class LiveTiles {
         ImpostorAtlas.backend().read(texture, 0, side, side, done);
     }
 
+    /** Whether the texture's last row is the top of what it shows ({@link BakeBackend#liveFlipped}). */
+    public static boolean flipped() {
+        return ImpostorAtlas.backend().liveFlipped();
+    }
+
+    /** Pixels from the left and top of what the live texture shows that hold every tile. */
+    public static int reach() {
+        return SLOTS.reach();
+    }
+
     /** Pixels along a side of the live texture now, 0 without one. */
     public static int size() {
         return side;

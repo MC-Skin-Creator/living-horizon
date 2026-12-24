@@ -66,4 +66,14 @@ class PanZoomTest {
         pan.forget();
         assertTrue(pan.fit(10, 20, 200, 100, 512, 4096, false, 0));
     }
+
+    @Test
+    void enlargedItShowsItsTopLeftCorner() {
+        PanZoom pan = fitted();
+        double scale = pan.scale();
+        pan.enlarge(4);
+        assertEquals(4 * scale, pan.scale(), 1e-9);
+        assertEquals(0, pan.contentX(10), 1e-6);
+        assertEquals(0, pan.contentY(20), 1e-6);
+    }
 }

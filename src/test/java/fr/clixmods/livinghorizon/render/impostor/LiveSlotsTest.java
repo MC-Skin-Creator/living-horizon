@@ -24,6 +24,16 @@ class LiveSlotsTest {
     private static final int SIZE = 1024;
 
     @Test
+    void theReachHoldsEveryTile() {
+        LiveSlots slots = new LiveSlots(SIZE, SIZE);
+        assertEquals(0, slots.reach(), "nothing taken");
+        int slot = slots.claim(new Object(), -1, 10);
+        assertEquals(slots.tileSize(slot), slots.reach(), "one tile, in the corner");
+        slots.claim(new Object(), -1, 200);
+        assertTrue(slots.reach() > LiveSlots.CELL && slots.reach() <= SIZE, "a tile of another size takes a cell of its own");
+    }
+
+    @Test
     void aFigureKeepsItsTileFromOneFrameToTheNext() {
         LiveSlots slots = new LiveSlots(SIZE, SIZE);
         Object cow = new Object();

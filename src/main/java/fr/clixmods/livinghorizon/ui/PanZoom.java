@@ -49,6 +49,12 @@ final class PanZoom {
         keepInside();
     }
 
+    /** {@code times} larger, its top left corner staying where it is. */
+    void enlarge(double times) {
+        scale = Math.max(least, Math.min(Math.max(MOST, least), scale * times));
+        keepInside();
+    }
+
     void pan(double right, double down) {
         left += right;
         top += down;

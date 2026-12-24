@@ -33,7 +33,7 @@ final class SheetDrawing {
         return true;
     }
 
-    /** Part of a texture of {@code wide} by {@code tall} pixels, drawn {@code w} by {@code h}. */
+    /** Part of a texture of {@code wide} by {@code tall} pixels, drawn {@code w} by {@code h}; upside down from {@code py} up where {@code ph} is negative. */
     static void texture(GuiGraphics graphics, Identifier id, int wide, int tall, int px, int py, int pw, int ph,
                         int x, int y, int w, int h) {
         //? if >=1.21.6 {
