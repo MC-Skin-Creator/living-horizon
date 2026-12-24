@@ -1043,7 +1043,7 @@ public final class GhostRenderer {
         if (distance < DepthFar.of(minecraft) * 0.95
                 && (Occlusion.lookWhereKnown || !DrawnGround.known(minecraft.level, eye, entity.getX(), entity.getZ()))
                 && Occlusion.groundSeen(key, feetX, feetY, feetZ)) {
-            DrawnGround.seen(key);
+            DrawnGround.seen(key, eye, entity.getX(), entity.getZ());
             return false;
         }
         if (DrawnGround.shown(minecraft.level, eye, key, entity.getX(), entity.getZ())) return false;

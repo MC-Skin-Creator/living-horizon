@@ -193,6 +193,17 @@ public final class FarWorld {
         return false;
     }
 
+    /** Whether the only far terrain drawn is one whose world cannot be read ({@link FarWorldSource#unreadable}). */
+    public static boolean unreadable() {
+        boolean unreadable = false;
+        for (FarWorldSource source : SOURCES) {
+            if (!source.loaded()) continue;
+            if (!source.unreadable()) return false;
+            unreadable = true;
+        }
+        return unreadable;
+    }
+
     /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance, Farfield or Far View) and answering: there is a far world to read. */
     public static boolean present() {
         return source() != null;
@@ -237,7 +248,7 @@ public final class FarWorld {
         if (source == null) {
             String failure = status().failure();
             result.completeExceptionally(new IllegalStateException(failure != null ? failure
-                    : "no far-terrain mod is loaded (Voxy, Distant Horizons, Lodistance, Farfield, Far View or Ecstatic)"));
+                    : "no far-terrain mod is loaded (Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic or SeedGen Vulkanite)"));
             return result;
         }
         run(source, () -> {

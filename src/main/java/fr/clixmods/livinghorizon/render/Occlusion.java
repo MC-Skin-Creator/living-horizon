@@ -131,6 +131,14 @@ public final class Occlusion {
     }
 
     /**
+     * Whether {@link #groundSeen} looks at all. The boxes are drawn only for Skip Hidden Mobs:
+     * without it, the far world is asked as before.
+     */
+    public static boolean looksUnderfoot() {
+        return FarConfig.get().hideOccludedMobs && byDepth() && (FarDepth.gpuPath() || OcclusionQueries.oneDraw());
+    }
+
+    /**
      * Whether the GPU sees terrain right under a mob's feet, for {@link FarConfig#onlyOverTerrain}.
      * Two small boxes along the line of sight through the feet: one a little nearer and just above
      * them, one a little farther and just under them. The surface lies between them when the farther
@@ -143,12 +151,9 @@ public final class Occlusion {
      * @param x the feet, relative to the camera, with {@code y} and {@code z}
      */
     public static boolean groundSeen(Object key, double x, double y, double z) {
-        // The boxes are drawn only for Skip Hidden Mobs: without it, the far world is asked as before.
-        if (!FarConfig.get().hideOccludedMobs || !byDepth() || !(FarDepth.gpuPath() || OcclusionQueries.oneDraw())) {
-            return false;
-        }
+        if (!looksUnderfoot()) return false;
         // Without a far-terrain mod nothing is drawn past the game's chunks, which answer already.
-        if (!lookWhereKnown && !FarWorld.present()) return false;
+        if (!lookWhereKnown && !FarWorld.present() && !FarWorld.unreadable()) return false;
         FarDepth.needed();
         double distance = Math.sqrt(x * x + y * y + z * z);
         if (distance < 1) return false;

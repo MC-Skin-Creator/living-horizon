@@ -8,6 +8,7 @@ import fr.clixmods.livinghorizon.compat.terrain.mod.EcstaticTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.FarfieldTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.LodistanceTerrain;
+import fr.clixmods.livinghorizon.compat.terrain.mod.SeedGenVulkaniteTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.mod.VoxyTerrain;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 
@@ -29,7 +30,8 @@ public final class FarTerrainMods {
     /** Made on first use, on the client only: a dedicated server never loads an adapter. */
     private static final class All {
         static final FarTerrainMod[] LIST = {new VoxyTerrain(), new DistantHorizonsTerrain(), new LodistanceTerrain(),
-                new FarfieldTerrain(), new FarViewTerrain(), new EcstaticTerrain()};
+                new FarfieldTerrain(), new FarViewTerrain(), new EcstaticTerrain(),
+                new SeedGenVulkaniteTerrain()};
         static final String NONE = none(LIST);
     }
 

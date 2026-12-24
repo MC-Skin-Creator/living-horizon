@@ -1180,6 +1180,10 @@ come back, add it here in the same pull request: this file is what the next sess
   that changes more than the bracket saved throws: widen the bracket's `save`. A step that
   starts drawing into a framebuffer with colour must save `GlState.COLOUR` and set blending
   and the colour mask itself.
+- **Every distant mob hidden over a far-terrain mod's land, all of it drawn** (none with *Only Over
+  Terrain* off, dark purple boxes; SeedGen Vulkanite, issue #536): the mod is not in `FarTerrainMods`,
+  so its land reads as the void. One whose world cannot be read is still added there, its source
+  `unreadable()`: `DrawnGround` then goes by the terrain the GPU sees under the mobs. The `seedgen` scenario checks it.
 - **Another mod's vehicle vanishing far away** (an aircraft, a car, a tank gone past the render
   distance): an entity that is not alive is a vehicle only when its class declares
   `getControllingPassenger` again (steered: shown from the start, like a boat) or `positionRider`

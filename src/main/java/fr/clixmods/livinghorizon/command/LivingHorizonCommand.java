@@ -547,17 +547,17 @@ public final class LivingHorizonCommand {
             source.feedback(Component.translatable("livinghorizon.lod.missing"));
             return 0;
         }
-        if (status.failure() != null) {
-            source.feedback(Component.translatable("livinghorizon.lod.failed", status.name(), status.failure()));
-            return 0;
-        }
-        source.feedback(Component.translatable("livinghorizon.lod.source", status.name()));
+        // Its world not read, its depth and the ground under the mobs may still work: said as well.
+        boolean read = status.failure() == null;
+        source.feedback(read ? Component.translatable("livinghorizon.lod.source", status.name())
+                : Component.translatable("livinghorizon.lod.failed", status.name(), status.failure()));
         source.feedback(Component.translatable("livinghorizon.lod.depth", FarDepth.state()));
         for (Links.Report link : Links.report()) {
             source.feedback(Component.translatable("livinghorizon.lod.link", link.mod(), link.status()));
         }
         // At once, before the probe, which reads hundreds of columns and may answer late.
         source.feedback(Component.translatable("livinghorizon.lod.details", fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround.status()));
+        if (!read) return 0;
         Player self = source.player();
         Minecraft client = source.client();
         FarWorld.probe(self.getEyePosition(), self.getLookAngle(), 4096).whenComplete((hit, error) ->

@@ -30,6 +30,43 @@ public final class SodiumUi {
         }
     }
 
+    /** Another mod's setting of several choices on Sodium's screen, by its shown name, set and applied as a player would. */
+    public static void choose(String mod, String option, String choice) {
+        for (Object options : (List<?>) call(config(), "getModOptions")) {
+            if (!mod.equals(call(options, "configId"))) continue;
+            for (Object page : (List<?>) call(options, "pages")) {
+                for (Object group : (List<?>) call(page, "groups")) {
+                    for (Object candidate : (List<?>) call(group, "options")) {
+                        if (!option.equals(((Component) call(candidate, "getName")).getString())) continue;
+                        Class<?> choices = ((Enum<?>) call(candidate, "getValidatedValue")).getDeclaringClass();
+                        for (Object constant : choices.getEnumConstants()) {
+                            if (((Enum<?>) constant).name().equals(choice)) modify(candidate, constant);
+                        }
+                        call(config(), "applyAllOptions");
+                        return;
+                    }
+                }
+            }
+        }
+        throw new IllegalStateException("No option " + option + " of " + mod + " on Sodium's screen");
+    }
+
+    private static void modify(Object option, Object value) {
+        for (Class<?> type = option.getClass(); type != null; type = type.getSuperclass()) {
+            for (Method m : type.getDeclaredMethods()) {
+                if (!m.getName().equals("modifyValue") || m.isBridge()) continue;
+                try {
+                    m.setAccessible(true);
+                    m.invoke(option, value);
+                    return;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Sodium: modifyValue", e);
+                }
+            }
+        }
+        throw new IllegalStateException("No modifyValue on " + option.getClass());
+    }
+
     /** Living Horizon's pages, as Sodium holds them. */
     public static List<?> pages() {
         for (Object mod : (List<?>) call(config(), "getModOptions")) {

@@ -226,6 +226,12 @@ public final class OcclusionQueries {
         return last != null && last.fresh(frame);
     }
 
+    /** The GPU's last recent answer about this mob or box: true where a pixel of it shows, null with none. */
+    public static @org.jspecify.annotations.Nullable Boolean visible(Object key) {
+        Sighting last = ANSWERS.get(key);
+        return last != null && last.fresh(frame) ? last.visible : null;
+    }
+
     /** A copy takes over from its mob, perhaps in plain view: an old answer about it must not hide it. */
     public static void takesOver(Object key) {
         if (!answered(key)) letGo(ANSWERS.remove(key));
@@ -325,9 +331,7 @@ public final class OcclusionQueries {
         askedBoxes[at + 3] = (float) (x + half);
         askedBoxes[at + 4] = (float) (y + height);
         askedBoxes[at + 5] = (float) (z + half);
-        Sighting answer = ANSWERS.get(key);
-        if (answer == null || !answer.fresh(frame)) return null;
-        return answer.visible;
+        return visible(key);
     }
 
     /** For the debug panel. */
