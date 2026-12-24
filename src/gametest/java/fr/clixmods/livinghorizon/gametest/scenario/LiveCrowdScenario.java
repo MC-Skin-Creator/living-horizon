@@ -117,11 +117,11 @@ public final class LiveCrowdScenario implements Scenario {
             FarConfig.get().minApparentPixels = LARGE;
         });
         // Out of view until their tiles are given back: a mob that still has one keeps it, however small.
-        Scene.command(world, "tp @a 0 -48 0 180 5");
+        Scene.command(world, "tp @a 0 -60 0 180 5");
         for (int i = 0; i < 60 && context.computeOnClient(minecraft -> LiveTiles.used()) > 0; i++) context.waitTicks(10);
         int kept = context.computeOnClient(minecraft -> LiveTiles.used());
         if (kept > 0) throw new AssertionError("livecrowd: " + kept + " tiles still held by mobs out of view");
-        Scene.command(world, "tp @a 0 -48 0 0 5");
+        Scene.command(world, "tp @a 0 -60 0 0 5");
         context.waitTicks(20);
         int models = context.computeOnClient(minecraft -> PolygonStats.models());
         int pictures = context.computeOnClient(minecraft -> PolygonStats.impostors());
