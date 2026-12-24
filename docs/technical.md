@@ -1004,6 +1004,16 @@ which read models. `track/BlockMemory` keeps such blocks and `render/BlockFigure
   void by the same tests. The game's own drawing is left alone: a block is skipped while its
   renderer says it is near enough and its chunk is held. One whose chunk is gone never ticks. A
   renderer that throws has its kind left out, logged once.
+- **Simplified images** (`render/BlockPicture`, *Simplified Entities*, past the thresholds of every
+  figure). A block is a `StandingFigure`: baked, kept on disk and drawn as an entity is, classic or
+  octahedral, one image per look whichever way it faces (its state and saved data, less what never
+  shows), from a block entity of its own, so that a chest open as it is baked is pictured shut. It
+  keeps its model until the image is made, and for good when it is a player's head, when its
+  kind has had 64 looks, or when a look changes twice within a minute (`BlockLook`). The game's
+  three days of Christmas chests are looks of their own. The `blockcost` scenario measures what
+  images save. For 2000 blocks on 1.21.11, the game's thread took 14.5 ms a frame more as models,
+  4.7 as octahedral images and 3.9 as classic ones; the whole frame 16.4, 13.9 and 4.5, since that
+  machine drew on its CPU, where the octahedral shader is dear. Not measured on a graphics card.
 
 ## Birds
 
@@ -1089,7 +1099,8 @@ or the weather (`Ambience.summon`).
 In game: four settings, each on by default and on its own, each a mode (`Simplification`: *OFF*,
 *Classic*, *Octahedral*; the birds *OFF* or *Classic* only): *Simplified Mobs* (`impostors`),
 *Simplified Birds* (`impostorBirds`: the 3D birds, whatever else is drawn far away, so the
-pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles, mannequins and armour stands, the
+pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles, mannequins, armour stands and
+[blocks drawn as entities](#blocks-drawn-as-entities), the
 *Entities* tab of the list of mobs, `GhostRenderer.creature`) and *Simplified Players*
 (`impostorPlayers`). Past `impostorDistance` blocks, a distant figure is not extracted and
 submitted as a model: a flat picture of it, always turned to the camera, is drawn instead
@@ -2624,7 +2635,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 |---|---|---|---|---|
 | `impostors` | Simplified Mobs | `octahedral` | `off`, `classic`, `octahedral` | Far mobs drawn as a picture of themselves (see [Impostors](#impostors)), flat or octahedral |
 | `impostorBirds` | Simplified Birds | `classic` | `off`, `classic` | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
-| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles, mannequins and armour stands drawn as pictures too, from every height (the other decorations stay as they are, a few faces each); set from `impostors` when it came (layout 12) |
+| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles, mannequins, armour stands and block entities (chests, banners) drawn as pictures too, from every height (the other decorations stay as they are, a few faces each); set from `impostors` when it came (layout 12) |
 | `impostorPlayers` | Simplified Players | `octahedral` | `off`, `classic`, `octahedral` | Distant players become impostors too; off, they keep their whole model at any distance |
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
