@@ -75,5 +75,5 @@ The same as Paper, from snapshots each player's region thread takes every public
 | The client's registration reaches the backend, the backend's messages reach the client | ✅ | ✅ | `pluginserver --paper --proxy <proxy>` |
 | After a switch to another backend | 🟡 | 🟡 | both proxies send the client's registrations to the new backend; not driven by a scenario |
 | Players of the other backends | — | — | in other worlds: never shared |
-| The client tells the backends apart | ❌ | ❌ | it keys its memory by the proxy's address: a follow-up (a world's name shared by the server) |
+| The client tells the backends apart | ✅ | 🟡 | each server names its world (`PositionsMessage.WORLD`); the client keeps its memory under the proxy's address and that name. `pluginserver --proxy velocity` checks it; before 1.20.2 a backend without the mod keeps the last one's name |
 
