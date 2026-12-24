@@ -1246,7 +1246,7 @@ figures left in the outer ones moved in first, shown from their old tile until t
 
 **A crowd past the largest texture** is drawn with fewer pixels each, never as models: left without a
 tile, 14 000 mobs in view made 12 000 models a frame. `LiveSlots` counts what the frame's figures ask
-for, those left out included (`demand`), and `settle`, before the tiles are drawn, finds the most
+for, those left out included (`LiveDemand`), and `settle`, before the tiles are drawn, finds the most
 `detail` (the share of its pixels a tile keeps) that fits them in seven eighths of the cells, then lays
 every tile claimed this frame out anew. The boards follow (`ImpostorRenderer.moveLive`), every tile is
 drawn where it went at once, and those left out have one the frame after. The same layout is made for a

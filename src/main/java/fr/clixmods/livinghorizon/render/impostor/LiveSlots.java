@@ -65,8 +65,6 @@ final class LiveSlots {
     /** The owner of a tile its figure gave up for one of another size: shown until that one is drawn. */
     private static final Object HANDED_OVER = new Object();
 
-    /** The least share of their pixels tiles are drawn with, and the share of it each step down keeps. */
-    static final double LEAST_DETAIL = 1.0 / 16, STEP = 0.9;
     /** The share of the cells a crowd is laid out in, room left for newcomers; and may fill as its detail comes back. */
     static final double FILLED = 0.875, EASED = 0.625;
     /** Frames between two layouts made only for figures whose tile is too small for them. */
@@ -98,8 +96,8 @@ final class LiveSlots {
     private int[] asked;
     /** The share of its pixels along a side each tile is drawn with: 1 but for a crowd the largest texture has no room for. */
     private double detail = 1;
-    /** This frame's figures by the pixels they would show with every detail, those left out included. */
-    private final int[] demand = new int[MOST + 1];
+    /** What this frame's figures ask for, those left out included. */
+    private final LiveDemand demand = new LiveDemand();
     /** This frame's figures left without a tile, and those left in one too small. */
     private int leftOut, cramped;
     /** The frame the tiles were last laid out anew, and frames in a row there was room for more detail. */
@@ -148,7 +146,7 @@ final class LiveSlots {
      * {@link #settle} has made some.
      */
     int claim(Object who, int previous, double pixels) {
-        int full = (int) Math.min(Math.max(Math.ceil(pixels), SMALLEST), MOST), need = detailed(full, detail);
+        int full = (int) Math.min(Math.max(Math.ceil(pixels), SMALLEST), MOST), need = LiveDemand.detailed(full, detail);
         lastClaim = FIRST;
         if (previous < 0 || previous >= owner.length || !who.equals(owner[previous])) {
             // Another figure of the same owner (a copy and its mob, a puppet made again) finds its tile.
@@ -158,7 +156,7 @@ final class LiveSlots {
         }
         if (previous >= 0) {
             int size = cellSize[previous / PER_CELL];
-            if (claimed[previous] != frame) demand[full]++;
+            if (claimed[previous] != frame) demand.add(full);
             claimed[previous] = frame;
             asked[previous] = full;
             boolean keeps = keeps(size, need);
@@ -183,7 +181,7 @@ final class LiveSlots {
             lastClaim = RESIZED;
             return slot;
         }
-        demand[full]++;
+        demand.add(full);
         int slot = room(sizeFor(need));
         if (slot < 0) {
             lastClaim = FULL;
@@ -248,7 +246,7 @@ final class LiveSlots {
 
     /** What this frame's figures asked for, forgotten. */
     private void forgetFrame() {
-        Arrays.fill(demand, 0);
+        demand.clear();
         leftOut = 0;
         cramped = 0;
     }
@@ -266,37 +264,16 @@ final class LiveSlots {
      * null when nothing moved. As after {@link #redraw}, every tile moved is to be drawn this frame.
      */
     int @Nullable [] settle() {
-        if (side > largest) return layOut(fitting(cellsOf(largest), FILLED));
+        if (side > largest) return layOut(demand.fitting(cellsOf(largest) * FILLED));
         if (leftOut > 0 || cramped > 0 && frame - laidOut >= RELAY_AFTER) {
             // Never more detail here: a crowd coming and going would be laid out again and again.
-            double fits = Math.min(detail, fitting(cells, FILLED));
+            double fits = Math.min(detail, demand.fitting(cells * FILLED));
             // As small as they go already, and still too many: the rest are models.
-            return fits == detail && cellsFor(fits) > cells ? null : layOut(fits);
+            return fits == detail && demand.cells(fits) > cells ? null : layOut(fits);
         }
-        double eases = detail < 1 ? fitting(cells, EASED) : 1;
+        double eases = detail < 1 ? demand.fitting(cells * EASED) : 1;
         eased = eases > detail ? eased + 1 : 0;
         return eased > SHRINK_AFTER ? layOut(eases) : null;
-    }
-
-    /** The most detail this frame's figures leave {@code share} of {@code within} cells enough with. */
-    private double fitting(int within, double share) {
-        double fits = 1;
-        while (fits > LEAST_DETAIL && cellsFor(fits) > within * share) fits = Math.max(LEAST_DETAIL, fits * STEP);
-        return fits;
-    }
-
-    /** Cells this frame's figures fill, each tile drawn with {@code detail} of its pixels. */
-    private int cellsFor(double detail) {
-        int[] tiles = new int[SIZES.length];
-        for (int full = SMALLEST; full < demand.length; full++) tiles[sizeFor(detailed(full, detail))] += demand[full];
-        int filled = 0;
-        for (int size = 0; size < SIZES.length; size++) filled += (tiles[size] + perCell(size) - 1) / perCell(size);
-        return filled;
-    }
-
-    /** Pixels a tile shows of the {@code full} it would with every detail. */
-    private static int detailed(int full, double detail) {
-        return detail >= 1 ? full : Math.max(SMALLEST, (int) Math.ceil(full * detail));
     }
 
     /** The tiles claimed this frame laid out anew with {@code detail}, the others given back; where each went. */
@@ -312,7 +289,7 @@ final class LiveSlots {
         laidOut = frame;
         for (int slot = 0; slot < owners.length; slot++) {
             if (owners[slot] == null || owners[slot] == HANDED_OVER || claims[slot] != frame) continue;
-            int to = allocate(sizeFor(detailed(full[slot], detail)));
+            int to = allocate(sizeFor(LiveDemand.detailed(full[slot], detail)));
             if (to < 0) continue;
             take(to, owners[slot], full[slot]);
             went[slot] = to;
@@ -539,11 +516,11 @@ final class LiveSlots {
         claimed[slot] = frame;
         drawn[slot] = -1;
         asked[slot] = full;
-        wanted[slot] = detailed(full, detail);
+        wanted[slot] = LiveDemand.detailed(full, detail);
     }
 
     /** Tiles of size {@code size} a cell holds. */
-    private static int perCell(int size) {
+    static int perCell(int size) {
         return (CELL / SIZES[size]) * (CELL / SIZES[size]);
     }
 
