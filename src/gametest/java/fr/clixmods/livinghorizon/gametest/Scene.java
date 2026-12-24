@@ -32,6 +32,20 @@ public final class Scene {
     private Scene() {
     }
 
+    /**
+     * Runs what a scenario checks, and says how it went before its world closes: with Distant Horizons
+     * the game may hang there for good, and what follows (an error, "done") is never written.
+     */
+    public static void verdict(Scenario scenario, Runnable checks) {
+        try {
+            checks.run();
+        } catch (RuntimeException | Error e) {
+            log("scenario " + scenario.name() + " failed: " + e.getMessage());
+            throw e;
+        }
+        log("scenario " + scenario.name() + " passed");
+    }
+
     public static void log(String line) {
         System.out.println(LOG + line);
     }

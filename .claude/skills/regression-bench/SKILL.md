@@ -353,13 +353,17 @@ break the others (CLAUDE.md, *A newer version of a mod never breaks the older on
 may name a line of versions, `distanthorizons@2.4`: the newest 2.4.x, pinned apart from the others.
 `dh-plain` plays the newest version, `dh-2.3`, `dh-2.4`, `dh-3.2` and `dh-3.4` the older ones, all
 **without a shader pack**: `run` keeps `dh`'s first pack on, which turns Distant Horizons' fade off, and
-mobs painted over by that fade before 1.21.5 went unseen for it. Each lists its own `nodes`, played by
+mobs painted over by that fade up to 26.1 went unseen for it. Each lists its own `nodes`, played by
 default; `--nodes` plays it on any other.
 
 `run` also plays their `scenarios` in the same game: `dhhill` (mobs before its hill drawn, those behind
 hidden, with the GPU's answers too) and `guessedground` (*Only Over Terrain*). A scenario that fails
 marks the game **failed**, with no reference needed: these profiles are worth running before any is
 approved. `jars` plays no scenario, only the pictures.
+
+With Distant Horizons a game may hang for good as a test world closes. Each scenario therefore gives its
+verdict before (`Scene.verdict`: "scenario dhhill passed" or "failed" in the log); three minutes later the
+bench stops such a game and plays the scenarios left in another (`game-2.log`).
 
 ```
 bench.cmd run --ref develop --profiles dh-plain,dh-2.3,dh-2.4,dh-3.2,dh-3.4

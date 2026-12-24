@@ -131,7 +131,8 @@ public final class BlinksScenario implements Scenario {
                 context.runOnClient(minecraft -> minecraft.player.setPos(x, -54, 0));
                 tick(context, world, tick);
             }
-            flying = Math.max(flying, blinks(context, "to and fro"));
+            int standing = still, moving = Math.max(flying, blinks(context, "to and fro"));
+            Scene.verdict(this, () -> judge(standing, moving));
         } finally {
             context.runOnClient(minecraft -> {
                 LiveTrace.on = false;
@@ -142,6 +143,9 @@ public final class BlinksScenario implements Scenario {
                 minecraft.options.entityDistanceScaling().set(entities);
             });
         }
+    }
+
+    private static void judge(int still, int flying) {
         // Read by the regression bench, which calls any number that differs a change: the count only past the limit.
         Scene.log("regression stat blinks.still=" + (still <= STILL ? "ok" : still));
         Scene.log("regression stat blinks.flying=" + (flying <= FLYING ? "ok" : flying));

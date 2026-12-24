@@ -55,6 +55,36 @@ class OlderVersions(unittest.TestCase):
         self.assertTrue(bench.plays({}, "26.3.x", False))
 
 
+class HangingGames(unittest.TestCase):
+    """With Distant Horizons the game may hang for good as a test world closes."""
+
+    def after(self, *lines: str) -> bench.Progress:
+        progress = bench.Progress(["regression", "dhhill", "guessedground"])
+        for line in lines:
+            progress.read(f"[10:00:00] [Test thread/INFO] (Minecraft) [STDOUT]: LHTEST scenario {line}\n", 1000)
+        return progress
+
+    def test_a_world_that_closes_is_waited_for(self):
+        progress = self.after("regression done", "dhhill starts", "dhhill passed")
+        self.assertFalse(progress.hung(1000 + bench.CLOSING))
+        self.assertFalse(self.after("dhhill passed", "dhhill done", "guessedground starts").hung(9000))
+
+    def test_the_scenarios_after_a_hang_are_left_to_another_game(self):
+        progress = self.after("regression done", "dhhill passed")
+        self.assertTrue(progress.hung(1001 + bench.CLOSING))
+        self.assertEqual(["guessedground"], progress.left())
+        self.assertEqual([], self.after("guessedground passed").left())
+
+    def test_a_failure_said_before_the_hang_is_a_failure(self):
+        progress = self.after("dhhill failed: mobs show through Distant Horizons' hill")
+        self.assertTrue(progress.failed and progress.ended())
+        self.assertEqual([], progress.left())
+
+    def test_the_last_scenario_done_ends_the_game(self):
+        self.assertFalse(self.after("regression done", "dhhill done").ended())
+        self.assertTrue(self.after("guessedground passed", "guessedground done").ended())
+
+
 class Settings(unittest.TestCase):
     def setUp(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.object(bench, "HOME", Path(home)):

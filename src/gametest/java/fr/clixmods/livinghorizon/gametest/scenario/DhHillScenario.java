@@ -64,8 +64,10 @@ public final class DhHillScenario implements Scenario {
             config.onlyOverTerrain = false;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
-            build(context, world);
-            look(context);
+            Scene.verdict(this, () -> {
+                build(context, world);
+                look(context);
+            });
         } finally {
             context.runOnClient(minecraft -> {
                 minecraft.options.renderDistance().set(12);

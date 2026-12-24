@@ -51,24 +51,28 @@ public final class GuessedGroundScenario implements Scenario {
                 .setUseConsistentSettings(false)
                 .adjustSettings(settings -> settings.setSeed("living horizon"))
                 .create()) {
-            Scene.command(world, "gamerule advance_time false");
-            Scene.command(world, "time set noon");
-            Scene.command(world, "weather clear");
-            int[] last = null;
-            for (int round = 0; round < 18; round++) {
-                context.waitTicks(200);
-                int[] counts = count(context, (round + 1) * 10);
-                last = counts;
-                if (counts[1] > 20 && round >= 5) break;
-            }
-            Scene.screenshot(context, this, "guessed");
-            if (last != null && last[0] == 0) throw new AssertionError("guessedground: no column read directly, nothing was compared");
-            if (last != null && last[2] > Math.max(2, last[1] / 20)) {
-                throw new AssertionError("guessedground: " + last[2] + " guessed mobs judged over the void where Distant Horizons has terrain, of "
-                        + last[1]);
-            }
+            Scene.verdict(this, () -> look(context, world));
         } finally {
             Scene.configure(context, config -> config.debugBoxes = false);
+        }
+    }
+
+    private void look(ClientGameTestContext context, TestSingleplayerContext world) {
+        Scene.command(world, "gamerule advance_time false");
+        Scene.command(world, "time set noon");
+        Scene.command(world, "weather clear");
+        int[] last = null;
+        for (int round = 0; round < 18; round++) {
+            context.waitTicks(200);
+            int[] counts = count(context, (round + 1) * 10);
+            last = counts;
+            if (counts[1] > 20 && round >= 5) break;
+        }
+        Scene.screenshot(context, this, "guessed");
+        if (last != null && last[0] == 0) throw new AssertionError("guessedground: no column read directly, nothing was compared");
+        if (last != null && last[2] > Math.max(2, last[1] / 20)) {
+            throw new AssertionError("guessedground: " + last[2] + " guessed mobs judged over the void where Distant Horizons has terrain, of "
+                    + last[1]);
         }
     }
 

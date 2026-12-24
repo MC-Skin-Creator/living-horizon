@@ -461,11 +461,63 @@ def scenarios_of(src: Path, more: list[str]) -> list[str]:
     return [SCENARIO] + [name for name in (MOTION, *more) if f'return "{name}";' in known]
 
 
+# Seconds a game may take to close a world once its scenario gave its verdict: with Distant Horizons
+# the game may hang there for good.
+CLOSING = 180
+
+
+class Progress:
+    """What a game's log says of the scenarios it plays, line after line."""
+
+    def __init__(self, scenarios: list[str]):
+        self.scenarios = scenarios
+        self.done: list[str] = []
+        self.failed = False
+        self.verdict: tuple[str, float] | None = None
+
+    def read(self, line: str, now: float) -> None:
+        said = re.search(r"LHTEST scenario (\S+) (done|passed|failed)", line)
+        if said and said[2] == "done":
+            self.done.append(said[1])
+            self.verdict = None
+        elif said:
+            self.verdict = (said[1], now)
+            self.failed |= said[2] == "failed"
+        elif "AssertionError" in line:
+            self.failed = True
+
+    def ended(self) -> bool:
+        """Nothing more to wait for but the game closing; one whose scenario failed may never close."""
+        return self.failed or self.scenarios[-1] in self.done
+
+    def hung(self, now: float) -> bool:
+        return self.verdict is not None and now - self.verdict[1] > CLOSING
+
+    def left(self) -> list[str]:
+        """The scenarios still to play after the one that gave its verdict and never closed its world."""
+        return self.scenarios[self.scenarios.index(self.verdict[0]) + 1:] if self.verdict and not self.failed else []
+
+
 def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int) -> dict:
+    """Every scenario of a profile, in one game, or in a new one after a scenario whose world never closed."""
+    left, games = scenarios_of(src, setup["scenarios"]), []
+    while left:
+        result, left = play_game(src, node, setup, out, perf, base_loader, timeout, left, len(games))
+        games.append(result)
+    whole = {**games[-1], "ok": all(game["ok"] for game in games),
+             "stopped": next((game["stopped"] for game in games if game["stopped"]), None),
+             "failures": [failure for game in games for failure in game["failures"]][:20],
+             "minutes": round(sum(game["minutes"] for game in games), 1),
+             "scenarios": scenarios_of(src, setup["scenarios"]), "games": len(games)}
+    (out / "run.json").write_text(json.dumps(whole, indent=2), "utf-8")
+    return whole
+
+
+def play_game(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int,
+              scenarios: list[str], number: int) -> tuple[dict, list[str]]:
+    """One game, and the scenarios it leaves to another."""
     out.mkdir(parents=True, exist_ok=True)
     gradlew = src / ("gradlew.bat" if WINDOWS else "gradlew")
-    scenarios = scenarios_of(src, setup["scenarios"])
-    last = scenarios[-1]
     command = [str(gradlew), f":{node}:runClientGameTest", "--configure-on-demand", "--console=plain",
                "-Plh.scenario=" + ",".join(scenarios)]
     if setup["mods"]:
@@ -476,7 +528,7 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
         command.append(f"-Plh.loader={setup['loader']}")
     if perf:
         command.append("-Plh.perf=true")
-    log_path = out / "game.log"
+    log_path = out / ("game.log" if number == 0 else f"game-{number + 1}.log")
     shots = src / "build" / "run" / "clientGameTest" / "screenshots"
     if shots.is_dir():
         shutil.rmtree(shots, ignore_errors=True)
@@ -485,26 +537,24 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
         process = subprocess.Popen(command, cwd=src, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace")
-        seen = {"done": False, "ended": False}
+        progress = Progress(scenarios)
 
         def pump():
             for line in process.stdout:
                 log.write(line)
-                if f"LHTEST scenario {last} done" in line:
-                    seen["done"] = seen["ended"] = True
-                # A game whose scenario failed may never close.
-                elif "AssertionError" in line:
-                    seen["ended"] = True
+                progress.read(line, time.time())
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
-        stopped = None
+        stopped, left = None, []
         while process.poll() is None:
             time.sleep(2)
-            if seen["ended"] and done_at is None:
+            if progress.ended() and done_at is None:
                 done_at = time.time()
             if done_at and time.time() - done_at > 120:
                 stopped = "hung after the scenario ended"
+            elif progress.hung(time.time()):
+                stopped, left = f"hung closing the world of {progress.verdict[0]}", progress.left()
             elif time.time() - started > timeout * 60:
                 stopped = f"stopped after {timeout} minutes"
             if stopped:
@@ -515,8 +565,9 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
         reader.join(timeout=10)
     text = log_path.read_text("utf-8", "replace")
     failures = [l.strip() for l in text.splitlines()
-                if re.search(r"AssertionError|What went wrong|FAILED|Exception in thread", l)][:20]
-    ok = seen["done"] and not any("AssertionError" in f for f in failures) and (process.returncode == 0 or stopped)
+                if re.search(r"AssertionError|LHTEST scenario \S+ failed|What went wrong|FAILED|Exception in thread", l)][:20]
+    checked = progress.scenarios[-1] in progress.done or stopped and progress.verdict is not None
+    ok = checked and not progress.failed and (process.returncode == 0 or stopped)
     # Screenshots, named without their number: near-models-a.png.
     for shot in sorted(shots.glob("*.png")) if shots.is_dir() else []:
         name = re.sub(rf"^(\d+_|frame_)?{SCENARIO}-", "", shot.name)
@@ -533,11 +584,8 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     (out / "stats.json").write_text(json.dumps(stats, indent=2, sort_keys=True), "utf-8")
     if perf_lines:
         (out / "perf.txt").write_text("\n".join(perf_lines) + "\n", "utf-8")
-    result = {"ok": bool(ok), "exit": process.returncode, "stopped": stopped, "failures": failures,
-              "minutes": round((time.time() - started) / 60, 1), "scenarios": scenarios, "versions": setup["versions"],
-              "loader": setup["loader"]}
-    (out / "run.json").write_text(json.dumps(result, indent=2), "utf-8")
-    return result
+    return {"ok": bool(ok), "exit": process.returncode, "stopped": stopped, "failures": failures,
+            "minutes": round((time.time() - started) / 60, 1), "versions": setup["versions"], "loader": setup["loader"]}, left
 
 
 # --- Comparing ---------------------------------------------------------------------------------
