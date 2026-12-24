@@ -37,6 +37,8 @@ public final class DhHillScenario implements Scenario {
     private static final int ENOUGH = 80;
     /** Columns left out at each edge: Photon's antialiasing flickers there, the mod off too. */
     private static final int EDGE = 3;
+    /** Ticks Distant Horizons is given to draw the whole hill. */
+    private static final int BUILT_WITHIN = 6000;
     /** Pictures of each kind (with the mobs or not, with the merge or not), taken by turns. */
     private static final int ROUNDS = 3;
 
@@ -123,6 +125,10 @@ public final class DhHillScenario implements Scenario {
         }
     }
 
+    private static boolean hill(BufferedImage picture) {
+        return hill(picture, 0.2) && hill(picture, 0.4) && hill(picture, 0.6) && hill(picture, 0.8);
+    }
+
     /** Whether the hill stands over the horizon at a place of the picture: not the colour of the sky above it. */
     private static boolean hill(BufferedImage picture, double across) {
         int x = (int) (picture.getWidth() * across);
@@ -136,8 +142,7 @@ public final class DhHillScenario implements Scenario {
             minecraft.options.renderDistance().set(4);
             minecraft.options.fov().set(30);
         });
-        // Distant Horizons builds the hill into its own terrain at its own pace.
-        context.waitTicks(600);
+        waitForHill(context);
 
         BufferedImage merged = shot(context, "merged", config -> { });
         String depth = context.computeOnClient(minecraft -> FarDepth.state());
@@ -175,7 +180,7 @@ public final class DhHillScenario implements Scenario {
         int skipped = context.computeOnClient(minecraft -> OcclusionQueries.culled());
         Scene.log("dhhill: " + skipped + " mobs skipped as hidden; " + context.computeOnClient(minecraft -> OcclusionQueries.state()));
 
-        if (!hill(aloneBare, 0.2) || !hill(aloneBare, 0.6) || !hill(aloneBare, 0.8)) {
+        if (!hill(aloneBare)) {
             throw new AssertionError("dhhill: Distant Horizons does not draw the whole hill, the picture says nothing");
         }
         if (front < ENOUGH) throw new AssertionError("dhhill: the mobs before the hill are not drawn (" + front + " pixels)");
@@ -185,6 +190,22 @@ public final class DhHillScenario implements Scenario {
         }
         if (untouched > ENOUGH) throw new AssertionError("dhhill: merging the depth changed " + untouched + " pixels with no mob there");
         if (skipped < 10) throw new AssertionError("dhhill: Skip Hidden Mobs skips " + skipped + " of the 10 mobs behind the hill");
+    }
+
+    /** Distant Horizons builds the hill into its own terrain at its own pace: minutes on a busy machine, seconds on another. */
+    private void waitForHill(ClientGameTestContext context) {
+        for (int waited = 0; waited < BUILT_WITHIN; waited += 200) {
+            context.waitTicks(200);
+            BufferedImage bare = shot(context, "waiting", config -> {
+                config.depthOcclusion = false;
+                config.distantMobs = false;
+            });
+            if (!hill(bare)) continue;
+            Scene.log("dhhill: the whole hill drawn within " + (waited + 200) + " ticks");
+            // Its neighbours, and the finer sections still to come.
+            context.waitTicks(200);
+            return;
+        }
     }
 
     private BufferedImage shot(ClientGameTestContext context, String name, Consumer<FarConfig> change) {
