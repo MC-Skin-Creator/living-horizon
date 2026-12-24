@@ -959,6 +959,10 @@ come back, add it here in the same pull request: this file is what the next sess
   game groups them by render type in no order of its own, so the skin was drawn over the clothes at the
   same depth. Each mesh goes at an order of its own, as drawn (`Sink.drawInOrder`); the `villagervariants`
   scenario compares both threads' pictures.
+- **A simplified image without a layer its model has** (a far banner plain, without its patterns):
+  `BakeThread.adapter` goes by what the render type's name holds, and the patterns' is
+  `entity_no_outline`, skipped as an outline. A name holding a skipped word needs a case of its own
+  there, and one in `BakeThreadAdapterTest`; the `decorations` scenario compares each block's image with its model.
 - **Simplified images never made again after a resource pack or a skin changed, or the game crashing in
   the driver** (`nvoglv64.dll` under `vkUpdateDescriptorSets`, from `VulkanBake.draw`, thread "Living
   Horizon picture drawing (Vulkan)"; issue #487): a texture the game closed, its image view destroyed two
