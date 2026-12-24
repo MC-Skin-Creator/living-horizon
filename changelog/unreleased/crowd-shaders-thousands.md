@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 565
 
 en: **Shader packs**: Fixed far mobs still keeping their 3D model when thousands were in view with *Simplified Mobs* on *Octahedral*. Their images may now be a little less sharp in such crowds, and take up to 256 MB of video memory.
 
