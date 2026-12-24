@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.track;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -33,7 +34,7 @@ final class PlayerLists {
      * little each time it is chosen from.
      */
     static <T> List<T> nearest(Collection<T> things, int count, ToDoubleFunction<T> distance) {
-        if (count <= 0) return List.of();
+        if (count <= 0) return Collections.emptyList();
         Comparator<T> nearer = Comparator.comparingDouble(distance);
         // The farthest of those kept on top, to make way for a nearer one.
         PriorityQueue<T> kept = new PriorityQueue<>(Math.min(count, Math.max(things.size(), 1)), nearer.reversed());

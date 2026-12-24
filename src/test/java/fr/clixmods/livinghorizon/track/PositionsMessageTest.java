@@ -6,9 +6,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HexFormat;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -55,25 +57,25 @@ class PositionsMessageTest {
     private static final PositionsMessage.Player STEVE_PLAYER =
             new PositionsMessage.Player("Steve", 1.5, 64, -2, 90f, NETHER, true, false, null);
     private static final PositionsMessage.Mobs HORSE_MOBS = new PositionsMessage.Mobs(
-            List.of(new PositionsMessage.Mob(HORSE, 1.5, 70, -2.5, 1, OVERWORLD, true, 513)), OVERWORLD, 0, 0, 2048);
+            Arrays.asList(new PositionsMessage.Mob(HORSE, 1.5, 70, -2.5, 1, OVERWORLD, true, 513)), OVERWORLD, 0, 0, 2048);
 
     @Test
     void writesThePlayersByteForByte() {
-        assertEquals(STEVE, HexFormat.of().formatHex(PositionsMessage.players(List.of(STEVE_PLAYER))));
+        assertEquals(STEVE, hex(PositionsMessage.players(Arrays.asList(STEVE_PLAYER))));
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(STEVE));
         assertNotNull(read);
         assertEquals(PositionsMessage.PLAYERS, read.kind());
-        assertEquals(List.of(STEVE_PLAYER), read.players());
+        assertEquals(Arrays.asList(STEVE_PLAYER), read.players());
     }
 
     @Test
     void writesAGliderByteForByte() {
         PositionsMessage.Player alex = new PositionsMessage.Player("Alex", 0, 120, 0, 0f, OVERWORLD, true, false, null,
                 null, null, 0, false, true, 15f);
-        assertEquals(ALEX_GLIDING, HexFormat.of().formatHex(PositionsMessage.players(List.of(alex))));
+        assertEquals(ALEX_GLIDING, hex(PositionsMessage.players(Arrays.asList(alex))));
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(ALEX_GLIDING));
         assertNotNull(read);
-        assertEquals(List.of(alex), read.players());
+        assertEquals(Arrays.asList(alex), read.players());
         // Sent by position alone, still gliding: it comes with every message, not every few seconds.
         assertTrue(alex.plain().gliding());
     }
@@ -86,13 +88,13 @@ class PositionsMessageTest {
                 + "01" + "24" + record.substring(0, record.length() - 10) + "01";
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(standing));
         assertNotNull(read);
-        assertEquals(List.of(new PositionsMessage.Player("Alex", 0, 120, 0, 0f, OVERWORLD, true, false, null)),
+        assertEquals(Arrays.asList(new PositionsMessage.Player("Alex", 0, 120, 0, 0f, OVERWORLD, true, false, null)),
                 read.players());
     }
 
     @Test
     void writesTheMobsByteForByte() {
-        assertEquals(HORSE_AROUND, HexFormat.of().formatHex(PositionsMessage.mobs(HORSE_MOBS)));
+        assertEquals(HORSE_AROUND, hex(PositionsMessage.mobs(HORSE_MOBS)));
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(HORSE_AROUND));
         assertNotNull(read);
         assertEquals(HORSE_MOBS, read.mobs());
@@ -101,7 +103,7 @@ class PositionsMessageTest {
     /** Two players in two dimensions of mods: each keeps its own, never mistaken for the other's. */
     @Test
     void namesTheDimensionsOfMods() {
-        List<PositionsMessage.Player> players = List.of(
+        List<PositionsMessage.Player> players = Arrays.asList(
                 new PositionsMessage.Player("Steve", 1, 2, 3, 0f, "aether:the_aether", true, false, null),
                 new PositionsMessage.Player("Alex", 1, 2, 3, 0f, "twilightforest:twilight_forest", true, false, null),
                 new PositionsMessage.Player("Sam", 1, 2, 3, 0f, "aether:the_aether", true, false, null));
@@ -121,7 +123,7 @@ class PositionsMessageTest {
                 + "01" + "28" + record + "abcdef" + "0102030405";
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(later));
         assertNotNull(read);
-        assertEquals(List.of(STEVE_PLAYER), read.players());
+        assertEquals(Arrays.asList(STEVE_PLAYER), read.players());
         assertTrue(new PositionsMessage.Format(7, 3).readableBy(PositionsMessage.VERSION));
     }
 
@@ -131,25 +133,25 @@ class PositionsMessageTest {
      */
     @Test
     void sharesTheLookOfMcaLast() {
-        PositionsMessage.Look look = new PositionsMessage.Look("dGV4dHVyZXM=", null, List.of("", "minecraft:iron_helmet"),
+        PositionsMessage.Look look = new PositionsMessage.Look("dGV4dHVyZXM=", null, Arrays.asList("", "minecraft:iron_helmet"),
                 "{Clothes:\"mca:skins/clothing/normal/male/farmer/0.png\",PlayerModel:0}");
         PositionsMessage.Player sam = new PositionsMessage.Player("Sam", 1, 64, 2, 0f, OVERWORLD, false, false, null,
                 null, look, 1_700_000_000_000L, false);
-        byte[] message = PositionsMessage.players(List.of(sam));
+        byte[] message = PositionsMessage.players(Arrays.asList(sam));
         PositionsMessage.Decoded read = PositionsMessage.read(message);
         assertNotNull(read);
-        assertEquals(List.of(sam), read.players());
+        assertEquals(Arrays.asList(sam), read.players());
 
         // The same record without what version 5 added after it, as version 4 wrote it.
         PositionsMessage.Player plain = sam.full(null, new PositionsMessage.Look(look.textures(), null, look.gear()));
-        String hex = HexFormat.of().formatHex(PositionsMessage.players(List.of(plain)));
+        String hex = hex(PositionsMessage.players(Arrays.asList(plain)));
         int length = hex.indexOf("0003" + hex("Sam")) - 2;
         int bytes = Integer.parseInt(hex.substring(length, length + 2), 16);
         String older = "00000004" + hex.substring(8, length) + String.format("%02x", bytes - 1)
                 + hex.substring(length + 2, hex.length() - 2);
         PositionsMessage.Decoded old = PositionsMessage.read(bytes(older));
         assertNotNull(old);
-        assertEquals(List.of(plain), old.players());
+        assertEquals(Arrays.asList(plain), old.players());
     }
 
     @Test
@@ -184,7 +186,7 @@ class PositionsMessageTest {
             out.writeInt(2);
             out.writeByte(PositionsMessage.PLAYERS);
             out.writeInt(2);
-            for (String name : List.of("Steve", "Alex")) {
+            for (String name : Arrays.asList("Steve", "Alex")) {
                 out.writeUTF(name);
                 out.writeDouble(1.5);
                 out.writeDouble(64);
@@ -196,7 +198,7 @@ class PositionsMessageTest {
         }
         PositionsMessage.Decoded read = PositionsMessage.read(bytes.toByteArray());
         assertNotNull(read);
-        assertEquals(List.of(STEVE_PLAYER), read.players());
+        assertEquals(Arrays.asList(STEVE_PLAYER), read.players());
 
         bytes.reset();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
@@ -210,7 +212,7 @@ class PositionsMessageTest {
         }
         PositionsMessage.Decoded mobs = PositionsMessage.read(bytes.toByteArray());
         assertNotNull(mobs);
-        assertEquals(List.of(), mobs.mobs().mobs());
+        assertEquals(Collections.emptyList(), mobs.mobs().mobs());
         assertFalse(mobs.mobs().covers(OVERWORLD, 0, 0));
     }
 
@@ -243,7 +245,7 @@ class PositionsMessageTest {
         }
         assertEquals(players, read);
         // A short list: one message, the whole of it.
-        List<byte[]> one = PositionsMessage.offline(List.of(STEVE_PLAYER));
+        List<byte[]> one = PositionsMessage.offline(Arrays.asList(STEVE_PLAYER));
         assertEquals(1, one.size());
         assertEquals(PositionsMessage.Part.WHOLE, PositionsMessage.read(one.get(0)).part());
     }
@@ -259,20 +261,20 @@ class PositionsMessageTest {
                 // Which part: the first of one, then not listed.
                 + "03" + "00" + "01" + "00"
                 + "01" + steve;
-        byte[] written = PositionsMessage.offline(List.of(STEVE_PLAYER), false).get(0);
-        assertEquals(unlisted, HexFormat.of().formatHex(written));
+        byte[] written = PositionsMessage.offline(Arrays.asList(STEVE_PLAYER), false).get(0);
+        assertEquals(unlisted, hex(written));
         PositionsMessage.Decoded read = PositionsMessage.read(written);
         assertNotNull(read);
         assertFalse(read.listed());
-        assertEquals(List.of(STEVE_PLAYER), read.players());
-        assertTrue(PositionsMessage.read(PositionsMessage.offline(List.of(STEVE_PLAYER), true).get(0)).listed());
+        assertEquals(Arrays.asList(STEVE_PLAYER), read.players());
+        assertTrue(PositionsMessage.read(PositionsMessage.offline(Arrays.asList(STEVE_PLAYER), true).get(0)).listed());
 
         String older = "00000005" + "00000003" + "02" + "01" + "0014" + hex(NETHER) + "02" + "00" + "01"
                 + "01" + steve;
         PositionsMessage.Decoded old = PositionsMessage.read(bytes(older));
         assertNotNull(old);
         assertTrue(old.listed());
-        assertEquals(List.of(STEVE_PLAYER), old.players());
+        assertEquals(Arrays.asList(STEVE_PLAYER), old.players());
     }
 
     /** Too many mobs: the nearest, and a circle that stops short of the first left out, which is not gone. */
@@ -296,20 +298,20 @@ class PositionsMessageTest {
 
     @Test
     void choosesTheNearestPlayers() {
-        List<PositionsMessage.Player> players = List.of(
+        List<PositionsMessage.Player> players = Arrays.asList(
                 new PositionsMessage.Player("Far", 500, 64, 0, 0f, OVERWORLD, false, false, null),
                 new PositionsMessage.Player("Elsewhere", 1, 64, 0, 0f, NETHER, false, false, null),
                 new PositionsMessage.Player("Near", 10, 64, 0, 0f, OVERWORLD, false, false, null),
                 new PositionsMessage.Player("Middle", 0, 64, 100, 0f, OVERWORLD, false, false, null));
-        assertEquals(List.of("Near", "Middle"), names(PlayerLists.nearest(players, OVERWORLD, 0, 0, 2)));
-        assertEquals(List.of("Near", "Middle", "Far", "Elsewhere"), names(PlayerLists.nearest(players, OVERWORLD, 0, 0, 9)));
-        assertEquals(List.of("Elsewhere"), names(PlayerLists.nearest(players, NETHER, 0, 0, 1)));
-        assertEquals(List.of(), PlayerLists.nearest(players, OVERWORLD, 0, 0, 0));
+        assertEquals(Arrays.asList("Near", "Middle"), names(PlayerLists.nearest(players, OVERWORLD, 0, 0, 2)));
+        assertEquals(Arrays.asList("Near", "Middle", "Far", "Elsewhere"), names(PlayerLists.nearest(players, OVERWORLD, 0, 0, 9)));
+        assertEquals(Arrays.asList("Elsewhere"), names(PlayerLists.nearest(players, NETHER, 0, 0, 1)));
+        assertEquals(Collections.emptyList(), PlayerLists.nearest(players, OVERWORLD, 0, 0, 0));
     }
 
     /** {@code count} players on 2000 bytes of mount each, a block apart. */
     private static List<PositionsMessage.Player> mounted(int count, boolean online) {
-        PositionsMessage.Mount mount = new PositionsMessage.Mount("minecraft:horse", "x".repeat(2000), 0, 0, 0, 0f, 0f);
+        PositionsMessage.Mount mount = new PositionsMessage.Mount("minecraft:horse", String.join("", Collections.nCopies(2000, "x")), 0, 0, 0, 0f, 0f);
         List<PositionsMessage.Player> players = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             players.add(new PositionsMessage.Player("P" + i, i, 64, 0, 0f, OVERWORLD, online, true, null, mount));
@@ -318,20 +320,33 @@ class PositionsMessageTest {
     }
 
     private static List<String> names(List<PositionsMessage.Player> players) {
-        return players.stream().map(PositionsMessage.Player::name).toList();
+        return players.stream().map(PositionsMessage.Player::name).collect(Collectors.toList());
     }
 
     private static String hex(String text) {
-        return HexFormat.of().formatHex(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return hex(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    // Java 8 has no HexFormat: this test also runs on the 1.7.10 port's Java 8 copy.
+    private static String hex(byte[] bytes) {
+        StringBuilder text = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) text.append(Character.forDigit(b >> 4 & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+        return text.toString();
+    }
+
+    private static byte[] parseHex(String hex) {
+        byte[] bytes = new byte[hex.length() / 2];
+        for (int i = 0; i < bytes.length; i++) bytes[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+        return bytes;
     }
 
     private static byte[] bytes(String hex) {
-        return HexFormat.of().parseHex(hex);
+        return parseHex(hex);
     }
 
     @Test
     void sharesTheSeedWithTheDimensionsAClientCanBuild() {
-        PositionsMessage.Seed seed = new PositionsMessage.Seed(-123456789L, List.of(
+        PositionsMessage.Seed seed = new PositionsMessage.Seed(-123456789L, Arrays.asList(
                 new PositionsMessage.SeedGround("minecraft:overworld", "minecraft:overworld", "minecraft:overworld")));
         PositionsMessage.Decoded read = PositionsMessage.read(PositionsMessage.seed(seed));
         assertNotNull(read);
