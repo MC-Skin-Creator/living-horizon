@@ -1,9 +1,12 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.BlockFigures;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
 import fr.clixmods.livinghorizon.track.BlockMemory;
 import fr.clixmods.livinghorizon.track.Decorations;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -12,12 +15,14 @@ import fr.clixmods.livinghorizon.ui.MobList;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -103,6 +108,8 @@ public final class DecorationsScenario implements Scenario {
             });
             if (!wrong.isEmpty()) throw new AssertionError("decorations not copied as they were:" + wrong);
 
+            pictured(context, world);
+
             Scene.command(world, "tp @a 0 ~ " + GONE + " 0 0");
             context.waitTicks(200);
             drawn(context, STAYING, "with their chunks gone");
@@ -153,11 +160,29 @@ public final class DecorationsScenario implements Scenario {
      */
     private static String place(Entity entity) {
         String shows = "";
-        if (entity instanceof Display.TextDisplay text) shows = text.textRenderState().text().getString();
+        // By reference: called by name, Stonecutter takes it for the call that draws a text, renamed in 26.1.
+        if (entity instanceof Display.TextDisplay text) {
+            shows = Optional.ofNullable(text.textRenderState()).map(Display.TextDisplay.TextRenderState::text).map(Component::getString).orElse("");
+        }
         if (entity instanceof Display.BlockDisplay block) shows = block.blockRenderState().blockState().toString();
         if (entity instanceof Display.ItemDisplay item) shows = item.itemRenderState().itemStack().toString();
         return shows + ' ' + EntityType.getKey(entity.getType()) + String.format(java.util.Locale.ROOT, " at %.2f %.2f %.2f, turned %.0f %.0f",
                 entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot());
+    }
+
+    /** The armour stand alone becomes a picture, with <i>Simplified Entities</i> on. */
+    private void pictured(ClientGameTestContext context, TestSingleplayerContext world) {
+        Scene.command(world, "tp @a -11.5 ~ 0 0 -6");
+        for (Simplification mode : new Simplification[]{Simplification.OFF, Simplification.OCTAHEDRAL}) {
+            Scene.configure(context, config -> config.impostorEntities = mode);
+            context.waitTicks(100);
+            Scene.screenshot(context, this, "armor-stand-" + mode.name().toLowerCase(java.util.Locale.ROOT));
+            int pictures = context.computeOnClient(minecraft -> PolygonStats.impostors());
+            String of = context.computeOnClient(minecraft -> ImpostorAtlas.baked().stream()
+                    .map(baked -> baked.key().type() + (baked.sheet().octahedral() ? " octahedral" : " classic")).sorted().toList().toString());
+            Scene.log("decorations pictures drawn with Simplified Entities " + mode + ": " + pictures + ", baked " + of);
+            if (pictures != (mode == Simplification.OFF ? 0 : 1)) throw new AssertionError(pictures + " pictures drawn with " + mode);
+        }
     }
 
     private static void known(ClientGameTestContext context, int expected, String when) {
