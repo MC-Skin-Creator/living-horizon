@@ -2278,7 +2278,9 @@ frames it was bound (`FarFog.status`, the *Fog on distant figures* line).
 Before 1.21.6 the game's fog is not a buffer but one value (`RenderSystem`'s fog start, end,
 shape and colour; `FogParameters` from 1.21.2), read by every draw until it is set again, and
 a single ramp, smooth (`smoothstep`) from its start to its end. Distant Horizons pushes it out
-to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain. `FarFog.begin` and `end`,
+to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain; from 1.21.2 to 1.21.5 it
+hands the game `FogParameters.NO_FOG` instead, black and clear, so `GameFog.colour` asks the game for
+its fog's colour again. `FarFog.begin` and `end`,
 around the world's entities in `LevelRendererMixin`, set Distant Horizons' fog through
 `compat/terrain/GameFog` and put the game's back: one smooth ramp, in every direction or across the
 ground, its colour's alpha times `max`, fitted by least squares over two render distances

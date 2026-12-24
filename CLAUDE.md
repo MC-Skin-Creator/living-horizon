@@ -1510,6 +1510,8 @@ come back, add it here in the same pull request: this file is what the next sess
   its terrain in a pass of its own. `DistantHorizonsFog` gives the entities its far fog through the game's two
   ramps (one a floor at its thinnest, one the slope), fitted to its formula (`DistantHorizonsFogTest`); a new
   Distant Horizons that fogs otherwise (`shaders/fog`, `GlDhFogShader.onApplyUniforms`) needs it to follow.
+  From 1.21.3 to 1.21.5, with every version of it: it gives the game `NO_FOG`, whose colour is black and clear,
+  and a ramp of that colour is no fog (`GameFog.colour`). The `dhfog` scenario checks it there too.
 - **Water gone under a shader pack whenever a distant figure is in view** (Photon with Distant
   Horizons on 26.3: the lake shows its bare, shadowed bed, with *Hide Behind Far Terrain* on; the
   depth view looks right): from 26.3 the game caches blending and the colour mask per draw
