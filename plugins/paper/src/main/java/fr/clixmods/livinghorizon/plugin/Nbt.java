@@ -25,7 +25,7 @@ import java.util.zip.GZIPInputStream;
  * their boxed Java types, the arrays {@code byte[]}, {@code int[]} and {@code long[]}.
  */
 public final class Nbt {
-    private static final int END = 0, BYTE = 1, SHORT = 2, INT = 3, LONG = 4, FLOAT = 5, DOUBLE = 6, BYTES = 7,
+    private static final int END = 0, BYTE = 1, SHORT = 2, INT_TAG = 3, LONG = 4, FLOAT = 5, DOUBLE_TAG = 6, BYTES = 7,
             STRING = 8, LIST = 9, COMPOUND = 10, INTS = 11, LONGS = 12;
     /** Deeper than this, the data is taken for damaged: the game stops at 512 too. */
     private static final int MAX_DEPTH = 512;
@@ -68,10 +68,10 @@ public final class Nbt {
         return switch (type) {
             case BYTE -> in.readByte();
             case SHORT -> in.readShort();
-            case INT -> in.readInt();
+            case INT_TAG -> in.readInt();
             case LONG -> in.readLong();
             case FLOAT -> in.readFloat();
-            case DOUBLE -> in.readDouble();
+            case DOUBLE_TAG -> in.readDouble();
             case BYTES -> {
                 byte[] bytes = new byte[length(in)];
                 in.readFully(bytes);
@@ -106,6 +106,261 @@ public final class Nbt {
         // A damaged length allocates nothing much: no saved entity of the game comes near 16 MiB.
         if (length < 0 || length > 1 << 24) throw new IOException("length out of bounds: " + length);
         return length;
+    }
+
+    // --- From text -----------------------------------------------------------------------
+
+    /**
+     * The compound a text holds, as the game writes it ({@code CompoundTag.toString()}, Spigot's
+     * {@code Entity.getAsString()}): the inverse of {@link #text}. A number with no suffix is an
+     * int, or a double with a point or an exponent; {@code true} and {@code false} are bytes.
+     */
+    public static Map<String, Object> parse(String text) throws IOException {
+        Parser parser = new Parser(text);
+        Object value = parser.value(0);
+        parser.skipSpace();
+        if (!parser.done()) throw new IOException("text after the compound at " + parser.at);
+        if (!(value instanceof Map<?, ?>)) throw new IOException("not a compound");
+        @SuppressWarnings("unchecked") Map<String, Object> compound = (Map<String, Object>) value;
+        return compound;
+    }
+
+    /** Reads one value of the text after another. */
+    static final class Parser {
+        private static final Pattern INT = Pattern.compile("[-+]?(?:0|[1-9][0-9]*)");
+        private static final Pattern DOUBLE = Pattern.compile("[-+]?(?:[0-9]+[.]?|[0-9]*[.][0-9]+)(?:e[-+]?[0-9]+)?",
+                Pattern.CASE_INSENSITIVE);
+        private final String text;
+        private int at;
+
+        Parser(String text) {
+            this.text = text;
+        }
+
+        boolean done() {
+            return at >= text.length();
+        }
+
+        void skipSpace() {
+            while (!done() && Character.isWhitespace(text.charAt(at))) at++;
+        }
+
+        private char peek() throws IOException {
+            skipSpace();
+            if (done()) throw new IOException("the text ends too soon");
+            return text.charAt(at);
+        }
+
+        private void expect(char c) throws IOException {
+            if (peek() != c) throw new IOException("expected '" + c + "' at " + at);
+            at++;
+        }
+
+        /** Takes {@code c} next, or throws. */
+        void open(char c) throws IOException {
+            expect(c);
+        }
+
+        /** Takes {@code c} if it comes next. */
+        boolean next(char c) throws IOException {
+            if (peek() != c) return false;
+            at++;
+            return true;
+        }
+
+        /** A component's name, as a command writes it: {@code minecraft:damage}, {@code !minecraft:food}. */
+        String componentName() throws IOException {
+            skipSpace();
+            int start = at;
+            while (!done()) {
+                char c = text.charAt(at);
+                if (Character.isLetterOrDigit(c) || "_-.:/!".indexOf(c) >= 0) at++;
+                else break;
+            }
+            if (start == at) throw new IOException("a component's name is missing at " + at);
+            return text.substring(start, at);
+        }
+
+        /** {@code [B;}, {@code [I;} or {@code [L;}: the array's type, or 0 when the list is a plain one. */
+        private char arrayType() {
+            if (at + 2 < text.length() && text.charAt(at + 2) == ';') {
+                char type = Character.toUpperCase(text.charAt(at + 1));
+                if (type == 'B' || type == 'I' || type == 'L') return type;
+            }
+            return 0;
+        }
+
+        Object value(int depth) throws IOException {
+            if (depth > MAX_DEPTH) throw new IOException("too deep");
+            char c = peek();
+            if (c == '{') return compound(depth);
+            if (c == '[') {
+                char type = arrayType();
+                return type != 0 ? array(type) : list(depth);
+            }
+            if (c == '"' || c == '\'') return quoted();
+            return scalar(unquoted());
+        }
+
+        private Map<String, Object> compound(int depth) throws IOException {
+            expect('{');
+            Map<String, Object> compound = new LinkedHashMap<>();
+            if (peek() == '}') {
+                at++;
+                return compound;
+            }
+            while (true) {
+                char c = peek();
+                String key = c == '"' || c == '\'' ? quoted() : unquoted();
+                if (key.isEmpty()) throw new IOException("a key is missing at " + at);
+                expect(':');
+                compound.put(key, value(depth + 1));
+                if (peek() == ',') {
+                    at++;
+                    continue;
+                }
+                expect('}');
+                return compound;
+            }
+        }
+
+        private Tagged list(int depth) throws IOException {
+            expect('[');
+            List<Object> values = new ArrayList<>();
+            if (peek() == ']') {
+                at++;
+                return new Tagged(END, values);
+            }
+            while (true) {
+                values.add(value(depth + 1));
+                if (peek() == ',') {
+                    at++;
+                    continue;
+                }
+                expect(']');
+                return new Tagged(typeOf(values.get(0)), values);
+            }
+        }
+
+        private Object array(char type) throws IOException {
+            at += 3;
+            List<Long> values = new ArrayList<>();
+            if (peek() != ']') {
+                while (true) {
+                    Object value = scalar(unquoted());
+                    if (!(value instanceof Number number)) throw new IOException("not a number in an array at " + at);
+                    values.add(number.longValue());
+                    if (peek() == ',') {
+                        at++;
+                        continue;
+                    }
+                    break;
+                }
+            }
+            expect(']');
+            if (type == 'B') {
+                byte[] bytes = new byte[values.size()];
+                for (int i = 0; i < bytes.length; i++) bytes[i] = values.get(i).byteValue();
+                return bytes;
+            }
+            if (type == 'I') {
+                int[] ints = new int[values.size()];
+                for (int i = 0; i < ints.length; i++) ints[i] = values.get(i).intValue();
+                return ints;
+            }
+            long[] longs = new long[values.size()];
+            for (int i = 0; i < longs.length; i++) longs[i] = values.get(i);
+            return longs;
+        }
+
+        private String quoted() throws IOException {
+            char quote = text.charAt(at++);
+            StringBuilder out = new StringBuilder();
+            while (!done()) {
+                char c = text.charAt(at++);
+                if (c == '\\') {
+                    if (done()) break;
+                    char next = text.charAt(at++);
+                    switch (next) {
+                        case 'n' -> out.append('\n');
+                        case 't' -> out.append('\t');
+                        case 'r' -> out.append('\r');
+                        case 'b' -> out.append('\b');
+                        case 'f' -> out.append('\f');
+                        case 's' -> out.append(' ');
+                        default -> out.append(next);
+                    }
+                } else if (c == quote) {
+                    return out.toString();
+                } else {
+                    out.append(c);
+                }
+            }
+            throw new IOException("a text is not closed");
+        }
+
+        private String unquoted() throws IOException {
+            skipSpace();
+            int start = at;
+            while (!done()) {
+                char c = text.charAt(at);
+                if (Character.isLetterOrDigit(c) || c == '_' || c == '-' || c == '.' || c == '+') at++;
+                else break;
+            }
+            if (start == at) throw new IOException("unexpected '" + (done() ? "end" : text.charAt(at)) + "' at " + at);
+            return text.substring(start, at);
+        }
+
+        /** A word as the game reads it: a number with its suffix, true, false, or else a text. */
+        private static Object scalar(String word) {
+            if (word.equalsIgnoreCase("true")) return (byte) 1;
+            if (word.equalsIgnoreCase("false")) return (byte) 0;
+            char last = Character.toLowerCase(word.charAt(word.length() - 1));
+            String number = word.substring(0, word.length() - 1);
+            try {
+                switch (last) {
+                    case 'b' -> {
+                        if (INT.matcher(number).matches()) return Byte.parseByte(number);
+                    }
+                    case 's' -> {
+                        if (INT.matcher(number).matches()) return Short.parseShort(number);
+                    }
+                    case 'l' -> {
+                        if (INT.matcher(number).matches()) return Long.parseLong(number);
+                    }
+                    case 'f' -> {
+                        if (DOUBLE.matcher(number).matches()) return Float.parseFloat(number);
+                    }
+                    case 'd' -> {
+                        if (DOUBLE.matcher(number).matches()) return Double.parseDouble(number);
+                    }
+                    default -> {
+                    }
+                }
+                if (INT.matcher(word).matches()) return Integer.parseInt(word);
+                if (DOUBLE.matcher(word).matches() && (word.contains(".") || word.toLowerCase().contains("e"))) {
+                    return Double.parseDouble(word);
+                }
+            } catch (NumberFormatException e) {
+                // Out of range: a text, as the game takes it.
+            }
+            return word;
+        }
+
+        private static int typeOf(Object value) {
+            if (value instanceof Byte) return BYTE;
+            if (value instanceof Short) return SHORT;
+            if (value instanceof Integer) return INT_TAG;
+            if (value instanceof Long) return LONG;
+            if (value instanceof Float) return FLOAT;
+            if (value instanceof Double) return DOUBLE_TAG;
+            if (value instanceof byte[]) return BYTES;
+            if (value instanceof String) return STRING;
+            if (value instanceof Tagged) return LIST;
+            if (value instanceof Map) return COMPOUND;
+            if (value instanceof int[]) return INTS;
+            return LONGS;
+        }
     }
 
     // --- As text -------------------------------------------------------------------------

@@ -26,7 +26,11 @@ public final class SavedData {
      * (Bukkit's, Spigot's and Paper's keys, the world it was in).
      */
     public static Map<String, Object> entity(byte[] serialized) throws IOException {
-        Map<String, Object> tag = Nbt.read(serialized);
+        return strip(Nbt.read(serialized));
+    }
+
+    /** The same, from saved data already read: what the platform adds, left out. */
+    public static Map<String, Object> strip(Map<String, Object> tag) {
         tag.remove("id");
         tag.remove("DataVersion");
         tag.remove("Passengers");
@@ -35,6 +39,31 @@ public final class SavedData {
         tag.keySet().removeIf(key -> key.startsWith("Bukkit.") || key.startsWith("Spigot.") || key.startsWith("Paper.")
                 || key.equals("Paper") || key.equals("Bukkit") || key.equals("BukkitValues"));
         return tag;
+    }
+
+    /**
+     * An item's components as an item's saved data holds them, from the text Spigot writes
+     * ({@code ItemMeta.getAsComponentString()}, as the game's commands take them:
+     * {@code [minecraft:damage=5,!minecraft:food]}); a component taken away is kept as the game
+     * saves it, under its name after {@code !}, with an empty compound.
+     */
+    public static Map<String, Object> components(@Nullable String text) throws IOException {
+        Map<String, Object> components = new LinkedHashMap<>();
+        if (text == null || text.isBlank() || text.equals("[]")) return components;
+        Nbt.Parser parser = new Nbt.Parser(text.trim());
+        parser.open('[');
+        while (true) {
+            String name = parser.componentName();
+            if (name.startsWith("!")) {
+                components.put(name, new LinkedHashMap<String, Object>());
+            } else {
+                parser.open('=');
+                components.put(name, parser.value(0));
+            }
+            if (parser.next(',')) continue;
+            parser.open(']');
+            return components;
+        }
     }
 
     /** A mob's variant and what it wears ({@link PublisherCore#EXTRA_KEYS}), from its saved data. */

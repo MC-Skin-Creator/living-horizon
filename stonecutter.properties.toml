@@ -23,12 +23,17 @@ deps.junit = "5.14.4"
 deps.mixinextras = "0.5.3"
 
 # The server plugins (plugins/, outside Stonecutter's nodes): one jar built against the oldest
-# Paper API it runs on, which every later Paper keeps. plugin.api_version is the plugin.yml's
+# Spigot API it runs on, which Paper and every later version keep; Paper's own part against the
+# oldest Paper API. plugin.api_version is the plugin.yml's
 # api-version, the oldest game version the jar loads on.
 plugin.paper_api = "1.20.1-R0.1-SNAPSHOT"
-# The newest Paper API the sources are compiled against too (checkNewestApi): a method Paper
-# removed since the oldest fails the build, not a server.
+plugin.spigot_api = "1.20.1-R0.1-SNAPSHOT"
+# The newest APIs the sources are compiled against too (checkNewestApi): a method removed since
+# the oldest fails the build, not a server.
 plugin.paper_api_newest = "26.3.build.277-stable"
+plugin.spigot_api_newest = "26.4.1-R0.1-SNAPSHOT"
+# The SLF4J the game bundles, which the shared sources log through; the server provides it.
+plugin.slf4j = "2.0.9"
 plugin.api_version = "1.20"
 plugin.jspecify = "1.0.0"
 
