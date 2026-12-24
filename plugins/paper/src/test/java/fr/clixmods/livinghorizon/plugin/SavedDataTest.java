@@ -61,4 +61,25 @@ class SavedDataTest {
         assertEquals("", SavedData.item(null));
         assertNull(Nbt.compound(helmet, "components"));
     }
+
+    /**
+     * Spigot writes an item's components as the game's commands take them; the item's saved data
+     * holds them as a compound, which the client reads.
+     */
+    @Test
+    void readsSpigotsComponents() throws IOException {
+        assertEquals(Map.of(), SavedData.components("[]"));
+        assertEquals(Map.of(), SavedData.components(null));
+        Map<String, Object> components = SavedData.components(
+                "[minecraft:damage=5,minecraft:custom_name='\"Rose\"',minecraft:enchantments={levels:{\"minecraft:unbreaking\":3}},!minecraft:food]");
+        assertEquals("{\"!minecraft:food\":{},\"minecraft:custom_name\":'\"Rose\"',\"minecraft:damage\":5,"
+                + "\"minecraft:enchantments\":{levels:{\"minecraft:unbreaking\":3}}}", Nbt.text(components));
+    }
+
+    /** Spigot's text of an entity goes through the same cut as Paper's bytes. */
+    @Test
+    void stripsSpigotsText() throws IOException {
+        assertEquals("{Tame:1b}", Nbt.text(SavedData.strip(Nbt.parse(
+                "{id:\"minecraft:horse\",Tame:1b,Bukkit.updateLevel:2,WorldUUIDMost:1L,Passengers:[{id:\"minecraft:pig\"}]}"))));
+    }
 }

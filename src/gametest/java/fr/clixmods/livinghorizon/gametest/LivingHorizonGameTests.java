@@ -18,7 +18,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.BirdCommandScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BobbyScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DedicatedServerScenario;
-import fr.clixmods.livinghorizon.gametest.scenario.PaperServerScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PluginServerScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DepthRegionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DepthViewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DistancePreviewScenario;
@@ -326,7 +326,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ReplacedMobsScenario(),
             new DuplicatesScenario(),
             new DedicatedServerScenario(),
-            new PaperServerScenario(),
+            new PluginServerScenario(),
             new ServerWithoutModScenario(),
             new HandoverScenario(),
             new ShortRangeScenario(),
