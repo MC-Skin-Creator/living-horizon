@@ -1,6 +1,5 @@
 package fr.clixmods.livinghorizon.plugin;
 
-import com.destroystokyo.paper.profile.ProfileProperty;
 import fr.clixmods.livinghorizon.ServerConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.track.PositionsMessage;
@@ -20,7 +19,6 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scoreboard.Team;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +46,8 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
 
     private final Plugin plugin;
     private final Executor io;
+    /** The game's data, as this platform gives it. */
+    private final GameData data = GameData.of();
     /** The players whose client registered the channel: those with the mod. */
     private final Set<UUID> listening = ConcurrentHashMap.newKeySet();
     /** Each kind of entity's number, 0 for those not shared: worked out once per type. */
@@ -73,7 +73,7 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
 
     @Override
     public boolean running() {
-        return !Bukkit.isStopping();
+        return !data.stopping();
     }
 
     @Override
@@ -152,23 +152,18 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
 
     @Override
     public PositionsMessage.Look look(Player player) {
-        String textures = null, signature = null;
-        for (ProfileProperty property : player.getPlayerProfile().getProperties()) {
-            if (!property.getName().equals("textures")) continue;
-            textures = property.getValue();
-            signature = property.getSignature();
-            break;
-        }
-        return new PositionsMessage.Look(textures, signature, gear(player));
+        String[] textures = data.textures(player);
+        return new PositionsMessage.Look(textures == null ? null : textures[0], textures == null ? null : textures[1],
+                gear(player));
     }
 
     /** Hands and armour, in the order of the mod's {@code Gear.SLOTS}. */
-    private static List<String> gear(Player player) {
+    private List<String> gear(Player player) {
         EntityEquipment equipment = player.getEquipment();
         List<String> gear = new ArrayList<>(6);
         for (ItemStack item : new ItemStack[]{equipment.getItemInMainHand(), equipment.getItemInOffHand(),
                 equipment.getBoots(), equipment.getLeggings(), equipment.getChestplate(), equipment.getHelmet()}) {
-            gear.add(item == null || item.getType().isAir() || item.getAmount() <= 0 ? "" : SavedData.item(item.serializeAsBytes()));
+            gear.add(item == null || item.getType().isAir() || item.getAmount() <= 0 ? "" : data.item(item));
         }
         return gear;
     }
@@ -185,15 +180,16 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
         double cos = Math.cos(angle), sin = Math.sin(angle);
         // The body, not the head: a rider looking aside still sits facing the way of their mount.
         return new PublisherCore.Ride(root.getUniqueId(), root.getType().getKey().toString(), dx * cos + dz * sin,
-                rider.getY() - mount.getY(), dz * cos - dx * sin, mount.getYaw(), player.getBodyYaw() - mount.getYaw());
+                rider.getY() - mount.getY(), dz * cos - dx * sin, mount.getYaw(), data.bodyYaw(player) - mount.getYaw());
     }
 
     @Override
     public @Nullable String saveRide(Player player) {
         Entity root = root(player);
         try {
-            return Nbt.text(SavedData.entity(Bukkit.getUnsafe().serializeEntity(root)));
-        } catch (IOException | RuntimeException e) {
+            Map<String, Object> saved = data.entity(root);
+            return saved == null ? null : Nbt.text(saved);
+        } catch (RuntimeException e) {
             return null;
         }
     }
@@ -276,9 +272,9 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
     @Override
     public PublisherCore.@Nullable Saved read(Entity entity) {
         try {
-            return SavedData.mob(entity.getType().getKey().toString(),
-                    SavedData.entity(Bukkit.getUnsafe().serializeEntity(entity)));
-        } catch (IOException | RuntimeException e) {
+            Map<String, Object> saved = data.entity(entity);
+            return saved == null ? null : SavedData.mob(entity.getType().getKey().toString(), saved);
+        } catch (RuntimeException e) {
             return null;
         }
     }

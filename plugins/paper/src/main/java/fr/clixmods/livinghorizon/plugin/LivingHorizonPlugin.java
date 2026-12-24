@@ -17,7 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Living Horizon on a Paper server: shares the positions of the players and the remembered mobs
+ * Living Horizon on a Paper or Spigot server: shares the positions of the players and the remembered mobs
  * with the clients that have the mod, in the same bytes as a server with the mod
  * ({@link PublisherCore}, which the mod's own server runs too), so that such a client draws the
  * same as on a modded server. A client without the mod is sent nothing and plays as usual.
@@ -35,10 +35,9 @@ public final class LivingHorizonPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         if (!Platforms.paper()) {
-            getLogger().warning("Living Horizon: this server is not Paper or a fork of it (Purpur, Pufferfish, Leaf): "
-                    + "nothing is shared");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
+            getLogger().info("Living Horizon: running on Spigot" + (SpigotData.sharesEntities() ? ""
+                    : ", which gives no entity's data before 1.20.6: mobs are shared without their variant, and players"
+                    + " who log off without their mount"));
         }
         io = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "Living Horizon IO");
@@ -61,7 +60,7 @@ public final class LivingHorizonPlugin extends JavaPlugin implements Listener {
         try {
             core.run();
         } catch (RuntimeException e) {
-            getSLF4JLogger().warn("Could not share the positions of this server, giving up", e);
+            getLogger().log(java.util.logging.Level.WARNING, "Could not share the positions of this server, giving up", e);
             failed = true;
         }
     }
