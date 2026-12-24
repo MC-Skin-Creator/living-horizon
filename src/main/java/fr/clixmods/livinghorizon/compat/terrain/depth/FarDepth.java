@@ -1070,7 +1070,7 @@ public final class FarDepth {
         if (DepthCopies.prepare(w, h, f)) FRAME.lateShown = FRAME.lateFade = false;
     }
 
-    /** A screen-filling triangle that puts back the saved depth wherever no entity was drawn. */
+    /** A screen-filling triangle that puts back the saved depth where the far terrain was merged and no entity drawn. */
     private static final String RESTORE = """
             #version 330 core
             uniform sampler2D saved;
@@ -1078,9 +1078,12 @@ public final class FarDepth {
             uniform sampler2D drawn;
             void main() {
                 ivec2 at = ivec2(gl_FragCoord.xy);
-                float now = texelFetch(drawn, at, 0).r;
-                // Still what the mod wrote: no entity here, give the depth back as it was.
-                gl_FragDepth = now == texelFetch(written, at, 0).r ? texelFetch(saved, at, 0).r : now;
+                float before = texelFetch(saved, at, 0).r, far = texelFetch(written, at, 0).r;
+                // An entity, or no far terrain here: the depth is left alone. Written back, even as it was
+                // read, a 24-bit depth (before 1.21.5) may be rounded to another one, and UNMASK no longer
+                // knows the entity.
+                if (texelFetch(drawn, at, 0).r != far || before == far) discard;
+                gl_FragDepth = before;
             }
             """;
 
