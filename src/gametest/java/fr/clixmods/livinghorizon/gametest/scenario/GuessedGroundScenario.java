@@ -74,6 +74,7 @@ public final class GuessedGroundScenario implements Scenario {
 
     /** Guessed mobs whose column is read through Distant Horizons' API, a quarter of a second each. */
     private static final int SAMPLE = 40;
+    private static final long AGAIN_NANOS = 15_000_000_000L;
     private static final long REFERENCE_NANOS = 30_000_000_000L;
     private static volatile boolean failureLogged;
 
@@ -118,6 +119,7 @@ public final class GuessedGroundScenario implements Scenario {
         while (!reads.stream().allMatch(CompletableFuture::isDone) && System.nanoTime() - started < REFERENCE_NANOS) {
             context.waitTick();
         }
+        askAgain(context, spots, answers, reads);
         for (int i = 0; i < reads.size(); i++) {
             Boolean terrain = reads.get(i).getNow(null);
             if (terrain == null) continue;
@@ -133,6 +135,30 @@ public final class GuessedGroundScenario implements Scenario {
                 + " ms, Distant Horizons has their column " + counts[1] + ", judged void with terrain there " + counts[2]
                 + ", void without terrain " + counts[3] + ", unknown " + counts[4] + ", terrain " + counts[5]);
         return counts;
+    }
+
+    /**
+     * Asks the mod again about the mobs it said over the void where Distant Horizons has terrain:
+     * that terrain may have come since, and a chunk found empty is asked again after 10 s at most.
+     */
+    private static void askAgain(ClientGameTestContext context, List<double[]> spots, String[] answers, List<CompletableFuture<Boolean>> reads) {
+        long started = System.nanoTime();
+        int before = 0, late;
+        do {
+            late = 0;
+            for (int i = 0; i < reads.size(); i++) {
+                if (!answers[i].equals("VOID") || !Boolean.TRUE.equals(reads.get(i).getNow(null))) continue;
+                double[] spot = spots.get(i);
+                answers[i] = context.computeOnClient(minecraft -> answer(minecraft, spot[0], spot[1]));
+                if (answers[i].equals("VOID")) late++;
+            }
+            before = Math.max(before, late);
+            if (late > 0) context.waitTick();
+        } while (late > 0 && System.nanoTime() - started < AGAIN_NANOS);
+        if (before > 0) {
+            Scene.log("guessedground: " + before + " judged void as terrain came, " + late + " still after "
+                    + (System.nanoTime() - started) / 1_000_000 + " ms");
+        }
     }
 
     private static FarWorldSource source() {
