@@ -50,11 +50,20 @@ public final class DhFogScenario implements Scenario {
             Scene.log("dhfog Distant Horizons' fog: " + set);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
             context.waitTicks(60);
-            Path fogged = FarFogScenario.still(context, this, "fogged");
-            Scene.log("dhfog status: " + context.computeOnClient(minecraft -> FarFog.status()));
-            Scene.configure(context, config -> config.optDhFog = false);
-            context.waitTicks(10);
-            Path clear = Scene.screenshot(context, this, "clear");
+            Path fogged = null, clear = null;
+            for (int tries = 0; tries < 5; tries++) {
+                fogged = FarFogScenario.still(context, this, "fogged");
+                Scene.log("dhfog status: " + context.computeOnClient(minecraft -> FarFog.status()));
+                Scene.configure(context, config -> config.optDhFog = false);
+                context.waitTicks(10);
+                clear = Scene.screenshot(context, this, "clear");
+                Scene.configure(context, config -> config.optDhFog = true);
+                context.waitTicks(10);
+                // Distant Horizons may still have built terrain at the horizon between the two.
+                int[] moved = FarFogScenario.differences(fogged, Scene.screenshot(context, this, "fogged-again"));
+                if (moved[0] + moved[2] == 0) break;
+                Scene.log("dhfog: its terrain moved between the pictures, " + (moved[0] + moved[2]) + " pixels");
+            }
             // The mobs come away from the fog with the fix off; nothing else changes.
             FarFogScenario.compare("Distant Horizons' fog", fogged, clear);
         } finally {
