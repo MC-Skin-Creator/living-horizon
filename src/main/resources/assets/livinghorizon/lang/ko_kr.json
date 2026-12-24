@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "간소화된 몹",
   "livinghorizon.options.impostors.tooltip": "일정 거리를 넘으면 몹을 완전한 3D 모델 대신 그림으로 그립니다. 멀리서는 차이를 알아보기 어렵고, 몹이 많을 때 성능이 훨씬 좋아집니다.",
   "livinghorizon.options.impostorEntities": "간소화된 개체",
-  "livinghorizon.options.impostorEntities.tooltip": "보트, 탈것, 마네킹, 갑옷 거치대도 몹처럼 간소화됩니다. 꺼짐: 어떤 거리에서도 완전한 모델을 유지합니다.",
+  "livinghorizon.options.impostorEntities.tooltip": "보트, 탈것, 마네킹, 갑옷 거치대, 상자 등의 블록 개체도 몹처럼 간소화됩니다. 꺼짐: 어떤 거리에서도 완전한 모델을 유지합니다.",
   "livinghorizon.options.simplificationMode.classic": "클래식",
   "livinghorizon.options.simplificationMode.octahedral": "팔면체",
   "livinghorizon.options.simplificationMode.tooltip": "클래식: 여덟 방향에서 찍은 평평한 그림이 항상 플레이어를 향합니다.\n\n팔면체: 주위와 위에서 찍어, 주위를 돌면 부드럽게 이어지고 모델처럼 빛을 받습니다. 실험적: 비디오 메모리를 더 씁니다. 셰이더 팩을 써도 똑같이 부드럽게 이어집니다.",

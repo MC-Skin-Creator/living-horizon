@@ -16,6 +16,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * ever added at the end, never moved.
  */
 public final class MobKinds {
+    /** What the type of a block's picture starts with, followed by the block's id. */
+    public static final String BLOCK = "livinghorizon:block/";
+
     public static final List<String> TYPES = List.of(
             "minecraft:horse", "minecraft:donkey", "minecraft:mule", "minecraft:llama", "minecraft:camel",
             "minecraft:cow", "minecraft:mooshroom", "minecraft:pig", "minecraft:sheep", "minecraft:chicken",
@@ -63,10 +66,11 @@ public final class MobKinds {
 
     /**
      * {@link #creature(EntityType)} by the type's id, as a picture's key holds it; a type the game
-     * does not know is taken for a mob.
+     * does not know is taken for a mob, a block is none.
      */
     public static boolean creature(String id) {
         return CREATURE_IDS.computeIfAbsent(id, key -> {
+            if (key.startsWith(BLOCK)) return false;
             Identifier parsed = Identifier.tryParse(key);
             return parsed == null || BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).map(MobKinds::creature).orElse(true);
         });

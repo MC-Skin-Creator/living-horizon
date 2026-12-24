@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "Vereinfachte Kreaturen",
   "livinghorizon.options.impostors.tooltip": "Ab einer gewissen Entfernung werden Kreaturen als Bilder statt als volle 3D‐Modelle gezeichnet. Der Unterschied ist aus der Ferne kaum zu sehen, und die Leistung ist mit vielen Kreaturen deutlich besser.",
   "livinghorizon.options.impostorEntities": "Vereinfachte Objekte",
-  "livinghorizon.options.impostorEntities.tooltip": "Boote, Fahrzeuge, Spielerpuppen und Rüstungsständer werden ebenfalls vereinfacht, wie Kreaturen. Aus: Sie behalten in jeder Entfernung ihr volles Modell.",
+  "livinghorizon.options.impostorEntities.tooltip": "Boote, Fahrzeuge, Spielerpuppen, Rüstungsständer, Truhen und andere Blockobjekte werden ebenfalls vereinfacht, wie Kreaturen. Aus: Sie behalten in jeder Entfernung ihr volles Modell.",
   "livinghorizon.options.simplificationMode.classic": "Klassisch",
   "livinghorizon.options.simplificationMode.octahedral": "Oktaeder",
   "livinghorizon.options.simplificationMode.tooltip": "Klassisch: flache Bilder von acht Seiten, zu dir gedreht.\n\nOktaeder: von rundherum und von oben abgebildet und beim Umrunden weich überblendet, beleuchtet wie ihr Modell. Experimentell: mehr Grafikspeicher. Mit einem Shaderpaket werden sie ebenso überblendet.",

@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "Упрощённые мобы",
   "livinghorizon.options.impostors.tooltip": "Дальше определённого расстояния мобы рисуются картинками вместо полных 3D-моделей. Издалека разница почти не видна, а производительность при большом числе мобов намного выше.",
   "livinghorizon.options.impostorEntities": "Упрощённые сущности",
-  "livinghorizon.options.impostorEntities.tooltip": "Лодки, транспорт, манекены и стойки для брони тоже упрощаются, как мобы. Выключено: у них на любом расстоянии полная модель.",
+  "livinghorizon.options.impostorEntities.tooltip": "Лодки, транспорт, манекены, стойки для брони, сундуки и другие блоки-сущности тоже упрощаются, как мобы. Выключено: у них на любом расстоянии полная модель.",
   "livinghorizon.options.simplificationMode.classic": "Классический",
   "livinghorizon.options.simplificationMode.octahedral": "Октаэдр",
   "livinghorizon.options.simplificationMode.tooltip": "Классический: плоские изображения с восьми сторон, повёрнутые к вам.\n\nОктаэдр: снимаются со всех сторон и сверху и плавно смешиваются, пока вы обходите их, с освещением как у модели. Экспериментально: больше видеопамяти. С пакетом шейдеров они так же смешиваются.",

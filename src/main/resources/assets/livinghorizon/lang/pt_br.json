@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "Criaturas simplificadas",
   "livinghorizon.options.impostors.tooltip": "Além de uma distância, as criaturas são desenhadas como imagens em vez de modelos 3D completos. A diferença é difícil de ver de longe, e o desempenho é bem melhor com muitas criaturas.",
   "livinghorizon.options.impostorEntities": "Entidades simplificadas",
-  "livinghorizon.options.impostorEntities.tooltip": "Os botes, veículos, manequins e suportes de armaduras também são simplificados, como as criaturas. Não: mantêm o modelo completo a qualquer distância.",
+  "livinghorizon.options.impostorEntities.tooltip": "Os botes, veículos, manequins, suportes de armaduras, baús e outras entidades-bloco também são simplificados, como as criaturas. Não: mantêm o modelo completo a qualquer distância.",
   "livinghorizon.options.simplificationMode.classic": "Clássico",
   "livinghorizon.options.simplificationMode.octahedral": "Octaédrico",
   "livinghorizon.options.simplificationMode.tooltip": "Clássico: imagens planas tiradas de oito lados, viradas para você.\n\nOctaédrico: retratadas de todos os lados e de cima, e se misturam suavemente quando você anda ao redor delas, iluminadas como o modelo. Experimental: mais memória de vídeo. Com um pacote de shaders, elas também se misturam.",

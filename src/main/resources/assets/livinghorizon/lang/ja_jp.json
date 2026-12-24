@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "簡略化Mob",
   "livinghorizon.options.impostors.tooltip": "一定の距離より先では、Mobを完全な3Dモデルではなく画像として描画します。遠くからでは違いがわかりにくく、Mobが多いときのパフォーマンスが大きく向上します。",
   "livinghorizon.options.impostorEntities": "簡略化エンティティ",
-  "livinghorizon.options.impostorEntities.tooltip": "ボート、乗り物、マネキン、防具立てもMobと同じように簡略化されます。オフ：どの距離でも完全なモデルのままです。",
+  "livinghorizon.options.impostorEntities.tooltip": "ボート、乗り物、マネキン、防具立て、チェストなどのブロックエンティティもMobと同じように簡略化されます。オフ：どの距離でも完全なモデルのままです。",
   "livinghorizon.options.simplificationMode.classic": "クラシック",
   "livinghorizon.options.simplificationMode.octahedral": "八面体",
   "livinghorizon.options.simplificationMode.tooltip": "クラシック：8方向から撮影した平らな画像で、常にこちらを向きます。\n\n八面体：周囲と上から撮影し、周りを歩くと滑らかに切り替わり、モデルのように照らされます。実験的：ビデオメモリを多く使います。シェーダーパック使用時も同様に滑らかに切り替わります。",

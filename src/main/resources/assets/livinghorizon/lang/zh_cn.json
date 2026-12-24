@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "简化生物",
   "livinghorizon.options.impostors.tooltip": "超过一定距离后，生物会以图片代替完整的3D模型绘制。远看几乎看不出区别，而生物较多时性能会好得多。",
   "livinghorizon.options.impostorEntities": "简化实体",
-  "livinghorizon.options.impostorEntities.tooltip": "船、载具、玩家模型和盔甲架也会像生物一样被简化。关：它们在任何距离都保持完整模型。",
+  "livinghorizon.options.impostorEntities.tooltip": "船、载具、玩家模型、盔甲架、箱子和其他方块实体也会像生物一样被简化。关：它们在任何距离都保持完整模型。",
   "livinghorizon.options.simplificationMode.classic": "经典",
   "livinghorizon.options.simplificationMode.octahedral": "八面体",
   "livinghorizon.options.simplificationMode.tooltip": "经典：从八个方向拍摄的平面图片，始终朝向你。\n\n八面体：从四周和上方拍摄图像，绕着它们走时平滑过渡，并像模型一样受光照。实验性：占用更多显存。使用光影包时同样平滑过渡。",

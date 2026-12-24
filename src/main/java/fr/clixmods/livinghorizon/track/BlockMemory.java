@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.BlockFigures;
+import fr.clixmods.livinghorizon.render.BlockLook;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -72,6 +73,8 @@ public final class BlockMemory {
         private boolean failed;
         /** In a cave, a mine or a cellar ({@link Underground}); null until known. */
         private @Nullable Boolean underground;
+        /** Its simplified image, once drawn far away. */
+        public final BlockLook look = new BlockLook();
 
         Placed(BlockPos pos, BlockState state, @Nullable CompoundTag tag, @Nullable BlockEntity entity) {
             this.pos = pos;
@@ -99,6 +102,17 @@ public final class BlockMemory {
                 else entity.setLevel(level);
             }
             return entity;
+        }
+
+        /** What the game saves of it, read from the block entity again when it may have {@code changed}; null when it cannot be. */
+        public @Nullable CompoundTag data(boolean changed) {
+            if (tag == null || changed) keepTag();
+            return tag;
+        }
+
+        /** A block entity of its own made from {@link #data}, still: the chunk's may be open or ringing. */
+        public @Nullable BlockEntity copy(ClientLevel level) {
+            return new Placed(pos, state, tag, null).entity(level);
         }
 
         /** Its saved data read from the block entity again, which may have changed while its chunk was held. */

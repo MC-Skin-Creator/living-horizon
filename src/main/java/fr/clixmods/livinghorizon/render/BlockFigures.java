@@ -3,6 +3,12 @@ package fr.clixmods.livinghorizon.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorFigure;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.track.BlockMemory;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.minecraft.client.Minecraft;
@@ -42,7 +48,8 @@ import java.util.function.Function;
  * Draws the blocks the game draws as entities, chests above all, where the game does not: past
  * the 64 blocks its own drawing stops at, and past the chunks it holds ({@link BlockMemory}).
  * Each is drawn by the game's own renderer for it, with the world's entities, at the same place
- * and in the same way as a distant mob: hidden by the terrain, brought inside the far plane.
+ * and in the same way as a distant mob: hidden by the terrain, brought inside the far plane, and
+ * drawn as a simplified image ({@link BlockPicture}) under <i>Simplified Entities</i>.
  */
 public final class BlockFigures {
     /** One block to draw this frame, from the eye. */
@@ -64,13 +71,20 @@ public final class BlockFigures {
 
     private static final Map<BlockState, Asked> MODELS = new IdentityHashMap<>();
     private static float partialTick;
+    /** Simplified images among those drawn in the last frame. */
+    private static int pictures;
 
     private BlockFigures() {
     }
 
     /** How many were drawn in the last frame: for the game tests. */
     public static int drawn() {
-        return FRAME.size();
+        return FRAME.size() + pictures;
+    }
+
+    /** How many of them as simplified images. */
+    public static int pictures() {
+        return pictures;
     }
 
     /**
@@ -122,6 +136,7 @@ public final class BlockFigures {
     /** The blocks of this frame: those in view, not hidden by the terrain, that the game leaves out. */
     static void extract(Minecraft minecraft, Vec3 eye, float partial, FarConfig config) {
         FRAME.clear();
+        pictures = 0;
         partialTick = partial;
         ClientLevel level = minecraft.level;
         if (!config.distantBlocks || level == null) return;
@@ -148,12 +163,14 @@ public final class BlockFigures {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             GhostRenderer.reaches(distance);
             if (config.hideOccludedMobs && Occlusion.hidden(block, new AABB(pos), eye.x, eye.y, eye.z, 1, true)) return;
+            if (picture(minecraft, level, block, dx, dy - 0.5, dz, distance, config)) {
+                pictures++;
+                return;
+            }
             double pull = GhostRenderer.placed(minecraft, dx, dy, dz, 1.5);
             int light = GhostRenderer.light(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
             //? if >=1.21.9 {
-            BlockEntityRenderState state = renderer.createRenderState();
-            renderer.extractRenderState(entity, state, partialTick, eye, null);
-            state.lightCoords = light;
+            BlockEntityRenderState state = state(renderer, entity, partialTick, eye, light);
             //?} else
             /*BlockEntity state = entity;*/
             FRAME.add(new Figure(state, entity.getType(), dx - 0.5, dy - 0.5, dz - 0.5, pull, light));
@@ -162,7 +179,79 @@ public final class BlockFigures {
         }
     }
 
+    /**
+     * Draws a block as its simplified image, past the thresholds of every figure's. False, and its
+     * model is drawn, when it has none or it is not baked yet: a base must not vanish meanwhile.
+     *
+     * @param dy the bottom of the block from the eye, {@code dx} and {@code dz} its middle
+     */
+    private static boolean picture(Minecraft minecraft, ClientLevel level, BlockMemory.Placed block, double dx, double dy, double dz,
+                                   double distance, FarConfig config) {
+        BlockLook look = block.look;
+        if (!config.impostorEntities.on() || !ImpostorAtlas.usable() || !config.debugAllPictured
+                && !ImpostorThreshold.pictured(distance, GhostRenderer.pixelsPerRadian() / distance, look.pictured,
+                GhostRenderer.simplifyDistance(config), GhostRenderer.simplifySize(config))) {
+            return look.pictured = false;
+        }
+        BlockPicture picture = look.picture(block, level, BlockMemory.held(level, block.pos()));
+        ImpostorAtlas.Sheet sheet = picture == null ? null : ImpostorAtlas.sheet(picture.key());
+        if (sheet == null) {
+            if (picture != null) ImpostorAtlas.request(picture.key(), picture);
+            return look.pictured = false;
+        }
+        boolean octahedral = sheet.octahedral();
+        dy += picture.base() + (octahedral ? picture.height() / 2 : 0);
+        double size = sheet.worldSize();
+        // Under a shader pack, drawn from its live tile, its model until there is one: see GhostRenderer.picture.
+        int live = -1, from = -1;
+        boolean claimed = octahedral && sheet.forShader() && ImpostorAtlas.octahedralLive();
+        if (claimed) {
+            live = look.live = LiveTiles.claim(block.pos(), look.live, size / distance * GhostRenderer.pixelsPerRadian());
+            if (live < 0) return look.pictured = false;
+            from = LiveTiles.showing(live);
+        }
+        double pull = GhostRenderer.placed(minecraft, dx, dy, dz, size * 0.75);
+        // Turned to the camera round its middle: in front of the ground it stands on, as an entity's.
+        if (octahedral) pull *= Math.max(0.1, 1 - size * 0.5 / distance);
+        look.view = ImpostorViews.view(picture.yaw(), -dx, -dz, look.view);
+        BlockPos pos = block.pos();
+        int light = GhostRenderer.light(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        ImpostorRenderer.add(dx * pull, dy * pull, dz * pull, size * pull, sheet, look.view, light, 0, octahedral, picture.yaw(),
+                null, live, from);
+        look.pictured = true;
+        return !claimed || from >= 0;
+    }
+
+    /** Draws a block at the pose, still and at full light, for its simplified image; false when its renderer failed. */
+    static boolean drawStill(BlockEntity entity, PoseStack pose, Sink sink) {
+        try {
+            var renderer = renderer(Minecraft.getInstance(), entity);
+            if (renderer == null) return false;
+            //? if >=1.21.9 {
+            renderer.submit(state(renderer, entity, 0f, Vec3.atCenterOf(entity.getBlockPos()), ImpostorFigure.FULL_BRIGHT), pose,
+                    sink.collector(), new CameraRenderState());
+            //?} else {
+            /*renderer.render(entity, 0f, pose, sink.buffers(), ImpostorFigure.FULL_BRIGHT, OverlayTexture.NO_OVERLAY
+                    //? if >=1.21.5
+                    , Vec3.atCenterOf(entity.getBlockPos())
+            );
+            *///?}
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            leaveOut(entity.getType(), e);
+            return false;
+        }
+    }
+
     //? if >=1.21.9 {
+    private static <T extends BlockEntity> BlockEntityRenderState state(BlockEntityRenderer<T, BlockEntityRenderState> renderer,
+                                                                        T entity, float partial, Vec3 eye, int light) {
+        BlockEntityRenderState state = renderer.createRenderState();
+        renderer.extractRenderState(entity, state, partial, eye, null);
+        state.lightCoords = light;
+        return state;
+    }
+
     private static <T extends BlockEntity> @Nullable BlockEntityRenderer<T, BlockEntityRenderState> renderer(
             Minecraft minecraft, T entity) {
         return minecraft.getBlockEntityRenderDispatcher().getRenderer(entity);

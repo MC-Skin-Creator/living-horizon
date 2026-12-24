@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "Uproszczone stworzenia",
   "livinghorizon.options.impostors.tooltip": "Od pewnej odległości stworzenia są rysowane jako obrazy zamiast pełnych modeli 3D. Z daleka trudno zauważyć różnicę, a wydajność przy wielu stworzeniach jest znacznie lepsza.",
   "livinghorizon.options.impostorEntities": "Uproszczone byty",
-  "livinghorizon.options.impostorEntities.tooltip": "Łódki, pojazdy, manekiny i stojaki na zbroję też są upraszczane, jak stworzenia. Wyłączone: zachowują pełny model w każdej odległości.",
+  "livinghorizon.options.impostorEntities.tooltip": "Łódki, pojazdy, manekiny, stojaki na zbroję, skrzynie i inne bloki z danymi też są upraszczane, jak stworzenia. Wyłączone: zachowują pełny model w każdej odległości.",
   "livinghorizon.options.simplificationMode.classic": "Klasyczny",
   "livinghorizon.options.simplificationMode.octahedral": "Oktaedryczny",
   "livinghorizon.options.simplificationMode.tooltip": "Klasyczny: płaskie obrazy z ośmiu stron, zwrócone do ciebie.\n\nOktaedryczny: uwieczniane ze wszystkich stron i z góry, a obrazy płynnie się przenikają, gdy je obchodzisz, oświetlone jak ich model. Eksperymentalne: więcej pamięci wideo. Z paczką shaderów też płynnie się przenikają.",

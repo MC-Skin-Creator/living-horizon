@@ -363,7 +363,7 @@
   "livinghorizon.options.impostors": "Basit Canlılar",
   "livinghorizon.options.impostors.tooltip": "Belli bir mesafeden sonra canlılar tam 3D modeller yerine resimler olarak çizilir. Fark uzaktan zor görülür ve çok canlı varken performans çok daha iyidir.",
   "livinghorizon.options.impostorEntities": "Basit Varlıklar",
-  "livinghorizon.options.impostorEntities.tooltip": "Tekneler, araçlar, mankenler ve zırh askıları da canlılar gibi basitleştirilir. KAPALI: her mesafede tam modellerini korurlar.",
+  "livinghorizon.options.impostorEntities.tooltip": "Tekneler, araçlar, mankenler, zırh askıları, sandıklar ve diğer blok varlıklar da canlılar gibi basitleştirilir. KAPALI: her mesafede tam modellerini korurlar.",
   "livinghorizon.options.simplificationMode.classic": "Klasik",
   "livinghorizon.options.simplificationMode.octahedral": "Oktahedral",
   "livinghorizon.options.simplificationMode.tooltip": "Klasik: sekiz yönden alınmış, sana dönen düz resimler.\n\nOktahedral: her yönden ve yukarıdan resmedilir, etraflarında dolaştıkça yumuşakça harmanlanır ve modelleri gibi aydınlatılır. Deneysel: daha fazla video belleği. Gölgelendirici paketiyle onlar da harmanlanır.",
