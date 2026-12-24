@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -19,6 +20,8 @@ import java.util.Random;
  * A thousand mobs in view under a shader pack, all pictured (issue #551): each needs a tile of the live
  * texture ({@link LiveTiles}), which held about six hundred and left the others as models. It must grow
  * for them, no mob already pictured showing its model meanwhile, and shrink back once they are gone.
+ * Then the same mobs drawn so large that the largest texture has no room for them: each must keep a
+ * picture, with fewer pixels, and get its sharpness back afterwards.
  * Without a pack nothing draws from the live tiles, and only the models are counted.
  */
 public final class LiveCrowdScenario implements Scenario {
@@ -26,6 +29,8 @@ public final class LiveCrowdScenario implements Scenario {
     /** The mobs there first, which the texture as it starts has room for, those who come then, and those left in the end. */
     private static final int FEW = 100, MANY = 900, LEFT = 5;
     private static final double NEAR = 10, FAR = 125;
+    /** Pixels every mob is drawn at least (*Min. Size*): a thousand tiles of 256 pixels, 256 at most in a texture of 4096. */
+    private static final double LARGE = 160;
 
     @Override
     public String name() {
@@ -86,18 +91,42 @@ public final class LiveCrowdScenario implements Scenario {
                 return;
             }
             if (blinks > 0) throw new AssertionError("livecrowd: " + blinks + " blinks as the texture grew");
+            pastTheLargest(context);
             // A few stay in view, wherever their tiles are: they must not hold the large texture.
             Scene.command(world, "kill @e[type=!player,sort=furthest,limit=" + (FEW + MANY - LEFT) + "]");
             // Fewer blocks to draw: the texture shrinks after a count of frames, slow without a graphics card.
             context.runOnClient(minecraft -> minecraft.options.renderDistance().set(2));
-            for (int i = 0; i < 60 && context.computeOnClient(minecraft -> LiveTiles.size()) > before; i++) context.waitTicks(20);
+            for (int i = 0; i < 90 && context.computeOnClient(minecraft -> LiveTiles.size()) > before; i++) context.waitTicks(20);
             int last = context.computeOnClient(minecraft -> LiveTiles.size());
             Scene.log("livecrowd: texture " + last + " once they are gone, tiles in use "
                     + context.computeOnClient(minecraft -> LiveTiles.used()));
+            double detail = context.computeOnClient(minecraft -> LiveTiles.detail());
+            if (detail < 1) throw new AssertionError("livecrowd: the tiles stay at " + detail + " of their pixels");
             if (last > before) throw new AssertionError("livecrowd: the live texture never shrank back from " + last);
         } finally {
             context.runOnClient(minecraft -> LiveTrace.on = false);
         }
+    }
+
+    /** A crowd the largest texture has no room for at its size on screen: all pictures all the same, then sharp again. */
+    private void pastTheLargest(ClientGameTestContext context) {
+        double size = context.computeOnClient(minecraft -> FarConfig.get().minApparentPixels);
+        context.runOnClient(minecraft -> {
+            // Little *Mob Picture Memory* holds the texture to 4096, light enough for a machine without a graphics card.
+            FarConfig.get().impostorMobMemory = 256;
+            FarConfig.get().minApparentPixels = LARGE;
+        });
+        context.waitTicks(20);
+        int models = context.computeOnClient(minecraft -> PolygonStats.models());
+        int pictures = context.computeOnClient(minecraft -> PolygonStats.impostors());
+        int side = context.computeOnClient(minecraft -> LiveTiles.size());
+        double detail = context.computeOnClient(minecraft -> LiveTiles.detail());
+        Scene.log(String.format(Locale.ROOT, "livecrowd past the largest: %d models, %d pictures, texture %d, detail %.2f",
+                models, pictures, side, detail));
+        Scene.screenshot(context, this, "largest");
+        context.runOnClient(minecraft -> FarConfig.get().minApparentPixels = size);
+        if (models > 0) throw new AssertionError("livecrowd: " + models + " mobs left as models past the largest texture");
+        if (detail >= 1) throw new AssertionError("livecrowd: the crowd fitted, nothing was checked");
     }
 
     /** Mobs spread over the ground in view, all at once: a command each through the test took a minute. */
