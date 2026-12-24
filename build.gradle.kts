@@ -106,10 +106,12 @@ loom {
         findProperty("lh.shaderpack")?.let { property("livinghorizon.shaderpack", it.toString()) }
         // Resource packs to turn on, every zip in a folder: -Plh.resourcepacks=<folder>.
         findProperty("lh.resourcepacks")?.let { property("livinghorizon.resourcepacks", it.toString()) }
-        // A Paper server's folder for the paperserver scenario (run.sh's --paper): -Plh.paper=<folder>.
-        // The Fabric API's network synchronizer only knows its own test servers: off with a Paper one.
-        findProperty("lh.paper")?.let {
-            property("livinghorizon.paper", it.toString())
+        // A plugin server's folder and platform for the pluginserver scenario (run.sh's --paper,
+        // --spigot): -Plh.server=<folder> -Plh.serverPlatform=paper. The Fabric API's network
+        // synchronizer only knows its own test servers: off with that one.
+        findProperty("lh.server")?.let {
+            property("livinghorizon.server", it.toString())
+            property("livinghorizon.serverPlatform", (findProperty("lh.serverPlatform") ?: "paper").toString())
             property("fabric.client.gametest.disableNetworkSynchronizer", "true")
         }
         // The regression scenario runs /livinghorizon benchmark at its end: -Plh.perf=true.

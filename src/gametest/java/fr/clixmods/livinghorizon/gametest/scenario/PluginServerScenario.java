@@ -22,41 +22,42 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * A Paper server with the Living Horizon plugin ({@code plugins/paper}), not the mod: the client
+ * A Paper or Spigot server with the Living Horizon plugin ({@code plugins/paper}), not the mod: the client
  * with the mod joins it and gets what a modded server shares. The server is started here, from the
- * folder run.sh prepares ({@code --paper}: Paper's jar, the plugin, the settings), after a world
+ * folder run.sh prepares ({@code --paper} or {@code --spigot}: the server's jar, the plugin, the settings), after a world
  * file is written in the mod's format with a player who logged off on a horse and a mob far away:
  * the plugin reads the mod's file. The client finds the server's sharing, itself where it stands,
  * the offline player with their mount and look, the far mob, and a saddled pig summoned near it;
  * it logs off on a horse, and the server keeps them so in the world's file once stopped.
  *
- * <p>Skipped without {@code -Plh.paper}: the server's jar is not downloaded by the build, and
+ * <p>Skipped without {@code -Plh.server}: the server's jar is not downloaded by the build, and
  * running it needs the Minecraft EULA accepted (run.sh's {@code --eula}).
  */
-public final class PaperServerScenario implements Scenario {
+public final class PluginServerScenario implements Scenario {
     private static final int PORT = 25590, RCON_PORT = 25591;
     private static final String PASSWORD = "livinghorizon";
     private static final UUID FAR_COW = UUID.fromString("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 
     @Override
     public String name() {
-        return "paperserver";
+        return "pluginserver";
     }
 
     @Override
     public void run(ClientGameTestContext context) {
-        String folder = System.getProperty("livinghorizon.paper", "");
+        String folder = System.getProperty("livinghorizon.server", "");
         if (folder.isBlank()) {
-            Scene.log("paperserver skipped: no Paper server given (run.sh paperserver --paper)");
+            Scene.log("pluginserver skipped: no server given (run.sh pluginserver --paper, or --spigot)");
             return;
         }
+        String platform = System.getProperty("livinghorizon.serverPlatform", "paper");
         Path dir = Path.of(folder);
         try {
             if (!Files.readString(dir.resolve("eula.txt")).contains("eula=true")) throw new IOException("not accepted");
         } catch (IOException e) {
             throw new AssertionError("the Minecraft EULA is not accepted in " + dir + " (run.sh's --eula, with the user's consent)");
         }
-        Process server = start(dir);
+        Process server = start(dir, platform);
         try {
             play(context);
             stop(server);
@@ -67,7 +68,7 @@ public final class PaperServerScenario implements Scenario {
     }
 
     /** The world's file, in the mod's format, and the server started on it. */
-    private static Process start(Path dir) {
+    private static Process start(Path dir, String platform) {
         try {
             Path world = dir.resolve("world");
             Files.createDirectories(world);
@@ -79,14 +80,14 @@ public final class PaperServerScenario implements Scenario {
                     "minecraft:overworld", false, 0);
             Files.write(world.resolve("livinghorizon-positions.dat"), PositionsMessage.saved(List.of(ghost), List.of(cow)));
             Path log = dir.resolve("server.log");
-            Process process = new ProcessBuilder(javaBinary(), "-Xmx2G", "-jar", "paper.jar", "nogui")
+            Process process = new ProcessBuilder(javaBinary(), "-Xmx2G", "-jar", "server.jar", "nogui")
                     .directory(dir.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
             // Stopped with the game whatever happens: a crashed run must not leave the port taken.
             Runtime.getRuntime().addShutdownHook(new Thread(process::destroyForcibly));
             long until = System.nanoTime() + TimeUnit.MINUTES.toNanos(8);
             while (!Files.exists(log) || !Files.readString(log).contains("Done (")) {
-                if (!process.isAlive()) throw new AssertionError("the Paper server stopped as it started, see " + log);
-                if (System.nanoTime() > until) throw new AssertionError("the Paper server did not start in 8 minutes, see " + log);
+                if (!process.isAlive()) throw new AssertionError("the plugin server stopped as it started, see " + log);
+                if (System.nanoTime() > until) throw new AssertionError("the plugin server did not start in 8 minutes, see " + log);
                 Thread.sleep(1000);
             }
             String started = Files.readString(log);
@@ -97,10 +98,13 @@ public final class PaperServerScenario implements Scenario {
             if (!started.contains("sharing the positions of this server")) {
                 throw new AssertionError("the plugin does not say it shares, see " + log);
             }
-            Scene.log("paperserver started, the plugin shares");
+            if (platform.equals("spigot") && !started.contains("running on Spigot")) {
+                throw new AssertionError("the plugin does not say it runs on Spigot, see " + log);
+            }
+            Scene.log("pluginserver " + platform + " started, the plugin shares");
             return process;
         } catch (IOException e) {
-            throw new AssertionError("could not start the Paper server in " + dir, e);
+            throw new AssertionError("could not start the plugin server in " + dir, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);
@@ -114,7 +118,7 @@ public final class PaperServerScenario implements Scenario {
     private void play(ClientGameTestContext context) {
         String address = "localhost:" + PORT;
         context.runOnClient(minecraft -> ConnectScreen.startConnecting(minecraft.screen, minecraft,
-                ServerAddress.parseString(address), new ServerData("Paper", address, ServerData.Type.OTHER), false, null));
+                ServerAddress.parseString(address), new ServerData("Plugin server", address, ServerData.Type.OTHER), false, null));
         context.waitFor(minecraft -> minecraft.level != null && minecraft.player != null, 2400);
         String name = context.computeOnClient(minecraft -> minecraft.player.getScoreboardName());
         try (Rcon console = new Rcon(RCON_PORT, PASSWORD)) {
@@ -135,7 +139,7 @@ public final class PaperServerScenario implements Scenario {
                 PositionsMessage.Look look = shared.look("Ghost");
                 if (look == null || !look.gear().get(5).contains("iron_helmet")) throw new AssertionError("Ghost's look is not shared: " + look);
                 if (shared.readMob(FAR_COW) == null) throw new AssertionError("the far cow of the file is not shared");
-                Scene.log("paperserver self x=" + self.x() + ", Ghost on " + mount.type() + ", far cow kept");
+                Scene.log("pluginserver self x=" + self.x() + ", Ghost on " + mount.type() + ", far cow kept");
             });
             Scene.screenshot(context, this, "ghost");
 
@@ -148,7 +152,7 @@ public final class PaperServerScenario implements Scenario {
                         .filter(mob -> mob != null && mob.extra() != null && mob.extra().contains("saddle"))
                         .map(SharedPositions.MobReport::extra).findFirst().orElse(null);
                 if (saddled == null) throw new AssertionError("the saddled pig is not shared: " + shared.mobs().size() + " mobs");
-                Scene.log("paperserver pig shared with " + saddled);
+                Scene.log("pluginserver pig shared with " + saddled);
             });
 
             console.run("tp " + name + " 30 -60 0");
@@ -156,7 +160,7 @@ public final class PaperServerScenario implements Scenario {
             context.runOnClient(minecraft -> {
                 SharedPositions.Report self = FarPlayerTracker.get().shared().read(name);
                 if (self == null || Math.abs(self.x() - 30) > 1) throw new AssertionError("the player is not followed: " + self);
-                Scene.log("paperserver followed to x=" + self.x());
+                Scene.log("pluginserver followed to x=" + self.x());
             });
 
             // Logging off on a horse: the server keeps it with their last position.
@@ -175,14 +179,14 @@ public final class PaperServerScenario implements Scenario {
             console.run("save-all");
             console.run("stop");
         } catch (IOException e) {
-            throw new AssertionError("could not reach the Paper server's console", e);
+            throw new AssertionError("could not reach the plugin server's console", e);
         }
-        Scene.log("paperserver left, server stopping");
+        Scene.log("pluginserver left, server stopping");
     }
 
     private static void stop(Process server) {
         try {
-            if (!server.waitFor(2, TimeUnit.MINUTES)) throw new AssertionError("the Paper server did not stop");
+            if (!server.waitFor(2, TimeUnit.MINUTES)) throw new AssertionError("the plugin server did not stop");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);
@@ -200,7 +204,7 @@ public final class PaperServerScenario implements Scenario {
             boolean mounted = saved.players().stream().anyMatch(player -> !player.name().equals("Ghost")
                     && player.mount() != null && player.mount().type().equals("minecraft:horse"));
             if (!mounted) throw new AssertionError("the horse the player logged off on is not kept: " + names);
-            Scene.log("paperserver saved " + data.length + " bytes: " + names + ", " + saved.mobs().size() + " mobs");
+            Scene.log("pluginserver saved " + data.length + " bytes: " + names + ", " + saved.mobs().size() + " mobs");
         } catch (IOException e) {
             throw new AssertionError("could not read the plugin's file", e);
         }

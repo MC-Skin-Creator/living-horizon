@@ -26,7 +26,7 @@ WITH_SODIUM=0
 SHADERS=""
 WITH=()
 PACKS=()
-PAPER=0
+SERVER=""
 EULA=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -35,9 +35,10 @@ while [ $# -gt 0 ]; do
             SHADERS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift ;;
         --with) IFS=, read -ra list <<<"$2"; WITH+=("${list[@]}"); shift ;;
         --pack) IFS=, read -ra list <<<"$2"; PACKS+=("${list[@]}"); shift ;;
-        # A Paper server with the plugin, for the paperserver scenario; --eula accepts the
-        # Minecraft EULA in its folder, only ever with the user's own consent.
-        --paper) PAPER=1 ;;
+        # A server with the plugin (Paper or Spigot), for the pluginserver scenario; --eula
+        # accepts the Minecraft EULA in its folder, only ever with the user's own consent.
+        --paper) SERVER=paper ;;
+        --spigot) SERVER=spigot ;;
         --eula) EULA=1 ;;
     esac
     shift
@@ -121,23 +122,39 @@ if [ ${#PACKS[@]} -gt 0 ]; then
     MOD_ARGS+=("-Plh.resourcepacks=$PACKS_DIR/on")
 fi
 
-if [ "$PAPER" = 1 ]; then
-    # Paper's latest stable build for the node's game version, the plugin built from plugins/, and
+if [ -n "$SERVER" ]; then
+    # A server of that platform for the node's game version, the plugin built from plugins/, and
     # the server's settings: a flat world, offline, its console open to the scenario (RCON).
-    PAPER_DIR="$ROOT/build/game-test-paper/$GAME_VERSION"
-    mkdir -p "$PAPER_DIR/plugins"
-    if [ ! -s "$PAPER_DIR/paper.jar" ]; then
-        url="$(curl -sS "https://fill.papermc.io/v3/projects/paper/versions/$GAME_VERSION/builds" | python3 -c 'import json,sys
+    # Paper: its latest stable build. Spigot: built once by BuildTools (several minutes).
+    SERVER_DIR="$ROOT/build/game-test-server/$SERVER/$GAME_VERSION"
+    mkdir -p "$SERVER_DIR/plugins"
+    if [ ! -s "$SERVER_DIR/server.jar" ]; then
+        case "$SERVER" in
+            paper)
+                url="$(curl -sS "https://fill.papermc.io/v3/projects/paper/versions/$GAME_VERSION/builds" | python3 -c 'import json,sys
 builds = [b for b in json.load(sys.stdin) if b["channel"] == "STABLE"]
 print(builds[0]["downloads"]["server:default"]["url"] if builds else "")')"
-        [ -n "$url" ] && curl -sSfL -o "$PAPER_DIR/paper.jar" "$url" || { echo "game-test: no Paper build for $GAME_VERSION"; exit 2; }
+                [ -n "$url" ] && curl -sSfL -o "$SERVER_DIR/server.jar" "$url" || { echo "game-test: no Paper build for $GAME_VERSION"; exit 2; }
+                ;;
+            spigot)
+                TOOLS="$ROOT/build/game-test-server/buildtools"
+                mkdir -p "$TOOLS"
+                [ -s "$TOOLS/BuildTools.jar" ] || curl -sSfL -o "$TOOLS/BuildTools.jar" \
+                    https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
+                echo "game-test: building Spigot $GAME_VERSION with BuildTools ($TOOLS/buildtools.log)"
+                (cd "$TOOLS" && java -jar BuildTools.jar --rev "$GAME_VERSION" --output-dir "$TOOLS" >"$TOOLS/buildtools.log" 2>&1) \
+                    && cp "$TOOLS/spigot-$GAME_VERSION.jar" "$SERVER_DIR/server.jar" || { echo "game-test: BuildTools failed"; exit 2; }
+                ;;
+            *) echo "game-test: no server platform $SERVER"; exit 2 ;;
+        esac
     fi
+    rm -f "$ROOT"/plugins/paper/build/libs/livinghorizon-plugin-*.jar
     (cd "$ROOT" && ./gradlew -p plugins jar --console=plain -q --init-script "$ROOT/.github/scripts/central-mirror.gradle") || { echo "game-test: the plugin does not build"; exit 2; }
-    rm -f "$PAPER_DIR"/plugins/livinghorizon-plugin-*.jar
-    cp "$ROOT"/plugins/paper/build/libs/livinghorizon-plugin-*[0-9].jar "$PAPER_DIR/plugins/"
+    rm -f "$SERVER_DIR"/plugins/livinghorizon-plugin-*.jar
+    cp "$ROOT"/plugins/paper/build/libs/livinghorizon-plugin-*[0-9].jar "$SERVER_DIR/plugins/"
     # A new world every run: the scenario writes the world's file before the server starts.
-    rm -rf "$PAPER_DIR/world" "$PAPER_DIR/world_nether" "$PAPER_DIR/world_the_end" "$PAPER_DIR/server.log"
-    cat >"$PAPER_DIR/server.properties" <<'PROPS'
+    rm -rf "$SERVER_DIR/world" "$SERVER_DIR/world_nether" "$SERVER_DIR/world_the_end" "$SERVER_DIR/server.log"
+    cat >"$SERVER_DIR/server.properties" <<'PROPS'
 server-port=25590
 online-mode=false
 enable-rcon=true
@@ -150,8 +167,8 @@ difficulty=peaceful
 view-distance=4
 simulation-distance=4
 PROPS
-    if [ "$EULA" = 1 ]; then echo "eula=true" >"$PAPER_DIR/eula.txt"; fi
-    MOD_ARGS+=("-Plh.paper=$PAPER_DIR")
+    if [ "$EULA" = 1 ]; then echo "eula=true" >"$SERVER_DIR/eula.txt"; fi
+    MOD_ARGS+=("-Plh.server=$SERVER_DIR" "-Plh.serverPlatform=$SERVER")
 fi
 
 command -v xvfb-run >/dev/null || { echo "game-test: xvfb-run is missing (apt-get install xvfb)"; exit 2; }
