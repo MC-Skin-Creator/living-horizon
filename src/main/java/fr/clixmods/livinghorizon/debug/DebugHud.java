@@ -54,7 +54,7 @@ public final class DebugHud {
     private static PanelLayout.@Nullable Laid laid;
     /** Read and laid out again once a tick, at most: drawn every frame from what was laid out. */
     private static boolean stale = true;
-    private static int laidWidth, laidHeight;
+    private static int laidWidth, laidHeight, laidTop;
     private static @Nullable KeyMapping next, previous, freeze, reset;
 
     private DebugHud() {
@@ -146,10 +146,7 @@ public final class DebugHud {
         // runs before the world is drawn, which would paint over it.
         //? if <1.21.9
         /*if (config.debugDepthView != 0) FarDepth.drawDebugView(config.debugDepthView);*/
-        //? if >=1.20.2 {
-        if (!config.debugHud || minecraft.player == null || minecraft.getDebugOverlay().showDebugScreen()) return;
-        //?} else
-        /*if (!config.debugHud || minecraft.player == null || minecraft.options.renderDebug) return;*/
+        if (!config.debugHud || minecraft.player == null || hidden(minecraft) || f3Open(minecraft)) return;
 
         long started = Profile.begin(Profile.Section.DEBUG_PANEL);
         try {
@@ -157,6 +154,47 @@ public final class DebugHud {
         } finally {
             Profile.end(Profile.Section.DEBUG_PANEL, started);
         }
+    }
+
+    /** Whether the player hid the interface (F1). */
+    private static boolean hidden(Minecraft minecraft) {
+        //? if >=26.2 {
+        /*return minecraft.gui.hud.isHidden();
+        *///?} else
+        return minecraft.options.hideGui;
+    }
+
+    /**
+     * Whether the F3 screen itself is open. From 1.21.9 the game's {@code showDebugScreen} is no answer:
+     * it says yes as soon as one line is kept on without F3 (F3 + F6), and the panel was then hidden for
+     * good, seen with the interface hidden alone.
+     */
+    private static boolean f3Open(Minecraft minecraft) {
+        //? if >=1.21.11 {
+        return minecraft.debugEntries.isOverlayVisible();
+        //?} elif >=1.21.9 {
+        /*return minecraft.debugEntries.isF3Visible();
+        *///?} elif >=1.20.2 {
+        /*return minecraft.getDebugOverlay().showDebugScreen();
+        *///?} else
+        /*return minecraft.options.renderDebug;*/
+    }
+
+    /** How far down the lines kept on without F3 go, in GUI pixels, as they were last drawn: DebugOverlayMixin says. */
+    private static int linesBottom;
+
+    /** The game wrote debug lines down to {@code bottom}, in GUI pixels; 0 as it starts a frame's. */
+    public static void debugLines(int bottom) {
+        linesBottom = bottom == 0 ? 0 : Math.max(linesBottom, bottom);
+    }
+
+    /** Where the panel starts: under the lines the player keeps on without F3, but on half the screen at least. */
+    private static int top(Minecraft minecraft, int height) {
+        //? if >=1.21.9 {
+        // None on: the game does not draw them at all, and does not say so.
+        if (minecraft.debugEntries.getCurrentlyEnabled().isEmpty()) return 0;
+        //?}
+        return Math.min(linesBottom, height / 2);
     }
 
     /**
@@ -167,18 +205,20 @@ public final class DebugHud {
     private static void drawPanel(GuiGraphics graphics, FarConfig config, Minecraft minecraft) {
         PanelCanvas canvas = new GuiCanvas(graphics, minecraft.font);
         int width = minecraft.getWindow().getGuiScaledWidth(), height = minecraft.getWindow().getGuiScaledHeight();
-        if (laid == null || !frozen && stale || width != laidWidth || height != laidHeight) {
+        int top = top(minecraft, height);
+        if (laid == null || !frozen && stale || width != laidWidth || height != laidHeight || top != laidTop) {
             long now = frozen ? frozenAt : System.nanoTime();
             String[] keys = {name(previous), name(next), name(freeze), name(reset)};
             Panel panel = DebugPages.panel(I18n::get, readings(config, minecraft, DebugPages.needsState(page),
                             DebugPages.needsCosts(page)), HISTORY.summary(now),
                     page == DebugPages.SPIKES ? HISTORY.worst(now, DebugPages.SPIKES_SHOWN) : List.of(),
                     HISTORY.graph(), keys, now, frozen, page);
-            laid = PanelLayout.lay(canvas, panel, width, height, page, part);
+            laid = PanelLayout.lay(canvas, panel, width, height, top, page, part);
             part = laid.part();
             PARTS[page] = laid.parts();
             laidWidth = width;
             laidHeight = height;
+            laidTop = top;
             stale = false;
         }
         laid.paint(canvas);
