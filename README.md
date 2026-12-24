@@ -90,7 +90,8 @@ Everything works in single player. On a server, some features need the mod on th
   mod, except two things: players who left before it was installed, and the mobs of unexplored
   land (with `shareSeed`, your players' game still guesses them). On Spigot before 1.20.6, mobs
   also lose their colours and players who log off their mount. On Folia, the mobs shared are those
-  near a player. Its settings are in
+  near a player. Behind Velocity or BungeeCord, put the mod or the plugin on each server, nothing on
+  the proxy. Its settings are in
   `plugins/LivingHorizon/livinghorizon-server.json`.
 - **LAN**: nothing to do.
 - Players without the mod can still join.

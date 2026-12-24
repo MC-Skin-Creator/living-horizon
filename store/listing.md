@@ -176,8 +176,9 @@ On a Paper, Spigot or Folia server (or Purpur, Pufferfish, Leaf), 1.20.1 or late
 Horizon server plugin in its `plugins` folder instead. It shares the same as the mod, except
 players who left before it was installed and the mobs of unexplored land (with `shareSeed`, your
 players' game still guesses them). On Spigot before 1.20.6, mobs also lose their colours and
-players who log off their mount. On Folia, the mobs shared are those near a player. Its settings
-are in `plugins/LivingHorizon/livinghorizon-server.json`.
+players who log off their mount. On Folia, the mobs shared are those near a player. Behind
+Velocity or BungeeCord, put the mod or the plugin on each server, nothing on the proxy. Its
+settings are in `plugins/LivingHorizon/livinghorizon-server.json`.
 
 The server writes `config/livinghorizon-server.json` the first time it starts. Edit it to
 choose what it shares: players online, players who logged off, mobs, how far, with teammates
@@ -316,8 +317,7 @@ players who logged off. See *Multiplayer*.
 <summary>Does it work on Paper or Spigot servers?</summary>
 
 Yes, with the server plugin: see *Multiplayer*. It runs on Paper, its forks (Purpur, Pufferfish,
-Leaf), Spigot and Folia. Proxies are discussed in
-[#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
+Leaf), Spigot and Folia, and behind Velocity and BungeeCord.
 
 </details>
 
