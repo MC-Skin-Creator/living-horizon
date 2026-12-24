@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -101,10 +102,10 @@ public final class ImpostorScreenScenario implements Scenario {
             context.getInput().resizeWindow(856, 480);
             context.setScreen(() -> new ImpostorScreen(null));
             context.waitTicks(5);
-            // A click on another row shows its figure.
+            // A click on a row shows its figure: two rows, since the screen may open on either.
+            click(context, ask(context, screen -> screen.rowAt(0)));
             ImpostorKey chosen = ask(context, ImpostorScreen::selected);
-            int[] row = ask(context, screen -> screen.rowAt(1));
-            click(context, row);
+            click(context, ask(context, screen -> screen.rowAt(1)));
             ImpostorKey clicked = ask(context, ImpostorScreen::selected);
             // The figure turns with the mouse, in height too.
             OrbitCamera from = ask(context, ImpostorScreen::camera);
@@ -182,18 +183,18 @@ public final class ImpostorScreenScenario implements Scenario {
     /** A click, at GUI scale 2. */
     private static void click(ClientGameTestContext context, int[] at) {
         context.getInput().setCursorPos(at[0] * 2, at[1] * 2);
-        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(2);
     }
 
     /** The mouse pressed at a place, moved and let go, at GUI scale 2. */
     private static void drag(ClientGameTestContext context, int[] from, int right, int down) {
         context.getInput().setCursorPos(from[0] * 2, from[1] * 2);
-        context.getInput().holdMouse(0);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(2);
         context.getInput().moveCursor(right, down);
         context.waitTicks(2);
-        context.getInput().releaseMouse(0);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
         context.waitTicks(2);
     }
 
