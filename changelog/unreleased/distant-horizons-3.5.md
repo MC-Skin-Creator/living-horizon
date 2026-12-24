@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 563
 
 en: **Distant Horizons**: Added support for version 3.5 and its much larger render distance: with *Only Over Terrain* on, distant mobs no longer stay hidden on far land it shows at a low detail.
 
