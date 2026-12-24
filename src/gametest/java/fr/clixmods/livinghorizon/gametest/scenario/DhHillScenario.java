@@ -18,6 +18,8 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -35,6 +37,8 @@ public final class DhHillScenario implements Scenario {
     private static final int ENOUGH = 80;
     /** Columns left out at each edge: Photon's antialiasing flickers there, the mod off too. */
     private static final int EDGE = 3;
+    /** Pictures with no mob taken with the merge, and as many without, by turns. */
+    private static final int ROUNDS = 3;
 
     @Override
     public String name() {
@@ -145,7 +149,20 @@ public final class DhHillScenario implements Scenario {
         });
         int front = changed(merged, mergedBare, true), behind = changed(merged, mergedBare, false);
         int through = changed(alone, aloneBare, false);
-        int untouched = changed(mergedBare, aloneBare);
+        // The edges of Distant Horizons' own terrain move a pixel now and then, merge or not: a change
+        // counts only when every picture with the merge differs from every one without it.
+        List<BufferedImage> with = new ArrayList<>(List.of(mergedBare)), without = new ArrayList<>(List.of(aloneBare));
+        for (int round = 1; round < ROUNDS; round++) {
+            with.add(shot(context, "merged-bare-" + round, config -> config.distantMobs = false));
+            without.add(shot(context, "alone-bare-" + round, config -> {
+                config.depthOcclusion = false;
+                config.distantMobs = false;
+            }));
+        }
+        int untouched = changed(with, without);
+        Scene.log("dhhill: with no mob, one picture with the merge and one without differ by " + changed(mergedBare, aloneBare)
+                + " pixels, two without it by " + changed(without.get(0), without.get(1)) + " and " + changed(without.get(1), without.get(2))
+                + ", all of those with it from all of those without by " + untouched);
         Scene.log(String.format("dhhill: %d pixels of mobs before the hill, %d behind it, %d through it with the far depth off;"
                 + " %d pixels changed with no mob; far depth: %s", front, behind, through, untouched, depth));
         shot(context, "view", config -> config.debugDepthView = 2);
@@ -186,21 +203,38 @@ public final class DhHillScenario implements Scenario {
     }
 
     private static int changed(BufferedImage a, BufferedImage b) {
-        return changed(a, b, true) + changed(a, b, false);
+        return changed(List.of(a), List.of(b));
+    }
+
+    private static int changed(List<BufferedImage> some, List<BufferedImage> others) {
+        return changed(some, others, true) + changed(some, others, false);
+    }
+
+    private static int changed(BufferedImage a, BufferedImage b, boolean left) {
+        return changed(List.of(a), List.of(b), left);
     }
 
     /**
-     * The pixels that differ in one half of the picture, where the mobs stand: under the horizon,
+     * The pixels of one half of the picture that differ between each of some and each of others, where the mobs stand: under the horizon,
      * since Distant Horizons' clouds move, over the hand, and short of the picture's edges.
      */
-    private static int changed(BufferedImage a, BufferedImage b, boolean left) {
-        int w = a.getWidth(), changed = 0;
-        for (int y = a.getHeight() / 2; y < a.getHeight() * 7 / 10; y++) {
+    private static int changed(List<BufferedImage> some, List<BufferedImage> others, boolean left) {
+        int w = some.get(0).getWidth(), h = some.get(0).getHeight(), changed = 0;
+        for (int y = h / 2; y < h * 7 / 10; y++) {
             for (int x = left ? EDGE : w / 2; x < (left ? w / 2 : w - EDGE); x++) {
-                if (difference(a.getRGB(x, y), b.getRGB(x, y)) > CHANGED) changed++;
+                if (differs(some, others, x, y)) changed++;
             }
         }
         return changed;
+    }
+
+    private static boolean differs(List<BufferedImage> some, List<BufferedImage> others, int x, int y) {
+        for (BufferedImage a : some) {
+            for (BufferedImage b : others) {
+                if (difference(a.getRGB(x, y), b.getRGB(x, y)) <= CHANGED) return false;
+            }
+        }
+        return true;
     }
 
     private static int difference(int p, int q) {
