@@ -411,6 +411,14 @@ locally) is sent as a `.zip` holding the `.jar`, never the `.jar` alone: a `.jar
 through the Claude app's conversations. Name it after what it holds and the node
 (`livinghorizon-<what>-mc26.3-fabric.zip`), and never push the local branch it was built from.
 
+## Tests come first
+
+Tests are essential to every change, never an extra. A fix or a feature has a test that fails without
+it, unit tests for the logic and a game test for what the player sees, and covers what must **not**
+change (the older versions of a mod, the other loaders and Minecraft versions) as much as what does.
+Nothing is said to work before it was run: the pull request and the answer to the user say what was
+tested, on which versions, and what was not. A test that fails is explained, never set aside.
+
 ## Testing in the game
 
 Unit tests (`./gradlew build`) do not show what the game draws. A change to rendering,
