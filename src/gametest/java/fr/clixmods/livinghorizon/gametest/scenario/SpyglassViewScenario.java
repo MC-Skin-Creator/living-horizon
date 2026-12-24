@@ -1,7 +1,9 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
+//? if >=1.21.11 {
 import fr.clixmods.livinghorizon.debug.DebugMarks;
+//?}
 import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -60,8 +62,10 @@ public final class SpyglassViewScenario implements Scenario {
             context.waitTicks(20);
             Scene.log("spyglassview: 20 ticks with boxes and labels in " + (System.nanoTime() - started) / 1_000_000 + " ms");
             Scene.screenshotFrame(context, this, "boxes");
+            //? if >=1.21.11 {
             Scene.log("spyglassview: " + context.computeOnClient(minecraft -> DebugMarks.boxed() + " boxes and "
                     + DebugMarks.labelled() + " labels"));
+            //?}
             Scene.configure(context, config -> config.debugBoxes = config.debugLabels = false);
 
             // Lowered: the view widens again, and nothing in it may be missing on the way.
