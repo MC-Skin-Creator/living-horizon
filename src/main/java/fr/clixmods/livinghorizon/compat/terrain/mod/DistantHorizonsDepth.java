@@ -15,6 +15,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 /**
  * What {@link FarDepth} needs to know about Distant Horizons to use its depth: the GL
@@ -50,6 +51,9 @@ final class DistantHorizonsDepth {
      * did not say yet: its renderer (one object, a static field), the wrapper it holds and the game's texture in it.
      */
     private static @Nullable Field olderRenderer, olderWrapper, olderTexture;
+    /** Not API, from 3.1 to 3.3.1: its renderer's definition, which end of its depth is far, and the depth there. */
+    private static @Nullable Field olderDefinition, olderNothing;
+    private static @Nullable Method olderDirection;
 
     /**
      * What {@link #read()} and {@link #readView()} call on every frame, as handles linked once:
@@ -58,7 +62,8 @@ final class DistantHorizonsDepth {
      */
     private static MethodHandle depthTextureCall, nameCall, projectionGet, m22Get, m23Get, m32Get;
     private static @Nullable MethodHandle valuesCall, depthRangeCall, depthDirectionCall, farDepthGet, renderParamsGet,
-            blazeCall, wrappedCall, olderRendererGet, olderWrapperGet, olderTextureGet;
+            blazeCall, wrappedCall, olderRendererGet, olderWrapperGet, olderTextureGet,
+            olderDefinitionGet, olderDirectionCall, olderNothingGet;
     /** The last projection inverted, and its inverse: the same while the camera's projection does not change. */
     private static final float[] INVERTED = new float[16];
     private static final Matrix4f INVERSE = new Matrix4f();
@@ -111,13 +116,13 @@ final class DistantHorizonsDepth {
             if (pack != null) {
                 // From Iris 1.12 its terrain goes into a depth of Iris's own with OpenGL too.
                 int texture = glId(pack.getClass().getMethod("texture").invoke(pack));
-                return texture <= 0 ? none("the shader pack's Distant Horizons depth is no OpenGL texture") : frame(proxy, texture, null, false);
+                return texture <= 0 ? none("the shader pack's Distant Horizons depth is no OpenGL texture") : frame(proxy, texture, null);
             }
             Object result = (Object) depthTextureCall.invokeExact(proxy);
             int own = DistantHorizonsLink.success(result) && DistantHorizonsLink.payload(result) instanceof Integer id ? id : 0;
             int texture = own > 0 ? own : blazeTexture(proxy);
             if (texture <= 0) return none("Distant Horizons has no depth texture");
-            return frame(proxy, texture, null, own <= 0);
+            return frame(proxy, texture, null);
         } catch (Throwable e) {
             return failed(e);
         }
@@ -135,7 +140,7 @@ final class DistantHorizonsDepth {
             if (drawnByPack()) {
                 // Iris draws its terrain itself, into a depth of its own.
                 Object view = ShaderPacks.farTerrainDepthView();
-                return view == null ? none("the shader pack gives no Distant Horizons depth") : frame(proxy, 0, view, false);
+                return view == null ? none("the shader pack gives no Distant Horizons depth") : frame(proxy, 0, view);
             }
             if (blazeCall == null || wrappedCall == null) return none("Distant Horizons is too old to draw with Vulkan");
             Object result = (Object) blazeCall.invokeExact(proxy);
@@ -146,7 +151,7 @@ final class DistantHorizonsDepth {
                     || objects[1] == null) {
                 return none("Distant Horizons has no depth texture");
             }
-            return frame(proxy, 0, objects[1], true);
+            return frame(proxy, 0, objects[1]);
         } catch (Throwable e) {
             return failed(e);
         }
@@ -159,13 +164,16 @@ final class DistantHorizonsDepth {
         return null;
     }
 
-    /**
-     * The projection Distant Horizons' depth is made with, around its texture or view, drawn through the
-     * game's Blaze3D or not. Before 3.3.2 it does not say the layout of that depth: with OpenGL it is
-     * OpenGL's usual one, through Blaze3D the game's, turned around from 26.2.
-     */
-    private static @Nullable DistantHorizonsFrame frame(Object proxy, int texture, @Nullable Object view, boolean blaze) throws Throwable {
-        boolean turned = depthRangeCall == null && blaze && DepthFar.REVERSED;
+    /** The projection Distant Horizons' depth is made with, around its texture or view. */
+    private static @Nullable DistantHorizonsFrame frame(Object proxy, int texture, @Nullable Object view) throws Throwable {
+        // Its layout: the depth where it drew nothing says whether it is reversed. Before 3.3.2 its API
+        // says neither: which end is far comes from its renderer, and the range is the one the game
+        // sets OpenGL to, 0..1 from 26.2.
+        float nothing = depthDirectionCall == null || farDepthGet == null ? olderNothing()
+                : (float) farDepthGet.invokeExact((Object) depthDirectionCall.invokeExact(proxy));
+        boolean reversed = nothing < 0.5f;
+        boolean signed = depthRangeCall == null ? !DepthFar.REVERSED
+                : "NEG_ONE_TO_POS_ONE".equals((Object) nameCall.invokeExact((Object) depthRangeCall.invokeExact(proxy)));
         float a, b;
         Matrix4f inverse = null;
         if (renderParamsGet != null) {
@@ -181,12 +189,10 @@ final class DistantHorizonsDepth {
         } else {
             float[] planes = planes(proxy);
             if (planes == null) return none("Distant Horizons has no clip planes yet");
-            float[] read = DepthMath.terms(planes[0], planes[1], turned, turned);
+            float[] read = DepthMath.terms(planes[0], planes[1], reversed, !signed);
             a = read[0];
             b = read[1];
         }
-        boolean signed = depthRangeCall == null ? !turned
-                : "NEG_ONE_TO_POS_ONE".equals((Object) nameCall.invokeExact((Object) depthRangeCall.invokeExact(proxy)));
         float[] iris = ShaderPacks.farTerrainPlanes();
         if (iris != null) {
             inverse = null;
@@ -195,9 +201,7 @@ final class DistantHorizonsDepth {
             //? if >=26.2 {
             /*// From 26.2 Iris draws Distant Horizons' terrain with Iris's planes but in Distant
             // Horizons' own depth layout - reversed and 0..1 as the game's, empty at 0 - which it
-            // reports: Iris's planes, in the layout Distant Horizons gives (signed set above).
-            boolean reversed = depthDirectionCall != null && farDepthGet != null
-                    && (float) farDepthGet.invokeExact((Object) depthDirectionCall.invokeExact(proxy)) < 0.5f;
+            // reports: Iris's planes, in the layout Distant Horizons gives (read above).
             float[] read = DepthMath.terms(iris[0], iris[1], reversed, !signed);
             *///?} else {
             signed = true;
@@ -207,8 +211,6 @@ final class DistantHorizonsDepth {
             b = read[1];
         }
         if (Math.abs(b) < 1.0e-6f) return none("Distant Horizons has no projection yet");
-        float nothing = depthDirectionCall == null || farDepthGet == null ? turned ? 0.0f : 1.0f
-                : (float) farDepthGet.invokeExact((Object) depthDirectionCall.invokeExact(proxy));
         return new DistantHorizonsFrame(texture, view, a, b, signed, nothing, inverse);
     }
 
@@ -252,6 +254,14 @@ final class DistantHorizonsDepth {
         if (nearOverride == null || ((Number) nearOverride.invoke(null)).floatValue() == -1.0f) near = Math.min(near, 7.5f);
         float far = ((Number) farPlane.invoke(null)).floatValue();
         return near > 0.0f && far > near ? new float[]{near, far} : null;
+    }
+
+    /** The depth where Distant Horizons drew nothing, before its API said it: 0 when reversed, else 1. */
+    private static float olderNothing() throws Throwable {
+        if (olderDefinitionGet == null || olderDirectionCall == null || olderNothingGet == null) return 1.0f;
+        Object definition = (Object) olderDefinitionGet.invokeExact();
+        Object direction = definition == null ? null : (Object) olderDirectionCall.invokeExact(definition);
+        return direction == null ? 1.0f : (float) olderNothingGet.invokeExact(direction);
     }
 
     /**
@@ -337,7 +347,9 @@ final class DistantHorizonsDepth {
         if (depthRange == null || depthDirection == null || farDepth == null) {
             depthRange = depthDirection = null; // before 3.3.2: OpenGL's usual depth
             farDepth = null;
-            DistantHorizonsLink.fallback("no depth layout, OpenGL's usual one (before 3.3.2)");
+            olderLayout();
+            DistantHorizonsLink.fallback(olderNothing == null ? "no depth layout, OpenGL's usual one (before 3.1)"
+                    : "its depth layout by its renderer's definition (before 3.3.2)");
         }
         name = Enum.class.getMethod("name");
         projection = param.getField("dhProjectionMatrix");
@@ -384,6 +396,28 @@ final class DistantHorizonsDepth {
         }
     }
 
+    /** Which way round its renderer lays its depth, before 3.3.2; left null where it does not know (before 3.1). */
+    private static void olderLayout() {
+        String core = "com.seibel.distanthorizons.core.";
+        ClassLoader loader = DistantHorizonsDepth.class.getClassLoader();
+        try {
+            Class<?> definition = Class.forName(core + "wrapperInterfaces.render.AbstractDhRenderApiDefinition", false, loader);
+            Method direction = definition.getMethod("getRenderDepth");
+            Field nothing = direction.getReturnType().getField("farDepth");
+            // Named RENDER_API_DEF, then RENDER_DEF from 3.3; read once Distant Horizons draws, as above.
+            for (Field field : Class.forName(core + "util.RenderUtil", false, loader).getDeclaredFields()) {
+                if (field.getType() != definition || !Modifier.isStatic(field.getModifiers())) continue;
+                field.setAccessible(true);
+                olderDefinition = field;
+                olderDirection = direction;
+                olderNothing = nothing;
+                return;
+            }
+        } catch (ReflectiveOperationException | LinkageError e) {
+            // Before 3.1: OpenGL's usual depth.
+        }
+    }
+
     /** The handles of what {@link #link()} found, called on every frame. */
     private static void handles() throws IllegalAccessException {
         MethodHandles.Lookup lookup = MethodHandles.publicLookup();
@@ -408,6 +442,11 @@ final class DistantHorizonsDepth {
             olderRendererGet = lookup.unreflectGetter(olderRenderer).asType(MethodType.methodType(Object.class));
             olderWrapperGet = lookup.unreflectGetter(olderWrapper).asType(read);
             olderTextureGet = lookup.unreflectGetter(olderTexture).asType(read);
+        }
+        if (olderNothing != null) {
+            olderDefinitionGet = lookup.unreflectGetter(olderDefinition).asType(MethodType.methodType(Object.class));
+            olderDirectionCall = call(olderDirection);
+            olderNothingGet = lookup.unreflectGetter(olderNothing).asType(MethodType.methodType(float.class, Object.class));
         }
     }
 
