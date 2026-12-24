@@ -1,6 +1,6 @@
 part: client
 kind: compat
-refs: 536
+refs: 567
 
 en: **SeedGen Vulkanite**: Added support for it. Distant mobs appear on its far terrain instead of vanishing past the render distance, though they may stand still there. (Fabric, Minecraft 26.4, with Vulkan.)
 
