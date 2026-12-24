@@ -1,13 +1,13 @@
 ---
 name: server-plugin
-description: Build, change, test and release Living Horizon's server plugins (plugins/ - Paper and its forks and Spigot today; Folia and the proxies next), which share the same positions as the mod's own server so that a client with the mod sees a plugin server as a modded one - how they are laid out, the game-free core they share with the mod (PublisherCore, PositionsMessage), how to add a platform, how to keep them in step with a change to the message layout or to what the server shares, how to check one against a real server, and how they are released. Use for any change to plugins/, to PublisherCore or PositionsMessage, when an issue asks for another server platform, when a plugin server shares something wrong, or when the user asks which servers share positions.
+description: Build, change, test and release Living Horizon's server plugins (plugins/ - Paper and its forks, Spigot and Folia; proxies next), which share the same positions as the mod's own server so that a client with the mod sees a plugin server as a modded one - how they are laid out, the game-free core they share with the mod (PublisherCore, PositionsMessage), how to add a platform, how to keep them in step with a change to the message layout or to what the server shares, how to check one against a real server, and how they are released. Use for any change to plugins/, to PublisherCore or PositionsMessage, when an issue asks for another server platform, when a plugin server shares something wrong, or when the user asks which servers share positions.
 ---
 
 # The server plugins
 
 A client with the mod reads one channel, `livinghorizon:positions`: any server that sends the
 right bytes there is "a server with the mod". The mod's own server does it from
-`MinecraftServerMixin` (`PositionPublisher`); servers that cannot load the mod (Paper, Spigot and the
+`MinecraftServerMixin` (`PositionPublisher`); servers that cannot load the mod (Paper, Spigot, Folia and the
 other Bukkit platforms) do it with a plugin from `plugins/`. **No client change is ever needed for
 a plugin**: if one seems to be, the plugin sends something the mod's server does not.
 
@@ -22,7 +22,8 @@ src/main/java/.../track/PositionPublisher.java   the mod's server: the game's wo
 plugins/settings.gradle.kts                  a Gradle build of its own, apart from the Stonecutter nodes
 plugins/paper/build.gradle.kts               the plugin jar, with the mod's game-free sources compiled in
 plugins/paper/src/main/java/.../plugin/     compiled against the oldest Spigot API
-    LivingHorizonPlugin    entry point: the channel, the events, the timer, the save at the stop
+    LivingHorizonPlugin    entry point: the channel, the events, the save at the stop
+    Publishing             when the core runs: the Bukkit scheduler, or Folia's (by name)
     BukkitServer           the platform's world for the core (PublisherCore.Server)
     GameData, SpigotData   the game's data the Bukkit API lacks, as each platform gives it
     SavedData, Nbt         that data read (bytes or text) and written as the text the game writes
@@ -30,6 +31,8 @@ plugins/paper/src/main/java/.../plugin/     compiled against the oldest Spigot A
     SeedKeys, Platforms    the seed's keys from what a plugin knows; which platform runs
 plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper API, loaded on Paper only
     PaperData              Paper's serializers and profiles
+    FoliaServer            Folia's world for the core, from snapshots each player's thread takes
+    FoliaPublishing        the core on Folia's global thread, every PERIOD ticks
 ```
 
 - **One core, two adapters.** `PublisherCore<P, E>` holds every rule of the mod's server: the
@@ -62,6 +65,17 @@ plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper AP
   `getProfile()`, Mojang's own class. Either way it is written as the game's own text, the same
   keys, so the client loads it as a modded server's. A method newer than the oldest API is looked
   up by name, once (`SpigotData`).
+
+- **Folia has no main thread**: a player, an entity and its chunk may be read only on the thread of
+  their region. So the core never reads them there: every publication, `FoliaServer` asks each
+  player's own scheduler for a snapshot of them and of the mobs within the simulation distance
+  around them (read with `BukkitServer`'s very methods, on that thread), and the core runs on the
+  global region thread from the last snapshots. A mob's saved data is read on its thread too, a few
+  per snapshot, and until then the core waits (`PublisherCore.Saved.LATER`: not shared yet, never
+  shared with a variant left at 0). A mob remembered within a snapshot's circle and not in it is
+  gone; anywhere else it is out of reach and kept. Teams are read where Folia lets them be, or not
+  at all. Never call the Bukkit scheduler, `World.getEntities()` or an entity's getters from the
+  global thread on Folia: they throw or race.
 
 ## 2. Keeping the plugins in step with the mod
 
@@ -100,9 +114,9 @@ plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper AP
   server: saved data is written by hand (`NbtWriter`). With `-p plugins`, Gradle reads a relative
   `--init-script` from `plugins/`: give the Maven Central mirror's path in full
   (`--init-script $PWD/.github/scripts/central-mirror.gradle`), as `gradle.sh` does.
-- **A real server**: `.claude/skills/game-test/run.sh pluginserver --paper --eula` (or `--spigot`)
+- **A real server**: `.claude/skills/game-test/run.sh pluginserver --paper --eula` (or `--spigot`, `--folia`)
   puts the server's jar for the node's game version in `build/game-test-server/<platform>/<version>/`
-  (Paper's latest stable build; Spigot built once by BuildTools, several minutes), builds and
+  (Paper's and Folia's latest stable builds; Spigot built once by BuildTools, several minutes), builds and
   installs the plugin, writes a flat offline world's settings with RCON, and the client game test
   starts the server, joins it with the mod, drives it over RCON (`gametest/Rcon`) and checks what
   the client is shared and what the world's file keeps (`PluginServerScenario`). The server's
@@ -123,7 +137,7 @@ plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper AP
 - `targets.yml` builds it (or takes it) beside the mod's targets: the GitHub release and the
   testers' pre-release carry `livinghorizon-plugin-<version>.jar`.
 - `publish.yml` publishes it with the mod's jars: Modrinth (the mod's project, loaders Paper,
-  Purpur, Spigot and Bukkit, version `<version>+paper`), Nexus Mods ("Living Horizon (Paper plugin)"), CurseForge's
+  Purpur, Folia, Spigot and Bukkit, version `<version>+paper`), Nexus Mods ("Living Horizon (Paper plugin)"), CurseForge's
   Bukkit section once `CURSEFORGE_PLUGIN_ID` (a repository variable, the plugin's own project) is
   set, and Hangar (`hangar-publish.js`) once `HANGAR_TOKEN` (a secret: an API key with
   `create_version`) and `HANGAR_PROJECT` (a variable: the project's slug) are. The Hangar and

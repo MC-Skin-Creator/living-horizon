@@ -9,7 +9,7 @@ name: publish
 # The jars come from the GitHub release itself, never from the release run's
 # artifacts, which expire after a day. Without the token or the id of the platform,
 # nothing is published and nothing fails. The server plugin (plugins/) goes with the mod's
-# jars on Modrinth (same project, Paper, Purpur, Spigot and Bukkit loaders) and Nexus Mods, to CurseForge's
+# jars on Modrinth (same project, Paper, Purpur, Folia, Spigot and Bukkit loaders) and Nexus Mods, to CurseForge's
 # Bukkit section only once CURSEFORGE_PLUGIN_ID names a project there, and alone to Hangar.
 on:
   workflow_call:
@@ -196,7 +196,7 @@ jobs:
               echo "version=${VERSION}+paper"
               echo "label=Paper plugin"
               echo "nexus_name=Living Horizon (Paper plugin)"
-              echo "nexus_description=Server plugin for Paper, Purpur, Pufferfish, Leaf and Spigot, Minecraft ${first} to ${last}: shares distant players and mobs with the players who have the mod. Unzip it and put the .jar in the server's plugins folder."
+              echo "nexus_description=Server plugin for Paper, Purpur, Pufferfish, Leaf, Spigot and Folia, Minecraft ${first} to ${last}: shares distant players and mobs with the players who have the mod. Unzip it and put the .jar in the server's plugins folder."
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -245,8 +245,8 @@ jobs:
           name: Living Horizon ${{ inputs.version }} (${{ steps.name.outputs.label }})
           version: ${{ steps.name.outputs.version }}
           version-type: ${{ matrix.target.type }}
-          # The plugin runs on Paper, its forks (Purpur is the one Modrinth lists apart) and Spigot.
-          loaders: ${{ matrix.target.loader == 'paper' && 'paper purpur spigot bukkit' || matrix.target.loader }}
+          # The plugin runs on Paper, its forks (Purpur is the one Modrinth lists apart), Folia and Spigot.
+          loaders: ${{ matrix.target.loader == 'paper' && 'paper purpur folia spigot bukkit' || matrix.target.loader }}
           game-versions: ${{ matrix.target.releases }}
           # Fabric and Quilt ask for the Fabric API, which Quilt runs as it runs any Fabric
           # mod; Voxy and Distant Horizons are both optional, alike. NeoForge and

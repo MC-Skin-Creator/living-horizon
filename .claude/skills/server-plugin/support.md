@@ -17,7 +17,7 @@ that server here · ❌ not done · — not possible there.
 | Paper | `livinghorizon-plugin` | 1.20.1 and later (`api-version: 1.20`) | ✅ `pluginserver` on Paper 1.21.11 (build 133) | compiled against 1.20.1 and 26.3's API |
 | Purpur, Pufferfish, Leaf | `livinghorizon-plugin` | as Paper | 🟡 | Paper's API, unchanged |
 | Spigot, CraftBukkit | `livinghorizon-plugin` | 1.20.1 and later | ✅ `pluginserver` on Spigot 1.21.11 (BuildTools) | before 1.20.6: no entity's data (below) |
-| Folia | — | | ❌ | region schedulers (milestone 3) |
+| Folia | `livinghorizon-plugin` | 1.20.1 and later (`folia-supported`) | ✅ `pluginserver` on Folia 1.21.11 | from snapshots on each player's region thread (below) |
 | Velocity, BungeeCord | — | | ❌ | to decide: each backend shares its own players (milestone 4) |
 
 ## What a Paper server shares
@@ -55,3 +55,16 @@ The same as Paper, with the game's data as text instead of Paper's serializers (
 | Quilt (on the Fabric API) | as Fabric | 🟡 |
 | NeoForge | expected (its vanilla-connection mode registers optional payloads) | 🟡 to check by hand |
 | Forge | to check | 🟡 to check by hand |
+
+## What a Folia server shares
+
+The same as Paper, from snapshots each player's region thread takes every publication
+(`FoliaServer`), a fifth of a second late.
+
+| What | Folia | How |
+|---|---|---|
+| Players online, offline players, looks, mounts, the world's file, the seed | ✅ (`pluginserver`, 1.21.11) | each player's snapshot, on their thread |
+| Remembered mobs | ✅ those within the simulation distance of a player (160 blocks at most) | taken around each player; a mob is shared once its saved data is read |
+| A mob forgotten when it is gone | within a player's snapshot only | elsewhere it is out of reach, kept |
+| Teams (`teamsOnly`) | 🟡 where Folia lets the scoreboard be read | none otherwise |
+
