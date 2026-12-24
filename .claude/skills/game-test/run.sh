@@ -27,6 +27,7 @@ SHADERS=""
 WITH=()
 PACKS=()
 SERVER=""
+PROXY=""
 EULA=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -40,6 +41,8 @@ while [ $# -gt 0 ]; do
         --paper) SERVER=paper ;;
         --spigot) SERVER=spigot ;;
         --folia) SERVER=folia ;;
+        # The same server behind a proxy, which the client joins: velocity or bungeecord.
+        --proxy) PROXY="$2"; shift ;;
         --eula) EULA=1 ;;
     esac
     shift
@@ -170,6 +173,67 @@ simulation-distance=4
 PROPS
     if [ "$EULA" = 1 ]; then echo "eula=true" >"$SERVER_DIR/eula.txt"; fi
     MOD_ARGS+=("-Plh.server=$SERVER_DIR" "-Plh.serverPlatform=$SERVER")
+fi
+
+if [ -n "$PROXY" ]; then
+    # The proxy's latest build and its settings: offline, no forwarding, one backend, the server above.
+    PROXY_DIR="$ROOT/build/game-test-server/$PROXY"
+    mkdir -p "$PROXY_DIR"
+    if [ ! -s "$PROXY_DIR/proxy.jar" ]; then
+        case "$PROXY" in
+            velocity)
+                url="$(curl -sS https://fill.papermc.io/v3/projects/velocity | python3 -c 'import json,sys,urllib.request
+versions = json.load(sys.stdin)["versions"]
+latest = [v for group in versions.values() for v in group if "SNAPSHOT" not in v][0]
+builds = json.load(urllib.request.urlopen("https://fill.papermc.io/v3/projects/velocity/versions/" + latest + "/builds"))
+print(builds[0]["downloads"]["server:default"]["url"])')"
+                [ -n "$url" ] && curl -sSfL -o "$PROXY_DIR/proxy.jar" "$url" || { echo "game-test: no Velocity build"; exit 2; }
+                ;;
+            bungeecord)
+                curl -sSfL -o "$PROXY_DIR/proxy.jar" \
+                    https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/artifact/bootstrap/target/BungeeCord.jar \
+                    || { echo "game-test: no BungeeCord build"; exit 2; }
+                ;;
+            *) echo "game-test: no proxy $PROXY"; exit 2 ;;
+        esac
+    fi
+    rm -f "$PROXY_DIR/proxy.log"
+    case "$PROXY" in
+        velocity) cat >"$PROXY_DIR/velocity.toml" <<'TOML'
+bind = "0.0.0.0:25577"
+online-mode = false
+player-info-forwarding-mode = "none"
+
+[servers]
+backend = "127.0.0.1:25590"
+try = ["backend"]
+
+[forced-hosts]
+TOML
+            ;;
+        bungeecord) cat >"$PROXY_DIR/config.yml" <<'YAML'
+listeners:
+- host: 0.0.0.0:25577
+  motd: Living Horizon test
+  max_players: 10
+  force_default_server: true
+  priorities:
+  - backend
+servers:
+  backend:
+    address: 127.0.0.1:25590
+    restricted: false
+online_mode: false
+ip_forward: false
+YAML
+            ;;
+    esac
+    # Velocity 4 runs on Java 25, newer than the game's: the one Gradle keeps for the plugin's checks.
+    PROXY_JAVA="$(ls -d "$HOME"/.gradle/jdks/*25*/bin/java 2>/dev/null | head -n1)"
+    [ -z "$PROXY_JAVA" ] && (cd "$ROOT" && ./gradlew -p plugins checkNewestSpigot --console=plain -q \
+        --init-script "$ROOT/.github/scripts/central-mirror.gradle") \
+        && PROXY_JAVA="$(ls -d "$HOME"/.gradle/jdks/*25*/bin/java 2>/dev/null | head -n1)"
+    MOD_ARGS+=("-Plh.proxy=$PROXY_DIR" ${PROXY_JAVA:+"-Plh.proxyJava=$PROXY_JAVA"})
 fi
 
 command -v xvfb-run >/dev/null || { echo "game-test: xvfb-run is missing (apt-get install xvfb)"; exit 2; }

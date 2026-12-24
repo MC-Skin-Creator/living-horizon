@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
  * running it needs the Minecraft EULA accepted (run.sh's {@code --eula}).
  */
 public final class PluginServerScenario implements Scenario {
-    private static final int PORT = 25590, RCON_PORT = 25591;
+    private static final int PORT = 25590, RCON_PORT = 25591, PROXY_PORT = 25577;
     private static final String PASSWORD = "livinghorizon";
     private static final UUID FAR_COW = UUID.fromString("7c9e6679-7425-40de-944b-e07fc1f90ae7");
 
@@ -58,12 +58,15 @@ public final class PluginServerScenario implements Scenario {
             throw new AssertionError("the Minecraft EULA is not accepted in " + dir + " (run.sh's --eula, with the user's consent)");
         }
         Process server = start(dir, platform);
+        String proxyFolder = System.getProperty("livinghorizon.proxy", "");
+        Process proxy = proxyFolder.isBlank() ? null : startProxy(Path.of(proxyFolder));
         try {
-            play(context);
+            play(context, proxy != null ? PROXY_PORT : PORT);
             stop(server);
             checkSaved(dir);
         } finally {
             server.destroy();
+            if (proxy != null) proxy.destroy();
         }
     }
 
@@ -116,8 +119,38 @@ public final class PluginServerScenario implements Scenario {
         return Path.of(System.getProperty("java.home"), "bin", "java").toString();
     }
 
-    private void play(ClientGameTestContext context) {
-        String address = "localhost:" + PORT;
+    /**
+     * The proxy in front of the server (Velocity or BungeeCord, run.sh's {@code --proxy}), which the
+     * client joins instead: what the plugin sends must reach the client through it.
+     */
+    private static Process startProxy(Path dir) {
+        try {
+            Path log = dir.resolve("proxy.log");
+            // Velocity 4 asks for a newer Java than the game's: run.sh gives one.
+            String java = System.getProperty("livinghorizon.proxyJava", javaBinary());
+            Process process = new ProcessBuilder(java, "-Xmx512M", "-jar", "proxy.jar")
+                    .directory(dir.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            Runtime.getRuntime().addShutdownHook(new Thread(process::destroyForcibly));
+            long until = System.nanoTime() + TimeUnit.MINUTES.toNanos(3);
+            while (true) {
+                String text = Files.exists(log) ? Files.readString(log) : "";
+                if (text.contains("Done (") || text.contains("Listening on")) break;
+                if (!process.isAlive()) throw new AssertionError("the proxy stopped as it started, see " + log);
+                if (System.nanoTime() > until) throw new AssertionError("the proxy did not start in 3 minutes, see " + log);
+                Thread.sleep(500);
+            }
+            Scene.log("pluginserver proxy " + dir.getFileName() + " started");
+            return process;
+        } catch (IOException e) {
+            throw new AssertionError("could not start the proxy in " + dir, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
+    }
+
+    private void play(ClientGameTestContext context, int port) {
+        String address = "localhost:" + port;
         context.runOnClient(minecraft -> ConnectScreen.startConnecting(minecraft.screen, minecraft,
                 ServerAddress.parseString(address), new ServerData("Plugin server", address, ServerData.Type.OTHER), false, null));
         context.waitFor(minecraft -> minecraft.level != null && minecraft.player != null, 2400);
