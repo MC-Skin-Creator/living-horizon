@@ -51,6 +51,7 @@ public final class NoModelsScenario implements Scenario {
             }
             // Longer than a picture was ever waited for before its mob came back as a model.
             watch(context, 200);
+            int waiting = models;
             int without = context.computeOnClient(minecraft -> PolygonStats.impostors());
             Scene.screenshot(context, this, "noroom");
             context.runOnClient(minecraft -> ImpostorAtlas.limitMobRows(0));
@@ -69,10 +70,10 @@ public final class NoModelsScenario implements Scenario {
             int scoped = context.computeOnClient(minecraft -> PolygonStats.impostors());
             Scene.screenshot(context, this, "spyglass");
             context.runOnClient(minecraft -> minecraft.options.keyUse.setDown(false));
+            Scene.log("nomodels: " + scoped + " pictures through the spyglass, " + without + " pictures without room, " + pictures + " of " + MOBS.length + " with, models at most "
+                    + models + " (" + waiting + " without room), left to the game " + byTheGame);
             if (!scoping) throw new AssertionError("nomodels: the player is not looking through the spyglass");
             if (scoped == 0) throw new AssertionError("nomodels: no picture through the spyglass");
-            Scene.log("nomodels: " + scoped + " pictures through the spyglass, " + without + " pictures without room, " + pictures + " of " + MOBS.length + " with, models "
-                    + models + ", left to the game " + byTheGame);
             if (without >= MOBS.length) throw new AssertionError("nomodels: every look found room, nothing was checked");
             if (models > 0 || byTheGame > 0) {
                 throw new AssertionError("nomodels: up to " + models + " models, " + byTheGame + " mobs left to the game, for mobs that are to be pictures");

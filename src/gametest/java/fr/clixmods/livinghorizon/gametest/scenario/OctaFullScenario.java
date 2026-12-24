@@ -20,7 +20,7 @@ import java.util.Locale;
  */
 public final class OctaFullScenario implements Scenario {
     private static final String[] MOBS = {"cow", "pig", "sheep", "villager", "chicken"};
-    /** Ticks the mobs may stay models after the switch: the old sheets in use, then refused once. */
+    /** Ticks the mobs may stay unseen after the switch: the old sheets in use, then refused once. */
     private static final int WAIT = 1400;
 
     @Override
@@ -77,7 +77,7 @@ public final class OctaFullScenario implements Scenario {
             Scene.screenshot(context, this, "after");
             if (after < MOBS.length) {
                 throw new AssertionError("Normal Map turned off with the pages full: " + after + " of " + MOBS.length
-                        + " mobs pictured after " + seconds + " s, the others stay models");
+                        + " mobs pictured after " + seconds + " s, the others stay unseen");
             }
         } finally {
             context.runOnClient(minecraft -> {
