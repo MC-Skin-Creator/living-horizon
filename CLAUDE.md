@@ -165,6 +165,26 @@ that changes the support of Voxy, Distant Horizons or another such mod. A mod wh
 entities or player looks are drawn far away: the `creature-mod` skill
 (`.claude/skills/creature-mod/`), its `support.md` updated the same way.
 
+## A newer version of a mod never breaks the older ones
+
+Supporting a newer version of another mod (Distant Horizons, Voxy, Iris, a creature mod) must
+**never** change or break what already works with the versions before it: players keep old ones for
+years. Before such a pull request is opened:
+
+- for each behaviour the new code relies on, check that the older versions have it too, in their
+  code (decompiled, never copied), not only that the classes and methods still exist. What only the
+  new version does goes behind a test of what that version has, and the older ones keep the code
+  path they had;
+- compare what the change reaches (names, types, constants) with `javap` across every version
+  supported, not only the one just before;
+- add a unit test of the older versions' behaviour, which fails if the new one's applies to them;
+- run the game tests with the new version, the one before it, and the oldest that runs there. The
+  pull request says which versions were run, and which were only compared.
+
+What this comes from: Distant Horizons 3.5.0 draws coarse terrain in the holes of the finer one. Read
+that way for every version, *Only Over Terrain* would have left mobs floating over the holes that
+3.4.1 and older show; every test passed, since only 3.5.0 had been run.
+
 ## Easter eggs are secret
 
 The mod hides a few easter eggs, in `ambient/` (the `eeN` commands in `LivingHorizonCommand`
