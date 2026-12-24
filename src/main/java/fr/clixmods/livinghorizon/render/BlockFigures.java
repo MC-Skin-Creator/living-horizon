@@ -6,7 +6,6 @@ import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorFigure;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
-import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.track.BlockMemory;
@@ -188,9 +187,8 @@ public final class BlockFigures {
     private static boolean picture(Minecraft minecraft, ClientLevel level, BlockMemory.Placed block, double dx, double dy, double dz,
                                    double distance, FarConfig config) {
         BlockLook look = block.look;
-        if (!config.impostorEntities.on() || !ImpostorAtlas.usable() || !config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, GhostRenderer.pixelsPerRadian() / distance, look.pictured,
-                GhostRenderer.simplifyDistance(config), GhostRenderer.simplifySize(config))) {
+        if (!config.impostorEntities.on() || !ImpostorAtlas.usable()
+                || !GhostRenderer.simplified(distance, GhostRenderer.pixelsPerRadian() / distance, look.pictured, config)) {
             return look.pictured = false;
         }
         BlockPicture picture = look.picture(block, level, BlockMemory.held(level, block.pos()));

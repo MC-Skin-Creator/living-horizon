@@ -813,10 +813,7 @@ public final class GhostRenderer {
         double ay = dy + kept.dy;
         double distance = Math.sqrt(dx * dx + ay * ay + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : kept.size / distance * pixelsPerRadian;
-        if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, true, simplifyDistance(config), simplifySize(config))) {
-            return false;
-        }
+        if (!simplified(distance, apparent, true, config)) return false;
         ImpostorAtlas.Sheet sheet = kept.sheet;
         double boost = Apparent.boost(Apparent.extent(kept.size), distance, pixelsPerRadian, config.minApparentPixels);
         if (distance > drawnRange) FarDepth.needed();
@@ -1714,8 +1711,7 @@ public final class GhostRenderer {
         double distance = Math.sqrt(ax * ax + ay * ay + az * az);
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
+        if (!simplified(distance, apparent, last != null, config)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
@@ -1951,10 +1947,7 @@ public final class GhostRenderer {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), simplifyDistance(config),
-                    simplifySize(config))) {
-                return false;
-            }
+            if (!simplified(distance, apparent, SHOWN.containsKey(entity), config)) return false;
         }
         if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
@@ -2040,6 +2033,17 @@ public final class GhostRenderer {
         return ImpostorThreshold.belowPixels(config.impostorPixels, scoping());
     }
 
+    /**
+     * Whether a figure is past the thresholds that make it a simplified image, or <i>Always Simplify</i> is on.
+     *
+     * @param apparent how many pixels tall it looks
+     * @param already  whether it was one in the last frame
+     */
+    public static boolean simplified(double distance, double apparent, boolean already, FarConfig config) {
+        return config.debugAllPictured
+                || ImpostorThreshold.pictured(distance, apparent, already, simplifyDistance(config), simplifySize(config));
+    }
+
     /** Pixels on screen per radian of the view this frame, the field of view a spyglass narrows included. */
     public static double pixelsPerRadian() {
         return pixelsPerRadian;
@@ -2104,8 +2108,7 @@ public final class GhostRenderer {
         double dx = at.getX() - camX, dy = at.getY() - camY, dz = at.getZ() - camZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), simplifyDistance(config),
-                simplifySize(config));
+        boolean pictured = simplified(distance, apparent, SHOWN.containsKey(rider), config);
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {
             turn(rider, ImpostorKey.of(rider), SHOWN.get(rider), rider.yBodyRot, dx, dz, distance, apparent, size, config);
