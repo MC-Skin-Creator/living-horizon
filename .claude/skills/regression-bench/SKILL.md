@@ -363,7 +363,8 @@ approved. `jars` plays no scenario, only the pictures.
 
 With Distant Horizons a game may hang for good as a test world closes. Each scenario therefore gives its
 verdict before (`Scene.verdict`: "scenario dhhill passed" or "failed" in the log); three minutes later the
-bench stops such a game and plays the scenarios left in another (`game-2.log`).
+bench stops such a game. What it had not played, or not after a scenario that failed, is played in another
+(`game-2.log`): the game plays the scenarios in an order of its own, `dhhill` before `regression`.
 
 ```
 bench.cmd run --ref develop --profiles dh-plain,dh-2.3,dh-2.4,dh-3.2,dh-3.4

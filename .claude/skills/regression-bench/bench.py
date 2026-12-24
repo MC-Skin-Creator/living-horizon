@@ -471,17 +471,20 @@ CLOSING = 180
 
 
 class Progress:
-    """What a game's log says of the scenarios it plays, line after line."""
+    """What a game's log says of the scenarios it plays, line after line. The game plays them in an order of its own."""
 
     def __init__(self, scenarios: list[str]):
         self.scenarios = scenarios
         self.done: list[str] = []
         self.failed = False
+        self.playing: str | None = None
         self.verdict: tuple[str, float] | None = None
 
     def read(self, line: str, now: float) -> None:
-        said = re.search(r"LHTEST scenario (\S+) (done|passed|failed)", line)
-        if said and said[2] == "done":
+        said = re.search(r"LHTEST scenario (\S+) (starts|done|passed|failed)", line)
+        if said and said[2] == "starts":
+            self.playing = said[1]
+        elif said and said[2] == "done":
             self.done.append(said[1])
             self.verdict = None
         elif said:
@@ -492,18 +495,21 @@ class Progress:
 
     def ended(self) -> bool:
         """Nothing more to wait for but the game closing; one whose scenario failed may never close."""
-        return self.failed or self.scenarios[-1] in self.done
+        return self.failed or self.all_done()
+
+    def all_done(self) -> bool:
+        return set(self.scenarios) <= set(self.done)
 
     def hung(self, now: float) -> bool:
         return self.verdict is not None and now - self.verdict[1] > CLOSING
 
     def left(self) -> list[str]:
-        """The scenarios still to play after the one that gave its verdict and never closed its world."""
-        return self.scenarios[self.scenarios.index(self.verdict[0]) + 1:] if self.verdict and not self.failed else []
+        """The scenarios another game still has to play, once this one ended or was stopped: neither done nor the one it ended in."""
+        return [name for name in self.scenarios if name not in (*self.done, self.playing)]
 
 
 def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int) -> dict:
-    """Every scenario of a profile, in one game, or in a new one after a scenario whose world never closed."""
+    """Every scenario of a profile, in one game, or in a new one after a scenario that failed or whose world never closed."""
     left, games = scenarios_of(src, setup["scenarios"]), []
     while left:
         result, left = play_game(src, node, setup, out, perf, base_loader, timeout, left, len(games))
@@ -550,7 +556,7 @@ def play_game(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loa
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
-        stopped, left = None, []
+        stopped, timed_out = None, False
         while process.poll() is None:
             time.sleep(2)
             if progress.ended() and done_at is None:
@@ -558,9 +564,9 @@ def play_game(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loa
             if done_at and time.time() - done_at > 120:
                 stopped = "hung after the scenario ended"
             elif progress.hung(time.time()):
-                stopped, left = f"hung closing the world of {progress.verdict[0]}", progress.left()
+                stopped = f"hung closing the world of {progress.verdict[0]}"
             elif time.time() - started > timeout * 60:
-                stopped = f"stopped after {timeout} minutes"
+                stopped, timed_out = f"stopped after {timeout} minutes", True
             if stopped:
                 stop_tree(process.pid)
                 stray_games()
@@ -570,14 +576,17 @@ def play_game(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loa
     text = log_path.read_text("utf-8", "replace")
     failures = [l.strip() for l in text.splitlines()
                 if re.search(r"AssertionError|LHTEST scenario \S+ failed|What went wrong|FAILED|Exception in thread", l)][:20]
-    checked = progress.scenarios[-1] in progress.done or stopped and progress.verdict is not None
+    # A game that never got to a scenario would not get to one the next time either.
+    left = progress.left() if progress.playing and not timed_out else []
+    checked = progress.all_done() or stopped and progress.verdict is not None
     ok = checked and not progress.failed and (process.returncode == 0 or stopped)
     # Screenshots, named without their number: near-models-a.png.
     for shot in sorted(shots.glob("*.png")) if shots.is_dir() else []:
         name = re.sub(rf"^(\d+_|frame_)?{SCENARIO}-", "", shot.name)
         if name != shot.name:
             shutil.copy2(shot, out / name)
-    stats, perf_lines = {}, []
+    # What an earlier game of this profile said is kept.
+    stats, perf_lines = json.loads((out / "stats.json").read_text("utf-8")) if number else {}, []
     for line in text.splitlines():
         m = re.search(rf"LHTEST {SCENARIO} stat ([^=]+)=(.*)$", line)
         if m:

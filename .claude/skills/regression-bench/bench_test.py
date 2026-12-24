@@ -69,20 +69,46 @@ class HangingGames(unittest.TestCase):
         self.assertFalse(progress.hung(1000 + bench.CLOSING))
         self.assertFalse(self.after("dhhill passed", "dhhill done", "guessedground starts").hung(9000))
 
-    def test_the_scenarios_after_a_hang_are_left_to_another_game(self):
-        progress = self.after("regression done", "dhhill passed")
+    def test_the_scenarios_not_played_before_a_hang_are_left_to_another_game(self):
+        progress = self.after("regression starts", "regression done", "dhhill starts", "dhhill passed")
         self.assertTrue(progress.hung(1001 + bench.CLOSING))
         self.assertEqual(["guessedground"], progress.left())
-        self.assertEqual([], self.after("guessedground passed").left())
+        # The game plays them in an order of its own, whatever the order they were asked in.
+        self.assertEqual(["regression", "guessedground"], self.after("dhhill starts", "dhhill passed").left())
 
     def test_a_failure_said_before_the_hang_is_a_failure(self):
-        progress = self.after("dhhill failed: mobs show through Distant Horizons' hill")
+        progress = self.after("dhhill starts", "dhhill failed: mobs show through Distant Horizons' hill")
         self.assertTrue(progress.failed and progress.ended())
-        self.assertEqual([], progress.left())
+        self.assertEqual(["regression", "guessedground"], progress.left())
 
-    def test_the_last_scenario_done_ends_the_game(self):
-        self.assertFalse(self.after("regression done", "dhhill done").ended())
-        self.assertTrue(self.after("guessedground passed", "guessedground done").ended())
+    def test_every_scenario_done_ends_the_game(self):
+        self.assertFalse(self.after("dhhill done", "guessedground done").ended())
+        self.assertTrue(self.after("dhhill done", "guessedground done", "regression done").ended())
+
+    def test_every_scenario_is_played_and_every_number_kept(self):
+        plays = [("dhhill",), ("guessedground",), ("regression", "blinks")]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(bench, "CLOSING", -1), \
+                mock.patch.object(bench, "stop_tree"), mock.patch.object(bench, "stray_games"), \
+                mock.patch.object(bench, "scenarios_of", lambda src, more: ["regression", "blinks", *more]):
+            asked = []
+
+            def game(command, **more):
+                asked.append(command[4].split("=")[1].split(","))
+                played = plays[len(asked) - 1]
+                lines = [f"LHTEST {name} stat {name}.mobs=300\n" for name in played if name == "regression"]
+                for name in played:
+                    lines += [f"LHTEST scenario {name} starts\n", f"LHTEST scenario {name} passed\n"]
+                    lines += [f"LHTEST scenario {name} done\n"] if len(played) > 1 else []
+                return mock.Mock(stdout=lines, returncode=0, pid=0, wait=lambda: 0,
+                                 poll=mock.Mock(side_effect=[None, None, 0, 0] if len(played) == 1 else [0, 0]))
+
+            with mock.patch.object(bench.subprocess, "Popen", game), mock.patch.object(bench.time, "sleep"):
+                whole = bench.play(Path(folder), "26.1.x", {"scenarios": ["dhhill", "guessedground"], "mods": "", "pack": None,
+                                                            "loader": None, "versions": {}}, Path(folder) / "out", False, "0.16.0", 60)
+            self.assertEqual([["regression", "blinks", "dhhill", "guessedground"], ["regression", "blinks", "guessedground"],
+                              ["regression", "blinks"]], asked)
+            self.assertEqual((True, 3), (whole["ok"], whole["games"]))
+            self.assertIn("regression.mobs", (Path(folder) / "out" / "stats.json").read_text("utf-8"))
 
 
 class Settings(unittest.TestCase):
