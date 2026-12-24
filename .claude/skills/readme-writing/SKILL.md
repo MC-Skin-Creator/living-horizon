@@ -17,8 +17,11 @@ the mod does, in plain words, and nothing else. Everything technical lives in
    `src/main/resources/assets/livinghorizon/lang/en_us.json`, exactly as the game shows them.
 3. Write the change following the rules below.
 4. Change the store description in the same commit, so both say the same thing. It is the
-   README without *Useful commands*, the versions table, *Compatibility* and *More*, and
-   with *Performance* in three bullets. Keep the two summaries of `store/listing.md` in their
+   README without *Useful commands*, the versions table, *Compatibility*, *Settings that
+   matter* and *More*, and without HTML (CurseForge's editor drops `<details>`: each question
+   of the FAQ is a line in bold). The mod's own description, in the four metadata files and in
+   Mod Menu (`modmenu.descriptionTranslation.livinghorizon`, every file of `lang/`), says the
+   same in two sentences. Keep the two summaries of `store/listing.md` in their
    limits (256 characters on Modrinth, 200 on CurseForge).
 5. Commit as `docs(readme): ...`. Documentation gets no changelog entry.
 6. Tell the user that the platform pages are not updated by any workflow: the description
@@ -27,20 +30,16 @@ the mod does, in plain words, and nothing else. Everything technical lives in
 ## Structure
 
 Keep this order. A new feature goes in the section it belongs to, never in a new one
-unless it is as big as the three below.
+unless it is as big as the ones below.
 
-1. **Intro**, three or four sentences: the mod shows mobs and players far past the render
-   distance; it draws them on the game's terrain and on **Voxy** and **Distant Horizons**
-   terrain; it can also help performance.
-2. **Features**, the three main ones, in this order:
-   - **Mobs on the horizon** first: all mobs, on the game's terrain and **on Voxy and
-     Distant Horizons terrain** (in bold), any entity Minecraft can draw.
-   - **Players at any distance**, then **players who logged off live on**.
-   - **Birds in the sky**.
-3. **Performance**, in three subsections: *No AI far away* (ready-made animations, small AI
-   up close only; players who logged off are only visual), *Simplified Entities* (impostors:
-   flat pictures instead of 3D models), *Everything runs on your computer* (not in sync
-   between players).
+1. **Intro**: one line in bold that says what the mod is (*LOD for mobs, players and
+   entities*), two or three sentences that place it next to Distant Horizons and Voxy (LOD
+   mods for the terrain; this one is for what lives on it), then four bullets.
+2. **Features**, in this order: **Distant mobs and entities** (any entity Minecraft can draw,
+   other mods' included; guessed mobs), **Distant players**, **Offline players**, **Birds**.
+3. **How the entity LOD works**: the game's own mobs, then light copies with no AI, then flat
+   pictures (impostors); the settings that matter; everything runs on your computer (not in
+   sync between players).
 4. **Multiplayer**: the table of each feature in single player, LAN, server with the mod,
    server without the mod, then how to set up a server.
 5. **Getting started**, **Useful commands**, **Requirements** (with the versions table),
@@ -52,6 +51,20 @@ unless it is as big as the three below.
    section above rather than a copy of it. The store keeps it, with the mods named in place
    of *Compatibility*, no pointer to a README-only section, and every link absolute.
 7. **Made with AI**, **More**.
+
+## Words players search for
+
+Players find the mod by typing what they miss, not its name. Use their words in the first
+lines, the two summaries, the headings and the questions of the FAQ, each where it reads
+naturally, never as a list of keywords:
+
+- **LOD** and **level of detail**, always with *mobs*, *players* or *entities*;
+- **distant mobs**, **distant players**, **see mobs from far away**;
+- **render distance** (*far past your render distance*), **entity distance**;
+- **Distant Horizons** and **Voxy**, named together in the first lines.
+
+A word that would be false stays out, however much it is searched for: the mod does not raise
+the game's own entity distance.
 
 ## Tone
 

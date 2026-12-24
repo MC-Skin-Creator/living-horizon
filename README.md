@@ -2,10 +2,16 @@
 
 # Living Horizon
 
-**Living Horizon** is a Minecraft mod that shows mobs and players far past your render
-distance. It draws them on the game's terrain and on the terrain of **Voxy** and **Distant
-Horizons**. It can also help performance: you can lower your simulation distance and still
-see a living world.
+**LOD for mobs, players and entities: see them far past your render distance.**
+
+Distant Horizons and Voxy are level of detail (LOD) mods for the terrain. **Living Horizon**
+is one for what lives on it: distant mobs, villagers, players, boats and birds. It works with
+them, and with the game alone.
+
+- **See mobs from far away**, on the game's terrain and on Distant Horizons and Voxy terrain.
+- **See other players** thousands of blocks away, on a server with the mod.
+- **Built for large crowds**: distant entities have no AI and become simple pictures.
+- **Fabric, Quilt, NeoForge and Forge**, from Minecraft 1.20 to 26.4.
 
 > ⚠️ **This is a beta, so expect bugs.** I mainly play on 1.21.11 with Voxy, and it works
 > there. I have not tested every loader and game version. Found a bug? Tell me on the
@@ -14,73 +20,75 @@ see a living world.
 
 ## Features
 
-### Mobs on the horizon
+### Distant mobs and entities
 
-All mobs are visible from far away, on the game's terrain and **on Voxy and Distant
-Horizons terrain**. This works for any entity Minecraft can draw, mobs and vehicles from
-other mods included. Choose which ones in *Mobs & Entities...*.
+Mobs stay visible far past your render distance: animals, villagers, golems, monsters. So do
+boats and vehicles, where they were left. This works for any entity Minecraft can draw, those
+of other mods included. Choose which ones in *Mobs & Entities...*.
 
 Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
 mobs the game will put there, and where. A guessed mob may not be there when you arrive.
 This needs the mod on the server, and works in single player. Look through a spyglass to
 see them farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
 
-### Players at any distance
+### Distant players
 
-Other players are visible at any distance, with their gear and their mount.
+Other players are visible thousands of blocks away, with their gear and their mount. This needs
+the mod on the server.
 
-**Players who logged off live on.** When a player logs off, a copy with their name appears
-where they left. It walks around, sits, opens chests and sleeps at night, until the player
-comes back.
+### Offline players
 
-### Birds in the sky
+When a player logs off, a copy with their name appears where they left. It walks around, sits,
+opens chests and sleeps at night, until the player comes back. It is only visual: it cannot
+block you, and mobs ignore it.
+
+### Birds
 
 Birds fly over the land and are visible from far away: flocks, geese, birds of prey, gulls,
 ducks, bats... They land on trees, buildings, fields and beaches.
 
-## Performance
+## How the entity LOD works
 
-The mod uses two techniques to stay light.
+The farther an entity is, the less it costs:
 
-### No AI far away
+1. **Near you**, the game's own mobs, unchanged.
+2. **Where the game stops showing them**, light copies with no AI. They play ready-made
+   animations that fit the ground around them: they walk, graze and look around.
+3. **Farther away**, flat pictures instead of 3D models. Many games do this and call them
+   **impostors**. They cost much less to draw, so you can show many more entities.
 
-Far entities have no AI. They play ready-made animations that fit the ground around them.
+Mobs that the terrain hides are not drawn at all (*Skip Hidden Mobs*).
 
-- **Mobs**: no AI. They walk, graze and look around.
-- **Players who logged off**: a small AI when you are close, so they use beds and chests.
-  Ready-made animations when you are far.
-- **Birds**: a small AI when you are close, ready-made flights when you are far.
+It can also help performance: lower your simulation distance and still see a living world.
 
-Players who logged off are only visual. The world does not know they exist: you walk
-through them, they cannot block or push you, and mobs ignore them.
+### Settings that matter
 
-### Simplified Entities
-
-Many games draw far objects as **impostors**: a flat picture instead of a 3D model. Living
-Horizon does the same for far mobs, vehicles, players and birds, each with its own setting:
-*Simplified Mobs*, *Simplified Entities*, *Simplified Players* and *Simplified Birds*. It costs much less to draw,
-so you can show many more entities. Each can be *Classic*, a picture from eight sides, or *Octahedral*, pictured
-from all round and from above. Birds are *Classic* only.
-
-Keep *Simplified Mobs* on if you raise *Mob Render Distance* or *Max Mobs*. A *Preset*
-(*Low*, *Normal*, *High*, *Ultra*) sets everything at once.
+- A *Preset* (*Potato*, *Low*, *Normal*, *High*, *Ultra*) sets how many mobs and birds are
+  shown, how far, and from where they become pictures.
+- *Mob Render Distance*, *Entity Render Distance* and *Player Render Distance* choose how far
+  each is shown. *Max Mobs* chooses how many mobs at once.
+- *Simplified Mobs*, *Simplified Entities*, *Simplified Players* and *Simplified Birds* turn the
+  pictures on. *Classic* is a picture from eight sides. *Octahedral* is pictured from all
+  round and from above; birds do not have it. Keep *Simplified Mobs* on if you raise
+  *Mob Render Distance* or *Max Mobs*.
 
 **Careful:** *Max Mobs* and *Mob Render Distance* both on *Unlimited* can crash the game.
 
 ### Everything runs on your computer
 
-Your game handles the far animations, the players who logged off and the birds. The server
-only shares positions. So two players can see the same far mob doing different things.
+Your game handles the far animations, the offline players and the birds. The server only
+shares positions. So two players can see the same far mob doing different things.
 
 ## Multiplayer
 
-Everything works in single player. On a server, some features need the mod on the server:
+Everything works in single player. You can join any server with the mod, and some features need
+it on the server too:
 
 | Feature | Single player | World opened to LAN | Server with the mod | Server without the mod |
 |---|---|---|---|---|
-| Mobs on the horizon | ✓ | ✓ | ✓ | Only the mobs you met |
-| Players at any distance | — | ✓ | ✓ | ✗ |
-| Players who logged off | ✓ | ✓ | ✓, even those who left before you joined | Only those you saw leave |
+| Distant mobs | ✓ | ✓ | ✓ | Only the mobs you met |
+| Distant players | — | ✓ | ✓ | ✗ |
+| Offline players | ✓ | ✓ | ✓, even those who left before you joined | Only those you saw leave |
 | Birds | ✓ | ✓ | ✓ | ✓ |
 
 - **Server**: put the same jar in the server's `mods/` folder (with the Fabric API on Fabric
@@ -117,8 +125,8 @@ each other as usual. What a player's game saw on its own stays in its memory.
 
 ## Getting started
 
-1. Install the file for your game version and loader (see *Requirements*). Voxy, Distant
-   Horizons, Lodistance and Ecstatic are optional.
+1. Install the file for your game version and loader (see *Requirements*). Far-terrain mods
+   such as Distant Horizons and Voxy are optional.
 2. Keep the default settings. *Restore Defaults* puts them back.
 
 Open the settings from the Options screen, Mod Menu, Sodium's *Video Settings* (Sodium 0.8
@@ -135,7 +143,10 @@ and later) or `/livinghorizon config`.
 
 - Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.1.
 - Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, not on Quilt yet.
-- [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
+- A far-terrain mod, optional: [Distant Horizons](https://modrinth.com/mod/distanthorizons),
+  [Voxy](https://modrinth.com/mod/voxy), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance),
+  [Ecstatic](https://modrinth.com/mod/ecstatic), [Farfield](https://modrinth.com/mod/farfield-lakio)
+  or [Far View](https://www.curseforge.com/minecraft/mc-mods/far-view).
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
 
 Download from the [releases](https://github.com/MC-Skin-Creator/living-horizon/releases)
@@ -161,10 +172,12 @@ page, one file per game version and loader:
 
 | Mod | Notes |
 |---|---|
-| [Voxy](https://modrinth.com/mod/voxy) | Mobs and players are visible on its terrain. |
 | [Distant Horizons](https://modrinth.com/mod/distanthorizons) | From 2.3 on. Mobs and players are visible on its terrain. |
+| [Voxy](https://modrinth.com/mod/voxy) | Mobs and players are visible on its terrain. |
 | [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) | Fabric, 26.3. Mobs and players are visible on its terrain, with OpenGL and without shaders. |
 | [Ecstatic](https://modrinth.com/mod/ecstatic) | NeoForge, 1.21.1, single player. Mobs are visible on its terrain, without shaders. |
+| [Farfield](https://modrinth.com/mod/farfield-lakio) | Mobs and players are visible on its terrain, without shaders. Little tested yet. |
+| [Far View](https://www.curseforge.com/minecraft/mc-mods/far-view) | Forge and NeoForge, 1.20.1 to 1.21.4. Mobs are visible on its terrain. Little tested yet. |
 | [Bobby](https://modrinth.com/mod/bobby) | Mobs and players are visible on the terrain it keeps past the server's view distance. |
 | [Iris](https://modrinth.com/mod/iris) | Shader packs work, such as the two below. |
 | [Photon](https://modrinth.com/shader/photon-shader) | Shader pack. Checked: it works. |
@@ -185,6 +198,22 @@ label.
 ### How it works
 
 <details>
+<summary>Why do mobs disappear in the distance in Minecraft?</summary>
+
+The server only sends mobs up to a certain distance, and the game stops drawing small ones even
+sooner. The game's *Entity Distance* setting moves that limit, but not past your render
+distance. Living Horizon keeps showing them from there on.
+
+</details>
+
+<details>
+<summary>Do Distant Horizons and Voxy show mobs?</summary>
+
+They draw the far terrain, not the mobs on it. Living Horizon adds the mobs and players there.
+
+</details>
+
+<details>
 <summary>Is it only visual? Does it break mob farms?</summary>
 
 It is only visual, no AI. The real mobs work as without the mod, so farms, spawning and the
@@ -195,8 +224,11 @@ mob cap do not change. You cannot hit a distant mob.
 <details>
 <summary>Are the distant mobs real, or placed at random?</summary>
 
-They are real mobs, where your game or the server last saw them. One that died or despawned
+Most are real mobs, where your game or the server last saw them. One that died or despawned
 since can still show until you come near it. Then it is forgotten.
+
+In land nobody has explored yet, they are guessed from the world's seed. *Show Guessed Mobs*
+turns those off.
 
 </details>
 
@@ -214,8 +246,8 @@ Entities*).
 <summary>How far does it show mobs and players?</summary>
 
 Mobs: 512 blocks by default, up to *Unlimited* with *Mob Render Distance*. Players, boats and
-vehicles: any distance by default, which *Player Render Distance* and *Entity Render Distance*
-can limit. A mob only shows once your game or the server has seen it.
+vehicles: 4000 blocks by default, up to *Unlimited* with *Player Render Distance* and *Entity
+Render Distance*.
 
 </details>
 
@@ -224,9 +256,8 @@ can limit. A mob only shows once your game or the server has seen it.
 <details>
 <summary>Does it work with my mod?</summary>
 
-Most likely. Voxy, Distant Horizons, Lodistance, Ecstatic, Bobby, Sodium, Iris and shader packs work with it (see
-*Compatibility*). Living Horizon only adds its own figures: it does not change how other
-mods draw the world. Mods not tested yet are listed under the
+Most likely. *Compatibility* lists the mods it works with. Living Horizon only adds its own
+figures: it does not change how other mods draw the world. Mods not tested yet are listed under the
 [`mod compatibility`](https://github.com/MC-Skin-Creator/living-horizon/labels/mod%20compatibility)
 label. If something breaks, open an
 [issue](https://github.com/MC-Skin-Creator/living-horizon/issues) with the mod's name and
@@ -245,10 +276,10 @@ differently, ask me to add support for it, in an
 </details>
 
 <details>
-<summary>Do I need Voxy, Distant Horizons, Lodistance or Ecstatic?</summary>
+<summary>Do I need Distant Horizons or Voxy?</summary>
 
-No. Without them, distant mobs and players show on the game's own terrain, out to your
-render distance. With one of them, they also show on its far terrain.
+No. Without a far-terrain mod, distant mobs and players show on the game's own terrain, out to
+your render distance. With one, they also show on its far terrain.
 
 </details>
 
@@ -288,8 +319,8 @@ On a server, the mod only sends positions to the players who have it.
 <summary>Does the server need the mod?</summary>
 
 No. Almost everything works in single player, and you can join any server with it. But
-players at any distance need the mod on the server, and the server then shares more mobs and
-players who logged off. See *Multiplayer*.
+distant players need the mod on the server, and the server then shares more mobs and offline
+players. See *Multiplayer*.
 
 </details>
 
