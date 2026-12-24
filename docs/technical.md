@@ -666,7 +666,14 @@ Who works out what this client asks for:
 What this client foresees is kept per chunk, four numbers a mob (`Foresight.index`, 32 bytes): a
 guess of 1024 chunks around finds about a million animals, some 40 MB. Only the nearest become
 remembered mobs, every second (those where the spyglass looks first), as many as `maxDistantMobs`
-lets be drawn, since no other could be; the others wait in the index.
+lets be drawn, since no other could be; the others wait in the index. Which ones is worked out on
+the thread the mobs are chosen on (`Foresight.wanted`, from a copy of the index made when a chunk
+came or went: `Foresight.Wanting`), from the packed numbers: the nearest are selected
+(`ByDistance.nearest`), never all sorted, and only those kept are unpacked. It is asked for at tick
+18 of each second and taken in by the next ticks (`MobMemory.applyWanted`), so that the choice of
+tick 0 has them. The chunks to ask for next (`Foresight.around`) are searched from where the last
+search left off (`Foresight.Frontier`: how far from the player every chunk is asked for), not
+from the player out each time.
 
 The index is saved per world and dimension, apart from the mobs met
 (`config/livinghorizon/foreseen/<server>/<world>-<dimension>.bin`, `Foresight.write`): on
@@ -862,9 +869,14 @@ below), and other flyers and swimmers get a flat disc at their own height.
   (70° either side), each the nearest first. A short saved text (a foreseen mob, one built from
   what the server said) is read at once: queued on the game's background executor, it waited
   behind the world being generated, a few copies a second.
-- With `optFreezeHidden` (*Debug Options...*, off by default), a copy not drawn for half a
+- With `optFreezeHidden` (*Debug Options...*, on by default), a copy not drawn for half a
   second (out of view, hidden, too small) is not ticked at all until it is drawn again: no
-  animation, no ground read, only moved where the server says it is.
+  animation, no ground read, only moved where the server says it is. The tick passes it over
+  like a resting copy, without reading it (`Glance.rest`), and the frame that draws it again
+  ends that (`MobMemory.thaw`): the ticks it stood are made up as ticks standing
+  (`MobMotion.rest`), so it walks on from where it was, without a jump. With every copy
+  walking (*Min. Animated Size* 0, *Animation Distance* unlimited) 3,700 copies took 4 to 8 ms
+  a tick in a player's log, 60 to 300 of them drawn; here 7 ms without the switch, 0.2 with.
 
 ### Entity Model Features, Entity Texture Features and Fresh Animations
 
@@ -2394,7 +2406,9 @@ block of lines starting `[LH-PERF]` into its log: the frame rate and the frame t
 99th percentiles and worst, each `Profile` section's CPU milliseconds per frame (summed over the window
 by `Profile.Stat.drain`, costliest first, with its calls per second and worst call) and its GPU
 milliseconds where measured, what the last frame drew, the garbage collector's collections and time,
-and the debug panel's lines. Once, at the start: the mod's version, Java, the graphics card and every
+what the game's thread allocated (megabytes a second in all, and the share of the mod's ticks and of
+its extraction: `debug/Allocation`), and the debug panel's lines. A section's worst far above its
+average in a window that had a collection is that collection's pause, wherever it fell. Once, at the start: the mod's version, Java, the graphics card and every
 setting. It is read on the player's log when a frame rate problem comes from their own play rather
 than the fixed scene `/livinghorizon benchmark` measures. Without the switch nothing is summed or written.
 
@@ -2667,11 +2681,12 @@ the mod shares come back by themselves. *Scan Nearby Mobs* runs a scan.
 
 #### Optimizations
 
-Every one is on by default except `optFreezeHidden`. Switch one off to see what it saves.
+Every one is on by default. Switch one off to see what it saves.
 
 | Setting | In game | What it does |
 |---|---|---|
 | `optViewCulling` | Skip Outside the View | Copies outside the view are not prepared at all; a copy the hitbox would leave out is asked again with the box the game culls it by (`render/CullBox`), its whole model |
+| `optGlance` | Quick View Check | A copy out of view, or in view but behind terrain, is left out of the frame from a row of numbers kept beside the others (`track/Glance`: where it stands, its culling box, what the hidden-mob test keeps of it, whether terrain is known under it), filled when it was last left out and forgotten once the tick moved it; one standing still and drawn as a picture is drawn again from its row for two to four ticks; off, each copy is read every frame |
 | `optTinyCulling` | Skip Specks | Copies smaller than about half a pixel are not prepared (only when no minimum size is set) |
 | `depthOcclusion` | Hide Behind Far Terrain | The far terrain's depth on distant mobs and players, pixel by pixel (see [Far terrain depth](#far-terrain-depth)) |
 | `optLazyDepth` | Lazy Far Depth | The far terrain's depth is merged only on frames that draw something past the render distance |
@@ -2686,7 +2701,7 @@ Every one is on by default except `optFreezeHidden`. Switch one off to see what 
 | `optDhFog` | DH Fog Fix | Without a shader pack, the world's entities get Distant Horizons' far fog, which takes the game's away (see [Fog on distant figures](#fog-on-distant-figures)); off, no fog on them |
 | `optBackgroundBuild` | Background Build | Saved mobs are read off the game's thread and built within 2 ms per tick |
 | `optStillTiny` | Still Tiny Mobs | Mobs under `animationMinPixels` stop walking about and stand |
-| `optFreezeHidden` | Freeze Undrawn Mobs | A copy not drawn for half a second is not animated, only moved where the server says |
+| `optFreezeHidden` | Freeze Undrawn Mobs | A copy not drawn for half a second is not animated nor read by the tick, only moved where the server says, until the frame draws it again |
 
 Older names are still read from the file:
 

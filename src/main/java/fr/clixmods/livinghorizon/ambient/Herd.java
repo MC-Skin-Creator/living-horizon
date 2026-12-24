@@ -112,6 +112,11 @@ public final class Herd implements Egg {
         return now;
     }
 
+    /** Whether any copy is held now. */
+    public static boolean holding() {
+        return !HELD.isEmpty();
+    }
+
     /** Held by this easter egg: drawn as a model, never as a picture. */
     public static boolean holds(Entity puppet) {
         return !HELD.isEmpty() && HELD.contains(puppet);

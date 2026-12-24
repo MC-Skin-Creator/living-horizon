@@ -77,7 +77,12 @@ public final class PerfLog {
         long[] gc = gc();
         gcTime = gc[0];
         gcCount = gc[1];
+        allocated = Allocation.thread();
+        Allocation.taken();
     }
+
+    /** What the game's thread had allocated as the window started, -1 where unknown. */
+    private static long allocated = -1;
 
     private static void header() {
         List<String> out = new ArrayList<>();
@@ -148,6 +153,15 @@ public final class PerfLog {
         Runtime runtime = Runtime.getRuntime();
         out.add(String.format(Locale.ROOT, "gc %d collections, %d ms; heap %d / %d MB", gc[1] - gcCount, gc[0] - gcTime,
                 (runtime.totalMemory() - runtime.freeMemory()) / (1 << 20), runtime.maxMemory() / (1 << 20)));
+        // A collection's pause is a frame's worst spike, wherever it falls: how much of what this
+        // thread allocates is the mod's, in megabytes a second.
+        long thread = Allocation.thread();
+        long[] mod = Allocation.taken();
+        if (thread >= 0 && allocated >= 0 && seconds > 0) {
+            out.add(String.format(Locale.ROOT, "allocated by this thread: %.1f MB/s in all, of which the mod's ticks %.2f, "
+                            + "its extraction %.2f (%.1f KB a frame)", (thread - allocated) / 1048576.0 / seconds,
+                    mod[0] / 1048576.0 / seconds, mod[1] / 1048576.0 / seconds, frames == 0 ? 0 : mod[1] / 1024.0 / frames));
+        }
         // The debug panel as it reads now: the counts of mobs, pictures, occlusion and the far terrain.
         try {
             for (String line : DebugHud.f3Lines()) out.add("panel " + line.replaceAll("§.", ""));

@@ -1418,6 +1418,15 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+  A section's worst of 15 to 40 ms in such a log, a few times a minute (*Frame: extraction* most
+  often, the longest section): a pause of the garbage collector that fell inside it, not the
+  section's work. In a player's three logs, 37 of the 39 windows with such a spike had a
+  collection, each about as long as the spike, and the 584 windows without one had the other 2. The
+  `allocated by this thread` line says what the game's thread allocates in all and how much of it
+  is the mod's ticks and extraction: the extraction made a box for each copy it read
+  (`CullBox.of`) and a key and a record for each picture it looked up (`ImpostorKey.octahedral`),
+  250 to 490 KB a frame with thousands in view. How long a pause lasts is the game's Java and
+  its settings (`-XX:+UseZGC` has none to speak of), not the mod.
 - **Distant Horizons costing more frames than Voxy** (issue #380's kind of report, with it):
   measure the mod's code, not the frame time, in the `perf` scenario with `--with
   distanthorizons` on 26.3 (its own work makes the frame time swing by 20 ms there), and profile
@@ -1537,7 +1546,8 @@ come back, add it here in the same pull request: this file is what the next sess
   `seedcrowd` scenario measures it all, `spyglassbuild` with that executor kept busy; the
   *Statistics...* screen counts what is kept.
 - **The debug panel's costs compared** (*Tick: choosing mobs* and *Frame: extraction* the
-  largest): each time is per call. Choosing runs once a second, the guessed mobs nested in it;
+  largest): each time is per call. Choosing runs once a second and when a mob comes or goes, the
+  guessed mobs once a second (what they cost the game's thread: the rest is on another);
   the tick's other parts every tick, the frame's every frame. Compare them per second, or
   profile the `seedcrowd` and `perf` scenarios with JFR (`-XX:StartFlightRecording` in
   `JAVA_TOOL_OPTIONS`, then `jfr print --events jdk.ExecutionSample`). *Frame: extraction*
@@ -1551,6 +1561,41 @@ come back, add it here in the same pull request: this file is what the next sess
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
   boxes go to the GPU every other frame, by turns (`optOcclusionHalf`, `MAX_AGE` 8).
+  A player's log (3 700 copies chosen, 125 drawn: 2.7 ms a frame, and a 7 ms hitch a second) and a
+  JFR profile of the same settings: nearly all of the extraction was the loop going to each copy
+  to find it out of view (the remembered mob, its copy, its position, its kept box: memory, not
+  arithmetic). `track/Glance` keeps what that test reads in rows side by side, filled as a copy is
+  left out and forgotten once the tick moved it; the copy itself is read only once it may be in
+  view (`optGlance`, *Quick View Check*; off while boxes are drawn or through the spyglass). A
+  copy in view but behind terrain cost three times one out of view (the same reads, then a map
+  of ids for the ground under it and another for the GPU's answers): its row also keeps what the
+  hidden-mob test holds of its mob (`OcclusionQueries.sight`, let go with `Sighting.gone`) and
+  whether terrain is known under it (`DrawnGround.known`), and it is asked about from the row
+  (`Occlusion.hiddenAtAGlance`) until it shows. A copy drawn as a picture cost seven times one
+  out of view, each frame going to its entity for what had not changed (what it rides, whether
+  it glides, its picture's key, its sheet, its light): standing still and facing the same way,
+  it is drawn again from what its row kept (`GhostRenderer.Pictured`, `again`) for two to four
+  ticks, each row at a moment of its own, then read again; never a figure with a step of its
+  walk, a rider, a live tile or light of its own. The tick passes a resting copy over without
+  reading it until its next look (`Glance.rest`), the ticks passed over owed to its clocks
+  (`MobMemory.catchUp`); anything that ends a rest outside the tick's loop must `wake` it, or
+  it is read up to fifteen ticks late (never while easter egg 15 holds a copy). *Tick: moving
+  mobs* at 4 to 8 ms with *Min. Animated Size* at 0 and *Animation Distance* unlimited (another log
+  of that player: 3 700 copies all walking, 60 to 300 drawn): a walking copy costs about 2 µs a
+  tick, moved as a game entity, drawn or not. A copy nobody drew for half a second is left where
+  it is and passed over the same way (`optFreezeHidden`, *Freeze Undrawn Mobs*, on for everyone
+  since settings 18), until the frame that draws it again ends that (`MobMemory.thaw`); the
+  `stillmobs` scenario turns away from walking cows and back. `Math.hypot`
+  was a tenth of the copies' tick: `MobMotion.flat`. The
+  guessed mobs unpacked and sorted every candidate within reach to keep a few thousand, each
+  second: `Foresight.wanted` now selects the nearest (`ByDistance.nearest`) from the packed
+  numbers, on the mob choice thread, from a copy of the index (`Foresight.Wanting`), asked at
+  tick 18 of each second so that the choice of tick 0 has them. And `Foresight.around`, timed by
+  no line of the panel, went round every ring twice, four times a second, for good once every
+  chunk was asked for: `Foresight.Frontier` remembers how far out everything is asked for. A
+  choice after a mob is forgotten waits five ticks for the others (`MobMemory.chooseIn`), and
+  the chunks the client holds are asked for once a second. The `seedtravel` scenario measures
+  all of it with those settings, `glance` checks that the same copies are drawn either way.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in

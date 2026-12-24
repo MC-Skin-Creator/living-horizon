@@ -95,6 +95,32 @@ public final class Occlusion {
         return HIDDEN.getOrDefault(key, false);
     }
 
+    /**
+     * Whether a mob can be tested from what was kept of it ({@link #hiddenAtAGlance}) this frame:
+     * while the depth answers, the only way that keeps anything worth handing back.
+     */
+    static boolean atAGlance() {
+        return !byPixels() && byDepth();
+    }
+
+    /**
+     * {@link #hidden} for a mob that was hidden before, from what was kept of it then: its box as
+     * numbers, and what {@link OcclusionQueries#sight} gave. The mob itself is not read. Only
+     * while {@link #atAGlance}.
+     *
+     * @param x     the middle of its culling box from the eye, with {@code z}
+     * @param y     the bottom of that box from the eye
+     * @param width the wider of the box's two sides across, {@code tall} its height
+     */
+    static boolean hiddenAtAGlance(Object key, Object sight, double x, double y, double z, double width, double tall,
+                                   double scale) {
+        FarDepth.needed();
+        double half = Math.max(width * 0.5, tall * 0.35) * scale;
+        double height = tall * scale;
+        FarDepth.around(x, y + height * 0.5, z, Math.max(half, height * 0.5) + 0.5);
+        return OcclusionQueries.hidden(key, sight, x, y, z, half, height);
+    }
+
     /** Mobs asked about under their feet, and those the GPU saw terrain under, since the game started: for the game tests. */
     public static long groundAsked, groundSeen;
     /** For the game tests only: look under the feet even where the terrain is known already (the game's own chunks). */

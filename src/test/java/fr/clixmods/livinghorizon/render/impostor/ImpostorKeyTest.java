@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -179,5 +181,27 @@ class ImpostorKeyTest {
         assertNotEquals(0, ImpostorKey.textureHash(restless, COW, "quark:cow/1"));
         // Other kinds are left as they were.
         assertEquals(0, ImpostorKey.textureHash(restless, "minecraft:pig", "quark:pig/1"));
+    }
+
+    @Test
+    void theOctahedralKeyOfALookIsMadeOnceForTheWayItIsBaked() {
+        ImpostorKey cow = new ImpostorKey("minecraft:cow", 0x51A7E5L);
+        ImpostorKey octa = ImpostorKey.octahedral(cow, 8, true, true);
+        // Asked for every picture drawn: the same key, not another made each time.
+        assertSame(octa, ImpostorKey.octahedral(cow, 8, true, true));
+        assertEquals(cow, ImpostorKey.octahedral(octa).classic());
+        // Baked another way, or another look: a key of its own.
+        ImpostorKey coarse = ImpostorKey.octahedral(cow, 4, true, true);
+        assertNotEquals(octa, coarse);
+        assertEquals(4, ImpostorKey.octahedral(coarse).grid());
+        assertEquals(octa, ImpostorKey.octahedral(cow, 8, true, true));
+        assertNotEquals(octa, ImpostorKey.octahedral(new ImpostorKey("minecraft:cow", 0xBEEFL), 8, true, true));
+        // Its sheet thrown away: asked for again, it is filed again as octahedral.
+        ImpostorKey again = ImpostorKey.octahedral(cow, 8, true, true);
+        ImpostorKey.forget(again);
+        assertNull(ImpostorKey.octahedral(again));
+        ImpostorKey back = ImpostorKey.octahedral(cow, 8, true, true);
+        assertEquals(again, back);
+        assertNotNull(ImpostorKey.octahedral(back));
     }
 }

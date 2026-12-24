@@ -127,6 +127,14 @@ final class MobMotion {
         return restedScale;
     }
 
+    /**
+     * How far two points are apart across the ground. Not {@code Math.hypot}, whose care for
+     * overflow no distance in a world needs: it was a tenth of the copies' tick.
+     */
+    private static double flat(double dx, double dz) {
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
     void rest(LivingEntity puppet, int ticks) {
         if (ticks <= 0) return;
         held += ticks;
@@ -135,8 +143,10 @@ final class MobMotion {
         puppet.yBodyRotO = puppet.yBodyRot;
         puppet.yHeadRotO = puppet.yHeadRot;
         float scale = legScale(puppet);
-        // The legs slow down by 0.6 a tick: past a few dozen ticks they stand still for good.
-        for (int i = Math.min(ticks, 64); i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
+        // The legs slow down by 0.6 a tick: past a few dozen ticks they stand still for good, and
+        // one step says all the others would (their last speed is then 0 too).
+        int steps = puppet.walkAnimation.speed() == 0f ? 1 : Math.min(ticks, 64);
+        for (int i = steps; i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
         puppet.tickCount += ticks;
         MobCompats.animate(puppet, false);
     }
@@ -304,11 +314,11 @@ final class MobMotion {
         }
 
         // On it, or on the way to it in a straight line when it is not one tick away.
-        double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
+        double dx = tx - x, dz = tz - z, d = flat(dx, dz);
         double reach;
         if (followed) {
             if (tx != aimX || tz != aimZ) {
-                pace = followPace(d, Double.isNaN(aimX) ? 0 : Math.hypot(tx - aimX, tz - aimZ), walkPace(puppet));
+                pace = followPace(d, Double.isNaN(aimX) ? 0 : flat(tx - aimX, tz - aimZ), walkPace(puppet));
                 aimX = tx;
                 aimZ = tz;
             }
@@ -338,7 +348,7 @@ final class MobMotion {
         // on the server: facing the way the real one faces, which turns where it walks, unless it
         // has a way to walk before it is there.
         boolean going = followed ? d > FAR_BEHIND
-                : catching || air >= 0 || (home > 0 && Math.hypot(x - fromX, z - fromZ) > 0.02);
+                : catching || air >= 0 || (home > 0 && flat(x - fromX, z - fromZ) > 0.02);
         float turnTo = going ? (float) (Mth.atan2(z - fromZ, x - fromX) * Mth.RAD_TO_DEG) - 90f : facing;
         body = Mth.approachDegrees(body, turnTo, walking || going || followed ? TURN : 4f);
         if (followed) {
@@ -348,7 +358,7 @@ final class MobMotion {
             head = Mth.approachDegrees(head, body + look, 8f);
         }
         pitch = Mth.lerp(0.15f, pitch, grazing ? 40f : 0f);
-        apply(puppet, Math.hypot(x - fromX, z - fromZ));
+        apply(puppet, flat(x - fromX, z - fromZ));
         settle(mob, tiny && !followed && air < 0 && x == wasX && y + lift == wasY && z == wasZ
                 && body == wasBody && head == wasHead && Math.abs(pitch - wasPitch) < 0.01f);
     }
@@ -380,7 +390,7 @@ final class MobMotion {
             y += dy / d * step;
             z += dz / d * step;
         }
-        double mx = x - fromX, my = y - fromY, mz = z - fromZ, across = Math.hypot(mx, mz);
+        double mx = x - fromX, my = y - fromY, mz = z - fromZ, across = flat(mx, mz);
         float turnTo, tiltTo;
         if (across > 1e-3) {
             turnTo = (float) (Mth.atan2(mz, mx) * Mth.RAD_TO_DEG) - 90f;
@@ -392,7 +402,7 @@ final class MobMotion {
         } else {
             // Hanging where its flight has it: the way its flight goes on.
             double nx = flyNext[0] - flyNow[0], nz = flyNext[2] - flyNow[2];
-            turnTo = Math.hypot(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
+            turnTo = flat(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
             tiltTo = 0f;
         }
         body = Mth.approachDegrees(body, turnTo, TURN);
@@ -419,8 +429,8 @@ final class MobMotion {
         if (!placed) start(puppet);
         hurrying = hurry;
         double tx = real.getX(), ty = real.getY(), tz = real.getZ();
-        double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
-        double pace = Math.hypot(real.getX() - real.xo, real.getZ() - real.zo);
+        double dx = tx - x, dz = tz - z, d = flat(dx, dz);
+        double pace = flat(real.getX() - real.xo, real.getZ() - real.zo);
         double reach = Math.max(walkPace(puppet) * config.joinPace / 100.0 * hurry, pace + 0.01);
         double step = gait.hops() ? hop(d, reach) : Math.min(d, reach);
         double fromX = x, fromZ = z;
@@ -444,8 +454,8 @@ final class MobMotion {
         float headTo = real instanceof LivingEntity living ? faces(living.yHeadRot) : yaw;
         head = Mth.approachDegrees(head, d > FAR_BEHIND ? body : headTo, 10f);
         pitch = Mth.lerp(0.3f, pitch, real.getXRot());
-        apply(puppet, Math.hypot(x - fromX, z - fromZ));
-        boolean there = air < 0 && Math.hypot(tx - x, tz - z) < 0.1 && Math.abs(ty - y) < 0.15
+        apply(puppet, flat(x - fromX, z - fromZ));
+        boolean there = air < 0 && flat(tx - x, tz - z) < 0.1 && Math.abs(ty - y) < 0.15
                 && Math.abs(Mth.wrapDegrees(body - yaw)) < 15;
         boolean stood = joined;
         joined = there;

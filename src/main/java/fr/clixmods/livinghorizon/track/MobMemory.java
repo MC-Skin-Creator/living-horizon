@@ -178,6 +178,8 @@ public final class MobMemory {
         transient boolean still;
         /** The last choice that drew it ({@code MobMemory.choose}). */
         transient int chosenIn;
+        /** Its row among the copies shown ({@link Glance}); -1 before it was ever shown. */
+        transient int row = -1;
         /** The choice copy it was last part of ({@code MobMemory.prepare}). */
         transient int snapshotIn;
         /** The last round of guessed mobs that still wanted it ({@code MobMemory.foreseen}). */
@@ -186,6 +188,8 @@ public final class MobMemory {
         transient boolean settled;
         /** Ticks it rested untouched since its clocks were last caught up ({@code MobMemory.catchUp}). */
         transient int owed;
+        /** Not drawn for a moment and left where it is ({@link FarConfig#optFreezeHidden}), until the frame draws it again. */
+        transient boolean frozen;
         /** Seated in its ride's copy ({@code MobMemory.ride}): got off it once that copy is gone. */
         transient boolean aboard;
         /** The tick in sixteen it is looked at again while it rests, from its id; -1 until worked out. */
@@ -208,6 +212,8 @@ public final class MobMemory {
         public void drawn() { drawnAt = System.nanoTime(); }
         /** When it was last drawn, 0 for never: for the game tests. */
         public long drawnAt() { return drawnAt; }
+        /** Left where it is while nobody drew it: {@link MobMemory#thaw} before it is drawn again. */
+        public boolean frozen() { return frozen; }
 
         public UUID id() { return id; }
         public @Nullable Entity puppet() { return gone ? null : puppet; }
@@ -339,6 +345,9 @@ public final class MobMemory {
     private final Map<MobCategory, double[]> dropped = new EnumMap<>(MobCategory.class);
     /** A mob just left or came back: choose what is drawn on the next tick, not in a second. */
     private boolean chooseSoon;
+    /** Ticks until a choice is due for mobs forgotten since the last one; 0 when none is. */
+    private int chooseIn;
+    private static final int AFTER_FORGETTING = 5;
     /** Mobs were met since the limit was last looked at ({@link #trim}). */
     private boolean metMore;
     /** The mounts far players ride: their copy is drawn under the player, never on its own. */
@@ -413,6 +422,32 @@ public final class MobMemory {
         return shown;
     }
 
+    /** What the frame reads of the copies shown without going to each ({@link Glance}). */
+    private Glance glance = Glance.NONE;
+    /** The copies this tick looked at, and may have moved: their rows are checked at its end ({@link #checkRows}). */
+    private final List<Remembered> looked = new ArrayList<>();
+
+    /** Forgets the rows of the copies this tick moved: the frame reads those from the copy itself again. */
+    private void checkRows() {
+        for (Remembered mob : looked) {
+            Entity puppet = mob.puppet;
+            if (puppet == null) glance.forget(mob);
+            else glance.looked(mob, puppet.getX(), puppet.getY(), puppet.getZ(), Glance.facing(puppet));
+        }
+        looked.clear();
+    }
+
+    /** The rows of the copies of {@link #shown}, the list given: made again when the list was. */
+    public Glance glance(List<Remembered> shown) {
+        if (glance.of != shown) glance = glance.onto(shown);
+        return glance;
+    }
+
+    /** Ticks counted since the game started: what a {@link Glance} row is kept until. */
+    public int clock() {
+        return clock;
+    }
+
     /** The copies to draw in this level: none of another, chosen before the dimension changed. */
     public List<Remembered> shown(@Nullable ClientLevel level) {
         return level != null && level == shownIn ? shown() : List.of();
@@ -422,6 +457,8 @@ public final class MobMemory {
     private void showNone() {
         shown = List.of();
         arriving.clear();
+        // Nothing kept of the copies let go: none of them rests any more.
+        glance = Glance.NONE;
     }
 
     /** The first animals of the land nobody explored, foreseen by this client: the scan, the spyglass. */
@@ -737,6 +774,7 @@ public final class MobMemory {
         takenAway.remove(entity.getUUID());
         Remembered mob = mobs.get(entity.getUUID());
         if (mob != null && joins(mob, entity)) {
+            wake(mob, clock);
             mob.handover = entity;
             joining.put(entity, mob);
             return;
@@ -802,8 +840,11 @@ public final class MobMemory {
         mob.handover = null;
         mob.gone = true;
         mob.puppet = null;
+        glance.forget(mob);
         dirty = true;
-        chooseSoon = true;
+        // Gone from the frame already: the choice only fills its place, within a few ticks, one
+        // for all those forgotten meanwhile. One at every mob forgotten was several a second.
+        if (chooseIn == 0) chooseIn = AFTER_FORGETTING;
     }
 
     /**
@@ -875,6 +916,7 @@ public final class MobMemory {
         mob.yaw = yaw;
         mob.head = Float.NaN;
         mob.puppet = null;
+        glance.forget(mob);
         mob.motion = null;
         mob.choice = null;
         mob.saved = null;
@@ -1233,16 +1275,17 @@ public final class MobMemory {
             reconcile(level, dimension, renderDistanceBlocks);
         }
         applyPicked(dimension);
+        applyWanted(dimension);
+        // The guessed mobs: asked for a little before each second's choice, which then has them.
+        if (clock % 20 == FORESEE_AT || foreseeNow) foresee(config, dimension);
+        if (chooseIn > 0 && --chooseIn == 0) chooseSoon = true;
         if (clock % 20 == 0 || chooseSoon || foreseeNow) {
             long choosing = Profile.begin(Profile.Section.TICK_MOBS_CHOOSE);
             try {
                 if (clock % 20 == 0) {
                     lastPack = pack;
                     if (pack != null) sync(pack, config.optBackgroundBuild);
-                    foresee(config, dimension);
                     if (hidingUnderground) placeUnderground(level, dimension);
-                } else if (foreseeNow) {
-                    foresee(config, dimension);
                 }
                 choose(dimension, config);
             } finally {
@@ -1260,6 +1303,7 @@ public final class MobMemory {
             List<Remembered> arrived = new ArrayList<>();
             for (Map.Entry<Entity, Remembered> joined : joining.entrySet()) {
                 Remembered mob = joined.getValue();
+                looked.add(mob);
                 // Sitting or standing as the real one is, which may have got up meanwhile.
                 if (mob.puppet() instanceof TamableAnimal pet && joined.getKey() instanceof TamableAnimal real) {
                     pet.setInSittingPose(real.isInSittingPose());
@@ -1274,6 +1318,13 @@ public final class MobMemory {
         }
         long motionNanos = System.nanoTime() - joiningStarted;
 
+        // The copies, and their rows: one resting until a later tick is passed over without being
+        // read (Glance). Not while easter egg 15 holds some, which turn every tick from the first.
+        List<Remembered> copies = shown();
+        Glance rows = glance(copies);
+        boolean marks = !Herd.holding();
+        boolean freeze = config.optFreezeHidden;
+        long now = System.nanoTime();
         boolean background = config.optBackgroundBuild;
         long budget = System.nanoTime() + BUILD_BUDGET;
         int reads = 0;
@@ -1284,7 +1335,10 @@ public final class MobMemory {
         if (background) {
             Vec3 sight = self.getViewVector(1f);
             List<Remembered> scoped = new ArrayList<>(), seen = new ArrayList<>(), unseen = new ArrayList<>();
-            for (Remembered mob : shown()) {
+            for (int row = 0; row < copies.size(); row++) {
+                // Resting: built long ago, and not read for this either.
+                if (marks && rows.resting(row, clock)) continue;
+                Remembered mob = copies.get(row);
                 if (mob.gone || mob.handover != null || mob.puppet != null || mob.failed) continue;
                 if (foresight.inScope(mob.x, mob.y + 1, mob.z)) scoped.add(mob);
                 else (seen(mob, sight) ? seen : unseen).add(mob);
@@ -1310,7 +1364,11 @@ public final class MobMemory {
         // copies resting between two looks included, thousands of them far off.
         long loopStarted = System.nanoTime(), loopBuild = 0;
         List<Remembered> seated = new ArrayList<>();
-        for (Remembered mob : shown()) {
+        for (int row = 0; row < copies.size(); row++) {
+            if (marks && rows.resting(row, clock)) continue;
+            Remembered mob = copies.get(row);
+            // Read again: the ticks it was passed over are owed to its clocks.
+            mob.owed += rows.woken(row, clock);
             if (mob.gone || mob.handover != null) continue;
             if (mob.puppet == null && !mob.failed) {
                 // The saved data is read on a background thread; the puppet is made here,
@@ -1330,6 +1388,7 @@ public final class MobMemory {
             if (mob.vehicle != null && mob.puppet instanceof LivingEntity && seat(mob) != null) {
                 // Its ride moves it from now on: the ticks it rested before are made up first.
                 catchUp(mob);
+                looked.add(mob);
                 seated.add(mob);
                 continue;
             }
@@ -1347,14 +1406,29 @@ public final class MobMemory {
             if (mob.still && mob.settled && mob.motion != null && !mob.simulated && mob.handover == null
                     && !Herd.holds(mob.puppet) && ((clock + slot(mob)) & 15) != 0) {
                 mob.owed++;
+                // Until the tick of its next look, it is not even read.
+                if (marks) rows.rest(row, clock, clock + 16 - ((clock + slot(mob)) & 15));
                 continue;
             }
+            // Not drawn for a moment (out of view, behind terrain, too small): it keeps its place, as
+            // a position and nothing more, and is passed over like a resting one, its copy not even
+            // read, until the frame draws it again (thaw) or its next look. Nobody sees it walk, and
+            // thousands walking unseen were most of the tick. Held by easter egg 15 it turns all the
+            // same, out of view too; one the server moves is put where the server has it, below.
+            boolean undrawn = freeze && mob.motion != null && now - mob.drawnAt > FREEZE_AFTER
+                    && mob.puppet instanceof LivingEntity && mob.motion.placed() && (marks || !Herd.holds(mob.puppet));
+            if (undrawn && !mob.simulated && mob.handover == null) {
+                mob.frozen = true;
+                mob.owed++;
+                if (marks) rows.rest(row, clock, clock + 16 - ((clock + slot(mob)) & 15));
+                continue;
+            }
+            mob.frozen = false;
+            // Looked at, and perhaps moved: its row is checked once every copy is where this tick puts it.
+            looked.add(mob);
             catchUp(mob);
             if (mob.puppet instanceof LivingEntity living) {
-                // Not drawn for a moment: it keeps its place, as a position and nothing more.
-                // Held by easter egg 15 it turns all the same, out of view too.
-                if (config.optFreezeHidden && mob.motion != null && mob.motion.placed()
-                        && System.nanoTime() - mob.drawnAt > FREEZE_AFTER && !Herd.holds(living)) {
+                if (undrawn) {
                     // Moved by the server meanwhile: there when it shows again, not running there.
                     if (mob.simulated) mob.motion.jump(living, mob);
                     continue;
@@ -1418,6 +1492,7 @@ public final class MobMemory {
             }
         }
         for (Remembered mob : seated) ride(mob);
+        checkRows();
         motionNanos += System.nanoTime() - loopStarted - loopBuild - groundNanos;
         Profile.record(Profile.Section.TICK_MOBS_BUILD, buildNanos);
         Profile.record(Profile.Section.TICK_MOBS_GROUND, groundNanos);
@@ -1470,10 +1545,31 @@ public final class MobMemory {
      * the game's thread.
      */
     public void catchUp(Remembered mob) {
+        // The ticks it was passed over since its rest was last counted (Glance).
+        mob.owed += glance.owed(mob, clock);
         int owed = mob.owed;
         if (owed == 0) return;
         mob.owed = 0;
         if (mob.motion != null && mob.puppet instanceof LivingEntity puppet) mob.motion.rest(puppet, owed);
+    }
+
+    /**
+     * Something ends a copy's rest before its next look (its real mob is back, the server moves
+     * it): the tick reads it again, and the ticks it was passed over, up to {@code upTo}, are owed.
+     */
+    private void wake(Remembered mob, int upTo) {
+        mob.owed += glance.woken(mob, upTo);
+    }
+
+    /**
+     * The frame is about to draw a copy left where it was while nobody drew it: the tick reads it
+     * again from the next one, and the ticks it stood are made up now, so that it is drawn as a
+     * mob that stood there and walks on, not one caught in the middle of a step.
+     */
+    public void thaw(Remembered mob) {
+        mob.frozen = false;
+        wake(mob, clock);
+        catchUp(mob);
     }
 
     private static long seed(Remembered mob) {
@@ -1583,6 +1679,7 @@ public final class MobMemory {
                 mob.packLook = packLook(report);
                 mob.looked = report;
                 mob.puppet = null;
+                glance.forget(mob);
                 mob.failed = false;
                 dirty = true;
             } else if (mob.x == report.x() && mob.y == report.y() && mob.z == report.z()
@@ -1656,12 +1753,56 @@ public final class MobMemory {
         dropped.forEach(this::forget);
     }
 
-    /** The foreseen mobs worth remembering, worked out again only when what they depend on changed. */
+    /** The tick of each second the guessed mobs are asked for: worked out by the next ones, before the choice of tick 0. */
+    private static final int FORESEE_AT = 18;
+    /** The guessed mobs worth remembering, being worked out off the game's thread, and where the player was then. */
+    private @Nullable CompletableFuture<List<PositionsMessage.Mob>> wanting;
+    private String wantingIn = "";
+    private long wantingWorld;
+    private boolean wantedBroken;
+
+    /**
+     * The foreseen mobs worth remembering, worked out again only when what they depend on changed,
+     * on the thread the mobs are chosen on: going through tens of thousands of them held the
+     * game's thread several milliseconds a second ({@link Foresight#wanted}). One at a time: asked
+     * again, if anything changed meanwhile, once the last answer is in.
+     */
     private void foresee(FarConfig config, String dimension) {
         long started = Profile.begin(Profile.Section.TICK_MOBS_FORESEE);
         try {
-            List<PositionsMessage.Mob> wanted = foresight.wantedIfChanged(selfX, selfY, selfZ, config);
-            if (wanted != null) foreseen(wanted, dimension);
+            if (wanting != null) return;
+            Foresight.Wanting asked = foresight.wantingIfChanged(selfX, selfY, selfZ, config);
+            if (asked == null) return;
+            if (!config.optChoiceThread || CHOOSER == null || chooserBroken || wantedBroken) {
+                foreseen(Foresight.wanted(asked), dimension);
+                return;
+            }
+            wantingIn = dimension;
+            wantingWorld = world;
+            wanting = CompletableFuture.supplyAsync(() -> Foresight.wanted(asked), CHOOSER);
+        } finally {
+            Profile.end(Profile.Section.TICK_MOBS_FORESEE, started);
+        }
+    }
+
+    /** Takes the guessed mobs worked out off the game's thread, once a tick: nothing while it runs. */
+    private void applyWanted(String dimension) {
+        CompletableFuture<List<PositionsMessage.Mob>> done = wanting;
+        if (done == null || !done.isDone()) return;
+        wanting = null;
+        List<PositionsMessage.Mob> wanted;
+        try {
+            wanted = done.join();
+        } catch (RuntimeException e) {
+            LivingHorizonClient.LOGGER.warn("Working out the guessed mobs failed: done on the game's thread from now on", e);
+            wantedBroken = true;
+            return;
+        }
+        // Another dimension or world since: of no use there.
+        if (!wantingIn.equals(dimension) || wantingWorld != world) return;
+        long started = Profile.begin(Profile.Section.TICK_MOBS_FORESEE);
+        try {
+            foreseen(wanted, dimension);
         } finally {
             Profile.end(Profile.Section.TICK_MOBS_FORESEE, started);
         }
@@ -1750,6 +1891,8 @@ public final class MobMemory {
                     continue;
                 }
                 ServerMobs.Where where = found.getValue();
+                // The server moves it, or moved it: read again from this tick, which has not passed it over yet.
+                wake(mob, clock - 1);
                 mob.simulated = where.simulated();
                 if (mob.simulated) followed.add(mob);
                 double moved = Math.abs(where.x() - mob.x) + Math.abs(where.y() - mob.y) + Math.abs(where.z() - mob.z);
@@ -2105,6 +2248,7 @@ public final class MobMemory {
     private void choose(String dimension, FarConfig config) {
         if (!config.optChoiceThread || CHOOSER == null || chooserBroken) {
             chooseSoon = false;
+            chooseIn = 0;
             Choice choice = prepare(dimension, config);
             apply(choice, pick(choice), dimension);
             return;
@@ -2118,6 +2262,7 @@ public final class MobMemory {
             return;
         }
         chooseSoon = false;
+        chooseIn = 0;
         Choice choice = prepare(dimension, config);
         pending = CompletableFuture.supplyAsync(() -> pick(choice), CHOOSER);
     }
@@ -2156,22 +2301,41 @@ public final class MobMemory {
             Remembered mob = mobs.get(id);
             if (mob == null || mob.handover == null) sent.add(id);
         }
-        // The chunks a guessed mob may stand in and the client holds: within the render distance only.
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet held = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        ClientLevel level = bound;
-        if (level != null && config.seedMobs) {
-            int cx = (int) Math.floor(selfX) >> 4, cz = (int) Math.floor(selfZ) >> 4, reach = (renderBlocks + 64 >> 4) + 1;
-            for (int x = cx - reach; x <= cx + reach; x++) {
-                for (int z = cz - reach; z <= cz + reach; z++) {
-                    if (level.getChunkSource().hasChunk(x, z)) held.add(chunkKey(x, z));
-                }
-            }
-        }
         Set<String> hidden = new HashSet<>(config.hiddenMobs);
-        return new Choice(number, dimension, world, all, sent, new HashSet<>(carried), held, new HashSet<>(config.mobTypes),
+        return new Choice(number, dimension, world, all, sent, new HashSet<>(carried), held(config), new HashSet<>(config.mobTypes),
                 hidden, config.rememberNamedMobs, config.seedMobs, config.distantMobs, config.distantEntities,
                 config.most(true, Integer.MAX_VALUE), config.most(false, Integer.MAX_VALUE), hidingUnderground, scoping,
                 selfX, selfY, selfZ, renderBlocks, choices);
+    }
+
+    /** The chunks {@link #held} last found, never changed once made, and what it found them for. */
+    private it.unimi.dsi.fastutil.longs.LongSet heldChunks = it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET;
+    private @Nullable ClientLevel heldIn;
+    private int heldX, heldZ, heldReach, heldAt;
+
+    /**
+     * The chunks a guessed mob may stand in and the client holds: within the render distance only.
+     * Asked of the game once a second and when the player enters another chunk, not at every
+     * choice: several a second while mobs come and go near the player, each asking for
+     * thousands of chunks.
+     */
+    private it.unimi.dsi.fastutil.longs.LongSet held(FarConfig config) {
+        ClientLevel level = bound;
+        if (level == null || !config.seedMobs) return it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET;
+        int cx = (int) Math.floor(selfX) >> 4, cz = (int) Math.floor(selfZ) >> 4, reach = (renderBlocks + 64 >> 4) + 1;
+        if (level == heldIn && cx == heldX && cz == heldZ && reach == heldReach && clock - heldAt < 20) return heldChunks;
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet held = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        for (int x = cx - reach; x <= cx + reach; x++) {
+            for (int z = cz - reach; z <= cz + reach; z++) {
+                if (level.getChunkSource().hasChunk(x, z)) held.add(chunkKey(x, z));
+            }
+        }
+        heldIn = level;
+        heldX = cx;
+        heldZ = cz;
+        heldReach = reach;
+        heldAt = clock;
+        return heldChunks = held;
     }
 
     /** What one choice reads, copied on the game's thread so that another may choose from it. */
@@ -2278,6 +2442,8 @@ public final class MobMemory {
             if (mob.chosenIn != choice) mob.puppet = null;
         }
         shown = Collections.unmodifiableList(chosen);
+        // Its rows now, while every mob of it was just read.
+        glance = glance.onto(shown);
     }
 
     /** The thread mobs are chosen on: one, never more, low priority. Null where it could not start. */
@@ -2355,6 +2521,8 @@ public final class MobMemory {
     }
 
     private void build(Remembered mob, ClientLevel level) {
+        // A new copy, perhaps elsewhere: what the frame kept of the last one is of no use.
+        glance.forget(mob);
         try {
             EntityType<?> type = type(mob);
             Entity entity = type == null ? null : Puppets.create(type, level);

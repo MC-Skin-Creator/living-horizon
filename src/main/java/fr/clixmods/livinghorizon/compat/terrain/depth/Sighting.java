@@ -21,6 +21,11 @@ final class Sighting {
     static final long LINGER = 2_000_000_000L;
 
     boolean answered, visible;
+    /**
+     * No longer the one kept for its mob ({@code OcclusionQueries.ANSWERS}): whoever held on to it
+     * asks for the mob's again, since the next answers go to another.
+     */
+    boolean gone;
     /** The frame the answer was asked in. */
     long frame;
     /** The last frame the mob was looked at, 0 for a probe, which is no mob. */

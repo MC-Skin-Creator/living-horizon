@@ -54,7 +54,7 @@ public final class FarConfig {
     @SerializedName(value = "depthOcclusion", alternate = "voxyOcclusion")
     public boolean depthOcclusion = true;
 
-    private static final int CURRENT = 17;
+    private static final int CURRENT = 18;
 
     /** The game's own namespace, the one an id without a colon belongs to. */
     private static final String GAME = "minecraft";
@@ -553,6 +553,11 @@ public final class FarConfig {
     public boolean optChoiceThread = true;
     /** A figure's culling box is asked of its renderer once in 32 to 64 frames, not every frame. */
     public boolean optCullBoxCache = true;
+    /**
+     * A copy out of view is left out of the frame from a row of numbers kept beside the others
+     * ({@code track/Glance}), without going to the copy itself.
+     */
+    public boolean optGlance = true;
     /** Each hidden-mob box is drawn every other frame, by turns, once it has an answer. */
     public boolean optOcclusionHalf = true;
     /** The far world (Voxy, Distant Horizons, Lodistance, Farfield or Far View) is read on several threads at once rather than one. */
@@ -604,7 +609,7 @@ public final class FarConfig {
     /** Blocks: past this, every distant mob stops walking about and stands, however big it looks. 0 is no limit, which the screens ask about first. */
     public int animationMaxDistance = MAX_DISTANCE;
     /** A copy that was not drawn for a moment (out of view, hidden, too small) stays where it is: no animation, no path read. */
-    public boolean optFreezeHidden = false;
+    public boolean optFreezeHidden = true;
     /**
      * A model nearing its impostor turns to the angle the picture will show it at, so that the
      * switch does not jump (see {@code GhostRenderer.turn}). Off: it turns at once as the picture takes over.
@@ -890,6 +895,11 @@ public final class FarConfig {
                 if (on != null) on.apply(config);
                 else config.picturesIn(Simplification.CLASSIC);
             }
+        }
+        if (config.version < 18) {
+            // Freeze Undrawn Mobs was off for everyone, to compare: on, as the other optimisations
+            // are, now that thousands of copies walking unseen were found to be most of the tick.
+            config.optFreezeHidden = true;
         }
         // Written by hand out of range: the nearest end.
         // Birds are never octahedral.

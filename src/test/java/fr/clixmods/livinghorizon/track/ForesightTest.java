@@ -94,4 +94,54 @@ class ForesightTest {
         assertNull(Foresight.read(new ByteArrayInputStream(bytes), WORLD + 1, OVERWORLD));
         assertNull(Foresight.read(new ByteArrayInputStream(bytes), WORLD, "minecraft:the_nether"));
     }
+
+    /** Guessed mobs scattered over 81 by 81 chunks, a few in one chunk in ten. */
+    private static Long2ObjectOpenHashMap<long[]> scattered(java.util.Random random, List<PositionsMessage.Mob> all) {
+        Long2ObjectOpenHashMap<long[]> index = new Long2ObjectOpenHashMap<>();
+        for (int cx = -40; cx <= 40; cx++) {
+            for (int cz = -40; cz <= 40; cz++) {
+                if (random.nextInt(10) != 0) continue;
+                List<PositionsMessage.Mob> here = new java.util.ArrayList<>();
+                for (int i = 1 + random.nextInt(4); i > 0; i--) {
+                    here.add(new PositionsMessage.Mob(new UUID(random.nextLong(), random.nextLong()),
+                            (float) (cx * 16 + random.nextDouble() * 16), 60 + random.nextInt(40),
+                            (float) (cz * 16 + random.nextDouble() * 16), 3, OVERWORLD, random.nextBoolean(), random.nextInt(5), null));
+                }
+                index.put(SeedDraws.chunk(cx, cz), Foresight.pack(here));
+                all.addAll(here);
+            }
+        }
+        return index;
+    }
+
+    @Test
+    void wantsTheNearestWithinReachAndNoMoreThanAreDrawn() {
+        java.util.Random random = new java.util.Random(5);
+        List<PositionsMessage.Mob> all = new java.util.ArrayList<>();
+        Long2ObjectOpenHashMap<long[]> index = scattered(random, all);
+        double x = 37.5, z = -120.25;
+        // A reach that goes through every chunk kept, then one that looks its own chunks up; few drawn, then all.
+        for (int reach : new int[]{500, 160}) {
+            List<PositionsMessage.Mob> within = new java.util.ArrayList<>();
+            for (PositionsMessage.Mob mob : all) {
+                if (Math.hypot(mob.x() - x, mob.z() - z) <= reach) within.add(mob);
+            }
+            within.sort(java.util.Comparator.comparingDouble(mob -> Math.hypot(mob.x() - x, mob.z() - z)));
+            assertTrue(within.size() > 20, within.size() + " within " + reach);
+            for (int most : new int[]{0, 1, within.size() / 3, within.size(), Integer.MAX_VALUE}) {
+                List<PositionsMessage.Mob> wanted = Foresight.wanted(
+                        new Foresight.Wanting(index, OVERWORLD, null, new long[0], x, 70, z, reach, most));
+                int expected = Math.min(most, within.size());
+                assertEquals(expected, wanted.size());
+                // The same mobs as the nearest of them all sorted, each as it was packed.
+                assertEquals(new HashSet<>(within.subList(0, expected)), new HashSet<>(wanted));
+            }
+        }
+    }
+
+    @Test
+    void wantsNothingWhereNothingIsForeseen() {
+        assertTrue(Foresight.wanted(new Foresight.Wanting(new Long2ObjectOpenHashMap<>(), OVERWORLD, null, new long[0],
+                0, 70, 0, 500, 100)).isEmpty());
+    }
 }
