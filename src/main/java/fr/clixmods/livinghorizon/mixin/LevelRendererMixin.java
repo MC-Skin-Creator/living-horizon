@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
+import fr.clixmods.livinghorizon.render.BlockFigures;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -202,6 +203,7 @@ abstract class LevelRendererMixin {
         Sink sink = new Sink(collector);
         AmbientRenderer.submit(pose, frame.cameraRenderState.pos, sink);
         ImpostorRenderer.submit(pose, sink);
+        BlockFigures.submit(pose, collector, frame.cameraRenderState);
         DistancePreview.submit(pose, frame.cameraRenderState.pos, sink);
         // Every figure is handed over, before the entities are drawn: the far terrain's depth may
         // be merged around them only.
@@ -238,6 +240,7 @@ import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
 import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.render.BlockFigures;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -307,6 +310,7 @@ abstract class LevelRendererMixin {
     private void livinghorizon$drawDistant(PoseStack pose, MultiBufferSource.BufferSource buffers, Camera camera,
                                           DeltaTracker deltaTracker, List<Entity> entities, CallbackInfo ci) {
         GhostRenderer.draw(pose, buffers, camera.position());
+        BlockFigures.draw(pose, buffers, camera.position());
         Sink sink = new Sink(buffers);
         AmbientRenderer.submit(pose, camera.position(), sink);
         ImpostorRenderer.submit(pose, sink);
@@ -325,6 +329,7 @@ import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.FarFog;
 import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.render.BlockFigures;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -399,6 +404,7 @@ abstract class LevelRendererMixin {
         //?} else
         /^PoseStack pose = level;^/
         GhostRenderer.draw(pose, buffers, camera.position());
+        BlockFigures.draw(pose, buffers, camera.position());
         Sink sink = new Sink(buffers);
         AmbientRenderer.submit(pose, camera.position(), sink);
         ImpostorRenderer.submit(pose, sink);

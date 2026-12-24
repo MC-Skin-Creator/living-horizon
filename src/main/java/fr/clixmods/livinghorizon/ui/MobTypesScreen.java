@@ -257,7 +257,8 @@ public final class MobTypesScreen extends SideOptionsScreen {
                 items.put(BuiltInRegistries.ITEM.getKey(item).toString(), item);
             }
         }
-        Item item = items.getOrDefault(id + "_spawn_egg", items.get(id));
+        // A cushion is one kind of entity, and an item in each colour.
+        Item item = items.getOrDefault(id + "_spawn_egg", items.getOrDefault(id, items.get(id.replace(":", ":red_"))));
         if (item == null) return ItemStack.EMPTY;
         try {
             return new ItemStack(item);

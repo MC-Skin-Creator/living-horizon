@@ -1,6 +1,12 @@
 package fr.clixmods.livinghorizon.track;
 
 import net.minecraft.nbt.CompoundTag;
+//? if >=1.21.5
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
+//? if >=1.21.5
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 //? if >=1.21.2
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -14,6 +20,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 //?}
+import org.jspecify.annotations.Nullable;
 
 import java.util.stream.Stream;
 
@@ -103,6 +110,26 @@ public final class EntityNbt {
         /*entity.load(tag);
         *///?}
         entity.refreshDimensions();
+        if (level.isClientSide() && entity instanceof Display.TextDisplay display) {
+            Component text = text(level, tag);
+            if (text != null) display.setText(text);
+        }
+    }
+
+    /** What a text display says: only a server's reads it from its saved data, a client's is left empty. */
+    private static @Nullable Component text(Level level, CompoundTag tag) {
+        if (!tag.contains("text")) return null;
+        try {
+            //? if >=1.21.5 {
+            return ComponentSerialization.CODEC.parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), tag.get("text"))
+                    .result().orElse(null);
+            //?} elif >=1.20.5 {
+            /*return Component.Serializer.fromJson(tag.getString("text"), level.registryAccess());
+            *///?} else
+            /*return Component.Serializer.fromJson(tag.getString("text"));*/
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The entities of a saved chunk, their passengers on them, never added to the world. */

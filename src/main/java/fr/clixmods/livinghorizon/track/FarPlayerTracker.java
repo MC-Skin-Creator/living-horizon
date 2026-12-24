@@ -285,6 +285,7 @@ public final class FarPlayerTracker {
         mobs.carried(carried.keySet());
         mobs.tick(current, self, ServerView.chunks(minecraft.options) * 16, config,
                 shared.active() ? shared : null);
+        mobs.blocks().tick(current, self, minecraft.options.getEffectiveRenderDistance(), config);
     }
 
     /** Everyone followed rests where they were last known, as they looked, on what they rode. */

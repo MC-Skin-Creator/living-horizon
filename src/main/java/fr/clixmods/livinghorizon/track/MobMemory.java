@@ -409,6 +409,8 @@ public final class MobMemory {
     private final List<Remembered> followed = new ArrayList<>();
     /** The first animals of the land nobody explored, foreseen by this client. */
     private final Foresight foresight = new Foresight();
+    /** The blocks the game draws as entities, remembered as the mobs are. */
+    private final BlockMemory blocks = new BlockMemory();
     private boolean scoping;
 
     public List<Remembered> shown() {
@@ -459,6 +461,11 @@ public final class MobMemory {
         arriving.clear();
         // Nothing kept of the copies let go: none of them rests any more.
         glance = Glance.NONE;
+    }
+
+    /** The blocks the game draws as entities, chests above all. */
+    public BlockMemory blocks() {
+        return blocks;
     }
 
     /** The first animals of the land nobody explored, foreseen by this client: the scan, the spyglass. */
@@ -613,6 +620,7 @@ public final class MobMemory {
         file = Platform.configDir()
                 .resolve("livinghorizon").resolve("mobs").resolve(RestingPlayers.safe(server) + ".json");
         foresight.open(Platform.configDir().resolve("livinghorizon").resolve("foreseen").resolve(RestingPlayers.safe(server)));
+        blocks.open(Platform.configDir().resolve("livinghorizon").resolve("blocks").resolve(RestingPlayers.safe(server)));
         fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.open(
                 Platform.configDir().resolve("livinghorizon").resolve("ground").resolve(RestingPlayers.safe(server)));
         // No file yet: the mod has never been in this world.
@@ -707,6 +715,7 @@ public final class MobMemory {
         forgottenWhileReading.clear();
         told.clear();
         foresight.close();
+        blocks.close();
         fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.close();
         firstVisit = false;
         mobs.clear();
@@ -819,7 +828,7 @@ public final class MobMemory {
      * world share it, and so do two names or two addresses that lead to different worlds
      * only by it - a proxy, a multiworld plugin, two saves called the same.
      */
-    private static long worldOf(ClientLevel level) {
+    static long worldOf(ClientLevel level) {
         // 26.4 no longer sends the hashed seed: one world per name or address there.
         //? if >=26.4 {
         /*return 0;
@@ -1079,7 +1088,8 @@ public final class MobMemory {
     }
 
     /**
-     * The mobs met, the oldest first, past {@link #MAX_REMEMBERED}. Not counted, and never let go here:
+     * The mobs met, the oldest first, past {@link #MAX_REMEMBERED}, and the decorations past as many of
+     * their own: a build of a thousand item frames never drives the mobs out. Not counted, and never let go here:
      * the animals foreseen from the seed, as many as the server shares and this client foresees,
      * <i>Max Mobs</i> at most ({@link Foresight#wanted}), which this file never holds ({@link Foresight}
      * keeps its own); those the server shares, a few thousand at most, whose copy was made again at its
@@ -1093,7 +1103,13 @@ public final class MobMemory {
         for (Remembered mob : shown()) kept.add(mob.id);
         // Forgotten as any other: only taken out of the map, a copy stayed drawn for good, and
         // nothing could forget it any more (issue #502).
-        pastLimit(mobs.keySet(), kept, MAX_REMEMBERED).forEach(this::forget);
+        for (boolean decoration : new boolean[]{false, true}) {
+            List<UUID> met = new ArrayList<>();
+            for (Remembered mob : mobs.values()) {
+                if (Decorations.known(mob.type) == decoration) met.add(mob.id);
+            }
+            pastLimit(met, kept, MAX_REMEMBERED).forEach(this::forget);
+        }
     }
 
     /** Of the mobs remembered, the oldest first, those to let go to keep {@code most} besides the foreseen and the {@code kept}. */
@@ -1108,15 +1124,17 @@ public final class MobMemory {
     /**
      * Mobs, boats - a parked boat vanishes from far away just like an animal - other vehicles,
      * other mods' aircraft and cars among them ({@link Vehicles}), mannequins, the skinned
-     * figures that Distant Friends stands far away as fake players, and the body parts of
-     * another mod's chained mobs ({@link Segments}), which are not always mobs.
+     * figures that Distant Friends stands far away as fake players, the body parts of
+     * another mod's chained mobs ({@link Segments}), which are not always mobs, and what
+     * decorates a build ({@link Decorations}).
      */
     static boolean rememberable(Entity entity) {
         // Mannequins came in 1.21.9.
         //? if >=1.21.9 {
-        return entity instanceof Mob || boat(entity) || entity instanceof Mannequin || Vehicles.is(entity) || Segments.chained(entity);
+        return entity instanceof Mob || boat(entity) || entity instanceof Mannequin || Vehicles.is(entity) || Segments.chained(entity)
+                || Decorations.is(entity);
         //?} else
-        /*return entity instanceof Mob || boat(entity) || Vehicles.is(entity) || Segments.chained(entity);*/
+        /*return entity instanceof Mob || boat(entity) || Vehicles.is(entity) || Segments.chained(entity) || Decorations.is(entity);*/
     }
 
     /** A boat or a raft, chest or not, other mods' boats built on the game's included. */
@@ -1131,17 +1149,19 @@ public final class MobMemory {
     /**
      * A vehicle of a kind never met before, whose id the list of mobs cannot know (an aircraft,
      * another mod's boat): from now on it is in that list, where the player chooses whether it
-     * is shown ({@link FarConfig#adoptVehicle}). The game's boats are listed already.
+     * is shown ({@link FarConfig#adoptVehicle}). The game's boats and decorations are listed already.
+     * Another mod's decoration likewise, shown from the start.
      */
     private static void discover(Entity entity) {
         Vehicles.Kind kind = Vehicles.of(entity);
-        if (kind == Vehicles.Kind.NONE) return;
+        boolean decoration = Decorations.is(entity);
+        if (kind == Vehicles.Kind.NONE && !decoration) return;
         String id = EntityType.getKey(entity.getType()).toString();
-        if (!MobKinds.isBoat(id)) FarConfig.adoptVehicle(id, kind == Vehicles.Kind.STEERED);
+        if (!MobKinds.isBoat(id) && !Decorations.known(id)) FarConfig.adoptVehicle(id, decoration || kind == Vehicles.Kind.STEERED);
     }
 
     private static boolean worthRemembering(Entity mob, FarConfig config) {
-        return config.showsMob(EntityType.getKey(mob.getType()).toString(), mob.hasCustomName());
+        return Decorations.shows(mob) && config.showsMob(EntityType.getKey(mob.getType()).toString(), mob.hasCustomName());
     }
 
     /** A mount under another player belongs to that player's copy. */
@@ -1434,9 +1454,9 @@ public final class MobMemory {
                     continue;
                 }
                 // A pet told to sit stays on its spot, as the real one does; so does a chain of
-                // entities (an anaconda), whose links would each stroll their own way.
+                // entities (an anaconda), whose links would each stroll their own way, and an armour stand.
                 boolean roam = !still.contains(mob.type) && !sitting(living) && mob.vehicle == null
-                        && !Segments.chained(living);
+                        && !Segments.chained(living) && !Decorations.is(living);
                 // A phantom or a ghast flies its own way, on no ground: nothing to read for it.
                 boolean grounded = roam && MobFlight.of(mob.type) == null;
                 long grounding = System.nanoTime();
@@ -1604,8 +1624,10 @@ public final class MobMemory {
     /** Where it is, facing where it faces: a boat or another vehicle, which has no animation. */
     private static void hold(Entity puppet, Remembered mob) {
         puppet.setOldPosAndRot();
-        puppet.setPos(mob.x, mob.y, mob.z);
-        puppet.setYRot(mob.yaw);
+        if (!Decorations.attached(puppet)) {
+            puppet.setPos(mob.x, mob.y, mob.z);
+            puppet.setYRot(mob.yaw);
+        }
         puppet.tickCount++;
     }
 
@@ -2413,6 +2435,8 @@ public final class MobMemory {
             if (most < here.size() || c.scoping) {
                 ByDistance.sort(here, mob -> {
                     double rank = rank(mob.distance, mob.chosenIn == c.last);
+                    // A house full of item frames never pushes a boat out.
+                    if (Decorations.known(mob.type)) rank += 1e8;
                     return foresight.inScope(mob.x, mob.y + 0.5, mob.z) ? rank : rank + 1e9;
                 });
             }
@@ -2554,10 +2578,11 @@ public final class MobMemory {
             MobMotion motion = mob.motion;
             if (motion != null && motion.placed()) {
                 entity.setPos(motion.x(), motion.y(), motion.z());
-            } else {
+            } else if (!Decorations.attached(entity)) {
                 entity.setPos(mob.x, mob.y, mob.z);
             }
             entity.setOldPosAndRot();
+            Decorations.settle(entity);
             mob.puppet = entity;
         } catch (Exception e) {
             unkept(type(mob), "its copy could not be made", e);
@@ -2602,6 +2627,7 @@ public final class MobMemory {
         reading = null;
         forgottenWhileReading.clear();
         foresight.forgetAll();
+        blocks.forgetAll();
         fr.clixmods.livinghorizon.compat.terrain.world.GroundMemory.forgetAll();
         for (Remembered mob : mobs.values()) mob.gone = true;
         mobs.clear();

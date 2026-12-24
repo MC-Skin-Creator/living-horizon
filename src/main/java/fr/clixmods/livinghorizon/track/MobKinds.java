@@ -47,13 +47,15 @@ public final class MobKinds {
     }
 
     /**
-     * A mob, as the list of mobs files it: a living kind, mannequins excepted. Boats, vehicles and
-     * mannequins are the other entities, with a switch, a limit and a distance of their own.
+     * A mob, as the list of mobs files it: a living kind, mannequins and armour stands excepted.
+     * They, boats, vehicles and decorations are the other entities, with a switch, a limit and a
+     * distance of their own.
      */
     public static boolean creature(EntityType<?> type) {
         Boolean known = CREATURES.get(type);
         if (known == null) {
-            known = DefaultAttributes.hasSupplier(type) && !EntityType.getKey(type).toString().equals("minecraft:mannequin");
+            String id = EntityType.getKey(type).toString();
+            known = DefaultAttributes.hasSupplier(type) && !id.equals("minecraft:mannequin") && !Decorations.known(id);
             CREATURES.put(type, known);
         }
         return known;

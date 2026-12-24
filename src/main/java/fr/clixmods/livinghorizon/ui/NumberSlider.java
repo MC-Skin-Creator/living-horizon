@@ -75,7 +75,8 @@ public final class NumberSlider extends AbstractSliderButton {
     public static boolean asksBeforeUnlimited(String setting) {
         return switch (setting) {
             case "maxDistantMobs", "maxDistantEntities", "maxOfflinePlayers",
-                 "playerMaxDistance", "mobMaxDistance", "animationMaxDistance", "entityMaxDistance" -> true;
+                 "playerMaxDistance", "mobMaxDistance", "animationMaxDistance", "entityMaxDistance",
+                 "maxDistantBlocks", "blockMaxDistance" -> true;
             default -> false;
         };
     }

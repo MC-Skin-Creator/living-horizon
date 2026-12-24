@@ -42,6 +42,11 @@
         "text": "Erweitert …",
         "width": 58
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 246,
+        "text": "Blockobjekt‐Sichtweite",
+        "width": 111
+      },
       "livinghorizon.options.boxBirds": {
         "room": 128,
         "text": "Vögel",
@@ -136,6 +141,11 @@
         "room": 128,
         "text": "Geländeverdeckung",
         "width": 98
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 128,
+        "text": "Blockobjekte anzeigen",
+        "width": 113
       },
       "livinghorizon.options.distantEntities": {
         "room": 128,
@@ -307,6 +317,11 @@
         "text": "Gehtempo",
         "width": 46
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Max. Blockobjekte",
+        "width": 89
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Max. Objekte",
@@ -408,7 +423,7 @@
         "width": 56
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Unsichtbare einfrieren",
         "width": 115
       },
@@ -619,6 +634,11 @@
         "text": "Advanced...",
         "width": 54
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 246,
+        "text": "Block Entity Distance",
+        "width": 104
+      },
       "livinghorizon.options.boxBirds": {
         "room": 128,
         "text": "Birds",
@@ -713,6 +733,11 @@
         "room": 128,
         "text": "Hide Behind Far Terrain",
         "width": 120
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 128,
+        "text": "Show Block Entities",
+        "width": 94
       },
       "livinghorizon.options.distantEntities": {
         "room": 128,
@@ -884,6 +909,11 @@
         "text": "Walk Pace",
         "width": 48
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Max Block Entities",
+        "width": 88
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Max Entities",
@@ -985,7 +1015,7 @@
         "width": 52
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Freeze Undrawn Mobs",
         "width": 110
       },
@@ -1196,6 +1226,11 @@
         "text": "Avanzado...",
         "width": 54
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 239,
+        "text": "Distancia de entidades-bloque",
+        "width": 151
+      },
       "livinghorizon.options.boxBirds": {
         "room": 130,
         "text": "Aves",
@@ -1290,6 +1325,11 @@
         "room": 130,
         "text": "Ocultar tras el relieve",
         "width": 115
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 130,
+        "text": "Mostrar entidades-bloque",
+        "width": 131
       },
       "livinghorizon.options.distantEntities": {
         "room": 130,
@@ -1461,6 +1501,11 @@
         "text": "Ritmo de paso",
         "width": 68
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Máx. entidades-bloque",
+        "width": 111
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Máx. de entidades",
@@ -1562,7 +1607,7 @@
         "width": 93
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 130,
         "text": "Congelar no dibujados",
         "width": 115
       },
@@ -1773,6 +1818,11 @@
         "text": "Avancé...",
         "width": 42
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 247,
+        "text": "Distance des entités de bloc",
+        "width": 143
+      },
       "livinghorizon.options.boxBirds": {
         "room": 122,
         "text": "Oiseaux",
@@ -1867,6 +1917,11 @@
         "room": 122,
         "text": "Masquer par le relief",
         "width": 109
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 122,
+        "text": "Afficher les entités de bloc",
+        "width": 140
       },
       "livinghorizon.options.distantEntities": {
         "room": 122,
@@ -2038,6 +2093,11 @@
         "text": "Rythme de marche",
         "width": 90
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 118,
+        "text": "Entités de bloc max",
+        "width": 97
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 112,
         "text": "Entités max",
@@ -2139,7 +2199,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 118,
+        "room": 122,
         "text": "Figer les non dessinés",
         "width": 115
       },
@@ -2350,6 +2410,11 @@
         "text": "Avanzate...",
         "width": 52
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 243,
+        "text": "Visibilità blocchi complessi",
+        "width": 129
+      },
       "livinghorizon.options.boxBirds": {
         "room": 131,
         "text": "Uccelli",
@@ -2444,6 +2509,11 @@
         "room": 131,
         "text": "Nascondi dietro i rilievi",
         "width": 115
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 131,
+        "text": "Mostra blocchi complessi",
+        "width": 124
       },
       "livinghorizon.options.distantEntities": {
         "room": 131,
@@ -2615,6 +2685,11 @@
         "text": "Ritmo del passo",
         "width": 77
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Limite blocchi complessi",
+        "width": 116
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Limite entità",
@@ -2716,7 +2791,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 131,
         "text": "Blocca non disegnati",
         "width": 103
       },
@@ -2927,6 +3002,11 @@
         "text": "詳細設定…",
         "width": 44
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 243,
+        "text": "ブロックエンティティの描画距離",
+        "width": 135
+      },
       "livinghorizon.options.boxBirds": {
         "room": 119,
         "text": "鳥",
@@ -3021,6 +3101,11 @@
         "room": 119,
         "text": "遠方の地形に隠す",
         "width": 72
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 119,
+        "text": "ブロックエンティティを表示",
+        "width": 117
       },
       "livinghorizon.options.distantEntities": {
         "room": 119,
@@ -3191,6 +3276,11 @@
         "room": 113,
         "text": "歩くペース",
         "width": 45
+      },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 119,
+        "text": "最大ブロックエンティティ数",
+        "width": 117
       },
       "livinghorizon.options.maxDistantEntities": {
         "room": 113,
@@ -3504,6 +3594,11 @@
         "text": "고급...",
         "width": 22
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 262,
+        "text": "블록 개체 렌더 거리",
+        "width": 76
+      },
       "livinghorizon.options.boxBirds": {
         "room": 124,
         "text": "새",
@@ -3598,6 +3693,11 @@
         "room": 124,
         "text": "원거리 지형 뒤에 숨기기",
         "width": 92
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 124,
+        "text": "블록 개체 표시",
+        "width": 56
       },
       "livinghorizon.options.distantEntities": {
         "room": 124,
@@ -3768,6 +3868,11 @@
         "room": 116,
         "text": "걷는 속도",
         "width": 36
+      },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "최대 블록 개체 수",
+        "width": 68
       },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
@@ -4081,6 +4186,11 @@
         "text": "Zaawansowane…",
         "width": 80
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 246,
+        "text": "Zasięg bloków z danymi",
+        "width": 114
+      },
       "livinghorizon.options.boxBirds": {
         "room": 127,
         "text": "Ptaki",
@@ -4175,6 +4285,11 @@
         "room": 127,
         "text": "Ukrywaj za terenem",
         "width": 101
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 127,
+        "text": "Pokazuj bloki z danymi",
+        "width": 113
       },
       "livinghorizon.options.distantEntities": {
         "room": 127,
@@ -4346,6 +4461,11 @@
         "text": "Tempo marszu",
         "width": 70
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Maks. bloków z danymi",
+        "width": 107
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Maks. bytów",
@@ -4447,7 +4567,7 @@
         "width": 90
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 121,
+        "room": 127,
         "text": "Zamrażaj nierysowane",
         "width": 114
       },
@@ -4658,6 +4778,11 @@
         "text": "Avançado...",
         "width": 54
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 245,
+        "text": "Distância das entidades-bloco",
+        "width": 151
+      },
       "livinghorizon.options.boxBirds": {
         "room": 126,
         "text": "Aves",
@@ -4752,6 +4877,11 @@
         "room": 126,
         "text": "Ocultar atrás do relevo",
         "width": 122
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 126,
+        "text": "Mostrar entidades-bloco",
+        "width": 125
       },
       "livinghorizon.options.distantEntities": {
         "room": 126,
@@ -4923,6 +5053,11 @@
         "text": "Ritmo do passo",
         "width": 74
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Máx. de entidades-bloco",
+        "width": 121
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Máx. de entidades",
@@ -5024,7 +5159,7 @@
         "width": 67
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 126,
         "text": "Congelar invisíveis",
         "width": 94
       },
@@ -5235,6 +5370,11 @@
         "text": "Дополнительно...",
         "width": 85
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 243,
+        "text": "Прорисовка блоков-сущностей",
+        "width": 159
+      },
       "livinghorizon.options.boxBirds": {
         "room": 123,
         "text": "Птицы",
@@ -5329,6 +5469,11 @@
         "room": 123,
         "text": "Прятать за рельефом",
         "width": 110
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 123,
+        "text": "Показывать блоки-сущности",
+        "width": 148
       },
       "livinghorizon.options.distantEntities": {
         "room": 123,
@@ -5500,6 +5645,11 @@
         "text": "Темп шага",
         "width": 51
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Макс. блоков-сущностей",
+        "width": 125
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Макс. сущностей",
@@ -5601,7 +5751,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 116,
+        "room": 123,
         "text": "Заморозка скрытых",
         "width": 100
       },
@@ -5812,6 +5962,11 @@
         "text": "Gelişmiş...",
         "width": 43
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 258,
+        "text": "Blok Varlık Mesafesi",
+        "width": 99
+      },
       "livinghorizon.options.boxBirds": {
         "room": 118,
         "text": "Kuşlar",
@@ -5906,6 +6061,11 @@
         "room": 118,
         "text": "Uzak Arazide Gizle",
         "width": 92
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 118,
+        "text": "Blok Varlıkları Göster",
+        "width": 107
       },
       "livinghorizon.options.distantEntities": {
         "room": 118,
@@ -6077,6 +6237,11 @@
         "text": "Yürüme hızı",
         "width": 56
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "En Fazla Blok Varlık",
+        "width": 99
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "En Fazla Varlık",
@@ -6178,7 +6343,7 @@
         "width": 77
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 106,
+        "room": 118,
         "text": "Çizilmeyeni Dondur",
         "width": 91
       },
@@ -6389,6 +6554,11 @@
         "text": "Додатково…",
         "width": 63
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 247,
+        "text": "Промальовка блоків-сутностей",
+        "width": 160
+      },
       "livinghorizon.options.boxBirds": {
         "room": 110,
         "text": "Птахи",
@@ -6483,6 +6653,11 @@
         "room": 110,
         "text": "Ховати за рельєфом",
         "width": 104
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 110,
+        "text": "Показувати блоки-сутності",
+        "width": 142
       },
       "livinghorizon.options.distantEntities": {
         "room": 110,
@@ -6654,6 +6829,11 @@
         "text": "Темп кроку",
         "width": 56
       },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 122,
+        "text": "Макс. блоків-сутностей",
+        "width": 120
+      },
       "livinghorizon.options.maxDistantEntities": {
         "room": 116,
         "text": "Макс. сутностей",
@@ -6755,7 +6935,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 114,
+        "room": 110,
         "text": "Заморозка схованих",
         "width": 105
       },
@@ -6966,6 +7146,11 @@
         "text": "高级…",
         "width": 26
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 252,
+        "text": "方块实体渲染距离",
+        "width": 72
+      },
       "livinghorizon.options.boxBirds": {
         "room": 128,
         "text": "鸟类",
@@ -7060,6 +7245,11 @@
         "room": 128,
         "text": "被远景地形遮挡",
         "width": 63
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 128,
+        "text": "显示方块实体",
+        "width": 54
       },
       "livinghorizon.options.distantEntities": {
         "room": 128,
@@ -7230,6 +7420,11 @@
         "room": 113,
         "text": "行走节奏",
         "width": 36
+      },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 119,
+        "text": "最大方块实体数量",
+        "width": 72
       },
       "livinghorizon.options.maxDistantEntities": {
         "room": 113,
@@ -7543,6 +7738,11 @@
         "text": "進階...",
         "width": 24
       },
+      "livinghorizon.options.blockMaxDistance": {
+        "room": 248,
+        "text": "方塊實體顯示距離",
+        "width": 72
+      },
       "livinghorizon.options.boxBirds": {
         "room": 119,
         "text": "鳥類",
@@ -7637,6 +7837,11 @@
         "room": 119,
         "text": "被遠景地形遮擋",
         "width": 63
+      },
+      "livinghorizon.options.distantBlocks": {
+        "room": 119,
+        "text": "顯示方塊實體",
+        "width": 54
       },
       "livinghorizon.options.distantEntities": {
         "room": 119,
@@ -7807,6 +8012,11 @@
         "room": 113,
         "text": "行走節奏",
         "width": 36
+      },
+      "livinghorizon.options.maxDistantBlocks": {
+        "room": 119,
+        "text": "最大方塊實體數量",
+        "width": 72
       },
       "livinghorizon.options.maxDistantEntities": {
         "room": 113,

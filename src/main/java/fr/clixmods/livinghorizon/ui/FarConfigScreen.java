@@ -120,7 +120,7 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 distance(Shape.AROUND, blocks("offlineRoam", 8, 128, c.offlineRoam, v -> c.offlineRoam = v)));
         list.addSmall(opens(this, "playersAdvanced", PlayersAdvancedScreen::new), null);
 
-        // In three parts, as on Sodium's page: what goes for both, then the mobs, then the other entities.
+        // In four parts, as on Sodium's page: what goes for all, the mobs, the other entities, the blocks.
         header(Component.translatable(KEY + "mobs"));
         subheader(Component.translatable(KEY + "mobs.general"));
         list.addSmall(opens(this, "chooseMobs", MobTypesScreen::new), opens(this, "mobsAdvanced", MobsAdvancedScreen::new));
@@ -140,6 +140,12 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 integer("maxDistantEntities", 0, FarConfig.MAX_MOBS, c.maxDistantEntities,
                         v -> c.maxDistantEntities = v, FarConfig.UNLIMITED_MOBS));
         list.addBig(distance(Shape.AROUND, reach("entityMaxDistance", c.entityMaxDistance, v -> c.entityMaxDistance = v)));
+        subheader(Component.translatable(KEY + "mobs.blocks"));
+        list.addSmall(
+                bool("distantBlocks", c.distantBlocks, v -> c.distantBlocks = v),
+                integer("maxDistantBlocks", 0, FarConfig.MAX_MOBS, c.maxDistantBlocks,
+                        v -> c.maxDistantBlocks = v, FarConfig.UNLIMITED_MOBS));
+        list.addBig(distance(Shape.AROUND, reach("blockMaxDistance", c.blockMaxDistance, v -> c.blockMaxDistance = v)));
 
         header(Component.translatable(KEY + "birds"));
         list.addSmall(
