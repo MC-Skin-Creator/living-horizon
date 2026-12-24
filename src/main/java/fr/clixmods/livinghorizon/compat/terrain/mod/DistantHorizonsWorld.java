@@ -49,7 +49,7 @@ final class DistantHorizonsWorld implements FarWorldSource {
     private volatile @Nullable MethodHandle generationSteps;
     private MethodHandle dhWorld, loadedLevels, levelWrapper, dataProvider, providerRepo, sectionAt, newBytes, bytesOf;
     private @Nullable MethodHandle timestampAt;
-    /** The detail of its coarsest sections, as it says it: 14 (16 384 blocks across) up to 3.4.1, 26 from 3.5.0. */
+    /** The detail of its coarsest sections, as it says it: 15 or 14 (16 384 blocks across) up to 3.4.1, 26 from 3.5.0. */
     private int coarsest = 14;
     /** Sections asked of its database, and those holding at least one chunk. */
     private final AtomicInteger sections = new AtomicInteger(), sectionsHeld = new AtomicInteger();
@@ -466,8 +466,7 @@ final class DistantHorizonsWorld implements FarWorldSource {
         // No steps: no such section, unless a row without them (cannot tell, then).
         if (generated.length == 0 && timestampAt != null && timestampAt.invoke(repo, section) != null) return null;
         if (generated.length != 0 && generated.length != COLUMNS) return null;
-        long mask = generated.length == 0 ? 0 : sectionMask(generated, sx, sz, 0);
-        mask = withCoarser(mask, sx, sz, coarsest,
+        long mask = withCoarser(generated, sx, sz, coarsest,
                 (detail, x, z) -> coarseSteps(steps, repo, opened.era, (long) sectionAt.invoke((byte) detail, x, z)));
         if (mask != 0) sectionsHeld.incrementAndGet();
         return mask;
@@ -479,20 +478,29 @@ final class DistantHorizonsWorld implements FarWorldSource {
     }
 
     /**
-     * The chunks of a 64-block section held at the finest ({@code mask}), with those its coarser
-     * sections hold. Far off, Distant Horizons often keeps only coarser ones (generated there at a
-     * lower detail): 128 blocks and up, each column standing for several blocks. Read at the finest
-     * alone, all of its far terrain read as void (the End's islands past 1300 m). From 3.5.0 it also
-     * draws a coarser section over the holes of a finer one, until those are generated.
+     * The chunks of a 64-block section held at the finest ({@code finest}, empty where there is no
+     * such section), or in its coarser sections. Far off, Distant Horizons often keeps only coarser
+     * ones (generated there at a lower detail): 128 blocks and up, each column standing for several
+     * blocks. Read at the finest alone, all of its far terrain read as void (the End's islands past
+     * 1300 m). Up to 3.4.1 the finest section that exists is the one drawn, its holes seen as holes;
+     * from 3.5.0 a coarser one is drawn over them, until those are generated.
      */
-    static long withCoarser(long mask, int sx, int sz, int coarsest, CoarseSections sections) throws Throwable {
-        for (int detail = 7; detail <= coarsest && mask != ALL_CHUNKS; detail++) {
+    static long withCoarser(byte[] finest, int sx, int sz, int coarsest, CoarseSections sections) throws Throwable {
+        boolean fillsHoles = coarsest > COARSEST_LEAVING_HOLES;
+        boolean found = finest.length == COLUMNS;
+        long mask = found ? sectionMask(finest, sx, sz, 0) : 0;
+        for (int detail = 7; detail <= coarsest && mask != ALL_CHUNKS && (fillsHoles || !found); detail++) {
             int shift = detail - 6;
             byte[] generated = sections.at(detail, sx >> shift, sz >> shift);
-            if (generated.length == COLUMNS) mask |= sectionMask(generated, sx, sz, shift);
+            if (generated.length != COLUMNS) continue;
+            found = true;
+            mask |= sectionMask(generated, sx, sz, shift);
         }
         return mask;
     }
+
+    /** The coarsest detail kept by the versions that leave the holes of a section as they are: 15 up to 3.2, 14 up to 3.4.1. */
+    private static final int COARSEST_LEAVING_HOLES = 15;
 
     /** The columns of a section, 64 by 64 at every detail. */
     private static final int COLUMNS = 64 * 64;

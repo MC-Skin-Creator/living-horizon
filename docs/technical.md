@@ -820,9 +820,9 @@ below), and other flyers and swimmers get a flat disc at their own height.
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
   each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsWorld.holds`):
   it keeps its terrain by sections of 4 by 4 chunks, with how far each column was generated, and
-  one small query a section says which of its chunks hold terrain. The chunks it leaves out are looked
-  for in its coarser sections, one level after the other, since it draws those there (a column of
-  them stands for several blocks); a column read through its API
+  one small query a section says which of its chunks hold terrain. Where it has no such section, its
+  coarser ones are asked, one level after the other (a column of them stands for several blocks);
+  from 3.5.0 the holes of a section are looked for there too, since it draws those in them; a column read through its API
   loads or builds the section's terrain, a quarter of a second each. A version whose classes
   differ reads columns instead, as Voxy does. Any read of the far world that finds blocks (a
   mob's ground, most often) notes its chunk as terrain too (`DrawnGround.noted`). A chunk found

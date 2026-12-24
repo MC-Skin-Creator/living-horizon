@@ -442,10 +442,10 @@ come back, add it here in the same pull request: this file is what the next sess
   Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
   far off often the coarser ones alone (generated there at a lower detail): `DistantHorizonsWorld.holds` reads
   the finest, then the coarser sections over it (`DistantHorizonsWorld.withCoarser`), up to the coarsest that
-  version keeps (`ROOT_SECTION_DETAIL_LEVEL`: 14 up to 3.4.1, 26 from 3.5.0). Read at the
+  version keeps (`ROOT_SECTION_DETAIL_LEVEL`: 15 up to 3.2, 14 up to 3.4.1, 26 from 3.5.0). Read at the
   finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
   From 3.5.0 it draws a coarser section in the holes of a finer one: a finer one half generated is not
-  the last word. Its render distance goes up to two million chunks there: nothing may walk a line, a
+  the last word there, and is before (a mob over its hole would float over the void). Its render distance goes up to two million chunks there: nothing may walk a line, a
   ring or a grid that long on the game's thread (`Sight.FARTHEST`).
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
