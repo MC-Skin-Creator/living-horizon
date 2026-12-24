@@ -29,7 +29,8 @@ import java.util.function.Consumer;
  * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}), and what was drawn
  * there stays until it is drawn again: a figure back in view after a few frames shows its last
  * picture for one frame, and one whose tile changes size shows the old one until the new one is
- * drawn. Only a figure new to its tiles, or one the texture has no room for, is its model for a frame.
+ * drawn. Only a figure new to its tiles, or one the texture has no room for, is not drawn for a
+ * frame: its model only as it passes the threshold, drawn until then.
  * Only on frames the world was drawn in: a menu or a loading screen draws no tile, and gives them back.
  *
  * <p>Only where the backend draws them ({@link BakeBackend#drawsLive}); elsewhere, or once they
@@ -76,7 +77,7 @@ public final class LiveTiles {
 
     /**
      * The slot of the tile of the figure whose id is {@code owner} this frame ({@link LiveSlots#claim}),
-     * for a figure {@code pixels} across on screen; -1 when there is no room, the model drawn instead.
+     * for a figure {@code pixels} across on screen; -1 when there is no room, and it is not drawn.
      */
     public static int claim(Object owner, int previous, double pixels) {
         return SLOTS.claim(owner, previous, pixels * scale);
@@ -84,7 +85,7 @@ public final class LiveTiles {
 
     /**
      * The slot whose tile the figure claiming {@code slot} is drawn from this frame ({@link LiveSlots#showing});
-     * -1 for none, its model drawn instead.
+     * -1 for none, and it is not drawn this frame.
      */
     public static int showing(int slot) {
         return SLOTS.showing(slot);

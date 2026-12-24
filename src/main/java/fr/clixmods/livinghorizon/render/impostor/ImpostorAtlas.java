@@ -520,7 +520,7 @@ public final class ImpostorAtlas {
     }
 
     /** Milliseconds a figure the pages had no room for waits before it is asked for again. */
-    private static final long REFUSED_FOR = 30_000L;
+    private static final long REFUSED_FOR = 10_000L;
 
     /**
      * How much larger a figure cut off by the very edge of its picture is baked again at
@@ -946,27 +946,17 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * Whether a figure's picture is on its way: asked for, neither baked nor refused nor failed, for
-     * {@link #AWAIT_MOST} at most. Meanwhile the figure is drawn not at all rather than as its model,
-     * whose cost is what the pictures save: hundreds of models drawn while their pictures were baked
-     * made the game lag. Past that time, its model again, so that a stuck bake never hides it for good.
+     * Whether a figure without a picture yet is to have one: waiting its turn, being baked, or refused for
+     * want of room and asked for again later. Meanwhile it is drawn not at all, however long, never as its
+     * model, whose cost is what the pictures save: hidden for 8 seconds only, thousands of mobs came back as
+     * models while their pictures were still being baked, which made the bakes slower still. False for one
+     * no picture can show ({@link #UNDRAWABLE}), or once baking failed: those are models. Asked after
+     * {@link #request}, which puts it in the queue.
      */
     public static boolean awaited(ImpostorKey key) {
         settle();
-        key = shown(key);
-        if (failed || !QUEUED.contains(key)) {
-            AWAITED.remove(key);
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        long since = AWAITED.computeIfAbsent(key, k -> now);
-        return now - since < AWAIT_MOST;
+        return !failed && !UNDRAWABLE.contains(shown(key));
     }
-
-    /** Milliseconds a figure is hidden while its picture is on its way, at most. */
-    private static final long AWAIT_MOST = 8_000L;
-    /** When each figure awaited was first found waiting. */
-    private static final Map<ImpostorKey, Long> AWAITED = new HashMap<>();
 
     /**
      * Asks for a figure's pictures to be baked, within the next few frames. Already baked,
@@ -1365,7 +1355,6 @@ public final class ImpostorAtlas {
         UNLISTED.clear();
         UNLISTED_FIGURES.clear();
         BAKING.clear();
-        AWAITED.clear();
         LOADED.clear();
         GROWN.clear();
         WALKERS.clear();
@@ -1529,7 +1518,6 @@ public final class ImpostorAtlas {
 
     private static void fail(Throwable error) {
         failed = true;
-        AWAITED.clear();
         QUEUE.clear();
         WALK_QUEUE.clear();
         QUEUED.clear();
@@ -1539,7 +1527,7 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * A row for a figure. -1 for none: the figure is drawn as a model, and not asked for again
+     * A row for a figure. -1 for none: the figure is not drawn ({@link #awaited}), nor asked for again
      * for {@link #REFUSED_FOR}, rather than baked again every second for nothing.
      */
     private static int room(Request request) {
@@ -1565,7 +1553,7 @@ public final class ImpostorAtlas {
         if (now - refusedLogged < REFUSED_FOR) return;
         refusedLogged = now;
         LivingHorizonClient.LOGGER.info("Impostors: {} figures found no room in the pages ({} sheets, {} MB of pages);"
-                + " drawn as models for {} s", refusedSinceLog, sheets(), ALLOCATOR.taken(false) >> 20,
+                + " not drawn, asked for again in {} s (Mob Picture Memory gives them more)", refusedSinceLog, sheets(), ALLOCATOR.taken(false) >> 20,
                 REFUSED_FOR / 1000);
         refusedSinceLog = 0;
     }
@@ -2223,7 +2211,6 @@ public final class ImpostorAtlas {
             BACKEND.write(tables, 0, 0, row, TrimmedFrames.ROW, tall, rows);
         }
         ImpostorPreview.changed(number);
-        AWAITED.remove(key);
         Sheet placed = ALLOCATOR.put(key, index, size, feet, grid, table == null ? null : TrimmedFrames.rects(table, ImpostorViews.frames(grid)),
                 octa != null && octa.shader());
         // The strips each frame's outline fills, for the bands ({@code impostorOctaBands}).

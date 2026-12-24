@@ -310,7 +310,7 @@ final class LiveSlots {
     /**
      * The texture was made again: nothing is drawn in it yet. Called before this frame's tiles are drawn,
      * so that every figure claiming one is drawn again at once, and no model shows; one out of view is
-     * its model for a frame when it comes back.
+     * missing for a frame when it comes back.
      */
     void redraw() {
         Arrays.fill(drawn, -1);

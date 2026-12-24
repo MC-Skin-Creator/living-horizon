@@ -597,11 +597,17 @@ come back, add it here in the same pull request: this file is what the next sess
   with Vulkan from 26.3 (Iris for 26.2 has no Vulkan); the client game tests start at 1.21.4, so check
   an older version by hand (`runClient`, Iris and Sodium in `-Dfabric.addMods`, a villager to walk round).
 - **Far mobs as 3D models under a shader pack, with a crowd in view** (pictures again with the pack off,
-  *Always Simplify* or not; issue #551): the live texture was full, and a figure without a tile is its
-  model (`LiveTrace`: `model/full`). It was 1024 square for good, about 600 mobs, then 4096 at most, about
+  *Always Simplify* or not; issue #551): the live texture was full, and a figure without a tile was its
+  model (`LiveTrace`: `nothing/full` now). It was 1024 square for good, about 600 mobs, then 4096 at most, about
   5 000. A larger limit only moves the bug: past the largest texture (8192, `LiveTiles.largest`) every tile
   is drawn with fewer pixels until all fit (`LiveSlots.settle`, `detail`). In a player's `-Dlh.perfLog=true` log, "drawn last frame" gives models against
   pictures, pack on and off. The `livecrowd` scenario checks it (`--shaders`).
+- **Far mobs as 3D models while their pictures are made** (thousands at once as a world opens, a shader
+  pack is turned on or the spyglass is raised, the game at a few frames a second; pack or not): a figure
+  past the thresholds is never its model for want of a picture, it is not drawn until it has one
+  (`ImpostorAtlas.awaited`, no time limit; `GhostRenderer.picture`). Never add a "meanwhile, its model", nor
+  thresholds of the moment (the spyglass had its own): *Simplification Distance* and *Size* alone decide.
+  The `nomodels` scenario checks it every tick, with and without `--shaders`.
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.

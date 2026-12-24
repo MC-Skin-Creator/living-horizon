@@ -1272,9 +1272,9 @@ one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the ti
 (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed for longest give way to a
 newcomer, a tier at a time until one fits (`LiveSlots.IDLE`: 60 frames, then 16, 4 and 1), never
 those claimed in the last frame, so a figure hidden a moment behind a hill keeps its own; a figure
-keeps its tile (drawn as large as it holds), one without is its model until the tiles are laid out anew. Only a figure new to its
-tiles is a model for a frame, and a mob the game left to the mod is then drawn as its model by the
-mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
+keeps its tile (drawn as large as it holds), one without is not drawn until the tiles are laid out anew. Only a figure new to its
+tiles is missing for a frame, or its model as it passes the threshold; a mob the game left to the mod is
+drawn by the mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
 The `liveflicker` scenario counts, frame by frame and by cause, each figure drawn otherwise than
 from its tile (`LiveTrace`). The read-back rows run bottom up on OpenGL and Vulkan alike
 (`BakeBackend.liveFlipped`). The pack gets no normal map for a tile: `IrisNormalMaps` registers its
@@ -1315,10 +1315,9 @@ drawn from its live tile has its tile's), and a camera below a figure (it sees t
 frames).
 
 The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
-Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
+Distance*, *Simplification Size*): the game leaves such a mob to the mod
 (`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it when in view
-(`GhostRenderer.forced`), as its model on a frame with no picture to show; until it is baked the game
-draws it. *Always Simplify* (`debugAllPictured`,
+(`GhostRenderer.forced`); until it is baked, neither draws it. *Always Simplify* (`debugAllPictured`,
 *Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
 every pictured kind octahedral (a kind off stays off), with a *Simplification Distance* of 24 (Potato),
 32, 40 (the default), 52 and 64 blocks (Ultra); settings version 16 moves settings that were on a preset
@@ -1332,9 +1331,8 @@ other entities, as `GhostRenderer.creature` sorts them).
 Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
 Size* raised): it was a model past twice its picture's pixels, which made those settings look
 broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
-Through a spyglass the distance no longer counts, only the size on screen (`ImpostorThreshold.fromDistance`,
-`belowPixels`): *Simplification Size*, or 10 pixels when it is off. A mob brought close by the
-spyglass is its model, not a magnified picture.
+Through a spyglass too: the same two settings count, the size as it is with the zoom. It used to set
+the distance aside, so that a mob brought close was its model: a crowd was drawn as models at once.
 
 ### Baking the pictures
 
@@ -1414,9 +1412,14 @@ spyglass is its model, not a magnified picture.
   frames above the horizon stand 63 degrees up, a step seen from above or half way up was another
   figure for a moment, stretched or cut, between two resting pictures (the `octawalktop` scenario).
 - **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
-  is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
-  for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
-  is a model for 30 s, said in the log ("found no room in the pages").
+  is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture`, `forcedPicture` and the 3D
+  birds), however long it takes, never as the model its picture saves: hidden for 8 s at most, thousands
+  of mobs came back as models while the bakes still ran, which slowed them further. A figure refused for
+  want of room waits the same way, asked for again every 10 s, said in the log ("found no room in the
+  pages"). Under a shader pack, one whose first live tile is not drawn yet is missing for that frame, but
+  for one just past the threshold (`ImpostorThreshold.justPast`), its model until then, which would blink.
+  Models are left to what no picture can show (`UNDRAWABLE`, the ender dragon, a glider, a mount carrying
+  several) and to a bake that failed for good. The `nomodels` scenario looks every tick.
 - **Asked ahead.** Once a second `GhostRenderer.prewarm` asks for the pictures of the copies, of
   the far players, and of the players and mobs the game draws itself (`pictureable`: what
   `forcedPicture` asks, distance and size aside), 1024 at most: a figure asked for only once in
@@ -1506,7 +1509,7 @@ spyglass is its model, not a magnified picture.
   second, near or far, and baked a little each frame (from the GUI pass from 1.21.6; see
   below), 3 ms of it, checked after each sheet, one sheet at least, so it is ready when the
   figure crosses the distance. Sheets read back from disk are uploaded all at once. A figure
-  whose sheet is missing is drawn as a model meanwhile.
+  whose sheet is missing is not drawn meanwhile (*Awaited pictures*, below).
 - **Resource reload.** A reload throws every sheet away. The mobs' sheets are read back from
   disk when the fingerprint (see [On disk](#on-disk)) is the same, and baked again otherwise;
   the others are always baked again.
@@ -1591,7 +1594,7 @@ has returned.
   before, such a player still turns at once). *Smooth Simplification* and *Smooth Turn Distance*
   are on the simplification's *Advanced* screen.
 - When its look changes, a player or a mob keeps its old picture until the new one is baked;
-  a 3D bird is drawn as a model meanwhile.
+  a 3D bird is not drawn meanwhile.
 
 ### Walking
 
