@@ -50,7 +50,7 @@ public final class DhFogScenario implements Scenario {
             Scene.log("dhfog Distant Horizons' fog: " + set);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
             context.waitTicks(60);
-            Path fogged = Scene.screenshot(context, this, "fogged");
+            Path fogged = FarFogScenario.still(context, this, "fogged");
             Scene.log("dhfog status: " + context.computeOnClient(minecraft -> FarFog.status()));
             Scene.configure(context, config -> config.optDhFog = false);
             context.waitTicks(10);
@@ -67,12 +67,15 @@ public final class DhFogScenario implements Scenario {
         }
     }
 
-    /** Sets Distant Horizons' far fog through its API; what it holds afterwards. */
+    /** Sets Distant Horizons' far fog through its API, its clouds off; what it holds afterwards. */
     private static String farFog(String falloff, float start, float end) {
         String api = "com.seibel.distanthorizons.api.", config = api + "interfaces.config.";
         try {
             Object configs = Class.forName(api + "DhApi$Delayed").getField("configs").get(null);
             Object graphics = call(config + "IDhApiConfig", configs, "graphics");
+            // Its clouds drift between the two pictures, whatever the game's own clouds are set to.
+            Object generic = call(config + "client.IDhApiGraphicsConfig", graphics, "genericRendering");
+            set(call(config + "client.IDhApiGenericRenderingConfig", generic, "cloudRenderingEnabled"), false);
             Object fog = call(config + "client.IDhApiGraphicsConfig", graphics, "fog");
             Object far = call(config + "client.IDhApiFogConfig", fog, "farFog");
             String farType = config + "client.IDhApiFarFogConfig";

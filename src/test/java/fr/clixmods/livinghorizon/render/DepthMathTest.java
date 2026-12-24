@@ -285,6 +285,31 @@ class DepthMathTest {
         }
     }
 
+    /**
+     * Distant Horizons 3.5.0 draws up to two million chunks: a far plane 64 million blocks away,
+     * in either layout, its two terms and its whole matrix still giving distances back.
+     */
+    @Test
+    void distantHorizonsDepthWithTheWholeWorldDrawn() {
+        float far = (2_000_000 * 16 + 512) * 2f;
+        for (boolean reversed : BOTH) {
+            float[] terms = DepthMath.terms(7.5f, far, reversed, reversed);
+            Matrix4f dh = new Matrix4f(perspective(NEAR, FAR, reversed, reversed)).mul(bobbing()).m22(terms[0]).m32(terms[1]);
+            Matrix4f inverse = new Matrix4f();
+            assertTrue(DepthMath.invert(dh.get(new float[16]), false, inverse), "reversed " + reversed);
+            for (float distance : new float[]{40f, 400f, 4000f}) {
+                float depth = DepthMath.depth(terms[0], terms[1], reversed, distance);
+                assertEquals(distance, DepthMath.distance(terms[0], terms[1], reversed, depth), distance * 1e-2f, "terms, reversed " + reversed);
+                Vector4f clip = dh.transform(new Vector4f(0f, 0f, -distance, 1f));
+                float stored = stored(dh, 0f, 0f, -distance, reversed);
+                float z = DepthMath.dhViewZ(stored, terms[0], terms[1], !reversed, inverse,
+                        (clip.x / clip.w) * 0.5f + 0.5f, (clip.y / clip.w) * 0.5f + 0.5f);
+                assertEquals(new Matrix4f(bobbing()).transform(new Vector4f(0f, 0f, -distance, 1f)).z, z, distance * 1e-2f,
+                        "matrix, reversed " + reversed + ", " + distance);
+            }
+        }
+    }
+
     @Test
     void aFlatMatrixDoesNotInvert() {
         Matrix4f out = new Matrix4f();

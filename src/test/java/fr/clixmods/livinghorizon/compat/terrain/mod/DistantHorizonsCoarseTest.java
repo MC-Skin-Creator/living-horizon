@@ -2,6 +2,8 @@ package fr.clixmods.livinghorizon.compat.terrain.mod;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -20,10 +22,11 @@ class DistantHorizonsCoarseTest {
 
     @Test
     void findsTheChunkUnderAColumnAtEveryDetail() {
-        for (int shift = 1; shift <= 6; shift++) {
+        // 0 is the 64-block section itself; 20 is Distant Horizons 3.5.0's coarsest (detail 26).
+        for (int shift = 0; shift <= 20; shift++) {
             // A block of chunk (x 2, z 1) of the 64-block section (sx 5, sz -3).
             int sx = 5, sz = -3, blockX = sx * 64 + 2 * 16 + 3, blockZ = sz * 64 + 16 + 7;
-            long mask = DistantHorizonsWorld.coarseMask(oneColumn(blockX, blockZ, shift), sx, sz, shift);
+            long mask = DistantHorizonsWorld.sectionMask(oneColumn(blockX, blockZ, shift), sx, sz, shift);
             if (shift <= 4) {
                 // A column no wider than a chunk: that chunk alone.
                 assertEquals(1L << (2 * 4 + 1), mask, "shift " + shift);
@@ -38,8 +41,54 @@ class DistantHorizonsCoarseTest {
     void ignoresTheRestOfTheCoarseSection() {
         // Generated beside the 64-block section, in the same 128-block one: none of its chunks.
         int sx = 4, sz = 4;
-        long mask = DistantHorizonsWorld.coarseMask(oneColumn((sx + 1) * 64 + 5, sz * 64 + 5, 1), sx, sz, 1);
+        long mask = DistantHorizonsWorld.sectionMask(oneColumn((sx + 1) * 64 + 5, sz * 64 + 5, 1), sx, sz, 1);
         assertEquals(0L, mask);
-        assertEquals(0L, DistantHorizonsWorld.coarseMask(new byte[64 * 64], sx, sz, 3));
+        assertEquals(0L, DistantHorizonsWorld.sectionMask(new byte[64 * 64], sx, sz, 3));
+    }
+
+    @Test
+    void readsTheOneColumnOverTheWholeSectionPastItsSize() {
+        // From a shift of 7 a column is wider than the 64-block section: all of its chunks, or none.
+        for (int shift = 7; shift <= 20; shift++) {
+            int sx = -7, sz = 9, wide = 1 << shift;
+            byte[] over = oneColumn(sx * 64, sz * 64, shift);
+            assertEquals(0xFFFFL, DistantHorizonsWorld.sectionMask(over, sx, sz, shift), "shift " + shift);
+            byte[] beside = oneColumn(sx * 64 + wide, sz * 64, shift);
+            assertEquals(0L, DistantHorizonsWorld.sectionMask(beside, sx, sz, shift), "beside, shift " + shift);
+        }
+    }
+
+    /** Sections of the levels given, each with every column generated, and none at the others. */
+    private static DistantHorizonsWorld.CoarseSections only(int... details) {
+        byte[] full = new byte[64 * 64];
+        Arrays.fill(full, (byte) 1);
+        return (detail, x, z) -> Arrays.stream(details).anyMatch(d -> d == detail) ? full : new byte[0];
+    }
+
+    @Test
+    void fillsTheHolesOfAFinerSectionFromACoarserOne() throws Throwable {
+        // From 3.5.0 a finer section still being generated leaves the coarser one drawn in its holes.
+        assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(0b101L, 3, -8, 26, only(9)));
+        // A coarser one that exists but holds nothing here does not hide the ones over it.
+        DistantHorizonsWorld.CoarseSections emptyFirst =
+                (detail, x, z) -> detail == 7 ? new byte[64 * 64] : only(11).at(detail, x, z);
+        assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(0L, 3, -8, 26, emptyFirst));
+    }
+
+    @Test
+    void looksAsFarAsItsCoarsestSections() throws Throwable {
+        for (int detail = 7; detail <= 26; detail++) {
+            assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(0L, 100, -100, 26, only(detail)), "detail " + detail);
+        }
+        // Up to 3.4.1 there is nothing past 14, nor is it asked.
+        assertEquals(0L, DistantHorizonsWorld.withCoarser(0L, 100, -100, 14, only(15)));
+        assertEquals(0L, DistantHorizonsWorld.withCoarser(0L, 100, -100, 26, only()));
+    }
+
+    @Test
+    void asksNoCoarserSectionOnceEveryChunkIsHeld() throws Throwable {
+        assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(0xFFFFL, 1, 1, 26, (detail, x, z) -> {
+            throw new AssertionError("asked detail " + detail);
+        }));
     }
 }
