@@ -104,6 +104,7 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 c.impostorMobMemory, v -> c.impostorMobMemory = v));
         list.addBig(unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
                 c.impostorPlayerMemory, v -> c.impostorPlayerMemory = v));
+        for (VideoMemoryRow row : VideoMemoryRow.both(font)) list.addSmall(row, null);
         list.addSmall(opens(this, "simplificationAdvanced", SimplificationAdvancedScreen::new),
                 Button.builder(Component.translatable(KEY + "impostorOctaSettings"), b -> minecraft.setScreen(new OctahedralScreen(this)))
                         .tooltip(Tooltip.create(Component.translatable(KEY + "impostorOctaSettings.tooltip"))).build());

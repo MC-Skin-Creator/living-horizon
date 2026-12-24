@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.ui;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.Simplification;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
@@ -122,12 +123,14 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(integer(b, "impostorMobMemory", FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY,
                                 d.impostorMobMemory, v -> FarConfig.get().impostorMobMemory = v,
                                 () -> FarConfig.get().impostorMobMemory,
-                                unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY))
+                                unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY),
+                                v -> VideoMemoryText.after(tooltip("impostorMobMemory"), GraphicsMemory.read(), GraphicsMemory.forecast(v, FarConfig.get().impostorPlayerMemory)))
                                 .setEnabledProvider(any(NOT_PLAYERS), ids(NOT_PLAYERS)))
                         .addOption(integer(b, "impostorPlayerMemory", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
                                 d.impostorPlayerMemory, v -> FarConfig.get().impostorPlayerMemory = v,
                                 () -> FarConfig.get().impostorPlayerMemory,
-                                unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY))
+                                unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY),
+                                v -> VideoMemoryText.after(tooltip("impostorPlayerMemory"), GraphicsMemory.read(), GraphicsMemory.forecast(FarConfig.get().impostorMobMemory, v)))
                                 .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers"))))
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(opens(b, "simplificationAdvanced", SimplificationAdvancedScreen::new)));
@@ -296,11 +299,17 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     private OptionBuilder integer(ConfigBuilder b, String name, int min, int max, int fallback, IntConsumer set,
                                   IntSupplier get, ControlValueFormatter format) {
+        return integer(b, name, min, max, fallback, set, get, format, v -> tooltip(name));
+    }
+
+    /** The same, its tooltip saying something of the value the slider is at. */
+    private OptionBuilder integer(ConfigBuilder b, String name, int min, int max, int fallback, IntConsumer set,
+                                  IntSupplier get, ControlValueFormatter format, java.util.function.Function<Integer, Component> tooltip) {
         // A value out of range in the file would read as the default: shown at the nearest end instead.
         IntSupplier shown = () -> Math.clamp(get.getAsInt(), min, max);
         return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
-                .setTooltip(tooltip(name))
+                .setTooltip(tooltip)
                 .setRange(min, max, 1)
                 .setValueFormatter(format)
                 .setDefaultValue(Math.clamp(fallback, min, max))

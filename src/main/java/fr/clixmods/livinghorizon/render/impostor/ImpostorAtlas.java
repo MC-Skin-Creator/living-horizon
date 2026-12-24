@@ -235,6 +235,17 @@ public final class ImpostorAtlas {
     }
 
     /**
+     * What the images may take with {@code megabytes} set for the players, or for the mobs, their
+     * entities and the birds: nothing while none of them is simplified, whatever the setting says.
+     */
+    public static long allowed(boolean players, int megabytes) {
+        FarConfig config = FarConfig.get();
+        boolean used = players ? config.impostorPlayers.on()
+                : config.impostors.on() || config.impostorEntities.on() || config.impostorBirds.on();
+        return used ? (long) megabytes << 20 : 0;
+    }
+
+    /**
      * The video memory the simplified images take now, in bytes: the pages of the mobs and of the
      * players with their normal maps and tables ({@link #loaded}), the previews the screens showed
      * lately, and what is kept to draw and read back views (the targets, the read-back buffers not
