@@ -1,6 +1,6 @@
 part: client
 kind: added
-refs: 196
+refs: 562
 
 en: Added chests, shulker boxes, banners, heads, bells and similar blocks in the distance, which the game stops drawing 64 blocks away: they stay visible up to 512 blocks by default (*Show Block Entities*, *Block Entity Distance*). Only those in areas you have been to with the mod show, as you last saw them.
 

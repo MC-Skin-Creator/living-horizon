@@ -1,6 +1,6 @@
 part: client
 kind: added
-refs: 196
+refs: 562, 196
 
 en: Added decorations in the distance: armor stands, item frames, paintings, displays and cushions stay visible past the render distance, where you saw them. They follow *Show Entities* and *Entity Render Distance*, and each kind can be hidden in *Mobs & Entities...*.
 
