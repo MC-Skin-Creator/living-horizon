@@ -188,7 +188,8 @@ sends goes out when that tick flushes the connections.
 
 A server that cannot load the mod shares the same positions with the plugin of `plugins/`
 (`livinghorizon-plugin-<version>.jar`), so that a client with the mod sees it as a modded server;
-the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, Leaf), from 1.20.1.
+the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, Leaf) and
+**Spigot**, from 1.20.1, one jar.
 
 - It runs the mod's own `PublisherCore`, compiled into the plugin from the mod's sources with
   `PositionsMessage`, `ShareRules`, `ServerConfig` and what they use (plain Java, no class of the
@@ -196,8 +197,12 @@ the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, 
   one jar for every game version from its `api-version` on, compiled against the oldest Paper API
   and checked against the newest.
 - The saved data a client loads (a mount, what a mob or a player wears) comes from Paper's
-  serializers, read as the game's NBT and written back as the game's own text, without the
-  platform's keys (`plugin/SavedData`, `plugin/Nbt`).
+  serializers, or on Spigot from the text it writes (`Entity.getAsString()`, from 1.20.6), read
+  and written back as the game's own text, without the platform's keys (`plugin/GameData`,
+  `plugin/SavedData`, `plugin/Nbt`). Spigot before 1.20.6 gives no entity's data: mobs go
+  without their variant, players who log off without their mount.
+- The plugin's code is compiled against Spigot's API, which Paper keeps; what only Paper has
+  (`plugin/PaperData`) is compiled apart and loaded on Paper only.
 - A message goes on `livinghorizon:positions` as a plugin message, its length first as a VarInt,
   which is how every loader's codec reads a byte array (`plugin/Channel`); only to a player whose
   client registered the channel (`minecraft:register`).

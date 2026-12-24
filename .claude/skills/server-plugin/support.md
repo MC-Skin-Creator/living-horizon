@@ -4,7 +4,7 @@ One row per server platform, one per thing a server with the mod shares. A pull 
 changes a plugin's support updates its row.
 
 Gliding, the seed and a player's skin are written and unit-tested but not driven by the scenario
-(an offline-mode server has no skins); what `paperserver` checks is marked ✅ below.
+(an offline-mode server has no skins); what `pluginserver` checks is marked ✅ below.
 
 Marks: ✅ checked against a real server by its scenario · 🟡 written and built, not run against
 that server here · ❌ not done · — not possible there.
@@ -14,9 +14,9 @@ that server here · ❌ not done · — not possible there.
 | Platform | Jar | Game versions | Checked | Notes |
 |---|---|---|---|---|
 | Fabric, Quilt, NeoForge, Forge server | the mod | the mod's nodes | ✅ `dedicated`, `lanshare` | the reference: `PositionPublisher` |
-| Paper | `livinghorizon-plugin` | 1.20.1 and later (`api-version: 1.20`) | ✅ `paperserver` on Paper 1.21.11 (build 133) | compiled against 1.20.1 and 26.3's API |
+| Paper | `livinghorizon-plugin` | 1.20.1 and later (`api-version: 1.20`) | ✅ `pluginserver` on Paper 1.21.11 (build 133) | compiled against 1.20.1 and 26.3's API |
 | Purpur, Pufferfish, Leaf | `livinghorizon-plugin` | as Paper | 🟡 | Paper's API, unchanged |
-| Spigot, CraftBukkit | — | | ❌ | the plugin says it needs Paper and stops (issue #156, milestone 2) |
+| Spigot, CraftBukkit | `livinghorizon-plugin` | 1.20.1 and later | ✅ `pluginserver` on Spigot 1.21.11 (BuildTools) | before 1.20.6: no entity's data (below) |
 | Folia | — | | ❌ | region schedulers (milestone 3) |
 | Velocity, BungeeCord | — | | ❌ | to decide: each backend shares its own players (milestone 4) |
 
@@ -35,11 +35,23 @@ that server here · ❌ not done · — not possible there.
 | Minecraft Comes Alive's look of offline players | ✅ | — | a mod |
 | The owner's settings (`livinghorizon-server.json`) | `config/` | `plugins/LivingHorizon/` | the same file and keys |
 
+## What a Spigot server shares
+
+The same as Paper, with the game's data as text instead of Paper's serializers (`SpigotData`).
+
+| What | Spigot 1.20.6 and later | Spigot 1.20.1 to 1.20.4 |
+|---|---|---|
+| Players online, offline players, the world's file, the seed | ✅ (`pluginserver`, 1.21.11) | 🟡 the same code |
+| What players wear and hold | ✅ `ItemMeta.getAsComponentString()` | 🟡 `ItemMeta.getAsString()`, the old item layout |
+| Their skin | 🟡 signed, from CraftBukkit's profile; rebuilt unsigned from its address if that fails | 🟡 the same |
+| Remembered mobs | ✅ with variant and what they wear, `Entity.getAsString()` | 🟡 without variant nor what they wear: no entity's data |
+| The mount a player logs off on | ✅ | — no entity's data |
+
 ## Clients against a plugin server
 
 | Client | Registers the channel with a non-modded server | Checked |
 |---|---|---|
-| Fabric (Fabric API) | yes, `minecraft:register` | ✅ `paperserver` (Fabric 1.21.11) |
+| Fabric (Fabric API) | yes, `minecraft:register` | ✅ `pluginserver` on Paper and Spigot (Fabric 1.21.11) |
 | Quilt (on the Fabric API) | as Fabric | 🟡 |
 | NeoForge | expected (its vanilla-connection mode registers optional payloads) | 🟡 to check by hand |
 | Forge | to check | 🟡 to check by hand |
