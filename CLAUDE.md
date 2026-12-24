@@ -464,8 +464,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `optDepthRegion` off to tell.
 - **Distant Horizons version.** Players run old ones: `DistantHorizonsDepth` and `DistantHorizonsWorld` work from
   2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
-  (`getDepthRange`, `getDepthDirection`: OpenGL's usual one, or the game's own, turned around from
-  26.2, where it draws through Blaze3D), before 3.3 the depth texture is
+  (`getDepthRange`, `getDepthDirection`): which end is far is asked of its renderer's definition from 3.1
+  (`olderLayout`; it differs between its OpenGL and Blaze3D renderers), and the range is the one the game
+  sets OpenGL to, 0..1 from 26.2 (read as -1..1, its hills came out nearer than the mobs before them, all
+  hidden). Before 3.3 the depth texture is
   `getDhDepthTextureId`, which says nothing where it draws through Blaze3D (3.0 to 3.2 on 26.1 and 26.2,
   "waiting: no depth texture", every mob through its hills): it is read from its renderer's own fields
   (`DistantHorizonsDepth.olderBlaze`). Before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its

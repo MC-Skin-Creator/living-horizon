@@ -1930,8 +1930,10 @@ entities).
 
 From 26.1 it may draw through the game's Blaze3D instead of OpenGL. Its API hands that depth over
 from 3.3; versions 3.0 to 3.2 say they have none, so it is read from the public fields of their
-renderer (`BlazeDhMetaRenderer.dhDepthTextureWrapper`). Before 3.3.2 no version says how its depth
-is laid out: through Blaze3D it is laid out as the game's, reversed and 0..1 from 26.2.
+renderer (`BlazeDhMetaRenderer.dhDepthTextureWrapper`). Before 3.3.2 its API does not
+say how its depth is laid out: which end is far comes from its renderer's definition
+(`getRenderDepth`, from 3.1; its OpenGL renderer up to 3.2 is not reversed on 26.2, its Blaze3D one
+is), and the range is the one the game sets OpenGL to, 0..1 from 26.2.
 
 Without a shader pack, Distant Horizons fades the game's picture into its terrain after the
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
