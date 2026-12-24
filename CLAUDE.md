@@ -464,8 +464,11 @@ come back, add it here in the same pull request: this file is what the next sess
   `optDepthRegion` off to tell.
 - **Distant Horizons version.** Players run old ones: `DistantHorizonsDepth` and `DistantHorizonsWorld` work from
   2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
-  (`getDepthRange`, `getDepthDirection`: OpenGL's usual one), before 3.3 the depth texture is
-  `getDhDepthTextureId`, before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
+  (`getDepthRange`, `getDepthDirection`: OpenGL's usual one, or the game's own, turned around from
+  26.2, where it draws through Blaze3D), before 3.3 the depth texture is
+  `getDhDepthTextureId`, which says nothing where it draws through Blaze3D (3.0 to 3.2 on 26.1 and 26.2,
+  "waiting: no depth texture", every mob through its hills): it is read from its renderer's own fields
+  (`DistantHorizonsDepth.olderBlaze`). Before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
   near and far planes), before 3.0 no `getOpacity` (`isSolid` instead), before 2.4 no
   `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
   from Modrinth and running `javap` on the classes these two reach; a new requirement on
