@@ -1404,7 +1404,11 @@ come back, add it here in the same pull request: this file is what the next sess
   mount or what a mob wears missing: Paper's `serializeEntity` threw (an entity it does not save)
   or the text passed `Mount.MAX_NBT`. Behaviour different from a modded server's is never fixed in
   the plugin alone: it lives in `PublisherCore`. Check with `run.sh paperserver --paper --eula`
-  (the `server-plugin` skill; `--eula` only with the user's consent).
+  (the `server-plugin` skill; `--eula` only with the user's consent). That scenario joins a server
+  the Fabric API did not start: its network synchronizer must be off
+  (`fabric.client.gametest.disableNetworkSynchronizer`, set with `-Plh.paper`), or the first plugin
+  message fails the run with "Network synchronizer in invalid state". A run that crashed leaves no
+  server behind (a shutdown hook): "Failed to bind to port" in `server.log` is one still running.
 - **Distant players gone after an update, the log saying "the server shares format vN"**: the
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else
