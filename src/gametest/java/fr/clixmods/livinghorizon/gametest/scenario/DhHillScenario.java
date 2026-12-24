@@ -37,7 +37,7 @@ public final class DhHillScenario implements Scenario {
     private static final int ENOUGH = 80;
     /** Columns left out at each edge: Photon's antialiasing flickers there, the mod off too. */
     private static final int EDGE = 3;
-    /** Pictures with no mob taken with the merge, and as many without, by turns. */
+    /** Pictures of each kind (with the mobs or not, with the merge or not), taken by turns. */
     private static final int ROUNDS = 3;
 
     @Override
@@ -147,18 +147,21 @@ public final class DhHillScenario implements Scenario {
             config.depthOcclusion = false;
             config.distantMobs = false;
         });
-        int front = changed(merged, mergedBare, true), behind = changed(merged, mergedBare, false);
-        int through = changed(alone, aloneBare, false);
-        // The edges of Distant Horizons' own terrain move a pixel now and then, merge or not: a change
-        // counts only when every picture with the merge differs from every one without it.
+        // The edges of Distant Horizons' own terrain move a pixel now and then, merge or not, and its grass
+        // changes: a pixel counts only when every picture of one kind differs from every one of the other.
+        List<BufferedImage> mobs = new ArrayList<>(List.of(merged)), mobsAlone = new ArrayList<>(List.of(alone));
         List<BufferedImage> with = new ArrayList<>(List.of(mergedBare)), without = new ArrayList<>(List.of(aloneBare));
         for (int round = 1; round < ROUNDS; round++) {
+            mobs.add(shot(context, "merged-" + round, config -> { }));
             with.add(shot(context, "merged-bare-" + round, config -> config.distantMobs = false));
+            mobsAlone.add(shot(context, "alone-" + round, config -> config.depthOcclusion = false));
             without.add(shot(context, "alone-bare-" + round, config -> {
                 config.depthOcclusion = false;
                 config.distantMobs = false;
             }));
         }
+        int front = changed(mobs, with, true), behind = changed(mobs, with, false);
+        int through = changed(mobsAlone, without, false);
         int untouched = changed(with, without);
         Scene.log("dhhill: with no mob, one picture with the merge and one without differ by " + changed(mergedBare, aloneBare)
                 + " pixels, two without it by " + changed(without.get(0), without.get(1)) + " and " + changed(without.get(1), without.get(2))
@@ -208,10 +211,6 @@ public final class DhHillScenario implements Scenario {
 
     private static int changed(List<BufferedImage> some, List<BufferedImage> others) {
         return changed(some, others, true) + changed(some, others, false);
-    }
-
-    private static int changed(BufferedImage a, BufferedImage b, boolean left) {
-        return changed(List.of(a), List.of(b), left);
     }
 
     /**
