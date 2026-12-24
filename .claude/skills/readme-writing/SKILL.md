@@ -30,9 +30,9 @@ the mod does, in plain words, and nothing else. Everything technical lives in
 Keep this order. A new feature goes in the section it belongs to, never in a new one
 unless it is as big as the three below.
 
-1. **Intro**, three or four sentences: the mod shows mobs and players far past the render
-   distance; it draws them on the game's terrain and on **Voxy** and **Distant Horizons**
-   terrain; it can also help performance.
+1. **Intro**: what the player sees, in one sentence in bold; why **Distant Horizons** and
+   **Voxy** alone do not show it; what it does without them. Then two bullets: it is only
+   visual, and what the server needs.
 2. **Features**, the three main ones, in this order:
    - **Mobs on the horizon** first: all mobs, on the game's terrain and **on Voxy and
      Distant Horizons terrain** (in bold), any entity Minecraft can draw.
@@ -73,8 +73,11 @@ unless it is as big as the three below.
   cape, elytra, armour.
 - **Things that just work are not features.** Mobs load from afar on their own: the scan is
   only a line in *Useful commands*, never a feature or a step.
-- **Use the words players search for** where they fit in a sentence: LOD, distant mobs, entities,
-  render distance, Distant Horizons, Voxy. Never a slogan or a list of keywords.
+- **Say what the player gets first, and only what is true.** The first sentence is what they will
+  see, with the words they search for: "See mobs and players on Distant Horizons and Voxy
+  terrain, far past your render distance." Its limits come right after: without a far-terrain
+  mod, mobs stop at the render distance; only visual; what the server needs. LOD is the terrain
+  of those mods, or the simplified pictures: never call this one an LOD mod.
 - English only, as everything in the repository.
 
 ## Leave out

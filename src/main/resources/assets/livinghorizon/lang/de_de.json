@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Debug‐Panel: Vorherige Seite",
   "key.livinghorizon.debugFreeze": "Debug‐Panel: Einfrieren",
   "key.livinghorizon.debugReset": "Debug‐Panel: Zurücksetzen",
-  "modmenu.descriptionTranslation.livinghorizon": "LOD für Kreaturen, Spieler und Objekte: Sie bleiben weit über deine Sichtweite hinaus sichtbar, mit dem Spiel allein oder zusammen mit Distant Horizons und Voxy. Offline‐Spieler leben dort weiter, wo sie gegangen sind, und Vögel bevölkern den Himmel.",
+  "modmenu.descriptionTranslation.livinghorizon": "Zeigt Kreaturen und Spieler auf dem Gelände von Distant Horizons und Voxy, weit über deine Sichtweite hinaus. Ohne diese Mods erscheinen Kreaturen bis zu deiner Sichtweite. Rein visuell: Ferne Kreaturen sind Kopien. Für ferne Spieler braucht auch der Server die Mod.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Ferne Spieler",
   "livinghorizon.options.mobs": "Ferne Kreaturen & Objekte",

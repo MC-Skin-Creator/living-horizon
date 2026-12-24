@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Panel de depuración: página anterior",
   "key.livinghorizon.debugFreeze": "Panel de depuración: congelar",
   "key.livinghorizon.debugReset": "Panel de depuración: reiniciar",
-  "modmenu.descriptionTranslation.livinghorizon": "LOD para criaturas, jugadores y entidades: siguen visibles mucho más allá de tu distancia de renderizado, con el juego solo o junto a Distant Horizons y Voxy. Los jugadores desconectados siguen viviendo donde se fueron y los pájaros llenan el cielo.",
+  "modmenu.descriptionTranslation.livinghorizon": "Muestra criaturas y jugadores en el terreno de Distant Horizons y Voxy, mucho más allá de tu distancia de renderizado. Sin esos mods, las criaturas se ven hasta tu distancia de renderizado. Solo es visual: las criaturas lejanas son copias. Para ver jugadores lejanos, el servidor también necesita el mod.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Jugadores lejanos",
   "livinghorizon.options.mobs": "Criaturas y entidades lejanas",

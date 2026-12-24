@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Панель налагодження: попередня сторінка",
   "key.livinghorizon.debugFreeze": "Панель налагодження: заморозити",
   "key.livinghorizon.debugReset": "Панель налагодження: скинути",
-  "modmenu.descriptionTranslation.livinghorizon": "LOD для мобів, гравців і сутностей: вони залишаються видимими далеко за межами дальності промальовування, як із самою грою, так і разом із Distant Horizons та Voxy. Гравці не в мережі живуть далі там, де вийшли, а птахи наповнюють небо.",
+  "modmenu.descriptionTranslation.livinghorizon": "Показує мобів і гравців на ландшафті Distant Horizons і Voxy, далеко за межами дальності промальовування. Без цих модів мобів видно до межі дальності промальовування. Лише візуально: далекі моби — це копії. Щоб бачити далеких гравців, мод потрібен і на сервері.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Далекі гравці",
   "livinghorizon.options.mobs": "Далекі моби й сутності",

@@ -6,7 +6,7 @@
     "version": "${version}",
     "metadata": {
       "name": "${name}",
-      "description": "LOD for mobs, players and entities: they stay visible far past your render distance, with the game alone or on top of Distant Horizons and Voxy. Offline players live on where they left, and birds fill the sky.",
+      "description": "See mobs and players on Distant Horizons and Voxy terrain, far past your render distance. Without those mods, mobs show up to your render distance. Only visual: far mobs are copies. Distant players need the mod on the server too.",
       "contributors": {
         "clixmods": "Owner",
         "ISessen": "Contributor",

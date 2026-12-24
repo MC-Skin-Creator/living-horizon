@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Panneau de débogage : page précédente",
   "key.livinghorizon.debugFreeze": "Panneau de débogage : figer",
   "key.livinghorizon.debugReset": "Panneau de débogage : réinitialiser",
-  "modmenu.descriptionTranslation.livinghorizon": "LOD pour les créatures, les joueurs et les entités : ils restent visibles bien au-delà de la distance d'affichage, avec le jeu seul ou par-dessus Distant Horizons et Voxy. Les joueurs déconnectés continuent de vivre là où ils sont partis, et les oiseaux peuplent le ciel.",
+  "modmenu.descriptionTranslation.livinghorizon": "Voyez les créatures et les joueurs sur le terrain de Distant Horizons et Voxy, bien au-delà de la distance d'affichage. Sans ces mods, les créatures s'affichent jusqu'à la distance d'affichage. Purement visuel : les créatures lointaines sont des copies. Pour les joueurs lointains, le serveur doit aussi avoir le mod.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Joueurs lointains",
   "livinghorizon.options.mobs": "Créatures et entités lointaines",

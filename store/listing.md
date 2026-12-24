@@ -20,7 +20,7 @@ Create > Project > **Mod**.
 |---|---|
 | Name | `Living Horizon` |
 | URL (slug) | `living-horizon` |
-| Summary (256 max) | `LOD mod for mobs, players and entities. Shows them far past your render distance, on the game's terrain and on Distant Horizons and Voxy terrain. Players who logged off live on, and birds fill the sky.` |
+| Summary (256 max) | `See mobs and players on Distant Horizons and Voxy terrain, far past your render distance. Without those mods, see mobs up to your render distance. Only visual. Distant players need the mod on the server too. Also adds birds to the sky.` |
 | Visibility | Public once ready (draft until the first version is approved) |
 | Categories (pick up to 3 featured) | `Decoration`, `Mobs`, `Utility` |
 | Client side | **Required** |
@@ -57,7 +57,7 @@ Create > Project > Class **Mods** (Minecraft).
 |---|---|
 | Project name | `Living Horizon` |
 | Slug | `living-horizon` |
-| Summary (200 to stay safe) | `LOD mod for mobs, players and entities. Shows them far past your render distance, on the game's terrain and on Distant Horizons and Voxy terrain.` |
+| Summary (200 to stay safe) | `See mobs and players on Distant Horizons and Voxy terrain, far past your render distance. Also works without them, up to your render distance. Distant players need the mod on the server.` |
 | Categories | **Mobs**, **Utility & QoL**, **Performance** |
 | License | **Custom** (Living Horizon License), link to the `LICENSE` file |
 | Description | the block below, pasted in the editor |
@@ -106,10 +106,16 @@ CurseForge, paste it in the editor and let it format the headings and lists.
 ```markdown
 # Living Horizon
 
-**Living Horizon** is an LOD (level of detail) mod for mobs, players and other entities. It
-shows them far past your render distance, on the game's terrain and on the terrain of
-**Distant Horizons** and **Voxy**. It can also help performance: you can lower your simulation
-distance and still see a living world.
+**See mobs and players on Distant Horizons and Voxy terrain, far past your render distance.**
+Those mods draw the land far away, without its mobs. **Living Horizon** adds the mobs, players,
+boats and vehicles.
+
+It also works without them: mobs then show up to your render distance, where Minecraft alone
+can hide them sooner.
+
+- **It is only visual.** Far mobs are copies. You cannot hit them, and mob farms do not change.
+- **It works in single player and on servers.** Distant players need the mod on the server too.
+  On a server without it, you only see the mobs you already met.
 
 > ⚠️ **This is a beta, so expect bugs.** I mainly play on 1.21.11 with Voxy, and it works
 > there. I have not tested every loader and game version. Found a bug? Tell me on the
@@ -120,9 +126,9 @@ distance and still see a living world.
 
 ### Mobs on the horizon
 
-You see mobs from far away, on the game's terrain and **on Distant Horizons and Voxy
-terrain**. This works for any entity Minecraft can draw, mobs and vehicles from other mods
-included. Choose which ones in *Mobs & Entities...*.
+Mobs show on the game's terrain and **on the LOD terrain of Distant Horizons and Voxy**, up to
+512 blocks away by default. Raise *Mob Render Distance* to see them farther. Most mobs and
+vehicles from other mods work too. Choose which ones in *Mobs & Entities...*.
 
 Land nobody has explored yet has mobs too. The mod guesses them from the world's seed, so a
 guessed mob may not be there when you arrive. This works in single player, and on a server
@@ -130,8 +136,8 @@ with the mod. *Guess Nearby Mobs* shows them farther around you.
 
 ### Players at any distance
 
-Other players stay visible far past your render distance, with their gear and their mount.
-This needs the mod on the server.
+Other players stay visible up to 4000 blocks away by default, or at any distance, with their
+gear and their mount. This needs the mod on the server.
 
 **Players who logged off live on.** When a player logs off, a copy with their name appears
 where they left. It walks around, sits, opens chests and sleeps at night, until the player
@@ -143,6 +149,8 @@ Birds fly over the land and are visible from far away: flocks, geese, birds of p
 ducks, bats... They land on trees, buildings, fields and beaches.
 
 ## Performance
+
+Showing more entities costs frame rate. The mod keeps that cost low:
 
 - **No AI far away.** Distant mobs play ready-made animations that fit the ground around them.
   Players who logged off and birds have a small AI only when you are close.
@@ -201,7 +209,7 @@ Open the settings from the Options screen, Mod Menu, Sodium's *Video Settings* o
 
 The server only sends mobs up to a certain distance, and the game hides small ones even sooner.
 The game's *Entity Distance* setting changes that, but not past your render distance. Living
-Horizon keeps showing them.
+Horizon keeps showing them where terrain is drawn.
 
 **Do Distant Horizons and Voxy show mobs?**
 
@@ -261,8 +269,8 @@ differently, ask me to add support for it, in an
 
 **Do I need Distant Horizons or Voxy?**
 
-No. Without a far-terrain mod, distant mobs and players show on the game's own terrain, out to
-your render distance. With one, they also show on its far terrain.
+No. Without a far-terrain mod, distant mobs show up to your render distance. To see them past it,
+you need one of these mods.
 
 ### Performance and settings
 

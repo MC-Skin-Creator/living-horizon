@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "除錯面板：上一頁",
   "key.livinghorizon.debugFreeze": "除錯面板：凍結",
   "key.livinghorizon.debugReset": "除錯面板：重設",
-  "modmenu.descriptionTranslation.livinghorizon": "為生物、玩家與實體提供 LOD：它們在顯示距離之外依然可見，可單獨使用，也可搭配 Distant Horizons 與 Voxy。離線玩家在離開的地方繼續生活，鳥兒飛滿天空。",
+  "modmenu.descriptionTranslation.livinghorizon": "在 Distant Horizons 與 Voxy 的地形上顯示遠超顯示距離的生物與玩家。沒有這些模組時，生物最遠顯示到顯示距離。僅為視覺效果：遠處的生物是複本。要看到遠處的玩家，伺服器也需要安裝本模組。",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "遠處玩家",
   "livinghorizon.options.mobs": "遠處生物與實體",
