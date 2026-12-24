@@ -226,10 +226,18 @@ on the same backend: the players of the other backends are in other worlds, whic
 not place in its own.
 
 What a proxy changes is on the client: it knows the server by the address it joined, the proxy's,
-so the backends of one network share what it remembers (players it saw log off, its files of
-remembered and foreseen mobs, the latter also told apart by world before 26.4). Telling them apart
-needs the servers to share a name for their world, a change to the message layout and the client:
-a follow-up, not done here.
+which every backend shares. So each server names its world (`PositionsMessage.WORLD`, message
+version 7): a name made once at random and kept beside the world's file
+(`PublisherCore.WORLD_FILE`, `livinghorizon-world.txt`), sent first with everything else as a
+player joins and every few seconds after. The client keeps what it remembers of a server (players
+it saw log off, remembered, guessed and grounded mobs, the easter eggs' calendar) under its
+address and that name (`FarPlayerTracker`, `address~name`), and waits two seconds at most for the
+name before opening it (`WORLD_WAIT`): a server without the mod, or an older one, names nothing,
+and its memory is kept under the address alone, as before. What an address kept before its servers
+named their worlds goes to the first one named (`MemoryFiles.adopt`), moved once: the others start
+afresh. A single player world is known by its folder already, and never takes the name. Before
+1.20.2 a proxy switches backends without leaving the world: a backend without the mod names
+nothing, and the client keeps the last backend's name until it leaves the proxy.
 
 `.claude/skills/server-plugin/` says how the plugins are laid out, tested and released, and
 `support.md` there which platform shares what.

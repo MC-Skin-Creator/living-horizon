@@ -1413,6 +1413,13 @@ come back, add it here in the same pull request: this file is what the next sess
   server behind (a shutdown hook): "Failed to bind to port" in `server.log` is one still running.
   On Folia, "Thread failed main thread check" or an entity read wrong: something read a player or a
   mob off its region's thread; only `FoliaServer.capture` (on the player's own scheduler) reads them.
+- **One server's offline players or mobs on another of the same network** (behind Velocity or
+  BungeeCord): every backend answers at the proxy's address, which keys what the client remembers.
+  Each server names its world (`PositionsMessage.WORLD`, from `livinghorizon-world.txt` beside its
+  file) and the client keys its memory by the address and that name (`FarPlayerTracker`,
+  `memoryKey`), waiting `WORLD_WAIT` ticks for it. Two backends started from one copy of a world
+  share its name: delete that file on one of them. Before 1.20.2 a backend without the mod keeps the
+  last one's name. The `pluginserver` scenario with `--proxy velocity` checks the key.
 - **Distant players gone after an update, the log saying "the server shares format vN"**: the
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else

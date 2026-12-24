@@ -94,7 +94,9 @@ plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper AP
 
 - **Proxies** (Velocity, BungeeCord) need no plugin: checked, they pass the channel through both
   ways. A proxy plugin would only be useful to share something across backends, and their players
-  are in other worlds.
+  are in other worlds. Every backend answers at the proxy's address, so the core names the world
+  (`PositionsMessage.WORLD`, kept in `livinghorizon-world.txt` beside the world's file) and the
+  client keeps its memory under the address and that name (`docs/technical.md`, "Behind a proxy").
 
 ## 3. Adding a platform
 
