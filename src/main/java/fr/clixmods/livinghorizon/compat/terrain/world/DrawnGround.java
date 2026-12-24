@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.compat.terrain.world;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.render.Occlusion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -92,6 +93,15 @@ public final class DrawnGround {
     private static volatile boolean revisit;
     private static long revisitedAt = Long.MIN_VALUE;
 
+    /**
+     * How far from the camera the GPU saw terrain under a mob in this world, blocks across: all
+     * that is known of a far terrain that cannot be read ({@link FarWorld#unreadable}). It draws
+     * all round, so nearer than that a mob whose feet are out of view, or in the air, has some too.
+     */
+    private static double seenOut;
+    /** Terrain does not end at the farthest mob seen on it. */
+    private static final double SEEN_MARGIN = 1.25;
+
     private static double farDrawn;
     private static long farDrawnAt = Long.MIN_VALUE;
 
@@ -106,6 +116,7 @@ public final class DrawnGround {
         CHUNKS.clear();
         DECISIONS.clear();
         revisit = false;
+        seenOut = 0;
     }
 
     /**
@@ -133,18 +144,21 @@ public final class DrawnGround {
      * drawn, and kept so while its chunk has no answer. The chunk itself is not taken as terrain:
      * an island between the camera and the mob's feet hides them as well.
      */
-    public static void seen(Object key) {
+    public static void seen(Object key, Vec3 eye, double x, double z) {
+        seenOut = Math.max(seenOut, across(eye, x, z));
         DECISIONS.decide(key, Answer.TERRAIN, System.nanoTime());
     }
 
     /**
      * Whether terrain is already known under {@code (x, z)}, asking nothing: the game's own chunk,
-     * or one the far world said has terrain, now or in an earlier game. The GPU need not look then.
+     * one the far world said has terrain, now or in an earlier game, or a place within what the GPU
+     * saw of a far terrain that cannot be read. The GPU need not look then.
      */
     public static boolean known(ClientLevel level, Vec3 eye, double x, double z) {
         int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
         int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
         if (reach(eye, cx, cz) < (long) distance * distance && level.hasChunk(cx, cz)) return true;
+        if (FarWorld.unreadable()) return unread(across(eye, x, z), seenOut, true) == Answer.TERRAIN;
         long key = ChunkKey.pack(cx, cz);
         Chunk chunk = CHUNKS.get(ChunkKey.hashed(key));
         return chunk != null && chunk.ground || GroundMemory.has(key);
@@ -163,10 +177,25 @@ public final class DrawnGround {
             return Answer.TERRAIN;
         }
         if (!FarWorld.installed()) return Answer.VOID;
+        if (FarWorld.unreadable()) return unread(across(eye, x, z), seenOut, Occlusion.looksUnderfoot());
         // Installed but not read now (paused after a failed read): no answer either way.
         if (!FarWorld.present()) return Answer.UNKNOWN;
         if (!withinFar(eye, x, z)) return Answer.VOID;
         return chunk(cx, cz, bx, bz).answer();
+    }
+
+    /**
+     * The answer {@code distance} blocks away over a far terrain that cannot be read, the GPU having
+     * seen some {@code seenOut} blocks out: none yet past that. Where the GPU does not look
+     * ({@code looking} false), the mod is trusted to draw: every mob would stay hidden otherwise.
+     */
+    static Answer unread(double distance, double seenOut, boolean looking) {
+        return !looking || distance <= seenOut * SEEN_MARGIN ? Answer.TERRAIN : Answer.UNKNOWN;
+    }
+
+    private static double across(Vec3 eye, double x, double z) {
+        double dx = x - eye.x, dz = z - eye.z;
+        return Math.sqrt(dx * dx + dz * dz);
     }
 
     /**
@@ -183,8 +212,7 @@ public final class DrawnGround {
     /** Within the far world's own render distance, when it says. */
     private static boolean withinFar(Vec3 eye, double x, double z) {
         double far = farDrawn();
-        double dx = x - eye.x, dz = z - eye.z;
-        return far <= 0 || dx * dx + dz * dz <= far * far;
+        return far <= 0 || across(eye, x, z) <= far;
     }
 
     /** What is known of a chunk, asking the far world about it when it is time. */
@@ -232,6 +260,7 @@ public final class DrawnGround {
      * answer and never answered, and how fast the far world answers.
      */
     public static String status() {
+        if (FarWorld.unreadable()) return "ground under mobs: seen by the GPU out to " + Math.round(seenOut) + " blocks";
         int terrain = 0, empty = 0, asking = 0, none = 0;
         for (Chunk chunk : CHUNKS.values()) {
             if (chunk.ground) terrain++;
