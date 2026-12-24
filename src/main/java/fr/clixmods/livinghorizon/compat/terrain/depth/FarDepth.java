@@ -1080,8 +1080,8 @@ public final class FarDepth {
                 ivec2 at = ivec2(gl_FragCoord.xy);
                 float before = texelFetch(saved, at, 0).r, far = texelFetch(written, at, 0).r;
                 // An entity, or no far terrain here: the depth is left alone. Written back, even as it was
-                // read, a 24-bit depth (before 1.21.5) may be rounded to another one, and UNMASK no longer
-                // knows the entity.
+                // read, a depth kept as an integer (24 or 32 bits) may come out another one, and UNMASK no
+                // longer knows the entity.
                 if (texelFetch(drawn, at, 0).r != far || before == far) discard;
                 gl_FragDepth = before;
             }

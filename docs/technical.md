@@ -1932,8 +1932,8 @@ Without a shader pack, Distant Horizons fades the game's picture into its terrai
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
 paints its terrain over distant mobs. It knows them by their depth, compared exactly with what the
 entities left: the restore after the entities writes only where the far terrain was merged and
-nothing drawn over it. Before 1.21.5 the game's depth has 24 bits, and a figure's depth read and
-written back came out another one.
+nothing drawn over it. The game's depth is kept as an integer there (24 bits before 1.21.5, 32
+after), and a figure's depth read and written back came out another one.
 
 **On 26.3**, with Vulkan, or with OpenGL over Distant Horizons without a shader pack (unless
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
