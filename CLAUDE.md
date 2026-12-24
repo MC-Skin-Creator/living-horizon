@@ -494,6 +494,11 @@ come back, add it here in the same pull request: this file is what the next sess
   core hidden; missing from the depth view): from 26.1 they are drawn in the translucent step,
   after the solid bracket. The late bracket covers it, for the dispatcher (26.1) or prepared frame
   (26.2) whose solid step was bracketed only: Iris draws the hand with one of its own in between.
+- **Every distant mob gone in front of Distant Horizons' terrain before 1.21.5** (there with *Hide Behind
+  Far Terrain* off; in the entities' depth, not on screen; without a shader pack): its fade painted over them. The
+  fade's mask knows a figure by its exact depth, and `FarDepth`'s restore wrote each figure's own depth back:
+  that depth has 24 bits there, and came out rounded to another. A pass leaves alone (`discard`) what it does
+  not change, never writes it back as read. The `dhhill` scenario checks it, on 1.21.4 (`LH_NODE=1.21.4`).
 - **Players or slimes painted over by Distant Horizons' terrain** (other mobs fine, Voxy fine;
   without a shader pack): its fade runs after the translucent step, where players and a slime's
   outer layer are drawn. `FarDepth.beforeFade` unmasks that step's copies too (`lateFade`); a
