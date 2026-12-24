@@ -1,6 +1,6 @@
 ---
 name: server-plugin
-description: Build, change, test and release Living Horizon's server plugins (plugins/ - Paper and its forks, Spigot and Folia; proxies next), which share the same positions as the mod's own server so that a client with the mod sees a plugin server as a modded one - how they are laid out, the game-free core they share with the mod (PublisherCore, PositionsMessage), how to add a platform, how to keep them in step with a change to the message layout or to what the server shares, how to check one against a real server, and how they are released. Use for any change to plugins/, to PublisherCore or PositionsMessage, when an issue asks for another server platform, when a plugin server shares something wrong, or when the user asks which servers share positions.
+description: Build, change, test and release Living Horizon's server plugins (plugins/ - Paper and its forks, Spigot and Folia; proxies need none), which share the same positions as the mod's own server so that a client with the mod sees a plugin server as a modded one - how they are laid out, the game-free core they share with the mod (PublisherCore, PositionsMessage), how to add a platform, how to keep them in step with a change to the message layout or to what the server shares, how to check one against a real server, and how they are released. Use for any change to plugins/, to PublisherCore or PositionsMessage, when an issue asks for another server platform, when a plugin server shares something wrong, or when the user asks which servers share positions.
 ---
 
 # The server plugins
@@ -92,6 +92,10 @@ plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper AP
   Paper one keeps its offline players and mobs (`pluginserver` writes one in the mod's format and
   reads the plugin's back).
 
+- **Proxies** (Velocity, BungeeCord) need no plugin: checked, they pass the channel through both
+  ways. A proxy plugin would only be useful to share something across backends, and their players
+  are in other worlds.
+
 ## 3. Adding a platform
 
 1. Read its API for what `PublisherCore.Server` asks: players (position, yaw, pitch, gliding,
@@ -120,7 +124,10 @@ plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper AP
   installs the plugin, writes a flat offline world's settings with RCON, and the client game test
   starts the server, joins it with the mod, drives it over RCON (`gametest/Rcon`) and checks what
   the client is shared and what the world's file keeps (`PluginServerScenario`). The server's
-  console is `server.log` in that folder.
+  console is `server.log` in that folder. `--proxy velocity` or `--proxy bungeecord` puts that proxy
+  in front (`build/game-test-server/<proxy>/`, offline, no forwarding) and the client joins it
+  instead: the check that the channel goes through. Velocity 4 runs on Java 25, which `run.sh`
+  takes from Gradle's toolchains.
   **`--eula` accepts the Minecraft EULA in that folder: pass it only once the user has said yes**,
   in this conversation or durably; without it the scenario stops and says so. `LH_NODE=<node>`
   runs another game version (the client game tests run from 1.21.4). A Spigot from 1.20.1 to 1.20.4

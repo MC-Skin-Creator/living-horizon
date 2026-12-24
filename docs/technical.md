@@ -215,6 +215,22 @@ the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, 
   unexplored land the server works out from the seed (the seed itself is shared, for the main
   overworld and the End, so the clients still foresee them).
 
+#### Behind a proxy
+
+A network of servers behind **Velocity** or **BungeeCord** needs no plugin on the proxy: each
+backend server runs the mod or the plugin, and the proxy passes the channel through as it is. The
+client's registration of `livinghorizon:positions` reaches the backend, and the backend's messages
+reach the client (checked with Velocity 4.4.1 and BungeeCord in front of Paper 1.21.11, the
+`pluginserver` scenario with `--proxy`). A player is shared by the backend they are on, with those
+on the same backend: the players of the other backends are in other worlds, which the client could
+not place in its own.
+
+What a proxy changes is on the client: it knows the server by the address it joined, the proxy's,
+so the backends of one network share what it remembers (players it saw log off, its files of
+remembered and foreseen mobs, the latter also told apart by world before 26.4). Telling them apart
+needs the servers to share a name for their world, a change to the message layout and the client:
+a follow-up, not done here.
+
 `.claude/skills/server-plugin/` says how the plugins are laid out, tested and released, and
 `support.md` there which platform shares what.
 

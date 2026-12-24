@@ -18,7 +18,7 @@ that server here · ❌ not done · — not possible there.
 | Purpur, Pufferfish, Leaf | `livinghorizon-plugin` | as Paper | 🟡 | Paper's API, unchanged |
 | Spigot, CraftBukkit | `livinghorizon-plugin` | 1.20.1 and later | ✅ `pluginserver` on Spigot 1.21.11 (BuildTools) | before 1.20.6: no entity's data (below) |
 | Folia | `livinghorizon-plugin` | 1.20.1 and later (`folia-supported`) | ✅ `pluginserver` on Folia 1.21.11 | from snapshots on each player's region thread (below) |
-| Velocity, BungeeCord | — | | ❌ | to decide: each backend shares its own players (milestone 4) |
+| Velocity, BungeeCord (proxies) | none needed | | ✅ `pluginserver --proxy velocity` / `bungeecord` in front of Paper 1.21.11 | each backend runs the mod or the plugin; the proxy passes the channel through (below) |
 
 ## What a Paper server shares
 
@@ -67,4 +67,13 @@ The same as Paper, from snapshots each player's region thread takes every public
 | Remembered mobs | ✅ those within the simulation distance of a player (160 blocks at most) | taken around each player; a mob is shared once its saved data is read |
 | A mob forgotten when it is gone | within a player's snapshot only | elsewhere it is out of reach, kept |
 | Teams (`teamsOnly`) | 🟡 where Folia lets the scoreboard be read | none otherwise |
+
+## Behind a proxy
+
+| What | Velocity 4.4.1 | BungeeCord | Notes |
+|---|---|---|---|
+| The client's registration reaches the backend, the backend's messages reach the client | ✅ | ✅ | `pluginserver --paper --proxy <proxy>` |
+| After a switch to another backend | 🟡 | 🟡 | both proxies send the client's registrations to the new backend; not driven by a scenario |
+| Players of the other backends | — | — | in other worlds: never shared |
+| The client tells the backends apart | ❌ | ❌ | it keys its memory by the proxy's address: a follow-up (a world's name shared by the server) |
 
