@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.BlockCostScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedTravelScenario;
@@ -306,7 +307,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new BlinksScenario(),
             new MinecartsScenario(),
             new OtherDimensionScenario(),
-            new DecorationsScenario());
+            new DecorationsScenario(),
+            new BlockCostScenario());
 
     @Override
     public void runTest(ClientGameTestContext context) {

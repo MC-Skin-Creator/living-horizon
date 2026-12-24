@@ -20,6 +20,11 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -29,7 +34,7 @@ import java.util.UUID;
  * What builders leave in the world, seen up close then from 100 blocks away, where the game draws
  * none of it: an armour stand, frames, a painting, displays and a cushion as copies, each where and
  * as its real one stood; chests, a banner, a head and other blocks drawn as entities by the mod.
- * A chest broken up close goes. Then from so far that their chunks are gone, and once more after
+ * A chest broken up close goes. The blocks are then compared, model against simplified image. Then from so far that their chunks are gone, and once more after
  * the world was closed and opened again there, from the file alone.
  *
  * <p>The game's fog hides everything past its render distance without a far terrain mod: from
@@ -38,13 +43,13 @@ import java.util.UUID;
 public final class DecorationsScenario implements Scenario {
     /** Blocks that their renderer alone draws, a double chest among them, three blocks apart. */
     private static final String[] BLOCKS = {"chest[facing=north]", "ender_chest[facing=north]", "red_shulker_box",
-            "blue_banner[rotation=8]", "skeleton_skull[rotation=8]", "bell[facing=north]", "decorated_pot[facing=north]",
-            "chest[facing=north,type=left]"};
+            "blue_banner[rotation=8]{patterns:[{pattern:\"minecraft:creeper\",color:\"yellow\"}]}", "skeleton_skull[rotation=8]", "bell[facing=north]", "decorated_pot[facing=north]",
+            "chest[facing=north,type=left]", "green_wall_banner[facing=north]"};
     /** The double chest's other half. */
     private static final String OTHER_HALF = "chest[facing=north,type=right]";
     /** Those that stay: both halves of the double chest, not the one broken. */
     private static final int STAYING = BLOCKS.length + 1;
-    private static final int FAR = -60, GONE = -400;
+    private static final int FAR = -60, GONE = -400, CLOSE = -26;
 
     @Override
     public String name() {
@@ -109,6 +114,7 @@ public final class DecorationsScenario implements Scenario {
             if (!wrong.isEmpty()) throw new AssertionError("decorations not copied as they were:" + wrong);
 
             pictured(context, world);
+            imaged(context, world);
 
             Scene.command(world, "tp @a 0 ~ " + GONE + " 0 0");
             context.waitTicks(200);
@@ -124,9 +130,10 @@ public final class DecorationsScenario implements Scenario {
     /** Puts them all in a row facing the player, and says how many decorations that makes. */
     private static int place(TestSingleplayerContext world) {
         for (int i = 0; i < BLOCKS.length; i++) {
-            Scene.command(world, at(-12 + 3 * i, 40, "setblock ~ ~ ~ " + BLOCKS[i]));
+            // A banner on a wall hangs a block below its own.
+            Scene.command(world, at(column(i), 40, "setblock ~ ~" + (BLOCKS[i].contains("wall_banner") ? 1 : 0) + " ~ " + BLOCKS[i]));
+            if (BLOCKS[i].contains("type=left")) Scene.command(world, at(column(i) + 1, 40, "setblock ~ ~ ~ " + OTHER_HALF));
         }
-        Scene.command(world, at(-12 + 3 * (BLOCKS.length - 1) + 1, 40, "setblock ~ ~ ~ " + OTHER_HALF));
         // Broken later.
         Scene.command(world, at(15, 40, "setblock ~ ~ ~ chest[facing=north]"));
         Scene.command(world, at(-12, 46, "fill ~ ~ ~ ~24 ~4 ~ stone"));
@@ -147,6 +154,86 @@ public final class DecorationsScenario implements Scenario {
         };
         for (String decoration : decorations) Scene.command(world, "execute positioned 0 0 45.5 positioned over world_surface run summon " + decoration);
         return decorations.length;
+    }
+
+    /** Where across the row a block stands. */
+    private static int column(int block) {
+        return -12 + 3 * block;
+    }
+
+    /**
+     * Just past where the game stops drawing them, on a large window: each block as a simplified
+     * image, classic and octahedral, is as large as its model and of the same colours.
+     */
+    private void imaged(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.getInput().resizeWindow(2560, 1440);
+        // The hearts move from one picture to the next.
+        context.runOnClient(minecraft -> Scene.hideGui(minecraft, true));
+        // Seen a little from above, as from a hill.
+        Scene.command(world, "tp @a 0 ~10 " + CLOSE + " 0 7");
+        Scene.configure(context, config -> config.distantBlocks = false);
+        context.waitTicks(100);
+        BufferedImage without = read(Scene.screenshot(context, this, "blocks-none"));
+        BufferedImage models = null;
+        for (Simplification mode : new Simplification[]{Simplification.OFF, Simplification.CLASSIC, Simplification.OCTAHEDRAL}) {
+            Scene.configure(context, config -> {
+                config.distantBlocks = true;
+                config.impostorEntities = mode;
+            });
+            context.waitTicks(80);
+            BufferedImage picture = read(Scene.screenshot(context, this, "blocks-" + mode.name().toLowerCase(java.util.Locale.ROOT)));
+            int images = context.computeOnClient(minecraft -> BlockFigures.pictures());
+            if (images != (mode == Simplification.OFF ? 0 : STAYING)) throw new AssertionError(images + " blocks as images with " + mode);
+            if (models == null) {
+                models = picture;
+                continue;
+            }
+            StringBuilder wrong = new StringBuilder();
+            for (int i = 0; i < BLOCKS.length; i++) {
+                double[] model = seen(without, models, i), image = seen(without, picture, i);
+                String line = String.format(java.util.Locale.ROOT, "%s: %.0f pixels of %.0f %.0f %.0f, its model %.0f of %.0f %.0f %.0f",
+                        BLOCKS[i], image[0], image[1], image[2], image[3], model[0], model[1], model[2], model[3]);
+                Scene.log("decorations " + mode + " " + line);
+                boolean same = image[0] > model[0] * 0.7 && image[0] < model[0] * 1.4;
+                for (int channel = 1; channel <= 3; channel++) same &= Math.abs(image[channel] - model[channel]) < 25;
+                if (!same) wrong.append("\n  ").append(line);
+            }
+            if (!wrong.isEmpty()) throw new AssertionError("blocks unlike their models with " + mode + ":" + wrong);
+        }
+        context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(20);
+    }
+
+    /**
+     * How many pixels a block changed in its column of the picture, and their mean red, green and
+     * blue: two blocks up from the lowest, since an armor stand stands higher over a chest.
+     */
+    private static double[] seen(BufferedImage without, BufferedImage with, int block) {
+        double scale = with.getHeight() / 2.0 / Math.tan(Math.toRadians(15)) / (40.5 - CLOSE);
+        // Looking south, east is on the left.
+        int middle = (int) (with.getWidth() / 2.0 - (column(block) + 0.5) * scale), half = (int) (1.45 * scale);
+        double[] seen = new double[4];
+        int from = Math.max(0, middle - half), to = Math.min(with.getWidth(), middle + half), lowest = -1;
+        for (int y = with.getHeight() - 1; y >= 0 && (lowest < 0 || y > lowest - 2.3 * scale); y--) {
+            for (int x = from; x < to; x++) {
+                int color = with.getRGB(x, y);
+                if (color == without.getRGB(x, y)) continue;
+                if (lowest < 0) lowest = y;
+                seen[0]++;
+                for (int channel = 1; channel <= 3; channel++) seen[channel] += color >> 24 - 8 * channel & 0xFF;
+            }
+        }
+        for (int channel = 1; channel <= 3; channel++) seen[channel] /= Math.max(1, seen[0]);
+        return seen;
+    }
+
+    private static BufferedImage read(Path picture) {
+        try {
+            return ImageIO.read(picture.toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** A command run on the ground there. */

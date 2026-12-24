@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +39,12 @@ class MobKindsTest {
             assertEquals(NUMBERED.get(i), MobKinds.type(i + 1), "kind " + (i + 1) + " changed");
         }
         assertEquals(NUMBERED, MobKinds.TYPES, "a kind was added: add it at the end of NUMBERED too");
+    }
+
+    @Test
+    void aBlocksPictureIsNoMobs() {
+        assertFalse(MobKinds.creature(MobKinds.BLOCK + "minecraft:chest"));
+        assertTrue(MobKinds.creature("a_mod:unknown"));
     }
 
     @Test
