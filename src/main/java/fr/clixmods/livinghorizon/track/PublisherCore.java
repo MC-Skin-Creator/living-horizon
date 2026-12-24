@@ -175,7 +175,10 @@ public final class PublisherCore<P, E> {
         /** A mob as shared now, where it stands, with its variant and what it wears. */
         PositionsMessage.Mob mob(E entity, int variant, @Nullable String extra);
 
-        /** Its variant and what it wears ({@link #EXTRA_KEYS}), from its saved data; null when it cannot be saved. */
+        /**
+         * Its variant and what it wears ({@link #EXTRA_KEYS}), from its saved data; null when it cannot
+         * be saved, {@link Saved#LATER} when it is not read yet.
+         */
         @Nullable Saved read(E entity);
 
         // --- From the seed ---------------------------------------------------------------
@@ -203,6 +206,11 @@ public final class PublisherCore<P, E> {
 
     /** A mob's variant and what it wears, read from its saved data. */
     public record Saved(int variant, @Nullable String extra) {
+        /**
+         * Not read yet, by a server that reads saved data on another thread (Folia): asked again at
+         * the next refresh, the mob left as it was meanwhile. Compared by identity.
+         */
+        public static final Saved LATER = new Saved(0, null);
     }
 
     private final Server<P, E> server;
@@ -543,8 +551,10 @@ public final class PublisherCore<P, E> {
             E entity = next.getValue();
             // Gone since, or forgotten since (a mount taken away by a player who logged off).
             if (server.dimensionOf(entity) == null || (!fresh && !mobs.containsKey(id))) continue;
-            budget--;
             Read read = read(entity);
+            // Not read yet by its own thread: in the queue again at the next refresh.
+            if (read == null) continue;
+            budget--;
             reads.put(id, read);
             // A mob read again keeps its place; one read for the first time comes last, as just seen.
             mobs.put(id, server.mob(entity, read.variant(), read.extra()));
@@ -558,14 +568,15 @@ public final class PublisherCore<P, E> {
         reads.keySet().retainAll(mobs.keySet());
     }
 
-    /** A mob's variant, and what it wears, from its saved data. */
-    private Read read(E entity) {
+    /** A mob's variant, and what it wears, from its saved data; null when the server has not read it yet. */
+    private @Nullable Read read(E entity) {
         Saved saved;
         try {
             saved = server.read(entity);
         } catch (RuntimeException e) {
             saved = null;
         }
+        if (saved == Saved.LATER) return null;
         if (saved == null) return new Read(0, null, runs);
         String extra = saved.extra();
         return new Read(saved.variant() & 2047, extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
