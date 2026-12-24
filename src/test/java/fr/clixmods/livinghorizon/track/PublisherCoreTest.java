@@ -306,9 +306,12 @@ class PublisherCoreTest {
                     false, variant, extra);
         }
 
+        /** What a mob's saved data reads as: read at once, unless a test says otherwise. */
+        PublisherCore.Saved saved = new PublisherCore.Saved(0, null);
+
         @Override
         public PublisherCore.Saved read(Beast entity) {
-            return new PublisherCore.Saved(0, null);
+            return saved;
         }
     }
 
@@ -321,5 +324,27 @@ class PublisherCoreTest {
                 .findFirst().orElseThrow();
         assertEquals(PositionsMessage.Seed.NONE, seed.seed());
         assertNull(seed.players());
+    }
+
+    /**
+     * A server that reads saved data on another thread (Folia) says a mob is not read yet: it is not
+     * shared until it is, then shared with what was read, never with a variant left at 0.
+     */
+    @Test
+    void waitsForAMobReadLater() {
+        Fake server = new Fake(world);
+        Gamer alex = server.join("Alex", true, 0, 64, 0);
+        Beast horse = new Beast(UUID.randomUUID(), HORSE, 30, 64, 30);
+        server.mobs.add(horse);
+        server.saved = PublisherCore.Saved.LATER;
+        PublisherCore<Gamer, Beast> core = new PublisherCore<>(server);
+        for (int i = 0; i < 30; i++) core.run();
+        assertTrue(lastMobs(server, alex).isEmpty(), "shared before its saved data was read");
+        server.saved = new PublisherCore.Saved(513, "{Tame:1b}");
+        server.sent.clear();
+        for (int i = 0; i < 30; i++) core.run();
+        PositionsMessage.Mob shared = lastMobs(server, alex).get(0);
+        assertEquals(513, shared.variant());
+        assertEquals("{Tame:1b}", shared.extra());
     }
 }

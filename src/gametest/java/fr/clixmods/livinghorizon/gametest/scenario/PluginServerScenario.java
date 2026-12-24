@@ -98,8 +98,9 @@ public final class PluginServerScenario implements Scenario {
             if (!started.contains("sharing the positions of this server")) {
                 throw new AssertionError("the plugin does not say it shares, see " + log);
             }
-            if (platform.equals("spigot") && !started.contains("running on Spigot")) {
-                throw new AssertionError("the plugin does not say it runs on Spigot, see " + log);
+            String says = platform.equals("spigot") ? "running on Spigot" : platform.equals("folia") ? "running on Folia" : null;
+            if (says != null && !started.contains(says)) {
+                throw new AssertionError("the plugin does not say it runs on " + platform + ", see " + log);
             }
             Scene.log("pluginserver " + platform + " started, the plugin shares");
             return process;

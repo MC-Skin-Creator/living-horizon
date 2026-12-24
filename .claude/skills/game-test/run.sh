@@ -35,10 +35,11 @@ while [ $# -gt 0 ]; do
             SHADERS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift ;;
         --with) IFS=, read -ra list <<<"$2"; WITH+=("${list[@]}"); shift ;;
         --pack) IFS=, read -ra list <<<"$2"; PACKS+=("${list[@]}"); shift ;;
-        # A server with the plugin (Paper or Spigot), for the pluginserver scenario; --eula
+        # A server with the plugin (Paper, Spigot or Folia), for the pluginserver scenario; --eula
         # accepts the Minecraft EULA in its folder, only ever with the user's own consent.
         --paper) SERVER=paper ;;
         --spigot) SERVER=spigot ;;
+        --folia) SERVER=folia ;;
         --eula) EULA=1 ;;
     esac
     shift
@@ -125,16 +126,16 @@ fi
 if [ -n "$SERVER" ]; then
     # A server of that platform for the node's game version, the plugin built from plugins/, and
     # the server's settings: a flat world, offline, its console open to the scenario (RCON).
-    # Paper: its latest stable build. Spigot: built once by BuildTools (several minutes).
+    # Paper, Folia: their latest stable build. Spigot: built once by BuildTools (several minutes).
     SERVER_DIR="$ROOT/build/game-test-server/$SERVER/$GAME_VERSION"
     mkdir -p "$SERVER_DIR/plugins"
     if [ ! -s "$SERVER_DIR/server.jar" ]; then
         case "$SERVER" in
-            paper)
-                url="$(curl -sS "https://fill.papermc.io/v3/projects/paper/versions/$GAME_VERSION/builds" | python3 -c 'import json,sys
+            paper | folia)
+                url="$(curl -sS "https://fill.papermc.io/v3/projects/$SERVER/versions/$GAME_VERSION/builds" | python3 -c 'import json,sys
 builds = [b for b in json.load(sys.stdin) if b["channel"] == "STABLE"]
 print(builds[0]["downloads"]["server:default"]["url"] if builds else "")')"
-                [ -n "$url" ] && curl -sSfL -o "$SERVER_DIR/server.jar" "$url" || { echo "game-test: no Paper build for $GAME_VERSION"; exit 2; }
+                [ -n "$url" ] && curl -sSfL -o "$SERVER_DIR/server.jar" "$url" || { echo "game-test: no $SERVER build for $GAME_VERSION"; exit 2; }
                 ;;
             spigot)
                 TOOLS="$ROOT/build/game-test-server/buildtools"
