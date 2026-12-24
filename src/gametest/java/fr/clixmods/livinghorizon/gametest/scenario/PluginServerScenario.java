@@ -7,6 +7,7 @@ import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.track.PositionsMessage;
+import fr.clixmods.livinghorizon.track.PublisherCore;
 import fr.clixmods.livinghorizon.track.SharedPositions;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -37,6 +38,8 @@ public final class PluginServerScenario implements Scenario {
     private static final int PORT = 25590, RCON_PORT = 25591, PROXY_PORT = 25577;
     private static final String PASSWORD = "livinghorizon";
     private static final UUID FAR_COW = UUID.fromString("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+    /** The name the plugin gave its world, as the client received it. */
+    private static volatile String sharedWorld;
 
     @Override
     public String name() {
@@ -173,6 +176,13 @@ public final class PluginServerScenario implements Scenario {
                 PositionsMessage.Look look = shared.look("Ghost");
                 if (look == null || !look.gear().get(5).contains("iron_helmet")) throw new AssertionError("Ghost's look is not shared: " + look);
                 if (shared.readMob(FAR_COW) == null) throw new AssertionError("the far cow of the file is not shared");
+                // Behind a proxy every server has its address: the memory is kept under the world's name too.
+                String world = shared.world();
+                if (world == null) throw new AssertionError("the plugin does not name its world");
+                String key = tracker.memoryKey();
+                if (key == null || !key.endsWith("~" + world)) throw new AssertionError("the memory is not kept under the world: " + key);
+                sharedWorld = world;
+                Scene.log("pluginserver world " + world + ", memory " + key);
                 Scene.log("pluginserver self x=" + self.x() + ", Ghost on " + mount.type() + ", far cow kept");
             });
             Scene.screenshot(context, this, "ghost");
@@ -239,6 +249,8 @@ public final class PluginServerScenario implements Scenario {
                     && player.mount() != null && player.mount().type().equals("minecraft:horse"));
             if (!mounted) throw new AssertionError("the horse the player logged off on is not kept: " + names);
             Scene.log("pluginserver saved " + data.length + " bytes: " + names + ", " + saved.mobs().size() + " mobs");
+            String kept = Files.readString(dir.resolve("world").resolve(PublisherCore.WORLD_FILE)).strip();
+            if (!kept.equals(sharedWorld)) throw new AssertionError("the world's name is not kept: " + kept + ", sent " + sharedWorld);
         } catch (IOException e) {
             throw new AssertionError("could not read the plugin's file", e);
         }
