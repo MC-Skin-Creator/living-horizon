@@ -68,7 +68,7 @@ public final class GuessedGroundScenario implements Scenario {
             last = counts;
             if (counts[1] > 20 && round >= 5) break;
         }
-        Scene.screenshot(context, this, "guessed");
+        Scene.screenshotFrame(context, this, "guessed");
         if (last != null && last[0] == 0) throw new AssertionError("guessedground: no column read directly, nothing was compared");
         if (last != null && last[2] > Math.max(2, last[1] / 20)) {
             throw new AssertionError("guessedground: " + last[2] + " guessed mobs judged over the void where Distant Horizons has terrain, of "

@@ -303,7 +303,8 @@ public final class Scene {
     /**
      * The last frame the game drew itself, as it is on screen. A test screenshot draws a
      * frame of its own, outside the game's loop, where the debug gizmos (boxes, crosses)
-     * cannot be collected: this one has them. Saved next to the other screenshots; where.
+     * cannot be collected: this one has them. Sodium 0.9.4 throws in such a frame on 26.1 ("Global
+     * terrain uniforms have not been updated"). Saved next to the other screenshots; where.
      */
     public static java.nio.file.Path screenshotFrame(ClientGameTestContext context, Scenario scenario, String name) {
         context.waitTicks(5);

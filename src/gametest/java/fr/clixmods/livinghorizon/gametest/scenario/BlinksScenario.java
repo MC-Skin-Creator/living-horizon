@@ -102,7 +102,7 @@ public final class BlinksScenario implements Scenario {
             context.waitTicks(SIDE * SIDE / 80 * 20 + 200);
             Scene.log("blinks " + context.computeOnClient(minecraft -> FarPlayerTracker.get().mobs().size() + " mobs remembered, "
                     + FarPlayerTracker.get().mobs().shown().size() + " shown"));
-            Scene.screenshot(context, this, "crowd");
+            Scene.screenshotFrame(context, this, "crowd");
             for (int yaw = 0; yaw < 360; yaw += 180) {
                 turn(context, yaw);
                 // Pictures baked, the first answers of the hidden-mob test read.
