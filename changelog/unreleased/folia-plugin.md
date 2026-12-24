@@ -1,5 +1,6 @@
 part: server
 kind: added
+refs: 560
 
 en: The server plugin now also runs on Folia, sharing the same as on Paper, the mobs near each player included. (Minecraft 1.20.1 and later.)
 
