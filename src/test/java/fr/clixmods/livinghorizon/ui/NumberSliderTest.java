@@ -64,7 +64,8 @@ class NumberSliderTest {
     @Test
     void asksForEverySettingWithNoLimit() {
         for (String setting : new String[]{"maxDistantMobs", "maxDistantEntities", "maxOfflinePlayers",
-                "playerMaxDistance", "mobMaxDistance", "animationMaxDistance", "entityMaxDistance"}) {
+                "playerMaxDistance", "mobMaxDistance", "animationMaxDistance", "entityMaxDistance",
+                "maxDistantBlocks", "blockMaxDistance"}) {
             assertTrue(NumberSlider.asksBeforeUnlimited(setting), setting);
         }
         assertFalse(NumberSlider.asksBeforeUnlimited("impostorDistance"));
@@ -76,9 +77,10 @@ class NumberSliderTest {
         FarConfig defaults = new FarConfig();
         assertTrue(defaults.maxDistantMobs < FarConfig.UNLIMITED_MOBS);
         assertTrue(defaults.maxDistantEntities < FarConfig.UNLIMITED_MOBS);
+        assertTrue(defaults.maxDistantBlocks < FarConfig.UNLIMITED_MOBS);
         assertTrue(defaults.maxOfflinePlayers < FarConfig.UNLIMITED_OFFLINE);
         for (int distance : new int[]{defaults.playerMaxDistance, defaults.mobMaxDistance,
-                defaults.animationMaxDistance, defaults.entityMaxDistance}) {
+                defaults.animationMaxDistance, defaults.entityMaxDistance, defaults.blockMaxDistance}) {
             assertTrue(distance > 0, "a distance with no limit by default");
         }
     }

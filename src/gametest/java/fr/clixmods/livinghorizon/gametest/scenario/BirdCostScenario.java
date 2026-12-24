@@ -50,6 +50,7 @@ public final class BirdCostScenario implements Scenario {
             config.enabled = false;
             config.distantMobs = false;
             config.distantEntities = false;
+            config.distantBlocks = false;
             config.offlinePlayers = false;
             config.skyBirds = false;
             config.birdDensity = 0;
