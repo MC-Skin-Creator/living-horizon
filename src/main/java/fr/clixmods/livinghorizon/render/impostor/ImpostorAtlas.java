@@ -38,6 +38,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -1268,12 +1269,44 @@ public final class ImpostorAtlas {
 
     /** What a screen draws {@code sheet} from: its page, or for a trimmed one its preview; null while that is read. */
     public static @Nullable Shown shown(Sheet sheet) {
-        if (!sheet.trimmed()) {
+        return shown(sheet, SheetLayer.COLOURS);
+    }
+
+    /** The same for one of the sheet's {@link #layers}, never the colours alone. */
+    public static @Nullable Shown shown(Sheet sheet, SheetLayer layer) {
+        if (layer == SheetLayer.COLOURS && !sheet.trimmed()) {
             return new Shown(id(sheet.page()), sheet.pageWidth(), sheet.pageHeight(), sheet.row() * ImpostorViews.TILE, sheet.tall());
         }
-        Identifier preview = ImpostorPreview.shown(sheet);
-        int tall = ImpostorViews.tall(sheet.grid());
+        Identifier preview = ImpostorPreview.shown(sheet, layer);
+        int tall = sheet.trimmed() ? ImpostorViews.tall(sheet.grid()) : sheet.tall();
         return preview == null ? null : new Shown(preview, ImpostorViews.TILE * ImpostorViews.VIEWS, ImpostorViews.TILE * tall, 0, tall);
+    }
+
+    /** What there is to see of a sheet: its normals where its page keeps them, its depth where they hold it, its glow. */
+    public static Set<SheetLayer> layers(Sheet sheet) {
+        Set<SheetLayer> layers = EnumSet.of(SheetLayer.COLOURS, SheetLayer.ALPHA);
+        boolean packed = sheet.layout() == PACKED;
+        if (packed || NORMALS.containsKey(sheet.page())) {
+            layers.add(SheetLayer.NORMALS);
+            // A shader pack's normal map keeps something else there.
+            if (packed || sheet.octahedral() && sheet.forShader()) layers.add(SheetLayer.DEPTH);
+        }
+        if (glows(sheet)) layers.add(SheetLayer.GLOW);
+        return layers;
+    }
+
+    /** Whether page {@code number} holds packed texels, which only their shader reads ({@link #PACKED}). */
+    public static boolean packed(int number) {
+        return pageLayout(number) == PACKED;
+    }
+
+    /** Whether page {@code number} has a normal map, and a glow layer, of its own. */
+    public static boolean hasNormals(int number) {
+        return NORMALS.containsKey(number);
+    }
+
+    public static boolean hasGlow(int number) {
+        return GLOWS.containsKey(number);
     }
 
     /** The texture a screen shows for page {@code number}: itself, or what a packed one holds; null while it is read. */
@@ -1288,6 +1321,14 @@ public final class ImpostorAtlas {
 
     static @Nullable AbstractTexture tables(int number) {
         return TABLES.get(number);
+    }
+
+    static @Nullable AbstractTexture normals(int number) {
+        return NORMALS.get(number);
+    }
+
+    static @Nullable AbstractTexture glow(int number) {
+        return GLOWS.get(number);
     }
 
     /** The layout of page {@code number}: {@link #PLAIN}, {@link #NORMAL_MAPPED} or {@link #PACKED}. */
