@@ -76,6 +76,11 @@ public final class PublisherCore<P, E> {
     private static final int SAVE_EVERY = 300;
     /** The file in the world's folder. */
     public static final String FILE = "livinghorizon-positions.dat";
+    /**
+     * The name of the world ({@link PositionsMessage#WORLD}), made once at random and kept beside
+     * {@link #FILE}: a copy of the world keeps it, another world gets its own.
+     */
+    public static final String WORLD_FILE = "livinghorizon-world.txt";
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
 
     /**
@@ -247,6 +252,8 @@ public final class PublisherCore<P, E> {
     /** The players already sent everything: one who is not gets it all at once. */
     private Set<UUID> greeted = new HashSet<>();
     private boolean loaded;
+    /** The message naming the world, read or made as the world is first shared. */
+    private byte @Nullable [] world;
     private boolean dirty;
     private boolean told;
     private int runs;
@@ -340,7 +347,12 @@ public final class PublisherCore<P, E> {
             sent.add(id);
             ShareRules.Viewer viewer = viewer(player);
             if (due(player) || !greeted.contains(id)) {
-                // Every few seconds, and at once to a player who just joined: everything.
+                // Every few seconds, and at once to a player who just joined: everything, which world first.
+                byte[] named = world;
+                if (named != null) {
+                    sentBytes += named.length;
+                    server.send(player, named);
+                }
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), viewer));
                 List<byte[]> offline = PositionsMessage.offline(
                         withLooks(rules.offline(offlinePlayers(), viewer), viewer), config.offlineInTabList);
@@ -628,6 +640,7 @@ public final class PublisherCore<P, E> {
 
     private void load(ServerConfig config) {
         loaded = true;
+        world = PositionsMessage.world(worldName(server.worldFolder().resolve(WORLD_FILE)));
         if (readFile()) return;
         // The first share in this world, or a file that did not read or is older: the players the
         // world saved before saw them log off, read off the server's thread.
@@ -659,6 +672,28 @@ public final class PublisherCore<P, E> {
             LOGGER.info("Living Horizon: {} players of this world shown where they logged off", found);
         }
         server.imported(this);
+    }
+
+    /**
+     * The world's name, from its file, or made at random and written there. One that cannot be
+     * written is used all the same, until the server stops: the next start names the world again.
+     */
+    static String worldName(Path file) {
+        try {
+            if (Files.isRegularFile(file)) {
+                String read = Files.readString(file, StandardCharsets.UTF_8).strip();
+                if (!read.isEmpty() && read.length() <= PositionsMessage.MAX_WORLD) return read;
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not read the name of this world, named again", e);
+        }
+        String made = UUID.randomUUID().toString();
+        try {
+            Files.writeString(file, made + System.lineSeparator(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not save the name of this world", e);
+        }
+        return made;
     }
 
     /** Reads the file; whether it was there and read, at this file version or a newer one. */

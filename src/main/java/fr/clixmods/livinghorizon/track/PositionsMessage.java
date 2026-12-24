@@ -40,6 +40,7 @@ import java.util.UUID;
  * Version 5 adds, after it, how a player who logged off looks with Minecraft Comes Alive.
  * Version 6 adds, after which part of their list a message is, whether the server lets a client
  * list the players who logged off in its player list (Tab): version 5 takes them as listed.
+ * Version 7 adds the {@link #WORLD} message, which version 6 leaves unread.
  *
  * <p>The server plugins ({@code plugins/}) build this class from these sources too and send the
  * same bytes: a change to the layout reaches them at once, and {@code PositionsMessageTest} runs
@@ -47,7 +48,7 @@ import java.util.UUID;
  */
 public final class PositionsMessage {
     /** The layout written here. */
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     /** The oldest version that reads what is written here: a reader of it or newer skips what it does not know. */
     public static final int READABLE_FROM = 3;
     /** The layout of the server's own file ({@link #saved}), apart from the messages'. */
@@ -70,6 +71,14 @@ public final class PositionsMessage {
      * leave a kind they do not know unread.
      */
     public static final byte SEED = 3;
+    /**
+     * Which world the server runs, as a name of its own that stays the same from one start to the
+     * next ({@link #world}): the servers behind one proxy share its address, and a client keeps
+     * what each one showed it apart by this name. Versions before it leave it unread.
+     */
+    public static final byte WORLD = 4;
+    /** Past this many characters, a world's name is cut: it names a file on the client. */
+    public static final int MAX_WORLD = 64;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
     /** Bytes before the dimensions: the two versions and the kind. */
@@ -176,9 +185,15 @@ public final class PositionsMessage {
      * A message read: its kind, and the list it carries (the other one is null). The players who
      * logged off come in {@code part} of a list that may take several messages; null for the others.
      * {@code listed}: with them, whether the server lets a client list them in its player list (Tab).
+     * {@code world}: the name of the server's world, in a {@link #WORLD} message.
      */
     public record Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
-                          @Nullable Seed seed, boolean listed) {
+                          @Nullable Seed seed, boolean listed, @Nullable String world) {
+        public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
+                       @Nullable Seed seed, boolean listed) {
+            this(kind, players, mobs, part, seed, listed, null);
+        }
+
         public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs) {
             this(kind, players, mobs, null, null, true);
         }
@@ -221,6 +236,17 @@ public final class PositionsMessage {
             encoder.writeTable(out);
             writeRecord(out, head -> head.writeLong(seed.seed()));
             list.writeTo(out);
+        });
+    }
+
+    /** The message that names the server's world ({@link #WORLD}), cut to {@link #MAX_WORLD} characters. */
+    public static byte[] world(String name) {
+        String cut = name.length() > MAX_WORLD ? name.substring(0, MAX_WORLD) : name;
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(WORLD);
+            // No dimension: an empty table, as every message has one.
+            writeVarint(out, 0);
+            writeRecord(out, head -> head.writeUTF(cut));
         });
     }
 
@@ -438,6 +464,10 @@ public final class PositionsMessage {
                     grounds.add(new SeedGround(dimensions.get(readVarint(ground)), ground.readUTF(), ground.readUTF()));
                 }
                 return new Decoded(kind, null, null, null, new Seed(seed, List.copyOf(grounds)));
+            }
+            if (kind == WORLD) {
+                String world = readRecord(in).readUTF();
+                return world.isEmpty() ? null : new Decoded(kind, null, null, null, null, true, world);
             }
             return null;
         } catch (IOException | RuntimeException e) {

@@ -42,10 +42,11 @@ class PublisherCoreTest {
         PublisherCore<Gamer, Beast> core = new PublisherCore<>(server);
         core.run();
         List<PositionsMessage.Decoded> sent = server.decoded(alex);
-        assertEquals(List.of(PositionsMessage.PLAYERS, PositionsMessage.OFFLINE, PositionsMessage.MOBS, PositionsMessage.SEED),
+        assertEquals(List.of(PositionsMessage.WORLD, PositionsMessage.PLAYERS, PositionsMessage.OFFLINE, PositionsMessage.MOBS,
+                        PositionsMessage.SEED),
                 sent.stream().map(PositionsMessage.Decoded::kind).toList());
         // Everyone online is shown, with the mod or not.
-        assertEquals(List.of("Alex", "Steve"), names(sent.get(0).players()));
+        assertEquals(List.of("Alex", "Steve"), names(sent.get(1).players()));
         assertTrue(server.sent.getOrDefault(steve, List.of()).isEmpty(), "a player without the mod is sent nothing");
         // The cow is not shared before its saved data is read, a few mobs at each publication.
         core.run();
@@ -151,6 +152,25 @@ class PublisherCoreTest {
     }
 
     /** A server of plain objects: one dimension, every chunk loaded unless told otherwise. */
+    /**
+     * The world is named once, and keeps its name from one start to the next: the servers behind a
+     * proxy share an address, and a client tells them apart by it.
+     */
+    @Test
+    void namesTheWorldTheSameAtEveryStart() {
+        Fake server = new Fake(world);
+        Gamer alex = server.join("Alex", true, 0, 64, 0);
+        new PublisherCore<>(server).run();
+        String name = server.decoded(alex).get(0).world();
+        assertNotNull(name);
+        assertEquals(name, PublisherCore.worldName(world.resolve(PublisherCore.WORLD_FILE)));
+
+        Fake again = new Fake(world);
+        Gamer back = again.join("Alex", true, 0, 64, 0);
+        new PublisherCore<>(again).run();
+        assertEquals(name, again.decoded(back).get(0).world());
+    }
+
     static final class Fake implements PublisherCore.Server<Gamer, Beast> {
         final Path world;
         final List<Gamer> online = new ArrayList<>();
