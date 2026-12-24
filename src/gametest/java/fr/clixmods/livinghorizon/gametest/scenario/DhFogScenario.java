@@ -98,7 +98,9 @@ public final class DhFogScenario implements Scenario {
         return Class.forName(type).getMethod(method).invoke(on);
     }
 
+    /** Its older versions keep their numbers as doubles, and stop drawing when handed a float. */
     private static void set(Object setting, Object value) throws ReflectiveOperationException {
+        if (value instanceof Float number && get(setting) instanceof Double) value = number.doubleValue();
         Class.forName("com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue")
                 .getMethod("setValue", Object.class).invoke(setting, value);
     }
