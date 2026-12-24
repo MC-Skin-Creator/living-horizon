@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "Barre de progression",
   "livinghorizon.options.debugBakeProgress.tooltip": "Affiche une barre en haut de l'écran pendant la préparation des images simplifiées, avec le nombre restant.",
   "livinghorizon.options.debugBoxes": "Cadres sur les mobs",
-  "livinghorizon.options.debugBoxes.tooltip": "Une boîte et un point autour de chaque mob et joueur lointain, visibles à travers le relief, de la couleur de ce qu'il est devenu : vert copie dessinée, cyan vrai mob dessiné par le mod, bleu joueur, jaune trop petit, orange derrière des blocs, rouge hors de la vue, violet en construction, gris au-delà du maximum. Rose : une créature devinée à partir de la graine.",
+  "livinghorizon.options.debugBoxes.tooltip": "Une boîte et un point autour de chaque mob et joueur lointain, visibles à travers le relief, de la couleur de ce qu'il est devenu : vert copie dessinée, cyan vrai mob dessiné par le mod, bleu joueur, jaune trop petit, orange derrière des blocs, violet en construction, gris au-delà du maximum. Rose : une créature devinée à partir de la graine.\n\nSeulement les mobs visibles les plus proches : 1500 boîtes et 300 étiquettes au maximum.",
   "livinghorizon.options.debugLabels": "Infos sur les mobs",
   "livinghorizon.options.debugLabels.tooltip": "Au-dessus de chaque boîte : ce qu'il est devenu, son espèce, sa distance et sa taille à l'écran en pixels.",
   "livinghorizon.options.debugGameMobs": "Mobs du jeu aussi",

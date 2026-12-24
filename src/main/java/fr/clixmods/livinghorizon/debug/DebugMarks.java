@@ -1,6 +1,10 @@
 package fr.clixmods.livinghorizon.debug;
 
 import fr.clixmods.livinghorizon.FarConfig;
+//? if >=1.21.11 {
+import fr.clixmods.livinghorizon.render.GhostRenderer;
+import fr.clixmods.livinghorizon.track.ByDistance;
+//?}
 import net.minecraft.client.resources.language.I18n;
 //? if >=1.21.11 {
 import net.minecraft.gizmos.GizmoStyle;
@@ -14,6 +18,10 @@ import net.minecraft.world.phys.Vec3;
 
 import org.jspecify.annotations.Nullable;
 
+//? if >=1.21.11 {
+import java.util.ArrayList;
+import java.util.List;
+//?}
 import java.util.Locale;
 
 /**
@@ -158,6 +166,9 @@ public final class DebugMarks {
 
     public static void end() {
         System.arraycopy(COUNTS, 0, LAST, 0, COUNTS.length);
+        //? if >=1.21.11 {
+        draw();
+        //?}
     }
 
     /** Last frame's count of one mark, for the panel. */
@@ -178,39 +189,88 @@ public final class DebugMarks {
     public static void mark(double x, double y, double z, double width, double height, @Nullable EntityType<?> type,
                             Mark mark) {
         COUNTS[mark.ordinal()]++;
-        boolean cross = crosses && mark.leftOut;
-        boolean boxes = DebugMarks.boxes && BOXED[mark.ordinal()], labels = DebugMarks.labels && BOXED[mark.ordinal()];
-        if (!boxes && !labels && !cross) return;
-        double dx = x - eyeX, dy = y + height / 2 - eyeY, dz = z - eyeZ;
-        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         //? if >=1.21.11 {
-        try {
-            if (cross) cross(x, y + height / 2, z, distance, mark.color);
-            if (boxes) {
-                double half = width / 2;
-                Gizmos.cuboid(new AABB(x - half, y, z - half, x + half, y + height, z + half),
-                        GizmoStyle.stroke(mark.color, 2f)).setAlwaysOnTop();
-                // A dot as well: past a few hundred blocks the box is smaller than its lines.
-                Gizmos.point(new Vec3(x, y + height / 2, z), mark.color, 5f).setAlwaysOnTop();
-            }
-            if (labels) {
-                double pixels = Math.max(height, width) / Math.max(distance, 1e-3) * pixelsPerRadian;
-                String text = type == null
-                        ? String.format(Locale.ROOT, "%s · %d m · %.1f px", mark.label(), Math.round(distance), pixels)
-                        : String.format(Locale.ROOT, "%s · %s · %d m · %.1f px", mark.label(),
-                        I18n.get(type.getDescriptionId()), Math.round(distance), pixels);
-                // A size in the world that grows with the distance: the same few pixels on screen.
-                float scale = (float) (16.0 * distance / pixelsPerRadian * 1.4);
-                Gizmos.billboardText(text, new Vec3(x, y + height + distance / pixelsPerRadian * 12, z),
-                        TextGizmo.Style.forColorAndCentered(mark.color).withScale(scale)).setAlwaysOnTop();
-            }
-        } catch (IllegalStateException ignored) {
-            // No gizmo collector outside the frame: nothing to draw into.
-        }
+        boolean cross = crosses && mark.leftOut, shown = (boxes || labels) && BOXED[mark.ordinal()];
+        // One behind the player is counted, with nothing to draw.
+        if (!cross && !shown || !GhostRenderer.inView(x, y, z, height)) return;
+        TO_DRAW.add(new Marked(x, y, z, width, height, type, mark, cross, shown));
         //?}
     }
 
     //? if >=1.21.11 {
+    /**
+     * The most mobs with a box or a cross, and with a label, in one frame: the nearest in view. A box
+     * is twelve lines and a label some fifty letters: on each of 37 000 mobs, one
+     * frame took seconds, and the game stopped.
+     */
+    public static final int MOST_BOXES = 1500, MOST_LABELS = 300;
+
+    private record Marked(double x, double y, double z, double width, double height, @Nullable EntityType<?> type,
+                          Mark mark, boolean cross, boolean shown) {
+    }
+
+    /** What this frame marked in view, until {@link #end} draws the nearest. */
+    private static final List<Marked> TO_DRAW = new ArrayList<>();
+    private static int boxed, labelled;
+
+    /** Mobs with a box or a cross, and with a label, in the last frame: for the game tests. */
+    public static int boxed() {
+        return boxed;
+    }
+
+    public static int labelled() {
+        return labelled;
+    }
+
+    private static void draw() {
+        double[] distance = new double[TO_DRAW.size()];
+        for (int i = 0; i < distance.length; i++) {
+            Marked mob = TO_DRAW.get(i);
+            double dx = mob.x - eyeX, dy = mob.y + mob.height / 2 - eyeY, dz = mob.z - eyeZ;
+            distance[i] = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+        boxed = labelled = 0;
+        try {
+            for (int i : ByDistance.nearest(distance, distance.length, MOST_BOXES)) {
+                box(TO_DRAW.get(i), distance[i]);
+                boxed++;
+            }
+            if (labels) {
+                for (int i : ByDistance.nearest(distance, distance.length, MOST_LABELS)) {
+                    if (!TO_DRAW.get(i).shown) continue;
+                    label(TO_DRAW.get(i), distance[i]);
+                    labelled++;
+                }
+            }
+        } catch (IllegalStateException ignored) {
+            // No gizmo collector outside the frame: nothing to draw into.
+        }
+        TO_DRAW.clear();
+    }
+
+    private static void box(Marked mob, double distance) {
+        double x = mob.x, y = mob.y, z = mob.z, half = mob.width / 2;
+        Vec3 middle = new Vec3(x, y + mob.height / 2, z);
+        if (mob.cross) cross(x, middle.y, z, distance, mob.mark.color);
+        if (!boxes || !mob.shown) return;
+        Gizmos.cuboid(new AABB(x - half, y, z - half, x + half, y + mob.height, z + half),
+                GizmoStyle.stroke(mob.mark.color, 2f)).setAlwaysOnTop();
+        // A dot as well: past a few hundred blocks the box is smaller than its lines.
+        Gizmos.point(middle, mob.mark.color, 5f).setAlwaysOnTop();
+    }
+
+    private static void label(Marked mob, double distance) {
+        double pixels = Math.max(mob.height, mob.width) / Math.max(distance, 1e-3) * pixelsPerRadian;
+        String text = mob.type == null
+                ? String.format(Locale.ROOT, "%s · %d m · %.1f px", mob.mark.label(), Math.round(distance), pixels)
+                : String.format(Locale.ROOT, "%s · %s · %d m · %.1f px", mob.mark.label(),
+                I18n.get(mob.type.getDescriptionId()), Math.round(distance), pixels);
+        // A size in the world that grows with the distance: the same few pixels on screen.
+        float scale = (float) (16.0 * distance / pixelsPerRadian * 1.4);
+        Gizmos.billboardText(text, new Vec3(mob.x, mob.y + mob.height + distance / pixelsPerRadian * 12, mob.z),
+                TextGizmo.Style.forColorAndCentered(mob.mark.color).withScale(scale)).setAlwaysOnTop();
+    }
+
     /**
      * An X facing the camera, the same few pixels across at any distance, seen through
      * terrain. Only where the mob is: not what it is.

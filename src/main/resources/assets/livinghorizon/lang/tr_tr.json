@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "İlerleme Çubuğu",
   "livinghorizon.options.debugBakeProgress.tooltip": "Basit resimler hazırlanırken ekranın üstünde kaç tane kaldığını gösteren bir çubuk gösterir.",
   "livinghorizon.options.debugBoxes": "Canlılarda Kutular",
-  "livinghorizon.options.debugBoxes.tooltip": "Her uzak canlı ve oyuncunun çevresinde, araziden görünen bir kutu ve bir nokta, ona ne olduğunun renginde: yeşil çizilen kopya, camgöbeği mod tarafından çizilen gerçek canlı, mavi oyuncu, sarı çok küçük, turuncu blokların arkasında, kırmızı görüş dışında, mor oluşturuluyor, gri sınırın ötesinde. Pembe: tohumdan tahmin edilen bir canlı.",
+  "livinghorizon.options.debugBoxes.tooltip": "Her uzak canlı ve oyuncunun çevresinde, araziden görünen bir kutu ve bir nokta, ona ne olduğunun renginde: yeşil çizilen kopya, camgöbeği mod tarafından çizilen gerçek canlı, mavi oyuncu, sarı çok küçük, turuncu blokların arkasında, mor oluşturuluyor, gri sınırın ötesinde. Pembe: tohumdan tahmin edilen bir canlı.\n\nYalnızca görüşteki en yakın canlılar: en fazla 1500 kutu ve 300 etiket.",
   "livinghorizon.options.debugLabels": "Canlılarda Etiketler",
   "livinghorizon.options.debugLabels.tooltip": "Her kutunun üstünde: ona ne olduğu, türü, uzaklığı ve ekrandaki piksel cinsinden boyutu.",
   "livinghorizon.options.debugGameMobs": "Oyunun Canlıları da",

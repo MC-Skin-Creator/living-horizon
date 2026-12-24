@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "Fortschrittsbalken",
   "livinghorizon.options.debugBakeProgress.tooltip": "Zeigt oben am Bildschirm einen Balken, während vereinfachte Bilder vorbereitet werden, mit der Zahl der verbleibenden.",
   "livinghorizon.options.debugBoxes": "Boxen um Kreaturen",
-  "livinghorizon.options.debugBoxes.tooltip": "Eine Box und ein Punkt um jede ferne Kreatur und jeden Spieler, durch Gelände sichtbar, in der Farbe dessen, was aus ihr wurde: grün Kopie gezeichnet, türkis echte Kreatur von der Mod gezeichnet, blau Spieler, gelb zu klein, orange hinter Blöcken, rot außerhalb der Sicht, violett im Aufbau, grau jenseits des Maximums. Rosa: eine aus dem Startwert erratene Kreatur.",
+  "livinghorizon.options.debugBoxes.tooltip": "Eine Box und ein Punkt um jede ferne Kreatur und jeden Spieler, durch Gelände sichtbar, in der Farbe dessen, was aus ihr wurde: grün Kopie gezeichnet, türkis echte Kreatur von der Mod gezeichnet, blau Spieler, gelb zu klein, orange hinter Blöcken, violett im Aufbau, grau jenseits des Maximums. Rosa: eine aus dem Startwert erratene Kreatur.\n\nNur die nächsten Kreaturen im Blickfeld: höchstens 1500 Boxen und 300 Beschriftungen.",
   "livinghorizon.options.debugLabels": "Beschriftungen",
   "livinghorizon.options.debugLabels.tooltip": "Über jeder Box: was aus der Kreatur wurde, ihre Art, ihre Entfernung und ihre Bildschirmgröße in Pixeln.",
   "livinghorizon.options.debugGameMobs": "Auch Spiel‐Kreaturen",

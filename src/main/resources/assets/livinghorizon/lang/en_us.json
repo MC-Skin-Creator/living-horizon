@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "Progress Bar",
   "livinghorizon.options.debugBakeProgress.tooltip": "Shows a bar at the top of the screen while simplified images are being prepared, with how many are left.",
   "livinghorizon.options.debugBoxes": "Boxes on Mobs",
-  "livinghorizon.options.debugBoxes.tooltip": "A box and a dot around every distant mob and player, seen through terrain, in the colour of what became of it: green copy drawn, cyan real mob drawn by the mod, blue player, yellow too small, orange behind blocks, red outside the view, purple being built, grey past the maximum. Pink: a guessed mob, worked out from the seed.",
+  "livinghorizon.options.debugBoxes.tooltip": "A box and a dot around every distant mob and player, seen through terrain, in the colour of what became of it: green copy drawn, cyan real mob drawn by the mod, blue player, yellow too small, orange behind blocks, purple being built, grey past the maximum. Pink: a guessed mob, worked out from the seed.\n\nThe nearest mobs in view only: 1500 boxes and 300 labels at most.",
   "livinghorizon.options.debugLabels": "Labels on Mobs",
   "livinghorizon.options.debugLabels.tooltip": "Over each box: what became of it, its kind, its distance and its size on screen in pixels.",
   "livinghorizon.options.debugGameMobs": "Game's Mobs Too",

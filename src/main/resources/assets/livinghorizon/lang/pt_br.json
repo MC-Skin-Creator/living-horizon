@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "Barra de progresso",
   "livinghorizon.options.debugBakeProgress.tooltip": "Mostra uma barra no topo da tela enquanto as imagens simplificadas são preparadas, com quantas faltam.",
   "livinghorizon.options.debugBoxes": "Caixas nas criaturas",
-  "livinghorizon.options.debugBoxes.tooltip": "Uma caixa e um ponto ao redor de cada criatura e jogador distante, visíveis através do terreno, na cor do que aconteceu com eles: verde cópia desenhada, ciano criatura real desenhada pelo mod, azul jogador, amarelo pequeno demais, laranja atrás de blocos, vermelho fora da vista, roxo em construção, cinza além do máximo. Rosa: uma criatura adivinhada a partir da semente.",
+  "livinghorizon.options.debugBoxes.tooltip": "Uma caixa e um ponto ao redor de cada criatura e jogador distante, visíveis através do terreno, na cor do que aconteceu com eles: verde cópia desenhada, ciano criatura real desenhada pelo mod, azul jogador, amarelo pequeno demais, laranja atrás de blocos, roxo em construção, cinza além do máximo. Rosa: uma criatura adivinhada a partir da semente.\n\nSomente as criaturas à vista mais próximas: no máximo 1500 caixas e 300 rótulos.",
   "livinghorizon.options.debugLabels": "Rótulos nas criaturas",
   "livinghorizon.options.debugLabels.tooltip": "Sobre cada caixa: o que aconteceu com ela, o tipo, a distância e o tamanho na tela em pixels.",
   "livinghorizon.options.debugGameMobs": "Criaturas do jogo",
