@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "디버그 패널: 이전 페이지",
   "key.livinghorizon.debugFreeze": "디버그 패널: 고정",
   "key.livinghorizon.debugReset": "디버그 패널: 초기화",
-  "modmenu.descriptionTranslation.livinghorizon": "먼 곳에 생명을 불어넣습니다: 동물, 주민, 다른 플레이어가 렌더 거리 훨씬 너머에서도 계속 보이고, 오프라인 플레이어는 떠난 자리에서 계속 살아가며, 새들이 하늘을 채웁니다. 게임만으로도, Voxy 및 Distant Horizons와 함께도 작동합니다.",
+  "modmenu.descriptionTranslation.livinghorizon": "몹, 플레이어, 개체를 위한 LOD: 렌더 거리 훨씬 너머에서도 계속 보이며, 게임만으로도, Distant Horizons 및 Voxy와 함께도 작동합니다. 오프라인 플레이어는 떠난 자리에서 계속 살아가고, 새들이 하늘을 채웁니다.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "멀리 있는 플레이어",
   "livinghorizon.options.mobs": "멀리 있는 몹 및 개체",

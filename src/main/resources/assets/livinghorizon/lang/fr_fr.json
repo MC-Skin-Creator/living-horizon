@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Panneau de débogage : page précédente",
   "key.livinghorizon.debugFreeze": "Panneau de débogage : figer",
   "key.livinghorizon.debugReset": "Panneau de débogage : réinitialiser",
-  "modmenu.descriptionTranslation.livinghorizon": "Donne vie au lointain : animaux, villageois et autres joueurs restent visibles bien au-delà de ta distance d'affichage, les joueurs déconnectés continuent de vivre là où ils sont partis, et les oiseaux peuplent le ciel. Fonctionne avec le jeu seul ou par-dessus Voxy et Distant Horizons.",
+  "modmenu.descriptionTranslation.livinghorizon": "LOD pour les créatures, les joueurs et les entités : ils restent visibles bien au-delà de la distance d'affichage, avec le jeu seul ou par-dessus Distant Horizons et Voxy. Les joueurs déconnectés continuent de vivre là où ils sont partis, et les oiseaux peuplent le ciel.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Joueurs lointains",
   "livinghorizon.options.mobs": "Créatures et entités lointaines",

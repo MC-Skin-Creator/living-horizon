@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Панель отладки: предыдущая страница",
   "key.livinghorizon.debugFreeze": "Панель отладки: заморозить",
   "key.livinghorizon.debugReset": "Панель отладки: сбросить",
-  "modmenu.descriptionTranslation.livinghorizon": "Оживляет даль: животные, жители и другие игроки остаются видны далеко за пределами дальности прорисовки, игроки офлайн продолжают жить там, где вышли, а птицы наполняют небо. Работает как с одной игрой, так и вместе с Voxy и Distant Horizons.",
+  "modmenu.descriptionTranslation.livinghorizon": "LOD для мобов, игроков и сущностей: они остаются видны далеко за пределами дальности прорисовки, как с одной игрой, так и вместе с Distant Horizons и Voxy. Игроки офлайн продолжают жить там, где вышли, а птицы наполняют небо.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Далёкие игроки",
   "livinghorizon.options.mobs": "Далёкие мобы и сущности",

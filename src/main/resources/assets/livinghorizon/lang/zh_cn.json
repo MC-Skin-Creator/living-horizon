@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "调试面板：上一页",
   "key.livinghorizon.debugFreeze": "调试面板：冻结",
   "key.livinghorizon.debugReset": "调试面板：重置",
-  "modmenu.descriptionTranslation.livinghorizon": "让远方充满生机：动物、村民和其他玩家在渲染距离之外依然可见，离线玩家在离开的地方继续生活，鸟儿飞满天空。可单独使用，也可与 Voxy 和 Distant Horizons 搭配使用。",
+  "modmenu.descriptionTranslation.livinghorizon": "为生物、玩家和实体提供 LOD：它们在渲染距离之外依然可见，可单独使用，也可与 Distant Horizons 和 Voxy 搭配使用。离线玩家在离开的地方继续生活，鸟儿飞满天空。",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "远处玩家",
   "livinghorizon.options.mobs": "远处生物与实体",
