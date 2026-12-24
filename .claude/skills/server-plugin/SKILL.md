@@ -1,13 +1,13 @@
 ---
 name: server-plugin
-description: Build, change, test and release Living Horizon's server plugins (plugins/ - Paper and its forks today; Spigot, Folia and the proxies next), which share the same positions as the mod's own server so that a client with the mod sees a plugin server as a modded one - how they are laid out, the game-free core they share with the mod (PublisherCore, PositionsMessage), how to add a platform, how to keep them in step with a change to the message layout or to what the server shares, how to check one against a real server, and how they are released. Use for any change to plugins/, to PublisherCore or PositionsMessage, when an issue asks for another server platform, when a plugin server shares something wrong, or when the user asks which servers share positions.
+description: Build, change, test and release Living Horizon's server plugins (plugins/ - Paper and its forks and Spigot today; Folia and the proxies next), which share the same positions as the mod's own server so that a client with the mod sees a plugin server as a modded one - how they are laid out, the game-free core they share with the mod (PublisherCore, PositionsMessage), how to add a platform, how to keep them in step with a change to the message layout or to what the server shares, how to check one against a real server, and how they are released. Use for any change to plugins/, to PublisherCore or PositionsMessage, when an issue asks for another server platform, when a plugin server shares something wrong, or when the user asks which servers share positions.
 ---
 
 # The server plugins
 
 A client with the mod reads one channel, `livinghorizon:positions`: any server that sends the
 right bytes there is "a server with the mod". The mod's own server does it from
-`MinecraftServerMixin` (`PositionPublisher`); servers that cannot load the mod (Paper and the
+`MinecraftServerMixin` (`PositionPublisher`); servers that cannot load the mod (Paper, Spigot and the
 other Bukkit platforms) do it with a plugin from `plugins/`. **No client change is ever needed for
 a plugin**: if one seems to be, the plugin sends something the mod's server does not.
 
@@ -21,12 +21,15 @@ src/main/java/.../track/PublisherCore.java   what is shared, to whom, when; the 
 src/main/java/.../track/PositionPublisher.java   the mod's server: the game's world for the core
 plugins/settings.gradle.kts                  a Gradle build of its own, apart from the Stonecutter nodes
 plugins/paper/build.gradle.kts               the plugin jar, with the mod's game-free sources compiled in
-plugins/paper/src/main/java/.../plugin/
+plugins/paper/src/main/java/.../plugin/     compiled against the oldest Spigot API
     LivingHorizonPlugin    entry point: the channel, the events, the timer, the save at the stop
     BukkitServer           the platform's world for the core (PublisherCore.Server)
-    SavedData, Nbt         Paper's serialized entities and items as the text the game writes
+    GameData, SpigotData   the game's data the Bukkit API lacks, as each platform gives it
+    SavedData, Nbt         that data read (bytes or text) and written as the text the game writes
     Channel                a message framed as the loaders' codecs read it: VarInt length, bytes
     SeedKeys, Platforms    the seed's keys from what a plugin knows; which platform runs
+plugins/paper/src/paper/java/.../plugin/    compiled against the oldest Paper API, loaded on Paper only
+    PaperData              Paper's serializers and profiles
 ```
 
 - **One core, two adapters.** `PublisherCore<P, E>` holds every rule of the mod's server: the
@@ -41,14 +44,24 @@ plugins/paper/src/main/java/.../plugin/
   A class the core needs that touches the game is split, the game part left in the mod (as
   `MobKinds` and `CreatureTypes`), in a `refactor(...)` commit of its own.
 - **Versions** come from `stonecutter.properties.toml`'s top-level keys (`mod.version`,
-  `plugin.paper_api`, `plugin.paper_api_newest`, `plugin.api_version`, `plugin.jspecify`,
-  `deps.junit`), read before its first table. Never a version in a build script.
-- **One jar for every game version**: built against the oldest API it runs on
-  (`plugin.paper_api`, Java 17), never a server class (no NMS, no paperweight), and compiled again
-  against the newest (`checkNewestApi`, part of `check`), so a method removed since fails the build.
-  What the API lacks comes from the game's saved data, which Paper serializes
-  (`UnsafeValues.serializeEntity`, `ItemStack.serializeAsBytes`), read by `Nbt` and written as the
-  game's own text: the same keys, the same SNBT, so the client loads it as a modded server's.
+  `plugin.spigot_api`, `plugin.paper_api`, their `_newest`, `plugin.api_version`, `plugin.slf4j`,
+  `plugin.jspecify`, `deps.junit`), read before its first table. Never a version in a build script.
+- **One jar for every game version and platform**: built against the oldest APIs it runs on
+  (Java 17), never a server class (no NMS, no paperweight), and compiled again against the newest
+  (`checkNewestSpigot`, `checkNewestPaper`, part of `check`), so a method removed since fails the build.
+- **Compiled against Spigot's API, Paper's part apart.** Paper only adds to Spigot's API, but it
+  narrows some return types: `Player.getPlayerProfile()` returns Paper's own profile. Compiled
+  against Paper's API, that call names Paper's type, and fails on Spigot with `NoSuchMethodError`;
+  compiled against Spigot's, it runs on both. So `src/main` sees the Spigot API alone, and what
+  only Paper has lives in `src/paper` (`PaperData`), loaded by name (`GameData.of`) on Paper only.
+- **The game's data the API lacks** (a mount, what a mob or a player wears, a signed skin) comes
+  through `GameData`: on Paper its serializers (`UnsafeValues.serializeEntity`,
+  `ItemStack.serializeAsBytes`), read by `Nbt.read`; on Spigot the game's text
+  (`Entity.getAsString()`, `ItemMeta.getAsComponentString()`, from 1.20.6; before, items alone with
+  `ItemMeta.getAsString()`), read by `Nbt.parse`; the signed skin from CraftBukkit's
+  `getProfile()`, Mojang's own class. Either way it is written as the game's own text, the same
+  keys, so the client loads it as a modded server's. A method newer than the oldest API is looked
+  up by name, once (`SpigotData`).
 
 ## 2. Keeping the plugins in step with the mod
 
@@ -62,7 +75,7 @@ plugins/paper/src/main/java/.../plugin/
 - **A rule changed** (when to send, what to forget): in `PublisherCore`, once, with a case in
   `PublisherCoreTest`, which both builds run.
 - **The world's file** is the same on every server: a world moved between a Fabric server and a
-  Paper one keeps its offline players and mobs (`paperserver` writes one in the mod's format and
+  Paper one keeps its offline players and mobs (`pluginserver` writes one in the mod's format and
   reads the plugin's back).
 
 ## 3. Adding a platform
@@ -87,15 +100,18 @@ plugins/paper/src/main/java/.../plugin/
   server: saved data is written by hand (`NbtWriter`). With `-p plugins`, Gradle reads a relative
   `--init-script` from `plugins/`: give the Maven Central mirror's path in full
   (`--init-script $PWD/.github/scripts/central-mirror.gradle`), as `gradle.sh` does.
-- **A real server**: `.claude/skills/game-test/run.sh paperserver --paper --eula` downloads Paper's
-  latest stable build for the node's game version into `build/game-test-paper/<version>/`, builds
-  and installs the plugin, writes a flat offline world's settings with RCON, and the client game
-  test starts the server, joins it with the mod, drives it over RCON (`gametest/Rcon`) and checks
-  what the client is shared and what the world's file keeps (`PaperServerScenario`). The server's
-  console is `build/game-test-paper/<version>/server.log`.
+- **A real server**: `.claude/skills/game-test/run.sh pluginserver --paper --eula` (or `--spigot`)
+  puts the server's jar for the node's game version in `build/game-test-server/<platform>/<version>/`
+  (Paper's latest stable build; Spigot built once by BuildTools, several minutes), builds and
+  installs the plugin, writes a flat offline world's settings with RCON, and the client game test
+  starts the server, joins it with the mod, drives it over RCON (`gametest/Rcon`) and checks what
+  the client is shared and what the world's file keeps (`PluginServerScenario`). The server's
+  console is `server.log` in that folder.
   **`--eula` accepts the Minecraft EULA in that folder: pass it only once the user has said yes**,
   in this conversation or durably; without it the scenario stops and says so. `LH_NODE=<node>`
-  runs another game version (Paper builds exist from 1.20.1; the client game tests from 1.21.4).
+  runs another game version (the client game tests run from 1.21.4). A Spigot from 1.20.1 to 1.20.4
+  shares mobs without their variant and no mount: check that by hand, the client game tests do not
+  run there.
 - **Other clients**: the client game tests are Fabric's. A NeoForge or Forge client against a
   plugin server is checked by hand (a production client, the server above started by hand),
   and `support.md` says which were.
@@ -106,8 +122,8 @@ plugins/paper/src/main/java/.../plugin/
   game), and with the full build uploads `livinghorizon-plugin` for the release to take.
 - `targets.yml` builds it (or takes it) beside the mod's targets: the GitHub release and the
   testers' pre-release carry `livinghorizon-plugin-<version>.jar`.
-- `publish.yml` publishes it with the mod's jars: Modrinth (the mod's project, loaders Paper and
-  Purpur, version `<version>+paper`), Nexus Mods ("Living Horizon (Paper plugin)"), CurseForge's
+- `publish.yml` publishes it with the mod's jars: Modrinth (the mod's project, loaders Paper,
+  Purpur, Spigot and Bukkit, version `<version>+paper`), Nexus Mods ("Living Horizon (Paper plugin)"), CurseForge's
   Bukkit section once `CURSEFORGE_PLUGIN_ID` (a repository variable, the plugin's own project) is
   set, and Hangar (`hangar-publish.js`) once `HANGAR_TOKEN` (a secret: an API key with
   `create_version`) and `HANGAR_PROJECT` (a variable: the project's slug) are. The Hangar and
