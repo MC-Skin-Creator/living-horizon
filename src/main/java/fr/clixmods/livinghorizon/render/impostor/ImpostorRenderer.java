@@ -510,6 +510,17 @@ public final class ImpostorRenderer {
     }
 
     /**
+     * This frame's figures follow their tiles to where they went ({@link LiveSlots#settle}), by the slot
+     * they had; -1 for one let go. Once the world is drawn: only the tiles themselves are drawn after.
+     */
+    static void moveLive(int[] went) {
+        for (int i = 0; i < count; i++) {
+            Billboard board = FRAME.get(i);
+            if (board.live >= 0) board.live = went[board.live];
+        }
+    }
+
+    /**
      * Whether the world was extracted since the last call: the live tiles are drawn for its figures, never
      * again for a world left (a menu, a loading screen), whose slots are not claimed any more.
      */

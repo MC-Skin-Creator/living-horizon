@@ -1178,7 +1178,7 @@ are still there.
 **Live tiles** (`LiveTiles`, on every version: `BakeBackend.drawsLive`): under a pack the sheets
 stay our shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a
 pack on", read once in `settle`), and our shader draws each figure into a tile of a texture of the
-mod's own, `livinghorizon:impostors/live` (1024 to 4096 square, one level, read texel by texel), as it would
+mod's own, `livinghorizon:impostors/live` (1024 to 8192 square, one level, read texel by texel), as it would
 on screen: its `LIVE` variant (`OctahedralImpostors.LIVE`, `liveType`) places the corners at the
 tile through an orthographic projection, while the point of the quad stays the billboard square
 (`octaCorner`), so the frames, weights and parallax are worked out as on screen; no fog, no light
@@ -1235,13 +1235,25 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
   texture is counted once (`LiveTiles.memory`).
 
 **The live texture's size** (`LiveSlots.side`): 1024 square (4 MB), it holds a few hundred figures.
-When no tile is free, once those nobody claims have given way, its side doubles, up to 4096 (64 MB);
-past that a figure is its model. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
+When no tile is free, once those nobody claims have given way, its side doubles, up to 8192 (256 MB,
+about 14 000 figures of 60 pixels): `LiveTiles.largest`, 4096 (64 MB) where that is more than a quarter
+of *Mob Picture Memory*, or where the graphics card refused a larger one. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
 new cells go to the right and under), so the slots are kept. `LiveTiles.make` makes the texture again
 right before the tiles are drawn, after the world drew from the old one, and every figure in view is
 drawn in the new one at once: none shows its model for it. Until then the quads read the old one at its
 own size (`LiveTiles.side`). It shrinks the same way once few of its cells have been taken for 300 frames, the
 figures left in the outer ones moved in first, shown from their old tile until the new one is drawn.
+
+**A crowd past the largest texture** is drawn with fewer pixels each, never as models: left without a
+tile, 14 000 mobs in view made 12 000 models a frame. `LiveSlots` counts what the frame's figures ask
+for, those left out included (`demand`), and `settle`, before the tiles are drawn, finds the most
+`detail` (the share of its pixels a tile keeps) that fits them in seven eighths of the cells, then lays
+every tile claimed this frame out anew. The boards follow (`ImpostorRenderer.moveLive`), every tile is
+drawn where it went at once, and those left out have one the frame after. The same layout is made for a
+figure come too close for its tile (every 20 frames at most), for a texture that may no longer be as
+large, and to give the detail back once there has been room for it for 300 frames. The tiles come in
+nine sizes from 16 to 256 pixels, as many as fit a cell side by side, so that little of a cell is left
+empty.
 
 Up to 1.21.10 the tiles' render types set the game's shader textures 0 to 2 (a page, its normal map
 or table, the lightmap), which its texture states never clear, and the next draw binds whatever it
@@ -1260,7 +1272,7 @@ one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the ti
 (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed for longest give way to a
 newcomer, a tier at a time until one fits (`LiveSlots.IDLE`: 60 frames, then 16, 4 and 1), never
 those claimed in the last frame, so a figure hidden a moment behind a hill keeps its own; a figure
-keeps its tile (drawn as large as it holds), one without is its model. Only a figure new to its
+keeps its tile (drawn as large as it holds), one without is its model until the tiles are laid out anew. Only a figure new to its
 tiles is a model for a frame, and a mob the game left to the mod is then drawn as its model by the
 mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
 The `liveflicker` scenario counts, frame by frame and by cause, each figure drawn otherwise than
