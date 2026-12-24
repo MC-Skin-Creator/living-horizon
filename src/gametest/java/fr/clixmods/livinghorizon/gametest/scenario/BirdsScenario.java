@@ -170,6 +170,7 @@ public final class BirdsScenario implements Scenario {
             config.enabled = false;
             config.distantMobs = false;
             config.distantEntities = false;
+            config.distantBlocks = false;
             config.impostors = Simplification.OFF;
             config.impostorEntities = Simplification.OFF;
             config.impostorPlayers = Simplification.OFF;
@@ -210,6 +211,7 @@ public final class BirdsScenario implements Scenario {
             config.enabled = true;
             config.distantMobs = true;
             config.distantEntities = true;
+            config.distantBlocks = true;
             config.impostors = Simplification.OCTAHEDRAL;
             config.impostorEntities = Simplification.OCTAHEDRAL;
             config.impostorPlayers = Simplification.OCTAHEDRAL;

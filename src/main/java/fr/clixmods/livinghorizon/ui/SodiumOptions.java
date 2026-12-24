@@ -157,7 +157,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
     }
 
     private OptionPageBuilder mobs(ConfigBuilder b, FarConfig d) {
-        // In three parts, as on the mod's own screen: what goes for both, the mobs, the other entities.
+        // In four parts, as on the mod's own screen: what goes for all, the mobs, the other entities, the blocks.
         return b.createOptionPage().setName(Component.translatable(KEY + "mobs"))
                 .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "mobs.general"))
                         .addOption(opens(b, "chooseMobs", MobTypesScreen::new))
@@ -182,7 +182,14 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(count(b, "maxDistantEntities", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantEntities,
                                 v -> FarConfig.get().maxDistantEntities = v, () -> FarConfig.get().maxDistantEntities))
                         .addOption(reach(b, "entityMaxDistance", d.entityMaxDistance,
-                                v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)));
+                                v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)))
+                .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "mobs.blocks"))
+                        .addOption(bool(b, "distantBlocks", d.distantBlocks, v -> FarConfig.get().distantBlocks = v,
+                                () -> FarConfig.get().distantBlocks))
+                        .addOption(count(b, "maxDistantBlocks", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantBlocks,
+                                v -> FarConfig.get().maxDistantBlocks = v, () -> FarConfig.get().maxDistantBlocks))
+                        .addOption(reach(b, "blockMaxDistance", d.blockMaxDistance,
+                                v -> FarConfig.get().blockMaxDistance = v, () -> FarConfig.get().blockMaxDistance)));
     }
 
     private OptionPageBuilder birds(ConfigBuilder b, FarConfig d) {

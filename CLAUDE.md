@@ -926,6 +926,13 @@ come back, add it here in the same pull request: this file is what the next sess
   where the client game tests do not run: install Forge's client with its installer, put the
   SRG jar (`renameJarJar`), Ice and Fire and Citadel in `mods/`, and open a world made by its
   dedicated server with a datapack summoning the dragons (`AgeTicks`, `AgingDisabled`).
+- **A far painting or item frame a block off its wall, more so each time** (or a far text display
+  empty): an entity held by a block works its block out again from the position `setPos` gives it, and
+  a painting two blocks wide has its middle on a block's edge. A copy is placed by its saved data
+  alone (`Decorations.attached`). A text display loaded on a client is left empty by the game
+  (`readAdditionalSaveData` reads the text on a server only): `EntityNbt.load` sets it. The
+  `decorations` scenario checks both, and the far chests. A scenario that needs kinds shown from the
+  start calls `FarConfig.adoptNewMobs(MobList.all())`: the defaults it puts back have none of them.
 - **Specks along an impostor's edge, or a figure cut off by its tile** (black dashes over a far
   mob, a horse without its muzzle): the texture filter reads half a pixel of the smallest level
   past each tile, so the quad and its UVs keep `ImpostorRenderer.INSET` clear on all four sides,
@@ -952,6 +959,10 @@ come back, add it here in the same pull request: this file is what the next sess
   game groups them by render type in no order of its own, so the skin was drawn over the clothes at the
   same depth. Each mesh goes at an order of its own, as drawn (`Sink.drawInOrder`); the `villagervariants`
   scenario compares both threads' pictures.
+- **A simplified image without a layer its model has** (a far banner plain, without its patterns):
+  `BakeThread.adapter` goes by what the render type's name holds, and the patterns' is
+  `entity_no_outline`, skipped as an outline. A name holding a skipped word needs a case of its own
+  there, and one in `BakeThreadAdapterTest`; the `decorations` scenario compares each block's image with its model.
 - **Simplified images never made again after a resource pack or a skin changed, or the game crashing in
   the driver** (`nvoglv64.dll` under `vkUpdateDescriptorSets`, from `VulkanBake.draw`, thread "Living
   Horizon picture drawing (Vulkan)"; issue #487): a texture the game closed, its image view destroyed two

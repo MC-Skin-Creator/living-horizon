@@ -124,6 +124,10 @@ All mobs are visible from far away, on the game's terrain and **on Voxy and Dist
 Horizons terrain**. This works for any entity Minecraft can draw, mobs and vehicles from
 other mods included. Choose which ones in *Mobs & Entities...*.
 
+Decorations stay visible too: armor stands, item frames, paintings and cushions, and the
+chests, banners and heads the game stops drawing 64 blocks away. A chest, banner or head only
+shows once you have been near it with the mod installed.
+
 Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
 mobs the game will put there, and where. A guessed mob may not be there when you arrive.
 This needs the mod on the server, and works in single player. Look through a spyglass to
@@ -146,7 +150,7 @@ ducks, bats... They land on trees, buildings, fields and beaches.
 
 - **No AI far away.** Far entities play ready-made animations that fit the ground around
   them. Players who logged off and birds have a small AI only when you are close.
-- **Simplified Entities.** Far mobs, vehicles and players are drawn as flat pictures instead
+- **Simplified Entities.** Far mobs, vehicles, chests and players are drawn as flat pictures instead
   of 3D models. It costs much less to draw, so you can show many more entities. Each kind
   can be *Classic* or *Octahedral*, pictured from all round and from above.
 - **Everything runs on your computer.** The server only shares positions, so two players

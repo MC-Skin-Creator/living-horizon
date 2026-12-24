@@ -24,6 +24,7 @@ import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
 import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
+import fr.clixmods.livinghorizon.track.Decorations;
 import fr.clixmods.livinghorizon.track.FarPlayer;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobFlight;
@@ -685,6 +686,8 @@ public final class GhostRenderer {
                         (flyer.kind == Ambience.Kind.PARROT ? flyer.span : 1.0) * flyer.scale);
             }
         }
+        BlockFigures.extract(minecraft, eye, partialTick, config);
+        DrawnGround.ask();
         if (LiveTrace.on) LiveTrace.endFrame(ImpostorAtlas.octahedralLive(), LiveTiles.used());
         fr.clixmods.livinghorizon.debug.Allocation.endFrame(allocated);
         Stats.extract(System.nanoTime() - started, drawn, skipped);
@@ -721,10 +724,11 @@ public final class GhostRenderer {
     /**
      * Never a picture: the ender dragon, whose body turns, bends and beats its wings along its
      * flight, read from what it went through and not from where it faces, which no picture turned
-     * view by view shows. There is one at most, and it stays a model.
+     * view by view shows. There is one at most, and it stays a model. Nor a decoration of a few
+     * faces ({@link Decorations#unpictured}).
      */
     private static boolean unpictured(Entity entity) {
-        return entity instanceof EnderDragon;
+        return entity instanceof EnderDragon || Decorations.unpictured(entity);
     }
 
     /** Past the distance set in the options; 0 is no limit. */
@@ -809,10 +813,7 @@ public final class GhostRenderer {
         double ay = dy + kept.dy;
         double distance = Math.sqrt(dx * dx + ay * ay + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : kept.size / distance * pixelsPerRadian;
-        if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, true, simplifyDistance(config), simplifySize(config))) {
-            return false;
-        }
+        if (!simplified(distance, apparent, true, config)) return false;
         ImpostorAtlas.Sheet sheet = kept.sheet;
         double boost = Apparent.boost(Apparent.extent(kept.size), distance, pixelsPerRadian, config.minApparentPixels);
         if (distance > drawnRange) FarDepth.needed();
@@ -1032,23 +1033,51 @@ public final class GhostRenderer {
      * ({@link FarConfig#onlyOverTerrain}): it would stand in the void.
      */
     private static boolean overVoid(Minecraft minecraft, Vec3 eye, Object key, Entity entity, FarConfig config) {
+        if (!overVoid(minecraft, eye, key, entity.getX(), entity.getY(), entity.getZ(), config)) return false;
+        if (debug) DebugMarks.mark(entity, Mark.VOID);
+        return true;
+    }
+
+    /** The same for anything standing at {@code x, y, z}. */
+    static boolean overVoid(Minecraft minecraft, Vec3 eye, Object key, double x, double y, double z, FarConfig config) {
         if (!config.onlyOverTerrain || minecraft.level == null) return false;
         // Terrain drawn right under its feet, the GPU says: no need to ask the far world. Only within
         // the far plane, which reaches it from the next frame: past it, the box is pressed onto the
         // far plane, where the sky's own depth takes it for hidden.
-        double feetX = entity.getX() - eyeX, feetY = entity.getY() - eyeY, feetZ = entity.getZ() - eyeZ;
+        double feetX = x - eyeX, feetY = y - eyeY, feetZ = z - eyeZ;
         double distance = Math.sqrt(feetX * feetX + feetY * feetY + feetZ * feetZ);
-        farthest = Math.max(farthest, distance);
+        reaches(distance);
         // Asked only while its terrain is not known yet: three boxes a mob cost the GPU.
         if (distance < DepthFar.of(minecraft) * 0.95
-                && (Occlusion.lookWhereKnown || !DrawnGround.known(minecraft.level, eye, entity.getX(), entity.getZ()))
+                && (Occlusion.lookWhereKnown || !DrawnGround.known(minecraft.level, eye, x, z))
                 && Occlusion.groundSeen(key, feetX, feetY, feetZ)) {
             DrawnGround.seen(key);
             return false;
         }
-        if (DrawnGround.shown(minecraft.level, eye, key, entity.getX(), entity.getZ())) return false;
-        if (debug) DebugMarks.mark(entity, Mark.VOID);
-        return true;
+        return !DrawnGround.shown(minecraft.level, eye, key, x, z);
+    }
+
+    /** The far plane reaches this far from the next frame on. */
+    static void reaches(double distance) {
+        farthest = Math.max(farthest, distance);
+    }
+
+    /**
+     * Something drawn this frame that is no entity, {@code radius} blocks round a point this far from
+     * the eye: the far plane and the far terrain's depth reach it. Gives how much nearer it is drawn
+     * ({@link Apparent#pull}).
+     */
+    static double placed(Minecraft minecraft, double dx, double dy, double dz, double radius) {
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        reaches(distance);
+        drawn++;
+        if (distance > drawnRange) {
+            FarDepth.needed();
+            FarDepth.figure(dx, dy, dz, radius);
+        } else {
+            FarDepth.around(dx, dy, dz, radius);
+        }
+        return Apparent.pull(distance, DepthFar.of(minecraft));
     }
 
     private static void markRemembered(MobMemory.Remembered mob, Mark mark) {
@@ -1323,7 +1352,7 @@ public final class GhostRenderer {
         LIGHT.defaultReturnValue(-1);
     }
 
-    private static int light(@Nullable ClientLevel level, double x, double y, double z) {
+    static int light(@Nullable ClientLevel level, double x, double y, double z) {
         long now = System.nanoTime();
         if (level != lightLevel || now - lightSince > LIGHT_KEPT_NANOS) {
             LIGHT.clear();
@@ -1682,8 +1711,7 @@ public final class GhostRenderer {
         double distance = Math.sqrt(ax * ax + ay * ay + az * az);
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
+        if (!simplified(distance, apparent, last != null, config)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
@@ -1919,10 +1947,7 @@ public final class GhostRenderer {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), simplifyDistance(config),
-                    simplifySize(config))) {
-                return false;
-            }
+            if (!simplified(distance, apparent, SHOWN.containsKey(entity), config)) return false;
         }
         if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
@@ -2008,6 +2033,17 @@ public final class GhostRenderer {
         return ImpostorThreshold.belowPixels(config.impostorPixels, scoping());
     }
 
+    /**
+     * Whether a figure is past the thresholds that make it a simplified image, or <i>Always Simplify</i> is on.
+     *
+     * @param apparent how many pixels tall it looks
+     * @param already  whether it was one in the last frame
+     */
+    public static boolean simplified(double distance, double apparent, boolean already, FarConfig config) {
+        return config.debugAllPictured
+                || ImpostorThreshold.pictured(distance, apparent, already, simplifyDistance(config), simplifySize(config));
+    }
+
     /** Pixels on screen per radian of the view this frame, the field of view a spyglass narrows included. */
     public static double pixelsPerRadian() {
         return pixelsPerRadian;
@@ -2072,8 +2108,7 @@ public final class GhostRenderer {
         double dx = at.getX() - camX, dy = at.getY() - camY, dz = at.getZ() - camZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), simplifyDistance(config),
-                simplifySize(config));
+        boolean pictured = simplified(distance, apparent, SHOWN.containsKey(rider), config);
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {
             turn(rider, ImpostorKey.of(rider), SHOWN.get(rider), rider.yBodyRot, dx, dz, distance, apparent, size, config);

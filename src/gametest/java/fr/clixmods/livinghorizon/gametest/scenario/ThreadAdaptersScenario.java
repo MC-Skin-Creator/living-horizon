@@ -35,16 +35,19 @@ public final class ThreadAdaptersScenario implements Scenario {
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.command(world, "difficulty easy");
             Scene.command(world, "time set midnight");
-            String[] mobs = {"spider", "enderman", "creeper", "zombie"};
+            String[] mobs = {"spider", "enderman", "creeper", "zombie", "pillager"};
             for (int i = 0; i < mobs.length; i++) {
                 String data = switch (mobs[i]) {
                     case "creeper" -> " {powered:1b,NoAI:1b,PersistenceRequired:1b}";
                     case "zombie" -> " {NoAI:1b,PersistenceRequired:1b,equipment:{chest:{id:\"minecraft:diamond_chestplate\",count:1,"
                             + "components:{\"minecraft:enchantments\":{\"minecraft:protection\":1}}},"
                             + "head:{id:\"minecraft:diamond_helmet\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:protection\":1}}}}}";
+                    // A captain: its banner's patterns are a render type of their own.
+                    case "pillager" -> " {NoAI:1b,PersistenceRequired:1b,equipment:{head:{id:\"minecraft:white_banner\",count:1,"
+                            + "components:{\"minecraft:banner_patterns\":[{pattern:\"minecraft:creeper\",color:\"black\"}]}}}}";
                     default -> " {NoAI:1b,PersistenceRequired:1b}";
                 };
-                Scene.command(world, "summon minecraft:" + mobs[i] + " " + ((i - 1.5) * 3) + " -60 40" + data);
+                Scene.command(world, "summon minecraft:" + mobs[i] + " " + ((i - 2) * 3) + " -60 40" + data);
             }
             context.waitTicks(40);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));

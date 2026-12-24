@@ -42,6 +42,11 @@ public final class Sink {
         this.collector = collector;
     }
 
+    /** Where the game's own renderers hand over what they draw. */
+    public SubmitNodeCollector collector() {
+        return collector;
+    }
+
     public void draw(PoseStack pose, RenderType type, Geometry geometry) {
         collector.submitCustomGeometry(pose, type, geometry);
     }
@@ -67,6 +72,11 @@ public final class Sink {
 
     public Sink(MultiBufferSource buffers) {
         this.buffers = buffers;
+    }
+
+    /^* Where the game's own renderers write what they draw. ^/
+    public MultiBufferSource buffers() {
+        return buffers;
     }
 
     public void draw(PoseStack pose, RenderType type, Geometry geometry) {

@@ -197,14 +197,15 @@ public final class FarConfig {
     public int maxDistantMobs = 512;
 
     /**
-     * Boats, vehicles and mannequins met on the way stay where they were, apart from the mobs:
+     * Boats, vehicles, mannequins and decorations met on the way stay where they were, apart from the mobs:
      * the other tab of the list of mobs ({@link fr.clixmods.livinghorizon.track.MobKinds#creature}).
      */
     public boolean distantEntities = true;
 
     /**
-     * How many remembered boats, vehicles and mannequins are drawn at once, the nearest ones,
-     * apart from {@link #maxDistantMobs}: a crowd of mobs never pushes an aircraft out.
+     * How many remembered boats, vehicles, mannequins and decorations are drawn at once, the nearest
+     * ones, the decorations last, apart from {@link #maxDistantMobs}: neither a crowd of mobs nor a
+     * wall of item frames pushes an aircraft out.
      * {@link #UNLIMITED_MOBS}: all.
      */
     public int maxDistantEntities = 256;
@@ -216,15 +217,31 @@ public final class FarConfig {
 
     /** How many of this kind are drawn at once, the nearest ones: every one past {@link #UNLIMITED_MOBS}. */
     public int most(boolean creature, int there) {
-        int most = creature ? maxDistantMobs : maxDistantEntities;
+        return most(creature ? maxDistantMobs : maxDistantEntities, there);
+    }
+
+    /** How many of those {@code there} a limit lets be drawn: every one past {@link #UNLIMITED_MOBS}. */
+    public static int most(int most, int there) {
         return most >= UNLIMITED_MOBS ? there : Math.max(0, Math.min(most, there));
     }
+
+    /**
+     * The blocks the game draws as entities (chests, banners, heads, shulker boxes) stay visible
+     * past the 64 blocks it draws them to, and where they were once out of range.
+     */
+    public boolean distantBlocks = true;
+
+    /** How many of them are drawn at once, the nearest ones. {@link #UNLIMITED_MOBS}: all. */
+    public int maxDistantBlocks = 512;
+
+    /** Blocks: past this, they are not drawn. 0 is no limit, which the screens ask about first. */
+    public int blockMaxDistance = 512;
 
     /** Blocks: past this, distant mobs are not drawn. 0 is no limit. */
     public int mobMaxDistance = 512;
 
     /**
-     * Blocks: past this, distant boats, vehicles and mannequins are not drawn, apart from the
+     * Blocks: past this, distant boats, vehicles, mannequins and decorations are not drawn, apart from the
      * mobs' limit: far by default, since there are few of them and an aircraft is seen from
      * afar. 0 is no limit, which the screens ask about first.
      */
@@ -365,7 +382,7 @@ public final class FarConfig {
      */
     public Simplification impostors = Simplification.OCTAHEDRAL;
 
-    /** Boats, vehicles and mannequins as pictures too, as mobs are ("Simplified Entities"). */
+    /** Boats, vehicles, mannequins and armour stands as pictures too, as mobs are ("Simplified Entities"). */
     public Simplification impostorEntities = Simplification.OCTAHEDRAL;
 
     /**
@@ -712,9 +729,9 @@ public final class FarConfig {
 
     private static FarConfig instance = new FarConfig();
 
-    /** Whether anything distant is drawn: players, mobs or both, each on its own switch. */
+    /** Whether anything distant is drawn: players, mobs, entities or blocks, each on its own switch. */
     public boolean anyDistant() {
-        return enabled || distantMobs || distantEntities;
+        return enabled || distantMobs || distantEntities || distantBlocks;
     }
 
     /**

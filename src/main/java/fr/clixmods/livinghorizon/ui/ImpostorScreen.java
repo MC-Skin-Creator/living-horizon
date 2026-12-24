@@ -157,10 +157,11 @@ public final class ImpostorScreen extends Screen {
 
     /**
      * The tab a picture is under: a player's (or a rider's), a mob's or a bird's, or one of the
-     * other entities, which the list of mobs puts under its own Entities tab.
+     * other entities, which the list of mobs puts under its own Entities tab, blocks among them.
      */
     public static Tab tabOf(ImpostorKey key) {
         if (ImpostorAtlas.player(key)) return Tab.PLAYERS;
+        if (key.type().startsWith(MobKinds.BLOCK)) return Tab.ENTITIES;
         return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(key.type()))
                 .filter(type -> !MobKinds.creature(type)).map(type -> Tab.ENTITIES).orElse(Tab.MOBS);
     }
@@ -590,6 +591,10 @@ public final class ImpostorScreen extends Screen {
         // A 3D bird: one sheet per pose and height, named after its species.
         if (type.startsWith(BirdFigure.KEY)) {
             return Component.translatable(KEY + "bird." + type.substring(BirdFigure.KEY.length()));
+        }
+        if (type.startsWith(MobKinds.BLOCK)) {
+            return BuiltInRegistries.BLOCK.getOptional(Identifier.tryParse(type.substring(MobKinds.BLOCK.length())))
+                    .map(block -> (Component) block.getName()).orElse(Component.literal(type));
         }
         return BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(type)).map(EntityType::getDescription)
                 .orElse(Component.literal(type));

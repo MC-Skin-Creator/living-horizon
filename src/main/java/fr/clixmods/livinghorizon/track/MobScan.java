@@ -261,7 +261,7 @@ public final class MobScan {
     /** Read on the server's thread: a copy of the lists, never the config itself. */
     private record Filter(Set<String> types, Set<String> hidden, boolean named) {
         boolean wants(Entity entity) {
-            if (!MobMemory.rememberable(entity)) return false;
+            if (!MobMemory.rememberable(entity) || !Decorations.shows(entity)) return false;
             String type = EntityType.getKey(entity.getType()).toString();
             if (hidden.contains(type) || hidden.contains(FarConfig.wholeMod(type))) return false;
             if (named && entity.hasCustomName()) return true;

@@ -32,7 +32,12 @@ class MobListTest {
         assertTrue(mobs.contains(EntityType.HAPPY_GHAST));
         assertTrue(mobs.contains(EntityType.VILLAGER));
         assertFalse(mobs.contains(EntityType.PLAYER));
-        assertFalse(mobs.contains(EntityType.ARMOR_STAND));
+        for (String decoration : List.of("armor_stand", "item_frame", "glow_item_frame", "painting")) {
+            assertTrue(mobs.contains(BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.tryParse(decoration)).orElseThrow()), decoration);
+        }
+        //? if >=26.3
+        /*assertTrue(mobs.contains(EntityType.CUSHION));*/
+        assertFalse(mobs.contains(EntityType.LEASH_KNOT));
         //? if >=1.21.9
         assertTrue(mobs.contains(EntityType.MANNEQUIN));
         // One boat type per wood from 1.21.2.

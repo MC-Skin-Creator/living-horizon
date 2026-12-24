@@ -99,15 +99,20 @@ public final class BakeThread {
      * names hold, and any other mod's as a plain entity type, blended if it blends.
      */
     static Adapter adapter(RenderType type) {
-        String location = name(type);
-        if (location.contains("shadow") || location.contains("outline") || location.contains("lightning")
+        return adapter(name(type), blends(type));
+    }
+
+    static Adapter adapter(String location, boolean blends) {
+        // A banner's patterns are "entity_no_outline": no outline themselves.
+        String family = location.replace("no_outline", "");
+        if (family.contains("shadow") || family.contains("outline") || family.contains("lightning")
                 || location.contains("leash") || location.contains("debug")) {
             return Adapter.SKIPPED;
         }
         if (location.contains("eyes")) return Adapter.EYES;
         if (location.contains("glint") || location.contains("energy") || location.contains("beam")) return Adapter.GLOW;
         if (location.contains("emissive")) return Adapter.EMISSIVE;
-        return blends(type) ? Adapter.TRANSLUCENT : Adapter.SOLID;
+        return blends ? Adapter.TRANSLUCENT : Adapter.SOLID;
     }
 
     /**

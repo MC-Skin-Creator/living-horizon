@@ -356,6 +356,7 @@ public final class Benchmark {
         config.enabled = false;
         config.distantMobs = false;
         config.distantEntities = false;
+        config.distantBlocks = false;
         config.skyBirds = false;
     }
 

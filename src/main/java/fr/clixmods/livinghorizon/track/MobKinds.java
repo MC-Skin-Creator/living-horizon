@@ -16,6 +16,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * ever added at the end, never moved.
  */
 public final class MobKinds {
+    /** What the type of a block's picture starts with, followed by the block's id. */
+    public static final String BLOCK = "livinghorizon:block/";
+
     public static final List<String> TYPES = List.of(
             "minecraft:horse", "minecraft:donkey", "minecraft:mule", "minecraft:llama", "minecraft:camel",
             "minecraft:cow", "minecraft:mooshroom", "minecraft:pig", "minecraft:sheep", "minecraft:chicken",
@@ -47,13 +50,15 @@ public final class MobKinds {
     }
 
     /**
-     * A mob, as the list of mobs files it: a living kind, mannequins excepted. Boats, vehicles and
-     * mannequins are the other entities, with a switch, a limit and a distance of their own.
+     * A mob, as the list of mobs files it: a living kind, mannequins and armour stands excepted.
+     * They, boats, vehicles and decorations are the other entities, with a switch, a limit and a
+     * distance of their own.
      */
     public static boolean creature(EntityType<?> type) {
         Boolean known = CREATURES.get(type);
         if (known == null) {
-            known = DefaultAttributes.hasSupplier(type) && !EntityType.getKey(type).toString().equals("minecraft:mannequin");
+            String id = EntityType.getKey(type).toString();
+            known = DefaultAttributes.hasSupplier(type) && !id.equals("minecraft:mannequin") && !Decorations.known(id);
             CREATURES.put(type, known);
         }
         return known;
@@ -61,10 +66,11 @@ public final class MobKinds {
 
     /**
      * {@link #creature(EntityType)} by the type's id, as a picture's key holds it; a type the game
-     * does not know is taken for a mob.
+     * does not know is taken for a mob, a block is none.
      */
     public static boolean creature(String id) {
         return CREATURE_IDS.computeIfAbsent(id, key -> {
+            if (key.startsWith(BLOCK)) return false;
             Identifier parsed = Identifier.tryParse(key);
             return parsed == null || BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).map(MobKinds::creature).orElse(true);
         });

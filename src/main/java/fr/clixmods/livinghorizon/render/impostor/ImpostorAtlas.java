@@ -425,7 +425,7 @@ public final class ImpostorAtlas {
                           ImpostorDisk.@Nullable Stored stored, int generation) {
         /** What to bake when the sheet could not be read back. */
         Request bake() {
-            return figure != null ? Request.of(key, figure) : Request.of(key, puppet, grown(key));
+            return figure != null ? Request.of(key, figure, grown(key)) : Request.of(key, puppet, grown(key));
         }
     }
 
@@ -452,9 +452,23 @@ public final class ImpostorAtlas {
                     octa == null ? 0 : octa.grid());
         }
 
-        /** One of the mod's own figures: its tile is the size it asks for, never grown, never octahedral. */
-        static Request of(ImpostorKey key, ImpostorFigure figure) {
-            return new Request(key, null, figure, 1.0, null, Float.NaN, 0, false, 0);
+        /**
+         * One of the mod's own figures: its tile is the size it asks for, never grown, never octahedral,
+         * unless it stands in the world as an entity does ({@link StandingFigure}).
+         */
+        static Request of(ImpostorKey key, ImpostorFigure figure, double grow) {
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            return new Request(key, null, figure, grow, null, Float.NaN, 0, false, octa == null ? 0 : octa.grid());
+        }
+
+        /** The figure, when it is pictured as an entity is; null for an entity, and for a bird. */
+        @Nullable StandingFigure standing() {
+            return figure instanceof StandingFigure standing ? standing : null;
+        }
+
+        /** Whether its picture may be baked again larger, when its figure reaches past it. */
+        boolean grows() {
+            return figure == null || standing() != null;
         }
 
         /** Whether it is baked into an octahedral sheet, {@code grid} frames a side. */
@@ -479,7 +493,7 @@ public final class ImpostorAtlas {
 
         /** The same figure, baked again with its picture covering {@code grow} times its box. */
         Request grown(double grow) {
-            Request grown = of(key, puppet, grow, rider);
+            Request grown = figure != null ? of(key, figure, grow) : of(key, puppet, grow, rider);
             return again ? grown.anew() : grown;
         }
 
@@ -490,6 +504,10 @@ public final class ImpostorAtlas {
 
         /** Blocks along a side of its tiles: a mount's, with its rider on top. */
         double size() {
+            StandingFigure standing = standing();
+            if (standing != null) {
+                return (octahedral() ? octahedralSize(standing.height(), standing.width()) : standing.worldSize()) * grow;
+            }
             if (figure != null) return figure.worldSize();
             double height = rider == null ? puppet.getBbHeight() : Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight());
             double width = rider == null ? puppet.getBbWidth() : Math.max(puppet.getBbWidth(), rider.entity.getBbWidth());
@@ -501,8 +519,8 @@ public final class ImpostorAtlas {
 
         /** How far down a tile its origin is. */
         float feet() {
-            if (figure != null) return figure.feet();
             if (octahedral()) return MIDDLE;
+            if (figure != null) return figure.feet();
             return Float.isNaN(centred) ? ImpostorAtlas.feet(key) : centred;
         }
 
@@ -1127,8 +1145,15 @@ public final class ImpostorAtlas {
      * from disk when an earlier game baked it, as a mob's sheet is.
      */
     public static void request(ImpostorKey key, ImpostorFigure figure) {
-        FIGURES.add(key);
-        if (failed || sheet(key) != null || refused(key) || !QUEUED.add(key)) return;
+        settle();
+        if (!(figure instanceof StandingFigure)) FIGURES.add(key);
+        ImpostorKey asked = shown(key);
+        if (failed || sheet(asked) != null || UNDRAWABLE.contains(asked) || refused(asked) || !QUEUED.add(asked)) return;
+        listed(asked, figure);
+    }
+
+    /** {@link #request}, for a figure under the key its pictures are baked under, noted as asked for. */
+    private static void listed(ImpostorKey key, ImpostorFigure figure) {
         if (!ImpostorDisk.ready()) {
             UNLISTED_FIGURES.put(key, figure);
             return;
@@ -1139,7 +1164,7 @@ public final class ImpostorAtlas {
                     LOADED.add(new Loaded(key, null, figure, error == null ? stored : null, asked)));
             return;
         }
-        QUEUE.add(Request.of(key, figure));
+        QUEUE.add(Request.of(key, figure, grown(key)));
     }
 
     private static boolean refused(ImpostorKey key) {
@@ -1521,8 +1546,8 @@ public final class ImpostorAtlas {
     }
 
     /** A figure whose renderer gives no state ({@link GhostRenderer#extract}): its bake is dropped, not the others. */
-    private static final class LeftOut extends RuntimeException {
-        LeftOut() {
+    public static final class LeftOut extends RuntimeException {
+        public LeftOut() {
             super(null, null, false, false);
         }
     }
@@ -1782,6 +1807,8 @@ public final class ImpostorAtlas {
      * lowered by half its height when it is a flyer seen from a height, its middle where the tile turns.
      */
     private static double lift(Request request) {
+        StandingFigure standing = request.standing();
+        if (standing != null) return request.octahedral() ? -standing.height() / 2 : 0;
         // Octahedral: turned round its middle, which stands in the middle of its frames.
         if (request.octahedral()) {
             return (request.rider == null ? Posture.bakedLift(request.key.posture()) : 0)
@@ -1892,12 +1919,11 @@ public final class ImpostorAtlas {
     }
 
     /**
-     * Whether a figure's views can be replayed from its first ({@link BakeReplay}): a mob or a
-     * player, turned by its body alone, so that every view is the first one turned.
+     * Whether a figure's views can be replayed from its first ({@link BakeReplay}): a mob, a
+     * player or a block, turned by its body alone, so that every view is the first one turned.
      */
     static boolean replayable(Request request) {
-        return BakeReplay.SUPPORTED && REPLAY && request.figure == null && request.puppet instanceof LivingEntity
-                && (request.rider == null || request.puppet instanceof LivingEntity);
+        return BakeReplay.SUPPORTED && REPLAY && (request.standing() != null || request.puppet instanceof LivingEntity);
     }
 
     /** Off with {@code -Dlh.bakeReplay=false}: every view drawn by the game, to compare. */
@@ -1925,6 +1951,7 @@ public final class ImpostorAtlas {
     //? if >=1.21.9 {
     static void draw(Minecraft minecraft, Request request, int view, PoseStack pose, SubmitNodeStorage storage) {
         if (request.figure != null) {
+            pose.translate(0, lift(request), 0);
             request.figure.draw(pose, new Sink(storage), request.facing(view));
         } else {
             minecraft.getEntityRenderDispatcher().submit(staged(minecraft, request, view), new CameraRenderState(),
@@ -1939,6 +1966,7 @@ public final class ImpostorAtlas {
     //?} else {
     /*static void draw(Minecraft minecraft, Request request, int view, PoseStack pose, MultiBufferSource buffers) {
         if (request.figure != null) {
+            pose.translate(0, lift(request), 0);
             request.figure.draw(pose, new Sink(buffers), request.facing(view));
         } else {
             GhostRenderer.drawState(staged(minecraft, request, view), 0.0, lift(request), 0.0, pose, buffers, FULL_BRIGHT);
@@ -1980,7 +2008,7 @@ public final class ImpostorAtlas {
             int[][] pictures = read.length > views ? Arrays.copyOf(read, views) : read;
             int[][] lit = read.length > views ? Arrays.copyOfRange(read, views, read.length) : null;
             ImpostorPixels.straighten(pictures);
-            double growth = request.figure != null ? 1 : growth(pictures, request.render(), request.feet());
+            double growth = !request.grows() ? 1 : growth(pictures, request.render(), request.feet());
             if (growth > 1.01 && turns(request)) {
                 // Pictured round its middle and cut off: moved to the middle of its pictures first,
                 // which may be all it needs. Its tile cannot grow past MAX_GROW, but it can still move.

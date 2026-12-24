@@ -14,6 +14,7 @@ the *Debugging checklist* of [CLAUDE.md](../CLAUDE.md).
 - [Sharing positions from the server](#sharing-positions-from-the-server)
 - [Players who logged off](#players-who-logged-off)
 - [Distant mobs](#distant-mobs)
+- [Blocks drawn as entities](#blocks-drawn-as-entities)
 - [Birds](#birds)
 - [Impostors](#impostors)
 - [Far terrain depth](#far-terrain-depth)
@@ -46,8 +47,8 @@ never added to a level (`track/Puppets`).
 | Package | What is in it |
 |---|---|
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
-| `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
-| `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
+| `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), decorations and blocks (`Decorations`, `BlockMemory`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
+| `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the blocks drawn as entities (`BlockFigures`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
 | `compat/` | Other mods, one package per family: `terrain/` the far-terrain mods (their contract and fog; `depth/` the merge of their depth, `world/` the reading of their world, `mod/` one adapter per mod, `<Mod>Terrain`, `<Mod>Link`, `<Mod>World`), `shader/` the shader packs, `mob/` other mods' creatures (the roles and their registry; `mod/` one adapter per mod, `<Mod>MobCompat`), `gl/` the OpenGL helpers they share. Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`FarWorld`, `VoxyWorld`, `DistantHorizonsWorld`, `LodistanceWorld`, `FarfieldWorld`, `FarViewWorld`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DistantHorizonsDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DistantHorizonsLink`, `LodistanceLink`, `FarViewLink`), shader packs through `ShaderPacks` ([Shader packs](#shader-packs)); the creatures of other mods, one adapter per mod taking the `MobCompat` roles it needs, asked through `MobCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCullingMobCompat`); Lycanites Mobs, whose queued models are drawn in time (`LycanitesMobCompat`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngineMobCompat`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkiesMobCompat`); Minecraft Comes Alive, handed the look of the players who logged off (`MinecraftComesAliveMobCompat`; `MinecraftComesAliveLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EntityTextureFeaturesMobCompat`); Entity Model Features, asked which of a pack's models a mob wears (`EntityModelFeaturesMobCompat`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
 | `platform/` | What differs between loaders: events, network, config folder |
@@ -523,6 +524,15 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   stands where it was left, as a boat does: no animation, and only this client remembers it.
   So a kind that is not alive, a boat included, is only *Shown* or *Hidden* there, never
   *Roaming* or *Still*.
+- **Decorations** (`track/Decorations`): armour stands, item frames, paintings, displays and
+  cushions, and other mods' built on the game's classes, told by their class. Remembered as a
+  vehicle is, *Shown* or *Hidden* under the *Entities* tab, never shared by a server; the scan of a single player world reads them too. The 2000
+  kept (`MAX_REMEMBERED`) are counted apart from the mobs'. An invisible armour stand that wears
+  nothing, as servers hold a floating text up with, is not kept. Three things differ from a
+  boat's copy: one held by a block (`attached`) is placed by its saved data alone, never by
+  `setPos`; a display works out what it shows in its tick, run once as its copy is made
+  (`settle`); and a text display read from saved data on a client is left empty by the game, so
+  `EntityNbt.load` gives it its text. Only armour stands are ever pictures.
 - **Chained mobs** of other mods, a head pulling a line of body parts that are entities of their
   own (Alex's Mobs' anaconda, bone serpent, cave centipede and void worm), are told by their
   shape (`track/Segments`): the head and every part have a `getChild()` that returns an entity.
@@ -969,6 +979,42 @@ causes that come back, how to write one and how well each is supported.
 | Minecraft Comes Alive | `MinecraftComesAliveMobCompat` | look: `lookHash`; offline look: `seenLook`, `dressOffline`, `leftServer` |
 | Epic Fight | `EpicFightMobCompat` | puppet tick: `beforePuppetTick`, `afterPuppetTick` |
 
+## Blocks drawn as entities
+
+The game draws a chest with a renderer of its own, up to 64 blocks away, and its block's model
+holds no face: past that it is missing, from the game's terrain and from the far terrain mods',
+which read models. `track/BlockMemory` keeps such blocks and `render/BlockFigures` draws them.
+
+- **Which blocks** (`BlockFigures.drawnWhole`): those with a block entity renderer whose model has
+  no face on any side, other mods' included, and the bell, whose model is its bar alone. A
+  furnace or an enchanting table is in the terrain already. The portals of the End and moving
+  pistons are left out. The answer is kept per block state, and asked again once the game holds
+  another model for it (a resource pack).
+- **Remembering.** Every chunk the client holds is looked at once a second, a share of them each
+  tick (`note`); a chunk that did not change costs a comparison per block. A chunk let go keeps
+  its blocks as they last were, with their saved data (a banner's patterns, a head's owner); one
+  that comes back is read again. So only what this client was sent is known: no scan, and no
+  server shares them. 20 000 are kept per dimension, the chunks seen the longest ago let go first, in
+  `config/livinghorizon/blocks/<server>/<world>-<dimension>.dat`, read and written on
+  `SaveThread`. *Forget All* deletes them.
+- **Choosing.** Once a second, sooner while chunks bring some in: the `maxDistantBlocks` nearest
+  within `blockMaxDistance`, underground ones left out with *Hide Underground Mobs*.
+- **Drawing.** By the game's own renderer, with the world's entities, so that the far terrain's
+  depth, its fog and shader packs treat them as distant mobs; hidden behind terrain and over the
+  void by the same tests. The game's own drawing is left alone: a block is skipped while its
+  renderer says it is near enough and its chunk is held. One whose chunk is gone never ticks. A
+  renderer that throws has its kind left out, logged once.
+- **Simplified images** (`render/BlockPicture`, *Simplified Entities*, past the thresholds of every
+  figure). A block is a `StandingFigure`: baked, kept on disk and drawn as an entity is, classic or
+  octahedral, one image per look whichever way it faces (its state and saved data, less what never
+  shows), from a block entity of its own, so that a chest open as it is baked is pictured shut. It
+  keeps its model until the image is made, and for good when it is a player's head, when its
+  kind has had 64 looks, or when a look changes twice within a minute (`BlockLook`). The game's
+  three days of Christmas chests are looks of their own. The `blockcost` scenario measures what
+  images save. For 2000 blocks on 1.21.11, the game's thread took 14.5 ms a frame more as models,
+  4.7 as octahedral images and 3.9 as classic ones; the whole frame 16.4, 13.9 and 4.5, since that
+  machine drew on its CPU, where the octahedral shader is dear. Not measured on a graphics card.
+
 ## Birds
 
 Purely a picture, on this client (`ambient/Ambience`): nothing is spawned and no AI runs.
@@ -1053,7 +1099,8 @@ or the weather (`Ambience.summon`).
 In game: four settings, each on by default and on its own, each a mode (`Simplification`: *OFF*,
 *Classic*, *Octahedral*; the birds *OFF* or *Classic* only): *Simplified Mobs* (`impostors`),
 *Simplified Birds* (`impostorBirds`: the 3D birds, whatever else is drawn far away, so the
-pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles and mannequins, the
+pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles, mannequins, armour stands and
+[blocks drawn as entities](#blocks-drawn-as-entities), the
 *Entities* tab of the list of mobs, `GhostRenderer.creature`) and *Simplified Players*
 (`impostorPlayers`). Past `impostorDistance` blocks, a distant figure is not extracted and
 submitted as a model: a flat picture of it, always turned to the camera, is drawn instead
@@ -2588,7 +2635,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 |---|---|---|---|---|
 | `impostors` | Simplified Mobs | `octahedral` | `off`, `classic`, `octahedral` | Far mobs drawn as a picture of themselves (see [Impostors](#impostors)), flat or octahedral |
 | `impostorBirds` | Simplified Birds | `classic` | `off`, `classic` | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
-| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles and mannequins drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
+| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles, mannequins, armour stands and block entities (chests, banners) drawn as pictures too, from every height (the other decorations stay as they are, a few faces each); set from `impostors` when it came (layout 12) |
 | `impostorPlayers` | Simplified Players | `octahedral` | `off`, `classic`, `octahedral` | Distant players become impostors too; off, they keep their whole model at any distance |
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
@@ -2616,8 +2663,9 @@ the mod, they come back at their last position.
 
 #### Distant Mobs & Entities
 
-In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins excepted) and
-*Entities* (boats, vehicles, mannequins).
+In four parts, on both screens: *General*, *Mobs* (the living kinds, mannequins excepted),
+*Entities* (boats, vehicles, mannequins, decorations) and *Block Entities* (chests, banners,
+heads: blocks the game draws as entities).
 
 | Setting | In game | Default | Range | What it does |
 |---|---|---|---|---|
@@ -2635,15 +2683,18 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `seedMobs` | Mobs: Show Guessed Mobs | `true` | | The animals a server with the mod foresees in land nobody has explored, from the seed, are shown |
 | `animationMinPixels` | Mobs: Min. Animated Size | `10` pixels | 0 to 40 | A distant mob shorter than this on screen stops walking about and stands (`0`: always walks) |
 | `animationMaxDistance` | Mobs: Animation Distance | `4000` blocks | 1 to 4000, or no limit | Past this, every distant mob stops walking about and stands (`0`: no limit, the right end of the slider) |
-| `distantEntities` | Entities: Show Entities | `true` | | Remembered boats, vehicles and mannequins stay visible far away |
-| `maxDistantEntities` | Entities: Max Entities | `256` | 0 to 4000, more when typed, or no limit | How many of them are drawn at once, nearest first, apart from the mobs: a crowd of mobs never pushes an aircraft out (no limit: the slider's right end) |
-| `entityMaxDistance` | Entities: Entity Render Distance | `4000` blocks | 1 to 4000, or no limit | Past this, distant boats, vehicles and mannequins are not drawn (`0`: no limit, the right end of the slider; few, and an aircraft is seen from afar) |
+| `distantEntities` | Entities: Show Entities | `true` | | Remembered boats, vehicles, mannequins and decorations stay visible far away |
+| `maxDistantEntities` | Entities: Max Entities | `256` | 0 to 4000, more when typed, or no limit | How many of them are drawn at once, nearest first, apart from the mobs: a crowd of mobs never pushes an aircraft out, nor does a wall of item frames, the decorations being chosen last (no limit: the slider's right end) |
+| `entityMaxDistance` | Entities: Entity Render Distance | `4000` blocks | 1 to 4000, or no limit | Past this, distant boats, vehicles, mannequins and decorations are not drawn (`0`: no limit, the right end of the slider; few, and an aircraft is seen from afar) |
+| `distantBlocks` | Block Entities: Show Block Entities | `true` | | Chests, shulker boxes, banners, heads and the other blocks the game draws as entities stay visible past the 64 blocks it draws them to, and once their chunk is gone |
+| `maxDistantBlocks` | Block Entities: Max Block Entities | `512` | 0 to 4000, more when typed, or no limit | How many of them are drawn at once, nearest first |
+| `blockMaxDistance` | Block Entities: Block Entity Distance | `512` blocks | 1 to 4000, or no limit | Past this, they are not drawn (`0`: no limit, the right end of the slider) |
 | `knownMobTypes` | (not shown) | Those met so far | | Mob types already offered once, the game's and other mods': a new one is shown from the start, then left as you set it |
 | `knownVehicles` | (not shown) | Empty | | Vehicles that are neither mobs nor boats, as found from their renderer or met, listed in *Mobs & Entities...* |
 | `seatedVehicles` | (not shown) | Empty | | Those of them that only seat their riders (a minecart): listed, never shown by default |
 
-*Forget All* forgets every mob, boat and vehicle remembered on this server; those a server with
-the mod shares come back by themselves. *Scan Nearby Mobs* runs a scan.
+*Forget All* forgets every mob, boat, vehicle, decoration and block entity remembered on this
+server; those a server with the mod shares, and those of the chunks around you, come back by themselves. *Scan Nearby Mobs* runs a scan.
 
 #### Birds
 

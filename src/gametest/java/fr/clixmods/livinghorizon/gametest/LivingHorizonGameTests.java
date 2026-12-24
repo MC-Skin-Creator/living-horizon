@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.BlockCostScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedTravelScenario;
@@ -11,6 +12,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkWorldScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdCommandScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BobbyScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DecorationsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DedicatedServerScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DepthRegionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DepthViewScenario;
@@ -304,7 +306,9 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new RegressionScenario(),
             new BlinksScenario(),
             new MinecartsScenario(),
-            new OtherDimensionScenario());
+            new OtherDimensionScenario(),
+            new DecorationsScenario(),
+            new BlockCostScenario());
 
     @Override
     public void runTest(ClientGameTestContext context) {
