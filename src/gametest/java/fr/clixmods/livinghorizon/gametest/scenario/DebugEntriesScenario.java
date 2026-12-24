@@ -6,8 +6,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 /**
- * The mod's entries in the game's F3 debug options (F3 + F6): the mobs on screen, the far
- * terrain, the costs and the polygons, each registered with the game's own entries, as the game
+ * The mod's entries in the game's F3 debug options (F3 + F6), one for each subject of the mod's own
+ * debug panel ({@code DebugTopic}), each registered with the game's own entries, as the game
  * reads them (a list until 26.3, a client registry from 26.4), and each writes a group of lines
  * under a title with the mod's name, which no line of it repeats (26.4 draws the title itself). Taken on with the F3 screen open, for a look.
  * The F3 screen lists entries a mod can add from 1.21.9; before, there is nothing to check.
@@ -24,20 +24,18 @@ public final class DebugEntriesScenario implements Scenario {
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.summon(world, "cow", 0, 12, 0);
             context.runOnClient(minecraft -> {
-                fr.clixmods.livinghorizon.debug.DebugHud.setEntry(true);
-                minecraft.debugEntries.setStatus(fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID,
-                        net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.IN_OVERLAY);
+                fr.clixmods.livinghorizon.debug.DebugHud.setEntries(true);
                 overlay(minecraft, true);
             });
             context.waitTicks(10);
             context.runOnClient(minecraft -> {
-                if (!fr.clixmods.livinghorizon.debug.DebugHud.entryEnabled()) {
-                    throw new AssertionError("the mod's F3 entries are not on once turned on");
+                var topics = fr.clixmods.livinghorizon.debug.DebugTopic.values();
+                if (fr.clixmods.livinghorizon.debug.DebugHudEntry.ALL.size() != topics.length) {
+                    throw new AssertionError("a subject of the panel has no F3 entry");
                 }
-                java.util.List<Object> ids = new java.util.ArrayList<>();
-                for (var entry : fr.clixmods.livinghorizon.debug.DebugHudEntry.ALL) ids.add(entry.id);
-                ids.add(fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID);
-                for (Object id : ids) {
+                for (var entry : fr.clixmods.livinghorizon.debug.DebugHudEntry.ALL) {
+                    Object id = entry.id;
+                    if (!minecraft.debugEntries.isCurrentlyEnabled(entry.id)) throw new AssertionError(id + " is not on once turned on");
                     var lines = lines(minecraft, entry(id));
                     Scene.log("debugentries " + id + ": " + lines.size() + " lines: " + String.join(" | ", lines));
                     // A group of its own under a title with the mod's name, which no other line repeats.
@@ -51,7 +49,7 @@ public final class DebugEntriesScenario implements Scenario {
             Scene.screenshot(context, this, "f3");
             context.runOnClient(minecraft -> {
                 overlay(minecraft, false);
-                fr.clixmods.livinghorizon.debug.DebugHud.setEntry(false);
+                fr.clixmods.livinghorizon.debug.DebugHud.setEntries(false);
             });
         }
         //?} else {

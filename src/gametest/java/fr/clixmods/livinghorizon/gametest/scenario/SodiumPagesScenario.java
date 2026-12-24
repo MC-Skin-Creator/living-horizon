@@ -4,10 +4,13 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
+import fr.clixmods.livinghorizon.render.CardMemory;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.util.List;
@@ -59,6 +62,7 @@ public final class SodiumPagesScenario implements Scenario {
             context.setScreen(() -> open(pages.get(1)));
             context.getInput().setCursorPos(450, 132);
             screenshot(context, "tooltip-mode");
+            memoryTooltip(context);
 
             // A preset chosen on the page, then "Apply": it sets the distances, which the page shows at once.
             context.runOnClient(minecraft -> {
@@ -86,6 +90,27 @@ public final class SodiumPagesScenario implements Scenario {
         }
         //?}
     }
+
+    //? if sodium {
+    /** The picture memory's tooltip says what the graphics card has left, and the error on a card too small. */
+    private static void memoryTooltip(ClientGameTestContext context) {
+        try {
+            for (long free : new long[]{9000, 100}) {
+                String tooltip = context.computeOnClient(minecraft -> {
+                    GraphicsMemory.pretend(CardMemory.of(12_288L << 20, free << 20));
+                    Object option = call(config(), "getOption", new Class<?>[]{Identifier.class}, id("impostormobmemory"));
+                    return ((Component) call(option, "getTooltip", new Class<?>[0])).getString();
+                });
+                Scene.log("sodium: with " + free + " MB free: " + tooltip.replace('\n', ' '));
+                if (!tooltip.contains(free + " MB free of 12288 MB") || tooltip.contains("Not enough video memory") != (free == 100)) {
+                    throw new AssertionError("Sodium's page with " + free + " MB of video memory free says: " + tooltip);
+                }
+            }
+        } finally {
+            context.runOnClient(minecraft -> GraphicsMemory.pretend(null));
+        }
+    }
+    //?}
 
     /** The HUD hidden, as F1 does; from 26.2 it is the overlay's own, and stays shown here. */
     private static void hideGui(net.minecraft.client.Minecraft minecraft, boolean hidden) {
