@@ -172,11 +172,11 @@ To set up a server, put the same file in its `mods` folder. Nothing else to set 
 without the mod can still join. The server shares every player's position with the players
 who have the mod: tell your players. Players in spectator mode or invisible are never shared.
 
-On a Paper server (or Purpur, Pufferfish, Leaf), 1.20.1 or later, put the Living Horizon server
-plugin in its `plugins` folder instead. It shares the same as the mod, except players who left
-before it was installed and the mobs of unexplored land (with `shareSeed`, your players' game
-still guesses them). Its settings are in `plugins/LivingHorizon/livinghorizon-server.json`.
-Spigot is not supported yet.
+On a Paper or Spigot server (or Purpur, Pufferfish, Leaf), 1.20.1 or later, put the Living
+Horizon server plugin in its `plugins` folder instead. It shares the same as the mod, except
+players who left before it was installed and the mobs of unexplored land (with `shareSeed`, your
+players' game still guesses them). On Spigot before 1.20.6, mobs also lose their colours and
+players who log off their mount. Its settings are in `plugins/LivingHorizon/livinghorizon-server.json`.
 
 The server writes `config/livinghorizon-server.json` the first time it starts. Edit it to
 choose what it shares: players online, players who logged off, mobs, how far, with teammates
@@ -314,9 +314,8 @@ players who logged off. See *Multiplayer*.
 <details>
 <summary>Does it work on Paper or Spigot servers?</summary>
 
-Yes on Paper and its forks (Purpur, Pufferfish, Leaf), with the server plugin: see
-*Multiplayer*. A Spigot server shares nothing yet: you can still play there with the mod, as on
-any server without it. Spigot support is discussed in
+Yes, with the server plugin: see *Multiplayer*. It runs on Paper, its forks (Purpur, Pufferfish,
+Leaf) and Spigot. Folia and proxies are discussed in
 [#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
 
 </details>
