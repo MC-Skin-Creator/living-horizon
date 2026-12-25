@@ -1,0 +1,162 @@
+package fr.clixmods.livinghorizon.gametest.scenario;
+
+import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.QualityPreset;
+import fr.clixmods.livinghorizon.gametest.Scenario;
+import fr.clixmods.livinghorizon.gametest.Scene;
+import fr.clixmods.livinghorizon.render.FrameTarget;
+import fr.clixmods.livinghorizon.render.TargetFps;
+import fr.clixmods.livinghorizon.track.FarPlayerTracker;
+import fr.clixmods.livinghorizon.ui.FarConfigScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.IntUnaryOperator;
+
+/**
+ * Target FPS over a herd the server no longer sends: with the frame rate of a slow computer, fewer of them are
+ * drawn until the target is held; with a fast one they all come back; where the mod costs nothing, none is
+ * taken. The player's settings never change. The frame rates are made up, since those of this machine say
+ * nothing of a player's. Screenshots {@code targetfps-<step>}.
+ */
+public final class TargetFpsScenario implements Scenario {
+    private static final int HERD = 400;
+
+    @Override
+    public String name() {
+        return "targetfps";
+    }
+
+    @Override
+    public void run(ClientGameTestContext context) {
+        FarConfig before = new FarConfig();
+        try (TestSingleplayerContext world = Scene.flatWorld(context)) {
+            Scene.configure(context, config -> {
+                QualityPreset.ULTRA.apply(config);
+                // As many as there are, so that the first step down shows.
+                config.maxDistantMobs = HERD;
+                config.seedMobs = false;
+                config.debugHud = true;
+            });
+            String mine = settings(context);
+            for (int i = 0; i < HERD; i++) {
+                Scene.command(world, "summon " + (i % 2 == 0 ? "cow" : "sheep") + " " + (i % 20 * 6 - 60) + " -60 " + (i / 20 * 6 - 60)
+                        + " {NoAI:1b,Silent:1b}");
+            }
+            context.waitTicks(100);
+            Scene.command(world, "tp @a 0 -50 -290 0 8");
+            waitFor(context, "the herd", () -> shown() >= HERD * 17 / 20);
+            context.waitTicks(40);
+            int all = context.computeOnClient(minecraft -> shown());
+            Scene.screenshot(context, this, "full");
+
+            // 40 frames a second at Ultra, 75 at the least: 60 is held somewhere between.
+            play(context, 60, step -> 40 + step * 35 / FrameTarget.STEPS);
+            waitFor(context, "the target held", () -> TargetFps.fps() >= 57 && TargetFps.step() > 0);
+            context.waitTicks(60);
+            int fewer = context.computeOnClient(minecraft -> shown());
+            log(context, "slow", all);
+            Scene.screenshot(context, this, "lowered");
+            if (fewer >= all) throw new AssertionError("targetfps: " + fewer + " mobs of " + all + " with the settings lowered");
+            screen(context, "screen-lowered", FrameTarget.State.LOWERED);
+
+            play(context, 60, step -> 200);
+            waitFor(context, "the settings back", () -> TargetFps.step() == 0 && shown() >= all);
+            log(context, "fast", all);
+            screen(context, "screen-full", FrameTarget.State.FULL);
+
+            // A shader pack too heavy for this computer: nothing the mod could do.
+            play(context, 60, step -> 25);
+            waitFor(context, "the mod left alone", () -> TargetFps.state() == FrameTarget.State.ELSEWHERE);
+            waitFor(context, "every mob left", () -> TargetFps.step() == 0 && shown() >= all);
+            log(context, "elsewhere", all);
+            screen(context, "screen-elsewhere", FrameTarget.State.ELSEWHERE);
+
+            // This machine's own frames, whatever they are: not counted while the game slows itself down for a
+            // player who is away, counted once they are back.
+            play(context, FarConfig.MAX_TARGET_FPS, null);
+            context.waitTicks(150);
+            log(context, "away", all);
+            waitFor(context, "this machine's frames", () -> {
+                Scene.minecraft().getFramerateLimitTracker().onInputReceived();
+                return TargetFps.fps() > 0;
+            });
+            log(context, "own", all);
+            play(context, 0, null);
+            waitFor(context, "off", () -> TargetFps.state() == FrameTarget.State.OFF && shown() >= all);
+            if (!settings(context).equals(mine)) throw new AssertionError("targetfps: the player's settings changed: " + mine + " to " + settings(context));
+        } finally {
+            context.setScreen(() -> null);
+            context.runOnClient(minecraft -> TargetFps.pretend(null));
+            Scene.configure(context, config -> {
+                QualityPreset.NORMAL.apply(config);
+                config.impostors = before.impostors;
+                config.seedMobs = before.seedMobs;
+                config.debugHud = false;
+                config.targetFps = 0;
+            });
+        }
+    }
+
+    private static int shown() {
+        return FarPlayerTracker.get().mobs().shown().size();
+    }
+
+    private static String settings(ClientGameTestContext context) {
+        return context.computeOnClient(minecraft -> {
+            FarConfig c = FarConfig.get();
+            return c.maxDistantMobs + " " + c.maxDistantEntities + " " + c.mobMaxDistance + " " + c.impostorDistance + " "
+                    + c.birdDensity + " " + c.birdMaxDistance;
+        });
+    }
+
+    private static void play(ClientGameTestContext context, int target, IntUnaryOperator framesAtStep) {
+        context.runOnClient(minecraft -> {
+            TargetFps.pretend(framesAtStep);
+            FarConfig.get().targetFps = target;
+        });
+    }
+
+    private void screen(ClientGameTestContext context, String name, FrameTarget.State state) {
+        context.setScreen(() -> new FarConfigScreen(null));
+        context.waitTicks(2);
+        // Over the middle of the row, for its tooltip.
+        int[] at = context.computeOnClient(minecraft -> {
+            if (TargetFps.state() != state) throw new AssertionError("targetfps: " + TargetFps.state() + ", not " + state);
+            for (var child : minecraft.screen.children()) {
+                if (child instanceof net.minecraft.client.gui.components.ContainerObjectSelectionList<?> list) {
+                    for (var entry : list.children()) {
+                        for (var part : entry.children()) {
+                            if (part instanceof net.minecraft.client.gui.components.AbstractWidget w
+                                    && w.getMessage().getString().startsWith("Target FPS")) {
+                                double scale = minecraft.getWindow().getGuiScale();
+                                return new int[]{(int) ((w.getX() + w.getWidth() / 2) * scale), (int) ((w.getY() + 10) * scale)};
+                            }
+                        }
+                    }
+                }
+            }
+            throw new AssertionError("targetfps: no Target FPS on the settings screen");
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.waitTicks(15);
+        Scene.screenshot(context, this, name);
+        context.setScreen(() -> null);
+    }
+
+    private static void log(ClientGameTestContext context, String game, int all) {
+        Scene.log("targetfps " + game + ": " + context.computeOnClient(minecraft -> TargetFps.state() + ", " + TargetFps.fps()
+                + " FPS, step " + TargetFps.step() + ", " + shown() + " of " + all + " mobs, "
+                + TargetFps.mobDistance(FarConfig.get()) + " blocks, pictures from " + TargetFps.pictureDistance(FarConfig.get())));
+    }
+
+    private static void waitFor(ClientGameTestContext context, String what, BooleanSupplier done) {
+        for (int i = 0; i < 120; i++) {
+            if (context.computeOnClient(minecraft -> done.getAsBoolean())) return;
+            context.waitTicks(10);
+        }
+        throw new AssertionError("targetfps: no sign of " + what + ": " + context.computeOnClient(minecraft -> TargetFps.state() + ", step "
+                + TargetFps.step() + ", " + TargetFps.fps() + " FPS, " + shown() + " mobs"));
+    }
+}

@@ -82,6 +82,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.EndReturnScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.TargetFpsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
@@ -197,6 +198,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new VideoMemoryScenario(),
             new VideoMemoryLeftScenario(),
             new AutomaticMemoryScenario(),
+            new TargetFpsScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),
