@@ -572,6 +572,11 @@
         "text": "Statistik...",
         "width": 45
       },
+      "livinghorizon.options.targetFps": {
+        "room": 282,
+        "text": "Ziel-FPS",
+        "width": 41
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
         "text": "Verschwinden im Rauch",
@@ -1153,6 +1158,11 @@
         "room": 146,
         "text": "Statistics...",
         "width": 52
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 282,
+        "text": "Target FPS",
+        "width": 56
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -1736,6 +1746,11 @@
         "text": "Estadísticas...",
         "width": 67
       },
+      "livinghorizon.options.targetFps": {
+        "room": 288,
+        "text": "FPS objetivo",
+        "width": 64
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
         "text": "Humo al desaparecer",
@@ -2317,6 +2332,11 @@
         "room": 146,
         "text": "Statistiques...",
         "width": 64
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 278,
+        "text": "FPS cible",
+        "width": 45
       },
       "livinghorizon.options.vanishPuff": {
         "room": 118,
@@ -2900,6 +2920,11 @@
         "text": "Statistiche...",
         "width": 58
       },
+      "livinghorizon.options.targetFps": {
+        "room": 288,
+        "text": "FPS obiettivo",
+        "width": 64
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
         "text": "Fumo alla scomparsa",
@@ -3481,6 +3506,11 @@
         "room": 146,
         "text": "統計...",
         "width": 24
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 279,
+        "text": "目標FPS",
+        "width": 36
       },
       "livinghorizon.options.vanishPuff": {
         "room": 119,
@@ -4064,6 +4094,11 @@
         "text": "통계...",
         "width": 22
       },
+      "livinghorizon.options.targetFps": {
+        "room": 284,
+        "text": "목표 FPS",
+        "width": 38
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 124,
         "text": "사라질 때 연기",
@@ -4645,6 +4680,11 @@
         "room": 146,
         "text": "Statystyki...",
         "width": 55
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 281,
+        "text": "Docelowe FPS",
+        "width": 67
       },
       "livinghorizon.options.vanishPuff": {
         "room": 121,
@@ -5228,6 +5268,11 @@
         "text": "Estatísticas...",
         "width": 65
       },
+      "livinghorizon.options.targetFps": {
+        "room": 282,
+        "text": "FPS desejado",
+        "width": 70
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
         "text": "Fumaça ao sumir",
@@ -5808,6 +5853,11 @@
       "livinghorizon.options.stats.open": {
         "room": 146,
         "text": "Статистика...",
+        "width": 65
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 276,
+        "text": "Целевой FPS",
         "width": 65
       },
       "livinghorizon.options.vanishPuff": {
@@ -6392,6 +6442,11 @@
         "text": "İstatistikler...",
         "width": 64
       },
+      "livinghorizon.options.targetFps": {
+        "room": 266,
+        "text": "Hedef FPS",
+        "width": 51
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 106,
         "text": "Kaybolurken Duman",
@@ -6973,6 +7028,11 @@
         "room": 146,
         "text": "Статистика...",
         "width": 65
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 274,
+        "text": "Цільова част. кадрів",
+        "width": 105
       },
       "livinghorizon.options.vanishPuff": {
         "room": 114,
@@ -7556,6 +7616,11 @@
         "text": "统计...",
         "width": 24
       },
+      "livinghorizon.options.targetFps": {
+        "room": 288,
+        "text": "目标帧率",
+        "width": 36
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
         "text": "消失时的烟雾",
@@ -8137,6 +8202,11 @@
         "room": 146,
         "text": "統計...",
         "width": 24
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 279,
+        "text": "目標 FPS",
+        "width": 40
       },
       "livinghorizon.options.vanishPuff": {
         "room": 119,
