@@ -22,11 +22,14 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import guesses
 import scenes
 import storyboard as story
+import trailer
 from camera import Pose, Preview, look
 from land import Land
 from places import DRAFTS, WORK
+from world import SEEN, seen
 
 W, H, STEP = 640, 360, 4  # one frame drawn in four: enough to feel a move
 
@@ -40,14 +43,22 @@ SKY = {"overworld": ((196, 214, 232), (70, 120, 200)), "the_nether": ((120, 40, 
 
 
 @lru_cache(None)
-def survey(world: str) -> tuple[Land, Preview]:
-    """The land of a dimension; kept beside the survey once read, since its colours take a while."""
-    folder, kept = WORK / "survey" / world, WORK / f"animatic-{world}.pickle"
-    if kept.exists() and kept.stat().st_mtime > (folder / "index.json").stat().st_mtime:
+def survey(world: str) -> Land | None:
+    """The relief of a dimension; none for the Nether, which has a roof."""
+    folder = WORK / "survey" / world
+    return Land(folder) if (folder / "index.json").exists() else None
+
+
+@lru_cache(None)
+def eye(world: str):
+    """What draws a dimension: its own blocks, or its relief alone, kept beside the survey once its colours are worked out."""
+    if world in SEEN:
+        return seen(world, trailer.RUN / "saves" / trailer.WORLD, WORK / f"seen-{world}.pickle").view
+    kept = WORK / f"animatic-{world}.pickle"
+    if kept.exists() and kept.stat().st_mtime > (WORK / "survey" / world / "index.json").stat().st_mtime:
         return pickle.loads(kept.read_bytes())
-    import trailer
-    land = Land(folder)
-    found = land, Preview(land, land.colours(trailer.GAME_JAR))
+    land = survey(world)
+    found = Preview(land, land.colours(trailer.GAME_JAR))
     kept.write_bytes(pickle.dumps(found, 5))
     return found
 
@@ -55,11 +66,15 @@ def survey(world: str) -> tuple[Land, Preview]:
 @lru_cache(None)
 def cast(world: str) -> dict[str, list[tuple[float, float, float]]]:
     """Where each of the cast stands."""
-    land, taken, out = survey(world)[0], [], {}
-    for k, group in enumerate(scenes.CAST.get(world, [])):
-        places = scenes.spread(land, group, k, taken)
-        out[group.tag] = [(p[0], p[1] if len(p) > 2 else floor(land, p[0], p[-1]), p[-1]) for p in places]
-    return out
+    land = survey(world)
+    return {tag: [(p[0], p[1] if len(p) > 2 else floor(land, p[0], p[-1]), p[-1]) for p in places] for tag, places in trailer.cast(world).items()}
+
+
+@lru_cache(None)
+def guessed(world: str) -> list[tuple[float, float, float]]:
+    """Those the mod guesses, once the game was there: every enderman of the End."""
+    file = trailer.RUN / "config" / "livinghorizon" / "foreseen" / f"local-{trailer.WORLD.lower()}"
+    return [mob["at"] for one in file.glob(f"*{world}.bin") for mob in guesses.read(one)[1]]
 
 
 def floor(land: Land, x: float, z: float) -> float:
@@ -71,7 +86,7 @@ def floor(land: Land, x: float, z: float) -> float:
 def stage(name: str, t: float) -> tuple[list, dict]:
     """The boxes in a scene at a moment, and the points its labels follow."""
     scene = scenes.SCENES[name]
-    land, args = survey(scene.world)[0], scene.args
+    land, args = survey(scene.world), scene.args
     where = {tag: list(places) for tag, places in cast(scene.world).items()}
     for mover in args.get("movers", []):
         where[mover["group"]] = [walked(land, mover, t, slot) for slot in mover["slots"]]
@@ -82,6 +97,10 @@ def stage(name: str, t: float) -> tuple[list, dict]:
     for actor in args.get("actors", []):
         x, y, z = walked(land, actor, t, (0, 0))
         boxes.append((x, y + (1.2 if "mount" in actor else 0), z, *PLAYER))
+    if args.get("settings", {}).get("seedMobs"):
+        # Not where the client holds the land: 12 chunks round the camera.
+        eye_x, _, eye_z = scene.path(t)[0]
+        boxes += [(*place, *SIZE["enderman"]) for place in guessed(scene.world) if math.hypot(place[0] - eye_x, place[2] - eye_z) > 210]
     herd = args.get("horses")
     boxes += [(*walked(land, herd, t, slot), *SIZE["horse"]) for slot in herd["slots"]] if herd else []
     boxes += [(p["at"][0], floor(land, *p["at"]), p["at"][1], *PLAYER) for p in args.get("resting", [])]
@@ -89,6 +108,8 @@ def stage(name: str, t: float) -> tuple[list, dict]:
     for mark, at in args.get("marks", {}).items():
         if isinstance(at, list):
             marks[mark] = at
+        elif "copy" in at:
+            continue
         else:
             x, y, z = online[at["online"]] if "online" in at else where[at["group"]][at["rank"]]
             marks[mark] = [x, y + at.get("up", 0), z]
@@ -107,8 +128,8 @@ def draw(name: str, t: float, width: int, height: int) -> tuple[np.ndarray, Pose
     scene = scenes.SCENES[name]
     pose = look(*scene.path(t))
     boxes, marks = stage(name, t)
-    far = {"the_nether": 500, "the_end": 1400}.get(scene.world, 3000)
-    return survey(scene.world)[1](pose, width, height, far=far, haze=far * 0.85, boxes=boxes, sky=SKY[scene.world]), pose, marks
+    far, sky = {"the_nether": 500, "the_end": 800}.get(scene.world, 3000), SKY[scene.world]
+    return eye(scene.world)(pose, width, height, far=far, haze=far * 0.85, boxes=boxes, sky=sky[0] if scene.world in SEEN else sky), pose, marks
 
 
 def draft(take: str) -> str:
@@ -158,10 +179,9 @@ def main() -> int:
     if args.sheet:
         sheet(args.sheet, args.wanted)
         return 0
-    takes = args.wanted or [name for name, film in story.TAKES.items() if film.scene in scenes.SCENES
-                            and (WORK / "survey" / scenes.SCENES[film.scene].world / "index.json").exists()]
+    takes = args.wanted or list(story.TAKES)
     for world in {scenes.SCENES[story.TAKES[take].scene].world for take in takes}:
-        survey(world)
+        eye(world)
     with concurrent.futures.ProcessPoolExecutor(args.jobs) as pool:
         for done in pool.map(draft, sorted(takes, key=lambda take: -story.TAKES[take].frames)):
             print(done, flush=True)

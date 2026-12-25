@@ -45,8 +45,17 @@ def titles() -> Path:
     return Path(os.environ.get("LH_TITLES", Path(common).parent / "store" / "titles"))
 
 
+@lru_cache(None)
 def logo() -> str:
-    return str(titles() / "living-horizon_seul_ligne-3D_mix-couchant.png")
+    file = titles() / "living-horizon_seul_ligne-3D_mix-couchant.png"
+    if file.exists():
+        return str(file)
+    # On a computer that has not got it, so that the edit can be seen all the same.
+    letters = WORK / "name.png"
+    if not letters.exists():
+        print(f"no {file.name} in {file.parent}: the name in plain letters stands for the logo", flush=True)
+        words.wordmark("Living Horizon", letters)
+    return str(letters)
 
 
 class Reader:

@@ -148,43 +148,46 @@ class World:
         picture[self.blocks[:under - self.low].max(0) == 0] = 0
         return picture.clip(0, 255).astype(np.uint8), heights
 
-    def view(self, pose: Pose, colours: np.ndarray, width: int = 640, height: int = 360, far: float = 400, boxes=(), sky=(150, 60, 24), haze: float = 240) -> np.ndarray:
-        """What the camera sees: every ray walked block by block. Boxes (x, y, z, wide, tall, colour) stand for the mobs."""
+    def crop(self, x0: int, x1: int, z0: int, z1: int) -> None:
+        """Keeps a part of the land, and works out how far each place of it is from the nearest block."""
+        from scipy.ndimage import distance_transform_cdt
+        self.blocks = self.blocks[:, z0 - self.z0:z1 - self.z0, x0 - self.x0:x1 - self.x0].copy()
+        self.x0, self.z0 = x0, z0
+        self.leap = np.minimum(distance_transform_cdt(~self.solid[self.blocks], "chessboard"), 60).astype(np.uint8)
+
+    def room(self, at) -> int:
+        """How many blocks of free air there are all round a place."""
+        return int(self.leap[math.floor(at[1]) - self.low, math.floor(at[2]) - self.z0, math.floor(at[0]) - self.x0])
+
+    def view(self, pose: Pose, width: int = 640, height: int = 360, far: float = 700, boxes=(), sky=(46, 30, 60), haze: float = 420) -> np.ndarray:
+        """What the camera sees of a cropped land: rays leap over the free air. Boxes (x, y, z, wide, tall, colour) stand for the mobs."""
         d = rays(pose, width, height).reshape(-1, 3).astype(np.float64)
         long = np.linalg.norm(d, axis=1)
         d /= long[:, None]
         p = np.array([pose.x - self.x0, pose.y - self.low, pose.z - self.z0])
         shape = np.array([self.blocks.shape[2], self.blocks.shape[0], self.blocks.shape[1]])
-        cell = np.floor(p).astype(np.int64) + np.zeros_like(d, np.int64)
-        step = np.where(d > 0, 1, -1)
-        with np.errstate(divide="ignore"):
-            each = np.abs(1 / d)
-            nextt = np.where(d > 0, (np.floor(p) + 1 - p), p - np.floor(p)) * each
         n = len(d)
-        depth, kind, side = np.full(n, np.inf), np.zeros(n, np.int64), np.zeros(n, np.int64)
+        t, depth, kind, side = np.zeros(n), np.full(n, np.inf), np.zeros(n, np.int64), np.zeros(n, np.int64)
         alive = np.arange(n)
-        t = np.zeros(n)
-        for _ in range(int(far * 1.8)):
+        for _ in range(900):
             if not len(alive):
                 break
-            axis = nextt[alive].argmin(1)
-            t[alive] = nextt[alive, axis]
-            nextt[alive, axis] += each[alive, axis]
-            cell[alive, axis] += step[alive, axis]
-            c = cell[alive]
-            inside = ((c >= 0) & (c < shape)).all(1) & (t[alive] < far)
-            block = np.zeros(len(alive), np.int64)
-            block[inside] = self.blocks[c[inside, 1], c[inside, 2], c[inside, 0]]
-            hit = inside & self.solid[block]
-            done = alive[hit]
-            depth[done], kind[done], side[done] = t[done], block[hit], axis[hit]
-            alive = alive[inside & ~hit]
-        shade = np.array([0.72, 1.0, 0.86])[side]
-        under = (side == 1) & (d[:, 1] > 0)
-        shade = np.where(under, 0.5, shade)
+            q = p + d[alive] * t[alive, None]
+            c = np.floor(q).astype(np.int64)
+            inside = ((c >= 0) & (c < shape)).all(1)
+            free = np.zeros(len(alive))
+            free[inside] = self.leap[c[inside, 1], c[inside, 2], c[inside, 0]]
+            hit = inside & (free == 0)
+            done, cell = alive[hit], c[hit]
+            depth[done], kind[done] = t[done], self.blocks[cell[:, 1], cell[:, 2], cell[:, 0]]
+            into = q[hit] - cell
+            side[done] = np.where(d[done] > 0, into, 1 - into).argmin(1)
+            t[alive] += np.where(inside, np.maximum(free - 1, 0.35), 8.0)
+            alive = alive[~hit & (t[alive] < far)]
+        shade = np.where((side == 1) & (d[:, 1] > 0), 0.45, np.array([0.72, 1.0, 0.86])[side])
         glow = np.array([name.endswith(("lava", "glowstone", "shroomlight", "magma_block", "fire", "end_rod")) for name in self.names])[kind]
-        fog = 1 - np.exp(-(np.where(np.isinf(depth), far, depth) / haze) ** 1.2)
-        colour = colours[kind] * np.where(glow, 1.35, shade)[:, None]
+        fog = 1 - np.exp(-(np.where(np.isinf(depth), far, depth) / haze) ** 1.3)
+        colour = self.colours[kind] * np.where(glow, 1.35, shade)[:, None]
         picture = np.where(np.isinf(depth)[:, None], np.array(sky, float), colour * (1 - fog)[:, None] + np.array(sky) * fog[:, None])
         picture, ahead = picture.reshape(height, width, 3), (depth / long).reshape(height, width)
         for bx, by, bz, wide, tall, tint in boxes:
@@ -209,3 +212,23 @@ class World:
         block[inside] = self.blocks[i[inside], k[inside], j[inside]]
         hit = np.flatnonzero(self.solid[block])
         return float(hit[0] * 0.25) if len(hit) else whole
+
+
+# What a film sees of the dimensions a relief cannot tell: x, z, and the heights.
+SEEN = {"the_nether": (-210, 260, -270, 270, 0, 128), "the_end": (860, 1536, -512, 300, 0, 144)}
+
+
+def seen(dimension: str, save: Path, kept: Path) -> World:
+    """That part of a dimension; read from the world once, then kept beside the survey."""
+    import pickle
+    folder = save / "dimensions" / "minecraft" / dimension / "region"
+    if kept.exists() and kept.stat().st_mtime > max(file.stat().st_mtime for file in folder.glob("*.mca")):
+        return pickle.loads(kept.read_bytes())
+    import trailer
+    from land import Land
+    x0, x1, z0, z1, low, high = SEEN[dimension]
+    world = World(folder, (x0 >> 9, (x1 - 1) >> 9), (z0 >> 9, (z1 - 1) >> 9), low, high)
+    world.crop(x0, x1, z0, z1)
+    world.colours = np.asarray(Land.colours(world, trailer.GAME_JAR), float)
+    kept.write_bytes(pickle.dumps(world, 5))
+    return world

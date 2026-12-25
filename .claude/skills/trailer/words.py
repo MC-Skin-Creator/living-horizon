@@ -101,6 +101,13 @@ def text(words: str, size: float, weight: int = 700, colour: tuple | str = (255,
     return Sprite(np.dstack([rgb * a[..., None], alpha]), pad, pad + ascent)
 
 
+def wordmark(name: str, file: Path) -> None:
+    """A name in the logo's colours, as a picture of its own."""
+    rgba = text(name, 420, 800, "dawn", 0).rgba
+    plain = rgba[..., :3] / np.maximum(rgba[..., 3:], 1e-3)
+    Image.fromarray(np.dstack([plain, rgba[..., 3] * 255]).clip(0, 255).astype(np.uint8), "RGBA").save(file)
+
+
 def width(words: str, size: float, weight: int = 700) -> float:
     return font(weight, max(4, round(size))).getlength(words)
 
