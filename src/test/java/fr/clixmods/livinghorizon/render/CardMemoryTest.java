@@ -87,10 +87,10 @@ class CardMemoryTest {
     @Test
     void leftToTheModTheImagesFollowWhatIsFree() {
         assertEquals(new Budget(1472, 736), card(12_288, 9000).automatic(0));
-        assertEquals(new Budget(320, 160), card(4096, 2000).automatic(0));
-        // Within what the sliders go to, on the largest card and on a full one.
+        assertEquals(new Budget(640, 320), card(4096, 2000).automatic(0));
+        // As far as the sliders go on the largest card; enough for the looks around on a full one.
         assertEquals(new Budget(4096, 2048), card(100_000, 90_000).automatic(0));
-        assertEquals(new Budget(64, 32), card(4096, 0).automatic(0));
+        assertEquals(new Budget(256, 128), card(4096, 0).automatic(0));
         // What they take is no longer free: it changes nothing.
         assertEquals(card(8192, 6000).automatic(0), card(8192, 5000).automatic(1000 * MB));
         // A card that does not say what is free: from its size, between a little and the sliders' start.
@@ -100,17 +100,65 @@ class CardMemoryTest {
         assertEquals(new Budget(256, 128), CardMemory.of(128 * MB, -1).automatic(0));
     }
 
+    /** A player's card: 591 MB free of 3962, 129 MB of images already. They were allowed 96, in red. */
+    @Test
+    void aCardWithLittleFreeStillHoldsTheImagesItHas() {
+        CardMemory card = card(3962, 591);
+        assertEquals(new Budget(256, 128), card.automatic(129 * MB));
+        ImpostorAtlas.VideoMemory taken = new ImpostorAtlas.VideoMemory(129 * MB, 0, 0, 4 * MB);
+        assertEquals(State.ROOM, card.forecast(taken, 256 * MB, 128 * MB, 60 * MB).chosenByTheMod(true).state());
+    }
+
     /** Whatever the card has left, short of a full one, the mod's own choice is never the player's problem. */
     @Test
-    void theModNeverAllowsWhatTheCardHasNoRoomFor() {
-        for (long free = 400; free < 24_000; free += 100) {
+    void theModsChoiceIsAnErrorOnAFullCardOnly() {
+        for (long free = 0; free < 24_000; free += 32) {
             for (long own : new long[]{0, 100, 1000}) {
                 Budget budget = card(24_576, free).automatic(own * MB);
+                assertTrue(budget.mobs() >= 256 && budget.players() >= 128, budget + " with " + free + " free");
                 ImpostorAtlas.VideoMemory taken = new ImpostorAtlas.VideoMemory(own * MB, 0, 0, 0);
-                CardMemory.Forecast forecast = card(24_576, free).forecast(taken, budget.mobs() * MB, budget.players() * MB, 0);
-                assertEquals(State.ROOM, forecast.state(), free + " free, " + own + " taken");
+                CardMemory.Forecast forecast = card(24_576, free).forecast(taken, budget.mobs() * MB, budget.players() * MB, 64 * MB)
+                        .chosenByTheMod(true);
+                assertEquals(free < 64, forecast.state().error(), free + " free, " + own + " taken");
             }
         }
+        // The player's own numbers are still theirs to lower.
+        assertEquals(State.TOO_MUCH, card(4096, 500).forecast(TAKEN, 1024 * MB, 512 * MB, 0).chosenByTheMod(false).state());
+    }
+
+    /** Images all in use: more room while the card has some, whatever was allowed. */
+    @Test
+    void theModAllowsMoreWhileTheCardHasRoom() {
+        Budget now = new Budget(256, 128);
+        assertEquals(new Budget(320, 128), card(3962, 591).grown(now, false, 250 * MB));
+        assertEquals(new Budget(256, 192), card(3962, 591).grown(now, true, 128 * MB));
+        assertEquals(new Budget(964, 128), card(3962, 591).grown(now, false, 900 * MB), "more in use than is allowed now");
+        assertNull(card(3962, 150).grown(now, false, 250 * MB), "nothing left to give");
+        assertNull(card(24_576, 9000).grown(new Budget(4096, 128), false, 4096 * MB), "as far as the slider goes");
+        assertEquals(new Budget(320, 128), CardMemory.UNKNOWN.grown(now, false, 250 * MB));
+        assertNull(CardMemory.UNKNOWN.grown(Budget.USUAL, false, 1024 * MB), "a card that says nothing");
+    }
+
+    /** A crowd of new looks on a small card, the game taking memory meanwhile: each finds room until the card is nearly full. */
+    @Test
+    void aGrowingCrowdIsGivenRoomUntilTheCardIsNearlyFull() {
+        long held = 0, others = 3371;
+        Budget budget = null;
+        for (int look = 0; look < 2000; look++) {
+            if (look % 100 == 0) budget = card(3962, 3962 - others - held / MB).automatic(held).settled(budget);
+            long next = held + MB * 3 / 4;
+            if (next > budget.mobs() * MB) {
+                CardMemory card = card(3962, 3962 - others - held / MB);
+                Budget more = card.grown(budget, false, held);
+                if (more == null) {
+                    assertTrue(card.free() < 192 * MB, look + " looks, " + card.free() / MB + " MB free");
+                    return;
+                }
+                budget = more;
+            }
+            held = next;
+        }
+        throw new AssertionError("The card never filled");
     }
 
     @Test

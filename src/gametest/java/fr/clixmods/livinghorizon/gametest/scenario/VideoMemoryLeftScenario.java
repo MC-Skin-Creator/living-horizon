@@ -100,7 +100,7 @@ public final class VideoMemoryLeftScenario implements Scenario {
 
     /**
      * Automatic Picture Memory: turned on by its row, which greys the two sliders out; the images then
-     * follow the card, say what else to do once it is full, and give back what nobody looks at.
+     * follow the card and say what else to do once it is full. Then a lower limit gives back what nobody looks at.
      */
     private void leftToTheMod(ClientGameTestContext context) {
         Scene.configure(context, config -> config.impostorMobMemory = 1024);
@@ -126,12 +126,16 @@ public final class VideoMemoryLeftScenario implements Scenario {
         if (roomy <= 1024 * MB || small >= 512 * MB) throw new AssertionError("The images do not follow the card: " + roomy + ", " + small);
         expect(context, "automatic-full", CardMemory.of(2048 * MB, 0), "Close other programs");
 
-        // Nobody looks at the mobs any more: the card being full, their images go down to what is allowed.
+        // A limit lowered by hand, and nobody looking at the mobs any more: their images go down to it.
+        Scene.configure(context, config -> {
+            config.impostorMemoryAuto = false;
+            config.impostorMobMemory = FarConfig.MIN_MOB_MEMORY;
+        });
         long before = context.computeOnClient(minecraft -> ImpostorAtlas.loaded(false));
         context.runOnClient(minecraft -> FarConfig.get().impostors = Simplification.OFF);
         context.waitTicks(400);
         long after = context.computeOnClient(minecraft -> ImpostorAtlas.loaded(false));
-        Scene.log("videomemoryleft: on a full card, " + before / MB + " MB of images became " + after / MB);
+        Scene.log("videomemoryleft: with a lower limit, " + before / MB + " MB of images became " + after / MB);
         if (before > FarConfig.MIN_MOB_MEMORY * MB && after > FarConfig.MIN_MOB_MEMORY * MB * 3 / 2) {
             throw new AssertionError("The images gave nothing back: " + before + " bytes, then " + after);
         }

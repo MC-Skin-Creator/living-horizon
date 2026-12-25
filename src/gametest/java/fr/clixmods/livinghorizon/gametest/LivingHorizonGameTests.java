@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedTravelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryLeftScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.AutomaticMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
@@ -195,6 +196,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctaFullScenario(),
             new VideoMemoryScenario(),
             new VideoMemoryLeftScenario(),
+            new AutomaticMemoryScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),
