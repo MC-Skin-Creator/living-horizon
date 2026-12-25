@@ -22,36 +22,33 @@ wanted and calculated.
    `pip install numpy pillow opencv-python-headless scipy`, ffmpeg 7 on the path with `hevc_nvenc`.
 3. **The font and the logo**: Manrope, the variable one (`Manrope-VariableFont_wght.ttf`, Google Fonts),
    installed in Windows; and `living-horizon_seul_ligne-3D_mix-couchant.png`, which is not in the repository:
-   put it in `store/titles/` of the main checkout, or name its folder in `LH_TITLES`.
+   put it in `store/titles/` of the main checkout, or name its folder in `LH_TITLES`. Without it the edit
+   writes the name in plain letters.
 4. **The game**: the Modrinth app, with a profile named `Fabric 26.3` (Minecraft 26.3, Fabric Loader
-   0.20.1), started once so that the app has installed it. Its mods and shader packs are the ones of
-   `setup.json`, in those very versions: each has its page, its address and its SHA-512. Another version of
-   Terralith, Tectonic, Towns and Towers or Dungeons and Taverns makes another land, and every camera is
-   placed on this one. Their settings are the ones they come with, those of `setup.json` included.
-5. **The world**: in that profile, *Create New World*: name `Trailer`, *Creative*, commands allowed, seed
-   `-4571089696696897057`, everything else as it is. Leave it as soon as it has opened.
+   0.20.1), started once so that the app has installed it. It may hold no mod at all. `LH_PROFILE` names
+   the folder of another one.
+5. **The mods and shader packs**: `python trailer.py fetch` brings those of `setup.json` the profile has not,
+   in those very versions, from the addresses written there, and checks each (`--list` only names them).
+   Another version of Terralith, Tectonic, Towns and Towers or Dungeons and Taverns makes another land, and
+   every camera is placed on this one.
 6. **The mod**: `./gradlew :26.3.x:jar --configure-on-demand` at the root of the repository.
 7. `python trailer.py prepare`, then `python trailer.py game --memory 3500m`, left running.
-8. **The land**, which Voxygen makes at 100 to 400 chunks a second. For each line, go there, wait until
-   `voxygen status` says `0 left`, and go on. A new dimension is entered with Voxygen paused, or the game
-   may crash as it makes its first chunks.
+8. **The world**: `python trailer.py world` makes it from its seed, then `python trailer.py land` has Voxygen
+   make the land the cameras see (100 to 400 chunks a second) and surveys it. Or bring the first machine's,
+   1 GB, from its `build/trailer/game/saves/Trailer` to the same folder before `prepare`: only the survey is
+   then to make, with `run Survey dim=overworld out=<this checkout>/build/trailer/survey/overworld`, and the
+   same for `the_end`.
+9. `python trailer.py stage overworld` and so on. Without a survey the cast stands where `cast.json` says.
 
-   ```
-   python trailer.py run Scout do="gamemode spectator;gamerule advance_time false;weather clear 1000000;voxygen radius 128" x=-1200 y=200 z=500
-   python trailer.py run Scout do="voxygen status"
-   python trailer.py run Scout x=900 y=200 z=425                                  the sea east of the cow, for the longest shot
-   python trailer.py run Scout do="voxygen pause;voxygen radius 30" dim=the_nether x=0 y=100 z=100 wait=5
-   python trailer.py run Scout do="voxygen resume"
-   python trailer.py run Scout do="voxygen pause" dim=the_end x=1100 y=160 z=0 wait=5
-   python trailer.py run Scout do="voxygen radius 56;voxygen resume"
-   python trailer.py run Survey dim=overworld out=<this checkout>/build/trailer/survey/overworld
-   python trailer.py run Survey dim=the_end out=<this checkout>/build/trailer/survey/the_end
-   ```
-9. `python trailer.py stage overworld` and so on. The cast's places are in `cast.json`, worked out on the
-   land once: they are the same everywhere.
+Tried from a fresh clone, with no profile, on the first machine: `fetch` (its own files standing for the
+network), `prepare`, `check`, the music and pictures of the edit. **Never tried**: a real download, `world`,
+`land`, and staging from `cast.json`. If `land` fails, do by hand what it does, from the places of `LAND` in
+`trailer.py`: `run Scout do="voxygen pause" dim=the_end x=1100 y=160 z=0 wait=5`, then
+`run Scout do="voxygen radius 56;voxygen resume"`, and `run Scout do="voxygen status"` until it says `0 left`.
+A dimension is entered with Voxygen paused, or the game may crash as it makes its first chunks.
 
-Not needed elsewhere: nothing was built by hand in the first machine's world. The tool puts the gold and the
-lights of the Nether and the camp by itself (`BUILT` in `scenes.py`).
+Nothing built by hand was seen in the first machine's world. The tool puts the gold and the lights of the
+Nether and the camp by itself (`BUILT` in `scenes.py`).
 
 ## Where it stands
 
@@ -72,7 +69,8 @@ edit ran from end to end on drafts, in English and French. Nobody has listened t
 ## What is left, in order
 
 1. In one game with Complementary: `stage the_nether`, `film ghasts --height 360`, and look at the far ghasts
-   over time (`run Doubles type=ghast` lists every figure of a kind); then film it, and `piglins` right after
+   over time (`look.py follow out.jpg ghasts ghast13,ghast10 5,100,280`; `run Doubles type=ghast` lists every
+   figure of a kind); then film it, and `piglins` right after
    `stage the_nether --only piglins`, since they walk away.
 2. In the same game: `stage the_end`, look at `islands` and `endermen`. Voxy may draw its islands without the
    pack there ("undefined variable inIceCaves" in the log): `SULFUR_CAVE_FOG=false` is meant to cure it.

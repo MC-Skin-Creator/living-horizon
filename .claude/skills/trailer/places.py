@@ -11,6 +11,8 @@ WORK = ROOT / "build" / "trailer"
 _told = WORK / "heavy.txt"
 HEAVY = Path(_told.read_text(encoding="utf-8").strip()) if _told.exists() else WORK
 TAKES, PARTS, DRAFTS, STILLS = HEAVY / "takes", HEAVY / "parts", WORK / "drafts", WORK / "stills"
+for _folder in (TAKES, PARTS, DRAFTS, STILLS):
+    _folder.mkdir(parents=True, exist_ok=True)
 
 
 def room(folder: Path) -> float:

@@ -410,6 +410,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     story.check()
+    # Here, before the shots are cut side by side: where it is missing, one makes what stands for it.
+    logo()
     if args.still:
         return stills(args)
     wanted = args.shots.split(",") if args.shots else [shot.name for shot in story.SHOTS]

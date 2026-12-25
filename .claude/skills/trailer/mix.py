@@ -71,6 +71,15 @@ def played(cue: story.Cue) -> np.ndarray:
     return (data * np.array([left, right]) * np.sqrt(2) * 10 ** (cue.gain / 20)).astype(np.float32)
 
 
+def composed(file: Path) -> np.ndarray:
+    """The music, played again only once its score or its instruments have changed."""
+    if not file.exists() or file.stat().st_mtime < max(Path(module.__file__).stat().st_mtime for module in (score, s)):
+        print("playing the music", flush=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        np.save(file, score.mixdown(score.compose()))
+    return np.load(file)
+
+
 def write(out: Path, music: bool = True, cues: bool = True) -> Path:
     length = round(story.FRAMES / story.FPS * SR)
     folder = Path(__file__).resolve().parents[3] / "build" / "trailer" / "audio"
@@ -85,7 +94,7 @@ def write(out: Path, music: bool = True, cues: bool = True) -> Path:
     total = dry + s.echo(far, s.hall(2.6, 2200.0, 0.02))[: len(dry)]
     total = total[:length]
     if music:
-        tune = np.load(folder / "music.npy")[:length]
+        tune = composed(folder / "music.npy")[:length]
         total[: len(tune)] += tune
     fade = int(0.35 * SR)
     total[-fade:] *= np.cos(np.linspace(0, np.pi / 2, fade, dtype=np.float32))[:, None]

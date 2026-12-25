@@ -7,11 +7,14 @@ description: Make or change Living Horizon's trailer (or any film of the mod) - 
 
 Everything is a script: the places, the camera's paths, the cast, the music, the words. The same
 commands give the same film, so a shot is changed by changing its lines, and a new version of the mod
-is filmed again without anyone playing.
+is filmed again without anyone playing. `HANDOVER.md` sets a new machine up and says what is left to film.
 
 ```
+python trailer.py fetch                      the mods and shader packs of setup.json that are missing here
 python trailer.py prepare                    the game's folder, copied from the launcher's profile
 python trailer.py game                       the game, on a desktop nobody sees (leave it running)
+python trailer.py world                      only where there is no world to copy: makes it from its seed
+python trailer.py land                       then its land, and the survey of it
 python trailer.py stage overworld            the cast, once per world
 python trailer.py film village daisy         takes, in 1440p and 60 frames a second
 python trailer.py stop
@@ -28,9 +31,11 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 |---|---|
 | `storyboard.py` | the shots on the music's grid (100 beats a minute: a beat is 36 frames, a bar 144), their words, labels and sounds, and the takes to film for them |
 | `scenes.py` | each scene: the camera's path as a function of the second, the hour, the shader pack and its options, who is there and how they move |
+| `setup.json`, `cast.json` | the versions of everything, each file's address and fingerprint, the world's seed and the settings; where the cast stands (`trailer.py cast` writes it again after a change to the groups) |
 | `director/` | the mod that films: a clock of its own (each frame is 1/60 s of the game, however long it takes to draw), the camera, the picture sent to ffmpeg. Never shipped |
 | `shots/` | scripts loaded into the running game each time they are asked for: `Film`, `Look` (one picture), `Scout`, `Populate`, `Who`, `Survey`... No restart to change one |
-| `land.py`, `world.py`, `camera.py`, `animatic.py` | the world read from its files, and the shots drawn without the game: frame a shot there first |
+| `land.py`, `world.py`, `guesses.py`, `camera.py`, `animatic.py` | the world and the mod's guessed mobs read from their files, and the shots drawn without the game: frame a shot there first |
+| `look.py` | pictures to judge by: a scene in the open game, frames of a take, a moving mob close up over time |
 | `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic, and the game's own sounds over it |
 | `edit.py`, `words.py` | the cut: waves between two takes of one path, blur of the fast moves, titles, labels that follow a mob with its real distance |
 
@@ -40,7 +45,7 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
   short, and leaves by itself when they open one (`watch`): two games at once took all the memory and
   theirs crashed. Never go around that guard, never stop their game.
 - **Nothing of theirs is changed.** Mods, settings and the world are copied from the profile
-  (`PROFILE`, `WORLD` in `trailer.py`), never written there. Nothing is downloaded.
+  (`PROFILE`, `WORLD` in `trailer.py`), never written there. Only `fetch` downloads: ask them first.
 - **What is shown is what the mod does.** Far mobs are real ones on the server or the mod's own
   guesses, drawn by the mod in the game. Mobs may be placed by command, a camp built, a light put; a
   picture is never painted over, and the "before" is the same path filmed with the mod off.
