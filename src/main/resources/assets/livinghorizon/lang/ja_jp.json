@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "作られたすべての画像を番号付きで表示します。クリックするとその方向から見られます。",
   "livinghorizon.impostors.view.page": "アトラス",
   "livinghorizon.impostors.view.page.tooltip": "画像を収めたテクスチャを、グラフィックカード上のまま表示します。対象は枠で示されます。",
-  "livinghorizon.impostors.view.live": "ライブ",
+  "livinghorizon.impostors.view.live": "シェーダー",
   "livinghorizon.impostors.view.live.tooltip": "シェーダーパック使用時に、八面体画像の描画元となるテクスチャです。",
   "livinghorizon.impostors.layer": "レイヤー：%s",
   "livinghorizon.impostors.layer.colours": "色",

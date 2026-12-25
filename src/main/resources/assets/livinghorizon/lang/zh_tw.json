@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "為該形象產生的全部圖片，附編號。點擊一張可從它的方向觀看。",
   "livinghorizon.impostors.view.page": "圖集",
   "livinghorizon.impostors.view.page.tooltip": "存放圖片的紋理，與顯示卡中的一致。該形象已用框標出。",
-  "livinghorizon.impostors.view.live": "即時",
+  "livinghorizon.impostors.view.live": "光影",
   "livinghorizon.impostors.view.live.tooltip": "使用光影包時，八面體圖片從這張紋理繪製。",
   "livinghorizon.impostors.layer": "圖層：%s",
   "livinghorizon.impostors.layer.colours": "顏色",

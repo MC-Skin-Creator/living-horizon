@@ -1811,7 +1811,7 @@ on the right, the one chosen, in one of four views:
 - *Images*: the whole sheet, a tile a picture, numbered, with the side each was taken from;
 - *Atlas*: a page as the graphics card holds it, the rows of the figure outlined; its colours, its
   texels as stored (a packed page), its normal map, its glow layer;
-- *Live*: the texture octahedral pictures are drawn from under a shader pack (`LiveTiles`), turned upright where
+- *Shaders*: the texture octahedral pictures are drawn from under a shader pack (`LiveTiles`), turned upright where
   the backend writes it bottom row first (`LiveTiles.flipped`); the `impostorviews` scenario checks it (`--shaders`).
 
 The first two show a layer (`SheetLayer`): the colours, the alpha, the normals, the depth or the glow,

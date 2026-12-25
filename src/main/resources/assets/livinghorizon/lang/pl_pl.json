@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Wszystkie obrazy postaci, ponumerowane. Kliknij jeden, aby spojrzeć z jego strony.",
   "livinghorizon.impostors.view.page": "Atlas",
   "livinghorizon.impostors.view.page.tooltip": "Tekstura zawierająca obrazy, tak jak trzyma ją karta graficzna. Postać jest obrysowana.",
-  "livinghorizon.impostors.view.live": "Na żywo",
+  "livinghorizon.impostors.view.live": "Shadery",
   "livinghorizon.impostors.view.live.tooltip": "Tekstura, z której rysowane są obrazy oktaedryczne z paczką shaderów.",
   "livinghorizon.impostors.layer": "Warstwa: %s",
   "livinghorizon.impostors.layer.colours": "Kolory",

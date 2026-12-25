@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "为该形象生成的全部图片，带编号。点击一张可从它的方向观看。",
   "livinghorizon.impostors.view.page": "图集",
   "livinghorizon.impostors.view.page.tooltip": "存放图片的纹理，与显卡中的一致。该形象已用框标出。",
-  "livinghorizon.impostors.view.live": "实时",
+  "livinghorizon.impostors.view.live": "光影",
   "livinghorizon.impostors.view.live.tooltip": "使用光影包时，八面体图片从这张纹理绘制。",
   "livinghorizon.impostors.layer": "图层：%s",
   "livinghorizon.impostors.layer.colours": "颜色",

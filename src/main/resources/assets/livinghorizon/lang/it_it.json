@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Tutte le immagini fatte per la figura, numerate. Clicca su una per guardare dal suo lato.",
   "livinghorizon.impostors.view.page": "Atlante",
   "livinghorizon.impostors.view.page.tooltip": "La texture che contiene le immagini, come la tiene la scheda grafica. La figura è incorniciata.",
-  "livinghorizon.impostors.view.live": "Dal vivo",
+  "livinghorizon.impostors.view.live": "Shader",
   "livinghorizon.impostors.view.live.tooltip": "La texture da cui sono disegnate le immagini ottaedriche con un pacchetto di shader.",
   "livinghorizon.impostors.layer": "Livello: %s",
   "livinghorizon.impostors.layer.colours": "Colori",

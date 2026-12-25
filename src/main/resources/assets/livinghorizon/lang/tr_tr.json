@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Figür için yapılmış tüm resimler, numaralı. Birinin yönünden bakmak için ona tıklayın.",
   "livinghorizon.impostors.view.page": "Atlas",
   "livinghorizon.impostors.view.page.tooltip": "Resimleri tutan doku, ekran kartında olduğu gibi. Figür çerçeve içindedir.",
-  "livinghorizon.impostors.view.live": "Canlı",
+  "livinghorizon.impostors.view.live": "Gölgelendirici",
   "livinghorizon.impostors.view.live.tooltip": "Gölgelendirici paketiyle oktahedral resimlerin çizildiği doku.",
   "livinghorizon.impostors.layer": "Katman: %s",
   "livinghorizon.impostors.layer.colours": "Renkler",

@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Alle Bilder der Figur, nummeriert. Klicken Sie auf eines, um von seiner Seite zu schauen.",
   "livinghorizon.impostors.view.page": "Atlas",
   "livinghorizon.impostors.view.page.tooltip": "Die Textur mit den Bildern, wie die Grafikkarte sie hält. Die Figur ist umrandet.",
-  "livinghorizon.impostors.view.live": "Live",
+  "livinghorizon.impostors.view.live": "Shader",
   "livinghorizon.impostors.view.live.tooltip": "Die Textur, aus der oktaedrische Bilder mit einem Shaderpaket gezeichnet werden.",
   "livinghorizon.impostors.layer": "Ebene: %s",
   "livinghorizon.impostors.layer.colours": "Farben",

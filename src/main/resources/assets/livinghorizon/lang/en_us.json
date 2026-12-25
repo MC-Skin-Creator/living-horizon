@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Every image made for the figure, numbered. Click one to look from its side.",
   "livinghorizon.impostors.view.page": "Atlas",
   "livinghorizon.impostors.view.page.tooltip": "The texture that holds the images, as the graphics card has it. The figure is outlined.",
-  "livinghorizon.impostors.view.live": "Live",
+  "livinghorizon.impostors.view.live": "Shaders",
   "livinghorizon.impostors.view.live.tooltip": "The texture octahedral images are drawn from under a shader pack.",
   "livinghorizon.impostors.layer": "Layer: %s",
   "livinghorizon.impostors.layer.colours": "Colours",

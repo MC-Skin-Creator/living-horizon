@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "형상을 위해 만든 모든 그림으로, 번호가 붙어 있습니다. 하나를 클릭하면 그 방향에서 봅니다.",
   "livinghorizon.impostors.view.page": "아틀라스",
   "livinghorizon.impostors.view.page.tooltip": "그림을 담은 텍스처를 그래픽 카드에 있는 그대로 보여 줍니다. 형상은 테두리로 표시됩니다.",
-  "livinghorizon.impostors.view.live": "실시간",
+  "livinghorizon.impostors.view.live": "셰이더",
   "livinghorizon.impostors.view.live.tooltip": "셰이더 팩을 쓸 때 팔면체 그림을 그리는 텍스처입니다.",
   "livinghorizon.impostors.layer": "레이어: %s",
   "livinghorizon.impostors.layer.colours": "색상",

@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Todas las imágenes hechas para la figura, numeradas. Haz clic en una para mirar desde su lado.",
   "livinghorizon.impostors.view.page": "Atlas",
   "livinghorizon.impostors.view.page.tooltip": "La textura que contiene las imágenes, tal como la guarda la tarjeta gráfica. La figura está enmarcada.",
-  "livinghorizon.impostors.view.live": "En directo",
+  "livinghorizon.impostors.view.live": "Shaders",
   "livinghorizon.impostors.view.live.tooltip": "La textura desde la que se dibujan las imágenes octaédricas con un paquete de shaders.",
   "livinghorizon.impostors.layer": "Capa: %s",
   "livinghorizon.impostors.layer.colours": "Colores",

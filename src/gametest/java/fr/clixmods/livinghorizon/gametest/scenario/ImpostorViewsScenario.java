@@ -23,7 +23,7 @@ import javax.imageio.ImageIO;
 /**
  * Each view of the impostor screen in a large window, with octahedral pictures of mobs in the
  * distance behind it: {@code run.sh impostorviews --shaders <pack>}. Under a shader pack those are
- * drawn from the live texture, which the Live view must show upright, its first tiles at the top;
+ * drawn from the live texture, which the Shaders view must show upright, its first tiles at the top;
  * without one it says it is not used.
  */
 public final class ImpostorViewsScenario implements Scenario {

@@ -595,7 +595,7 @@
   "livinghorizon.impostors.view.sheet.tooltip": "Все картинки фигуры, пронумерованные. Нажмите на одну, чтобы посмотреть с её стороны.",
   "livinghorizon.impostors.view.page": "Атлас",
   "livinghorizon.impostors.view.page.tooltip": "Текстура с картинками, как её хранит видеокарта. Фигура обведена.",
-  "livinghorizon.impostors.view.live": "Живая",
+  "livinghorizon.impostors.view.live": "Шейдеры",
   "livinghorizon.impostors.view.live.tooltip": "Текстура, из которой рисуются октаэдрические картинки с пакетом шейдеров.",
   "livinghorizon.impostors.layer": "Слой: %s",
   "livinghorizon.impostors.layer.colours": "Цвета",
