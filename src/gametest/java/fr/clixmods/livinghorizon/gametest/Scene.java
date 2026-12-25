@@ -295,16 +295,35 @@ public final class Scene {
     /** Takes a screenshot after letting a few frames settle; where it was saved. */
     public static java.nio.file.Path screenshot(ClientGameTestContext context, Scenario scenario, String name) {
         context.waitTicks(5);
+        context.runOnClient(minecraft -> readySodium());
         java.nio.file.Path path = context.takeScreenshot(scenario.name() + "-" + name);
         log("screenshot " + path);
         return path;
     }
 
     /**
+     * Has Sodium work out its terrain's uniforms again. From 0.9.4 it does so once a frame, told apart in a
+     * step of the game's loop that the frame drawn for a test screenshot goes without: on 26.1 it threw there
+     * ("Global terrain uniforms have not been updated"). Nothing to do with a Sodium that has no such step.
+     */
+    private static void readySodium() {
+        try {
+            Class<?> renderer = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer");
+            Object drawing = renderer.getMethod("instanceNullable").invoke(null);
+            if (drawing == null) return;
+            java.lang.reflect.Field field = renderer.getDeclaredField("uniformBufferManager");
+            field.setAccessible(true);
+            Object uniforms = field.get(drawing);
+            if (uniforms != null) uniforms.getClass().getMethod("prepareFrame").invoke(uniforms);
+        } catch (ReflectiveOperationException absent) {
+            // Without Sodium, or with one that needs none of it.
+        }
+    }
+
+    /**
      * The last frame the game drew itself, as it is on screen. A test screenshot draws a
      * frame of its own, outside the game's loop, where the debug gizmos (boxes, crosses)
-     * cannot be collected: this one has them. Sodium 0.9.4 throws in such a frame on 26.1 ("Global
-     * terrain uniforms have not been updated"). Saved next to the other screenshots; where.
+     * cannot be collected: this one has them. Saved next to the other screenshots; where.
      */
     public static java.nio.file.Path screenshotFrame(ClientGameTestContext context, Scenario scenario, String name) {
         context.waitTicks(5);
