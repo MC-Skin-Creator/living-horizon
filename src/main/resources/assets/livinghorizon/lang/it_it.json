@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Pannello diagnostico: pagina precedente",
   "key.livinghorizon.debugFreeze": "Pannello diagnostico: blocca",
   "key.livinghorizon.debugReset": "Pannello diagnostico: azzera",
-  "modmenu.descriptionTranslation.livinghorizon": "Dà vita all'orizzonte: animali, villici e altri giocatori restano visibili ben oltre la tua distanza visiva, i giocatori disconnessi continuano a vivere dove se ne sono andati e gli uccelli popolano il cielo. Funziona con il solo gioco o insieme a Voxy e Distant Horizons.",
+  "modmenu.descriptionTranslation.livinghorizon": "Mostra creature e giocatori sul terreno di Distant Horizons e Voxy, ben oltre la tua distanza visiva. Senza queste mod, le creature si vedono fino alla tua distanza visiva. Solo visivo: le creature lontane sono copie. Per i giocatori lontani serve la mod anche sul server.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Giocatori lontani",
   "livinghorizon.options.mobs": "Creature ed entità lontane",

@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Debug Panel: Previous Page",
   "key.livinghorizon.debugFreeze": "Debug Panel: Freeze",
   "key.livinghorizon.debugReset": "Debug Panel: Reset",
-  "modmenu.descriptionTranslation.livinghorizon": "Gives life to the distance: animals, villagers and other players stay visible far past your render distance, players who logged off live on where they left, and birds fill the sky. Works with the game alone or on top of Voxy and Distant Horizons.",
+  "modmenu.descriptionTranslation.livinghorizon": "See mobs and players on Distant Horizons and Voxy terrain, far past your render distance. Without those mods, mobs show up to your render distance. Only visual: far mobs are copies. Distant players need the mod on the server too.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Distant Players",
   "livinghorizon.options.mobs": "Distant Mobs & Entities",

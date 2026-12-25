@@ -88,15 +88,15 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 
 | Item | Voxy | Distant Horizons | Lodistance | Far View | Ecstatic | Farfield |
 |---|---|---|---|---|---|---|
-| README: *Compatibility*, *Requirements*, *Getting started*, FAQ | ✅ | ✅ | ✅ | ❌ waits for a check in game | 🟡 *Compatibility*, *Requirements*, *Getting started*, FAQ, before a check in game, at the author's request | ❌ once checked on a graphics card |
-| Store description and platform relations | ✅ | ✅ | ✅ (to paste by hand) | ❌ | 🟡 (to paste by hand) | ❌ |
+| README: *Compatibility*, *Requirements*, *Getting started*, FAQ | ✅ | ✅ | ✅ | 🟡 "little tested yet", before a check in game | 🟡 *Compatibility*, *Requirements*, *Getting started*, FAQ, before a check in game, at the author's request | 🟡 "little tested yet", before a check on a graphics card |
+| Store description and platform relations | ✅ | ✅ | ✅ (to paste by hand) | 🟡 description only | 🟡 (to paste by hand) | 🟡 description only |
 | `suggests` in the metadata | ✅ | ✅ | ✅ Fabric | ❌ | 🟡 NeoForge | ❌ |
 
 ## Left to do
 
 - **Farfield**: shader packs on a graphics card (the depth it fills for the pack is merged, not
-  checked in game: headless with Complementary the game is too slow); its biome; walking on more than its top block; another loader and version by hand; then the
-  README and the store.
+  checked in game: headless with Complementary the game is too slow); its biome; walking on more than its top block; another loader and version by hand; then
+  "little tested yet" goes from the README and the store.
 
 - **Lodistance**: run the `lodistance` scenario again with Sodium (its ground checks, the
   last depth change and the fog have not run in game); shader packs; Vulkan; areas
@@ -106,7 +106,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
   Fabric API): mobs on its terrain and behind its hills, with and without a shader pack, its
   mob boxes alone; its *Seamless* option hides a mob only whole, by lines of sight (moving its
   squeezed depth to the real one around the entities, as for Lodistance, would hide it pixel by
-  pixel); no biome; then the README and the store.
+  pixel); no biome; then "little tested yet" goes from the README and the store.
 - **Ecstatic**: start the `1.21.1-neoforge` client with it (no client game tests there): distant
   mobs behind and in front of its hills, its fog on them, the depth view's *Whole World*,
   `/livinghorizon lod`: the README already lists it. Shader packs once its Iris support lands.

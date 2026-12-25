@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Hata Ayıklama Paneli: Önceki Sayfa",
   "key.livinghorizon.debugFreeze": "Hata Ayıklama Paneli: Dondur",
   "key.livinghorizon.debugReset": "Hata Ayıklama Paneli: Sıfırla",
-  "modmenu.descriptionTranslation.livinghorizon": "Uzaklara hayat verir: hayvanlar, köylüler ve diğer oyuncular görüş mesafenizin çok ötesinde görünür kalır, çevrim dışı oyuncular ayrıldıkları yerde yaşamaya devam eder ve kuşlar gökyüzünü doldurur. Oyunun kendisiyle ya da Voxy ve Distant Horizons ile birlikte çalışır.",
+  "modmenu.descriptionTranslation.livinghorizon": "Canlıları ve oyuncuları Distant Horizons ve Voxy arazisinde, görüş mesafenizin çok ötesinde gösterir. Bu modlar olmadan canlılar görüş mesafenize kadar görünür. Yalnızca görseldir: uzaktaki canlılar birer kopyadır. Uzaktaki oyuncular için modun sunucuda da olması gerekir.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Uzaktaki Oyuncular",
   "livinghorizon.options.mobs": "Uzaktaki Canlılar ve Varlıklar",

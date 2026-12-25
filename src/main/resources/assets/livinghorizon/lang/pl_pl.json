@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Panel debugowania: poprzednia strona",
   "key.livinghorizon.debugFreeze": "Panel debugowania: zamroź",
   "key.livinghorizon.debugReset": "Panel debugowania: resetuj",
-  "modmenu.descriptionTranslation.livinghorizon": "Ożywia horyzont: zwierzęta, osadnicy i inni gracze pozostają widoczni daleko poza zasięgiem renderowania, gracze offline żyją dalej tam, gdzie odeszli, a ptaki wypełniają niebo. Działa z samą grą lub razem z Voxy i Distant Horizons.",
+  "modmenu.descriptionTranslation.livinghorizon": "Pokazuje stworzenia i graczy na terenie Distant Horizons i Voxy, daleko poza zasięgiem renderowania. Bez tych modów stworzenia widać do granicy zasięgu renderowania. Tylko wizualnie: odległe stworzenia to kopie. Aby widzieć odległych graczy, serwer też musi mieć tego moda.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Odlegli gracze",
   "livinghorizon.options.mobs": "Odległe stworzenia i byty",

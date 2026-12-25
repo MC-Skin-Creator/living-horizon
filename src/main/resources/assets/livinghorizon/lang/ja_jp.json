@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "デバッグパネル：前のページ",
   "key.livinghorizon.debugFreeze": "デバッグパネル：固定",
   "key.livinghorizon.debugReset": "デバッグパネル：リセット",
-  "modmenu.descriptionTranslation.livinghorizon": "遠くに命を吹き込みます：動物、村人、ほかのプレイヤーが描画距離のはるか先でも見え続け、オフラインのプレイヤーは去った場所で暮らし続け、鳥が空を彩ります。ゲーム単体でも、VoxyやDistant Horizonsと組み合わせても動作します。",
+  "modmenu.descriptionTranslation.livinghorizon": "描画距離のはるか先にいるMobやプレイヤーを、Distant HorizonsやVoxyの地形の上に表示します。これらのModがない場合、Mobは描画距離まで表示されます。見た目だけの機能で、遠くのMobはコピーです。遠くのプレイヤーを見るには、サーバーにもこのModが必要です。",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "遠くのプレイヤー",
   "livinghorizon.options.mobs": "遠くのMobとエンティティ",

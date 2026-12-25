@@ -18,7 +18,8 @@ the mod does, in plain words, and nothing else. Everything technical lives in
 3. Write the change following the rules below.
 4. Change the store description in the same commit, so both say the same thing. It is the
    README without *Useful commands*, the versions table, *Compatibility* and *More*, and
-   with *Performance* in three bullets. Keep the two summaries of `store/listing.md` in their
+   with *Performance* in three bullets. It has no HTML, which CurseForge's editor drops: each
+   question of the FAQ is a line in bold. Keep the two summaries of `store/listing.md` in their
    limits (256 characters on Modrinth, 200 on CurseForge).
 5. Commit as `docs(readme): ...`. Documentation gets no changelog entry.
 6. Tell the user that the platform pages are not updated by any workflow: the description
@@ -29,9 +30,9 @@ the mod does, in plain words, and nothing else. Everything technical lives in
 Keep this order. A new feature goes in the section it belongs to, never in a new one
 unless it is as big as the three below.
 
-1. **Intro**, three or four sentences: the mod shows mobs and players far past the render
-   distance; it draws them on the game's terrain and on **Voxy** and **Distant Horizons**
-   terrain; it can also help performance.
+1. **Intro**: what the player sees, in one sentence in bold; why **Distant Horizons** and
+   **Voxy** alone do not show it; what it does without them. Then two bullets: it is only
+   visual, and what the server needs.
 2. **Features**, the three main ones, in this order:
    - **Mobs on the horizon** first: all mobs, on the game's terrain and **on Voxy and
      Distant Horizons terrain** (in bold), any entity Minecraft can draw.
@@ -66,12 +67,17 @@ unless it is as big as the three below.
     "they never walk off a cliff", "Voxy looks the same with or without the mod".
 - **Say the limits a player needs to know**, plainly: what is only visual, what is not in
   sync between players, what needs the mod on the server, what can crash the game.
-  - Good: "Players who logged off are only visual. The world does not know they exist: you
-    walk through them, they cannot block or push you, and mobs ignore them."
+  - Good: "Players who logged off are only visual. The world does not know they exist: they
+    cannot block or push you, and mobs ignore them."
 - **Do not list every detail.** "With their gear and their mount" is enough; no list of
   cape, elytra, armour.
 - **Things that just work are not features.** Mobs load from afar on their own: the scan is
   only a line in *Useful commands*, never a feature or a step.
+- **Say what the player gets first, and only what is true.** The first sentence is what they will
+  see, with the words they search for: "See mobs and players on Distant Horizons and Voxy
+  terrain, far past your render distance." Its limits come right after: without a far-terrain
+  mod, mobs stop at the render distance; only visual; what the server needs. LOD is the terrain
+  of those mods, or the simplified pictures: never call this one an LOD mod.
 - English only, as everything in the repository.
 
 ## Leave out

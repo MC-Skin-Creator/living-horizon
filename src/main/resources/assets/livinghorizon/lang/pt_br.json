@@ -7,7 +7,7 @@
   "key.livinghorizon.debugPrevious": "Painel de depuração: página anterior",
   "key.livinghorizon.debugFreeze": "Painel de depuração: congelar",
   "key.livinghorizon.debugReset": "Painel de depuração: redefinir",
-  "modmenu.descriptionTranslation.livinghorizon": "Dá vida à distância: animais, aldeões e outros jogadores continuam visíveis muito além da sua distância de renderização, jogadores offline seguem vivendo onde saíram e pássaros enchem o céu. Funciona só com o jogo ou junto com Voxy e Distant Horizons.",
+  "modmenu.descriptionTranslation.livinghorizon": "Mostra criaturas e jogadores no terreno de Distant Horizons e Voxy, muito além da sua distância de renderização. Sem esses mods, as criaturas aparecem até a sua distância de renderização. Apenas visual: as criaturas distantes são cópias. Para ver jogadores distantes, o servidor também precisa do mod.",
   "livinghorizon.options.title": "Living Horizon",
   "livinghorizon.options.players": "Jogadores distantes",
   "livinghorizon.options.mobs": "Criaturas e entidades distantes",
