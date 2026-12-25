@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.compat.terrain.world;
 import fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround.Answer;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,5 +43,20 @@ class DrawnGroundTest {
         assertTrue(decisions.decide("cow", Answer.TERRAIN, 0));
         decisions.clear();
         assertFalse(decisions.decide("cow", Answer.UNKNOWN, 1));
+    }
+
+    /** SeedGen Vulkanite: every mob on its terrain was hidden, as if over the void. */
+    @Test
+    void anUnreadTerrainIsKnownAsFarAsItWasSeen() {
+        assertEquals(Answer.UNKNOWN, DrawnGround.unread(200, 0, true));
+        // One mob's feet seen on it at 300 blocks: a bee in the air nearer, or a little farther, has terrain too.
+        assertEquals(Answer.TERRAIN, DrawnGround.unread(200, 300, true));
+        assertEquals(Answer.TERRAIN, DrawnGround.unread(330, 300, true));
+        assertEquals(Answer.UNKNOWN, DrawnGround.unread(1000, 300, true));
+    }
+
+    @Test
+    void anUnreadTerrainIsTrustedWhereTheGpuDoesNotLook() {
+        assertEquals(Answer.TERRAIN, DrawnGround.unread(1000, 0, false));
     }
 }

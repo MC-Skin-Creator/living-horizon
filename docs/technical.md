@@ -1825,6 +1825,7 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 | Farfield | `FarDepth`, from the copy of its depth its client API shares, the same way as Distant Horizons' ([Farfield](#farfield)) |
 | Far View | Far View itself, with the game's projection: nothing to do (not with its *Seamless* option, see [Far View](#far-view)) |
 | Ecstatic | Nobody: it draws after the entities, tested against their depth ([Ecstatic](#ecstatic)) |
+| SeedGen Vulkanite | SeedGen Vulkanite itself: nothing to do ([SeedGen Vulkanite](#seedgen-vulkanite)) |
 
 ### Links to Voxy, Distant Horizons, Lodistance, Farfield, Far View, Ecstatic and Iris
 
@@ -1901,8 +1902,8 @@ it has or not:
 - `fog()`, a `FarTerrainFog`: asked by `FarFog.ask` in the list's order, the mods that take the
   game's fog away before those that cap it; whose fog it is goes to the `Note` it is handed.
 
-None usable: `whyNot()` of the first that says why, for `/livinghorizon lod`. Far View and
-Ecstatic have no `depth()`. The adapters reach their mods through the `*Link` classes, by
+None usable: `whyNot()` of the first that says why, for `/livinghorizon lod`. Far View,
+Ecstatic and SeedGen Vulkanite have no `depth()`. The adapters reach their mods through the `*Link` classes, by
 reflection, as before. Supporting a new far-terrain mod is one adapter and one line in
 `FarTerrainMods`; `FarTerrainModsTest` checks the choice and the reasons, `FarTerrainFogChoiceTest`
 the order of the fogs, both with fake adapters.
@@ -2143,6 +2144,26 @@ world's save, and a PNG the player picks in a file dialog; `Unsafe` only to unma
 sample every 2 to 32 blocks): the ground for the mobs and *Only Over Terrain*. Ecstatic frees a
 file's memory as its server stops, without forgetting it; a read holds the file's lock, as its
 own reads and its closing do, and reads nothing from a closed file.
+
+### SeedGen Vulkanite
+
+SeedGen Vulkanite (Fabric 26.4, with Sodium) draws the land past the render distance from the
+world's seed, into the game's own depth before the entities: its hills hide distant figures with
+nothing merged. It has no API and its code may not be read, so `SeedGenVulkaniteTerrain` knows its mod id
+and nothing else, and everything here was found by running it.
+
+Its world is therefore `unreadable()` (`FarWorldSource`): installed, never available. *Only Over
+Terrain* took that for no terrain at all and hid every distant mob on it. `DrawnGround` now goes by
+what the GPU sees under the mobs' feet (`Occlusion.groundSeen`): once it saw terrain under one of
+them, a mob as far as that one, or a quarter farther, has terrain under it too
+(`DrawnGround.unread`), its feet hidden or in the air. Before that, a mob waits hidden, as with any
+other far terrain. Where the GPU does not look (*Skip Hidden Mobs* off, or an old context), the mod
+is trusted to draw.
+
+Not done, for want of its heights: mobs find no ground to walk on past the game's chunks
+(`MobPaths`), birds find no coasts there, and its own fog is not matched. The `seedgen` scenario
+checks the rest (`run.sh seedgen --sodium --with sgvulkanite`, its jar put by hand in
+`build/game-test-mods/<version>-with/sgvulkanite/`, `LH_GRAPHICS=vulkan`).
 
 ### Only around the figures
 

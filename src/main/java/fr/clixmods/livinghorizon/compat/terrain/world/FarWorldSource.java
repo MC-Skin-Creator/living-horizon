@@ -21,6 +21,14 @@ public interface FarWorldSource {
     /** The mod is installed and its classes are the ones this source knows. */
     boolean available();
 
+    /**
+     * The mod draws its terrain but its world can never be read (no API): {@link DrawnGround} takes
+     * what the GPU sees under the mobs instead.
+     */
+    default boolean unreadable() {
+        return false;
+    }
+
     /** Why this source turned itself off, or null. */
     @Nullable String failure();
 
