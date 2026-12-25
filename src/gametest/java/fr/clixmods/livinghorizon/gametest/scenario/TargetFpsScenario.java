@@ -172,7 +172,8 @@ public final class TargetFpsScenario implements Scenario {
 
     /** The widget of the settings screen whose text starts so, hidden ones included. */
     private static net.minecraft.client.gui.components.AbstractWidget row(String label) {
-        for (var child : Scene.minecraft().screen.children()) {
+        var minecraft = Scene.minecraft();
+        for (var child : minecraft.screen.children()) {
             if (!(child instanceof net.minecraft.client.gui.components.ContainerObjectSelectionList<?> list)) continue;
             for (var entry : list.children()) {
                 for (var part : entry.children()) {
