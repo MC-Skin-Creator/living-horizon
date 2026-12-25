@@ -194,11 +194,46 @@ public final class BakeThread {
         }
     }
 
-    /** Starts the thread, on what it runs until {@link #END}. */
-    static void launch(String name, Runnable run) {
-        thread = new Thread(run, name);
+    /** What draws the jobs, called on the thread alone: a context of the mod's, or {@link VulkanBake}. */
+    interface Painter {
+        /** Once, before the first job. */
+        void setUp();
+
+        void draw(Job job) throws InterruptedException;
+
+        /** As the thread ends, whatever ended it. */
+        default void release() {
+        }
+    }
+
+    /** Starts the thread, which draws what is queued until {@link #END}, or a failure. */
+    static void launch(String name, Painter painter) {
+        thread = new Thread(() -> run(painter), name);
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private static void run(Painter painter) {
+        try {
+            painter.setUp();
+            Job job;
+            while ((job = JOBS.take()) != END) draw(painter, job);
+        } catch (Throwable e) {
+            off("the picture thread failed", e);
+            giveUp();
+        } finally {
+            painter.release();
+        }
+    }
+
+    /** One that fails is asked for again, and drawn on the game's thread. */
+    private static void draw(Painter painter, Job job) throws InterruptedException {
+        try {
+            painter.draw(job);
+        } catch (Throwable e) {
+            finish(job, null, null);
+            throw e;
+        }
     }
 
     /**
@@ -208,11 +243,15 @@ public final class BakeThread {
      * for good: the driver waited for its own threads, which waited for a figure being read back.
      */
     public static void stop() {
+        stop(STOP_MILLIS);
+    }
+
+    static void stop(long millis) {
         broken = true;
         if (thread == null) return;
         giveUp();
         JOBS.add(END);
-        long until = System.nanoTime() + STOP_MILLIS * 1_000_000L;
+        long until = System.nanoTime() + millis * 1_000_000L;
         try {
             // With Vulkan the figure being drawn may wait for this thread to submit it.
             do {
@@ -490,7 +529,7 @@ public final class BakeThread {
             context = window;
             if (window == 0) return off("no shared context could be made", null);
             //?}
-            launch("Living Horizon picture drawing", BakeThread::run);
+            launch("Living Horizon picture drawing", new SharedContext());
             return true;
         } catch (Throwable e) {
             return off("it could not start", e);
@@ -524,58 +563,34 @@ public final class BakeThread {
         return held;
     }
 
-    private static void run() {
-        try {
+    /** Draws with the context that shares the game's textures. */
+    private static final class SharedContext implements Painter {
+        @Override
+        public void setUp() {
             //? if >=26.3 {
             /*if (!SDLVideo.SDL_GL_MakeCurrent(window, context)) {
-                off("the shared context could not be made current", null);
-                return;
+                throw new IllegalStateException("the shared context could not be made current");
             }
             *///?} else
             GLFW.glfwMakeContextCurrent(window);
             GL.createCapabilities();
-            setUp();
-        } catch (Throwable e) {
-            release();
-            off("the shared context could not be set up", e);
-            return;
+            BakeThread.setUp();
         }
-        try {
-            drawJobs();
-        } finally {
-            release();
-        }
-    }
 
-    /** Draws what is queued until {@link #END}, or a failure. */
-    private static void drawJobs() {
-        while (true) {
-            Job job;
-            try {
-                job = JOBS.take();
-            } catch (InterruptedException e) {
-                return;
-            }
-            if (job == END) return;
-            try {
-                draw(job);
-            } catch (Throwable e) {
-                off("drawing failed", e);
-                // The figure is asked for again, and drawn on the game's thread.
-                finish(job, null, null);
-                giveUp();
-                return;
-            }
+        @Override
+        public void draw(Job job) {
+            BakeThread.draw(job);
         }
-    }
 
-    /** The context let go by the thread as it ends: the game destroys it with its own window's. */
-    private static void release() {
-        GL.setCapabilities(null);
-        //? if >=26.3 {
-        /*SDLVideo.SDL_GL_MakeCurrent(window, 0L);
-        *///?} else
-        GLFW.glfwMakeContextCurrent(0L);
+        /** Let go by the thread: the game destroys it with its own window's. */
+        @Override
+        public void release() {
+            GL.setCapabilities(null);
+            //? if >=26.3 {
+            /*SDLVideo.SDL_GL_MakeCurrent(window, 0L);
+            *///?} else
+            GLFW.glfwMakeContextCurrent(0L);
+        }
     }
 
     private static final String VERTEX = """

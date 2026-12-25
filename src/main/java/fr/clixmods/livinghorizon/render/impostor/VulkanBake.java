@@ -40,7 +40,7 @@ import static org.lwjgl.vulkan.VK10.*;
  * pixels back. A figure one of whose textures was closed meanwhile is not submitted: it is asked for
  * again. Any failure turns the thread off for the session, as with OpenGL.
  ^/
-final class VulkanBake {
+final class VulkanBake implements BakeThread.Painter {
     private VulkanBake() {
     }
 
@@ -69,7 +69,7 @@ final class VulkanBake {
         family = vulkan.graphicsQueue().queueFamilyIndex();
         memory = VkPhysicalDeviceMemoryProperties.malloc();
         vkGetPhysicalDeviceMemoryProperties(device.getPhysicalDevice(), memory);
-        BakeThread.launch("Living Horizon picture drawing (Vulkan)", VulkanBake::run);
+        BakeThread.launch("Living Horizon picture drawing (Vulkan)", new VulkanBake());
     }
 
     /^* The game's texture view of a texture, by its location; null for none. ^/
@@ -149,33 +149,6 @@ final class VulkanBake {
     /^* Image views at most a figure's pieces bind; more and the figure stays on the game's thread. ^/
     private static final int MAX_TEXTURES = 64;
 
-    private static void run() {
-        try {
-            setUp();
-        } catch (Throwable e) {
-            BakeThread.off("the Vulkan thread could not be set up", e);
-            BakeThread.giveUp();
-            return;
-        }
-        while (true) {
-            BakeThread.Job job;
-            try {
-                job = BakeThread.JOBS.take();
-            } catch (InterruptedException e) {
-                return;
-            }
-            if (job == BakeThread.END) return;
-            try {
-                draw(job);
-            } catch (Throwable e) {
-                BakeThread.off("drawing with Vulkan failed", e);
-                BakeThread.finish(job, null, null);
-                BakeThread.giveUp();
-                return;
-            }
-        }
-    }
-
     private static final String VERTEX = """
             #version 450
             layout(location = 0) in vec3 Position;
@@ -224,7 +197,8 @@ final class VulkanBake {
     /^* Bytes of the push constants: the projection, the two lights, whether lit, the cut-out. ^/
     private static final int PUSH_BYTES = 104;
 
-    private static void setUp() {
+    @Override
+    public void setUp() {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             VkFormatProperties format = VkFormatProperties.calloc(stack);
             vkGetPhysicalDeviceFormatProperties(device.getPhysicalDevice(), VK_FORMAT_D32_SFLOAT, format);
@@ -508,7 +482,8 @@ final class VulkanBake {
         note();
     }
 
-    private static void draw(BakeThread.Job job) throws InterruptedException {
+    @Override
+    public void draw(BakeThread.Job job) throws InterruptedException {
         int w = job.width(), h = job.height(), render = job.render(), views = job.moves().length;
         target(w, h);
 
