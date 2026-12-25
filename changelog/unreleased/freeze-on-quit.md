@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 570
 
 en: Fixed a freeze that could keep the game from closing when you quit while simplified images of distant mobs were still being made.
 
