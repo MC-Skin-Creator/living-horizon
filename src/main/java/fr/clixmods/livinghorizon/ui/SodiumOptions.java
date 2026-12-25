@@ -4,6 +4,7 @@ package fr.clixmods.livinghorizon.ui;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.GraphicsMemory;
+import fr.clixmods.livinghorizon.render.impostor.PictureNeed;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.Simplification;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
@@ -86,25 +87,28 @@ public final class SodiumOptions implements ConfigEntryPoint {
     private OptionPageBuilder impostors(ConfigBuilder b, FarConfig d) {
         return b.createOptionPage().setName(Component.translatable(KEY + "impostorsSection"))
                 .addOptionGroup(b.createOptionGroup()
-                        .addOption(mode(b, "impostors", d.impostors, v -> FarConfig.get().impostors = v,
+                        .addOption(mode(b, "impostors", PictureNeed.Kind.MOB, d.impostors, v -> FarConfig.get().impostors = v,
                                 () -> FarConfig.get().impostors))
-                        .addOption(mode(b, "impostorEntities", d.impostorEntities, v -> FarConfig.get().impostorEntities = v,
+                        .addOption(mode(b, "impostorEntities", PictureNeed.Kind.ENTITY, d.impostorEntities, v -> FarConfig.get().impostorEntities = v,
                                 () -> FarConfig.get().impostorEntities))
-                        .addOption(mode(b, "impostorPlayers", d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
+                        .addOption(mode(b, "impostorPlayers", PictureNeed.Kind.PLAYER, d.impostorPlayers, v -> FarConfig.get().impostorPlayers = v,
                                 () -> FarConfig.get().impostorPlayers))
                         .addOption(impact(b.createEnumOption(id("impostorBirds"), BirdPictures.class)
                                 .setName(Component.translatable(KEY + "impostorBirds"))
-                                .setTooltip(FarConfigScreen.modeTooltip("impostorBirds", Simplification.FLAT))
+                                .setTooltip(p -> withMemory(FarConfigScreen.modeTooltip("impostorBirds", Simplification.FLAT),
+                                        s -> s.mode(PictureNeed.Kind.BIRD, FarConfig.get().skyBirds && FarConfig.get().birdModels() ? p.mode : Simplification.OFF)))
                                 .setElementNameProvider(p -> FarConfigScreen.modeName(p.mode))
                                 .setDefaultValue(BirdPictures.of(d.impostorBirds))
                                 .setStorageHandler(storage)
                                 .setBinding(p -> FarConfig.get().impostorBirds = p.mode,
                                         () -> BirdPictures.of(FarConfig.get().impostorBirds)), "impostorBirds"))
                         .addOption(bool(b, "impostorAnimation", d.impostorAnimation,
-                                v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation)
+                                v -> FarConfig.get().impostorAnimation = v, () -> FarConfig.get().impostorAnimation,
+                                v -> withMemory(tooltip("impostorAnimation"), s -> s.animation = v))
                                 .setEnabledProvider(any(PICTURED), ids(PICTURED)))
                         .addOption(bool(b, "impostorPlayerPostures", d.impostorPlayerPostures,
-                                v -> FarConfig.get().impostorPlayerPostures = v, () -> FarConfig.get().impostorPlayerPostures)
+                                v -> FarConfig.get().impostorPlayerPostures = v, () -> FarConfig.get().impostorPlayerPostures,
+                                v -> withMemory(tooltip("impostorPlayerPostures"), s -> s.postures = v))
                                 .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers")))
                         .addOption(opens(b, "impostorOctaSettings", OctahedralScreen::new))
                         .addOption(blocks(b, "impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE, d.impostorDistance,
@@ -124,13 +128,13 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 d.impostorMobMemory, v -> FarConfig.get().impostorMobMemory = v,
                                 () -> FarConfig.get().impostorMobMemory,
                                 unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY),
-                                v -> VideoMemoryText.after(tooltip("impostorMobMemory"), GraphicsMemory.read(), GraphicsMemory.forecast(v, FarConfig.get().impostorPlayerMemory)))
+                                v -> withMemory(tooltip("impostorMobMemory"), s -> s.mobMegabytes = v))
                                 .setEnabledProvider(any(NOT_PLAYERS), ids(NOT_PLAYERS)))
                         .addOption(integer(b, "impostorPlayerMemory", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
                                 d.impostorPlayerMemory, v -> FarConfig.get().impostorPlayerMemory = v,
                                 () -> FarConfig.get().impostorPlayerMemory,
                                 unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY),
-                                v -> VideoMemoryText.after(tooltip("impostorPlayerMemory"), GraphicsMemory.read(), GraphicsMemory.forecast(FarConfig.get().impostorMobMemory, v)))
+                                v -> withMemory(tooltip("impostorPlayerMemory"), s -> s.playerMegabytes = v))
                                 .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers"))))
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(opens(b, "simplificationAdvanced", SimplificationAdvancedScreen::new)));
@@ -277,20 +281,33 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     private OptionBuilder bool(ConfigBuilder b, String name, boolean fallback, Consumer<Boolean> set,
                                java.util.function.Supplier<Boolean> get) {
+        return bool(b, name, fallback, set, get, v -> tooltip(name));
+    }
+
+    /** The same, its tooltip saying something of the value chosen. */
+    private OptionBuilder bool(ConfigBuilder b, String name, boolean fallback, Consumer<Boolean> set,
+                               java.util.function.Supplier<Boolean> get, Function<Boolean, Component> tooltip) {
         return impact(b.createBooleanOption(id(name))
                 .setName(Component.translatable(KEY + name))
-                .setTooltip(tooltip(name))
+                .setTooltip(tooltip)
                 .setDefaultValue(fallback)
                 .setStorageHandler(storage)
                 .setBinding(set, get), name);
     }
 
+    /** {@code tooltip}, then what the graphics card has left and what the images would take with the settings {@code changed}. */
+    private static Component withMemory(Component tooltip, Consumer<PictureNeed.Settings> changed) {
+        PictureNeed.Settings settings = new PictureNeed.Settings(FarConfig.get());
+        changed.accept(settings);
+        return VideoMemoryText.after(tooltip, GraphicsMemory.read(), GraphicsMemory.forecast(settings));
+    }
+
     /** How a kind is simplified, every mode offered: named and explained as on the mod's own screen. */
-    private OptionBuilder mode(ConfigBuilder b, String name, Simplification fallback, Consumer<Simplification> set,
+    private OptionBuilder mode(ConfigBuilder b, String name, PictureNeed.Kind kind, Simplification fallback, Consumer<Simplification> set,
                                java.util.function.Supplier<Simplification> get) {
         return impact(b.createEnumOption(id(name), Simplification.class)
                 .setName(Component.translatable(KEY + name))
-                .setTooltip(FarConfigScreen.modeTooltip(name, Simplification.ALL))
+                .setTooltip(m -> withMemory(FarConfigScreen.modeTooltip(name, Simplification.ALL), s -> s.mode(kind, m)))
                 .setElementNameProvider(FarConfigScreen::modeName)
                 .setDefaultValue(fallback)
                 .setStorageHandler(storage)

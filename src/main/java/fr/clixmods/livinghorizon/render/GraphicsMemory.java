@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
+import fr.clixmods.livinghorizon.render.impostor.PictureNeed;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.ATIMeminfo;
 import org.lwjgl.opengl.GL;
@@ -84,14 +85,15 @@ public final class GraphicsMemory {
 
     /** What the simplified images take of the card, and may take with the settings as they are. */
     public static CardMemory.Forecast forecast() {
-        FarConfig config = FarConfig.get();
-        return forecast(config.impostorMobMemory, config.impostorPlayerMemory);
+        return forecast(new PictureNeed.Settings(FarConfig.get()));
     }
 
-    /** The same with these megabytes for the mobs' images and the players': for a slider not kept yet. */
-    public static CardMemory.Forecast forecast(int mobMegabytes, int playerMegabytes) {
-        return read().forecast(ImpostorAtlas.videoMemory(), ImpostorAtlas.allowed(false, mobMegabytes),
-                ImpostorAtlas.allowed(true, playerMegabytes), LiveTiles.growth(mobMegabytes));
+    /** The same with other settings: for a value not kept yet. */
+    public static CardMemory.Forecast forecast(PictureNeed.Settings settings) {
+        ImpostorAtlas.VideoMemory memory = ImpostorAtlas.videoMemory();
+        long pages = PictureNeed.bytes(ImpostorAtlas.met(), settings);
+        return read().forecast(memory, settings.limit(false), settings.limit(true), LiveTiles.growth(settings.mobMegabytes))
+                .expecting(pages < 0 ? CardMemory.UNKNOWN_BYTES : pages + memory.previews() + memory.baking());
     }
 
     /** Answers {@code card} from now on, or the real one again with null: for the game tests. */

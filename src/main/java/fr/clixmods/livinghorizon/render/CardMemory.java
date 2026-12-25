@@ -67,11 +67,27 @@ public record CardMemory(long total, long free) {
     /**
      * What the simplified images take of the card.
      *
-     * @param now     what they take now
-     * @param more    what the settings let them take on top of it
-     * @param missing how much of {@code more} the card has no room for, 0 when it has or does not say
+     * @param now      what they take now
+     * @param expected what they would take with these settings for the looks met so far
+     *                 ({@link fr.clixmods.livinghorizon.render.impostor.PictureNeed}), {@link #UNKNOWN_BYTES} before any was met
+     * @param more     what the settings let them take on top of {@code now}
+     * @param missing  how much of {@code more} the card has no room for, 0 when it has or does not say
      */
-    public record Forecast(State state, long now, long more, long missing) {
+    public record Forecast(State state, long now, long expected, long more, long missing) {
+        /** The same, expecting the images to take {@code bytes} with these settings: never more than {@link #most}. */
+        public Forecast expecting(long bytes) {
+            return new Forecast(state, now, Math.min(bytes, most()), more, missing);
+        }
+
+        public boolean expectedKnown() {
+            return expected >= 0;
+        }
+
+        /** What they are expected to take, or take now when nothing can be expected yet. */
+        public long likely() {
+            return expectedKnown() ? expected : now;
+        }
+
         /** The most they may take with these settings. */
         public long most() {
             return now + more;
@@ -85,29 +101,30 @@ public record CardMemory(long total, long free) {
      */
     public Forecast forecast(ImpostorAtlas.VideoMemory memory, long mobLimit, long playerLimit, long live) {
         long more = Math.max(0, mobLimit - memory.mobs()) + Math.max(0, playerLimit - memory.players()) + live;
-        if (!freeKnown()) return new Forecast(State.UNKNOWN, memory.total(), more, 0);
+        if (!freeKnown()) return new Forecast(State.UNKNOWN, memory.total(), UNKNOWN_BYTES, more, 0);
         long missing = Math.max(0, more - free);
         State state = free < NOTHING_LEFT ? State.FULL
                 : missing > 0 ? State.TOO_MUCH
                 : more > free / 4 * 3 ? State.TIGHT
                 : State.ROOM;
-        return new Forecast(state, memory.total(), more, missing);
+        return new Forecast(state, memory.total(), UNKNOWN_BYTES, more, missing);
     }
 
     /**
      * The parts of a bar of {@code width} pixels that stands for the whole card: what the rest of the
-     * machine takes, what the simplified images take now, and what they may still take; what is left is
-     * free. Never more than the bar in all, and a pixel at least for what is not nothing. Null when the
+     * machine takes, what the simplified images are expected to take with these settings, and the most
+     * they may take past it; what is left is free. Never more than the bar in all, and a pixel at least for what is not nothing. Null when the
      * card does not say enough.
      */
     public int[] bar(Forecast forecast, int width) {
         if (!totalKnown() || !freeKnown()) return null;
         long used = total - free, own = Math.min(used, forecast.now());
-        int others = pixels(used - own, width), now = pixels(own, width), more = pixels(forecast.more(), width);
-        now = Math.min(now, width);
-        others = Math.min(others, width - now);
-        more = Math.min(more, width - now - others);
-        return new int[]{others, now, more};
+        int others = pixels(used - own, width), likely = pixels(forecast.likely(), width);
+        int more = pixels(forecast.most() - forecast.likely(), width);
+        likely = Math.min(likely, width);
+        others = Math.min(others, width - likely);
+        more = Math.min(more, width - likely - others);
+        return new int[]{others, likely, more};
     }
 
     private int pixels(long bytes, int width) {

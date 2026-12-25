@@ -1620,12 +1620,15 @@ come back, add it here in the same pull request: this file is what the next sess
   belongs to a `DebugTopic` (`blocks`), which every view goes through (the panel's pages, the F3
   entries, the performance log). Never write a line into one view alone. An entry's id is kept in the
   player's file of F3 lines: never rename one.
-- **The graphics card's memory unknown or wrong** (*Mob Picture Memory*'s bar missing, an error with
+- **The graphics card's memory unknown or wrong** (the bar above the settings missing, an error with
   room left): `GraphicsMemory` has only what the driver says; without `GL_NVX_gpu_memory_info`,
   `GL_ATI_meminfo` or Vulkan's memory budget the free part is unknown and nothing is an error. The
   system's total comes from OSHI, which tops out at 4 GB on some Windows drivers and is then left
   out. llvmpipe answers random numbers: a renderer of the processor's is unknown
-  (`CardMemory.drawsOnProcessor`). A setting off (*Simplified Mobs* and the rest) counts for nothing (`ImpostorAtlas.allowed`).
+  (`CardMemory.drawsOnProcessor`). A setting off (*Simplified Mobs* and the rest) counts for nothing (`PictureNeed.Settings.limit`).
+  What the images would take with other settings is an estimate (`PictureNeed`, from the looks met): a
+  setting that changes how large or how many sheets are goes into it, or the bar above the settings
+  does not move with it; the `videomemoryleft` scenario compares it with what they then take.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in

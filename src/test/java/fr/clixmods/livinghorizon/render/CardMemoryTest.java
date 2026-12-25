@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.render.CardMemory.State;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,6 +53,18 @@ class CardMemoryTest {
         assertEquals(0, card(8192, 6000).forecast(TAKEN, 64 * MB, 16 * MB, 0).more());
         // Under a shader pack the live texture grows beside the pages.
         assertEquals(252 * MB, card(8192, 6000).forecast(TAKEN, 64 * MB, 16 * MB, 252 * MB).more());
+    }
+
+    @Test
+    void showsWhatIsExpectedInPlaceOfWhatIsTaken() {
+        CardMemory card = card(1000, 500);
+        CardMemory.Forecast forecast = card.forecast(TAKEN, 200 * MB, 50 * MB, 0);
+        assertEquals(150 * MB, forecast.likely(), "nothing met yet: what is taken");
+        // 350 MB of the others, 100 expected, and up to 280 in all, on a bar of a pixel per MB.
+        assertArrayEquals(new int[]{350, 100, 180}, card.bar(forecast.expecting(100 * MB), 1000));
+        assertArrayEquals(new int[]{350, 250, 30}, card.bar(forecast.expecting(250 * MB), 1000));
+        assertEquals(280 * MB, forecast.expecting(900 * MB).expected(), "never past the most");
+        assertFalse(forecast.expecting(CardMemory.UNKNOWN_BYTES).expectedKnown());
     }
 
     @Test

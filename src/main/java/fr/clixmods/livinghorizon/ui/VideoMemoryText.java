@@ -35,8 +35,11 @@ public final class VideoMemoryText {
         return card.totalKnown() ? lang.get(KEY + "cardTotal", megabytes(card.total())) : lang.get(KEY + "cardUnknown");
     }
 
-    /** What the simplified images take now, and may take with these settings. */
+    /** What the simplified images take now, would take with these settings once that can be told, and the most they may. */
     public static String usage(Lang lang, CardMemory.Forecast forecast) {
+        if (forecast.expectedKnown()) {
+            return lang.get(KEY + "usageExpected", megabytes(forecast.now()), megabytes(forecast.expected()), megabytes(forecast.most()));
+        }
         return lang.get(KEY + "usage", megabytes(forecast.now()), megabytes(forecast.most()));
     }
 

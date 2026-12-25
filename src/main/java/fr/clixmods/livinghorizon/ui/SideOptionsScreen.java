@@ -47,6 +47,7 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
     @Override
     protected void init() {
         forgetDistances();
+        addVideoMemory();
         addTitle();
         //? if >=1.20.5 {
         list = layout.addToContents(new OptionsList(minecraft, width, height, this));
@@ -77,6 +78,18 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
         layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(200).build());
     }
     *///?}
+
+    /** The graphics card's memory, between the title and the rows, which scroll under it; null on the screens without. */
+    private @Nullable VideoMemoryPanel videoMemory;
+
+    /** Whether the graphics card's memory stays above the rows: a screen whose settings weigh on it says yes. */
+    protected boolean showsVideoMemory() {
+        return false;
+    }
+
+    private void addVideoMemory() {
+        videoMemory = showsVideoMemory() ? addRenderableWidget(new VideoMemoryPanel(font)) : null;
+    }
 
     /** A title over part of a group of settings, in grey under the group's own. */
     protected final void subheader(Component title) {
@@ -261,6 +274,7 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
     @Override
     protected void init() {
         forgetDistances();
+        addVideoMemory();
         super.init();
     }
     //?}
@@ -402,5 +416,20 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
                 widget.setX(widget.getX() - shift);
             }
         }
+        if (videoMemory == null) return;
+        int top = layout.getHeaderHeight() + 2;
+        videoMemory.place(panel, top);
+        if (list != null) lower(panel, top + VideoMemoryPanel.HEIGHT + 4, height - layout.getFooterHeight());
+    }
+
+    /** The rows between {@code top} and {@code bottom}, under the graphics card's memory. */
+    private void lower(int width, int top, int bottom) {
+        //? if >=1.20.5 {
+        list.updateSizeAndPosition(width, bottom - top, top);
+        //?} elif >=1.20.3 {
+        /*list.setRectangle(width, bottom - top, 0, top);
+        *///?} else {
+        /*list.updateSize(width, bottom - top, top, bottom);
+        *///?}
     }
 }

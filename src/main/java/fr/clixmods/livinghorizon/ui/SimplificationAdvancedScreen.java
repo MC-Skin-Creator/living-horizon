@@ -35,6 +35,11 @@ public final class SimplificationAdvancedScreen extends SideOptionsScreen {
     }
 
     @Override
+    protected boolean showsVideoMemory() {
+        return true;
+    }
+
+    @Override
     public void removed() {
         FarConfig.save();
     }

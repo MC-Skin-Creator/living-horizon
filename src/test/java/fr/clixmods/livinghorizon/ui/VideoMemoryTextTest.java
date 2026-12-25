@@ -22,8 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VideoMemoryTextTest {
     private static final Path LANG = Path.of("..", "..", "src", "main", "resources", "assets", "livinghorizon", "lang");
     private static final long MB = 1L << 20;
-    /** A row of the settings, two lines high. */
-    private static final int ROOM = 310;
+    /** The panel above the settings, whose text has two lines. */
+    private static final int ROOM = VideoMemoryPanel.ROOM;
     private static final ImpostorAtlas.VideoMemory NONE = new ImpostorAtlas.VideoMemory(0, 0, 0, 0);
 
     private static DebugPages.Lang lang(Path file) throws IOException {
@@ -68,8 +68,11 @@ class VideoMemoryTextTest {
                 // A line broken at a space leaves some of its room unused.
                 assertTrue(font.width(warning) <= 2 * ROOM - 40, name + ": " + font.width(warning) + " for " + warning);
             }
-            String usage = VideoMemoryText.usage(lang, over.forecast(new ImpostorAtlas.VideoMemory(2000 * MB, 0, 0, 0), 8192 * MB, 1024 * MB, 0));
-            assertTrue(font.width(usage) <= 2 * ROOM - 40, name + ": " + usage);
+            CardMemory.Forecast taken = over.forecast(new ImpostorAtlas.VideoMemory(2000 * MB, 0, 0, 0), 4096 * MB, 2048 * MB, 0);
+            for (CardMemory.Forecast forecast : new CardMemory.Forecast[]{taken, taken.expecting(3000 * MB)}) {
+                String usage = VideoMemoryText.usage(lang, forecast);
+                assertTrue(font.width(usage) <= 2 * ROOM - 40, name + ": " + font.width(usage) + " for " + usage);
+            }
         }
     }
 }

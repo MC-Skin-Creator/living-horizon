@@ -1821,11 +1821,23 @@ anew, even after a failed bake.
 
 ### The graphics card's memory
 
-Under *Mob Picture Memory* and *Player Picture Memory* a bar stands for the whole card: what others
-use, what the pictures take now, what these settings still let them take (under a shader pack, what the
-live texture may grow to as well, `LiveTiles.growth`), what is free. When that is
+Above the rows of the mod's screen, of the octahedral settings and of the advanced ones, a panel that
+never scrolls (`VideoMemoryPanel`, `SideOptionsScreen.showsVideoMemory`) holds a bar for the whole card:
+what others use, about what the pictures take with these settings, the most they may take (under a shader
+pack, what the live texture may grow to as well, `LiveTiles.growth`), what is free. When the most is
 more than is left, or nothing is left, the text under it is an error in red; Sodium's page says the
-same at the end of both settings' tooltips, and the debug panel, F3 and the pictures' screen too.
+same at the end of the tooltips of the settings that weigh on it, for the value chosen there, and the
+debug panel, F3 and the pictures' screen too.
+
+What the pictures take with these settings is worked out by `PictureNeed`, before anything is made
+again: the looks met so far (`ImpostorAtlas.met`, once a second), each with the sheets its kind's mode,
+*Animated Pictures*, *Player Postures* and, under a shader pack, *Shader Lighting* give it, of the rows
+*Octahedral Grid* gives, in whole pages. How much of its rows a sheet keeps once trimmed, how many need
+a normal map apart (*Normal Map*) and how many have a glow layer are read from the sheets there are. Before
+any look was met, on the title screen, there is no estimate and only the two memory settings move the bar. What is
+taken now does not come down with the settings at once: the sheets made with the older ones stay for
+coming back, and give way when room is needed.
+
 `GraphicsMemory` asks the driver, once a second at most and only while something shows it:
 
 | Graphics | Total | Free |
@@ -1839,7 +1851,8 @@ same at the end of both settings' tooltips, and the debug panel, F3 and the pict
 Without the free part there is nothing to compare with, and never an error. A processor's own
 graphics count the system's memory they may take. `CardMemory` compares and `VideoMemoryText` puts it
 in words, both without the game: `CardMemoryTest` and `VideoMemoryTextTest` check them; the
-`videomemoryleft` scenario puts made-up cards (`GraphicsMemory.pretend`) under the settings, and the `sodium` one
+`videomemoryleft` scenario puts made-up cards (`GraphicsMemory.pretend`) above the settings and compares the
+estimate with what the pictures take once made again with a finer grid, and the `sodium` one
 reads Sodium's tooltips.
 
 ## Far terrain depth

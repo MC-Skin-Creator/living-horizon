@@ -235,15 +235,64 @@ public final class ImpostorAtlas {
         return budget(players);
     }
 
+    /** Nanoseconds the count of the looks met is kept: thousands of sheets are gone through for it. */
+    private static final long MET_KEPT = 1_000_000_000L;
+    private static PictureNeed.@Nullable Met met;
+    private static long metAt;
+
     /**
-     * What the images may take with {@code megabytes} set for the players, or for the mobs, their
-     * entities and the birds: nothing while none of them is simplified, whatever the setting says.
+     * The looks pictured so far or waiting to be, and how their sheets turned out: what
+     * {@link PictureNeed} works out other settings from. A second old at most, on the render thread.
      */
-    public static long allowed(boolean players, int megabytes) {
-        FarConfig config = FarConfig.get();
-        boolean used = players ? config.impostorPlayers.on()
-                : config.impostors.on() || config.impostorEntities.on() || config.impostorBirds.on();
-        return used ? (long) megabytes << 20 : 0;
+    public static PictureNeed.Met met() {
+        long now = System.nanoTime();
+        if (met != null && now - metAt < MET_KEPT) return met;
+        metAt = now;
+        Map<PictureNeed.Kind, Set<ImpostorKey>> all = new java.util.EnumMap<>(PictureNeed.Kind.class);
+        Set<ImpostorKey> walking = new HashSet<>(), flying = new HashSet<>();
+        java.util.function.Consumer<ImpostorKey> count = key -> {
+            ImpostorKey.Figure figure = ImpostorKey.figure(key);
+            all.computeIfAbsent(kind(figure.key()), k -> new HashSet<>()).add(figure.key());
+            if (figure.walking()) walking.add(figure.key());
+            if (figure.flying()) flying.add(figure.key());
+        };
+        ALLOCATOR.forEach((key, sheet) -> count.accept(key));
+        QUEUED.forEach(count);
+        Map<PictureNeed.Kind, PictureNeed.Looks> looks = new java.util.EnumMap<>(PictureNeed.Kind.class);
+        all.forEach((kind, keys) -> looks.put(kind, new PictureNeed.Looks(keys.size(),
+                (int) keys.stream().filter(walking::contains).count(), (int) keys.stream().filter(flying::contains).count())));
+        return met = new PictureNeed.Met(looks, measured(false), measured(true), octahedralShaderWanted, BACKEND.readsDepth(),
+                BACKEND.reliefs() && ShaderPacks.readsNormalMaps(), tileBytes(PLAIN), tileBytes(NORMAL_MAPPED));
+    }
+
+    private static PictureNeed.Kind kind(ImpostorKey figure) {
+        return FIGURES.contains(figure) ? PictureNeed.Kind.BIRD
+                : player(figure) ? PictureNeed.Kind.PLAYER
+                : MobKinds.creature(figure.type()) ? PictureNeed.Kind.MOB : PictureNeed.Kind.ENTITY;
+    }
+
+    /** How the sheets of the players, or of the mobs, turned out: see {@link PictureNeed.Measured}. */
+    private static PictureNeed.Measured measured(boolean players) {
+        // Rows of every sheet, those of a page with a glow layer; of the octahedral ones, as baked and
+        // once trimmed; of those with normal maps, all and the ones with it apart.
+        long[] rows = new long[6];
+        ALLOCATOR.forEach((key, sheet) -> {
+            if (player(key) != players) return;
+            int run = ALLOCATOR.run(sheet.index());
+            rows[0] += run;
+            if (GLOWS.containsKey(sheet.page())) rows[1] += run;
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            if (octa == null) return;
+            rows[2] += ImpostorViews.tall(octa.grid());
+            rows[3] += run;
+            if (!octa.normals()) return;
+            rows[4] += run;
+            if (sheet.layout() == NORMAL_MAPPED) rows[5] += run;
+        });
+        PictureNeed.Measured usual = PictureNeed.Measured.USUAL;
+        return new PictureNeed.Measured(rows[2] == 0 ? usual.trimmed() : (double) rows[3] / rows[2],
+                rows[4] == 0 ? usual.apart() : (double) rows[5] / rows[4],
+                rows[0] == 0 ? usual.glowing() : (double) rows[1] / rows[0]);
     }
 
     /**

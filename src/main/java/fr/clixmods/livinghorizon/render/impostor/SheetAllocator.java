@@ -213,7 +213,7 @@ final class SheetAllocator<K, T> {
             if (start >= 0) return take(number, page, start, tall);
         }
         long cost = tileCost.applyAsLong(layout), left = budget.of(players) - taken(players);
-        int tiles = Math.max(tall, Math.min(LARGEST, FIRST_TILES << Math.min(count / 2, 2)));
+        int tiles = Math.max(tall, pageTiles(count));
         // Pages left empty (another layout no longer asked for, or too short) give their room back first.
         if (tiles * cost > left && releaseEmpty(players)) left = budget.of(players) - taken(players);
         if (tiles * cost > left) tiles = (int) Math.min(tiles, left / Math.max(1, cost));
@@ -261,7 +261,7 @@ final class SheetAllocator<K, T> {
                 textures.release(out, pages.get(out).texture);
                 pages.set(out, null);
             }
-            int tiles = (int) Math.max(tall, Math.min(Math.min(LARGEST, FIRST_TILES << Math.min(count / 2, 2)), left / Math.max(1, cost)));
+            int tiles = (int) Math.max(tall, Math.min(pageTiles(count), left / Math.max(1, cost)));
             int opened = open(players, layout, tiles);
             return take(opened, pages.get(opened), 0, tall);
         }
@@ -294,6 +294,11 @@ final class SheetAllocator<K, T> {
         page.taken.set(start, start + tall);
         page.runs[start] = tall;
         return number * STRIDE + start;
+    }
+
+    /** Tile rows of the page opened after {@code count} others of its budget and layout. */
+    static int pageTiles(int count) {
+        return Math.min(LARGEST, FIRST_TILES << Math.min(count / 2, 2));
     }
 
     /** Tile rows of the run at {@code index}, 0 for none. */
