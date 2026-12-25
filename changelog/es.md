@@ -2,6 +2,13 @@
 
 ## Próxima versión
 
+## 0.23.0 — 2026-12-25
+
+### Cliente
+
+#### Añadido
+- Mmm… ¿acaba de cruzar algo el cielo nocturno? 😉
+
 ## 0.22.1 — 2026-12-23
 
 ### Cliente
