@@ -265,11 +265,12 @@ public final class FarPlayerTracker {
             Profile.end(Profile.Section.TICK_AMBIENCE, ambient);
         }
         // A mount drawn under its far rider is not drawn again on its own.
+        FarPlayer.share(players.values());
         Map<UUID, Vec3> carried = new HashMap<>();
         Map<UUID, Float> carriedYaw = new HashMap<>();
         for (FarPlayer player : players.values()) {
             UUID mount = player.carriedMount();
-            if (mount == null) continue;
+            if (mount == null || player.aboard()) continue;
             Entity copy = player.mountCopy();
             carried.put(mount, copy != null ? copy.position() : new Vec3(player.x(), player.y(), player.z()));
             carriedYaw.put(mount, copy != null ? copy.getYRot() : player.yaw());

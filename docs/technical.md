@@ -81,7 +81,12 @@ client class.
   of it) is drawn closer along the same line of sight and smaller by the same ratio: the same
   picture, but in front of the terrain between.
 - **Mounts.** A player is drawn on the mob they ride (`FarPlayer.mountPuppet`), and the
-  remembered mobs leave that mob out (`MobMemory.carried`), so it is never drawn twice.
+  remembered mobs leave that mob out (`MobMemory.carried`), so it is never drawn twice. Several
+  players on one mount or ship: `FarPlayer.share` names the one who draws it, the others only sit.
+  A boat or a ship standing still keeps the way it faced, or the server's last word on it; a living
+  mount turns with its rider.
+- **The dead.** A player waiting to respawn is left out by the server (`PositionPublisher.gone`),
+  or their copy would stand where they fell.
 - **Elytras.** A player the server says is gliding flies: `FarPlayer.glide` sets the copy's
   gliding flag, counts its `fallFlyTicks` (the body lies along the flight after ten) and, from
   1.21.2, ticks its `ElytraAnimationState` (the wings spread), all of which the game does in
@@ -503,6 +508,9 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   the file, which never brings it back. A save waits for the read first.
   A mob that leaves joins the list drawn at once, all those that left in one go added together.
 - **Forgetting.** Coming back within range of a remembered mob that is not there forgets it.
+  One seen to die, or taken out of the world where the server would still send it
+  (`MobMemory.goneInSight`), is forgotten at once, and the server's words on the mobs gathered
+  before that are not believed of it (`MobMemory.departed`, `SharedPositions.mobWords`).
 - **Every kind of mob**, the game's and other mods', is shown from the start, walking, then left
   as the player sets it (`knownMobTypes`, offered once the game has registered them). Each client
   remembers other mods' mobs itself: the server only shares vanilla kinds.
