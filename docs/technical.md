@@ -2275,6 +2275,9 @@ game with Distant Horizons (26.3, `--with distanthorizons`), its fog made thick 
 blocks. `/livinghorizon lod` says whose fog the figures get, its ramps in blocks, and how many
 frames it was bound (`FarFog.status`, the *Fog on distant figures* line).
 
+`FogRendererMixin` writes ours next to the game's own fog alone: up to 1.21.11 Distant Horizons calls
+`setupFog` on a `FogRenderer` of its own every frame, to read the fog's colour.
+
 Before 1.21.6 the game's fog is not a buffer but one value (`RenderSystem`'s fog start, end,
 shape and colour; `FogParameters` from 1.21.2), read by every draw until it is set again, and
 a single ramp, smooth (`smoothstep`) from its start to its end. Distant Horizons pushes it out

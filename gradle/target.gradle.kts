@@ -228,6 +228,7 @@ extra["lhMixins"] = buildList {
     if (atLeast("1.21.6")) {
         // Voxy's fog on the entities: the overworld's own fog past the render distance came in 1.21.6.
         add("FogRendererMixin")
+        if (!atLeast("26.1")) add("GameRendererFogAccessor")
         add("GuiRendererMixin")
     } else {
         add("LevelRendererTargetMixin")
