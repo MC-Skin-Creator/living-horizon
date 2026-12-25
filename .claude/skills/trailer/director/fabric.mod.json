@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "lhdirector",
+  "version": "1.0.0",
+  "name": "Living Horizon Director",
+  "description": "Films the game frame by frame for the trailer. Never shipped.",
+  "license": "LicenseRef-LivingHorizon",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["fr.clixmods.trailer.Director"]
+  },
+  "mixins": ["lhdirector.mixins.json"],
+  "depends": {
+    "minecraft": "~26.3",
+    "fabric-api": "*",
+    "livinghorizon": "*"
+  }
+}
