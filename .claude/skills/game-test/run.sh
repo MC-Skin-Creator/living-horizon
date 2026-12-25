@@ -161,6 +161,7 @@ print(builds[0]["downloads"]["server:default"]["url"] if builds else "")')"
     cat >"$SERVER_DIR/server.properties" <<'PROPS'
 server-port=25590
 online-mode=false
+white-list=false
 enable-rcon=true
 rcon.port=25591
 rcon.password=livinghorizon
