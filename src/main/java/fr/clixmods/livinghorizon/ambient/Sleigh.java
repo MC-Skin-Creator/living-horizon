@@ -36,12 +36,12 @@ import java.time.LocalDate;
  * <p>Secret: nothing a player reads (settings, README, changelog) says what it is.
  */
 public final class Sleigh implements Egg {
-    /** Times larger than a player its driver is, so that all of it is seen from the ground. */
-    private static final float SIZE = 6f;
     /** Half the length of its way, in blocks; blocks a tick it flies. */
     private static final double HALF = 900, SPEED = 1.6;
     /** Blocks across from the player the middle of its way passes, and blocks above their eye: at least, and the spread. */
-    private static final double PASS = 110, PASS_MORE = 40, ABOVE = 65, ABOVE_MORE = 20;
+    private static final double PASS = 70, PASS_MORE = 25, ABOVE = 100, ABOVE_MORE = 15;
+    /** The height it stays under, below the clouds, unless the player's eye is above {@link #ALOFT}. */
+    private static final double UNDER_CLOUDS = 178, ALOFT = 140;
     /** Blocks it keeps above the ground under its way; blocks between two looks at it. */
     private static final double CLEAR = 30, STEP = 16;
     /** It rises and dips as it goes, each of the train in its turn: blocks, and radians a block. */
@@ -49,19 +49,19 @@ public final class Sleigh implements Egg {
     /** Blocks over which it grows out of the horizon, and shrinks into it. */
     private static final double GROW = 160;
     /** Degrees it leans towards the player, showing who is aboard. */
-    private static final float LEAN = 14f;
+    private static final float LEAN = 26f;
     /** Its share of how far the land is clear of fog that it is drawn within, the same on screen from farther. */
     private static final double CLEAR_SHARE = 0.8;
     /** Ticks after dusk before it comes, at least and the spread. */
     private static final int EARLIEST = 100, SPREAD = 700;
     /** The light of the sky at the player's eye from which they are near enough to it to see it pass. */
     private static final int OUTSIDE = 8;
-    /** The reindeer: pairs, the blocks between two of them and to the first, how far each is to the side, before {@link #SIZE}. */
+    /** The reindeer: pairs, the blocks between two of them and to the first, how far each is to the side. */
     private static final int PAIRS = 4;
     private static final float FIRST = 3.6f, APART = 2.3f, ASIDE = 0.55f;
     /** The gold it leaves: motes, the blocks between two, before they are gone. */
     private static final int MOTES = 150;
-    private static final double MOTE_EVERY = 1.1;
+    private static final double MOTE_EVERY = 0.5;
     /** Blocks from the player its bells are heard from, how far off it may be; ticks between two rings. */
     private static final double BELLS_AT = 8, HEARD = 420;
     private static final int RING = 5;
@@ -122,6 +122,7 @@ public final class Sleigh implements Egg {
         dirX = -fz * side;
         dirZ = fx * side;
         high = self.getEyeY() + ABOVE + random.nextDouble() * ABOVE_MORE;
+        if (self.getEyeY() < ALOFT) high = Math.min(high, UNDER_CLOUDS);
         // Over any mountain on its way, as far as the blocks are known here.
         for (double along = 0; along <= HALF * 2; along += STEP) {
             Vec3 at = at(along);
@@ -211,7 +212,7 @@ public final class Sleigh implements Egg {
         // Nearer and smaller in proportion past the clear terrain, the same on screen: never the colour of the fog.
         double reach = Math.min(DepthFar.of(Minecraft.getInstance()) * 0.95, Sight.reach() * CLEAR_SHARE);
         float pull = distance > reach ? (float) (reach / distance) : 1f;
-        GhostRenderer.noteDistance(distance * pull + (FIRST + APART * PAIRS) * SIZE);
+        GhostRenderer.noteDistance(distance * pull + FIRST + APART * PAIRS);
         float grown = (float) Mth.clamp(Math.min(along, HALF * 2 - along) / GROW, 0, 1);
         float t = age + partial;
         // To the player, along +x and +z of a sleigh that faces its way.
@@ -224,10 +225,10 @@ public final class Sleigh implements Egg {
         pose.scale(pull, pull, pull);
         boolean plain = SkyGlow.plain();
         collector.drawOver(pose, SkyGlow.type(plain), (at, out) -> trail(at, out, along, grown, t, plain));
-        pose.scale(SIZE * grown, SIZE * grown, SIZE * grown);
+        pose.scale(grown, grown, grown);
+        pose.mulPose(Axis.ZP.rotationDegrees(-side * LEAN));
 
         pose.pushPose();
-        pose.mulPose(Axis.ZP.rotationDegrees(-side * LEAN));
         slope(pose, along);
         SleighModel.sleigh(pose, collector, t, side, Mth.clamp((float) Math.toDegrees(Math.atan2(across, ahead)), -80f, 80f), Ufo.BRIGHT);
         pose.popPose();
@@ -237,8 +238,8 @@ public final class Sleigh implements Egg {
             // The last alone, in front of them all.
             boolean leads = pair == PAIRS;
             float z = FIRST + pair * APART;
-            double there = along + z * SIZE;
-            float y = (float) ((wave(there) - wave(along)) / SIZE);
+            double there = along + z;
+            float y = (float) (wave(there) - wave(along));
             for (int s = -1; s <= 1; s += 2) {
                 float aside = s * ASIDE;
                 SleighModel.trace(pose, collector, leads ? s * 0.27f : aside, tiedY, tiedZ, y + 1.18f, z, Ufo.BRIGHT);
@@ -272,13 +273,13 @@ public final class Sleigh implements Egg {
             float old = (float) ((along - left) / (MOTES * MOTE_EVERY));
             // Its place round the way, its colour and its twinkle, its own for good.
             float a = scatter(n, 1), b = scatter(n, 2), c = scatter(n, 3);
-            float spread = 2f + 5f * old;
-            float px = (a - 0.5f) * 2f * spread, py = (float) (wave(left) - wave(along)) + 1f + (b - 0.5f) * spread - 9f * old * old;
+            float spread = 0.7f + 2.3f * old;
+            float px = (a - 0.5f) * 2f * spread, py = (float) (wave(left) - wave(along)) + 0.5f + (b - 0.5f) * spread - 4f * old * old;
             float twinkle = 0.6f + 0.4f * Mth.sin(t * 0.5f + c * 40f);
-            float r = grown * (0.5f - 0.35f * old) * (0.6f + 0.7f * c);
+            float r = grown * (0.2f - 0.13f * old) * (0.6f + 0.7f * c);
             int alpha = Math.round(255 * (1 - old) * twinkle);
             boolean white = c > 0.7f;
-            SkyGlow.cube(at, out, px, py, (float) (left - along) - SIZE, r, 255, white ? 250 : 214, white ? 235 : 110, alpha, plain);
+            SkyGlow.cube(at, out, px, py, (float) (left - along) - 1.6f, r, 255, white ? 250 : 214, white ? 235 : 110, alpha, plain);
         }
     }
 

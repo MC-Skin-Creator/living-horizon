@@ -64,7 +64,7 @@ public final class Egg32 {
         }
         Scene.log("eggs2 ee32 crossed in " + ticks + " ticks, " + (int) nearest + " blocks away at its nearest, " + (int) above + " above the eye");
         if (context.computeOnClient(minecraft -> egg().busy())) throw new AssertionError("ee32 never gone");
-        if (above < 50 || nearest > 220) throw new AssertionError("ee32 not high in the sky, or too far");
+        if (above < 90 || nearest > 220) throw new AssertionError("ee32 not high in the sky, or too far");
     }
 
     /** Whether it comes by chance within three seconds. */

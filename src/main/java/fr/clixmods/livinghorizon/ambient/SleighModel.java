@@ -108,8 +108,8 @@ final class SleighModel {
     /** Where the traces are tied: on the sleigh, ahead of its middle and above its runners. */
     static final float TIED_Z = 1.4f, TIED_Y = 1.1f;
 
-    /** The height of the bench; the driver's size against the sleigh's, and how far forward he sits. */
-    private static final float BENCH = 0.86f, DRIVER_SIZE = 1.4f, DRIVER_Z = 0.14f;
+    /** How far forward the driver sits. */
+    private static final float DRIVER_Z = 0.14f;
 
     private SleighModel() {
     }
@@ -122,11 +122,8 @@ final class SleighModel {
     static void sleigh(PoseStack pose, Sink sink, float t, int side, float headYaw, int light) {
         draw(pose, sink, HULL, light);
         draw(pose, sink, LOAD, light);
-        // The driver, larger than his sleigh would have him: he is who one looks for.
         pose.pushPose();
-        pose.translate(0f, BENCH, DRIVER_Z);
-        pose.scale(DRIVER_SIZE, DRIVER_SIZE, DRIVER_SIZE);
-        pose.translate(0f, -BENCH, 0f);
+        pose.translate(0f, 0f, DRIVER_Z);
         draw(pose, sink, DRIVER, light);
         pose.pushPose();
         pose.translate(0f, 1.64f, -0.12f);
