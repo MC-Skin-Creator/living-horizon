@@ -90,7 +90,8 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
     /** The main world's folder, which a vanilla or modded server calls the world: its file moves with it. */
     @Override
     public Path worldFolder() {
-        return Bukkit.getWorlds().get(0).getWorldFolder().toPath();
+        World main = Bukkit.getWorlds().get(0);
+        return WorldFolder.of(main.getWorldFolder().toPath(), main.getKey().getNamespace(), main.getKey().getKey());
     }
 
     @Override

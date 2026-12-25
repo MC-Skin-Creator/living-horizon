@@ -14,7 +14,7 @@ that server here · ❌ not done · — not possible there.
 | Platform | Jar | Game versions | Checked | Notes |
 |---|---|---|---|---|
 | Fabric, Quilt, NeoForge, Forge server | the mod | the mod's nodes | ✅ `dedicated`, `lanshare` | the reference: `PositionPublisher` |
-| Paper | `livinghorizon-plugin` | 1.20.1 and later (`api-version: 1.20`) | ✅ `pluginserver` on Paper 1.21.11 (build 133) | compiled against 1.20.1 and 26.3's API |
+| Paper | `livinghorizon-plugin` | 1.20.1 and later (`api-version: 1.20`) | ✅ `pluginserver` on Paper 1.21.11 (build 133) and 26.3 (build 278) | compiled against 1.20.1 and 26.3's API |
 | Purpur, Pufferfish, Leaf | `livinghorizon-plugin` | as Paper | 🟡 | Paper's API, unchanged |
 | Spigot, CraftBukkit | `livinghorizon-plugin` | 1.20.1 and later | ✅ `pluginserver` on Spigot 1.21.11 (BuildTools) | before 1.20.6: no entity's data (below) |
 | Folia | `livinghorizon-plugin` | 1.20.1 and later (`folia-supported`) | ✅ `pluginserver` on Folia 1.21.11 | from snapshots on each player's region thread (below) |

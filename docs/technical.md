@@ -209,7 +209,8 @@ the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, 
 - A message goes on `livinghorizon:positions` as a plugin message, its length first as a VarInt,
   which is how every loader's codec reads a byte array (`plugin/Channel`); only to a player whose
   client registered the channel (`minecraft:register`).
-- The world's file is the mod's (`livinghorizon-positions.dat` in the main world's folder), and the
+- The world's file is the mod's (`livinghorizon-positions.dat` in the world's own folder, found by
+  `plugin/WorldFolder`: Paper 26.3 gives `world/dimensions/minecraft/overworld` for the main world), and the
   owner's settings the same file, in `plugins/LivingHorizon/livinghorizon-server.json`.
 - Not shared by a plugin yet: the players the world saved before it first ran, and the mobs of
   unexplored land the server works out from the seed (the seed itself is shared, for the main

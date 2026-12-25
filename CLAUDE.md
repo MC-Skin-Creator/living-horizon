@@ -1413,6 +1413,9 @@ come back, add it here in the same pull request: this file is what the next sess
   server behind (a shutdown hook): "Failed to bind to port" in `server.log` is one still running.
   On Folia, "Thread failed main thread check" or an entity read wrong: something read a player or a
   mob off its region's thread; only `FoliaServer.capture` (on the player's own scheduler) reads them.
+  Offline players and remembered mobs of the world's file missing on Paper 26.x alone: `getWorldFolder()`
+  gives the dimension's folder there (`world/dimensions/minecraft/overworld`), and the mod's files are in
+  `world`. Anything a plugin keeps with the world goes through `WorldFolder.of`.
 - **One server's offline players or mobs on another of the same network** (behind Velocity or
   BungeeCord): every backend answers at the proxy's address, which keys what the client remembers.
   Each server names its world (`PositionsMessage.WORLD`, from `livinghorizon-world.txt` beside its
