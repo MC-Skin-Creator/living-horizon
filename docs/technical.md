@@ -194,6 +194,22 @@ alone. An unknown key is said in the console and dropped.
 `track/ShareRules` decides, for each player sent the lists, who is left out, with no type of
 the game's but a team's name:
 
+- `maxSharedMobs` (20000) bounds the mobs the server remembers, saves and shares, those seen
+  longest ago forgotten first; -1 is no limit, below it is read as -1. `track/RememberedMobs`
+  keeps them in that order and in a grid of 128-block squares per dimension, one slot per mob
+  (a mob seen again in its square touches the grid not at all): a player's full update looks
+  at the squares within 2048 blocks only, or at the squares holding mobs when there are fewer,
+  the nearest first, and the message is filled square by square in one pass
+  (`PositionsMessage.mobs(dimension, x, z, radius, cells)`). Full at the game's 1 MiB, it stops,
+  and the circle shrinks short of the nearest mob left out. A mob sent past the circle is only
+  out of it. `MobGridBenchmarkTest` (`LH_BENCH=1`, and `LH_POSITIONS_FILE=` a server's file)
+  compares it with a look at every mob. Each slot also keeps its mob's record as the message
+  carries it (`PositionsMessage.ownRecord`: the dimension is the message's own, first in its
+  table, so the bytes are the same for every player), made the first time it is sent and
+  dropped once the mob changes (a mob seen again the same keeps it): a far mob is encoded once,
+  however many players and publications it is sent in. Measured on a real server's file of 4000
+  mobs and 9 players, a second's refresh and every player's full update went from 7.6 to 3.3 ms;
+  grown to 100,000 mobs, from 271 to 37 ms.
 - `seedMobs` (on) and `seedMobRange` (512 blocks, 0 to 2048) share the animals foreseen in the
   chunks not generated yet, with the mobs: off, none are worked out at all. `shareSeed` (off)
   sends the world's seed to the players with the mod, for their game to foresee them anywhere
@@ -237,8 +253,9 @@ its world folder, so that a player who joins later sees them too.
   `livinghorizon-positions.dat.v<version>` first.
 - Players still online when the server stops are kept as they were, as if they logged off
   then.
-- A mob is forgotten when its chunk is loaded and it is not there any more, and the oldest
-  go past 4000 mobs. Every player who logged off is kept, however many.
+- A mob is forgotten when its chunk is loaded and it is not there any more, and the ones seen
+  longest ago go past `maxSharedMobs` (20000; -1 keeps every one, and the file grows with the
+  land explored). Every player who logged off is kept, however many.
 - The first time the server shares in a world (no file yet, or one that did not read or is
   of an older version), it also adds the players the world saved that the file does not have
   (`track/WorldPlayers`: every one in `playerdata`, however many, with their position and
