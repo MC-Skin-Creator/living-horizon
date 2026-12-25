@@ -1,0 +1,76 @@
+---
+name: trailer
+description: Make or change Living Horizon's trailer (or any film of the mod) - the real game plays the shots by itself and is filmed frame by frame, then the takes are cut on the music with titles, labels and sound, in English and French. Use when the user asks for a trailer, a video, gameplay footage or a clip of a feature, a new shot, or the same trailer again for a new version.
+---
+
+# The trailer
+
+Everything is a script: the places, the camera's paths, the cast, the music, the words. The same
+commands give the same film, so a shot is changed by changing its lines, and a new version of the mod
+is filmed again without anyone playing.
+
+```
+python trailer.py prepare                    the game's folder, copied from the launcher's profile
+python trailer.py game                       the game, on a desktop nobody sees (leave it running)
+python trailer.py stage overworld            the cast, once per world
+python trailer.py film village daisy         takes, in 1440p and 60 frames a second
+python trailer.py stop
+python edit.py --language fr                 the film, from the takes there are
+```
+
+Python with numpy, Pillow, OpenCV and scipy; `ffmpeg` on the path; Windows and an NVIDIA card for the
+filming. All it makes goes to `build/trailer/` (git leaves it out), or for the heavy files to the folder
+named in `build/trailer/heavy.txt`. Films and pictures are never committed.
+
+## Who does what
+
+| File | What it holds |
+|---|---|
+| `storyboard.py` | the shots on the music's grid (100 beats a minute: a beat is 36 frames, a bar 144), their words, labels and sounds, and the takes to film for them |
+| `scenes.py` | each scene: the camera's path as a function of the second, the hour, the shader pack and its options, who is there and how they move |
+| `director/` | the mod that films: a clock of its own (each frame is 1/60 s of the game, however long it takes to draw), the camera, the picture sent to ffmpeg. Never shipped |
+| `shots/` | scripts loaded into the running game each time they are asked for: `Film`, `Look` (one picture), `Scout`, `Populate`, `Who`, `Survey`... No restart to change one |
+| `land.py`, `world.py`, `camera.py`, `animatic.py` | the world read from its files, and the shots drawn without the game: frame a shot there first |
+| `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic, and the game's own sounds over it |
+| `edit.py`, `words.py` | the cut: waves between two takes of one path, blur of the fast moves, titles, labels that follow a mob with its real distance |
+
+## Rules
+
+- **The computer is the user's.** The game never starts while they have one open or when memory is
+  short, and leaves by itself when they open one (`watch`): two games at once took all the memory and
+  theirs crashed. Never go around that guard, never stop their game.
+- **Nothing of theirs is changed.** Mods, settings and the world are copied from the profile
+  (`PROFILE`, `WORLD` in `trailer.py`), never written there. Nothing is downloaded.
+- **What is shown is what the mod does.** Far mobs are real ones on the server or the mod's own
+  guesses, drawn by the mod in the game. Mobs may be placed by command, a camp built, a light put; a
+  picture is never painted over, and the "before" is the same path filmed with the mod off.
+- **Players have the game's default skins**: never the skin or the name of someone real, the mod's own
+  test players included.
+- **No easter egg** (`easterEggs` stays off), and the words follow the project's: *mobs*, *guessed
+  mobs*, *offline players*, no promise the mod does not keep.
+- The last picture says it is not an official Minecraft product.
+
+## A new shot
+
+1. **Find the place** on a map of the land (`run Survey`, then `land.py`), and check the lines of sight:
+   a mob needs 70 pixels of height to be seen for what it is. At 1440p a block one block away is
+   `720 / tan(fov / 2)` pixels, divided by its distance: an enderman 400 blocks away wants a lens of 6 degrees.
+2. **Write the scene** in `scenes.py` and the shot in `storyboard.py`; `python storyboard.py` checks the grid.
+3. **Look at it without the game**: `python animatic.py --sheet out.jpg name:0,2,4`.
+4. **Look at it in the game**, a picture or a small take (`film name --height 360`), then film it.
+5. Look at the pictures of every take before cutting: a mob in a wall, a chunk not loaded, a label over a face.
+
+A mob that must be somewhere at a given moment is moved by the server along a path (`movers`), its copy
+follows as in any game. Before a take the cast is placed first and the copies are made again
+(`Copies.renew`), so that none walks to its place under the camera.
+
+## When something is off
+
+- **Mobs missing far away**: Voxy has no land there yet (*Only Over Terrain*), more than 2000 are staged,
+  or their chunks are not loaded on the server (`Cast.load`).
+- **"the film could not be written"**: the graphics card has no memory left to encode with, most often
+  after several shader packs in one game. One game per pack; `film` falls back on the processor.
+- **A pack too dark or foggy far away**: far copies have the full light of the sky and none of the blocks'.
+  Set the pack's own options in `OPTIONS` or in the scene's `options`, never its files.
+- **The Distant Horizons shot** needs a game of its own: `game --far distanthorizons`.
+- **A crash while land is generated**: hold voxygen (`run Scout do="voxygen pause"`) as a dimension opens.

@@ -49,8 +49,8 @@ public final class Film implements Script {
             return null;
         });
         Director.hideHud(!names);
-        Stage.go(track.at(start - lead), dimension);
 
+        // The cast first, then the camera: nobody is moved out of this client's sight under its eyes.
         List<Cast.Mover> movers = new ArrayList<>();
         if (a.has("movers")) {
             for (JsonElement mover : a.getAsJsonArray("movers")) {
@@ -59,14 +59,18 @@ public final class Film implements Script {
                 movers.add(new Cast.Mover(mover.getAsJsonObject()));
             }
         }
+        Director.server(server -> {
+            movers.forEach(mover -> mover.at(Cast.level(server, dimension), start - lead));
+            return null;
+        });
+        Stage.go(track.at(start - lead), dimension);
         List<JsonObject> friends = objects(a, "online"), near = objects(a, "actors");
         List<Online> online = Online.join(friends, dimension);
         Director.server(server -> {
-            ServerLevel level = Cast.level(server, dimension);
-            movers.forEach(mover -> mover.at(level, start - lead));
-            online.forEach(player -> player.at(level, start - lead));
+            online.forEach(player -> player.at(Cast.level(server, dimension), start - lead));
             return null;
         });
+        int gone = Copies.renew(dimension);
         if (a.has("resting")) {
             // They are there a while before the camera: what they do then is what they do of themselves.
             Resting.rest(objects(a, "resting"), dimension);
@@ -151,7 +155,7 @@ public final class Film implements Script {
                     return followed.at(minecraft, partialTick);
                 }
             });
-            report.addProperty("settled", settled);
+            report.addProperty("settled", settled + ", " + gone + " copies of nobody forgotten");
             String mobs = Director.client(minecraft -> FarPlayerTracker.get().mobs().stats().toString());
             report.addProperty("mobs", mobs);
             return report;
@@ -178,7 +182,7 @@ public final class Film implements Script {
         while (System.nanoTime() < until) {
             Copies.jump(dimension);
             off = Director.client(followed::off);
-            if (off < 1.5 && Director.client(minecraft -> Stage.terrain()).startsWith("built")) break;
+            if (off < 1.5 && Copies.built() && Director.client(minecraft -> Stage.terrain()).startsWith("built")) break;
             Thread.sleep(200);
         }
         // Those that came up late, once more.

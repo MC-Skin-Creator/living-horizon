@@ -2,15 +2,21 @@ package fr.clixmods.trailer.shots;
 
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
+import fr.clixmods.livinghorizon.track.SeedDraws;
 import fr.clixmods.trailer.Director;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.EntityTypeTest;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -23,6 +29,65 @@ final class Copies {
     private static final Field X = field("x"), Y = field("y"), Z = field("z"), YAW = field("yaw"), HEAD = field("head"), MOTION = field("motion");
 
     private Copies() {
+    }
+
+    /**
+     * Every copy made again, as when a world opens, and those of mobs the server no longer has
+     * forgotten: the ones a former cast left, which nothing tells this client are gone.
+     */
+    static int renew(String dimension) throws Exception {
+        String full = "minecraft:" + dimension;
+        Map<UUID, double[]> known = Director.client(minecraft -> {
+            Map<UUID, double[]> out = new HashMap<>();
+            for (MobMemory.Remembered mob : remembered().values()) {
+                if (mob.dimension().equals(full)) out.put(mob.id(), new double[]{mob.x(), mob.z()});
+            }
+            return out;
+        });
+        List<UUID> gone = Director.server(server -> {
+            ServerLevel level = Cast.level(server, dimension);
+            List<UUID> out = new ArrayList<>();
+            known.forEach((id, at) -> {
+                // Those guessed are none of the server's: it never has them.
+                if (SeedDraws.foreseen(id) || level.getEntity(id) != null) return;
+                int cx = (int) Math.floor(at[0]) >> 4, cz = (int) Math.floor(at[1]) >> 4;
+                if (level.getChunkSource().hasChunk(cx, cz) && level.areEntitiesLoaded(ChunkPos.pack(cx, cz))) out.add(id);
+            });
+            return out;
+        });
+        Director.client(minecraft -> {
+            MobMemory memory = FarPlayerTracker.get().mobs();
+            for (UUID id : gone) call(memory, "forget", new Class<?>[]{UUID.class}, id);
+            call(memory, "forgetPuppets", new Class<?>[]{ClientLevel.class}, minecraft.level);
+            return null;
+        });
+        return gone.size();
+    }
+
+    /** Whether every copy chosen is there to draw. */
+    static boolean built() throws Exception {
+        return Director.client(minecraft -> FarPlayerTracker.get().mobs().shown().stream().allMatch(mob -> mob.puppet() != null));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<UUID, MobMemory.Remembered> remembered() {
+        try {
+            Field field = MobMemory.class.getDeclaredField("mobs");
+            field.setAccessible(true);
+            return (Map<UUID, MobMemory.Remembered>) field.get(FarPlayerTracker.get().mobs());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the mod's memory changed", e);
+        }
+    }
+
+    private static void call(Object of, String name, Class<?>[] types, Object... values) {
+        try {
+            Method method = of.getClass().getDeclaredMethod(name, types);
+            method.setAccessible(true);
+            method.invoke(of, values);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the mod's memory changed: " + name, e);
+        }
     }
 
     /** How many copies were moved by more than a hand's breadth. */

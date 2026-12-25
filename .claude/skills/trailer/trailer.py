@@ -52,6 +52,11 @@ DISK_START, DISK_LEAVE = 2.5, 1
 # The mods filmed with, by the start of their file's name; the mod itself comes from this checkout.
 MODS = ("Terralith", "cloth-config", "cristellib", "dungeons-and-taverns", "fabric-api", "iris-fabric", "lithostitched",
         "sodium-fabric", "t_and_t", "tectonic", "voxy-", "voxygen")
+# Where Distant Horizons draws the distance instead of Voxy: its jar for Voxy's, and its settings for a film.
+FAR = {"distanthorizons": "DistantHorizons-"}
+DISTANT_HORIZONS = {"enableAutoUpdater": "false", "chunkGeneratorMode": '"PRE_EXISTING_ONLY"', "numberOfThreads": "4",
+                    "showLowMemoryWarningOnStartup": "false", "showPoolInsufficientMemoryWarning": "false", "showGarbageCollectorWarning": "false",
+                    "showHighVanillaRenderDistanceWarning": "false", "showModCompatibilityWarningsOnStartup": "false"}
 OPTIONS = {
     "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "lang": "en_us", "maxFps": "260", "enableVsync": "false",
     "renderDistance": "12", "simulationDistance": "12", "entityDistanceScaling": "1.0", "bobView": "false", "narrator": "0",
@@ -203,7 +208,33 @@ def prepare(args: argparse.Namespace) -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(item, target, dirs_exist_ok=True) if item.is_dir() else shutil.copy2(item, target)
     say(f"director: {build_director()}")
+    for far, jar in FAR.items():
+        other(far, jar)
     say("mods: " + ", ".join(sorted(p.name for p in (RUN / "mods").glob("*.jar"))))
+
+
+def other(far: str, start: str) -> None:
+    """The same mods with another one for the far terrain. A jar turned off in the user's profile will do."""
+    folder = RUN / f"mods-{far}"
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob("*.jar"):
+        old.unlink()
+    found = sorted((PROFILE / "mods").glob(start + "*.jar*"))
+    if not found:
+        say(f"no {start}* in {PROFILE.name}: its shot cannot be filmed")
+        return
+    for mod in (RUN / "mods").glob("*.jar"):
+        if not mod.name.startswith("vox"):
+            os.link(mod, folder / mod.name)
+    shutil.copy2(found[-1], folder / found[-1].name.removesuffix(".disabled"))
+    settings = PROFILE / "config" / "DistantHorizons.toml"
+    if settings.exists():
+        lines = settings.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            key = line.partition("=")[0].strip()
+            if key in DISTANT_HORIZONS and "=" in line:
+                lines[i] = f"{line[:len(line) - len(line.lstrip())]}{key} = {DISTANT_HORIZONS[key]}"
+        (RUN / "config" / settings.name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def game(args: argparse.Namespace) -> int:
@@ -228,7 +259,7 @@ def game(args: argparse.Namespace) -> int:
             "-Dminecraft.launcher.brand=lh-trailer", "-Dminecraft.launcher.version=1", f"-Dlh.director.port={PORT}",
             # Voxy takes most of the graphics card for its terrain otherwise, and memory as much.
             "-Dvoxy.geometryBufferSizeOverrideMB=1024",
-            f"-Dlh.director.ffmpeg={shutil.which('ffmpeg')}", *args.jvm,
+            f"-Dlh.director.ffmpeg={shutil.which('ffmpeg')}", *([f"-Dfabric.modsFolder={RUN / f'mods-{args.far}'}"] if args.far else []), *args.jvm,
             "-cp", os.pathsep.join(map(str, [*libraries(), jar])), "net.fabricmc.loader.impl.launch.knot.KnotClient",
             "--username", "Director", "--uuid", "00000000000000000000000000000001", "--accessToken", "0", "--version", LOADER,
             "--versionType", "release", "--gameDir", str(RUN), "--assetsDir", str(META / "assets"), "--assetIndex", asset_index(),
@@ -434,6 +465,7 @@ def main() -> int:
     one = commands.add_parser("game")
     one.add_argument("--memory", default="3g")
     one.add_argument("--world", default=WORLD)
+    one.add_argument("--far", default="", choices=["", *FAR], help="another mod than Voxy for the far terrain")
     one.add_argument("--jvm", action="append", default=[])
     one.set_defaults(call=game)
     one = commands.add_parser("run")

@@ -131,7 +131,8 @@ SHOTS = [
     Shot("endermen", at(29), 2 * BAR, [(0, "endermen")], [
         Text(en_fr("Endermen *on every island,*", "Des Endermen *sur chaque île,*"), 0.2, 3.9),
         Text(en_fr("even where *no one has ever been.*", "même là où *personne n'est jamais allé.*"), 4.0, 7.7)],
-        [Label("enderman", en_fr("Enderman", "Enderman"), 0.6, 7.6)]),
+        [Label("first", en_fr("Enderman", "Enderman"), 0.2, 1.5), Label("second", en_fr("Enderman", "Enderman"), 2.1, 3.5),
+         Label("third", en_fr("Enderman", "Enderman"), 4.2, 7.7)]),
     Shot("players", at(31), 2 * BAR, [(0, "players")], [
         Text(en_fr("Your friends, *at any distance.*", "Vos amis, *à n'importe quelle distance.*"), 0.4, 7.6)],
         [Label("player", {"en": "Alex", "fr": "Alex"}, 0.8, 7.6, stem=80)],
@@ -175,8 +176,9 @@ SOUNDS = [
     Cue("piglins", 0.6, "mob/piglin/idle1", -14, -0.4, 0.3), Cue("piglins", 1.9, "mob/piglin/idle3", -14, 0.3, 0.3), Cue("piglins", 3.4, "mob/piglin/jealous2", -14, -0.1, 0.3),
     Cue("piglins", 5.0, "mob/piglin/celebrate1", -13, 0.4, 0.3), Cue("piglins", 6.6, "mob/piglin/idle5", -15, -0.3, 0.3),
     Cue("islands", 0.1, "ambient/weather/end_flash1", -13, 0, 0.3),
-    Cue("endermen", 0.7, "mob/endermen/idle2", -13, -0.3, 0.35), Cue("endermen", 2.4, "mob/endermen/portal", -15, 0.3, 0.35), Cue("endermen", 4.3, "mob/endermen/idle4", -13, 0.2, 0.35),
-    Cue("endermen", 6.1, "mob/endermen/portal2", -15, -0.4, 0.35),
+    # The eye goes from one island to the next in the wink of their own teleport.
+    Cue("endermen", 0.5, "mob/endermen/idle2", -13, -0.3, 0.35), Cue("endermen", 1.7, "mob/endermen/portal", -12, 0.3, 0.3), Cue("endermen", 3.7, "mob/endermen/portal2", -12, -0.3, 0.3),
+    Cue("endermen", 4.9, "mob/endermen/idle4", -13, 0.2, 0.4),
     Cue("players", 0, "item/elytra/elytra_loop", -17, length=4.7, rises=0.4, falls=0.5), Cue("players", SNAP, RUSH, -13),
     *[Cue("camp", beat, f"block/campfire/crackle{1 + k % 6}", -12, 0.15, 0.05) for k, beat in enumerate((0.1, 1.2, 2.5, 3.5, 4.8, 5.9, 7.0))],
     Cue("birds", 0.1, "mob/parrot/fly2", -14, -0.4, 0.2), Cue("birds", 1.3, "mob/parrot/fly5", -14, 0.3, 0.2), Cue("birds", 2.6, "mob/parrot/fly7", -15, 0.6, 0.3),

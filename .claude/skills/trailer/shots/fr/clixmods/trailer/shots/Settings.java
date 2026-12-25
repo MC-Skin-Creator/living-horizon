@@ -5,8 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.trailer.Director;
-import me.cortex.voxy.client.config.VoxyConfig;
-import me.cortex.voxy.client.core.IVoxyRenderSystemHolder;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.lang.reflect.Field;
 
@@ -34,12 +33,7 @@ final class Settings {
         if (wanted != null) wanted.entrySet().forEach(e -> all.add(e.getKey(), e.getValue()));
         Director.client(minecraft -> {
             all.entrySet().forEach(e -> set(FarConfig.get(), e.getKey(), e.getValue()));
-            IVoxyRenderSystemHolder holder = IVoxyRenderSystemHolder.getNullableHolder();
-            VoxyConfig.CONFIG.enableRendering = voxy;
-            if (holder != null && voxy == (holder.voxy$getRenderSystem() == null)) {
-                if (voxy) holder.voxy$createRenderer();
-                else holder.voxy$shutdownRenderer();
-            }
+            if (FabricLoader.getInstance().isModLoaded("voxy")) VoxyTerrain.draw(voxy);
             return null;
         });
     }

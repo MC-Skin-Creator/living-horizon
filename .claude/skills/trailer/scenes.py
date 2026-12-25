@@ -355,6 +355,27 @@ def islands(t: float) -> View:
     return ISLANDS(t)
 
 
+# From one place over the void, three islands: which way (yaw, pitch) and through what lens. The mobs of
+# the last two are the mod's own guesses, on land no one has walked: where they stand comes from the seed.
+EYRIE = (1260.5, 138.5, -19.5)
+STOPS = [(0, (122.2, 25.4), 16.6, 15.2), (1.2, (242.2, 18.0), 12.8, 12.0), (2.4, (163.4, 11.6), 5.7, 9.4)]
+
+
+def endermen(t: float) -> View:
+    """The eye is on the next island as the beat falls, and rests there."""
+    (yaw, pitch), fov = STOPS[0][1], lens(STOPS[0][2], STOPS[0][3], min(1, t / 1.2))
+    for start, way, near, wide in STOPS[1:]:
+        u = ease(t, start - 0.38, start + 0.04)
+        yaw, pitch = mix((yaw, pitch), way, u)
+        # Wider as it turns, as an eye that looks for its way.
+        fov = lens(fov, lens(near, wide, ease(t, start, 5.4) if start > 2 else min(1, max(0, t - start) / 1.2)), u)
+        fov = math.degrees(2 * math.atan(math.tan(math.radians(fov / 2)) * (1 + 1.5 * math.sin(math.pi * u) ** 2)))
+    yaw += 0.35 * (t - 2.4)
+    a, b = math.radians(yaw), math.radians(pitch)
+    x, y, z = EYRIE
+    return EYRIE, (x - 100 * math.sin(a) * math.cos(b), y - 100 * math.sin(b), z + 100 * math.cos(a) * math.cos(b)), fov
+
+
 OFF = {"distantMobs": False, "distantEntities": False, "offlinePlayers": False, "skyBirds": False, "enabled": False}
 
 # The shader packs, by the short name a scene gives.
@@ -394,6 +415,9 @@ SCENES = {
     "piglins": Scene(piglins, "the_nether", "complementary", args={"clouds": 580, "marks": {"piglins": [104, 58.5, 51]}, "movers": [
         {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]}),
     "islands": Scene(islands, "the_end", "complementary", args={"clouds": 600, "settings": {"seedMobs": True}}),
+    "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 610, "settings": {"seedMobs": True}, "marks": {
+        "first": {"group": "enders1", "rank": 13, "up": 3.1}, "second": {"copy": "9302a9f0-c699-34bf-bd6f-f471212d0000", "up": 3.1},
+        "third": {"copy": "445adcfb-4a60-3395-bd6b-92dc9ac40000", "up": 3.1}}}),
     "players": Scene(players, time=9200, args={"clouds": 640, "marks": {"player": {"online": 0, "up": 0.6}}, "online": [
         {"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}
         for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)]}),
