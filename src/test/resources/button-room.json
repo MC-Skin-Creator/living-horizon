@@ -222,6 +222,11 @@
         "text": "Vereinfachte Objekte",
         "width": 108
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 288,
+        "text": "Bilderspeicher automatisch",
+        "width": 135
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Speicher für Kreaturenbilder",
@@ -408,7 +413,7 @@
         "width": 56
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Unsichtbare einfrieren",
         "width": 115
       },
@@ -799,6 +804,11 @@
         "text": "Simplified Entities",
         "width": 84
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 288,
+        "text": "Automatic Picture Memory",
+        "width": 126
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Mob Picture Memory",
@@ -985,7 +995,7 @@
         "width": 52
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Freeze Undrawn Mobs",
         "width": 110
       },
@@ -1376,6 +1386,11 @@
         "text": "Entidades simplificadas",
         "width": 114
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 290,
+        "text": "Memoria de imágenes automática",
+        "width": 158
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Memoria de imágenes de criaturas",
@@ -1562,7 +1577,7 @@
         "width": 93
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 130,
         "text": "Congelar no dibujados",
         "width": 115
       },
@@ -1953,6 +1968,11 @@
         "text": "Entités simplifiées",
         "width": 88
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 282,
+        "text": "Mémoire des images automatique",
+        "width": 158
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 256,
         "text": "Mémoire des images de créatures",
@@ -2139,7 +2159,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 118,
+        "room": 122,
         "text": "Figer les non dessinés",
         "width": 115
       },
@@ -2530,6 +2550,11 @@
         "text": "Entità semplificate",
         "width": 90
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 291,
+        "text": "Memoria immagini automatica",
+        "width": 134
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Memoria immagini creature",
@@ -2716,7 +2741,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 131,
         "text": "Blocca non disegnati",
         "width": 103
       },
@@ -3106,6 +3131,11 @@
         "room": 270,
         "text": "簡略化エンティティ",
         "width": 81
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 279,
+        "text": "画像メモリの自動調整",
+        "width": 90
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 257,
@@ -3684,6 +3714,11 @@
         "text": "간소화된 개체",
         "width": 52
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 284,
+        "text": "그림 메모리 자동 조절",
+        "width": 84
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "몹 그림 메모리",
@@ -4261,6 +4296,11 @@
         "text": "Uproszczone byty",
         "width": 92
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 287,
+        "text": "Automatyczna pamięć obrazów",
+        "width": 150
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Pamięć obrazów stworzeń",
@@ -4447,7 +4487,7 @@
         "width": 90
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 121,
+        "room": 127,
         "text": "Zamrażaj nierysowane",
         "width": 114
       },
@@ -4838,6 +4878,11 @@
         "text": "Entidades simplificadas",
         "width": 114
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 286,
+        "text": "Memória de imagens automática",
+        "width": 152
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Memória de imagens de criaturas",
@@ -5024,7 +5069,7 @@
         "width": 67
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 126,
         "text": "Congelar invisíveis",
         "width": 94
       },
@@ -5415,6 +5460,11 @@
         "text": "Упрощённые сущности",
         "width": 115
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 283,
+        "text": "Автоматическая память картинок",
+        "width": 173
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Память картинок мобов",
@@ -5601,7 +5651,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 116,
+        "room": 123,
         "text": "Заморозка скрытых",
         "width": 100
       },
@@ -5992,6 +6042,11 @@
         "text": "Basit Varlıklar",
         "width": 71
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 278,
+        "text": "Otomatik Resim Belleği",
+        "width": 105
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Canlı Resimleri Belleği",
@@ -6178,7 +6233,7 @@
         "width": 77
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 106,
+        "room": 118,
         "text": "Çizilmeyeni Dondur",
         "width": 91
       },
@@ -6569,6 +6624,11 @@
         "text": "Спрощені сутності",
         "width": 93
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 270,
+        "text": "Автоматична пам'ять зображень",
+        "width": 166
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Пам'ять зображень мобів",
@@ -6755,7 +6815,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 114,
+        "room": 110,
         "text": "Заморозка схованих",
         "width": 105
       },
@@ -7145,6 +7205,11 @@
         "room": 270,
         "text": "简化实体",
         "width": 36
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 288,
+        "text": "自动分配图片显存",
+        "width": 72
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 257,
@@ -7722,6 +7787,11 @@
         "room": 270,
         "text": "簡化實體",
         "width": 36
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 279,
+        "text": "自動分配圖片顯示記憶體",
+        "width": 99
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 257,
