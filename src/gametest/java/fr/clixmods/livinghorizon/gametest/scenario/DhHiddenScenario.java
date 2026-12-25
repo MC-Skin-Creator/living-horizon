@@ -142,7 +142,8 @@ public final class DhHiddenScenario implements Scenario {
         Scene.configure(context, config -> config.maxDistantMobs = 400);
         context.runOnClient(minecraft -> minecraft.options.renderDistance().set(10));
         Scene.command(world, "tp @a 0.5 " + (GROUND + 30) + " 190.5 180 25");
-        if (soon) context.waitFor(minecraft -> sent(minecraft) >= ROWS * EACH / 2);
+        // A slow machine's server is minutes behind by now: it sends them once it caught up.
+        if (soon) context.waitFor(minecraft -> sent(minecraft) >= ROWS * EACH / 2, 6000);
         else context.waitTicks(100);
         int real = context.computeOnClient(minecraft -> sent(minecraft));
         long[] before = counted(context);
