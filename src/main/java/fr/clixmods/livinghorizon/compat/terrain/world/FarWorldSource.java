@@ -49,6 +49,13 @@ public interface FarWorldSource {
     }
 
     /**
+     * The mod is about to close the world it gives now: it is not opened again. {@link #clear()} follows,
+     * with no read running. On the thread that closes it, the game's.
+     */
+    default void closing() {
+    }
+
+    /**
      * No world any more, after {@link #clear()}: reads still waiting on the mod are called off,
      * since it may never answer them. On the game's thread.
      */

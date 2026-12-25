@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Iterator;
@@ -47,6 +48,8 @@ final class VoxyWorld implements FarWorldSource {
     private MethodHandle acquire, data, release, mapper, isAir;
     /** Null in 0.1, which lets its world go with its renderer, and whose block types say nothing of their opacity. */
     private @Nullable MethodHandle isLive, opacity;
+    /** The world Voxy closes, or closed last: read no more, though its renderer may still give it. */
+    private volatile WeakReference<Object> closed = new WeakReference<>(null);
     private MethodHandle biomeId, biomeEntries, biomeName, blockState, blockId;
 
     @Override
@@ -85,6 +88,18 @@ final class VoxyWorld implements FarWorldSource {
     @Override
     public boolean keepsBetweenReads() {
         return true;
+    }
+
+    /** Its world is let go for good: no read opens it again, however long Voxy takes to close it. */
+    @Override
+    public void closing() {
+        if (!ready || broken) return;
+        try {
+            Object from = renderer.renderer();
+            if (from != null) closed = new WeakReference<>(renderer.world(from));
+        } catch (Throwable e) {
+            fail(e);
+        }
     }
 
     /** One reader's sections, for one world; a {@link Miss} where Voxy had none. */
@@ -271,7 +286,7 @@ final class VoxyWorld implements FarWorldSource {
         Object from = renderer.renderer();
         if (from == null) return null;
         Object world = renderer.world(from);
-        if (world == null || isLive != null && !(boolean) isLive.invokeExact(world)) return null;
+        if (world == null || closed.refersTo(world) || isLive != null && !(boolean) isLive.invokeExact(world)) return null;
         Cache cache = CACHES.get();
         if (world != cache.world || cache.generation != generation) {
             releaseAll(cache);

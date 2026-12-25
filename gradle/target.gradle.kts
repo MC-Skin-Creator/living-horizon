@@ -261,6 +261,7 @@ extra["lhMixins"] = buildList {
     // The end of a screen's set-up, shown again or resized too: the Options screen's button.
     add("ScreenInitMixin")
     add("TextureManagerMixin")
+    add("VoxyInstanceMixin")
     add("VoxyRenderSystemMixin")
 }.sorted().joinToString(",\n    ") { "\"$it\"" }
 
