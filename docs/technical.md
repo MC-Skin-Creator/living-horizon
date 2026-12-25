@@ -1385,6 +1385,12 @@ the distance aside, so that a mob brought close was its model: a crowd was drawn
   and turns the thread off if not. The colours and depth
   come back to the game's thread (`BakeThread.drain`, at the head of the bake). A failure turns the
   thread off for the session, said in the log ("Simplified images are drawn on the game's thread").
+  The loop is one for OpenGL and Vulkan (`BakeThread.launch`, a `Painter` each). It ends as the game
+  closes (`BakeThread.stop`, from `MinecraftCloseMixin` at the head of `Minecraft.close`): no figure is
+  taken any more, those waiting are given up, the one being drawn is waited for (5 s at most, submitted
+  meanwhile with Vulkan), and the thread lets its context go, before the game destroys its textures, its
+  device and its window. Closed under the thread, llvmpipe froze the game for good. The `quit` scenario
+  quits with the thread at work.
   **With Vulkan** (26.2 and later, `VulkanBake`) the same jobs are drawn with the game's own Vulkan
   device, reached by reflection (`backend` of its `GpuDevice`, the game unobfuscated there): a render
   pass, pipelines (one per blending and depth write), images, buffers and a command buffer of the
