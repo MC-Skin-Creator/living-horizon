@@ -154,7 +154,16 @@ public final class ImpostorAtlas {
     private static long budget(boolean players) {
         if (!players && mobRowsForTests > 0) return mobRowsForTests * rowBytesNow();
         CardMemory.Budget budget = GraphicsMemory.budget();
-        return (long) (players ? budget.players() : budget.mobs()) << 20;
+        return ((long) (players ? budget.players() : budget.mobs()) << 20) - glowBytes(players);
+    }
+
+    /** Bytes of video memory the glow layers of the players' pages, or of the mobs', take: they come after the page. */
+    private static long glowBytes(boolean players) {
+        long bytes = 0;
+        for (int number : GLOWS.keySet()) {
+            if (ALLOCATOR.players(number) == players) bytes += textureBytes(ALLOCATOR.pageWidth(number), ALLOCATOR.pageHeight(number), MIPS);
+        }
+        return bytes;
     }
 
     /** Bytes of video memory a row takes, with its normal map's while {@link #relief}. */
@@ -230,9 +239,13 @@ public final class ImpostorAtlas {
         return ALLOCATOR.taken(players);
     }
 
-    /** Bytes of video memory the pages of the players, or of the mobs, may take at most. */
+    /**
+     * Bytes of video memory the pages of the players, or of the mobs, may take at most, their glow layers
+     * included. Left to the mod, never less than they hold: when the limit comes down, what is in use stays.
+     */
     public static long memoryLimit(boolean players) {
-        return budget(players);
+        long limit = budget(players) + glowBytes(players);
+        return FarConfig.get().impostorMemoryAuto ? Math.max(limit, loaded(players)) : limit;
     }
 
     /** Nanoseconds the count of the looks met is kept: thousands of sheets are gone through for it. */
@@ -1270,6 +1283,11 @@ public final class ImpostorAtlas {
         return QUEUED.size();
     }
 
+    /** Figures that found no room in the pages of late, and are not drawn far away. */
+    public static int withoutRoom() {
+        return REFUSED.size();
+    }
+
     public static boolean failed() {
         return failed;
     }
@@ -1564,7 +1582,7 @@ public final class ImpostorAtlas {
             // Saved with its normal map apart: a look of many colours.
             if (layout(loaded.key) == PACKED && layout(loaded.stored.levels()) == NORMAL_MAPPED) MANY_COLOURS.add(loaded.key);
             // As many tile rows as it was saved with: an octahedral sheet's frames are trimmed.
-            int index = ALLOCATOR.allocate(loaded.key, rows(loaded.stored.levels()));
+            int index = allocate(loaded.key, rows(loaded.stored.levels()));
             if (index < 0) {
                 refuse(loaded.key);
                 continue;
@@ -1627,6 +1645,12 @@ public final class ImpostorAtlas {
         LivingHorizonClient.LOGGER.error("Impostors could not be baked, falling back to full models", error);
     }
 
+    /** {@code tall} rows for a figure, the images given more memory where the mod may ({@link GraphicsMemory#grow}); -1 for none. */
+    private static int allocate(ImpostorKey key, int tall) {
+        int index = ALLOCATOR.allocate(key, tall);
+        return index < 0 && GraphicsMemory.grow(player(key)) ? ALLOCATOR.allocate(key, tall) : index;
+    }
+
     /**
      * A row for a figure. -1 for none: the figure is not drawn ({@link #awaited}), nor asked for again
      * for {@link #REFUSED_FOR}, rather than baked again every second for nothing.
@@ -1636,7 +1660,7 @@ public final class ImpostorAtlas {
         // 5 of 8 for the game's mobs), and moved once its size is known (finish): set aside whole,
         // pages were opened as large as before trimming.
         int tall = tall(request.key);
-        int index = ALLOCATOR.allocate(request.key, ImpostorKey.octahedral(request.key) != null ? (tall + 1) / 2 : tall);
+        int index = allocate(request.key, ImpostorKey.octahedral(request.key) != null ? (tall + 1) / 2 : tall);
         if (index >= 0) return index;
         QUEUED.remove(request.key);
         refuse(request.key);
@@ -2225,7 +2249,7 @@ public final class ImpostorAtlas {
                 if (layout(done.levels) == NORMAL_MAPPED) MANY_COLOURS.add(key);
                 BAKING.remove(index);
                 ALLOCATOR.free(index);
-                index = ALLOCATOR.allocate(key, rows(done.levels));
+                index = allocate(key, rows(done.levels));
                 if (index < 0) {
                     refuse(key);
                     return;
@@ -2238,7 +2262,7 @@ public final class ImpostorAtlas {
             if (done.levels != null && rows(done.levels) != ALLOCATOR.run(index)) {
                 BAKING.remove(index);
                 ALLOCATOR.free(index);
-                index = ALLOCATOR.allocate(key, rows(done.levels));
+                index = allocate(key, rows(done.levels));
                 if (index < 0) {
                     refuse(key);
                     return;

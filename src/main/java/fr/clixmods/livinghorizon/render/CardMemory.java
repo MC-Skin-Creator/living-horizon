@@ -52,6 +52,8 @@ public record CardMemory(long total, long free) {
         static final Budget BLIND = new Budget(256, 128);
         /** What the sliders start at, and the most given to a card that does not say what is free. */
         static final Budget USUAL = new Budget(FarConfig.USUAL_MOB_MEMORY, FarConfig.USUAL_PLAYER_MEMORY);
+        /** As far as the sliders go. */
+        static final Budget MOST = new Budget(FarConfig.MAX_MOB_MEMORY, FarConfig.MAX_PLAYER_MEMORY);
         /** Whole steps, so that what is shown does not change with every megabyte. */
         private static final int STEP = 32;
 
@@ -64,6 +66,10 @@ public record CardMemory(long total, long free) {
 
         private static int step(long megabytes, int least, int most) {
             return (int) Math.max(least, Math.min(most, megabytes / STEP * STEP));
+        }
+
+        private Budget within(Budget least, Budget most) {
+            return new Budget(Math.max(least.mobs, Math.min(mobs, most.mobs)), Math.max(least.players, Math.min(players, most.players)));
         }
 
         /**
@@ -79,21 +85,37 @@ public record CardMemory(long total, long free) {
         }
     }
 
-    /** Of what the images could have, one part in this many is theirs: the rest stays for the game and other mods. */
+    /** Of what the images could have, one part in this many is theirs on a roomy card: the rest stays for the game and other mods. */
     private static final int AUTOMATIC_SHARE = 4;
+    /** What the images get more of at a time once all they have is in use. */
+    static final long GROWS = 64L << 20;
 
     /**
      * What the images may take when the player leaves it to the mod: a quarter of what is free and of
-     * what they hold already ({@code own}, so that taking it changes nothing). A card that says only
-     * how much it has is taken as half free, and given {@link Budget#BLIND} at least (a processor's own
-     * graphics say little and take the system's memory) and {@link Budget#USUAL} at most.
+     * what they hold already ({@code own}, so that taking it changes nothing), or half of it while that is
+     * no more than {@link Budget#USUAL}. {@link Budget#BLIND} at least, even on a full card: a look with no
+     * room for its picture is not drawn at all, and a driver moves textures out of a full card by itself.
+     * A card that says only how much it has is taken as half free, and given {@link Budget#USUAL} at most.
      */
     public Budget automatic(long own) {
-        if (freeKnown()) return Budget.share((free + own) / AUTOMATIC_SHARE);
-        if (!totalKnown()) return Budget.BLIND;
-        Budget guessed = Budget.share(total / 2 / AUTOMATIC_SHARE);
-        return new Budget(Math.max(Budget.BLIND.mobs, Math.min(guessed.mobs, Budget.USUAL.mobs)),
-                Math.max(Budget.BLIND.players, Math.min(guessed.players, Budget.USUAL.players)));
+        if (!freeKnown() && !totalKnown()) return Budget.BLIND;
+        if (!freeKnown()) return Budget.share(total / 2 / AUTOMATIC_SHARE).within(Budget.BLIND, Budget.USUAL);
+        long all = free + own, usual = (long) (Budget.USUAL.mobs + Budget.USUAL.players) << 20;
+        return Budget.share(Math.max(all / AUTOMATIC_SHARE, Math.min(all / 2, usual))).within(Budget.BLIND, Budget.MOST);
+    }
+
+    /**
+     * What the mod allows instead of {@code now} when a look finds no room among images all in use, the
+     * players' or the mobs' holding {@code held} bytes: a little more than that. Null when the card
+     * has no room for it, or does not say and they have {@link Budget#USUAL} already.
+     */
+    public @Nullable Budget grown(Budget now, boolean ofPlayers, long held) {
+        if (freeKnown() && free < NOTHING_LEFT + 2 * GROWS) return null;
+        Budget most = freeKnown() ? Budget.MOST : Budget.USUAL;
+        int before = ofPlayers ? now.players : now.mobs;
+        int more = (int) Math.min(Math.max(before, held >> 20) + (GROWS >> 20), ofPlayers ? most.players : most.mobs);
+        if (more <= before) return null;
+        return ofPlayers ? new Budget(now.mobs, more) : new Budget(more, now.players);
     }
 
     /** How what the settings allow the simplified images compares with what the card has left. */
@@ -131,9 +153,12 @@ public record CardMemory(long total, long free) {
             return new Forecast(state, now, Math.min(bytes, most()), more, missing, automatic);
         }
 
-        /** The same, what they may take chosen by the mod or not. */
+        /**
+         * The same, what they may take chosen by the mod or not. Chosen by the mod, only a full card is an
+         * error: there is nothing for the player to put right before.
+         */
         public Forecast chosenByTheMod(boolean yes) {
-            return new Forecast(state, now, expected, more, missing, yes);
+            return new Forecast(yes && state == State.TOO_MUCH ? State.TIGHT : state, now, expected, more, missing, yes);
         }
 
         public boolean expectedKnown() {

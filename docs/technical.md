@@ -1842,8 +1842,14 @@ taken now does not come down with the settings at once: the sheets made with the
 coming back, and give way when room is needed, or the budget comes down.
 
 **The budgets** (`GraphicsMemory.budget`) are the mod's own choice with `impostorMemoryAuto`, on by default:
-`CardMemory.automatic`, a quarter of what is free and of what the pages hold already, two thirds of it for the
-mobs, within the sliders' ranges. 9 GB free give 1472 and 736 MB, 2 GB give 320 and 160. A card that says
+`CardMemory.automatic`, half of what is free and of what the pages hold already, up to the sliders' start (1024
+and 512 MB), a quarter of it past that, two thirds for the mobs. 9 GB free give 1472 and 736 MB, 2 GB give
+640 and 320. Never under 256 and 128, even on a full card: a look without room for its picture is not drawn at
+all. When one finds none, every image being in use, `GraphicsMemory.grow` allows 64 MB more than they hold while
+the card keeps about 200 MB free. The limit coming down never takes an image in use, so what is shown as the limit
+(`ImpostorAtlas.memoryLimit`) is what they hold when that is more, and only a full card is an error
+(`Forecast.chosenByTheMod`). The `automaticmemory` scenario plays it on a card of 4 GB. The glow layers count
+in the budgets, the player's own numbers too. A card that says
 only its size is taken as half free, between 256 and 128 MB and the sliders' start (1024 and 512); one that says
 nothing gets 256 and 128. Read again every 5 seconds, and kept while it moves by less than an eighth
 (`Budget.settled`): what is free changes all the time, and the live texture's largest size follows the mobs'

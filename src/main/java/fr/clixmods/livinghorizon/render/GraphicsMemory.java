@@ -35,6 +35,7 @@ import java.nio.IntBuffer;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Asks the driver how much video memory the graphics card has and how much of it is free
@@ -57,7 +58,7 @@ public final class GraphicsMemory {
     private static final long BUDGET_NANOS = 5_000_000_000L;
     private static CardMemory.@Nullable Budget automatic;
     private static long budgetAt;
-    private static @Nullable CardMemory pretended;
+    private static @Nullable Supplier<CardMemory> pretended;
     private static boolean failed;
     /** What the system says the card has, 0 while it does not say. */
     private static volatile long systemTotal;
@@ -71,7 +72,7 @@ public final class GraphicsMemory {
 
     /** What the card has and what is free, a second old at most. */
     public static CardMemory read() {
-        if (pretended != null) return pretended;
+        if (pretended != null) return pretended.get();
         long now = System.nanoTime();
         if (now - askedAt < KEPT_NANOS) return last;
         askedAt = now;
@@ -101,6 +102,17 @@ public final class GraphicsMemory {
         return automatic = read().automatic(ImpostorAtlas.loaded(false) + ImpostorAtlas.loaded(true)).settled(automatic);
     }
 
+    /**
+     * A look found no room, every image of the players or of the mobs being in use: when the settings leave
+     * it to the mod and the card has room, they may take more from now on. Whether they may.
+     */
+    public static boolean grow(boolean players) {
+        if (!FarConfig.get().impostorMemoryAuto) return false;
+        CardMemory.Budget more = read().grown(automatic(), players, ImpostorAtlas.loaded(players));
+        if (more != null) automatic = more;
+        return more != null;
+    }
+
     /** What the simplified images take of the card, and may take with the settings as they are. */
     public static CardMemory.Forecast forecast() {
         return forecast(settings());
@@ -122,6 +134,11 @@ public final class GraphicsMemory {
 
     /** Answers {@code card} from now on, or the real one again with null: for the game tests. */
     public static void pretend(@Nullable CardMemory card) {
+        pretendAsPlayed(card == null ? null : () -> card);
+    }
+
+    /** The same with a card asked again each time: one whose free memory follows what the images take. */
+    public static void pretendAsPlayed(@Nullable Supplier<CardMemory> card) {
         pretended = card;
         automatic = null;
     }

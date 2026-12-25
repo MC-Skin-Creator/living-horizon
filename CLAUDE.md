@@ -1040,7 +1040,7 @@ come back, add it here in the same pull request: this file is what the next sess
   targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`), and the live
   tiles' texture under a shader pack (`LiveTiles.memory`). Anything new
   the impostors allocate on the GPU counts itself there. The budget (`GraphicsMemory.budget`,
-  `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
+  `ImpostorAtlas.memory`) counts the pages and their glow layers. The `videomemory` scenario compares the count with
   OpenGL's own sizes, level by level.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
@@ -1632,6 +1632,9 @@ come back, add it here in the same pull request: this file is what the next sess
   How much they may take is `GraphicsMemory.budget()`, never `impostorMobMemory` read alone: with *Automatic
   Picture Memory* on (the default) it follows what is free (`CardMemory.automatic`), and a test that needs a
   given limit turns it off.
+  "129 of 96 MB" in red with it on (591 MB free of 4 GB): a quarter of so little was less than the images in
+  use, and a new look without room is not drawn at all. It has a floor and grows while the card has room
+  (`GraphicsMemory.grow`); the `automaticmemory` scenario checks it. The budgets count the glow layers too.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in
