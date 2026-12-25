@@ -2662,6 +2662,32 @@ says yes; stepped there, at once. The release is heard by the screen too (`SideO
 and a slider dragged past its end is released beside it. Sodium's page cannot ask as its slider moves:
 `SodiumOptions.asking` holds the value at *Apply* and asks then, and no reads the page back.
 
+### Target FPS
+
+With `targetFps` on, the settings that weigh the most on the frame rate are brought down as far as it takes, and
+back up. The player's numbers are never written over: they are the most the mod uses, *Potato*'s the least.
+
+- `FrameTarget` decides how far: 12 steps, from the frames alone, without asking the game anything
+  (`FrameTargetTest` plays made-up games). It judges two seconds at a time, the slowest frames in twenty left out,
+  and waits two more after each change. Under 95 % of the target twice in a row (once, when far under) it goes down
+  one to four steps. Once held, it tries one step up after 6 s, since a game held to its limit never says how much
+  room it has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes. When going
+  all the way down gained less than 8 %, the frames are spent elsewhere (a shader pack, the render distance): the
+  settings go back to where they were, for one minute, then two, up to ten, and on up to the player's while a step
+  up loses less than 3 %.
+- `AdjustedSettings` says what the settings are at a step: Max Mobs, Max Entities, Mob Render Distance, Bird Density
+  and Bird Render Distance, by the same share at each step, and Simplification Distance in the first half of the
+  way. Nothing that has the images made again is touched, nor the players' settings.
+- `TargetFps` is where the rest of the mod reads them (`mobDistance`, `most`, `pictureDistance`, `birdDensity`,
+  `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and the memory estimate use.
+  It lowers the target to what the game may draw (*Max Framerate*, the screen's rate with VSync), and does not count
+  the frames of a paused game, a window in the background, or a game that slows itself down while the player is away.
+
+A mob brought under Simplification Distance by the target alone keeps its model until its picture is made
+(`early` in `GhostRenderer.picture`): it was one already, where a mob past the player's own distance waits unseen.
+The row's tooltip says what the settings are right now, and so does the debug panel's *Mobs* page. The `targetfps`
+scenario checks it on a herd, with made-up frame rates (`TargetFps.pretend`).
+
 ### Main screen
 
 #### General
@@ -2669,6 +2695,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 | Setting | In game | Default | Range | What it does |
 |---|---|---|---|---|
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
+| `targetFps` | Target FPS | `0` (off) | off, 30 to 240 | The settings that cost the most come down by themselves to hold this frame rate, and back up (see [Target FPS](#target-fps)). No preset sets it |
 
 #### Performance
 

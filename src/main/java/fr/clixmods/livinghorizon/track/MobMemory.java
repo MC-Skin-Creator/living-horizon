@@ -14,6 +14,7 @@ import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -1009,7 +1010,7 @@ public final class MobMemory {
      * between with neither the real mob nor its copy. The next choice puts the list in order.
      */
     private void showNow(Remembered mob, ClientLevel level, FarConfig config) {
-        if (leaving || level != shownIn || config.most(creature(mob), 1) <= 0 || carried.contains(mob.id)) return;
+        if (leaving || level != shownIn || TargetFps.most(config, creature(mob), 1) <= 0 || carried.contains(mob.id)) return;
         if (mob.underground() && Underground.hiding(level, config)) return;
         if (mob.puppet == null) {
             // A crowd unloaded at once (a teleport) is left to the ticks and their budget.
@@ -1819,7 +1820,8 @@ public final class MobMemory {
     /** Whether an animal foreseen from the seed is worth remembering: shown, and not past the distance mobs are drawn at. */
     private boolean wantsForeseen(SharedPositions.MobReport report, FarConfig config) {
         if (!config.seedMobs) return false;
-        return config.mobMaxDistance <= 0 || Math.hypot(report.x() - selfX, report.z() - selfZ) <= config.mobMaxDistance + 64;
+        int most = TargetFps.mobDistance(config);
+        return most <= 0 || Math.hypot(report.x() - selfX, report.z() - selfZ) <= most + 64;
     }
 
     /** How the server says a mob looks, as one text. */
@@ -2304,7 +2306,7 @@ public final class MobMemory {
         Set<String> hidden = new HashSet<>(config.hiddenMobs);
         return new Choice(number, dimension, world, all, sent, new HashSet<>(carried), held(config), new HashSet<>(config.mobTypes),
                 hidden, config.rememberNamedMobs, config.seedMobs, config.distantMobs, config.distantEntities,
-                config.most(true, Integer.MAX_VALUE), config.most(false, Integer.MAX_VALUE), hidingUnderground, scoping,
+                TargetFps.most(config, true, Integer.MAX_VALUE), TargetFps.most(config, false, Integer.MAX_VALUE), hidingUnderground, scoping,
                 selfX, selfY, selfZ, renderBlocks, choices);
     }
 

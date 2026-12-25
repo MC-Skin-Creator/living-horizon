@@ -6,6 +6,7 @@ import fr.clixmods.livinghorizon.debug.panel.Panel;
 import fr.clixmods.livinghorizon.debug.panel.Panel.Block;
 import fr.clixmods.livinghorizon.debug.panel.Panel.Row;
 import fr.clixmods.livinghorizon.render.CardMemory;
+import fr.clixmods.livinghorizon.render.FrameTarget;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.ui.VideoMemoryText;
 import org.jspecify.annotations.Nullable;
@@ -45,7 +46,17 @@ public final class DebugPages {
                            String depthState, boolean merged, int threads, int pending, int columns,
                            boolean occlusion, int hidden, String queries, String reach, int depthView,
                            boolean[] options, List<ProfileLines.Cost> costs, double allocatedKilobytes,
-                           Pictures pictures) {
+                           Pictures pictures, Target target) {
+    }
+
+    /**
+     * Target FPS: what is asked, what was last judged, how far down the settings are and what they are now.
+     *
+     * @param wanted    0 when it is off
+     * @param elsewhere the target is missed, and not because of the mod
+     */
+    public record Target(int wanted, int fps, int step, boolean elsewhere, int mobs, int distance, int pictures, int birds) {
+        static final Target OFF = new Target(0, 0, 0, false, 0, 0, 0, 0);
     }
 
     /**
@@ -88,6 +99,12 @@ public final class DebugPages {
         List<Row> rows = new ArrayList<>();
         rows.add(Row.of(lang.get(KEY + "hud.cost", r.tickMillis(), r.extractMillis(), r.drawn(), r.skipped()), GREY));
         rows.add(Row.of(lang.get(KEY + "hud.mobs", r.remembered(), r.chosen(), r.built(), r.waiting(), r.sent()), GREY));
+        Target target = r.target();
+        if (target.wanted() > 0) {
+            rows.add(Row.of(lang.get(KEY + "hud.targetFps", target.wanted(), target.fps(), target.step(), FrameTarget.STEPS,
+                    target.mobs(), target.distance(), target.pictures(), target.birds()),
+                    target.elsewhere() ? OFF : target.step() > 0 ? SLOW : ON));
+        }
         return rows;
     }
 

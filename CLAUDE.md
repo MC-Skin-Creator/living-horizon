@@ -1736,6 +1736,11 @@ come back, add it here in the same pull request: this file is what the next sess
   Photon): it was held at so many pixels at least, and a pack draws anything that glows far brighter,
   a faint halo as solid as its core. `LightSize` gives a light its own size and fades it once too small,
   and `SkyGlow.round` has no edge. The `skylight` scenario checks it, with `--shaders` too.
+- **Fewer distant mobs or birds than the settings say, or coming and going by the minute** (*Target FPS* on): it
+  brings Max Mobs, the distances and the birds down to hold the frame rate; the debug panel's *Mobs* page and the
+  row's tooltip say how far. Whatever is drawn far away reads those settings through `render/TargetFps`, never
+  `FarConfig`'s fields, or the target does nothing there; a screen or a preset reads the fields. `FrameTargetTest`
+  plays made-up games: add one there for a frame rate it handles badly, and the `targetfps` scenario checks the herd.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.

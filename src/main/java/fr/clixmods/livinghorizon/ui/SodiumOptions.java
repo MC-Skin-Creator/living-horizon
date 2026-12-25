@@ -71,6 +71,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 .setDefaultValue(Preset.NORMAL)
                                 .setStorageHandler(storage)
                                 .setBinding(p -> chosenPreset = p, () -> Preset.of(FarConfig.get())))
+                        .addOption(targetFps(b, d))
                         .addOption(bool(b, "easterEggs", d.easterEggs, v -> FarConfig.get().easterEggs = v,
                                 () -> FarConfig.get().easterEggs)))
                 .addOptionGroup(b.createOptionGroup()
@@ -82,6 +83,19 @@ public final class SodiumOptions implements ConfigEntryPoint {
                             FarConfig.reset(MobList.all());
                             reload();
                         }))));
+    }
+
+    /** Off at the left end, then a frame rate, as on the mod's own screen. */
+    private OptionBuilder targetFps(ConfigBuilder b, FarConfig d) {
+        int off = FarConfig.MIN_TARGET_FPS - 1;
+        return b.createIntegerOption(id("targetFps"))
+                .setName(Component.translatable(KEY + "targetFps"))
+                .setTooltip(v -> FarConfigScreen.targetFpsTooltip())
+                .setRange(off, FarConfig.MAX_TARGET_FPS, 1)
+                .setValueFormatter(FarConfigScreen::targetFpsValue)
+                .setDefaultValue(Math.max(off, d.targetFps))
+                .setStorageHandler(storage)
+                .setBinding(v -> FarConfig.get().targetFps = v <= off ? 0 : v, () -> Math.max(off, FarConfig.get().targetFps));
     }
 
     private OptionPageBuilder impostors(ConfigBuilder b, FarConfig d) {

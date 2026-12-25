@@ -12,8 +12,10 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.debug.panel.Panel;
 import fr.clixmods.livinghorizon.debug.panel.PanelCanvas;
 import fr.clixmods.livinghorizon.debug.panel.PanelLayout;
+import fr.clixmods.livinghorizon.render.FrameTarget;
 import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.Occlusion;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
@@ -362,7 +364,8 @@ public final class DebugHud {
         DebugPages.Pictures pictures = reads.contains(DebugTopic.Reads.PICTURES) ? pictures(config) : DebugPages.Pictures.NONE;
         if (!reads.contains(DebugTopic.Reads.STATE)) {
             return new DebugPages.Readings(ModVersion.get(), "", "", 0, 0, 0, 0, 0, 0, 0, marks, "", false, 0, 0, 0,
-                    false, 0, "", "", config.debugDepthView, options, sections, allocated, pictures);
+                    false, 0, "", "", config.debugDepthView, options, sections, allocated, pictures,
+                    DebugPages.Target.OFF);
         }
         MobMemory mobs = FarPlayerTracker.get().mobs();
         int waiting = 0, built = 0;
@@ -381,7 +384,15 @@ public final class DebugHud {
                 FarDepth.state(), FarDepth.mergedLastFrame(), FarWorld.threads(), FarWorld.pending(), FarWorld.columnsKnown(),
                 config.hideOccludedMobs, Occlusion.hiddenCount(), OcclusionQueries.state(),
                 reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, sections, allocated,
-                pictures);
+                pictures, target(config));
+    }
+
+    private static DebugPages.Target target(FarConfig config) {
+        if (config.targetFps <= 0) return DebugPages.Target.OFF;
+        int mobs = TargetFps.most(config, true, FarConfig.UNLIMITED_MOBS);
+        return new DebugPages.Target(config.targetFps, TargetFps.fps(), TargetFps.step(),
+                TargetFps.state() == FrameTarget.State.ELSEWHERE, mobs, TargetFps.mobDistance(config),
+                TargetFps.pictureDistance(config), TargetFps.birdDensity(config));
     }
 
     /** What is drawn in place of the mobs, and the video memory it takes. On the render thread. */

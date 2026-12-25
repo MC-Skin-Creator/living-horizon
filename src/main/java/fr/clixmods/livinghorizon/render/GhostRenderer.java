@@ -711,6 +711,7 @@ public final class GhostRenderer {
         Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
         Profile.frame();
         fr.clixmods.livinghorizon.debug.PerfLog.frame();
+        TargetFps.frame();
         if (debug) DebugMarks.end();
     }
 
@@ -767,7 +768,7 @@ public final class GhostRenderer {
 
     /** How far a remembered or sent figure of the mobs' list is drawn: the mobs' distance, or the other entities'. */
     private static int maxDistance(Entity entity, FarConfig config) {
-        return creature(entity) ? config.mobMaxDistance : config.entityMaxDistance;
+        return creature(entity) ? TargetFps.mobDistance(config) : config.entityMaxDistance;
     }
 
     /** Copies left out, with no recent answer saying so, as they took over from their mob: for the game tests. */
@@ -830,7 +831,7 @@ public final class GhostRenderer {
         double distance = Math.sqrt(dx * dx + ay * ay + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : kept.size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, true, config.impostorDistance, config.impostorPixels)) {
+                && !ImpostorThreshold.pictured(distance, apparent, true, TargetFps.pictureDistance(config), config.impostorPixels)) {
             return false;
         }
         ImpostorAtlas.Sheet sheet = kept.sheet;
@@ -906,7 +907,7 @@ public final class GhostRenderer {
                 ? memory.glance(shown) : null;
         // Behind terrain at a glance too, while the depth says which are.
         boolean hides = rows != null && config.hideOccludedMobs && Occlusion.atAGlance();
-        int tick = memory.clock(), glances = 0;
+        int tick = memory.clock(), glances = 0, mobDistance = TargetFps.mobDistance(config);
         for (int row = 0; row < shown.size(); row++) {
             // What its row answered already this frame: terrain under it, and not hidden.
             boolean grounded = false, showing = false;
@@ -916,7 +917,7 @@ public final class GhostRenderer {
                 if (!config.shows(creature)) continue;
                 double dx = rows.x(row) - eyeX, dy = rows.y(row) - eyeY, dz = rows.z(row) - eyeZ;
                 double square = dx * dx + dy * dy + dz * dz;
-                int limit = creature ? config.mobMaxDistance : config.entityMaxDistance;
+                int limit = creature ? mobDistance : config.entityMaxDistance;
                 double width = rows.width(row), tall = rows.tall(row);
                 // Where the spyglass looks, as far as it looks.
                 if (limit > 0 && square > (double) limit * limit
@@ -961,7 +962,7 @@ public final class GhostRenderer {
             }
             // Where the spyglass looks, as far as it looks.
             boolean creature = mob.creature(puppet);
-            if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
+            if (!config.shows(creature) || tooFar(puppet, eye, creature ? mobDistance : config.entityMaxDistance)
                     && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
@@ -1705,7 +1706,7 @@ public final class GhostRenderer {
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)) {
+                && !ImpostorThreshold.pictured(distance, apparent, last != null, TargetFps.pictureDistance(config), config.impostorPixels)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
@@ -1720,6 +1721,8 @@ public final class GhostRenderer {
         }
         // A rider is pictured with its mount, at the mount's place.
         boolean ridden = at != shown;
+        // A picture for the target's sake only (TargetFps): its model, as it was, until its picture is there.
+        boolean early = !config.debugAllPictured && TargetFps.early(config, distance, apparent, last != null);
         ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
         // Its own sheet at rest: neither one standing in while it is baked, nor a step of its walk.
         boolean own = sheet != null && walk == 0;
@@ -1731,7 +1734,7 @@ public final class GhostRenderer {
             sheet = last == null || last.ridden != ridden ? null : ImpostorAtlas.sheet(last.key);
             // Its picture on its way: nothing meanwhile, however long, never the model it is there to save.
             if (sheet == null) {
-                boolean awaited = ImpostorAtlas.awaited(key);
+                boolean awaited = !early && ImpostorAtlas.awaited(key);
                 if (LiveTrace.on) {
                     LiveTrace.unpictured(shown.getUUID(), kind(shown), shown,
                             awaited ? LiveTrace.Cause.AWAITED : LiveTrace.Cause.UNBAKED,
@@ -1793,7 +1796,7 @@ public final class GhostRenderer {
             live = last.live = LiveTiles.claim(shown.getUUID(), last.live, across);
             from = LiveTiles.showing(live);
             model = live >= 0 && from < 0 && !config.debugAllPictured
-                    && ImpostorThreshold.justPast(distance, apparent, config.impostorDistance, config.impostorPixels);
+                    && (early || ImpostorThreshold.justPast(distance, apparent, config.impostorDistance, config.impostorPixels));
             if (live < 0) {
                 if (LiveTrace.on) {
                     LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, false, -1, -1, sheet,
@@ -1838,7 +1841,7 @@ public final class GhostRenderer {
      */
     private static void turn(Entity shown, ImpostorKey key, @Nullable Shown last, float yaw, double ax, double az,
                              double distance, double apparent, double size, FarConfig config) {
-        double share = ImpostorThreshold.approach(distance, apparent, config.impostorDistance, config.impostorPixels,
+        double share = ImpostorThreshold.approach(distance, apparent, TargetFps.pictureDistance(config), config.impostorPixels,
                 config.impostorTurnDistance);
         ImpostorAtlas.Sheet sheet = share <= 0 || !(shown instanceof LivingEntity) ? null : ImpostorAtlas.sheet(key);
         if (sheet == null) {
@@ -1937,6 +1940,7 @@ public final class GhostRenderer {
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || entity.level() != minecraft.level) return false;
+        boolean early = false;
         if (!config.debugAllPictured) {
             // The thresholds the copies past the game's distance go by, from the camera.
             Vec3 eye = minecraft.gameRenderer.getMainCamera().position();
@@ -1944,10 +1948,11 @@ public final class GhostRenderer {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), config.impostorDistance,
+            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), TargetFps.pictureDistance(config),
                     config.impostorPixels)) {
                 return false;
             }
+            early = TargetFps.early(config, distance, apparent, SHOWN.containsKey(entity));
         }
         if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
@@ -1956,8 +1961,9 @@ public final class GhostRenderer {
         }
         if (ImpostorAtlas.sheet(key) != null) return true;
         ImpostorAtlas.request(key, entity);
-        // Its picture on its way: left to the mod, which draws nothing until it is baked.
-        return ImpostorAtlas.awaited(key);
+        // Its picture on its way: left to the mod, which draws nothing until it is baked. One for the
+        // target's sake only (TargetFps) stays the game's until then.
+        return !early && ImpostorAtlas.awaited(key);
     }
 
     /**
@@ -2081,7 +2087,7 @@ public final class GhostRenderer {
         double dx = at.getX() - camX, dy = at.getY() - camY, dz = at.getZ() - camZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), config.impostorDistance,
+        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), TargetFps.pictureDistance(config),
                 config.impostorPixels);
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {

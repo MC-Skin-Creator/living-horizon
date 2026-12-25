@@ -10,6 +10,7 @@ import com.mojang.math.Axis;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
@@ -228,7 +229,7 @@ public final class AmbientRenderer {
                                     float yaw, float wingDegrees, FarConfig config, double pixelsPerRadian) {
         if (!config.impostorBirds.on() || !ImpostorAtlas.usable()) return false;
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : extent(bird) / distance * pixelsPerRadian;
-        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, config.impostorDistance,
+        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, TargetFps.pictureDistance(config),
                 config.impostorPixels)) {
             return false;
         }
