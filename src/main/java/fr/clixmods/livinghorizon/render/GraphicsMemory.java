@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.render;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.ATIMeminfo;
 import org.lwjgl.opengl.GL;
@@ -90,7 +91,7 @@ public final class GraphicsMemory {
     /** The same with these megabytes for the mobs' images and the players': for a slider not kept yet. */
     public static CardMemory.Forecast forecast(int mobMegabytes, int playerMegabytes) {
         return read().forecast(ImpostorAtlas.videoMemory(), ImpostorAtlas.allowed(false, mobMegabytes),
-                ImpostorAtlas.allowed(true, playerMegabytes));
+                ImpostorAtlas.allowed(true, playerMegabytes), LiveTiles.growth(mobMegabytes));
     }
 
     /** Answers {@code card} from now on, or the real one again with null: for the game tests. */

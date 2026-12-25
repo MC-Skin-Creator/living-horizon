@@ -27,7 +27,7 @@ class CardMemoryTest {
         assertEquals(CardMemory.UNKNOWN, CardMemory.of(0, 0));
         assertFalse(CardMemory.of(0, 500 * MB).totalKnown());
         assertEquals(8 * MB, CardMemory.of(8 * MB, 20 * MB).free(), "more free than there is");
-        CardMemory.Forecast forecast = CardMemory.of(8192 * MB, -1).forecast(TAKEN, 1000 * MB, 1000 * MB);
+        CardMemory.Forecast forecast = CardMemory.of(8192 * MB, -1).forecast(TAKEN, 1000 * MB, 1000 * MB, 0);
         assertEquals(State.UNKNOWN, forecast.state());
         assertFalse(forecast.state().error());
         assertNull(CardMemory.UNKNOWN.bar(forecast, 310));
@@ -43,27 +43,29 @@ class CardMemoryTest {
 
     @Test
     void countsWhatTheSettingsAllowOnTopOfWhatIsTaken() {
-        CardMemory.Forecast forecast = card(8192, 6000).forecast(TAKEN, 612 * MB, 148 * MB);
+        CardMemory.Forecast forecast = card(8192, 6000).forecast(TAKEN, 612 * MB, 148 * MB, 0);
         assertEquals(State.ROOM, forecast.state());
         assertEquals(150 * MB, forecast.now());
         assertEquals(640 * MB, forecast.more());
         assertEquals(790 * MB, forecast.most());
         // Settings below what is taken already: nothing more, never less than nothing.
-        assertEquals(0, card(8192, 6000).forecast(TAKEN, 64 * MB, 16 * MB).more());
+        assertEquals(0, card(8192, 6000).forecast(TAKEN, 64 * MB, 16 * MB, 0).more());
+        // Under a shader pack the live texture grows beside the pages.
+        assertEquals(252 * MB, card(8192, 6000).forecast(TAKEN, 64 * MB, 16 * MB, 252 * MB).more());
     }
 
     @Test
     void anErrorOnceTheCardHasNoRoomLeft() {
-        CardMemory.Forecast over = card(2048, 500).forecast(TAKEN, 700 * MB, 20 * MB);
+        CardMemory.Forecast over = card(2048, 500).forecast(TAKEN, 700 * MB, 20 * MB, 0);
         assertEquals(State.TOO_MUCH, over.state());
         assertEquals(100 * MB, over.missing());
         assertTrue(over.state().error());
         // Full whatever the settings say.
-        State full = card(2048, 30).forecast(TAKEN, 0, 0).state();
+        State full = card(2048, 30).forecast(TAKEN, 0, 0, 0).state();
         assertEquals(State.FULL, full);
         assertTrue(full.error());
         // Most of what is left: a warning, no error.
-        State tight = card(2048, 800).forecast(TAKEN, 750 * MB, 20 * MB).state();
+        State tight = card(2048, 800).forecast(TAKEN, 750 * MB, 20 * MB, 0).state();
         assertEquals(State.TIGHT, tight);
         assertFalse(tight.error());
     }
@@ -73,7 +75,7 @@ class CardMemoryTest {
         for (long free : new long[]{0, 1, 30, 500, 2047, 2048}) {
             for (long limit : new long[]{0, 100, 4096}) {
                 CardMemory card = card(2048, free);
-                int[] parts = card.bar(card.forecast(TAKEN, limit * MB, limit * MB), 310);
+                int[] parts = card.bar(card.forecast(TAKEN, limit * MB, limit * MB, 0), 310);
                 assertNotNull(parts);
                 int sum = 0;
                 for (int part : parts) {
@@ -85,8 +87,8 @@ class CardMemoryTest {
         }
         // Half the card used by others, a quarter by the images' pages and as much to come.
         CardMemory card = card(1200, 450);
-        assertEquals(310 / 2, card.bar(card.forecast(TAKEN, 0, 0), 310)[0]);
-        assertEquals(1, card(100_000, 50_000).bar(card(100_000, 50_000).forecast(new ImpostorAtlas.VideoMemory(MB, 0, 0, 0), 0, 0), 310)[1],
+        assertEquals(310 / 2, card.bar(card.forecast(TAKEN, 0, 0, 0), 310)[0]);
+        assertEquals(1, card(100_000, 50_000).bar(card(100_000, 50_000).forecast(new ImpostorAtlas.VideoMemory(MB, 0, 0, 0), 0, 0, 0), 310)[1],
                 "what is not nothing shows");
     }
 }

@@ -208,7 +208,12 @@ public final class LiveTiles {
      * low or the graphics card refused one that large.
      */
     private static int largest() {
-        long bytes = ((long) FarConfig.get().impostorMobMemory << 20) / MEMORY_SHARE;
+        return largest(FarConfig.get().impostorMobMemory);
+    }
+
+    /** The same with *Mob Picture Memory* at {@code megabytes}. */
+    private static int largest(int megabytes) {
+        long bytes = ((long) megabytes << 20) / MEMORY_SHARE;
         int side = LARGEST;
         while (side > LEAST_LARGEST && bytes(side) > bytes) side /= 2;
         return Math.min(side, refusedPast);
@@ -265,6 +270,11 @@ public final class LiveTiles {
     /** Bytes of video memory the live texture takes, once made. */
     public static long memory() {
         return bytes(side);
+    }
+
+    /** Bytes it may still grow by with *Mob Picture Memory* at {@code megabytes}: nothing while no shader pack draws from it. */
+    public static long growth(int megabytes) {
+        return failed || !ImpostorAtlas.octahedralLive() ? 0 : Math.max(0, bytes(largest(megabytes)) - memory());
     }
 
     private static long bytes(int side) {

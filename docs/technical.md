@@ -1822,7 +1822,8 @@ anew, even after a failed bake.
 ### The graphics card's memory
 
 Under *Mob Picture Memory* and *Player Picture Memory* a bar stands for the whole card: what others
-use, what the pictures take now, what these settings still let them take, what is free. When that is
+use, what the pictures take now, what these settings still let them take (under a shader pack, what the
+live texture may grow to as well, `LiveTiles.growth`), what is free. When that is
 more than is left, or nothing is left, the text under it is an error in red; Sodium's page says the
 same at the end of both settings' tooltips, and the debug panel, F3 and the pictures' screen too.
 `GraphicsMemory` asks the driver, once a second at most and only while something shows it:

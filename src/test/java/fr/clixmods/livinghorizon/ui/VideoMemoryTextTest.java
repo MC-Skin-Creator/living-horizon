@@ -44,8 +44,8 @@ class VideoMemoryTextTest {
         assertEquals("Graphics card: 512 MB free", VideoMemoryText.card(english, CardMemory.of(0, 512 * MB)));
         assertEquals("Graphics card: 8192 MB, free part unknown", VideoMemoryText.card(english, CardMemory.of(8192 * MB, -1)));
         assertEquals("Graphics card: video memory unknown", VideoMemoryText.card(english, CardMemory.UNKNOWN));
-        assertNull(VideoMemoryText.warning(english, CardMemory.UNKNOWN.forecast(NONE, 4096 * MB, 0)));
-        String missing = VideoMemoryText.warning(english, CardMemory.of(8192 * MB, 512 * MB).forecast(NONE, 1024 * MB, 0));
+        assertNull(VideoMemoryText.warning(english, CardMemory.UNKNOWN.forecast(NONE, 4096 * MB, 0, 0)));
+        String missing = VideoMemoryText.warning(english, CardMemory.of(8192 * MB, 512 * MB).forecast(NONE, 1024 * MB, 0, 0));
         assertTrue(missing != null && missing.contains("512 MB missing"), missing);
     }
 
@@ -64,11 +64,11 @@ class VideoMemoryTextTest {
             String name = file.getFileName().toString();
             assertTrue(font.width(VideoMemoryText.card(lang, tight)) <= ROOM, name + ": " + VideoMemoryText.card(lang, tight));
             for (CardMemory card : new CardMemory[]{full, over, tight}) {
-                String warning = VideoMemoryText.warning(lang, card.forecast(NONE, 8192 * MB, 1024 * MB));
+                String warning = VideoMemoryText.warning(lang, card.forecast(NONE, 8192 * MB, 1024 * MB, 0));
                 // A line broken at a space leaves some of its room unused.
                 assertTrue(font.width(warning) <= 2 * ROOM - 40, name + ": " + font.width(warning) + " for " + warning);
             }
-            String usage = VideoMemoryText.usage(lang, over.forecast(new ImpostorAtlas.VideoMemory(2000 * MB, 0, 0, 0), 8192 * MB, 1024 * MB));
+            String usage = VideoMemoryText.usage(lang, over.forecast(new ImpostorAtlas.VideoMemory(2000 * MB, 0, 0, 0), 8192 * MB, 1024 * MB, 0));
             assertTrue(font.width(usage) <= 2 * ROOM - 40, name + ": " + usage);
         }
     }

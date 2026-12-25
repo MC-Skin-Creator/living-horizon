@@ -96,7 +96,7 @@ final class PanelFixtures {
         CardMemory card = CardMemory.of(12_288L << 20, 1234L << 20);
         long mobs = 4096L << 20, players = 1024L << 20;
         return new DebugPages.Pictures(1_234_567, 2_469_134, 1234, 456_789, 6789, true, 456, 123, 333, true, false, 2345, 678,
-                memory, mobs, players, 4096, 12_345, card, card.forecast(memory, mobs, players));
+                memory, mobs, players, 4096, 12_345, card, card.forecast(memory, mobs, players, 0));
     }
 
     /** All a subject may show. */

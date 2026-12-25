@@ -80,10 +80,11 @@ public record CardMemory(long total, long free) {
 
     /**
      * What the simplified images take now ({@code memory}), and what is left once their pages have
-     * grown to what the settings allow: {@code mobLimit} for the mobs, {@code playerLimit} for the players.
+     * grown to what the settings allow: {@code mobLimit} for the mobs, {@code playerLimit} for the players,
+     * and the live texture of a shader pack by {@code live}.
      */
-    public Forecast forecast(ImpostorAtlas.VideoMemory memory, long mobLimit, long playerLimit) {
-        long more = Math.max(0, mobLimit - memory.mobs()) + Math.max(0, playerLimit - memory.players());
+    public Forecast forecast(ImpostorAtlas.VideoMemory memory, long mobLimit, long playerLimit, long live) {
+        long more = Math.max(0, mobLimit - memory.mobs()) + Math.max(0, playerLimit - memory.players()) + live;
         if (!freeKnown()) return new Forecast(State.UNKNOWN, memory.total(), more, 0);
         long missing = Math.max(0, more - free);
         State state = free < NOTHING_LEFT ? State.FULL
