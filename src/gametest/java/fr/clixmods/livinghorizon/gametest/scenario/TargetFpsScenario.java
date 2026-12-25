@@ -119,6 +119,7 @@ public final class TargetFpsScenario implements Scenario {
     }
 
     private void screen(ClientGameTestContext context, String name, FrameTarget.State state) {
+        context.runOnClient(minecraft -> FarConfig.get().debugHud = false);
         context.setScreen(() -> new FarConfigScreen(null));
         context.waitTicks(2);
         // Over the middle of the row, for its tooltip.
@@ -143,6 +144,7 @@ public final class TargetFpsScenario implements Scenario {
         context.waitTicks(15);
         Scene.screenshot(context, this, name);
         context.setScreen(() -> null);
+        context.runOnClient(minecraft -> FarConfig.get().debugHud = true);
     }
 
     private static void log(ClientGameTestContext context, String game, int all) {
