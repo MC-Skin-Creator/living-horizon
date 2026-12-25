@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 569
 
 en: **Voxy**: Fixed distant mobs never showing past the render distance with its older versions. (Voxy 0.2.6 and earlier.)
 

@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 569
 
 en: **Voxy**: Fixed the game freezing for good when you turn Voxy off in its settings, or reload it with `/voxy reload`, while in a world.
 
