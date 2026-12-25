@@ -145,12 +145,15 @@ public final class VideoMemoryLeftScenario implements Scenario {
             double[] at = context.computeOnClient(minecraft -> {
                 AbstractSelectionList<?> list = list(minecraft);
                 AbstractWidget row = row(minecraft, name);
-                if (row.getY() < list.getY() || row.getBottom() > list.getBottom()) {
+                double x = row.getX() + row.getWidth() / 2.0, y = row.getY() + row.getHeight() / 2.0;
+                // A row scrolled out of view keeps the place it had: whatever is there now is another one.
+                boolean there = list.getChildAt(x, y).filter(entry -> ((ContainerEventHandler) entry).children().contains(row)).isPresent();
+                if (!there || row.getY() < list.getY() || row.getBottom() > list.getBottom()) {
                     list.setScrollAmount(list.scrollAmount() + list.getHeight() / 2.0);
                     return null;
                 }
                 double scale = minecraft.getWindow().getGuiScale();
-                return new double[]{(row.getX() + row.getWidth() / 2.0) * scale, (row.getY() + row.getHeight() / 2.0) * scale};
+                return new double[]{x * scale, y * scale};
             });
             if (at == null) continue;
             context.getInput().setCursorPos(at[0], at[1]);
