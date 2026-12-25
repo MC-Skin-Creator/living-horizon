@@ -57,6 +57,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PictureThreadScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.QuitScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VillagerVariantsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
@@ -307,7 +308,9 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new RegressionScenario(),
             new BlinksScenario(),
             new MinecartsScenario(),
-            new OtherDimensionScenario());
+            new OtherDimensionScenario(),
+            // Last: the game closes after it.
+            new QuitScenario());
 
     @Override
     public void runTest(ClientGameTestContext context) {
