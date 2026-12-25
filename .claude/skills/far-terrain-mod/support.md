@@ -3,8 +3,8 @@
 The checklist of `SKILL.md`, filled in. A pull request that changes the support of one of these
 mods updates its column in the same pull request.
 
-Marks: ✅ done (for Voxy and Distant Horizons: shipped and in players' hands; Voxy cannot run
-in the game tests, so its marks rest on players' games) · 🟡 written, not checked in game · ❌ not
+Marks: ✅ done (for Voxy and Distant Horizons: shipped and in players' hands; Voxy's
+marks rested on players' games until its versions were played headless) · 🟡 written, not checked in game · ❌ not
 done · — does not apply.
 
 Lodistance: as in PR #311. Far View: as in PR #310. Farfield: as in PR #451, checked in the headless game on Fabric 1.21.11. Ecstatic: as in PR #309, not merged yet; none
@@ -16,7 +16,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 |---|---|---|---|---|---|---|
 | Found by reflection, off for the session when something is missing | ✅ `VoxyLink` | ✅ `DistantHorizonsLink` | ✅ `LodistanceLink` | 🟡 `FarViewLink` | 🟡 `EcstaticLink` | ✅ `FarfieldLink` (its client API), `FarfieldWorld` (its internals) |
 | Line in `/livinghorizon lod` | ✅ | ✅ | ✅ | 🟡 | 🟡 (says whether its far plane is matched) | ✅ linked |
-| Fallbacks across its versions | ✅ (0.2.18's rename; its shader pipeline looked up only with Iris, #467) | ✅ (2.3 to 3.5.0; its hill played with versions from 2.3.6 to 3.5.0, on 1.20.1, 1.21.1, 1.21.4, 1.21.5, 1.21.11, 26.1, 26.2 and 26.3; on 26.2 with Iris installed only, since it draws no terrain there otherwise without a graphics card; 3.0 to 3.2 through Blaze3D read from its renderer, as the depth layout of 3.1 to 3.3.1) | ❌ 0.8.7 only | 🟡 0.1.5 and 0.1.6 (no far mobs, no *Seamless*) to 0.1.7 | ❌ 1.4.1 only; its fog falloff falls back to its default | ❌ 1.3.2 only (API 1, from 1.2.0) |
+| Fallbacks across its versions | ✅ (0.1 to 0.2.21, `VoxyRenderer`; its shader pipeline looked up only with Iris, #467; which versions were played: PR #569) | ✅ (2.3 to 3.5.0; its hill played with versions from 2.3.6 to 3.5.0, on 1.20.1, 1.21.1, 1.21.4, 1.21.5, 1.21.11, 26.1, 26.2 and 26.3; on 26.2 with Iris installed only, since it draws no terrain there otherwise without a graphics card; 3.0 to 3.2 through Blaze3D read from its renderer, as the depth layout of 3.1 to 3.3.1) | ❌ 0.8.7 only | 🟡 0.1.5 and 0.1.6 (no far mobs, no *Seamless*) to 0.1.7 | ❌ 1.4.1 only; its fog falloff falls back to its default | ❌ 1.3.2 only (API 1, from 1.2.0) |
 | Counters on our mixins into it | ✅ `renderOpaque` | ✅ its fades | — no mixin into it | — no mixin into it | — no mixin into it | — no mixin into it |
 | Loaders and versions | several | several | Fabric 26.3 only (all it ships) | Forge and NeoForge 1.20.1 to 1.21.4 (all it ships) | NeoForge 1.21.1 only (all it ships) | Fabric 1.20.1 to 26.3, NeoForge 1.21.1 to 26.3, Forge 1.20.1 (all it ships); checked on Fabric 1.21.11 |
 
@@ -30,7 +30,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | First block along a ray | ✅ | ✅ | 🟡 | 🟡 `FarViewWorldTest` | 🟡 | ✅ the wall at 259.5 blocks of 260 |
 | Drawn and clear distances | ✅ | ✅ | 🟡 | 🟡 its distance and haze settings | 🟡 its outermost ring, its fog ramp | 🟡 its farthest terrain drawn, from its API; clear to 0.6 of it |
 | Area not built yet read again later | ✅ 20 s pause | ✅ cache emptied | ❌ regions not in memory read as nothing | 🟡 its grid copied every second | 🟡 nothing kept: each read asks its files again | 🟡 nothing kept: each read asks its store again |
-| World or dimension left without a freeze | ✅ | ✅ (#248) | 🟡 reads take no lock | 🟡 reads take no lock and never call it | 🟡 no wait on it; a closed file is never read (it frees its memory) | 🟡 reads take no lock; its world asked again twice a second |
+| World or dimension left without a freeze | ✅, reloaded or turned off in a world too (`voxyreload`) | ✅ (#248) | 🟡 reads take no lock | 🟡 reads take no lock and never call it | 🟡 no wait on it; a closed file is never read (it frees its memory) | 🟡 reads take no lock; its world asked again twice a second |
 | The player's dimension in single player | ✅ | ✅ | 🟡 its world follows the client's level | 🟡 its grid follows the client's level | — overworld only, single player only (all it draws) | 🟡 `LodWorldProvider.current`, its own choice |
 | Parallel reads | ✅ | ✅ | 🟡 | 🟡 a copy of its grid, read without locks | 🟡 its files' own locks | 🟡 its store's reads are thread-safe, each decoded section ours |
 | Terrain far off kept at a lower detail | — | ✅ its coarser database sections read, from 3.5.0 in the holes of the finer ones too, as coarse as that version keeps them (`DistantHorizonsWorld.withCoarser`) | — | — | — | 🟡 read at the finest level that holds it, down to 16-block voxels; its seed preview past that |
@@ -42,7 +42,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | Without a shader pack | ✅ Voxy writes it itself | ✅ merged | ✅ with Sodium (12 of 12 cows hidden) · 🟡 without Sodium (it drew nothing in the game tests) | 🟡 Far View writes it itself with the game's projection · with *Seamless*, lines of sight only | 🟡 nothing merged: it draws after the entities, tested against their depth; its far plane taken by the game's (`DepthMathTest`) | ✅ merged from its shared depth (12 of 12 cows hidden, 0 without) |
 | Translucent step from 26.1 | ✅ | ✅ | 🟡 same code | — 1.21.4 at most | — 1.21.1 only | 🟡 same code, its copy valid all frame |
 | Iris's shadow pass left out | ✅ | ✅ | — not under a pack yet | — 1.21.4 at most | — 1.21.1 only | 🟡 same code |
-| Under a shader pack | ✅ Photon | ✅ Iris, Oculus; on 26.3 and 26.4, with OpenGL and Vulkan, the depth Iris 1.12 draws its terrain into (`ShaderPacks.farTerrainDepthView`), translucent step too, the pack's picture unchanged (`dhhill`: Complementary; on 26.4 Bliss, and Photon with its TAAU on and off, too) | ❌ left alone, says why | 🟡 it draws in Iris's terrain phase, the game's projection | ❌ it advises against packs for now | 🟡 the depth it fills for the pack (`IrisLod`), merged; too slow to check headless |
+| Under a shader pack | ✅ Photon; Complementary (`voxyhill --shaders`) | ✅ Iris, Oculus; on 26.3 and 26.4, with OpenGL and Vulkan, the depth Iris 1.12 draws its terrain into (`ShaderPacks.farTerrainDepthView`), translucent step too, the pack's picture unchanged (`dhhill`: Complementary; on 26.4 Bliss, and Photon with its TAAU on and off, too) | ❌ left alone, says why | 🟡 it draws in Iris's terrain phase, the game's projection | ❌ it advises against packs for now | 🟡 the depth it fills for the pack (`IrisLod`), merged; too slow to check headless |
 | A pack's render scale | ✅ | ✅ | ❌ | ❌ not looked at | ❌ | 🟡 same code |
 | Vulkan, 26.3's GPU path | — OpenGL only | ✅ · 🟡 the world's pass split round the entities, the depth given back after them (`SplitPass`), checked on 26.3 and 26.4 with 3.4.1 on an RTX 5050: mobs whole on the ground from 60 to 360 blocks up (`dhclimb`), hidden by its hills (`dhhill`); 3.5.0 on 26.4 headless only, with Complementary too | ❌ | — 1.21.4 at most | — 1.21.1, OpenGL only | — it draws nothing with Vulkan |
 | View bobbing | ✅ | ✅ `DistantHorizonsFrame.inverse` | ✅ its depth does not depend on it | 🟡 the game's own projection | 🟡 its projection and the game's are bobbed the same way | 🟡 its whole inverse view-projection (`DepthMathTest`) |
@@ -79,7 +79,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 
 | Item | Voxy | Distant Horizons | Lodistance | Far View | Ecstatic | Farfield |
 |---|---|---|---|---|---|---|
-| Game test scenario | ❌ cannot run on llvmpipe (GLSL 4.60) | ✅ `dhfog` | ✅ `lodistance`, part of it run | ❌ Forge and NeoForge only: no client game tests there | ❌ no client game tests on NeoForge 1.21.1 | ✅ `farfield` (Mesa told 4.6) |
+| Game test scenario | ✅ `voxyhill`, `voxyreload` (Mesa told 4.6) | ✅ `dhfog` | ✅ `lodistance`, part of it run | ❌ Forge and NeoForge only: no client game tests there | ❌ no client game tests on NeoForge 1.21.1 | ✅ `farfield` (Mesa told 4.6) |
 | `DepthMathTest` case | ✅ | ✅ | ✅ | — nothing converted | 🟡 its far plane against the game's | ✅ |
 | `docs/technical.md`, CLAUDE.md checklist | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | Tooltips in every language, changelog | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
@@ -110,4 +110,4 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 - **Ecstatic**: start the `1.21.1-neoforge` client with it (no client game tests there): distant
   mobs behind and in front of its hills, its fog on them, the depth view's *Whole World*,
   `/livinghorizon lod`: the README already lists it. Shader packs once its Iris support lands.
-- **Voxy**: a game test, once something can run it.
+- **Voxy**: its older versions on a graphics card (the bench's `voxy-…` profiles); Photon with them.
