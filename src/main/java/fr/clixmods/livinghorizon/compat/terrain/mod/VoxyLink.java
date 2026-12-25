@@ -15,23 +15,29 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * What the mod reaches of Voxy's renderer, in one place: its render system and pipeline, the
  * viewport it draws with, its depth textures and the depth blit it runs when a pack allows it.
- * {@link FarDepth} goes through it; {@link VoxyWorld} reads Voxy's world itself, but finds the
- * render system through {@link #renderSystemGetter()} and {@link #RENDER_SYSTEM} as here. Voxy
- * has no API: a class renamed turns the depth off for the session, said in the log and in
- * {@code /livinghorizon lod}.
+ * {@link FarDepth} goes through it; {@link VoxyWorld} reads Voxy's world itself. Both find its
+ * renderer through {@link VoxyRenderer}. Voxy has no API: a class renamed turns the depth off for
+ * the session, said in the log and in {@code /livinghorizon lod}.
  */
 final class VoxyLink {
-    static final String RENDER_SYSTEM = "me.cortex.voxy.client.core.VoxyRenderSystem";
     private static final Links.Status STATUS = new Links.Status();
     /** How often {@code VoxyRenderSystemMixin} ran: never, with Voxy drawing, means {@code renderOpaque} was renamed. */
     private static final AtomicLong TARGET_HOOK = new AtomicLong();
     private static boolean ready, linked;
 
-    private static Method getNullable, getViewport, getDepthTex, transformBlitDepth;
-    private static Field pipelineField, dataField, toVanillaField, depthBlitField, fbField, fbTranslucentField, textureIdField;
+    private static VoxyRenderer renderer;
+    private static Method getViewport, getDepthTex, transformBlitDepth;
+    private static Field pipelineField, dataField, depthBlitField, fbField, fbTranslucentField, textureIdField;
     private static Field projectionField, modelViewField, viewportWidthField, viewportHeightField, voxyProjectionField;
     /** Null without Iris: Voxy then never draws through a shader pack. */
     private static @Nullable Class<?> irisPipeline;
+    /**
+     * A Voxy before 0.2.4, which draws through no pipeline: it writes its terrain's depth into the
+     * game's itself, whatever the shader pack, and there is nothing to merge.
+     */
+    private static boolean alwaysWritesDepth;
+    /** Null in 0.2.4, which writes its depth into the game's whatever the pack says. */
+    private static @Nullable Field toVanillaField;
     /** Null in a Voxy that does not know {@code useViewportDims}. */
     private static @Nullable Field useViewportDimsField;
     /** Null in a Voxy without {@code RenderProperties}, whose depth is OpenGL's usual one. */
@@ -39,18 +45,6 @@ final class VoxyLink {
     private static @Nullable Method zeroToOneMethod, reverseZMethod;
 
     private VoxyLink() {
-    }
-
-    /**
-     * The class whose static {@code getNullable()} gives Voxy's render system: renamed
-     * {@code IVoxyRenderSystemHolder} in 0.2.18, {@code IGetVoxyRenderSystem} before.
-     */
-    static Class<?> renderSystemGetter() throws ClassNotFoundException {
-        try {
-            return Class.forName("me.cortex.voxy.client.core.IVoxyRenderSystemHolder");
-        } catch (ClassNotFoundException e) {
-            return Class.forName("me.cortex.voxy.client.core.IGetVoxyRenderSystem");
-        }
     }
 
     /** Whether Voxy is there and its renderer is the one this mod knows. */
@@ -77,14 +71,18 @@ final class VoxyLink {
      * its data class hands its own classes to Iris's methods, and fails to load without Iris.
      */
     static void link(boolean iris) throws ReflectiveOperationException {
-        Class<?> getter = renderSystemGetter();
-        Class<?> system = Class.forName(RENDER_SYSTEM);
+        renderer = VoxyRenderer.find();
+        Class<?> system = renderer.type;
+        alwaysWritesDepth = drawsWithoutPipeline(renderer);
+        if (alwaysWritesDepth) {
+            STATUS.fallback("a Voxy before 0.2.4: it writes its depth into the game's itself");
+            return;
+        }
         Class<?> pipeline = Class.forName("me.cortex.voxy.client.core.AbstractRenderPipeline");
         Class<?> depthBuffer = Class.forName("me.cortex.voxy.client.core.rendering.util.DepthFramebuffer");
         Class<?> glTexture = Class.forName("me.cortex.voxy.client.core.gl.GlTexture");
         Class<?> viewport = Class.forName("me.cortex.voxy.client.core.rendering.Viewport");
         Class<?> blit = Class.forName("me.cortex.voxy.client.core.rendering.post.FullscreenBlit");
-        getNullable = getter.getMethod("getNullable");
         getViewport = system.getMethod("getViewport");
         pipelineField = system.getDeclaredField("pipeline");
         pipelineField.setAccessible(true);
@@ -95,7 +93,6 @@ final class VoxyLink {
         viewportWidthField = viewport.getField("width");
         viewportHeightField = viewport.getField("height");
         voxyProjectionField = viewport.getField("projection");
-        fbField = pipeline.getField("fb");
         Class<?> properties = Links.optionalClass("me.cortex.voxy.client.core.RenderProperties");
         propertiesField = Links.optionalField(properties == null ? null : pipeline, "properties");
         zeroToOneMethod = Links.optionalMethod(properties, "isZero2One");
@@ -114,15 +111,23 @@ final class VoxyLink {
         }
     }
 
+    /** A Voxy before 0.2.4: an old one by how it hands its renderer over, and with no viewport to ask it for. */
+    static boolean drawsWithoutPipeline(VoxyRenderer renderer) {
+        return renderer.early && Links.optionalMethod(renderer.type, "getViewport") == null;
+    }
+
     /** Voxy's pipeline under a shader pack, which only Iris draws with. */
     private static void linkShaderPipeline() throws ReflectiveOperationException {
         Class<?> data = Class.forName("me.cortex.voxy.client.iris.IrisVoxyRenderPipelineData");
         Class<?> shaderPipeline = Class.forName("me.cortex.voxy.client.core.IrisVoxyRenderPipeline");
         dataField = shaderPipeline.getDeclaredField("data");
         dataField.setAccessible(true);
-        toVanillaField = data.getField("renderToVanillaDepth");
+        toVanillaField = Links.optionalField(data, "renderToVanillaDepth");
+        if (toVanillaField == null) STATUS.fallback("no renderToVanillaDepth: it writes its depth into the game's itself");
         depthBlitField = shaderPipeline.getDeclaredField("depthBlit");
         depthBlitField.setAccessible(true);
+        // Its own up to 0.2.6, every pipeline's from 0.2.7: found on it either way.
+        fbField = shaderPipeline.getField("fb");
         fbTranslucentField = shaderPipeline.getField("fbTranslucent");
         useViewportDimsField = Links.optionalField(data, "useViewportDims");
         if (useViewportDimsField == null) STATUS.fallback("no useViewportDims, the whole screen");
@@ -133,7 +138,18 @@ final class VoxyLink {
 
     /** Voxy's render system, or null while it is not rendering. */
     static @Nullable Object renderSystem() throws ReflectiveOperationException {
-        return getNullable.invoke(null);
+        try {
+            return renderer.renderer();
+        } catch (ReflectiveOperationException | RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new ReflectiveOperationException(e);
+        }
+    }
+
+    /** Whether this Voxy writes its depth into the game's itself, always: it has no pipeline to ask about. */
+    static boolean alwaysWritesDepth() {
+        return alwaysWritesDepth;
     }
 
     static Object pipeline(Object system) throws ReflectiveOperationException {
@@ -148,7 +164,7 @@ final class VoxyLink {
 
     /** Under a shader pack: whether the pack lets Voxy write its depth into the game's itself. */
     static boolean toVanillaDepth(Object pipeline) throws ReflectiveOperationException {
-        return toVanillaField.getBoolean(dataField.get(pipeline));
+        return toVanillaField == null || toVanillaField.getBoolean(dataField.get(pipeline));
     }
 
     /** Under a shader pack: whether it tells Voxy that it draws the world in a corner, smaller. */

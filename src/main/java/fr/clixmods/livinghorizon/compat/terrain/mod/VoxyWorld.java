@@ -1,9 +1,11 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,6 +14,8 @@ import org.jspecify.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Voxy's world, one block per voxel, in sections of 32 blocks a side at level 0. Voxy has
  * no API for this: its classes are reached by reflection so that the mod still loads
- * without it, and any failure turns this source off for the session.
+ * without it, and a class this mod does not know turns this source off for the session.
  */
 final class VoxyWorld implements FarWorldSource {
     private static final double STEP = 0.75;
@@ -39,7 +43,10 @@ final class VoxyWorld implements FarWorldSource {
     /** After a failed read, nothing is read until then: Voxy's world may only have been closing or opening. */
     private volatile long pausedUntil;
     private volatile @Nullable String failure;
-    private MethodHandle renderSystem, engine, acquire, data, release, mapper, opacity, isAir, isLive;
+    private VoxyRenderer renderer;
+    private MethodHandle acquire, data, release, mapper, isAir;
+    /** Null in 0.1, which lets its world go with its renderer, and whose block types say nothing of their opacity. */
+    private @Nullable MethodHandle isLive, opacity;
     private MethodHandle biomeId, biomeEntries, biomeName, blockState, blockId;
 
     @Override
@@ -50,6 +57,11 @@ final class VoxyWorld implements FarWorldSource {
     @Override
     public boolean loaded() {
         return Platform.isModLoaded("voxy");
+    }
+
+    @Override
+    public boolean unreadable() {
+        return broken;
     }
 
     @Override
@@ -154,28 +166,52 @@ final class VoxyWorld implements FarWorldSource {
         try {
             Class<?> type = Class.forName("me.cortex.voxy.client.config.VoxyConfig");
             Object config = type.getField("CONFIG").get(null);
-            if (config == null) return 0;
-            try {
-                if (!(boolean) type.getMethod("isRenderingEnabled").invoke(config)) return 0;
-            } catch (NoSuchMethodException e) {
-                // A version without it: drawing, as far as this can tell.
-            }
-            double drawn = type.getField("sectionRenderDistance").getFloat(config) * 512.0;
-            if (!clear) return drawn;
-            return drawn * (fogged(type, config) ? 0.5 : 0.9);
+            return config == null ? 0 : distance(config, clear);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return 0;
         }
     }
 
-    /** Voxy's fog or fade on: its {@code getFogMode()} from 0.2.19, {@code useEnvironmentalFog} before. */
-    private static boolean fogged(Class<?> type, Object config) throws ReflectiveOperationException {
-        try {
-            Object mode = type.getMethod("getFogMode").invoke(config);
-            return mode.getClass().getField("hasFog").getBoolean(mode) || mode.getClass().getField("hasFade").getBoolean(mode);
-        } catch (NoSuchMethodException e) {
-            return type.getField("useEnvironmentalFog").getBoolean(config);
+    /** What 0.1 draws to with no limit: the reach of its outermost ring. */
+    private static final double NO_LIMIT = 65536;
+
+    /** {@link #distance(boolean)}, from Voxy's settings, whatever its version. */
+    static double distance(Object config, boolean clear) throws ReflectiveOperationException {
+        Class<?> type = config.getClass();
+        if (!drawing(type, config)) return 0;
+        Field sections = Links.optionalField(type, "sectionRenderDistance");
+        double drawn;
+        if (sections != null) {
+            drawn = sections.getFloat(config) * 512.0;
+        } else {
+            // In 0.1, in chunks, and below zero for no limit.
+            int chunks = type.getField("renderDistance").getInt(config);
+            drawn = chunks < 0 ? NO_LIMIT : chunks * 16.0;
         }
+        if (!clear) return drawn;
+        return drawn * (fogged(type, config) ? 0.5 : 0.9);
+    }
+
+    /** Whether Voxy draws: {@code isRenderingEnabled()} from 0.2.4, its switches before. */
+    private static boolean drawing(Class<?> type, Object config) throws ReflectiveOperationException {
+        Method enabled = Links.optionalMethod(type, "isRenderingEnabled");
+        if (enabled != null) return (boolean) enabled.invoke(config);
+        for (String name : new String[]{"enabled", "enableRendering"}) {
+            Field on = Links.optionalField(type, name);
+            if (on != null && !on.getBoolean(config)) return false;
+        }
+        return true;
+    }
+
+    /** Voxy's fog or fade on: its {@code getFogMode()} from 0.2.19, {@code useEnvironmentalFog} before, none in 0.1. */
+    private static boolean fogged(Class<?> type, Object config) throws ReflectiveOperationException {
+        Method fogMode = Links.optionalMethod(type, "getFogMode");
+        if (fogMode != null) {
+            Object mode = fogMode.invoke(config);
+            return mode.getClass().getField("hasFog").getBoolean(mode) || mode.getClass().getField("hasFade").getBoolean(mode);
+        }
+        Field fog = Links.optionalField(type, "useEnvironmentalFog");
+        return fog != null && fog.getBoolean(config);
     }
 
     @Override
@@ -189,31 +225,24 @@ final class VoxyWorld implements FarWorldSource {
 
     private void link() throws ReflectiveOperationException {
         MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        // Found the way VoxyLink finds it for the depth: one place to follow Voxy's renames.
-        Class<?> getter = VoxyLink.renderSystemGetter();
-        Class<?> system = Class.forName(VoxyLink.RENDER_SYSTEM);
-        Class<?> worldEngine = Class.forName("me.cortex.voxy.common.world.WorldEngine");
+        renderer = VoxyRenderer.find();
+        Class<?> worldEngine = renderer.worldType;
         Class<?> section = Class.forName("me.cortex.voxy.common.world.WorldSection");
         Class<?> mapperClass = Class.forName("me.cortex.voxy.common.world.other.Mapper");
         // Erased to Object so that invokeExact works without Voxy's classes in sight:
         // an exact call costs what a plain call does, a generic one boxes every argument.
-        renderSystem = lookup.findStatic(getter, "getNullable", MethodType.methodType(system))
-                .asType(MethodType.methodType(Object.class));
-        engine = lookup.findVirtual(system, "getEngine", MethodType.methodType(worldEngine))
-                .asType(MethodType.methodType(Object.class, Object.class));
-        isLive = lookup.findVirtual(worldEngine, "isLive", MethodType.methodType(boolean.class))
-                .asType(MethodType.methodType(boolean.class, Object.class));
+        MethodHandle live = Links.optional(lookup, worldEngine, "isLive", MethodType.methodType(boolean.class));
+        isLive = live == null ? null : live.asType(MethodType.methodType(boolean.class, Object.class));
         acquire = lookup.findVirtual(worldEngine, "acquireIfExists",
                         MethodType.methodType(section, int.class, int.class, int.class, int.class))
                 .asType(MethodType.methodType(Object.class, Object.class, int.class, int.class, int.class, int.class));
-        data = lookup.findVirtual(section, "_unsafeGetRawDataArray", MethodType.methodType(long[].class))
-                .asType(MethodType.methodType(long[].class, Object.class));
+        data = voxels(section).asType(MethodType.methodType(long[].class, Object.class));
         release = lookup.findVirtual(section, "release", MethodType.methodType(int.class))
                 .asType(MethodType.methodType(int.class, Object.class));
         mapper = lookup.findVirtual(worldEngine, "getMapper", MethodType.methodType(mapperClass))
                 .asType(MethodType.methodType(Object.class, Object.class));
-        opacity = lookup.findVirtual(mapperClass, "getBlockStateOpacity", MethodType.methodType(int.class, long.class))
-                .asType(MethodType.methodType(int.class, Object.class, long.class));
+        MethodHandle opaque = Links.optional(lookup, mapperClass, "getBlockStateOpacity", MethodType.methodType(int.class, long.class));
+        opacity = opaque == null ? null : opaque.asType(MethodType.methodType(int.class, Object.class, long.class));
         isAir = lookup.findStatic(mapperClass, "isAir", MethodType.methodType(boolean.class, long.class));
         biomeId = lookup.findStatic(mapperClass, "getBiomeId", MethodType.methodType(int.class, long.class));
         blockId = lookup.findStatic(mapperClass, "getBlockId", MethodType.methodType(int.class, long.class));
@@ -227,13 +256,22 @@ final class VoxyWorld implements FarWorldSource {
                 .asType(MethodType.methodType(BlockState.class, Object.class, int.class));
     }
 
+    /** A section's voxels, as they are: handed over from 0.2, a field of the section in 0.1. */
+    static MethodHandle voxels(Class<?> section) throws ReflectiveOperationException {
+        Method raw = Links.optionalMethod(section, "_unsafeGetRawDataArray");
+        if (raw != null) return MethodHandles.publicLookup().unreflect(raw);
+        Field field = section.getDeclaredField("data");
+        field.setAccessible(true);
+        return MethodHandles.lookup().unreflectGetter(field);
+    }
+
     /** Voxy's world for this reader, after letting go of what it held for another one. */
     @Override
     public @Nullable Object open() throws Throwable {
-        Object system = (Object) renderSystem.invokeExact();
-        if (system == null) return null;
-        Object world = (Object) engine.invokeExact(system);
-        if (world == null || !(boolean) isLive.invokeExact(world)) return null;
+        Object from = renderer.renderer();
+        if (from == null) return null;
+        Object world = renderer.world(from);
+        if (world == null || isLive != null && !(boolean) isLive.invokeExact(world)) return null;
         Cache cache = CACHES.get();
         if (world != cache.world || cache.generation != generation) {
             releaseAll(cache);
@@ -261,9 +299,16 @@ final class VoxyWorld implements FarWorldSource {
             }
             if (voxels == null) continue;
             long id = voxels[(y & 31) << 10 | (z & 31) << 5 | (x & 31)];
-            if (!(boolean) isAir.invokeExact(id) && (int) opacity.invokeExact(types, id) > 0) return t;
+            if (!(boolean) isAir.invokeExact(id) && opaque(types, id)) return t;
         }
         return Double.NaN;
+    }
+
+    /** Whether a voxel stops the light, as Voxy counts it; in 0.1, which keeps none of it, whether its block does. */
+    private boolean opaque(Object types, long id) throws Throwable {
+        if (opacity != null) return (int) opacity.invokeExact(types, id) > 0;
+        BlockState state = (BlockState) blockState.invokeExact(types, (int) blockId.invokeExact(id));
+        return state != null && (state.canOcclude() || !state.getFluidState().isEmpty() || state.is(BlockTags.LEAVES));
     }
 
     /** Every block of the slice, as Voxy keeps them: plants, paths and fences included. */
