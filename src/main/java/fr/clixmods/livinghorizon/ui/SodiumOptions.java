@@ -71,6 +71,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 .setDefaultValue(Preset.NORMAL)
                                 .setStorageHandler(storage)
                                 .setBinding(p -> chosenPreset = p, () -> Preset.of(FarConfig.get())))
+                        .addOption(bool(b, "targetFpsOn", d.targetFpsOn, v -> FarConfig.get().targetFpsOn = v,
+                                () -> FarConfig.get().targetFpsOn, v -> FarConfigScreen.targetFpsTooltip()))
                         .addOption(targetFps(b, d))
                         .addOption(bool(b, "easterEggs", d.easterEggs, v -> FarConfig.get().easterEggs = v,
                                 () -> FarConfig.get().easterEggs)))
@@ -85,17 +87,17 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         }))));
     }
 
-    /** Off at the left end, then a frame rate, as on the mod's own screen. */
+    /** Greyed out while it is off, where the mod's own screen hides it: Sodium's pages keep every row. */
     private OptionBuilder targetFps(ConfigBuilder b, FarConfig d) {
-        int off = FarConfig.MIN_TARGET_FPS - 1;
         return b.createIntegerOption(id("targetFps"))
                 .setName(Component.translatable(KEY + "targetFps"))
-                .setTooltip(v -> FarConfigScreen.targetFpsTooltip())
-                .setRange(off, FarConfig.MAX_TARGET_FPS, 1)
+                .setTooltip(tooltip("targetFps"))
+                .setRange(FarConfig.MIN_TARGET_FPS, FarConfig.MAX_TARGET_FPS, 1)
                 .setValueFormatter(FarConfigScreen::targetFpsValue)
-                .setDefaultValue(Math.max(off, d.targetFps))
+                .setDefaultValue(d.targetFps)
                 .setStorageHandler(storage)
-                .setBinding(v -> FarConfig.get().targetFps = v <= off ? 0 : v, () -> Math.max(off, FarConfig.get().targetFps));
+                .setBinding(v -> FarConfig.get().targetFps = v, () -> FarConfig.get().targetFps)
+                .setEnabledProvider(on("targetFpsOn"), id("targetFpsOn"));
     }
 
     private OptionPageBuilder impostors(ConfigBuilder b, FarConfig d) {

@@ -2664,7 +2664,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 
 ### Target FPS
 
-With `targetFps` on, the settings that weigh the most on the frame rate are brought down as far as it takes, and
+With `targetFpsOn`, off by default, the settings that weigh the most on the frame rate are brought down as far as it takes, and
 back up. The player's numbers are never written over: they are the most the mod uses, *Potato*'s the least.
 
 - `FrameTarget` decides how far: 12 steps, from the frames alone, without asking the game anything
@@ -2695,7 +2695,8 @@ scenario checks it on a herd, with made-up frame rates (`TargetFps.pretend`).
 | Setting | In game | Default | Range | What it does |
 |---|---|---|---|---|
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
-| `targetFps` | Target FPS | `0` (off) | off, 30 to 240 | The settings that cost the most come down by themselves to hold this frame rate, and back up (see [Target FPS](#target-fps)). No preset sets it |
+| `targetFpsOn` | Target FPS | `false` | | The settings that cost the most come down by themselves to hold a frame rate, and back up (see [Target FPS](#target-fps)). No preset sets it |
+| `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
 
 #### Performance
 

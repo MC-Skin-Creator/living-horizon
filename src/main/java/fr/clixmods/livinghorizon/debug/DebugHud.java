@@ -388,7 +388,7 @@ public final class DebugHud {
     }
 
     private static DebugPages.Target target(FarConfig config) {
-        if (config.targetFps <= 0) return DebugPages.Target.OFF;
+        if (!config.targetFpsOn) return DebugPages.Target.OFF;
         int mobs = TargetFps.most(config, true, FarConfig.UNLIMITED_MOBS);
         return new DebugPages.Target(config.targetFps, TargetFps.fps(), TargetFps.step(),
                 TargetFps.state() == FrameTarget.State.ELSEWHERE, mobs, TargetFps.mobDistance(config),

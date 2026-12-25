@@ -80,7 +80,13 @@ public final class FarConfigScreen extends SideOptionsScreen {
                         })
                         .tooltip(Tooltip.create(Component.translatable(KEY + "preset.tooltip"))).build(),
                 bool("easterEggs", c.easterEggs, v -> c.easterEggs = v).createButton(minecraft.options, 0, 0, 150));
-        list.addBig(targetFps(c));
+        // Its frame rate beside it, there only while it is on.
+        AbstractWidget targetFps = targetFps(c).createButton(minecraft.options, 0, 0, 150);
+        targetFps.visible = c.targetFpsOn;
+        list.addSmall(OptionInstance.createBoolean(KEY + "targetFpsOn", v -> Tooltip.create(targetFpsTooltip()), c.targetFpsOn, v -> {
+            c.targetFpsOn = v;
+            targetFps.visible = v;
+        }).createButton(minecraft.options, 0, 0, 150), targetFps);
         list.addSmall(
                 Button.builder(Component.translatable(KEY + "debug"), b -> minecraft.setScreen(new DebugScreen(this)))
                         .tooltip(Tooltip.create(Component.translatable(KEY + "debug.tooltip"))).build(),
@@ -337,23 +343,19 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 false, set);
     }
 
-    /** Off at the left end, then a frame rate, in the game's own words. */
+    /** The frame rate to hold, in the game's own words. */
     private static OptionInstance<Integer> targetFps(FarConfig c) {
-        int off = FarConfig.MIN_TARGET_FPS - 1;
-        NumberSlider.Range range = new NumberSlider.Range(Component.translatable(KEY + "targetFps"), off,
-                FarConfig.MAX_TARGET_FPS, (caption, v) -> Options.genericValueLabel(caption, targetFpsValue(v)), false, false);
-        return new OptionInstance<>(KEY + "targetFps", v -> Tooltip.create(targetFpsTooltip()),
-                (caption, v) -> Options.genericValueLabel(caption, targetFpsValue(v)), range,
-                Math.max(off, c.targetFps), v -> c.targetFps = v <= off ? 0 : v);
+        return slider("targetFps", FarConfig.MIN_TARGET_FPS, FarConfig.MAX_TARGET_FPS, c.targetFps,
+                (caption, v) -> Options.genericValueLabel(caption, targetFpsValue(v)), false, v -> c.targetFps = v);
     }
 
     static Component targetFpsValue(int v) {
-        return v < FarConfig.MIN_TARGET_FPS ? Component.translatable("options.off") : Component.translatable("options.framerate", v);
+        return Component.translatable("options.framerate", v);
     }
 
     /** What it does, then what it has done to the settings right now. */
     static Component targetFpsTooltip() {
-        Component tooltip = Component.translatable(KEY + "targetFps.tooltip"), status = TargetFps.status();
+        Component tooltip = Component.translatable(KEY + "targetFpsOn.tooltip"), status = TargetFps.status();
         return status == null ? tooltip : tooltip.copy().append("\n\n").append(status);
     }
 

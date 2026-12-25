@@ -339,12 +339,14 @@ public final class FarConfig {
     public boolean easterEggs = true;
 
     /**
-     * Frames a second the player wants ("Target FPS"), 0 for none: the settings that cost the most are
-     * brought down as far as it takes and back up ({@code render/TargetFps}). They keep the player's
-     * numbers here, the most they go back to. No preset sets it.
+     * "Target FPS": the settings that cost the most are brought down as far as it takes to hold
+     * {@link #targetFps}, and back up ({@code render/TargetFps}). They keep the player's numbers here,
+     * the most they go back to. No preset sets it.
      */
-    public int targetFps = 0;
-    /** Range of {@link #targetFps} once on. */
+    public boolean targetFpsOn = false;
+    /** Frames a second to hold, kept while {@link #targetFpsOn} is off. */
+    public int targetFps = 60;
+    /** Range of {@link #targetFps}. */
     public static final int MIN_TARGET_FPS = 30, MAX_TARGET_FPS = 240;
     /** Before version 10, {@link #easterEggs} for the one there was; read once, then dropped. */
     private @Nullable Boolean ufo;
@@ -933,7 +935,7 @@ public final class FarConfig {
         config.impostorAnimationDistance = Math.clamp(config.impostorAnimationDistance, MIN_ANIMATION_DISTANCE,
                 MAX_ANIMATION_DISTANCE);
         config.impostorTurnDistance = Math.clamp(config.impostorTurnDistance, MIN_TURN_DISTANCE, MAX_TURN_DISTANCE);
-        config.targetFps = config.targetFps <= 0 ? 0 : Math.clamp(config.targetFps, MIN_TARGET_FPS, MAX_TARGET_FPS);
+        config.targetFps = Math.clamp(config.targetFps, MIN_TARGET_FPS, MAX_TARGET_FPS);
         config.version = CURRENT;
     }
 

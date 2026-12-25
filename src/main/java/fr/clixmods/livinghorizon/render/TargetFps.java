@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Target FPS ({@link FarConfig#targetFps}): what the settings that cost the most are right now, brought
+ * Target FPS ({@link FarConfig#targetFpsOn}): what the settings that cost the most are right now, brought
  * down as far as the frame rate the player asked for needs ({@link FrameTarget}). Everything drawn far away
  * asks here for them, and never reads the settings' own fields; the screens show and set the player's.
  */
@@ -91,7 +91,7 @@ public final class TargetFps {
         Minecraft minecraft = Minecraft.getInstance();
         FarConfig config = FarConfig.get();
         IntUnaryOperator fake = pretended;
-        if (config.targetFps <= 0 || Benchmark.running()) {
+        if (!config.targetFpsOn || Benchmark.running()) {
             TARGET.frame(System.nanoTime(), 0, false);
             adjusted = null;
             return;
