@@ -61,6 +61,8 @@ public final class OptionsScreenScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         // The widest numbers the sliders show: their text must fit then too.
         Scene.configure(context, config -> {
+            // On, for the slider it shows.
+            config.targetFpsOn = true;
             config.scanRadius = fr.clixmods.livinghorizon.track.MobScan.MAX_RADIUS;
             config.foreseeRadius = fr.clixmods.livinghorizon.track.Foresight.MAX_RADIUS;
             config.maxDistantMobs = config.maxDistantEntities = fr.clixmods.livinghorizon.FarConfig.MAX_MOBS;

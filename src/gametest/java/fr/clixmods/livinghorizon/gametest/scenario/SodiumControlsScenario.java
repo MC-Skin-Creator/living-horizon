@@ -58,6 +58,7 @@ public final class SodiumControlsScenario implements Scenario {
             Scene.configure(context, c -> {
                 c.skyBirds = true;
                 c.impostorMemoryAuto = false;
+                c.targetFpsOn = true;
                 c.offlinePlayers = c.offlineLife = true;
                 c.impostors = c.impostorEntities = c.impostorPlayers = Simplification.CLASSIC;
             });

@@ -85,6 +85,7 @@ public final class TargetFpsScenario implements Scenario {
             log(context, "own", all);
             play(context, 0, null);
             waitFor(context, "off", () -> TargetFps.state() == FrameTarget.State.OFF && shown() >= all);
+            clicks(context);
             if (!settings(context).equals(mine)) throw new AssertionError("targetfps: the player's settings changed: " + mine + " to " + settings(context));
         } finally {
             context.setScreen(() -> null);
@@ -94,7 +95,8 @@ public final class TargetFpsScenario implements Scenario {
                 config.impostors = before.impostors;
                 config.seedMobs = before.seedMobs;
                 config.debugHud = false;
-                config.targetFps = 0;
+                config.targetFpsOn = false;
+                config.targetFps = before.targetFps;
             });
         }
     }
@@ -114,7 +116,8 @@ public final class TargetFpsScenario implements Scenario {
     private static void play(ClientGameTestContext context, int target, IntUnaryOperator framesAtStep) {
         context.runOnClient(minecraft -> {
             TargetFps.pretend(framesAtStep);
-            FarConfig.get().targetFps = target;
+            FarConfig.get().targetFpsOn = target > 0;
+            if (target > 0) FarConfig.get().targetFps = target;
         });
     }
 
@@ -122,29 +125,55 @@ public final class TargetFpsScenario implements Scenario {
         context.runOnClient(minecraft -> FarConfig.get().debugHud = false);
         context.setScreen(() -> new FarConfigScreen(null));
         context.waitTicks(2);
-        // Over the middle of the row, for its tooltip.
-        int[] at = context.computeOnClient(minecraft -> {
+        // Over the switch, for its tooltip.
+        context.runOnClient(minecraft -> {
             if (TargetFps.state() != state) throw new AssertionError("targetfps: " + TargetFps.state() + ", not " + state);
-            for (var child : minecraft.screen.children()) {
-                if (child instanceof net.minecraft.client.gui.components.ContainerObjectSelectionList<?> list) {
-                    for (var entry : list.children()) {
-                        for (var part : entry.children()) {
-                            if (part instanceof net.minecraft.client.gui.components.AbstractWidget w
-                                    && w.getMessage().getString().startsWith("Target FPS")) {
-                                double scale = minecraft.getWindow().getGuiScale();
-                                return new int[]{(int) ((w.getX() + w.getWidth() / 2) * scale), (int) ((w.getY() + 10) * scale)};
-                            }
-                        }
-                    }
-                }
-            }
-            throw new AssertionError("targetfps: no Target FPS on the settings screen");
         });
-        context.getInput().setCursorPos(at[0], at[1]);
+        hover(context, "Target FPS");
         context.waitTicks(15);
         Scene.screenshot(context, this, name);
         context.setScreen(() -> null);
         context.runOnClient(minecraft -> FarConfig.get().debugHud = true);
+    }
+
+    /** The switch clicked on and off: the slider beside it comes and goes, its frame rate kept. */
+    private void clicks(ClientGameTestContext context) {
+        context.runOnClient(minecraft -> FarConfig.get().debugHud = false);
+        context.setScreen(() -> new FarConfigScreen(null));
+        context.waitTicks(2);
+        int rate = context.computeOnClient(minecraft -> FarConfig.get().targetFps);
+        for (boolean on : new boolean[]{false, true, false}) {
+            boolean shown = context.computeOnClient(minecraft -> row("Target:").visible), kept = context.computeOnClient(minecraft -> FarConfig.get().targetFpsOn);
+            if (shown != on || kept != on) throw new AssertionError("targetfps: slider shown " + shown + ", target on " + kept + ", not " + on);
+            Scene.screenshot(context, this, on ? "switch-on" : "switch-off");
+            hover(context, "Target FPS");
+            context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+            context.waitTicks(2);
+        }
+        if (context.computeOnClient(minecraft -> FarConfig.get().targetFps) != rate) throw new AssertionError("targetfps: the frame rate was not kept");
+        context.setScreen(() -> null);
+    }
+
+    private static void hover(ClientGameTestContext context, String label) {
+        int[] at = context.computeOnClient(minecraft -> {
+            net.minecraft.client.gui.components.AbstractWidget w = row(label);
+            double scale = minecraft.getWindow().getGuiScale();
+            return new int[]{(int) ((w.getX() + w.getWidth() / 2) * scale), (int) ((w.getY() + 10) * scale)};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+    }
+
+    /** The widget of the settings screen whose text starts so, hidden ones included. */
+    private static net.minecraft.client.gui.components.AbstractWidget row(String label) {
+        for (var child : Scene.minecraft().screen.children()) {
+            if (!(child instanceof net.minecraft.client.gui.components.ContainerObjectSelectionList<?> list)) continue;
+            for (var entry : list.children()) {
+                for (var part : entry.children()) {
+                    if (part instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().startsWith(label)) return w;
+                }
+            }
+        }
+        throw new AssertionError("targetfps: no " + label + " on the settings screen");
     }
 
     private static void log(ClientGameTestContext context, String game, int all) {

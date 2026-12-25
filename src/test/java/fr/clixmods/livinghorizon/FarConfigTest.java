@@ -432,6 +432,15 @@ class FarConfigTest {
     }
 
     @Test
+    void aimsForNoFrameRateUntilAsked() {
+        assertFalse(new FarConfig().targetFpsOn);
+        assertFalse(migrated("{\"version\": 18}").targetFpsOn);
+        assertEquals(60, migrated("{\"version\": 18}").targetFps);
+        assertEquals(90, migrated("{\"version\": 19, \"targetFps\": 90}").targetFps, "kept while it is off");
+        assertEquals(FarConfig.MIN_TARGET_FPS, migrated("{\"version\": 19, \"targetFps\": 1}").targetFps);
+    }
+
+    @Test
     void leavesThePicturesMemoryToTheModUnlessItWasChosen() {
         assertTrue(new FarConfig().impostorMemoryAuto);
         assertTrue(migrated("{\"version\": 18, \"impostorMobMemory\": 1024, \"impostorPlayerMemory\": 512}").impostorMemoryAuto);
