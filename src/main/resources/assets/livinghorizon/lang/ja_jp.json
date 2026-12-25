@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "進行状況バー",
   "livinghorizon.options.debugBakeProgress.tooltip": "簡略化画像の準備中、画面上部に残り枚数とともにバーを表示します。",
   "livinghorizon.options.debugBoxes": "Mobの枠",
-  "livinghorizon.options.debugBoxes.tooltip": "遠くのMobとプレイヤーそれぞれに、地形越しに見える枠と点を、どうなったかを示す色で表示します：緑は描画されたコピー、シアンはModが描画した本物のMob、青はプレイヤー、黄は小さすぎる、オレンジはブロックの裏、赤は視界の外、紫は構築中、灰色は上限超過。 ピンク：シード値から推測されたMob。",
+  "livinghorizon.options.debugBoxes.tooltip": "遠くのMobとプレイヤーそれぞれに、地形越しに見える枠と点を、どうなったかを示す色で表示します：緑は描画されたコピー、シアンはModが描画した本物のMob、青はプレイヤー、黄は小さすぎる、オレンジはブロックの裏、紫は構築中、灰色は上限超過。 ピンク：シード値から推測されたMob。\n\n視界内の近いMobのみ：枠は最大1500個、ラベルは最大300個。",
   "livinghorizon.options.debugLabels": "Mobのラベル",
   "livinghorizon.options.debugLabels.tooltip": "各枠の上に：どうなったか、種類、距離、画面上のサイズ（ピクセル）。",
   "livinghorizon.options.debugGameMobs": "ゲームのMobも",

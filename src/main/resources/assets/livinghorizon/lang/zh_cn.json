@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "进度条",
   "livinghorizon.options.debugBakeProgress.tooltip": "在准备简化图像时于屏幕顶部显示进度条及剩余数量。",
   "livinghorizon.options.debugBoxes": "生物方框",
-  "livinghorizon.options.debugBoxes.tooltip": "在每个远处生物和玩家周围显示一个方框和一个点，可透过地形看到，颜色表示其结果：绿色为已绘制的副本，青色为由模组绘制的真实生物，蓝色为玩家，黄色为太小，橙色为在方块后面，红色为在视野外，紫色为正在构建，灰色为超出上限。 粉色：根据种子推测的生物。",
+  "livinghorizon.options.debugBoxes.tooltip": "在每个远处生物和玩家周围显示一个方框和一个点，可透过地形看到，颜色表示其结果：绿色为已绘制的副本，青色为由模组绘制的真实生物，蓝色为玩家，黄色为太小，橙色为在方块后面，紫色为正在构建，灰色为超出上限。 粉色：根据种子推测的生物。\n\n仅限视野内最近的生物：最多 1500 个方框和 300 个标签。",
   "livinghorizon.options.debugLabels": "生物标签",
   "livinghorizon.options.debugLabels.tooltip": "在每个方框上方显示：其结果、种类、距离，以及在屏幕上的像素大小。",
   "livinghorizon.options.debugGameMobs": "也显示游戏的生物",

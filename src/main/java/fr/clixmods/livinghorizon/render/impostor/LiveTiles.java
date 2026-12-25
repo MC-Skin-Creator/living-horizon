@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -28,7 +29,8 @@ import java.util.function.Consumer;
  * frame. A figure keeps its tile from one frame to the next ({@link LiveSlots}), and what was drawn
  * there stays until it is drawn again: a figure back in view after a few frames shows its last
  * picture for one frame, and one whose tile changes size shows the old one until the new one is
- * drawn. Only a figure new to its tiles, or one the texture has no room for, is its model for a frame.
+ * drawn. Only a figure new to its tiles, or one the texture has no room for, is not drawn for a
+ * frame: its model only as it passes the threshold, drawn until then.
  * Only on frames the world was drawn in: a menu or a loading screen draws no tile, and gives them back.
  *
  * <p>Only where the backend draws them ({@link BakeBackend#drawsLive}); elsewhere, or once they
@@ -38,9 +40,14 @@ public final class LiveTiles {
     /**
      * Pixels along a side of the live texture: as it is made, and at most. It grows as the figures in view
      * ask for more room, and shrinks back once they are gone ({@link LiveSlots#side}): 4 MB for a few
-     * hundred figures, 16 for about a thousand, 64 at most.
+     * hundred figures, 16 for about a thousand, 64 for about five, 256 at most ({@link #largest}). A larger
+     * crowd is drawn with fewer pixels each ({@link LiveSlots#settle}), never left as models.
      */
-    static final int SMALLEST = 1024, LARGEST = 4096;
+    static final int SMALLEST = 1024, LARGEST = 8192;
+    /** The share of *Mob Picture Memory* the live texture may take: 256 MB from its default on. */
+    private static final int MEMORY_SHARE = 4;
+    /** Pixels along a side it is never held under, however little memory the setting gives: 64 MB. */
+    private static final int LEAST_LARGEST = 4096;
 
     /** The live texture, as render types name it. */
     public static final Identifier ID = Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "impostors/live");
@@ -50,6 +57,8 @@ public final class LiveTiles {
     /** Pixels along a side of {@link #texture}, 0 without one: what the tiles are read by, until it is made again. */
     private static int side;
     private static @Nullable RenderType type;
+    /** Pixels along a side of the largest texture this graphics card made: smaller once it refused one. */
+    private static int refusedPast = LARGEST;
     /** Set once drawing them threw: the pack draws the nearest frame for the rest of the game. */
     private static boolean failed;
     /** The fraction of the screen the pack draws the world to (Photon's TAAU), read once a frame. */
@@ -68,7 +77,7 @@ public final class LiveTiles {
 
     /**
      * The slot of the tile of the figure whose id is {@code owner} this frame ({@link LiveSlots#claim}),
-     * for a figure {@code pixels} across on screen; -1 when there is no room, the model drawn instead.
+     * for a figure {@code pixels} across on screen; -1 when there is no room, and it is not drawn.
      */
     public static int claim(Object owner, int previous, double pixels) {
         return SLOTS.claim(owner, previous, pixels * scale);
@@ -76,7 +85,7 @@ public final class LiveTiles {
 
     /**
      * The slot whose tile the figure claiming {@code slot} is drawn from this frame ({@link LiveSlots#showing});
-     * -1 for none, its model drawn instead.
+     * -1 for none, and it is not drawn this frame.
      */
     public static int showing(int slot) {
         return SLOTS.showing(slot);
@@ -177,10 +186,9 @@ public final class LiveTiles {
             // Shrunk with nobody left in view: its room is given back all the same.
             if (!any && texture == null) return;
             Minecraft minecraft = Minecraft.getInstance();
-            if (side != SLOTS.side() && !make(SLOTS.side())) {
-                failed = true;
-                return;
-            }
+            SLOTS.limit(largest());
+            settle();
+            if (side != SLOTS.side()) fit();
             if (!any) return;
             ImpostorAtlas.backend().drawLive(minecraft, texture, LiveTiles::submit);
             drawnTotal += drawnLast;
@@ -196,19 +204,48 @@ public final class LiveTiles {
     }
 
     /**
+     * Pixels along a side the live texture may grow to: {@link #LARGEST}, unless *Mob Picture Memory* is set
+     * low or the graphics card refused one that large.
+     */
+    private static int largest() {
+        long bytes = ((long) FarConfig.get().impostorMobMemory << 20) / MEMORY_SHARE;
+        int side = LARGEST;
+        while (side > LEAST_LARGEST && bytes(side) > bytes) side /= 2;
+        return Math.min(side, refusedPast);
+    }
+
+    /** Room made for the figures left without a tile, this frame's drawn where theirs went ({@link LiveSlots#settle}). */
+    private static void settle() {
+        int[] went = SLOTS.settle();
+        if (went != null) ImpostorRenderer.moveLive(went);
+    }
+
+    /** The live texture made as large as the slots need it; one the graphics card refuses, they do with the one before. */
+    private static void fit() {
+        try {
+            make(SLOTS.side());
+        } catch (RuntimeException e) {
+            if (side == 0 || side > SLOTS.side()) throw e;
+            LivingHorizonClient.LOGGER.warn("No live texture of {} pixels: it stays at {}", SLOTS.side(), side, e);
+            refusedPast = side;
+            SLOTS.limit(side);
+            settle();
+        }
+    }
+
+    /**
      * The live texture made, or made again at another size, just before this frame's tiles are drawn: the
      * world drew from the one before already, and the next frame's from this one, where every tile claimed
-     * is by then. False when the backend makes none.
+     * is by then.
      */
-    private static boolean make(int pixels) {
+    private static void make(int pixels) {
         AbstractTexture made = ImpostorAtlas.backend().createLive("living horizon live impostors", pixels, pixels);
-        if (made == null) return false;
+        if (made == null) throw new IllegalStateException("the backend makes no live texture");
         if (texture != null) ImpostorAtlas.release(ID, texture);
         texture = made;
         side = pixels;
         ImpostorAtlas.register(ID, made);
         SLOTS.redraw();
-        return true;
     }
 
     private static void submit(Sink sink) {
@@ -227,6 +264,10 @@ public final class LiveTiles {
 
     /** Bytes of video memory the live texture takes, once made. */
     public static long memory() {
+        return bytes(side);
+    }
+
+    private static long bytes(int side) {
         return (long) side * side * ImpostorAtlas.PIXEL_BYTES;
     }
 
@@ -243,6 +284,11 @@ public final class LiveTiles {
     /** Tiles taken now. */
     public static int used() {
         return SLOTS.used();
+    }
+
+    /** The share of its pixels along a side each figure's tile is drawn with: under 1 for a crowd past the largest texture. */
+    public static double detail() {
+        return SLOTS.detail();
     }
 
     /** The slots, for {@link LiveTrace}. */

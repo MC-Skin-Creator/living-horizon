@@ -15,7 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
  * More looks than the pages may hold, made smaller for the test: horses, each in horse armour
  * of its own colour, baked larger than their box (their muzzle), asked for once a second as
  * the figures on hand are. Once the pages are full, the ones left out are squeezed into
- * smaller tiles or wait as models: nothing is baked over and over.
+ * smaller tiles or wait unseen: nothing is baked over and over.
  */
 public final class ImpostorCrowdScenario implements Scenario {
     private static final int HORSES = 320;

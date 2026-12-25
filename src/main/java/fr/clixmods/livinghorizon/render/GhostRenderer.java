@@ -184,6 +184,12 @@ public final class GhostRenderer {
 
     /** The view this frame: where the camera looks, how wide, how many pixels a radian is. */
     private static double eyeX, eyeY, eyeZ, lookX, lookY, lookZ, viewCos, viewSin, pixelsPerRadian, drawnRange;
+    /**
+     * Through a spyglass, the picture's own sides as well as the circle round its corners: how far up and
+     * across it reaches, as tangents, and its two directions; 0 without one. That circle holds twice the
+     * picture, and the whole horizon just above it. Not without a spyglass: a mod may roll the camera.
+     */
+    private static double scopeHigh, scopeWide, upX, upY, upZ, leftX, leftY, leftZ;
     /** Figures drawn this frame, models or pictures, and those left out: for the debug panel. */
     private static int drawn, skipped;
     /** Pictures drawn this frame at a step of their walk, and the frame before: for the game tests. */
@@ -203,11 +209,20 @@ public final class GhostRenderer {
         lookX = look.x();
         lookY = look.y();
         lookZ = look.z();
-        double fov = Math.toRadians(minecraft.options.fov().get());
         int width = Math.max(1, minecraft.getWindow().getWidth()), height = Math.max(1, minecraft.getWindow().getHeight());
-        // Half the screen's diagonal, as an angle, with a margin for a quick turn of the head.
-        double aspect = width / (double) height;
-        double viewAngle = Math.atan(Math.tan(fov / 2) * Math.sqrt(1 + aspect * aspect)) + 0.15;
+        // As this frame is zoomed: with the options' field of view, a spyglass drew every mob round what it shows.
+        double tan = DepthFar.tanHalfFov(minecraft), usual = DepthFar.tanHalfFovOption(minecraft), aspect = width / (double) height;
+        double viewAngle = Apparent.viewAngle(tan, usual, aspect);
+        boolean scoping = minecraft.player != null && minecraft.player.isScoping();
+        scopeHigh = scoping ? Apparent.viewSide(tan, tan, usual) : 0;
+        scopeWide = scoping ? Apparent.viewSide(tan * aspect, tan, usual) : 0;
+        Vector3fc up = camera.upVector(), left = camera.leftVector();
+        upX = up.x();
+        upY = up.y();
+        upZ = up.z();
+        leftX = left.x();
+        leftY = left.y();
+        leftZ = left.z();
         viewCos = Math.cos(viewAngle);
         viewSin = Math.sin(viewAngle);
         pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
@@ -281,10 +296,7 @@ public final class GhostRenderer {
         FarConfig config = FarConfig.get();
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (distance < size * 2 + 4) return null;
-        if (config.optViewCulling
-                && Apparent.outsideView((dx * lookX + dy * lookY + dz * lookZ) / distance, size / distance, viewCos, viewSin)) {
-            return Mark.OUTSIDE;
-        }
+        if (config.optViewCulling && outsideView(dx, dy, dz, distance, size)) return Mark.OUTSIDE;
         if (mayVanish && config.optTinyCulling && config.minApparentPixels <= 0
                 && size / distance * pixelsPerRadian < 0.6) {
             return Mark.TINY;
@@ -293,11 +305,19 @@ public final class GhostRenderer {
     }
 
     /** Whether something {@code size} blocks tall standing at {@code x, y, z} is in the view this frame, or right by the camera. */
-    private static boolean inView(double x, double y, double z, double size) {
+    public static boolean inView(double x, double y, double z, double size) {
         double dx = x - eyeX, dy = y + size * 0.5 - eyeY, dz = z - eyeZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (distance < size * 2 + 4) return true;
-        return !Apparent.outsideView((dx * lookX + dy * lookY + dz * lookZ) / distance, size / distance, viewCos, viewSin);
+        return !outsideView(dx, dy, dz, distance, size);
+    }
+
+    /** Whether something {@code size} blocks across, its middle this far from the camera, is outside what this frame shows. */
+    private static boolean outsideView(double dx, double dy, double dz, double distance, double size) {
+        double ahead = dx * lookX + dy * lookY + dz * lookZ;
+        if (Apparent.outsideView(ahead / distance, size / distance, viewCos, viewSin)) return true;
+        return scopeHigh > 0 && (Apparent.pastSide(ahead, dx * upX + dy * upY + dz * upZ, size, scopeHigh)
+                || Apparent.pastSide(ahead, dx * leftX + dy * leftY + dz * leftZ, size, scopeWide));
     }
 
     private static @Nullable Mark count(@Nullable Mark why) {
@@ -810,7 +830,7 @@ public final class GhostRenderer {
         double distance = Math.sqrt(dx * dx + ay * ay + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : kept.size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, true, simplifyDistance(config), simplifySize(config))) {
+                && !ImpostorThreshold.pictured(distance, apparent, true, config.impostorDistance, config.impostorPixels)) {
             return false;
         }
         ImpostorAtlas.Sheet sheet = kept.sheet;
@@ -881,8 +901,8 @@ public final class GhostRenderer {
         MobMemory memory = FarPlayerTracker.get().mobs();
         List<MobMemory.Remembered> shown = memory.shown(minecraft.level);
         // Out of view at a glance (Glance): not while each copy must say why it is left out (boxes,
-        // the trace of pictures), nor through the spyglass, which shows them however far.
-        Glance rows = config.optGlance && !LiveTrace.on && !(debug && DebugMarks.drawing()) && !memory.foresight().scoping()
+        // the trace of pictures).
+        Glance rows = config.optGlance && !LiveTrace.on && !(debug && DebugMarks.drawing())
                 ? memory.glance(shown) : null;
         // Behind terrain at a glance too, while the depth says which are.
         boolean hides = rows != null && config.hideOccludedMobs && Occlusion.atAGlance();
@@ -897,8 +917,10 @@ public final class GhostRenderer {
                 double dx = rows.x(row) - eyeX, dy = rows.y(row) - eyeY, dz = rows.z(row) - eyeZ;
                 double square = dx * dx + dy * dy + dz * dz;
                 int limit = creature ? config.mobMaxDistance : config.entityMaxDistance;
-                if (limit > 0 && square > (double) limit * limit) continue;
                 double width = rows.width(row), tall = rows.tall(row);
+                // Where the spyglass looks, as far as it looks.
+                if (limit > 0 && square > (double) limit * limit
+                        && !memory.foresight().inScope(rows.x(row), rows.y(row) + tall * 0.5, rows.z(row))) continue;
                 Mark why = count(why(dx + rows.middleX(row), dy + rows.middleY(row), dz + rows.middleZ(row),
                         Math.max(0.5, Math.max(tall, width)), true));
                 if (why != null) {
@@ -1683,7 +1705,7 @@ public final class GhostRenderer {
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, last != null, simplifyDistance(config), simplifySize(config))) {
+                && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
@@ -1707,7 +1729,7 @@ public final class GhostRenderer {
             // The last picture stands in while this one is baked, or refused for want of room,
             // only if it shows the same: never a player on foot for one in a boat, nor the reverse.
             sheet = last == null || last.ridden != ridden ? null : ImpostorAtlas.sheet(last.key);
-            // Its picture on its way: nothing meanwhile, rather than the model it is there to save.
+            // Its picture on its way: nothing meanwhile, however long, never the model it is there to save.
             if (sheet == null) {
                 boolean awaited = ImpostorAtlas.awaited(key);
                 if (LiveTrace.on) {
@@ -1760,20 +1782,24 @@ public final class GhostRenderer {
         // Under a shader pack, an octahedral figure is blended by the mod's shader into a tile the pack
         // draws (LiveTiles), kept from frame to frame by the figure's id, whichever entity draws it (a
         // copy, its real mob, a puppet made again). Drawn from the last tile drawn for it, its own or the
-        // one of another size it had: none, a figure new to its tiles or with no room, and it is the model.
+        // one of another size it had: none, a figure new to its tiles or with no room, and it is not drawn
+        // this frame, unless it was its model until now.
         // A sheet baked for the pack itself (standing in while ours is baked) is left out as before.
         int live = -1, from = -1;
+        boolean model = false;
         boolean claimed = sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralLive();
         double across = sheet.worldSize() * boost / distance * pixelsPerRadian;
         if (claimed) {
             live = last.live = LiveTiles.claim(shown.getUUID(), last.live, across);
             from = LiveTiles.showing(live);
+            model = live >= 0 && from < 0 && !config.debugAllPictured
+                    && ImpostorThreshold.justPast(distance, apparent, config.impostorDistance, config.impostorPixels);
             if (live < 0) {
                 if (LiveTrace.on) {
-                    LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, -1, -1, sheet,
+                    LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, false, -1, -1, sheet,
                             ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
                 }
-                return false;
+                return true;
             }
         }
         int light = light(minecraft.level, x, y, z);
@@ -1793,12 +1819,11 @@ public final class GhostRenderer {
         double centre = facing ? ay : ay + extent * 0.5;
         if (distance > drawnRange) FarDepth.figure(ax, centre, az, extent * 0.75);
         else FarDepth.around(ax, centre, az, extent * 0.75);
-        boolean ready = !claimed || from >= 0;
         if (LiveTrace.on) {
-            LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, claimed, live, from, sheet,
+            LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, claimed, model, live, from, sheet,
                     ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
         }
-        return ready;
+        return !model;
     }
 
     /** What kind of figure an entity is, for {@link LiveTrace}. */
@@ -1813,7 +1838,7 @@ public final class GhostRenderer {
      */
     private static void turn(Entity shown, ImpostorKey key, @Nullable Shown last, float yaw, double ax, double az,
                              double distance, double apparent, double size, FarConfig config) {
-        double share = ImpostorThreshold.approach(distance, apparent, simplifyDistance(config), simplifySize(config),
+        double share = ImpostorThreshold.approach(distance, apparent, config.impostorDistance, config.impostorPixels,
                 config.impostorTurnDistance);
         ImpostorAtlas.Sheet sheet = share <= 0 || !(shown instanceof LivingEntity) ? null : ImpostorAtlas.sheet(key);
         if (sheet == null) {
@@ -1895,8 +1920,8 @@ public final class GhostRenderer {
      * Whether the game should leave a mob it would draw itself to the mod, which draws its picture
      * ({@link #forced}): past *Simplification Distance* or under *Simplification Size*, as the copies
      * past the game's distance are, or always with Always Simplify (a debug switch,
-     * {@code debugAllPictured}). Only a mob whose picture is baked, asked for otherwise: until then
-     * the game draws it.
+     * {@code debugAllPictured}). One whose picture is not baked yet is asked for, and drawn by neither
+     * until it is; only one no picture can show stays the game's.
      */
     public static boolean forcedPicture(Entity entity) {
         FarConfig config = FarConfig.get();
@@ -1919,8 +1944,8 @@ public final class GhostRenderer {
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), simplifyDistance(config),
-                    simplifySize(config))) {
+            if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), config.impostorDistance,
+                    config.impostorPixels)) {
                 return false;
             }
         }
@@ -1956,8 +1981,8 @@ public final class GhostRenderer {
 
     /**
      * The mobs the game left to the mod ({@link #leftToMod}) in view, as pictures; as their models,
-     * which the game no longer draws, when no picture can be shown this frame (a live tile not drawn
-     * yet, a picture no longer wanted from where the camera stands now). Out of view, nothing: a
+     * which the game no longer draws, when it is to be one this frame (its first live tile not drawn yet as
+     * it passes the threshold, a picture no longer wanted from where the camera stands now). Out of view, nothing: a
      * picture nobody sees would take a live tile under a shader pack.
      */
     private static void forced(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
@@ -1992,22 +2017,6 @@ public final class GhostRenderer {
         };
     }
 
-    /** Whether the player looks through a spyglass: the simplified images then follow their size alone. */
-    public static boolean scoping() {
-        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && player.isScoping();
-    }
-
-    /** Simplification Distance as it applies now: none through a spyglass. */
-    public static int simplifyDistance(FarConfig config) {
-        return ImpostorThreshold.fromDistance(config.impostorDistance, scoping());
-    }
-
-    /** Simplification Size as it applies now: at least a few pixels through a spyglass. */
-    public static int simplifySize(FarConfig config) {
-        return ImpostorThreshold.belowPixels(config.impostorPixels, scoping());
-    }
-
     /** Pixels on screen per radian of the view this frame, the field of view a spyglass narrows included. */
     public static double pixelsPerRadian() {
         return pixelsPerRadian;
@@ -2039,7 +2048,7 @@ public final class GhostRenderer {
      * picture: a figure the game draws is never one, and the game draws players ten times as far
      * as other entities, far past the impostor distance and down to a few pixels. Their mount too,
      * when it carries that player alone. Decided on the last frame's view, by the same thresholds
-     * as {@link #picture}; the mod then draws a picture, or the model while that is baked.
+     * as {@link #picture}; the mod then draws a picture, and nothing while that is baked.
      */
     public static boolean pictureInstead(Entity entity, double camX, double camY, double camZ) {
         FarConfig config = FarConfig.get();
@@ -2072,8 +2081,8 @@ public final class GhostRenderer {
         double dx = at.getX() - camX, dy = at.getY() - camY, dz = at.getZ() - camZ;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), simplifyDistance(config),
-                simplifySize(config));
+        boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), config.impostorDistance,
+                config.impostorPixels);
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {
             turn(rider, ImpostorKey.of(rider), SHOWN.get(rider), rider.yBodyRot, dx, dz, distance, apparent, size, config);

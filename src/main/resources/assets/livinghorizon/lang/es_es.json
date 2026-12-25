@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "Barra de progreso",
   "livinghorizon.options.debugBakeProgress.tooltip": "Muestra una barra en la parte superior de la pantalla mientras se preparan las imágenes simplificadas, con cuántas quedan.",
   "livinghorizon.options.debugBoxes": "Cajas en los mobs",
-  "livinghorizon.options.debugBoxes.tooltip": "Una caja y un punto alrededor de cada mob y jugador lejano, visibles a través del terreno, del color de lo que fue de él: verde copia dibujada, cian mob real dibujado por el mod, azul jugador, amarillo demasiado pequeño, naranja detrás de bloques, rojo fuera de la vista, morado en construcción, gris más allá del máximo. Rosa: una criatura adivinada a partir de la semilla.",
+  "livinghorizon.options.debugBoxes.tooltip": "Una caja y un punto alrededor de cada mob y jugador lejano, visibles a través del terreno, del color de lo que fue de él: verde copia dibujada, cian mob real dibujado por el mod, azul jugador, amarillo demasiado pequeño, naranja detrás de bloques, morado en construcción, gris más allá del máximo. Rosa: una criatura adivinada a partir de la semilla.\n\nSolo los mobs a la vista más cercanos: 1500 cajas y 300 etiquetas como máximo.",
   "livinghorizon.options.debugLabels": "Etiquetas en los mobs",
   "livinghorizon.options.debugLabels.tooltip": "Sobre cada caja: qué fue de él, su tipo, su distancia y su tamaño en pantalla en píxeles.",
   "livinghorizon.options.debugGameMobs": "También mobs del juego",

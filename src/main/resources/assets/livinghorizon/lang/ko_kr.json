@@ -443,7 +443,7 @@
   "livinghorizon.options.debugBakeProgress": "진행 표시줄",
   "livinghorizon.options.debugBakeProgress.tooltip": "간소화된 이미지를 준비하는 동안 화면 위쪽에 남은 개수와 함께 막대를 표시합니다.",
   "livinghorizon.options.debugBoxes": "몹 박스",
-  "livinghorizon.options.debugBoxes.tooltip": "멀리 있는 몹과 플레이어마다 지형 너머로 보이는 박스와 점을 어떻게 되었는지에 따른 색으로 표시합니다: 초록은 그려진 복사본, 청록은 모드가 그린 실제 몹, 파랑은 플레이어, 노랑은 너무 작음, 주황은 블록 뒤, 빨강은 시야 밖, 보라는 구성 중, 회색은 최대치 초과. 분홍색: 시드로부터 추측된 몹.",
+  "livinghorizon.options.debugBoxes.tooltip": "멀리 있는 몹과 플레이어마다 지형 너머로 보이는 박스와 점을 어떻게 되었는지에 따른 색으로 표시합니다: 초록은 그려진 복사본, 청록은 모드가 그린 실제 몹, 파랑은 플레이어, 노랑은 너무 작음, 주황은 블록 뒤, 보라는 구성 중, 회색은 최대치 초과. 분홍색: 시드로부터 추측된 몹.\n\n시야 안의 가장 가까운 몹만: 박스 최대 1500개, 이름표 최대 300개.",
   "livinghorizon.options.debugLabels": "몹 라벨",
   "livinghorizon.options.debugLabels.tooltip": "각 박스 위에: 어떻게 되었는지, 종류, 거리, 화면상의 크기(픽셀).",
   "livinghorizon.options.debugGameMobs": "게임의 몹도",

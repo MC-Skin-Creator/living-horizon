@@ -69,6 +69,35 @@ class ApparentTest {
     }
 
     @Test
+    void theViewNarrowsWithTheSpyglass() {
+        double usual = Math.tan(Math.toRadians(35)), aspect = 16 / 9.0, zoomed = Math.tan(Math.toRadians(3.5));
+        double corner = Math.atan(usual * Math.hypot(1, aspect)), zoomedCorner = Math.atan(zoomed * Math.hypot(1, aspect));
+        double wide = Apparent.viewAngle(usual, usual, aspect), narrow = Apparent.viewAngle(zoomed, usual, aspect);
+        // Past the corners of the screen either way, by little of it.
+        assertTrue(wide > corner && wide < corner * 1.2, "wide " + wide);
+        assertTrue(narrow > zoomedCorner && narrow < zoomedCorner * 1.2, "narrow " + narrow);
+        // Wider than set (sprinting): never more margin than as set.
+        assertEquals(0.15, Apparent.viewAngle(usual * 1.2, usual, 0) - Math.atan(usual * 1.2), 1e-9);
+    }
+
+    @Test
+    void pastTheSideOfThePictureOnceNoPartOfItIsInside() {
+        double side = Math.tan(Math.toRadians(10));
+        for (double sign : new double[] {-1, 1}) {
+            // In the middle, on the edge, and half over it.
+            assertFalse(Apparent.pastSide(100, 0, 1, side));
+            assertFalse(Apparent.pastSide(100, sign * 100 * side, 1, side));
+            // The edge plane is that far from a middle moved straight away from it.
+            double away = 100 * side + 1 / Math.cos(Math.toRadians(10));
+            assertFalse(Apparent.pastSide(100, sign * (away - 1e-6), 1, side));
+            assertTrue(Apparent.pastSide(100, sign * (away + 1e-6), 1, side));
+        }
+        double usual = Math.tan(Math.toRadians(35)), zoomed = Math.tan(Math.toRadians(3.5));
+        assertTrue(Apparent.viewSide(zoomed, zoomed, usual) > zoomed);
+        assertTrue(Apparent.viewSide(zoomed, zoomed, usual) < zoomed * 1.3);
+    }
+
+    @Test
     void nothingIsOutsideAViewOfHalfATurn() {
         assertFalse(Apparent.outsideView(-1, 0.01, Math.cos(Math.PI - 0.005), Math.sin(Math.PI - 0.005)));
         assertTrue(Apparent.outsideView(-1, 0.01, Math.cos(1.2), Math.sin(1.2)));

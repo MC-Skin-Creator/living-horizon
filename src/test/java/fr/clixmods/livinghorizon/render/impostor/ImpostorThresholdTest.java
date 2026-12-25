@@ -81,16 +81,15 @@ class ImpostorThresholdTest {
     }
 
     @Test
-    void throughASpyglassOnlyTheSizeCounts() {
-        // Far past the distance, but large on screen through the spyglass: its model.
-        assertFalse(ImpostorThreshold.pictured(200, 40, false, ImpostorThreshold.fromDistance(40, true),
-                ImpostorThreshold.belowPixels(0, true)));
-        // Small even through it: a picture, at 10 pixels when no size is set.
-        assertTrue(ImpostorThreshold.pictured(200, 6, false, ImpostorThreshold.fromDistance(40, true),
-                ImpostorThreshold.belowPixels(0, true)));
-        // A size set is kept, and without a spyglass nothing changes.
-        assertEquals(24, ImpostorThreshold.belowPixels(24, true));
-        assertEquals(40, ImpostorThreshold.fromDistance(40, false));
-        assertEquals(0, ImpostorThreshold.belowPixels(0, false));
+    void onlyAFigureJustPastTheThresholdMayStillShowItsModel() {
+        // Walking away past 64 blocks: its model until its first tile is drawn, a frame later.
+        assertTrue(ImpostorThreshold.pictured(64.5, 100, false, 64, 0));
+        assertTrue(ImpostorThreshold.justPast(64.5, 100, 64, 0));
+        assertFalse(ImpostorThreshold.justPast(70, 90, 64, 0), "come into view farther: never its model");
+        // By its size.
+        assertTrue(ImpostorThreshold.justPast(200, 9.9, 0, 10));
+        assertFalse(ImpostorThreshold.justPast(200, 9, 0, 10));
+        // Far past one, just past the other: a picture already.
+        assertFalse(ImpostorThreshold.justPast(200, 9.9, 64, 10));
     }
 }
