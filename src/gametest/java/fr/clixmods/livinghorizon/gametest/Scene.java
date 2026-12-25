@@ -214,7 +214,7 @@ public final class Scene {
     /**
      * Waits until the server ticks the chunks round the player, their mobs with them: a mob summoned
      * in a chunk whose mobs it has not loaded is never ticked nor sent to the client, and the scenario
-     * looking for it sees nothing. Fails when it never does ({@link ServerChunkTasks}).
+     * looking for it sees nothing. Fails when it never does ({@code ServerTaskTimeMixin}).
      */
     private static void waitForServerChunks(ClientGameTestContext context, TestSingleplayerContext world) {
         for (int waited = 0; ; waited += 5) {

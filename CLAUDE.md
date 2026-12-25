@@ -1367,15 +1367,16 @@ come back, add it here in the same pull request: this file is what the next sess
   the player. Fabric's client game tests hold the server after each tick until the client's frame is
   drawn, which eats the time the game leaves for chunk work (`waitUntilNextTick`): under a pack a frame
   takes longer than a tick, that work never runs, and the player's chunk tickets, which it adds a few
-  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerChunkTasks`
-  does that work at the end of each tick of a single player world's server, and `Scene.flatWorld`
+  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerTaskTimeMixin`
+  (`src/gametest`) gives a single player world's server that time back after the hold, and `Scene.flatWorld`
   fails when the server ticks no chunk round the player. It came and went with how fast the first
   frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
   same commit's next run failed): a bisect of it says nothing. Every version is starved: without
-  `ServerChunkTasks` that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
-  villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed). "Timeout loading world", now and then on 1.21.11 ("Preparing
-  spawn area: 16%" for two minutes): the same, with the server paused as its world opened, which has no end
-  of tick; the client's tick hands it that work too.
+  it that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
+  villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed).
+  "Timeout loading world" now and then ("Preparing spawn area: 16%" for two minutes, Distant Horizons
+  installed) was the same: from 1.21.9 the server is paused until its player is in, and a paused server
+  runs no overdue task either.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
