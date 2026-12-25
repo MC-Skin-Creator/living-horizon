@@ -59,7 +59,7 @@ its last line of content, nothing after.
 Quilt, NeoForge and Forge, on several Minecraft versions: animals, villagers, birds and other players keep living
 on the horizon, past the render distance, on top of Voxy's far terrain. Everything is drawn on
 the client and nothing is sent to the server. Distant players are placed from positions a
-server with the mod shares over the mod's own network channel (`platform/Network`): the same
+server with the mod shares over the mod's own network channels (`platform/Network`): the same
 jar sends them when it runs on a server (`PositionPublisher`, driven by `MinecraftServerMixin`
 on a dedicated server and on the one inside a player's game, alone or on LAN), in
 `PositionsMessage`'s format, and
@@ -1406,6 +1406,12 @@ come back, add it here in the same pull request: this file is what the next sess
   until the next tick the copies chosen in the old level were still drawn. `MobMemory.forgetPuppets`
   remembers the old level's live mobs, its tick drops any of another level, and the renderer takes
   `shown(level)`, empty for a level the copies were not chosen in. The `otherdimension` scenario checks it.
+- **Distant mobs of a server stale, doubled or vanishing with a client of version 7 or later**
+  (fine with an older client, which is sent them whole every five seconds): such a client is sent
+  only the squares of the grid that changed (`track/SquareSync`, `PositionsMessage.SQUARES`, on the
+  `livinghorizon:mob_squares` channel). Every change to the remembered mobs must go through
+  `RememberedMobs`, which stamps the square (`touch`) and logs it for `changedSince`; a change made
+  around it is never sent. `SquareSyncTest` and `SharedPositionsTest` check what is sent and kept.
 - **Distant players gone after an update, the log saying "the server shares format vN"**: the
   server and the client run mods whose `PositionsMessage` layouts are too far apart. A field
   added at the end of a record, or after the records, raises `VERSION` only; anything else

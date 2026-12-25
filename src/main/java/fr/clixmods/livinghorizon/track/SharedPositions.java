@@ -33,6 +33,10 @@ public final class SharedPositions {
         }
     }
 
+    /** A square the server sent: the mobs it brought, and whether it was all of them. */
+    private record HeldSquare(boolean whole, List<UUID> mobs) {
+    }
+
     /** A mob the server publishes, under its UUID; {@code extra} is what it wears, as the game saves it. */
     public record MobReport(UUID id, double x, double y, double z, int kind, String dimension, boolean baby, int variant,
                             @Nullable String extra) {
@@ -44,6 +48,15 @@ public final class SharedPositions {
     /** The last word on each player that came with their look and mount, which come every few seconds only. */
     private final Map<String, PositionsMessage.Player> dressed = new HashMap<>();
     private PositionsMessage.@Nullable Mobs lastMobs;
+    /**
+     * With a server that sends squares ({@link PositionsMessage#SQUARES}): the dimension they are
+     * in, null otherwise; their size; and each square held, by {@link RememberedMobs#key}, with the mobs
+     * it brought and whether it was whole. A mob's square is the last that brought it.
+     */
+    private @Nullable String squaresDimension;
+    private int squareSize = 1;
+    private final Map<Long, HeldSquare> squares = new HashMap<>();
+    private final Map<UUID, Long> squareOf = new HashMap<>();
     /** The world's seed, when the server shares it, for this client to foresee the first animals itself. */
     private PositionsMessage.@Nullable Seed seed;
     private int ticksSinceNews = STALE_TICKS;
@@ -77,13 +90,53 @@ public final class SharedPositions {
             offlinePart(message.players(), message.part(), message.listed());
         }
         if (message.seed() != null) seed = message.seed().dimensions().isEmpty() ? null : message.seed();
+        if (message.squares() != null) squares(message.squares());
         if (message.mobs() != null) {
+            squaresDimension = null;
+            squares.clear();
+            squareOf.clear();
             mobs.clear();
             for (PositionsMessage.Mob mob : message.mobs().mobs()) {
                 mobs.put(mob.id(), new MobReport(mob.id(), mob.x(), mob.y(), mob.z(), mob.kind(), mob.dimension(),
                         mob.baby(), mob.variant(), mob.extra()));
             }
             lastMobs = message.mobs();
+        }
+    }
+
+    /**
+     * Squares from the server: each replaces what this client had of it, its mobs no longer there
+     * gone from it, unless another square brought them since (they walked into it).
+     */
+    private void squares(PositionsMessage.Squares message) {
+        if (message.full() || !message.dimension().equals(squaresDimension) || message.size() != squareSize) {
+            mobs.clear();
+            squares.clear();
+            squareOf.clear();
+        }
+        lastMobs = null;
+        squaresDimension = message.dimension();
+        squareSize = Math.max(1, message.size());
+        for (PositionsMessage.Square square : message.squares()) {
+            long key = RememberedMobs.key(square.cx(), square.cz());
+            HeldSquare before = squares.remove(key);
+            if (before != null) {
+                for (UUID id : before.mobs()) {
+                    Long at = squareOf.get(id);
+                    if (at == null || at != key) continue;
+                    squareOf.remove(id);
+                    mobs.remove(id);
+                }
+            }
+            if (square.state() == PositionsMessage.SquareState.DROPPED) continue;
+            List<UUID> ids = new ArrayList<>(square.mobs().size());
+            for (PositionsMessage.Mob mob : square.mobs()) {
+                ids.add(mob.id());
+                squareOf.put(mob.id(), key);
+                mobs.put(mob.id(), new MobReport(mob.id(), mob.x(), mob.y(), mob.z(), mob.kind(), mob.dimension(),
+                        mob.baby(), mob.variant(), mob.extra()));
+            }
+            squares.put(key, new HeldSquare(square.state() == PositionsMessage.SquareState.WHOLE, ids));
         }
     }
 
@@ -124,6 +177,9 @@ public final class SharedPositions {
         mobs.clear();
         dressed.clear();
         lastMobs = null;
+        squaresDimension = null;
+        squares.clear();
+        squareOf.clear();
         seed = null;
         comingOffline = null;
         offlineListed = true;
@@ -196,6 +252,11 @@ public final class SharedPositions {
         return active ? seed : null;
     }
 
+    /** Whether the server sends the mobs square by square ({@link PositionsMessage#SQUARES}). */
+    public boolean bySquares() {
+        return squaresDimension != null;
+    }
+
     public List<UUID> mobs() {
         return new ArrayList<>(mobs.keySet());
     }
@@ -206,9 +267,15 @@ public final class SharedPositions {
 
     /**
      * Whether the last mobs sent were chosen where a mob stands: a remembered mob there that
-     * was not sent is gone; one farther off was only out of reach.
+     * was not sent is gone; one farther off was only out of reach. With squares, whether the
+     * square it stands in came whole.
      */
     boolean covers(String dimension, double x, double z) {
+        if (squaresDimension != null) {
+            if (!dimension.equals(squaresDimension)) return false;
+            HeldSquare square = squares.get(RememberedMobs.key((int) Math.floor(x / squareSize), (int) Math.floor(z / squareSize)));
+            return square != null && square.whole();
+        }
         return lastMobs != null && lastMobs.covers(dimension, x, z);
     }
 

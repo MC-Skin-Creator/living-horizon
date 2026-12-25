@@ -39,14 +39,20 @@ import net.minecraft.network.FriendlyByteBuf;
 *///?}
 
 /**
- * The mod's one channel, server to client: the shared positions ({@code PositionsMessage}),
- * as bytes. Only a client that has the mod is sent anything; a server without the mod sends
- * nothing, and a client without it never hears of the channel.
+ * The mod's channels, server to client: the shared positions ({@code PositionsMessage}), as
+ * bytes. Only a client that has the mod is sent anything; a server without the mod sends
+ * nothing, and a client without it never hears of the channels.
+ *
+ * <p>Two of them, each message on one: {@link #ID} for all, and {@link #SQUARES_ID}, which only
+ * a client that reads the mobs square by square opens (version 7 of the messages, and later).
+ * The loaders tell the server which channels a client opened: an older client is sent the mobs
+ * whole on the first one ({@link #canSendSquares}), and nothing has to come back from the client.
  *
  * <p>Each loader has its own networking, and it changed with the game: Fabric's payloads came
  * in 1.20.5 (before, a named channel and a buffer), NeoForge's are the same from 1.20.6, and
  * Forge has had its channel builder since 1.20.2 (before, its network registry). The rest of the
- * mod only sees {@link #send}, {@link #canSend} and {@link #receiver}.
+ * mod only sees {@link #send}, {@link #canSend}, {@link #sendSquares}, {@link #canSendSquares}
+ * and {@link #receiver}.
  *
  * <p>Loaded on a dedicated server too: nothing here may reach a class of the client's. What
  * the client does with a message is handed in by its own entry point, through {@link #receiver};
@@ -54,6 +60,7 @@ import net.minecraft.network.FriendlyByteBuf;
  */
 public final class Network {
     static final Identifier ID = Identifier.fromNamespaceAndPath("livinghorizon", "positions");
+    static final Identifier SQUARES_ID = Identifier.fromNamespaceAndPath("livinghorizon", "mob_squares");
 
     /** Where a message goes once received; the client sets it. May run off the game's thread. */
     private static volatile Consumer<byte[]> receiver = data -> {
@@ -74,49 +81,87 @@ public final class Network {
 
     //? if forge && >=1.20.2 {
     /*private static EventNetworkChannel channel;
+    private static EventNetworkChannel squares;
 
     /^* On both sides, while the mod is built. ^/
     public static void register() {
+        channel = channel(ID);
+        squares = channel(SQUARES_ID);
+    }
+
+    private static EventNetworkChannel channel(Identifier id) {
         // The version first: optional() freezes the versions each side accepts to the one set so far.
-        channel = ChannelBuilder.named(ID).networkProtocolVersion(1).optional().eventNetworkChannel();
-        channel.addListener((CustomPayloadEvent event) -> {
+        EventNetworkChannel made = ChannelBuilder.named(id).networkProtocolVersion(1).optional().eventNetworkChannel();
+        made.addListener((CustomPayloadEvent event) -> {
             FriendlyByteBuf buf = event.getPayload();
             if (buf != null && event.getSource().isClientSide()) receiver.accept(buf.readByteArray());
             event.getSource().setPacketHandled(true);
         });
+        return made;
     }
 
     public static boolean canSend(ServerPlayer player) {
         return channel != null && channel.isRemotePresent(player.connection.getConnection());
     }
 
+    public static boolean canSendSquares(ServerPlayer player) {
+        return squares != null && squares.isRemotePresent(player.connection.getConnection());
+    }
+
     public static void send(ServerPlayer player, byte[] data) {
+        send(channel, player, data);
+    }
+
+    public static void sendSquares(ServerPlayer player, byte[] data) {
+        send(squares, player, data);
+    }
+
+    private static void send(EventNetworkChannel on, ServerPlayer player, byte[] data) {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByteArray(data);
-        channel.send(buf, PacketDistributor.PLAYER.with(player));
+        on.send(buf, PacketDistributor.PLAYER.with(player));
     }
     *///?} elif forge {
     /*private static EventNetworkChannel channel;
+    private static EventNetworkChannel squares;
 
     /^* On both sides, while the mod is built. Any version is accepted: a side without the mod too. ^/
     public static void register() {
-        channel = NetworkRegistry.ChannelBuilder.named(ID).networkProtocolVersion(() -> "1")
+        channel = channel(ID);
+        squares = channel(SQUARES_ID);
+    }
+
+    private static EventNetworkChannel channel(Identifier id) {
+        EventNetworkChannel made = NetworkRegistry.ChannelBuilder.named(id).networkProtocolVersion(() -> "1")
                 .clientAcceptedVersions(version -> true).serverAcceptedVersions(version -> true).eventNetworkChannel();
-        channel.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> {
+        made.addListener((NetworkEvent.ServerCustomPayloadEvent event) -> {
             FriendlyByteBuf buf = event.getPayload();
             if (buf != null) receiver.accept(buf.readByteArray());
             event.getSource().get().setPacketHandled(true);
         });
+        return made;
     }
 
     public static boolean canSend(ServerPlayer player) {
         return channel != null && channel.isRemotePresent(player.connection.connection);
     }
 
+    public static boolean canSendSquares(ServerPlayer player) {
+        return squares != null && squares.isRemotePresent(player.connection.connection);
+    }
+
     public static void send(ServerPlayer player, byte[] data) {
+        send(ID, player, data);
+    }
+
+    public static void sendSquares(ServerPlayer player, byte[] data) {
+        send(SQUARES_ID, player, data);
+    }
+
+    private static void send(Identifier id, ServerPlayer player, byte[] data) {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByteArray(data);
-        player.connection.send(new ClientboundCustomPayloadPacket(ID, buf));
+        player.connection.send(new ClientboundCustomPayloadPacket(id, buf));
     }
     *///?} elif neoforge {
     /*/^* The message, as NeoForge carries it. ^/
@@ -131,18 +176,40 @@ public final class Network {
         }
     }
 
-    /^* On both sides, from the mod's constructor: the payload is registered with the mod bus. ^/
+    /^* A message of the squares' channel. ^/
+    private record SquaresPayload(byte[] data) implements CustomPacketPayload {
+        static final Type<SquaresPayload> TYPE = new Type<>(SQUARES_ID);
+        static final StreamCodec<io.netty.buffer.ByteBuf, SquaresPayload> CODEC =
+                StreamCodec.composite(ByteBufCodecs.BYTE_ARRAY, SquaresPayload::data, SquaresPayload::new);
+
+        @Override
+        public Type<SquaresPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /^* On both sides, from the mod's constructor: the payloads are registered with the mod bus. ^/
     public static void register(IEventBus modBus) {
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar("1").optional()
-                .playToClient(Payload.TYPE, Payload.CODEC, (payload, context) -> receiver.accept(payload.data())));
+                .playToClient(Payload.TYPE, Payload.CODEC, (payload, context) -> receiver.accept(payload.data()))
+                .playToClient(SquaresPayload.TYPE, SquaresPayload.CODEC,
+                        (payload, context) -> receiver.accept(payload.data())));
     }
 
     public static boolean canSend(ServerPlayer player) {
         return player.connection.hasChannel(Payload.TYPE);
     }
 
+    public static boolean canSendSquares(ServerPlayer player) {
+        return player.connection.hasChannel(SquaresPayload.TYPE);
+    }
+
     public static void send(ServerPlayer player, byte[] data) {
         PacketDistributor.sendToPlayer(player, new Payload(data));
+    }
+
+    public static void sendSquares(ServerPlayer player, byte[] data) {
+        PacketDistributor.sendToPlayer(player, new SquaresPayload(data));
     }
     *///?} elif >=1.20.5 {
     /** The message, as the Fabric API carries it. */
@@ -157,21 +224,44 @@ public final class Network {
         }
     }
 
-    /** On both sides, from the common entry point: the payload's type is known to both. */
+    /** A message of the squares' channel. */
+    record SquaresPayload(byte[] data) implements CustomPacketPayload {
+        static final Type<SquaresPayload> TYPE = new Type<>(SQUARES_ID);
+        static final StreamCodec<io.netty.buffer.ByteBuf, SquaresPayload> CODEC =
+                StreamCodec.composite(ByteBufCodecs.BYTE_ARRAY, SquaresPayload::data, SquaresPayload::new);
+
+        @Override
+        public Type<SquaresPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** On both sides, from the common entry point: the payloads' types are known to both. */
     public static void register() {
         // The Fabric API for 26.1 names the directions after the game's packets.
         //? if >=26.1 {
         /*PayloadTypeRegistry.clientboundPlay().register(Payload.TYPE, Payload.CODEC);
-        *///?} else
+        PayloadTypeRegistry.clientboundPlay().register(SquaresPayload.TYPE, SquaresPayload.CODEC);
+        *///?} else {
         PayloadTypeRegistry.playS2C().register(Payload.TYPE, Payload.CODEC);
+        PayloadTypeRegistry.playS2C().register(SquaresPayload.TYPE, SquaresPayload.CODEC);
+        //?}
     }
 
     public static boolean canSend(ServerPlayer player) {
         return ServerPlayNetworking.canSend(player, Payload.TYPE);
     }
 
+    public static boolean canSendSquares(ServerPlayer player) {
+        return ServerPlayNetworking.canSend(player, SquaresPayload.TYPE);
+    }
+
     public static void send(ServerPlayer player, byte[] data) {
         ServerPlayNetworking.send(player, new Payload(data));
+    }
+
+    public static void sendSquares(ServerPlayer player, byte[] data) {
+        ServerPlayNetworking.send(player, new SquaresPayload(data));
     }
     //?} else {
     /*/^* On both sides, from the common entry point: nothing to declare before 1.20.5. ^/
@@ -182,10 +272,22 @@ public final class Network {
         return ServerPlayNetworking.canSend(player, ID);
     }
 
+    public static boolean canSendSquares(ServerPlayer player) {
+        return ServerPlayNetworking.canSend(player, SQUARES_ID);
+    }
+
     public static void send(ServerPlayer player, byte[] data) {
+        send(ID, player, data);
+    }
+
+    public static void sendSquares(ServerPlayer player, byte[] data) {
+        send(SQUARES_ID, player, data);
+    }
+
+    private static void send(Identifier id, ServerPlayer player, byte[] data) {
         FriendlyByteBuf buf = PacketByteBufs.create();
         buf.writeByteArray(data);
-        ServerPlayNetworking.send(player, ID, buf);
+        ServerPlayNetworking.send(player, id, buf);
     }
     *///?}
 }

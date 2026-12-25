@@ -32,6 +32,9 @@ import java.util.zip.GZIPInputStream;
  * into the scoreboard, and the positions are kept in the world's own file once it closes.
  */
 public final class LanShareScenario implements Scenario {
+    /** The kind the messages give a cow. */
+    private static final int COW = fr.clixmods.livinghorizon.track.MobKinds.TYPES.indexOf("minecraft:cow") + 1;
+
     @Override
     public String name() {
         return "lanshare";
@@ -73,7 +76,34 @@ public final class LanShareScenario implements Scenario {
                 if (minecraft.level.getScoreboard().getObjective("lh.x") != null) {
                     throw new AssertionError("something wrote into the scoreboard");
                 }
+                if (!shared.bySquares()) throw new AssertionError("the mobs are not sent square by square");
                 Scene.log("lanshare host x=" + host.x() + " mobs published=" + shared.mobs().size());
+            });
+
+            // Square by square: the cow moved is sent where it is within two seconds, and once killed, forgotten.
+            Scene.command(world, "tp @e[type=cow] 30 ~ 20");
+            context.waitTicks(40);
+            context.runOnClient(minecraft -> {
+                SharedPositions shared = FarPlayerTracker.get().shared();
+                SharedPositions.MobReport cow = null;
+                for (UUID id : shared.mobs()) {
+                    SharedPositions.MobReport report = shared.readMob(id);
+                    if (report != null && report.kind() == COW) cow = report;
+                }
+                if (cow == null || Math.abs(cow.x() - 30.5) > 1 || Math.abs(cow.z() - 20.5) > 1) {
+                    throw new AssertionError("the cow moved is published at " + (cow == null ? "none" : cow.x() + ", " + cow.z()));
+                }
+                Scene.log("lanshare cow moved, published at x=" + cow.x() + " z=" + cow.z());
+            });
+            Scene.command(world, "kill @e[type=cow]");
+            context.waitTicks(40);
+            context.runOnClient(minecraft -> {
+                SharedPositions shared = FarPlayerTracker.get().shared();
+                for (UUID id : shared.mobs()) {
+                    SharedPositions.MobReport report = shared.readMob(id);
+                    if (report != null && report.kind() == COW) throw new AssertionError("the cow killed is still published");
+                }
+                Scene.log("lanshare cow killed, forgotten");
             });
 
             // The host moves: the position follows within a publication or two.

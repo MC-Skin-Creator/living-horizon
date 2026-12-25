@@ -40,10 +40,11 @@ import java.util.UUID;
  * Version 5 adds, after it, how a player who logged off looks with Minecraft Comes Alive.
  * Version 6 adds, after which part of their list a message is, whether the server lets a client
  * list the players who logged off in its player list (Tab): version 5 takes them as listed.
+ * Version 7 adds the kind {@link #SQUARES}, which only a client that opened its channel is sent.
  */
 public final class PositionsMessage {
     /** The layout written here. */
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     /** The oldest version that reads what is written here: a reader of it or newer skips what it does not know. */
     static final int READABLE_FROM = 3;
     /** The layout of the server's own file ({@link #saved}), apart from the messages'. */
@@ -66,6 +67,12 @@ public final class PositionsMessage {
      * leave a kind they do not know unread.
      */
     public static final byte SEED = 3;
+    /**
+     * The mobs around a player square by square ({@link Squares}), only those that changed since
+     * the player was last sent them: sent on a channel of its own, which a client of version 7 or
+     * later opens, so that older ones are sent {@link #MOBS} instead.
+     */
+    public static final byte SQUARES = 4;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
     /** Bytes before the dimensions: the two versions and the kind. */
@@ -169,12 +176,65 @@ public final class PositionsMessage {
     }
 
     /**
+     * The mobs of one square around a player, and how near to the player that square comes: what
+     * {@link #mobs(String, double, double, double, List)} takes, the nearest square first.
+     * {@code records}, when given, holds each mob's record as {@link #ownRecord} encoded it (null
+     * for one not encoded yet), which the message takes as it is.
+     */
+    public record Cell(double nearest, List<Mob> mobs, @Nullable List<byte @Nullable []> records) {
+        public Cell(double nearest, List<Mob> mobs) {
+            this(nearest, mobs, null);
+        }
+    }
+
+    /** What a square of a {@link Squares} message says. */
+    public enum SquareState {
+        /** Every mob of the square: one remembered there and not in it is gone. */
+        WHOLE,
+        /** Too many to fit: these, and nothing said of those left out. */
+        PART,
+        /** Out of the player's reach now: forgotten, its mobs only out of reach. */
+        DROPPED
+    }
+
+    /** A square of the server's grid ({@code size} blocks a side, from {@code cx * size}, {@code cz * size}) and its mobs. */
+    public record Square(int cx, int cz, SquareState state, List<Mob> mobs) {
+    }
+
+    /**
+     * The squares round a player that changed since they were last sent: each replaces what the
+     * player had of it. {@code full}: the player had nothing, or must forget what they had first
+     * (they joined, changed dimension, or the owner's settings changed).
+     */
+    public record Squares(String dimension, int size, boolean full, List<Square> squares) {
+    }
+
+    /**
+     * A square to send ({@link #squares}): its mobs, and their records as {@link #ownRecord} made
+     * them (an entry null for one to encode here, a seed's); none when {@code dropped}.
+     */
+    public record SquareOut(int cx, int cz, boolean dropped, List<Mob> mobs, List<byte @Nullable []> records) {
+        public static SquareOut drop(int cx, int cz) {
+            return new SquareOut(cx, cz, true, List.of(), List.of());
+        }
+    }
+
+    /** A {@link #squares} message, and how many of the squares it was handed it carries, in their order. */
+    public record SquaresWritten(byte[] data, int sent) {
+    }
+
+    /**
      * A message read: its kind, and the list it carries (the other one is null). The players who
      * logged off come in {@code part} of a list that may take several messages; null for the others.
      * {@code listed}: with them, whether the server lets a client list them in its player list (Tab).
      */
     public record Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
-                          @Nullable Seed seed, boolean listed) {
+                          @Nullable Seed seed, boolean listed, @Nullable Squares squares) {
+        public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
+                       @Nullable Seed seed, boolean listed) {
+            this(kind, players, mobs, part, seed, listed, null);
+        }
+
         public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs) {
             this(kind, players, mobs, null, null, true);
         }
@@ -363,6 +423,125 @@ public final class PositionsMessage {
         return cut;
     }
 
+    /**
+     * The mobs around a player, given square by square, the nearest square first: added until
+     * the message is full, in one pass, with no sort. When one does not fit, the circle stops
+     * short of the nearest left out (in that square, or the next square's nearest point), so
+     * that a mob left out is not taken for gone; a mob sent past it is only out of the circle.
+     */
+    public static byte[] mobs(String dimension, double x, double z, double radius, List<Cell> cells) {
+        return mobs(dimension, x, z, radius, cells, MAX_BYTES);
+    }
+
+    static byte[] mobs(String dimension, double x, double z, double radius, List<Cell> cells, int limit) {
+        Encoder encoder = new Encoder(limit, 1 + COUNT + 24);
+        Records list = encoder.list();
+        // First in the table: the index the records of {@link #ownRecord} were encoded with.
+        int index = encoder.dimension(dimension);
+        double reach = radius;
+        int left = 0;
+        cells:
+        for (int c = 0; c < cells.size(); c++) {
+            List<Mob> mobs = cells.get(c).mobs();
+            List<byte[]> records = cells.get(c).records();
+            for (int i = 0; i < mobs.size(); i++) {
+                Mob mob = mobs.get(i);
+                byte[] record = records != null && mob.dimension().equals(dimension) ? records.get(i) : null;
+                if (record != null ? encoder.add(list, record) : encoder.add(list, out -> writeMob(out, encoder, mob))) continue;
+                double nearest = c + 1 < cells.size() ? cells.get(c + 1).nearest() : Double.POSITIVE_INFINITY;
+                for (int j = i; j < mobs.size(); j++) {
+                    nearest = Math.min(nearest, Math.hypot(mobs.get(j).x() - x, mobs.get(j).z() - z));
+                }
+                reach = Math.min(radius, Math.nextDown(nearest));
+                left = mobs.size() - i;
+                for (int k = c + 1; k < cells.size(); k++) left += cells.get(k).mobs().size();
+                break cells;
+            }
+        }
+        if (left > 0) warnCut(left, "mobs");
+        double circle = reach;
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(MOBS);
+            encoder.writeTable(out);
+            writeRecord(out, head -> {
+                writeVarint(head, index);
+                head.writeDouble(x);
+                head.writeDouble(z);
+                head.writeDouble(circle);
+            });
+            list.writeTo(out);
+        });
+    }
+
+    /**
+     * The squares that changed round a player, in the order given (those dropped first, then the
+     * nearest): each whole, until one does not fit; the rest wait for the next message. A square
+     * too large for a message of its own goes as a {@link SquareState#PART}, so that it is not sent
+     * again and again. Every mob is in the message's dimension, first in its table, so that the
+     * records of {@link #ownRecord} are taken as they are.
+     */
+    public static SquaresWritten squares(String dimension, int size, boolean full, List<SquareOut> squares) {
+        return squares(dimension, size, full, squares, MAX_BYTES);
+    }
+
+    static SquaresWritten squares(String dimension, int size, boolean full, List<SquareOut> squares, int limit) {
+        // Its head: its length, the dimension's index, the size, the flag.
+        Encoder encoder = new Encoder(limit, 1 + COUNT + 1);
+        Records list = encoder.list();
+        int index = encoder.dimension(dimension);
+        int sent = 0;
+        boolean anyMobs = false;
+        for (SquareOut square : squares) {
+            if (square.dropped()) {
+                if (!encoder.add(list, squareRecord(square, SquareState.DROPPED, 0))) break;
+            } else if (encoder.add(list, squareRecord(square, SquareState.WHOLE, square.mobs().size()))) {
+                anyMobs |= !square.mobs().isEmpty();
+            } else {
+                if (anyMobs) break;
+                // Alone, it does not fit: as many of its mobs as do.
+                int fit = square.mobs().size();
+                byte[] part = null;
+                while (fit > 0 && !encoder.fits(part = squareRecord(square, SquareState.PART, fit))) fit = fit * 3 / 4;
+                if (fit == 0 || !encoder.add(list, part)) break;
+                warnCut(square.mobs().size() - fit, "mobs");
+                sent++;
+                break;
+            }
+            sent++;
+        }
+        int head = index;
+        return new SquaresWritten(write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(SQUARES);
+            encoder.writeTable(out);
+            writeRecord(out, record -> {
+                writeVarint(record, head);
+                writeVarint(record, size);
+                record.writeBoolean(full);
+            });
+            list.writeTo(out);
+        }), sent);
+    }
+
+    /** A square's record, with its first {@code mobs} mobs. */
+    private static byte[] squareRecord(SquareOut square, SquareState state, int mobs) {
+        try {
+            return bytes(out -> {
+                out.writeInt(square.cx());
+                out.writeInt(square.cz());
+                out.writeByte(state.ordinal());
+                writeVarint(out, mobs);
+                for (int i = 0; i < mobs; i++) {
+                    byte[] record = square.records().get(i);
+                    if (record == null) record = ownRecord(square.mobs().get(i));
+                    writeVarint(out, record.length);
+                    out.write(record);
+                }
+            });
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static double squared(double dx, double dz) {
         return dx * dx + dz * dz;
     }
@@ -434,6 +613,25 @@ public final class PositionsMessage {
                     grounds.add(new SeedGround(dimensions.get(readVarint(ground)), ground.readUTF(), ground.readUTF()));
                 }
                 return new Decoded(kind, null, null, null, new Seed(seed, List.copyOf(grounds)));
+            }
+            if (kind == SQUARES) {
+                DataInputStream head = readRecord(in);
+                String dimension = dimensions.get(readVarint(head));
+                int size = readVarint(head);
+                boolean full = head.readBoolean();
+                int count = readCount(in);
+                List<Square> squares = new ArrayList<>(Math.min(count, 4096));
+                for (int i = 0; i < count; i++) {
+                    DataInputStream square = readRecord(in);
+                    int cx = square.readInt(), cz = square.readInt();
+                    int state = square.readUnsignedByte();
+                    if (state >= SquareState.values().length) return null;
+                    int mobs = readCount(square);
+                    List<Mob> list = new ArrayList<>(Math.min(mobs, 4096));
+                    for (int m = 0; m < mobs; m++) list.add(readMob(readRecord(square), dimensions));
+                    squares.add(new Square(cx, cz, SquareState.values()[state], list));
+                }
+                return new Decoded(kind, null, null, null, null, true, new Squares(dimension, size, full, squares));
             }
             return null;
         } catch (IOException | RuntimeException e) {
@@ -565,6 +763,20 @@ public final class PositionsMessage {
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
+            return add(list, record, named, before);
+        }
+
+        /** Whether a record already encoded would fit. */
+        boolean fits(byte[] record) {
+            return size + varintSize(record.length) + record.length <= limit;
+        }
+
+        /** Adds a record already encoded, which names no dimension the table does not have. */
+        boolean add(Records list, byte[] record) {
+            return add(list, record, dimensions.size(), size);
+        }
+
+        private boolean add(Records list, byte[] record, int named, long before) {
             long grown = size + varintSize(record.length) + record.length;
             if (grown > limit) {
                 // The dimensions it named first go with it.
@@ -624,13 +836,30 @@ public final class PositionsMessage {
         if (look != null) writeText(out, look.mca());
     }
 
+    /**
+     * A mob's record in a message of the mobs around a player in its own dimension, the first of
+     * the message's table: the same bytes for every such message, so that the server encodes a
+     * mob once and sends it to every player near it until it changes.
+     */
+    static byte[] ownRecord(Mob mob) {
+        try {
+            return bytes(out -> writeMob(out, 0, mob));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static void writeMob(DataOutputStream out, Encoder encoder, Mob mob) throws IOException {
+        writeMob(out, encoder.dimension(mob.dimension()), mob);
+    }
+
+    private static void writeMob(DataOutputStream out, int dimension, Mob mob) throws IOException {
         writeId(out, mob.id());
         out.writeDouble(mob.x());
         out.writeDouble(mob.y());
         out.writeDouble(mob.z());
         out.writeShort(mob.kind());
-        writeVarint(out, encoder.dimension(mob.dimension()));
+        writeVarint(out, dimension);
         out.writeByte((mob.baby() ? 1 : 0) | (mob.extra() != null ? 2 : 0));
         out.writeInt(mob.variant());
         if (mob.extra() != null) out.writeUTF(mob.extra());
@@ -691,18 +920,19 @@ public final class PositionsMessage {
     private static List<Mob> readMobs(DataInputStream in, List<String> dimensions) throws IOException {
         int count = readCount(in);
         List<Mob> mobs = new ArrayList<>(Math.min(count, 4096));
-        for (int i = 0; i < count; i++) {
-            DataInputStream mob = readRecord(in);
-            UUID id = readId(mob);
-            double x = mob.readDouble(), y = mob.readDouble(), z = mob.readDouble();
-            int kind = mob.readShort();
-            String dimension = dimensions.get(readVarint(mob));
-            int flags = mob.readUnsignedByte();
-            int variant = mob.readInt();
-            String extra = (flags & 2) != 0 ? mob.readUTF() : null;
-            mobs.add(new Mob(id, x, y, z, kind, dimension, (flags & 1) != 0, variant, extra));
-        }
+        for (int i = 0; i < count; i++) mobs.add(readMob(readRecord(in), dimensions));
         return mobs;
+    }
+
+    private static Mob readMob(DataInputStream mob, List<String> dimensions) throws IOException {
+        UUID id = readId(mob);
+        double x = mob.readDouble(), y = mob.readDouble(), z = mob.readDouble();
+        int kind = mob.readShort();
+        String dimension = dimensions.get(readVarint(mob));
+        int flags = mob.readUnsignedByte();
+        int variant = mob.readInt();
+        String extra = (flags & 2) != 0 ? mob.readUTF() : null;
+        return new Mob(id, x, y, z, kind, dimension, (flags & 1) != 0, variant, extra);
     }
 
     private static Look readLook(DataInputStream in) throws IOException {
