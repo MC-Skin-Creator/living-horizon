@@ -1373,7 +1373,9 @@ come back, add it here in the same pull request: this file is what the next sess
   frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
   same commit's next run failed): a bisect of it says nothing. Every version is starved: without
   `ServerChunkTasks` that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
-  villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed).
+  villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed). "Timeout loading world", now and then on 1.21.11 ("Preparing
+  spawn area: 16%" for two minutes): the same, with the server paused as its world opened, which has no end
+  of tick; the client's tick hands it that work too.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
