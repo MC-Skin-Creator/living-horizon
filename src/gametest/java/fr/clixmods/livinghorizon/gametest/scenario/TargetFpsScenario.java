@@ -143,7 +143,7 @@ public final class TargetFpsScenario implements Scenario {
         context.waitTicks(2);
         int rate = context.computeOnClient(minecraft -> FarConfig.get().targetFps);
         for (boolean on : new boolean[]{false, true, false}) {
-            boolean shown = context.computeOnClient(minecraft -> row("Target:").visible), kept = context.computeOnClient(minecraft -> FarConfig.get().targetFpsOn);
+            boolean shown = context.computeOnClient(minecraft -> visible(row("Target:"))), kept = context.computeOnClient(minecraft -> FarConfig.get().targetFpsOn);
             if (shown != on || kept != on) throw new AssertionError("targetfps: slider shown " + shown + ", target on " + kept + ", not " + on);
             Scene.screenshot(context, this, on ? "switch-on" : "switch-off");
             hover(context, "Target FPS");
@@ -152,6 +152,13 @@ public final class TargetFpsScenario implements Scenario {
         }
         if (context.computeOnClient(minecraft -> FarConfig.get().targetFps) != rate) throw new AssertionError("targetfps: the frame rate was not kept");
         context.setScreen(() -> null);
+    }
+
+    private static boolean visible(net.minecraft.client.gui.components.AbstractWidget widget) {
+        //? if >=26.4 {
+        /*return widget.isVisible();
+        *///?} else
+        return widget.visible;
     }
 
     private static void hover(ClientGameTestContext context, String label) {

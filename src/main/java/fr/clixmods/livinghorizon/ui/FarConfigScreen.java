@@ -82,10 +82,10 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 bool("easterEggs", c.easterEggs, v -> c.easterEggs = v).createButton(minecraft.options, 0, 0, 150));
         // Its frame rate beside it, there only while it is on.
         AbstractWidget targetFps = targetFps(c).createButton(minecraft.options, 0, 0, 150);
-        targetFps.visible = c.targetFpsOn;
+        OptionsButton.show(targetFps, c.targetFpsOn);
         list.addSmall(OptionInstance.createBoolean(KEY + "targetFpsOn", v -> Tooltip.create(targetFpsTooltip()), c.targetFpsOn, v -> {
             c.targetFpsOn = v;
-            targetFps.visible = v;
+            OptionsButton.show(targetFps, v);
         }).createButton(minecraft.options, 0, 0, 150), targetFps);
         list.addSmall(
                 Button.builder(Component.translatable(KEY + "debug"), b -> minecraft.setScreen(new DebugScreen(this)))
