@@ -573,7 +573,12 @@
         "width": 45
       },
       "livinghorizon.options.targetFps": {
-        "room": 282,
+        "room": 106,
+        "text": "Ziel",
+        "width": 17
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 128,
         "text": "Ziel-FPS",
         "width": 41
       },
@@ -1160,7 +1165,12 @@
         "width": 52
       },
       "livinghorizon.options.targetFps": {
-        "room": 282,
+        "room": 107,
+        "text": "Target",
+        "width": 34
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 128,
         "text": "Target FPS",
         "width": 56
       },
@@ -1747,7 +1757,12 @@
         "width": 67
       },
       "livinghorizon.options.targetFps": {
-        "room": 288,
+        "room": 106,
+        "text": "Objetivo",
+        "width": 42
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 130,
         "text": "FPS objetivo",
         "width": 64
       },
@@ -2334,7 +2349,12 @@
         "width": 64
       },
       "livinghorizon.options.targetFps": {
-        "room": 278,
+        "room": 102,
+        "text": "Cible",
+        "width": 23
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 122,
         "text": "FPS cible",
         "width": 45
       },
@@ -2921,7 +2941,12 @@
         "width": 58
       },
       "livinghorizon.options.targetFps": {
-        "room": 288,
+        "room": 107,
+        "text": "Obiettivo",
+        "width": 42
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 131,
         "text": "FPS obiettivo",
         "width": 64
       },
@@ -3508,7 +3533,12 @@
         "width": 24
       },
       "livinghorizon.options.targetFps": {
-        "room": 279,
+        "room": 103,
+        "text": "目標",
+        "width": 18
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 119,
         "text": "目標FPS",
         "width": 36
       },
@@ -4095,7 +4125,12 @@
         "width": 22
       },
       "livinghorizon.options.targetFps": {
-        "room": 284,
+        "room": 106,
+        "text": "목표",
+        "width": 16
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 124,
         "text": "목표 FPS",
         "width": 38
       },
@@ -4682,7 +4717,12 @@
         "width": 55
       },
       "livinghorizon.options.targetFps": {
-        "room": 281,
+        "room": 106,
+        "text": "Cel",
+        "width": 15
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 127,
         "text": "Docelowe FPS",
         "width": 67
       },
@@ -5269,7 +5309,12 @@
         "width": 65
       },
       "livinghorizon.options.targetFps": {
-        "room": 282,
+        "room": 128,
+        "text": "Meta",
+        "width": 22
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 126,
         "text": "FPS desejado",
         "width": 70
       },
@@ -5856,7 +5901,12 @@
         "width": 65
       },
       "livinghorizon.options.targetFps": {
-        "room": 276,
+        "room": 106,
+        "text": "Цель",
+        "width": 25
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 123,
         "text": "Целевой FPS",
         "width": 65
       },
@@ -6443,7 +6493,12 @@
         "width": 64
       },
       "livinghorizon.options.targetFps": {
-        "room": 266,
+        "room": 106,
+        "text": "Hedef",
+        "width": 29
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 118,
         "text": "Hedef FPS",
         "width": 51
       },
@@ -7030,7 +7085,12 @@
         "width": 65
       },
       "livinghorizon.options.targetFps": {
-        "room": 274,
+        "room": 107,
+        "text": "Ціль",
+        "width": 21
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 110,
         "text": "Цільова част. кадрів",
         "width": 105
       },
@@ -7617,7 +7677,12 @@
         "width": 24
       },
       "livinghorizon.options.targetFps": {
-        "room": 288,
+        "room": 103,
+        "text": "目标",
+        "width": 18
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 128,
         "text": "目标帧率",
         "width": 36
       },
@@ -8204,7 +8269,12 @@
         "width": 24
       },
       "livinghorizon.options.targetFps": {
-        "room": 279,
+        "room": 103,
+        "text": "目標",
+        "width": 18
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 119,
         "text": "目標 FPS",
         "width": 40
       },
