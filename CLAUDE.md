@@ -182,11 +182,13 @@ years. Before such a pull request is opened:
   pull request says which versions were run, and which were only compared;
 - add the version that was the newest until then to the regression bench, as a profile of its own
   (`distanthorizons@3.4`; `bench.toml`, *Older versions of a mod* in its `SKILL.md`), and run those
-  profiles there: each plays the `dhhill` and `guessedground` scenarios with no shader pack.
+  profiles there: each plays the scenarios of its mod (`dhhill` and `guessedground`, `voxyhill` and
+  `voxyreload`) with no shader pack.
 
 What this comes from: Distant Horizons 3.5.0 draws coarse terrain in the holes of the finer one. Read
 that way for every version, *Only Over Terrain* would have left mobs floating over the holes that
-3.4.1 and older show; every test passed, since only 3.5.0 had been run.
+3.4.1 and older show; every test passed, since only 3.5.0 had been run. And with Voxy up to 0.2.6 every
+distant mob was hidden, which no test showed: only newer ones were ever played.
 
 ## Easter eggs are secret
 
@@ -429,8 +431,8 @@ distant mobs or players, birds, impostors or a screen is checked in the real cli
 `.claude/skills/game-test/` runs it headless (Xvfb, software OpenGL), drives it with the
 scenarios in `src/gametest/java` and takes screenshots to look at. Run
 `.claude/skills/game-test/run.sh [scenario]`, read `SKILL.md` there first, add a scenario
-for what the change touches, and show the user the screenshots. Voxy cannot run there: say so
-when a check depends on it. Across versions and with Voxy, Distant Horizons and shader packs,
+for what the change touches, and show the user the screenshots. Voxy runs there with Mesa told to say
+OpenGL 4.6 and the Sodium it asks for (see the skill). Across versions and with Voxy, Distant Horizons and shader packs,
 on the machine with a graphics card: `.claude/skills/regression-bench/` plays one frozen scene
 on every Fabric node and compares its pictures with the reference the user validated. Distant Horizons runs there on 26.3 (`--with distanthorizons`,
 Fabric Loader 0.19.5 for the run: see the skill). That reference is kept on the bench machine
@@ -527,11 +529,21 @@ come back, add it here in the same pull request: this file is what the next sess
   its two depth terms only, so its depth is converted through its whole matrix
   (`DistantHorizonsFrame.inverse`), never through the two terms alone.
 - **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxyWorld` its world;
-  a renamed class turns them off ("Voxy found, but not the version this mod knows"). 0.2.18
-  renamed `IGetVoxyRenderSystem` to `IVoxyRenderSystemHolder` (`VoxyLink.renderSystemGetter`
-  tries both). Check a new version with `javap` on its jar from Modrinth, as for Distant
+  a renamed class turns them off ("Voxy found, but not the version this mod knows"). Both find
+  its renderer through `VoxyRenderer`: handed over by a static method from 0.2.7 (renamed
+  `IVoxyRenderSystemHolder` in 0.2.17), by the level renderer before, another class in 0.1 (1.20.4);
+  `docs/technical.md` ("Links to Voxy") says what each version lacks. Check a new version with `javap` on its jar from Modrinth, as for Distant
   Horizons, and read the links' lines in `/livinghorizon lod`: each says what it runs without,
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
+  **Every distant mob gone past the render distance with an old Voxy** (0.1 to 0.2.6; fine with *Only
+  Over Terrain* off): its world was not read, so no mob ever had an answer about its ground, and one
+  without an answer stays hidden. A world this session never reads (`FarWorld.unreadable`) hides nobody now.
+  Run `voxyhill` with the version the player has: each Voxy takes one or two versions of Sodium.
+  **The game frozen for good as Voxy is reloaded or turned off** (`/voxy reload`, its *Enable Voxy*; a
+  thread dump with the render thread asleep in `VoxyInstance.shutdown`): it waits for every section of its
+  world to be let go, and the mod's readers keep some between two reads. `VoxyInstanceMixin` lets them go
+  first (`FarWorld.closing`); Voxy 0.1 does not wait, and a read of its closed files would end the game.
+  Whatever else holds something of Voxy's needs the same. The `voxyreload` scenario checks it.
   Voxy's link off with `NoClassDefFoundError: net/irisshaders/...` (no Iris; issue #467): Voxy's
   shader pipeline data passes its own classes as Iris's, and the class fails to load without Iris.
   `VoxyLink` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.

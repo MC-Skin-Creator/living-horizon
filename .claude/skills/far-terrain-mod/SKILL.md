@@ -115,6 +115,8 @@ the mod.
 | The blocks of a column: where mobs walk (`MobPaths`) | `slice` | Distant mobs walking, not turning on the spot |
 | First block along a ray: lines of sight, *Skip Hidden Mobs* with the queries off, `/livinghorizon lod` | `firstHit` | `FarWorld.probe` at a known hill |
 | How far it draws, and how far its fog leaves it clear | `drawnDistance`, `clearDistance` | Compare with its settings |
+| Its world closed with the player still in theirs (the mod reloaded or turned off): what readers hold is let go first, or it may wait for ever | `closing`, `FarWorld.closing` (`voxyreload`) | Its reload command, its on and off switch |
+| A version not known hides no mob | `unreadable`, `FarWorld.unreadable` | Rename a class it reads: mobs still drawn far away |
 | An area not built yet is read again later, never kept empty | `DistantHorizonsWorld.cache`, `VoxyWorld.fail` (20 s pause), `MobPaths.Ground.complete` | Open a new world and wait: mobs start walking |
 | A world or dimension left: nothing held, no read waiting on it (issue #248) | `clear`, `cancel`, `keepsBetweenReads` | Change dimension and leave the world many times while mobs are far |
 | The player's dimension, in single player too | `open` | Two dimensions with terrain, mobs in each |
@@ -193,4 +195,4 @@ versions, OpenGL or Vulkan, shader packs), and nothing more.
 Answer with the checklist filled in for it (the marks above, a few words where a mark needs
 one), then what is left, most visible first: figures through its terrain, then mobs that do
 not walk or float, then fog, then shader packs and Vulkan, then the rest. Say which checks
-could not run here and why (llvmpipe has no GLSL 4.60 for Voxy; a jar the session may not run).
+could not run here and why (Photon does not load on llvmpipe; a jar the session may not run).

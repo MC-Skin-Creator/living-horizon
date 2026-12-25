@@ -1825,6 +1825,26 @@ installed or off and why, the fallbacks in use, and how often the mixins into Vo
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.
 
+Voxy changed its renderer more than any of them, and players keep each version with its game:
+
+| Voxy | Minecraft | What the mod does differently |
+|---|---|---|
+| 0.1 | 1.20.4 | Its renderer is `VoxelCore`. Always writes its depth into the game's, so there is nothing to merge. Its sections' voxels are a field, its blocks' opacity is not kept, its world is closed without waiting for its readers |
+| 0.2.0 to 0.2.2 | 1.21.6, 1.21.7 | `VoxyRenderSystem`, without a pipeline: always writes its depth too; its world is a field of it |
+| 0.2.4 to 0.2.6 | 1.21.6 to 1.21.10 | The level renderer hands the renderer over (`getVoxyRenderSystem()`). 0.2.4 writes its depth whatever the pack says |
+| 0.2.7 to 0.2.14 | 1.21.9 to 1.21.11, 26.1 | `IGetVoxyRenderSystem.getNullable()`; its own depth is OpenGL's usual one |
+| 0.2.15, 0.2.16 | 1.21.11, 26.1 | `RenderProperties` says how its depth is laid out |
+| 0.2.17 to 0.2.21 | 26.1.2 to 26.3 | The same method on `IVoxyRenderSystemHolder`; from 0.2.19, `getFogMode()` for its fog |
+
+`VoxyRenderer` finds the renderer and the world of each; `VoxyLink` and `VoxyWorld` ask for the rest with
+fallbacks. A version neither knows has a world the mod never reads: distant mobs are drawn there without
+asking what is under them (`FarWorld.unreadable`), rather than all hidden by *Only Over Terrain*.
+
+Voxy closes its world with the player still in theirs (`/voxy reload`, *Enable Voxy* turned off), and
+waits on the game's thread, with no time limit, until nobody holds a section of it. The mod's readers keep
+some between two reads, so `VoxyInstanceMixin` has them let go first (`FarWorld.closing`), and that world
+is not opened again. The `voxyreload` scenario checks it, `voxyhill` the rest.
+
 ### Shader packs
 
 Shader packs are reached the way the far-terrain mods are: through adapters, and nothing else in
@@ -2163,7 +2183,7 @@ On 26.3's GPU device path the same rectangle holds Distant Horizons' merge and i
 (`FarDepth.gpuRegion`); the `dhregion` scenario checks that its picture and the mobs hidden are
 the same as over the whole screen.
 
-Voxy's depth blit (0.2.16 to 0.2.20) leaves the scissor alone; one that turned it off would be
+Voxy's depth blit (0.2.4 to 0.2.21) leaves the scissor alone; one that turned it off would be
 caught after the blit and the whole texture used from then on. The `depthregion` scenario
 checks the rectangle and that the occlusion queries answer the same with it as without.
 
@@ -2234,7 +2254,7 @@ From 1.21.6 the game fogs the world twice: a render distance fog at the edge of 
 chunks, and an environmental fog, linear from its start to its end (0 to 1024 blocks in a
 clear overworld, nearer in rain). Voxy removes the first while it draws, and fogs its own
 terrain with the second, which it stops growing past a limit: the render distance, at least
-320 blocks, times the square root of 3 (1.5 render distances before Voxy 0.2.6). The game's
+320 blocks, times the square root of 3 (1.5 render distances up to Voxy 0.2.6). The game's
 fog on entities has no such limit: past it, a far mob was paler than the land under it, down
 to a flat patch of fog colour near the fog's end.
 
