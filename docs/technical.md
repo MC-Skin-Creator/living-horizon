@@ -1831,7 +1831,7 @@ Voxy changed its renderer more than any of them, and players keep each version w
 |---|---|---|
 | 0.1 | 1.20.4 | Its renderer is `VoxelCore`. Always writes its depth into the game's, so there is nothing to merge. Its sections' voxels are a field, its blocks' opacity is not kept, its world is closed without waiting for its readers |
 | 0.2.0 to 0.2.2 | 1.21.6, 1.21.7 | `VoxyRenderSystem`, without a pipeline: always writes its depth too; its world is a field of it |
-| 0.2.4 to 0.2.6 | 1.21.6 to 1.21.10 | The level renderer hands the renderer over (`getVoxyRenderSystem()`). 0.2.4 writes its depth whatever the pack says |
+| 0.2.4 to 0.2.6 | 1.21.6 to 1.21.10 | The level renderer hands the renderer over (`getVoxyRenderSystem()`). 0.2.4 writes its depth whatever the pack says, and takes part in a shader pack only in a game started with `-Dvoxy.enableExperimentalIrisPipeline=true`: without it its terrain does not show under a pack |
 | 0.2.7 to 0.2.14 | 1.21.9 to 1.21.11, 26.1 | `IGetVoxyRenderSystem.getNullable()`; its own depth is OpenGL's usual one |
 | 0.2.15, 0.2.16 | 1.21.11, 26.1 | `RenderProperties` says how its depth is laid out |
 | 0.2.17 to 0.2.21 | 26.1.2 to 26.3 | The same method on `IVoxyRenderSystemHolder`; from 0.2.19, `getFogMode()` for its fog |
