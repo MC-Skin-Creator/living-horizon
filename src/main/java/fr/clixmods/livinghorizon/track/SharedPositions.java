@@ -46,6 +46,8 @@ public final class SharedPositions {
     private PositionsMessage.@Nullable Mobs lastMobs;
     /** The world's seed, when the server shares it, for this client to foresee the first animals itself. */
     private PositionsMessage.@Nullable Seed seed;
+    /** The name the server gives its world ({@link PositionsMessage#WORLD}); null until it says, or from an older server. */
+    private @Nullable String world;
     private int ticksSinceNews = STALE_TICKS;
     private boolean active;
     /** The format of the last message from a version of the mod this one cannot read; null when none came. */
@@ -76,6 +78,7 @@ public final class SharedPositions {
         if (message.kind() == PositionsMessage.OFFLINE && message.players() != null && message.part() != null) {
             offlinePart(message.players(), message.part(), message.listed());
         }
+        if (message.world() != null) world = message.world();
         if (message.seed() != null) seed = message.seed().dimensions().isEmpty() ? null : message.seed();
         if (message.mobs() != null) {
             mobs.clear();
@@ -125,6 +128,7 @@ public final class SharedPositions {
         dressed.clear();
         lastMobs = null;
         seed = null;
+        world = null;
         comingOffline = null;
         offlineListed = true;
         ticksSinceNews = STALE_TICKS;
@@ -191,6 +195,15 @@ public final class SharedPositions {
     }
 
     /** Every mob the server last published around this client. */
+    /**
+     * The name the server gives its world, kept until this client leaves it: the servers behind one
+     * proxy share an address, and this tells them apart. Null until it says, and from a server
+     * that does not.
+     */
+    public @Nullable String world() {
+        return world;
+    }
+
     /** The seed the server shares, and where its generator is the game's own; null when it shares none. */
     public PositionsMessage.@Nullable Seed seed() {
         return active ? seed : null;

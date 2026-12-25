@@ -11,7 +11,7 @@ the *Debugging checklist* of [CLAUDE.md](../CLAUDE.md).
 
 - [Overview](#overview)
 - [Distant players](#distant-players)
-- [Sharing positions from the server](#sharing-positions-from-the-server)
+- [Sharing positions from the server](#sharing-positions-from-the-server) ([server plugins](#server-plugins))
 - [Players who logged off](#players-who-logged-off)
 - [Distant mobs](#distant-mobs)
 - [Birds](#birds)
@@ -46,7 +46,7 @@ never added to a level (`track/Puppets`).
 | Package | What is in it |
 |---|---|
 | root | `LivingHorizonCommon` (entry point on both sides, opens the network channel), `LivingHorizonClient` (client entry point), `FarConfig` (the settings file), `QualityPreset`, `Stats` |
-| `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
+| `track/` | What is followed and remembered: online players (`FarPlayer`, `FarPlayerTracker`), players who logged off (`RestingPlayers`, `RestingPuppet`, `RestingLoop`, `RestingMount`, `Walkway`, `Footing`), mobs (`MobMemory`, `MobPaths`, `MobAnimations`, `MobMotion`, `MobGait`, `MobScan`, `ServerMobs`, `SeedDraws`, `SeedMobs`, `Foresight`), what the server shares (`PublisherCore`, `PositionPublisher`, `PositionsMessage`, `SharedPositions`, `WorldPlayers`) |
 | `render/` | Adding the puppets to the frame (`GhostRenderer`, `Sink`), the far plane (`DepthFar`) and the depth arithmetic (`DepthMath`), `Occlusion`, the distance settings drawn in the world (`DistancePreview`); `impostor/` for the impostors; `state/` for the render state stand-ins used before 1.21.2 |
 | `compat/` | Other mods, one package per family: `terrain/` the far-terrain mods (their contract and fog; `depth/` the merge of their depth, `world/` the reading of their world, `mod/` one adapter per mod, `<Mod>Terrain`, `<Mod>Link`, `<Mod>World`), `shader/` the shader packs, `mob/` other mods' creatures (the roles and their registry; `mod/` one adapter per mod, `<Mod>MobCompat`), `gl/` the OpenGL helpers they share. Voxy, Distant Horizons, Lodistance, Farfield and Far View: reading their world (`FarWorld`, `VoxyWorld`, `DistantHorizonsWorld`, `LodistanceWorld`, `FarfieldWorld`, `FarViewWorld`, `DrawnGround`) and their depth (`FarDepth`, `FarDepthGpu`, `DistantHorizonsDepth`, `OcclusionQueries`), through one link per mod (`VoxyLink`, `DistantHorizonsLink`, `LodistanceLink`, `FarViewLink`), shader packs through `ShaderPacks` ([Shader packs](#shader-packs)); the creatures of other mods, one adapter per mod taking the `MobCompat` roles it needs, asked through `MobCompats` ([Other mods' creatures](#other-mods-creatures)): Entity Culling, told which entities the mod draws (`EntityCullingMobCompat`); Lycanites Mobs, whose queued models are drawn in time (`LycanitesMobCompat`); FAUNA Engine (Book of Dragons), told to draw the mod's figures at once (`FaunaEngineMobCompat`); Valkyrien Skies, whose ships' entities are left to it (`ValkyrienSkiesMobCompat`); Minecraft Comes Alive, handed the look of the players who logged off (`MinecraftComesAliveMobCompat`; `MinecraftComesAliveLook` is the server's reader); Entity Texture Features, asked which texture a mob wears and told which entity the mod draws (`EntityTextureFeaturesMobCompat`); Entity Model Features, asked which of a pack's models a mob wears (`EntityModelFeaturesMobCompat`); GeckoLib, Cobblemon, Useless Reptile, Ice and Fire, Epic Fight, Ambient Birds and The Graveyard |
 | `ambient/` | The birds (`Ambience`, `BirdModels`, `BirdFigure`, `AmbientRenderer`) and the easter eggs |
@@ -58,7 +58,8 @@ never added to a level (`track/Puppets`).
 
 Code a dedicated server loads (`LivingHorizonCommon`, `platform/Network`,
 `track/PositionPublisher`, `mixin/MinecraftServerMixin` and what they use) never touches a
-client class.
+client class. `track/PublisherCore` and what it uses never touch the game at all: the server
+plugins (`plugins/`) are built from them.
 
 ## Distant players
 
@@ -99,7 +100,9 @@ What breaks it:
 ## Sharing positions from the server
 
 A server with the mod tells the clients that have the mod where everyone is
-(`track/PositionPublisher`). It uses the mod's own network channel,
+(`track/PositionPublisher`, which reads the game's world for `track/PublisherCore`, where every
+rule of what is sent, to whom and when, and of the world's file, lives). A server that cannot load
+the mod shares the same with a plugin (Paper and its forks, [below](#server-plugins)). It uses the mod's own network channel,
 `livinghorizon:positions` (`platform/Network`, on the loader's networking: Fabric's payloads,
 a named channel before 1.20.5; NeoForge's; Forge's channels, its `NetworkRegistry` before
 1.20.2). Nothing goes through the scoreboard or any other part of the
@@ -180,6 +183,65 @@ it, and is a new version.
 
 `mixin/MinecraftServerMixin` drives it from the start of the server's tick, so that what it
 sends goes out when that tick flushes the connections.
+
+### Server plugins
+
+A server that cannot load the mod shares the same positions with the plugin of `plugins/`
+(`livinghorizon-plugin-<version>.jar`), so that a client with the mod sees it as a modded server;
+the client changes nothing. Today: **Paper and its forks** (Purpur, Pufferfish, Leaf),
+**Spigot** and **Folia**, from 1.20.1, one jar.
+
+- It runs the mod's own `PublisherCore`, compiled into the plugin from the mod's sources with
+  `PositionsMessage`, `ShareRules`, `ServerConfig` and what they use (plain Java, no class of the
+  game's), against `plugin/BukkitServer`, which reads the world through the server's API alone:
+  one jar for every game version from its `api-version` on, compiled against the oldest Paper API
+  and checked against the newest.
+- The saved data a client loads (a mount, what a mob or a player wears) comes from Paper's
+  serializers, or on Spigot from the text it writes (`Entity.getAsString()`, from 1.20.6), read
+  and written back as the game's own text, without the platform's keys (`plugin/GameData`,
+  `plugin/SavedData`, `plugin/Nbt`). Spigot before 1.20.6 gives no entity's data: mobs go
+  without their variant, players who log off without their mount.
+- The plugin's code is compiled against Spigot's API, which Paper keeps; what only Paper has
+  (`plugin/PaperData`) is compiled apart and loaded on Paper only.
+- On Folia, which has no main thread, each player's region thread takes a snapshot of them and of
+  the mobs around them every publication, and the core runs on the global thread from those
+  (`plugin/FoliaServer`). The mobs shared are those within the simulation distance of a player.
+- A message goes on `livinghorizon:positions` as a plugin message, its length first as a VarInt,
+  which is how every loader's codec reads a byte array (`plugin/Channel`); only to a player whose
+  client registered the channel (`minecraft:register`).
+- The world's file is the mod's (`livinghorizon-positions.dat` in the world's own folder, found by
+  `plugin/WorldFolder`: Paper 26.3 gives `world/dimensions/minecraft/overworld` for the main world), and the
+  owner's settings the same file, in `plugins/LivingHorizon/livinghorizon-server.json`.
+- Not shared by a plugin yet: the players the world saved before it first ran, and the mobs of
+  unexplored land the server works out from the seed (the seed itself is shared, for the main
+  overworld and the End, so the clients still foresee them).
+
+#### Behind a proxy
+
+A network of servers behind **Velocity** or **BungeeCord** needs no plugin on the proxy: each
+backend server runs the mod or the plugin, and the proxy passes the channel through as it is. The
+client's registration of `livinghorizon:positions` reaches the backend, and the backend's messages
+reach the client (checked with Velocity 4.4.1 and BungeeCord in front of Paper 1.21.11, the
+`pluginserver` scenario with `--proxy`). A player is shared by the backend they are on, with those
+on the same backend: the players of the other backends are in other worlds, which the client could
+not place in its own.
+
+What a proxy changes is on the client: it knows the server by the address it joined, the proxy's,
+which every backend shares. So each server names its world (`PositionsMessage.WORLD`, message
+version 7): a name made once at random and kept beside the world's file
+(`PublisherCore.WORLD_FILE`, `livinghorizon-world.txt`), sent first with everything else as a
+player joins and every few seconds after. The client keeps what it remembers of a server (players
+it saw log off, remembered, guessed and grounded mobs, the easter eggs' calendar) under its
+address and that name (`FarPlayerTracker`, `address~name`), and waits two seconds at most for the
+name before opening it (`WORLD_WAIT`): a server without the mod, or an older one, names nothing,
+and its memory is kept under the address alone, as before. What an address kept before its servers
+named their worlds goes to the first one named (`MemoryFiles.adopt`), moved once: the others start
+afresh. A single player world is known by its folder already, and never takes the name. Before
+1.20.2 a proxy switches backends without leaving the world: a backend without the mod names
+nothing, and the client keeps the last backend's name until it leaves the proxy.
+
+`.claude/skills/server-plugin/` says how the plugins are laid out, tested and released, and
+`support.md` there which platform shares what.
 
 ### What the owner chooses
 

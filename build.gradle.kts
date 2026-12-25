@@ -106,6 +106,17 @@ loom {
         findProperty("lh.shaderpack")?.let { property("livinghorizon.shaderpack", it.toString()) }
         // Resource packs to turn on, every zip in a folder: -Plh.resourcepacks=<folder>.
         findProperty("lh.resourcepacks")?.let { property("livinghorizon.resourcepacks", it.toString()) }
+        // A plugin server's folder and platform for the pluginserver scenario (run.sh's --paper,
+        // --spigot): -Plh.server=<folder> -Plh.serverPlatform=paper. The Fabric API's network
+        // synchronizer only knows its own test servers: off with that one.
+        findProperty("lh.server")?.let {
+            property("livinghorizon.server", it.toString())
+            property("livinghorizon.serverPlatform", (findProperty("lh.serverPlatform") ?: "paper").toString())
+            property("fabric.client.gametest.disableNetworkSynchronizer", "true")
+        }
+        // A proxy in front of that server, which the client joins: -Plh.proxy=<folder> (run.sh's --proxy).
+        findProperty("lh.proxy")?.let { property("livinghorizon.proxy", it.toString()) }
+        findProperty("lh.proxyJava")?.let { property("livinghorizon.proxyJava", it.toString()) }
         // The regression scenario runs /livinghorizon benchmark at its end: -Plh.perf=true.
         findProperty("lh.perf")?.let { property("livinghorizon.perf", it.toString()) }
         // The graphics backend, from 26.2: -Plh.graphics=vulkan; -Plh.vulkanValidation=true adds Vulkan's checks.

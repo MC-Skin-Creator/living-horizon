@@ -172,6 +172,14 @@ To set up a server, put the same file in its `mods` folder. Nothing else to set 
 without the mod can still join. The server shares every player's position with the players
 who have the mod: tell your players. Players in spectator mode or invisible are never shared.
 
+On a Paper, Spigot or Folia server (or Purpur, Pufferfish, Leaf), 1.20.1 or later, put the Living
+Horizon server plugin in its `plugins` folder instead. It shares the same as the mod, except
+players who left before it was installed and the mobs of unexplored land (with `shareSeed`, your
+players' game still guesses them). On Spigot before 1.20.6, mobs also lose their colours and
+players who log off their mount. On Folia, the mobs shared are those near a player. Behind
+Velocity or BungeeCord, put the mod or the plugin on each server, nothing on the proxy. Its
+settings are in `plugins/LivingHorizon/livinghorizon-server.json`.
+
 The server writes `config/livinghorizon-server.json` the first time it starts. Edit it to
 choose what it shares: players online, players who logged off, mobs, how far, with teammates
 only, and which players and dimensions are never shared. Changes apply after a few seconds.
@@ -308,10 +316,8 @@ players who logged off. See *Multiplayer*.
 <details>
 <summary>Does it work on Paper or Spigot servers?</summary>
 
-You can play on them with the mod, as on any server without it. The server side runs on
-Fabric, Quilt, NeoForge and Forge only, so a Paper or Spigot server shares nothing. A
-plugin for Paper is discussed in
-[#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
+Yes, with the server plugin: see *Multiplayer*. It runs on Paper, its forks (Purpur, Pufferfish,
+Leaf), Spigot and Folia, and behind Velocity and BungeeCord.
 
 </details>
 

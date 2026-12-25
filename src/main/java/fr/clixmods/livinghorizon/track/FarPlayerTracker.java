@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -28,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -41,6 +43,11 @@ import java.util.UUID;
  */
 public final class FarPlayerTracker {
     private static final FarPlayerTracker INSTANCE = new FarPlayerTracker();
+    /**
+     * Ticks a client of another server waits for it to name its world ({@code PositionsMessage.WORLD})
+     * before opening what it remembers of it: a server with the mod names it as the player joins.
+     */
+    static final int WORLD_WAIT = 40;
 
     private final Map<UUID, FarPlayer> players = new HashMap<>();
     private final SharedPositions shared = new SharedPositions();
@@ -55,6 +62,10 @@ public final class FarPlayerTracker {
     private Map<UUID, Vec3> lastCarried = Map.of();
     private Map<UUID, Float> lastCarriedYaw = Map.of();
     private int sinceJoin;
+    /** Ticks in this level, up to {@link #WORLD_WAIT}. */
+    private int sinceLevel;
+    /** The name of the world the memory was opened for, as the server gave it; null when it gave none. */
+    private @Nullable String openedWorld;
     private boolean warnedNoSharing;
     private @Nullable String warning;
 
@@ -65,6 +76,11 @@ public final class FarPlayerTracker {
     /** Whether the server shares the positions (it runs the mod). */
     public boolean sharing() {
         return shared.active();
+    }
+
+    /** The name what this client remembers of the server is kept under; null before it is opened. For the game tests. */
+    public @Nullable String memoryKey() {
+        return server;
     }
 
     /** What the server shares, as last received: for the game tests and the debug screens. */
@@ -135,8 +151,20 @@ public final class FarPlayerTracker {
             FarWorld.clear();
             Underground.clear();
             level = current;
-            String joined = serverKey(minecraft);
+            sinceLevel = 0;
+        } else if (sinceLevel < WORLD_WAIT) {
+            sinceLevel++;
+        }
+        String world = shared.world();
+        if (server == null || sinceLevel == 0 || !Objects.equals(world, openedWorld)) {
+            boolean remote = minecraft.getSingleplayerServer() == null;
+            // Behind a proxy every server answers at its address: a moment for the server to name its world.
+            if (server == null && remote && world == null && sinceLevel < WORLD_WAIT) return;
+            String address = serverKey(minecraft);
+            String joined = remote && world != null ? address + "~" + world : address;
             if (!joined.equals(server)) {
+                // What this address kept before its servers named their worlds goes to the first one named.
+                if (!joined.equals(address)) MemoryFiles.adopt(Platform.configDir().resolve("livinghorizon"), address, joined);
                 resting.open(joined);
                 mobs.open(joined);
                 ambience.calendar().open(joined);
@@ -150,6 +178,7 @@ public final class FarPlayerTracker {
                 // those round the player before this first tick, and loads them only once.
                 for (Entity entity : current.entitiesForRendering()) mobs.onLoad(entity);
             }
+            openedWorld = world;
         }
         resting.maintain();
         // Paused in single player: the world is frozen, and so is everything drawn on its horizon.
