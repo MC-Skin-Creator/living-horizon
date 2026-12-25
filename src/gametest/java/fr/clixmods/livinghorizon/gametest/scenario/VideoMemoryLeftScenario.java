@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
@@ -16,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -26,7 +28,7 @@ import java.util.function.Supplier;
  * The graphics card's memory above the settings: there on each screen whose settings weigh on it, never
  * moving as the rows scroll; what it says on made-up cards (with room, nearly full, without room for what
  * the settings allow, full, one that says nothing); and what it expects of other settings, against what
- * the images take once made again with them. Screenshots {@code videomemoryleft-<card>}. The real card's
+ * the images take once made again with them; then Automatic Picture Memory, clicked on. Screenshots {@code videomemoryleft-<card>}. The real card's
  * answer is logged first.
  */
 public final class VideoMemoryLeftScenario implements Scenario {
@@ -47,6 +49,7 @@ public final class VideoMemoryLeftScenario implements Scenario {
             Scene.configure(context, config -> {
                 config.impostors = config.impostorEntities = config.impostorPlayers = Simplification.OCTAHEDRAL;
                 config.impostorOctaGrid = 8;
+                config.impostorMemoryAuto = false;
                 config.impostorPlayerMemory = 512;
                 config.impostorMobMemory = 1024;
             });
@@ -79,6 +82,7 @@ public final class VideoMemoryLeftScenario implements Scenario {
             expect(context, "full", CardMemory.of(8192 * MB, 0), "Video memory full!");
             expect(context, "free-unknown", CardMemory.of(8192 * MB, -1), "Simplified images:");
             expect(context, "unknown", CardMemory.UNKNOWN, "Simplified images:");
+            leftToTheMod(context);
         } finally {
             context.runOnClient(minecraft -> GraphicsMemory.pretend(null));
             Scene.configure(context, config -> {
@@ -87,10 +91,89 @@ public final class VideoMemoryLeftScenario implements Scenario {
                 config.impostorPlayers = before.impostorPlayers;
                 config.impostorOctaGrid = before.impostorOctaGrid;
                 config.impostorMobMemory = before.impostorMobMemory;
+                config.impostorMemoryAuto = before.impostorMemoryAuto;
                 config.impostorPlayerMemory = before.impostorPlayerMemory;
             });
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * Automatic Picture Memory: turned on by its row, which greys the two sliders out; the images then
+     * follow the card, say what else to do once it is full, and give back what nobody looks at.
+     */
+    private void leftToTheMod(ClientGameTestContext context) {
+        Scene.configure(context, config -> config.impostorMobMemory = 1024);
+        context.runOnClient(minecraft -> GraphicsMemory.pretend(CardMemory.of(12_288 * MB, 9000 * MB)));
+        for (boolean automatic : new boolean[]{true, false, true}) {
+            click(context, "Automatic Picture Memory");
+            context.waitTicks(2);
+            context.runOnClient(minecraft -> {
+                if (FarConfig.get().impostorMemoryAuto != automatic) throw new AssertionError("The row did not set the memory to automatic: " + automatic);
+                for (String slider : new String[]{"Mob Picture Memory", "Player Picture Memory"}) {
+                    if (row(minecraft, slider).active == automatic) throw new AssertionError(slider + " with automatic " + automatic);
+                }
+            });
+        }
+        click(context, "Player Picture Memory");
+        int players = context.computeOnClient(minecraft -> FarConfig.get().impostorPlayerMemory);
+        if (players != 512) throw new AssertionError("Greyed out, the players' slider went to " + players);
+        expect(context, "automatic", CardMemory.of(12_288 * MB, 9000 * MB), "Simplified images:");
+        long roomy = context.computeOnClient(minecraft -> ImpostorAtlas.memoryLimit(false));
+        expect(context, "automatic-small", CardMemory.of(2048 * MB, 1200 * MB), "Simplified images:");
+        long small = context.computeOnClient(minecraft -> ImpostorAtlas.memoryLimit(false));
+        Scene.log("videomemoryleft: automatic, up to " + roomy / MB + " MB for the mobs, " + small / MB + " on a small card");
+        if (roomy <= 1024 * MB || small >= 512 * MB) throw new AssertionError("The images do not follow the card: " + roomy + ", " + small);
+        expect(context, "automatic-full", CardMemory.of(2048 * MB, 0), "Close other programs");
+
+        // Nobody looks at the mobs any more: the card being full, their images go down to what is allowed.
+        long before = context.computeOnClient(minecraft -> ImpostorAtlas.loaded(false));
+        context.runOnClient(minecraft -> FarConfig.get().impostors = Simplification.OFF);
+        context.waitTicks(400);
+        long after = context.computeOnClient(minecraft -> ImpostorAtlas.loaded(false));
+        Scene.log("videomemoryleft: on a full card, " + before / MB + " MB of images became " + after / MB);
+        if (before > FarConfig.MIN_MOB_MEMORY * MB && after > FarConfig.MIN_MOB_MEMORY * MB * 3 / 2) {
+            throw new AssertionError("The images gave nothing back: " + before + " bytes, then " + after);
+        }
+    }
+
+    /** A left click in the middle of this row, scrolled to first: a row the list has not drawn yet has no place. */
+    private static void click(ClientGameTestContext context, String name) {
+        context.runOnClient(minecraft -> list(minecraft).setScrollAmount(0));
+        for (int i = 0; i < 60; i++) {
+            context.waitTicks(2);
+            double[] at = context.computeOnClient(minecraft -> {
+                AbstractSelectionList<?> list = list(minecraft);
+                AbstractWidget row = row(minecraft, name);
+                if (row.getY() < list.getY() || row.getBottom() > list.getBottom()) {
+                    list.setScrollAmount(list.scrollAmount() + list.getHeight() / 2.0);
+                    return null;
+                }
+                double scale = minecraft.getWindow().getGuiScale();
+                return new double[]{(row.getX() + row.getWidth() / 2.0) * scale, (row.getY() + row.getHeight() / 2.0) * scale};
+            });
+            if (at == null) continue;
+            context.getInput().setCursorPos(at[0], at[1]);
+            context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+            return;
+        }
+        throw new AssertionError("Could not scroll to " + name);
+    }
+
+    private static AbstractSelectionList<?> list(Minecraft minecraft) {
+        for (GuiEventListener child : minecraft.screen.children()) {
+            if (child instanceof AbstractSelectionList<?> found) return found;
+        }
+        throw new AssertionError("No rows of settings");
+    }
+
+    private static AbstractWidget row(Minecraft minecraft, String name) {
+        for (Object entry : list(minecraft).children()) {
+            for (GuiEventListener widget : ((ContainerEventHandler) entry).children()) {
+                if (widget instanceof AbstractWidget found && found.getMessage().getString().startsWith(name + ":")) return found;
+            }
+        }
+        throw new AssertionError("No row named " + name);
     }
 
     private static FarConfig copy(FarConfig config) {
@@ -100,6 +183,7 @@ public final class VideoMemoryLeftScenario implements Scenario {
         copy.impostorPlayers = config.impostorPlayers;
         copy.impostorOctaGrid = config.impostorOctaGrid;
         copy.impostorMobMemory = config.impostorMobMemory;
+        copy.impostorMemoryAuto = config.impostorMemoryAuto;
         copy.impostorPlayerMemory = config.impostorPlayerMemory;
         return copy;
     }
@@ -121,7 +205,7 @@ public final class VideoMemoryLeftScenario implements Scenario {
         return context.computeOnClient(minecraft -> {
             FarConfig other = copy(FarConfig.get());
             change.accept(other);
-            return GraphicsMemory.forecast(new PictureNeed.Settings(other));
+            return GraphicsMemory.forecast(new PictureNeed.Settings(other, GraphicsMemory.automatic()));
         });
     }
 
@@ -145,12 +229,9 @@ public final class VideoMemoryLeftScenario implements Scenario {
         for (int end = 0; end < 2; end++) {
             boolean scroll = end == 1;
             context.runOnClient(minecraft -> {
-                AbstractSelectionList<?> list = null;
-                for (GuiEventListener child : minecraft.screen.children()) {
-                    if (child instanceof AbstractSelectionList<?> found) list = found;
-                }
+                AbstractSelectionList<?> list = list(minecraft);
                 AbstractWidget panel = panel(minecraft);
-                if (list == null || panel.getBottom() > list.getY()) throw new AssertionError(name + ": the memory is over the rows");
+                if (panel.getBottom() > list.getY()) throw new AssertionError(name + ": the memory is over the rows");
                 if (panel.getY() < 32 || panel.getX() < 0) throw new AssertionError(name + ": the memory is over the title");
                 if (list.getBottom() - list.getY() < 50) throw new AssertionError(name + ": no room left for the rows");
                 list.setScrollAmount(scroll ? 0 : list.maxScrollAmount());

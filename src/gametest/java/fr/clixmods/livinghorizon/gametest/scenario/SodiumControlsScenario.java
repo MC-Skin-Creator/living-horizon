@@ -57,6 +57,7 @@ public final class SodiumControlsScenario implements Scenario {
             // click on each goes on to octahedral rather than off, which would grey the pictures' rows.
             Scene.configure(context, c -> {
                 c.skyBirds = true;
+                c.impostorMemoryAuto = false;
                 c.offlinePlayers = c.offlineLife = true;
                 c.impostors = c.impostorEntities = c.impostorPlayers = Simplification.CLASSIC;
             });

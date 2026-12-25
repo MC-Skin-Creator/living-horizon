@@ -27,7 +27,7 @@ class FarConfigTest {
         FarConfig fresh = new FarConfig();
         fresh.version = migrated.version;
         assertEquals(GSON.toJson(fresh), GSON.toJson(migrated));
-        assertEquals(18, migrated.version);
+        assertEquals(19, migrated.version);
     }
 
     @Test
@@ -429,6 +429,17 @@ class FarConfigTest {
         FarConfig config = migrated("{\"version\": 10, \"impostorMobMemory\": 1, \"impostorPlayerMemory\": 999999}");
         assertEquals(FarConfig.MIN_MOB_MEMORY, config.impostorMobMemory);
         assertEquals(FarConfig.MAX_PLAYER_MEMORY, config.impostorPlayerMemory);
+    }
+
+    @Test
+    void leavesThePicturesMemoryToTheModUnlessItWasChosen() {
+        assertTrue(new FarConfig().impostorMemoryAuto);
+        assertTrue(migrated("{\"version\": 18, \"impostorMobMemory\": 1024, \"impostorPlayerMemory\": 512}").impostorMemoryAuto);
+        assertTrue(migrated("{\"version\": 5}").impostorMemoryAuto);
+        assertFalse(migrated("{\"version\": 18, \"impostorMobMemory\": 2048}").impostorMemoryAuto);
+        assertFalse(migrated("{\"version\": 18, \"impostorPlayerMemory\": 256}").impostorMemoryAuto);
+        assertFalse(migrated("{\"version\": 19, \"impostorMemoryAuto\": false}").impostorMemoryAuto);
+        assertTrue(migrated("{\"version\": 19, \"impostorMobMemory\": 2048}").impostorMemoryAuto, "the numbers are kept meanwhile");
     }
 
     @Test

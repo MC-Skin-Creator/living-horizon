@@ -94,7 +94,9 @@ public final class SodiumPagesScenario implements Scenario {
     //? if sodium {
     /** The picture memory's tooltip says what the graphics card has left, and the error on a card too small. */
     private static void memoryTooltip(ClientGameTestContext context) {
+        boolean automatic = context.computeOnClient(minecraft -> FarConfig.get().impostorMemoryAuto);
         try {
+            context.runOnClient(minecraft -> FarConfig.get().impostorMemoryAuto = false);
             for (long free : new long[]{9000, 100}) {
                 String tooltip = context.computeOnClient(minecraft -> {
                     GraphicsMemory.pretend(CardMemory.of(12_288L << 20, free << 20));
@@ -107,7 +109,10 @@ public final class SodiumPagesScenario implements Scenario {
                 }
             }
         } finally {
-            context.runOnClient(minecraft -> GraphicsMemory.pretend(null));
+            context.runOnClient(minecraft -> {
+                FarConfig.get().impostorMemoryAuto = automatic;
+                GraphicsMemory.pretend(null);
+            });
         }
     }
     //?}

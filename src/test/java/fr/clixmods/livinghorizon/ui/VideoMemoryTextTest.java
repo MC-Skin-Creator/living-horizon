@@ -47,6 +47,9 @@ class VideoMemoryTextTest {
         assertNull(VideoMemoryText.warning(english, CardMemory.UNKNOWN.forecast(NONE, 4096 * MB, 0, 0)));
         String missing = VideoMemoryText.warning(english, CardMemory.of(8192 * MB, 512 * MB).forecast(NONE, 1024 * MB, 0, 0));
         assertTrue(missing != null && missing.contains("512 MB missing"), missing);
+        // Left to the mod, there is no slider to lower.
+        String automatic = VideoMemoryText.warning(english, CardMemory.of(8192 * MB, 0).forecast(NONE, 0, 0, 0).chosenByTheMod(true));
+        assertTrue(automatic != null && automatic.contains("Close other programs"), automatic);
     }
 
     @Test
@@ -63,8 +66,10 @@ class VideoMemoryTextTest {
             DebugPages.Lang lang = lang(file);
             String name = file.getFileName().toString();
             assertTrue(font.width(VideoMemoryText.card(lang, tight)) <= ROOM, name + ": " + VideoMemoryText.card(lang, tight));
-            for (CardMemory card : new CardMemory[]{full, over, tight}) {
-                String warning = VideoMemoryText.warning(lang, card.forecast(NONE, 8192 * MB, 1024 * MB, 0));
+            for (CardMemory.Forecast forecast : new CardMemory.Forecast[]{full.forecast(NONE, 8192 * MB, 1024 * MB, 0),
+                    full.forecast(NONE, 0, 0, 0).chosenByTheMod(true), over.forecast(NONE, 8192 * MB, 1024 * MB, 0),
+                    tight.forecast(NONE, 8192 * MB, 1024 * MB, 0)}) {
+                String warning = VideoMemoryText.warning(lang, forecast);
                 // A line broken at a space leaves some of its room unused.
                 assertTrue(font.width(warning) <= 2 * ROOM - 40, name + ": " + font.width(warning) + " for " + warning);
             }

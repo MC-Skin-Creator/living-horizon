@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render;
 
+import fr.clixmods.livinghorizon.render.CardMemory.Budget;
 import fr.clixmods.livinghorizon.render.CardMemory.State;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,44 @@ class CardMemoryTest {
         State tight = card(2048, 800).forecast(TAKEN, 750 * MB, 20 * MB, 0).state();
         assertEquals(State.TIGHT, tight);
         assertFalse(tight.error());
+    }
+
+    @Test
+    void leftToTheModTheImagesFollowWhatIsFree() {
+        assertEquals(new Budget(1472, 736), card(12_288, 9000).automatic(0));
+        assertEquals(new Budget(320, 160), card(4096, 2000).automatic(0));
+        // Within what the sliders go to, on the largest card and on a full one.
+        assertEquals(new Budget(4096, 2048), card(100_000, 90_000).automatic(0));
+        assertEquals(new Budget(64, 32), card(4096, 0).automatic(0));
+        // What they take is no longer free: it changes nothing.
+        assertEquals(card(8192, 6000).automatic(0), card(8192, 5000).automatic(1000 * MB));
+        // A card that does not say what is free: from its size, between a little and the sliders' start.
+        assertEquals(new Budget(256, 128), CardMemory.UNKNOWN.automatic(0));
+        assertEquals(Budget.USUAL, CardMemory.of(24_576 * MB, -1).automatic(0));
+        assertEquals(new Budget(320, 160), CardMemory.of(4096 * MB, -1).automatic(0));
+        assertEquals(new Budget(256, 128), CardMemory.of(128 * MB, -1).automatic(0));
+    }
+
+    /** Whatever the card has left, short of a full one, the mod's own choice is never the player's problem. */
+    @Test
+    void theModNeverAllowsWhatTheCardHasNoRoomFor() {
+        for (long free = 400; free < 24_000; free += 100) {
+            for (long own : new long[]{0, 100, 1000}) {
+                Budget budget = card(24_576, free).automatic(own * MB);
+                ImpostorAtlas.VideoMemory taken = new ImpostorAtlas.VideoMemory(own * MB, 0, 0, 0);
+                CardMemory.Forecast forecast = card(24_576, free).forecast(taken, budget.mobs() * MB, budget.players() * MB, 0);
+                assertEquals(State.ROOM, forecast.state(), free + " free, " + own + " taken");
+            }
+        }
+    }
+
+    @Test
+    void theModsChoiceStaysWhileLittleChanges() {
+        Budget before = new Budget(1024, 512);
+        assertEquals(before, new Budget(1120, 480).settled(before));
+        assertEquals(new Budget(1280, 512), new Budget(1280, 512).settled(before));
+        assertEquals(new Budget(800, 400), new Budget(800, 400).settled(before));
+        assertEquals(before, before.settled(null));
     }
 
     @Test

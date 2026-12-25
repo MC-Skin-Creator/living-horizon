@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.GameBoot;
 import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.render.CardMemory.Budget;
 import fr.clixmods.livinghorizon.render.impostor.PictureNeed.Kind;
 import fr.clixmods.livinghorizon.render.impostor.PictureNeed.Looks;
 import fr.clixmods.livinghorizon.render.impostor.PictureNeed.Measured;
@@ -22,6 +23,8 @@ class PictureNeedTest {
     private static final long MB = 1L << 20, ROW = 172 << 10;
     private static final Met CROWD = met(true, false);
 
+    private static final Budget PLENTY = new Budget(3008, 1504);
+
     @BeforeAll
     static void boot() {
         GameBoot.start();
@@ -33,7 +36,8 @@ class PictureNeedTest {
     }
 
     private static long bytes(Met met, Consumer<Settings> change) {
-        Settings settings = new Settings(new FarConfig());
+        Settings settings = new Settings(new FarConfig(), PLENTY);
+        settings.automatic = false;
         settings.mobMegabytes = settings.playerMegabytes = 4096;
         change.accept(settings);
         return PictureNeed.bytes(met, settings);
@@ -68,9 +72,11 @@ class PictureNeedTest {
             s.playerMegabytes = 32;
             s.grid = 16;
         }));
-        Settings none = new Settings(new FarConfig()).mode(Kind.PLAYER, Simplification.OFF);
+        Settings none = new Settings(new FarConfig(), PLENTY).mode(Kind.PLAYER, Simplification.OFF);
         assertEquals(0, none.limit(true));
-        assertEquals(1024 * MB, none.limit(false));
+        assertEquals(PLENTY.mobs() * MB, none.limit(false), "left to the mod");
+        none.automatic = false;
+        assertEquals(1024 * MB, none.limit(false), "the player's own number");
     }
 
     @Test

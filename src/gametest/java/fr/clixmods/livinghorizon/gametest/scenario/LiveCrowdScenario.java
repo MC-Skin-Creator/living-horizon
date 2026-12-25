@@ -113,6 +113,7 @@ public final class LiveCrowdScenario implements Scenario {
         double size = context.computeOnClient(minecraft -> FarConfig.get().minApparentPixels);
         context.runOnClient(minecraft -> {
             // Little *Mob Picture Memory* holds the texture to 4096, light enough for a machine without a graphics card.
+            FarConfig.get().impostorMemoryAuto = false;
             FarConfig.get().impostorMobMemory = 256;
             FarConfig.get().minApparentPixels = LARGE;
         });
