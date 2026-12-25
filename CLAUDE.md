@@ -982,6 +982,12 @@ come back, add it here in the same pull request: this file is what the next sess
   Vulkan, was the read-back buffer in memory not cached for the CPU (`VulkanBake.hostBuffer`), then one
   thread for the pixels of every sheet (`ImpostorAtlas.PIXELS`). Every other jar of the mod or of another
   mod makes them all again: `ImpostorDisk`'s fingerprint, said in the log.
+- **The game never closing after "Stopping!"** (frozen on quit, the render thread in `glfwTerminate` or the
+  driver under `Minecraft.close`): a thread of the mod still draws, and the driver closed under it waits for
+  threads that wait for its picture. `MinecraftCloseMixin` ends the picture thread at the head of `close`
+  (`BakeThread.stop`), before a texture, the device or the window is destroyed; any other thread that
+  touches the graphics needs the same. Quitting twice on an old build proves nothing, it froze about one
+  time in three: the `quit` scenario also fails when the game closed under the thread.
 - **The game shrunk to 1×1, then Voxy crashing** ("Framebuffer incomplete with error code: 36054" in
   its `HiZBuffer`, "Window size: 1x1" in the report; 26.3, Windows): from 26.3 the game hands every SDL
   window's events to its own window. `BakeThread`'s hidden 1×1 window sent its size, the game took it.
