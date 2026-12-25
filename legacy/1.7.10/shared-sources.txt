@@ -1,0 +1,21 @@
+# Files of the main tree (paths from the repository root) compiled as they are into the
+# Minecraft 1.7.10 port, and the tests run on it: pure logic with no class of the game, written
+# in Java 8 (no records, var, switch arrows, List.of, Math.clamp, HexFormat...). A change to one
+# of them is built by the 1.7.10 job of CI as well (build.yml).
+src/main/java/fr/clixmods/livinghorizon/render/Apparent.java
+src/main/java/fr/clixmods/livinghorizon/render/impostor/ImpostorLean.java
+src/main/java/fr/clixmods/livinghorizon/render/impostor/ImpostorThreshold.java
+src/main/java/fr/clixmods/livinghorizon/render/impostor/ImpostorViews.java
+src/main/java/fr/clixmods/livinghorizon/render/impostor/ImpostorWalk.java
+src/main/java/fr/clixmods/livinghorizon/track/ByDistance.java
+src/main/java/fr/clixmods/livinghorizon/track/LastSeen.java
+src/main/java/fr/clixmods/livinghorizon/track/PlayerLists.java
+src/test/java/fr/clixmods/livinghorizon/render/ApparentTest.java
+src/test/java/fr/clixmods/livinghorizon/render/impostor/ImpostorLeanTest.java
+src/test/java/fr/clixmods/livinghorizon/render/impostor/ImpostorThresholdTest.java
+src/test/java/fr/clixmods/livinghorizon/render/impostor/ImpostorViewsTest.java
+src/test/java/fr/clixmods/livinghorizon/render/impostor/ImpostorWalkTest.java
+src/test/java/fr/clixmods/livinghorizon/track/ByDistanceTest.java
+src/test/java/fr/clixmods/livinghorizon/track/LastSeenTest.java
+# Run against the Java 8 copy of PositionsMessage (src/main/java here): the same bytes on both sides.
+src/test/java/fr/clixmods/livinghorizon/track/PositionsMessageTest.java

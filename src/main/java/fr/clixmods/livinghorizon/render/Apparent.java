@@ -38,7 +38,7 @@ final class Apparent {
     static double boost(double extent, double distance, double pixelsPerRadian, double minPixels) {
         if (minPixels <= 0 || distance <= 1e-3 || extent <= 0 || pixelsPerRadian <= 0) return 1.0;
         double apparent = extent / distance * pixelsPerRadian;
-        return Math.clamp(minPixels / apparent, 1.0, MAX_BOOST);
+        return Math.max(1.0, Math.min(minPixels / apparent, MAX_BOOST));
     }
 
     /**

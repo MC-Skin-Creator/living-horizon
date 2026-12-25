@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "livinghorizon",
+    "name": "Living Horizon",
+    "description": "Gives life to the distance: mobs and players keep living past the render distance.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://github.com/MC-Skin-Creator/living-horizon",
+    "authorList": ["clixmods"],
+    "credits": "Contributors: ${contributors}. License: LicenseRef-LivingHorizon.",
+    "license": "LicenseRef-LivingHorizon",
+    "logoFile": "/assets/livinghorizon/icon.png",
+    "screenshots": [],
+    "dependencies": []
+  }
+]
