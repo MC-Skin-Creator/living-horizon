@@ -68,7 +68,7 @@ public final class DebugPages {
                            int liveSide, int liveUsed, CardMemory card, CardMemory.Forecast forecast) {
         /** Not read: no page shown needs it. */
         static final Pictures NONE = new Pictures(0, 0, 0, 0, 0, false, 0, 0, 0, false, false, 0, 0,
-                new ImpostorAtlas.VideoMemory(0, 0, 0, 0), 0, 0, 0, 0, CardMemory.UNKNOWN, new CardMemory.Forecast(CardMemory.State.UNKNOWN, 0, CardMemory.UNKNOWN_BYTES, 0, 0));
+                new ImpostorAtlas.VideoMemory(0, 0, 0, 0), 0, 0, 0, 0, CardMemory.UNKNOWN, new CardMemory.Forecast(CardMemory.State.UNKNOWN, 0, CardMemory.UNKNOWN_BYTES, 0, 0, false));
     }
 
     /** All a {@link DebugTopic} may show: the readings, the frames' summary, the worst ones, and when their ages count from. */

@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import org.jspecify.annotations.Nullable;
 
@@ -45,6 +46,56 @@ public record CardMemory(long total, long free) {
         return free >= 0;
     }
 
+    /** Megabytes the images of the mobs, and of the players, may take. */
+    public record Budget(int mobs, int players) {
+        /** What a card that says nothing of its memory is given: enough for a hundred looks or so. */
+        static final Budget BLIND = new Budget(256, 128);
+        /** What the sliders start at, and the most given to a card that does not say what is free. */
+        static final Budget USUAL = new Budget(FarConfig.USUAL_MOB_MEMORY, FarConfig.USUAL_PLAYER_MEMORY);
+        /** Whole steps, so that what is shown does not change with every megabyte. */
+        private static final int STEP = 32;
+
+        /** {@code bytes} shared out, two thirds to the mobs, within what the sliders go to. */
+        static Budget share(long bytes) {
+            long megabytes = bytes >> 20;
+            return new Budget(step(megabytes * 2 / 3, FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY),
+                    step(megabytes / 3, FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY));
+        }
+
+        private static int step(long megabytes, int least, int most) {
+            return (int) Math.max(least, Math.min(most, megabytes / STEP * STEP));
+        }
+
+        /**
+         * This one, or {@code before} while they are close: what is free moves all the time, and the
+         * live texture would be made again at each crossing of a size.
+         */
+        public Budget settled(@Nullable Budget before) {
+            return before != null && close(mobs, before.mobs) && close(players, before.players) ? before : this;
+        }
+
+        private static boolean close(int now, int before) {
+            return Math.abs(now - before) <= Math.max(STEP, before / 8);
+        }
+    }
+
+    /** Of what the images could have, one part in this many is theirs: the rest stays for the game and other mods. */
+    private static final int AUTOMATIC_SHARE = 4;
+
+    /**
+     * What the images may take when the player leaves it to the mod: a quarter of what is free and of
+     * what they hold already ({@code own}, so that taking it changes nothing). A card that says only
+     * how much it has is taken as half free, and given {@link Budget#BLIND} at least (a processor's own
+     * graphics say little and take the system's memory) and {@link Budget#USUAL} at most.
+     */
+    public Budget automatic(long own) {
+        if (freeKnown()) return Budget.share((free + own) / AUTOMATIC_SHARE);
+        if (!totalKnown()) return Budget.BLIND;
+        Budget guessed = Budget.share(total / 2 / AUTOMATIC_SHARE);
+        return new Budget(Math.max(Budget.BLIND.mobs, Math.min(guessed.mobs, Budget.USUAL.mobs)),
+                Math.max(Budget.BLIND.players, Math.min(guessed.players, Budget.USUAL.players)));
+    }
+
     /** How what the settings allow the simplified images compares with what the card has left. */
     public enum State {
         /** The card does not say what is free: nothing to compare with. */
@@ -72,11 +123,17 @@ public record CardMemory(long total, long free) {
      *                 ({@link fr.clixmods.livinghorizon.render.impostor.PictureNeed}), {@link #UNKNOWN_BYTES} before any was met
      * @param more     what the settings let them take on top of {@code now}
      * @param missing  how much of {@code more} the card has no room for, 0 when it has or does not say
+     * @param automatic whether the mod chooses what they may take: the player has no slider to lower then
      */
-    public record Forecast(State state, long now, long expected, long more, long missing) {
+    public record Forecast(State state, long now, long expected, long more, long missing, boolean automatic) {
         /** The same, expecting the images to take {@code bytes} with these settings: never more than {@link #most}. */
         public Forecast expecting(long bytes) {
-            return new Forecast(state, now, Math.min(bytes, most()), more, missing);
+            return new Forecast(state, now, Math.min(bytes, most()), more, missing, automatic);
+        }
+
+        /** The same, what they may take chosen by the mod or not. */
+        public Forecast chosenByTheMod(boolean yes) {
+            return new Forecast(state, now, expected, more, missing, yes);
         }
 
         public boolean expectedKnown() {
@@ -101,13 +158,13 @@ public record CardMemory(long total, long free) {
      */
     public Forecast forecast(ImpostorAtlas.VideoMemory memory, long mobLimit, long playerLimit, long live) {
         long more = Math.max(0, mobLimit - memory.mobs()) + Math.max(0, playerLimit - memory.players()) + live;
-        if (!freeKnown()) return new Forecast(State.UNKNOWN, memory.total(), UNKNOWN_BYTES, more, 0);
+        if (!freeKnown()) return new Forecast(State.UNKNOWN, memory.total(), UNKNOWN_BYTES, more, 0, false);
         long missing = Math.max(0, more - free);
         State state = free < NOTHING_LEFT ? State.FULL
                 : missing > 0 ? State.TOO_MUCH
                 : more > free / 4 * 3 ? State.TIGHT
                 : State.ROOM;
-        return new Forecast(state, memory.total(), UNKNOWN_BYTES, more, missing);
+        return new Forecast(state, memory.total(), UNKNOWN_BYTES, more, missing, false);
     }
 
     /**

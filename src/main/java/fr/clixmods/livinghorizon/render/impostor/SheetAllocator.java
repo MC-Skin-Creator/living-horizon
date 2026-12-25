@@ -391,7 +391,8 @@ final class SheetAllocator<K, T> {
 
     /**
      * Every {@link #SWEEP_EVERY}, throws away the players' sheets unused for {@link #PLAYER_KEEP},
-     * and gives back the players' pages left empty: they come and go, and wear other skins.
+     * and gives back the players' pages left empty: they come and go, and wear other skins. Then
+     * whatever is past the budgets, which may have come down.
      */
     void sweep() {
         long now = clock.getAsLong();
@@ -411,6 +412,36 @@ final class SheetAllocator<K, T> {
             textures.release(number, page.texture);
             pages.set(number, null);
         }
+        shrink(false);
+        shrink(true);
+    }
+
+    /**
+     * Gives back pages while a budget holds more than it may now (the graphics card running out, a
+     * slider lowered): empty ones first, then those whose sheets went unused for longest. A page with a
+     * sheet still in use ({@link #IN_USE}) or being baked stays.
+     */
+    private void shrink(boolean players) {
+        long over = taken(players) - budget.of(players);
+        if (over <= 0) return;
+        if (releaseEmpty(players)) over = taken(players) - budget.of(players);
+        Map<Integer, List<Map.Entry<K, ImpostorAtlas.Sheet>>> unused = new HashMap<>();
+        Map<Integer, Integer> rows = new HashMap<>();
+        List<Integer> going = new ArrayList<>();
+        for (Map.Entry<K, ImpostorAtlas.Sheet> entry : sheets.entrySet()) {
+            if (over <= 0) break;
+            int number = entry.getValue().index() / STRIDE;
+            Page page = page(number);
+            if (page == null || page.players != players) continue;
+            // Least recently used first: the ones after it are in use too.
+            if (inUse(entry.getKey(), IN_USE)) break;
+            unused.computeIfAbsent(number, n -> new ArrayList<>()).add(entry);
+            if (rows.merge(number, page.runs[entry.getValue().index() % STRIDE], Integer::sum) < page.taken.cardinality()) continue;
+            going.add(number);
+            over -= page.tiles * tileCost.applyAsLong(page.layout);
+        }
+        for (int number : going) giveWay(unused.get(number));
+        if (!going.isEmpty()) releaseEmpty(players);
     }
 
     /** Forgets the sheets {@code test} picks, their rows given back; their pages stay. */

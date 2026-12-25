@@ -1237,7 +1237,7 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
 **The live texture's size** (`LiveSlots.side`): 1024 square (4 MB), it holds a few hundred figures.
 When no tile is free, once those nobody claims have given way, its side doubles, up to 8192 (256 MB,
 about 14 000 figures of 60 pixels): `LiveTiles.largest`, 4096 (64 MB) where that is more than a quarter
-of *Mob Picture Memory*, or where the graphics card refused a larger one. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
+of the mobs' budget, or where the graphics card refused a larger one. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
 new cells go to the right and under), so the slots are kept. `LiveTiles.make` makes the texture again
 right before the tiles are drawn, after the world drew from the old one, and every figure in view is
 drawn in the new one at once: none shows its model for it. Until then the quads read the old one at its
@@ -1677,15 +1677,18 @@ video memory the walks take as well as which mobs walk.
 - **Copies' size.** A copy loaded from a mob's saved data works its box out again
   (`EntityNbt.load`): mods that size their mobs in the tick (Ice and Fire's dragons, by age)
   left a copy, which never ticks, with a newborn's box.
-- **Mobs** keep their sheets, up to `impostorMobMemory` (1 GB) in all, taken only as looks are
+- **Mobs** keep their sheets, up to their budget (`GraphicsMemory.budget`, below) in all, taken only as looks are
   met (50 sheets take about 11 MB, of one kind or of fifty). Past that, the sheets unused for longest
   give way, whatever their kind, or the figure stays a model for 30 seconds. Any kind, since the
   kinds share the pages: after Normal Map or a shader pack was switched, or the grid made larger,
   no kind alone could empty a page of the old layout or free a taller run.
-- **Players** (riders with what they ride included) have `impostorPlayerMemory` (512 MB) of
-  their own, some three thousand sheets, thrown away after a minute unused. They never take
+- **Players** (riders with what they ride included) have a budget of
+  their own, half as large, their sheets thrown away after a minute unused. They never take
   the mobs' room, nor the mobs theirs.
 - A sheet drawn or asked for in the last 10 seconds is never replaced.
+- **A budget that comes down** (the card running out of memory, a slider lowered) takes back the pages
+  past it, every 5 seconds, those whose sheets went unused for longest first (`SheetAllocator.shrink`);
+  a page with a sheet still in use stays. The mobs' sheets come back from disk.
 
 `SheetAllocator` holds the pages, their rows and the budgets. It asks the game nothing (the
 clock and the page textures are handed in), so `SheetAllocatorTest` checks it on its own.
@@ -1836,9 +1839,19 @@ again: the looks met so far (`ImpostorAtlas.met`, once a second), each with the 
 a normal map apart (*Normal Map*) and how many have a glow layer are read from the sheets there are. Before
 any look was met, on the title screen, there is no estimate and only the two memory settings move the bar. What is
 taken now does not come down with the settings at once: the sheets made with the older ones stay for
-coming back, and give way when room is needed.
+coming back, and give way when room is needed, or the budget comes down.
 
-`GraphicsMemory` asks the driver, once a second at most and only while something shows it:
+**The budgets** (`GraphicsMemory.budget`) are the mod's own choice with `impostorMemoryAuto`, on by default:
+`CardMemory.automatic`, a quarter of what is free and of what the pages hold already, two thirds of it for the
+mobs, within the sliders' ranges. 9 GB free give 1472 and 736 MB, 2 GB give 320 and 160. A card that says
+only its size is taken as half free, between 256 and 128 MB and the sliders' start (1024 and 512); one that says
+nothing gets 256 and 128. Read again every 5 seconds, and kept while it moves by less than an eighth
+(`Budget.settled`): what is free changes all the time, and the live texture's largest size follows the mobs'
+budget. Off, the two sliders, greyed out meanwhile, say it. Settings from before (version 18) keep their
+numbers, the choice turned off, when the player had changed one. As no slider can be lowered then, the
+error of a full card names what else to do (`videoMemory.fullAuto`).
+
+`GraphicsMemory` asks the driver, once a second at most while something shows it, every 5 seconds for the budgets:
 
 | Graphics | Total | Free |
 |---|---|---|
@@ -2662,6 +2675,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
 | `impostorPixels` | Simplification Size | `10` pixels | 0 to 64 | A figure shorter than this on screen is an impostor too, even closer than `impostorDistance` (`0`: the distance alone) |
+| `impostorMemoryAuto` | Automatic Picture Memory | `true` | | The two below follow what the graphics card has free, and what they say is left aside |
 | `impostorMobMemory` | Mob Picture Memory | `1024` MB | 64 to 4096 | Video memory the mobs' pictures may take, apart from the players' |
 | `impostorPlayerMemory` | Player Picture Memory | `512` MB | 32 to 2048 | Video memory the players' pictures may take (riders with what they ride), apart from the mobs' |
 

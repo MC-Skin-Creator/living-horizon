@@ -1,8 +1,8 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -208,7 +208,7 @@ public final class LiveTiles {
      * low or the graphics card refused one that large.
      */
     private static int largest() {
-        return largest(FarConfig.get().impostorMobMemory);
+        return largest(GraphicsMemory.budget().mobs());
     }
 
     /** The same with *Mob Picture Memory* at {@code megabytes}. */

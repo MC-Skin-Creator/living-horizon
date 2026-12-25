@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.render.CardMemory;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -65,10 +66,15 @@ public final class PictureNeed {
     /** The settings that weigh on the pictures' memory, to be changed one by one: for a value not kept yet. */
     public static final class Settings {
         private final Map<Kind, Simplification> modes = new EnumMap<>(Kind.class);
+        private final CardMemory.Budget chosenByTheMod;
+        /** The two sliders' numbers count only while {@code automatic} is off. */
         public int grid, mobMegabytes, playerMegabytes;
-        public boolean normals, animation, postures, shading;
+        public boolean automatic, normals, animation, postures, shading;
 
-        public Settings(FarConfig config) {
+        /** {@code chosenByTheMod}: what the images may take with {@link FarConfig#impostorMemoryAuto} on. */
+        public Settings(FarConfig config, CardMemory.Budget chosenByTheMod) {
+            this.chosenByTheMod = chosenByTheMod;
+            automatic = config.impostorMemoryAuto;
             modes.put(Kind.MOB, config.impostors);
             modes.put(Kind.ENTITY, config.impostorEntities);
             modes.put(Kind.BIRD, config.birdImpostors() ? config.impostorBirds : Simplification.OFF);
@@ -87,10 +93,14 @@ public final class PictureNeed {
             return this;
         }
 
+        public CardMemory.Budget budget() {
+            return automatic ? chosenByTheMod : new CardMemory.Budget(mobMegabytes, playerMegabytes);
+        }
+
         /** The most bytes the players' images, or the others', may take: none while their modes are all off. */
         public long limit(boolean players) {
             for (Kind kind : Kind.values()) {
-                if ((kind == Kind.PLAYER) == players && modes.get(kind).on()) return (long) (players ? playerMegabytes : mobMegabytes) << 20;
+                if ((kind == Kind.PLAYER) == players && modes.get(kind).on()) return (long) (players ? budget().players() : budget().mobs()) << 20;
             }
             return 0;
         }

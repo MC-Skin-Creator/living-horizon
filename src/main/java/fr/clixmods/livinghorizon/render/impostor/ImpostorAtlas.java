@@ -14,7 +14,9 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.CardMemory;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.Posture;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.track.Puppets;
@@ -141,9 +143,8 @@ public final class ImpostorAtlas {
 
     /**
      * Bytes of video memory the pages of the mobs, or of the players, may take in all: what the
-     * settings allow each
-     * ({@link FarConfig#impostorMobMemory}, 1 GB, and {@link FarConfig#impostorPlayerMemory},
-     * 512 MB), taken only as pages are needed. Each has its own: the players never take the mobs'
+     * settings allow each ({@link GraphicsMemory#budget}: a share of what the graphics card has free,
+     * or the numbers the player chose), taken only as pages are needed. Each has its own: the players never take the mobs'
      * room, nor the mobs the players'. The mobs keep theirs: a world has only so many looks, met
      * again from one world to the next, and a server of endless variations stays bounded. The
      * players come and go: theirs are thrown away once unused for {@link SheetAllocator#PLAYER_KEEP},
@@ -152,9 +153,8 @@ public final class ImpostorAtlas {
      */
     private static long budget(boolean players) {
         if (!players && mobRowsForTests > 0) return mobRowsForTests * rowBytesNow();
-        FarConfig config = FarConfig.get();
-        long megabytes = players ? config.impostorPlayerMemory : config.impostorMobMemory;
-        return Math.max(1, megabytes << 20);
+        CardMemory.Budget budget = GraphicsMemory.budget();
+        return (long) (players ? budget.players() : budget.mobs()) << 20;
     }
 
     /** Bytes of video memory a row takes, with its normal map's while {@link #relief}. */

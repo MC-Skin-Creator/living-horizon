@@ -45,6 +45,8 @@ public final class VideoMemoryText {
 
     /** The error when the card's memory is used up or may be, the warning when most of it may be; null for nothing to say. */
     public static @Nullable String warning(Lang lang, CardMemory.Forecast forecast) {
+        // No slider to lower while the mod chooses: what else there is to do.
+        if (forecast.automatic() && forecast.state().error()) return lang.get(KEY + "fullAuto");
         return switch (forecast.state()) {
             case FULL -> lang.get(KEY + "full");
             case TOO_MUCH -> lang.get(KEY + "tooMuch", megabytes(forecast.missing()));

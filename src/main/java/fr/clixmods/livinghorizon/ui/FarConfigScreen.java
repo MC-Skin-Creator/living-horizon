@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -100,10 +101,18 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 v -> c.impostorPixels = v));
         list.addBig(distance(Shape.AROUND, blocks("impostorAnimationDistance", FarConfig.MIN_ANIMATION_DISTANCE,
                 FarConfig.MAX_ANIMATION_DISTANCE, c.impostorAnimationDistance, v -> c.impostorAnimationDistance = v)));
-        list.addBig(unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY,
-                c.impostorMobMemory, v -> c.impostorMobMemory = v));
-        list.addBig(unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
-                c.impostorPlayerMemory, v -> c.impostorPlayerMemory = v));
+        // Chosen by the mod, or with the two sliders under it, greyed out meanwhile.
+        List<OptionInstance<Integer>> memory = List.of(
+                unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY,
+                        c.impostorMobMemory, v -> c.impostorMobMemory = v),
+                unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
+                        c.impostorPlayerMemory, v -> c.impostorPlayerMemory = v));
+        list.addBig(bool("impostorMemoryAuto", c.impostorMemoryAuto, v -> {
+            c.impostorMemoryAuto = v;
+            enable(memory, !v);
+        }));
+        memory.forEach(list::addBig);
+        enable(memory, !c.impostorMemoryAuto);
         list.addSmall(opens(this, "simplificationAdvanced", SimplificationAdvancedScreen::new),
                 Button.builder(Component.translatable(KEY + "impostorOctaSettings"), b -> minecraft.setScreen(new OctahedralScreen(this)))
                         .tooltip(Tooltip.create(Component.translatable(KEY + "impostorOctaSettings.tooltip"))).build());
@@ -266,6 +275,15 @@ public final class FarConfigScreen extends SideOptionsScreen {
                     }, Component.translatable(KEY + name), Component.translatable(KEY + name + ".confirm")));
                 })
                 .tooltip(Tooltip.create(Component.translatable(KEY + name + ".tooltip"))).build();
+    }
+
+    /** The rows of these settings answer, or are greyed out. */
+    private void enable(List<OptionInstance<Integer>> settings, boolean on) {
+        if (list == null) return;
+        for (OptionInstance<Integer> setting : settings) {
+            AbstractWidget row = list.findOption(setting);
+            if (row != null) row.active = on;
+        }
     }
 
     static OptionInstance<Boolean> bool(String name, boolean value, Consumer<Boolean> set) {

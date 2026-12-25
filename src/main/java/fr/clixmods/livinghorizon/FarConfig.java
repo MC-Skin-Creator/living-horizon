@@ -54,7 +54,7 @@ public final class FarConfig {
     @SerializedName(value = "depthOcclusion", alternate = "voxyOcclusion")
     public boolean depthOcclusion = true;
 
-    private static final int CURRENT = 18;
+    private static final int CURRENT = 19;
 
     /** The game's own namespace, the one an id without a colon belongs to. */
     private static final String GAME = "minecraft";
@@ -494,18 +494,25 @@ public final class FarConfig {
     public boolean impostorOctaBands = false;
 
     /**
+     * The video memory the impostor pictures may take follows what the graphics card has free
+     * ({@link fr.clixmods.livinghorizon.render.CardMemory#automatic}); off, the two numbers below.
+     */
+    public boolean impostorMemoryAuto = true;
+
+    /**
      * Megabytes of video memory the mobs' impostor pictures may take, apart from the players':
      * taken only as looks are met, the picture used longest ago making room when full.
      */
-    public int impostorMobMemory = 1024;
+    public int impostorMobMemory = USUAL_MOB_MEMORY;
 
     /**
      * Megabytes of video memory the players' impostor pictures may take (riders with what they
      * ride included), apart from the mobs'. Thrown away a minute after their last use.
      */
-    public int impostorPlayerMemory = 512;
+    public int impostorPlayerMemory = USUAL_PLAYER_MEMORY;
 
-    /** Ranges of the two above, in megabytes. */
+    /** What the two above start at, and their ranges, in megabytes. */
+    public static final int USUAL_MOB_MEMORY = 1024, USUAL_PLAYER_MEMORY = 512;
     public static final int MIN_MOB_MEMORY = 64, MAX_MOB_MEMORY = 4096, MIN_PLAYER_MEMORY = 32, MAX_PLAYER_MEMORY = 2048;
 
     /**
@@ -900,6 +907,11 @@ public final class FarConfig {
             // Freeze Undrawn Mobs was off for everyone, to compare: on, as the other optimisations
             // are, now that thousands of copies walking unseen were found to be most of the tick.
             config.optFreezeHidden = true;
+        }
+        if (config.version < 19) {
+            // The pictures' memory follows the graphics card, unless the player had chosen it.
+            config.impostorMemoryAuto = config.impostorMobMemory == USUAL_MOB_MEMORY
+                    && config.impostorPlayerMemory == USUAL_PLAYER_MEMORY;
         }
         // Written by hand out of range: the nearest end.
         // Birds are never octahedral.

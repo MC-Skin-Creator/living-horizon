@@ -53,6 +53,10 @@ public final class GraphicsMemory {
     private static final long OWN_MEMORY = 2L << 30;
     private static CardMemory last = CardMemory.UNKNOWN;
     private static long askedAt = System.nanoTime() - KEPT_NANOS;
+    /** What the mod gives the images by itself is worked out again this often: the game's thread asks for it as it plays. */
+    private static final long BUDGET_NANOS = 5_000_000_000L;
+    private static CardMemory.@Nullable Budget automatic;
+    private static long budgetAt;
     private static @Nullable CardMemory pretended;
     private static boolean failed;
     /** What the system says the card has, 0 while it does not say. */
@@ -83,22 +87,43 @@ public final class GraphicsMemory {
         return last;
     }
 
+    /** What the simplified images may take with the settings as they are: the player's numbers, or the mod's. */
+    public static CardMemory.Budget budget() {
+        FarConfig config = FarConfig.get();
+        return config.impostorMemoryAuto ? automatic() : new CardMemory.Budget(config.impostorMobMemory, config.impostorPlayerMemory);
+    }
+
+    /** What the mod gives them by itself on this card, whether or not the settings leave it to the mod. */
+    public static CardMemory.Budget automatic() {
+        long now = System.nanoTime();
+        if (automatic != null && now - budgetAt < BUDGET_NANOS) return automatic;
+        budgetAt = now;
+        return automatic = read().automatic(ImpostorAtlas.loaded(false) + ImpostorAtlas.loaded(true)).settled(automatic);
+    }
+
     /** What the simplified images take of the card, and may take with the settings as they are. */
     public static CardMemory.Forecast forecast() {
-        return forecast(new PictureNeed.Settings(FarConfig.get()));
+        return forecast(settings());
+    }
+
+    /** The settings as they are, to be changed one by one. */
+    public static PictureNeed.Settings settings() {
+        return new PictureNeed.Settings(FarConfig.get(), automatic());
     }
 
     /** The same with other settings: for a value not kept yet. */
     public static CardMemory.Forecast forecast(PictureNeed.Settings settings) {
         ImpostorAtlas.VideoMemory memory = ImpostorAtlas.videoMemory();
         long pages = PictureNeed.bytes(ImpostorAtlas.met(), settings);
-        return read().forecast(memory, settings.limit(false), settings.limit(true), LiveTiles.growth(settings.mobMegabytes))
+        return read().forecast(memory, settings.limit(false), settings.limit(true), LiveTiles.growth(settings.budget().mobs()))
+                .chosenByTheMod(settings.automatic)
                 .expecting(pages < 0 ? CardMemory.UNKNOWN_BYTES : pages + memory.previews() + memory.baking());
     }
 
     /** Answers {@code card} from now on, or the real one again with null: for the game tests. */
     public static void pretend(@Nullable CardMemory card) {
         pretended = card;
+        automatic = null;
     }
 
     private static CardMemory ask() throws ReflectiveOperationException {

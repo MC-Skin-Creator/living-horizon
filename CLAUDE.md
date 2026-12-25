@@ -1039,7 +1039,7 @@ come back, add it here in the same pull request: this file is what the next sess
   screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
   targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`), and the live
   tiles' texture under a shader pack (`LiveTiles.memory`). Anything new
-  the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
+  the impostors allocate on the GPU counts itself there. The budget (`GraphicsMemory.budget`,
   `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
   OpenGL's own sizes, level by level.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
@@ -1629,6 +1629,9 @@ come back, add it here in the same pull request: this file is what the next sess
   What the images would take with other settings is an estimate (`PictureNeed`, from the looks met): a
   setting that changes how large or how many sheets are goes into it, or the bar above the settings
   does not move with it; the `videomemoryleft` scenario compares it with what they then take.
+  How much they may take is `GraphicsMemory.budget()`, never `impostorMobMemory` read alone: with *Automatic
+  Picture Memory* on (the default) it follows what is free (`CardMemory.automatic`), and a test that needs a
+  given limit turns it off.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in

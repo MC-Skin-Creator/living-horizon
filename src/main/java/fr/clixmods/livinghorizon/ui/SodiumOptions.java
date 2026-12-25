@@ -124,18 +124,22 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 () -> FarConfig.get().impostorAnimationDistance)
                                 .setEnabledProvider(state -> any(PICTURED).apply(state)
                                         && state.readBooleanOption(id("impostorAnimation")), ids(ANIMATED)))
+                        .addOption(bool(b, "impostorMemoryAuto", d.impostorMemoryAuto,
+                                v -> FarConfig.get().impostorMemoryAuto = v, () -> FarConfig.get().impostorMemoryAuto,
+                                v -> withMemory(tooltip("impostorMemoryAuto"), s -> s.automatic = v))
+                                .setEnabledProvider(any(PICTURED), ids(PICTURED)))
                         .addOption(integer(b, "impostorMobMemory", FarConfig.MIN_MOB_MEMORY, FarConfig.MAX_MOB_MEMORY,
                                 d.impostorMobMemory, v -> FarConfig.get().impostorMobMemory = v,
                                 () -> FarConfig.get().impostorMobMemory,
                                 unit("impostorMobMemory", "megabytes", FarConfig.MIN_MOB_MEMORY),
                                 v -> withMemory(tooltip("impostorMobMemory"), s -> s.mobMegabytes = v))
-                                .setEnabledProvider(any(NOT_PLAYERS), ids(NOT_PLAYERS)))
+                                .setEnabledProvider(chosenByHand(any(NOT_PLAYERS)), ids(CHOSEN_BY_HAND)))
                         .addOption(integer(b, "impostorPlayerMemory", FarConfig.MIN_PLAYER_MEMORY, FarConfig.MAX_PLAYER_MEMORY,
                                 d.impostorPlayerMemory, v -> FarConfig.get().impostorPlayerMemory = v,
                                 () -> FarConfig.get().impostorPlayerMemory,
                                 unit("impostorPlayerMemory", "megabytes", FarConfig.MIN_PLAYER_MEMORY),
                                 v -> withMemory(tooltip("impostorPlayerMemory"), s -> s.playerMegabytes = v))
-                                .setEnabledProvider(pictured("impostorPlayers"), id("impostorPlayers"))))
+                                .setEnabledProvider(chosenByHand(pictured("impostorPlayers")), id("impostorPlayers"), id("impostorMemoryAuto"))))
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(opens(b, "simplificationAdvanced", SimplificationAdvancedScreen::new)));
     }
@@ -297,7 +301,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
 
     /** {@code tooltip}, then what the graphics card has left and what the images would take with the settings {@code changed}. */
     private static Component withMemory(Component tooltip, Consumer<PictureNeed.Settings> changed) {
-        PictureNeed.Settings settings = new PictureNeed.Settings(FarConfig.get());
+        PictureNeed.Settings settings = GraphicsMemory.settings();
         changed.accept(settings);
         return VideoMemoryText.after(tooltip, GraphicsMemory.read(), GraphicsMemory.forecast(settings));
     }
@@ -501,6 +505,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
     /** The kinds' modes: what the pictures' distance and size follow, and the mobs' memory. */
     private static final String[] PICTURED = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds"};
     private static final String[] NOT_PLAYERS = {"impostors", "impostorEntities", "impostorBirds"};
+    /** What the mobs' memory follows: their kinds, and being chosen by the player. */
+    private static final String[] CHOSEN_BY_HAND = {"impostors", "impostorEntities", "impostorBirds", "impostorMemoryAuto"};
     /** What animated pictures follow: any figure as a picture, and their movement. */
     private static final String[] ANIMATED = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds",
             "impostorAnimation"};
@@ -513,6 +519,11 @@ public final class SodiumOptions implements ConfigEntryPoint {
             }
             return false;
         };
+    }
+
+    /** The same, but off while the mod chooses the pictures' memory by itself. */
+    private static Function<ConfigState, Boolean> chosenByHand(Function<ConfigState, Boolean> on) {
+        return state -> !state.readBooleanOption(id("impostorMemoryAuto")) && on.apply(state);
     }
 
     private static Identifier[] ids(String[] names) {
