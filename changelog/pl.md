@@ -2,6 +2,13 @@
 
 ## Następna wersja
 
+## 0.23.0 — 2026-12-25
+
+### Klient
+
+#### Dodano
+- Hmm… czy coś właśnie przeleciało po nocnym niebie? 😉
+
 ## 0.22.1 — 2026-12-23
 
 ### Klient
