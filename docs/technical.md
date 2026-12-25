@@ -1941,6 +1941,12 @@ The pack still finds the depth it expects.
   the bottom left corner of the depth texture and says so to Voxy (`useViewportDims`). Voxy's
   depth, the depth view and the occlusion queries all go in that corner too.
 
+Some versions fail under a pack by themselves. Under Complementary (headless, software OpenGL), both
+of these fail the same way with this mod's rendering mixins taken out: on 26.2, Voxy 0.2.19 with
+Sodium 0.9.2 and Iris 1.11.4 draws no far terrain at all (with Sodium 0.9.1 and Iris 1.11.2 it does,
+and the merge hides the mobs behind it); on 1.21.11, Voxy 0.2.13 with Iris 1.10.7 stops the game in its
+own `DepthFramebuffer` ("Framebuffer incomplete", a viewport of no size).
+
 ### Distant Horizons
 
 Distant Horizons draws its terrain into a framebuffer of its own and never writes its depth
