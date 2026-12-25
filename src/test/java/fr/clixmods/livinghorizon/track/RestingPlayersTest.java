@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
+import com.mojang.authlib.GameProfile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -99,6 +100,20 @@ class RestingPlayersTest {
                 names(RestingPlayers.nearest(spots, OVERWORLD, 0, 0, fr.clixmods.livinghorizon.FarConfig.UNLIMITED_OFFLINE)));
         assertEquals(List.of(), RestingPlayers.nearest(spots, OVERWORLD, 0, 0, 0));
         assertEquals(List.of("Nether"), names(RestingPlayers.nearest(spots, NETHER, 0, 0, 256)));
+    }
+
+    /** Every player online is told every tick: only one who was resting changes who is drawn. */
+    @Test
+    void choosesAgainOnlyWhenSomeoneWakes() {
+        RestingPlayers resting = new RestingPlayers();
+        resting.wake("Steve");
+        assertFalse(resting.choiceOutdated());
+
+        resting.fake("Alex", new GameProfile(UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7"), "Alex"),
+                OVERWORLD, 10, 64, 0, 0f, 5, null, null);
+        resting.wake("ALEX");
+        assertEquals(List.of(), List.copyOf(resting.spots()));
+        assertTrue(resting.choiceOutdated());
     }
 
     private static RestingPlayers.Spot spot(String name, String dimension, double x) {
