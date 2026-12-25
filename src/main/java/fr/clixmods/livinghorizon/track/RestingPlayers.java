@@ -786,7 +786,7 @@ public final class RestingPlayers {
     private static final long EVENING = 11000;
 
     /** The time of day in this level, in ticks from dawn, counted from the first day. */
-    private static long dayTime(ClientLevel level) {
+    public static long dayTime(ClientLevel level) {
         //? if >=26.1 {
         /*return level.getDefaultClockTime();
         *///?} else {
