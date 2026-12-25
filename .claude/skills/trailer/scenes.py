@@ -388,6 +388,7 @@ OPTIONS = {
         "LIGHT_NETHER_G": "1.60", "LIGHT_NETHER_B": "2.00", "AMBIENT_MULT": "200",
         # On 26.3 it asks for the ice caves of 26.4 there, and Voxy draws its islands without the pack.
         "SULFUR_CAVE_FOG": "false"},
+    "BSL_v10.1.8.zip": {"CLOUD_BASE": "1", "CLOUD_DENSITY": "2", "CLOUD_HEIGHT": "288", "DESATURATION_FACTOR": "2.0", "DIRTY_LENS": "true", "FOG_DENSITY_LOD": "0.25", "OUTLINE": "4"},
 }
 
 # Who is put in each world once, before anything is filmed there.

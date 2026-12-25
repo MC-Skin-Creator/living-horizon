@@ -1,10 +1,14 @@
 """Films the trailer: starts the real game with the director mod, asks it for the shots, one by one.
 
+    python trailer.py fetch                brings the mods and shader packs of setup.json the launcher's profile has not
     python trailer.py prepare              the game's folder: mods, settings, a copy of the world
     python trailer.py game                 starts the game on a desktop of its own and stays with it
-    python trailer.py stage [world]        puts the cast in the world, once for all its shots (scenes.py)
+    python trailer.py world                makes the film's world from its seed, where there was none to copy
+    python trailer.py land [dimension]     makes the land the cameras see, and surveys it
+    python trailer.py stage [dimension]    puts the cast in the world, once for all its shots (scenes.py)
     python trailer.py film <take> ...      films takes of the storyboard (places.py says where they go)
     python trailer.py run <Script> [k=v]   compiles the shots and runs one of them in that game
+    python trailer.py check                compiles the director and the shots, without a game
     python trailer.py stop                 closes the game
 
 The game is the one the launcher installed, started as the launcher does: production jars, the real
@@ -14,8 +18,10 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -28,17 +34,21 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "shader-bench")]
 from places import ROOT, TAKES, WORK, need, room
 
-MINECRAFT = "26.3"
-LOADER = "26.3-0.20.1"
+# What the film is made with: the versions, each file and where it comes from, the world's seed.
+SETUP = json.loads((HERE / "setup.json").read_text(encoding="utf-8"))
+MINECRAFT = SETUP["minecraft"]
+LOADER = f"{MINECRAFT}-{SETUP['loader']}"
 PORT = 25871
 APPDATA = Path(os.environ.get("APPDATA", ""))
 META = APPDATA / "ModrinthApp" / "meta"
-PROFILE = APPDATA / "ModrinthApp" / "profiles" / "Fabric 26.3"
-WORLD = "Trailer"
+# The user's own folder of the game, only ever read: a mod, a shader pack or the world it has is taken from there.
+PROFILE = Path(os.environ.get("LH_PROFILE", APPDATA / "ModrinthApp" / "profiles" / "Fabric 26.3"))
+WORLD = SETUP["world"]["name"]
 JDK = Path(os.environ.get("LH_JDK", r"C:\Program Files\Eclipse Adoptium\jdk-25.0.4.101-hotspot"))
 GAME_JAR = (Path.home() / ".gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf"
             / MINECRAFT / f"minecraft-merged-deobf-{MINECRAFT}.jar")
 RUN = WORK / "game"
+FETCHED = WORK / "files"
 CLASSES = WORK / "classes"
 # How the takes are kept: nothing the eye could tell from the game's own picture, about 100 Mb a second of film.
 CODEC = "-c:v hevc_nvenc -preset p4 -rc constqp -qp 12"
@@ -49,20 +59,22 @@ MOST, START_ABOVE, LEAVE_BELOW = 13, 15, 3
 # The disk the game is on, in GB: what must be left to start it, and what it leaves.
 DISK_START, DISK_LEAVE = 2.5, 1
 
-# The mods filmed with, by the start of their file's name; the mod itself comes from this checkout.
-MODS = ("Terralith", "cloth-config", "cristellib", "dungeons-and-taverns", "fabric-api", "iris-fabric", "lithostitched",
-        "sodium-fabric", "t_and_t", "tectonic", "voxy-", "voxygen")
-# Where Distant Horizons draws the distance instead of Voxy: its jar for Voxy's, and its settings for a film.
-FAR = {"distanthorizons": "DistantHorizons-"}
-DISTANT_HORIZONS = {"enableAutoUpdater": "false", "chunkGeneratorMode": '"PRE_EXISTING_ONLY"', "numberOfThreads": "4",
-                    "showLowMemoryWarningOnStartup": "false", "showPoolInsufficientMemoryWarning": "false", "showGarbageCollectorWarning": "false",
-                    "showHighVanillaRenderDistanceWarning": "false", "showModCompatibilityWarningsOnStartup": "false"}
+# The mods of setup.json that take Voxy's place for a look at them, in a game of their own.
+FAR = ("distanthorizons",)
+VOXY = ("voxy", "voxyworldgenv3")
+# Where Voxygen makes the land the cameras see: x, y, z, and how far round, in chunks.
+LAND = {"overworld": [(-1500, 200, 200, 112), (1000, 200, 425, 112)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
 OPTIONS = {
     "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "lang": "en_us", "maxFps": "260", "enableVsync": "false",
     "renderDistance": "12", "simulationDistance": "12", "entityDistanceScaling": "1.0", "bobView": "false", "narrator": "0",
     "tutorialStep": "none", "skipMultiplayerWarning": "true", "fullscreen": "false", "particles": "0", "mipmapLevels": "4",
     "inactivityFpsLimit": "\"minimized\"", "musicToast": "\"never\"", "entityShadows": "true", "chunkSectionFadeInTime": "0.0",
     "preferredGraphicsBackend": "\"opengl\"",
+    # What a picture depends on, so that it is the same from one computer to another.
+    "version": "5023", "onboardAccessibility": "false", "joinedFirstServer": "true", "graphicsPreset": "\"custom\"", "ao": "true", "biomeBlendRadius": "2",
+    "cutoutLeaves": "true", "improvedTransparency": "false", "textureFiltering": "0", "maxAnisotropyBit": "2", "renderClouds": "\"false\"", "cloudRange": "128",
+    "weatherRadius": "10", "vignette": "true", "gamma": "0.5", "fov": "0.0", "fovEffectScale": "1.0", "screenEffectScale": "1.0", "darknessEffectScale": "1.0",
+    "glintSpeed": "0.5", "glintStrength": "0.75", "guiScale": "2", "resourcePacks": "[]", "showAutosaveIndicator": "false",
 }
 
 
@@ -163,78 +175,99 @@ def build_director() -> Path:
     return jar
 
 
+def brought(wanted: dict, folder: str) -> Path | None:
+    """A file of setup.json, the very same: from the user's profile, turned off there or not, or from what fetch brought."""
+    for file in (PROFILE / folder / wanted["file"], PROFILE / folder / (wanted["file"] + ".disabled"), FETCHED / wanted["file"]):
+        if file.exists() and hashlib.sha512(file.read_bytes()).hexdigest() == wanted["sha512"]:
+            return file
+    return None
+
+
+def fetch(args: argparse.Namespace) -> None:
+    """The mods and shader packs that are not on this computer yet, from their authors' own pages."""
+    import urllib.request
+    FETCHED.mkdir(parents=True, exist_ok=True)
+    for folder, files in (("mods", SETUP["mods"]), ("shaderpacks", SETUP["shaderpacks"])):
+        for wanted in files:
+            if brought(wanted, folder):
+                continue
+            say(f"{wanted['file']}  {wanted['page']}")
+            if args.list:
+                continue
+            with urllib.request.urlopen(urllib.request.Request(wanted["url"], headers={"User-Agent": "trailer-setup"}), timeout=60) as answer:
+                data = answer.read()
+            if hashlib.sha512(data).hexdigest() != wanted["sha512"]:
+                raise SystemExit(f"{wanted['url']} is not the file the film was made with")
+            (FETCHED / wanted["file"]).write_bytes(data)
+
+
 def prepare(args: argparse.Namespace) -> None:
     """The game's folder. What it takes from the user's profile is copied, never written there."""
     for folder in ("mods", "config", "saves", "shaderpacks"):
         (RUN / folder).mkdir(parents=True, exist_ok=True)
-    for old in (RUN / "mods").glob("*.jar"):
-        old.unlink()
-    for mod in sorted((PROFILE / "mods").glob("*.jar")):
-        if mod.name.startswith(MODS):
-            shutil.copy2(mod, RUN / "mods" / mod.name)
+    found = {wanted["file"]: brought(wanted, folder) for folder in ("mods", "shaderpacks") for wanted in SETUP[folder]}
+    missing = [wanted for folder in ("mods", "shaderpacks") for wanted in SETUP[folder] if not found[wanted["file"]]]
+    if missing:
+        raise SystemExit("not on this computer, `python trailer.py fetch` brings them:\n" + "\n".join(f"  {wanted['file']}  {wanted['page']}" for wanted in missing))
+    for kind in ("mods", *(f"mods-{far}" for far in FAR)):
+        (RUN / kind).mkdir(exist_ok=True)
+        for old in (RUN / kind).glob("*.jar"):
+            old.unlink()
+    for mod in SETUP["mods"]:
+        if mod["id"] not in FAR:
+            shutil.copy2(found[mod["file"]], RUN / "mods" / mod["file"])
     shutil.copy2(mod_jar(), RUN / "mods")
-    for name in ("voxy-config.json", "voxyworldgenv3.json", "sodium-options.json", "tectonic.json", "terralith.json",
-                 "lithostitched.json", "livinghorizon.json", "iris.properties"):
-        if (PROFILE / "config" / name).exists() and (args.reset or not (RUN / "config" / name).exists()):
-            shutil.copy2(PROFILE / "config" / name, RUN / "config" / name)
-    for name in ("cristellib", "towns_and_towers", "vanilla_structures"):
-        if (PROFILE / "config" / name).is_dir():
-            shutil.copytree(PROFILE / "config" / name, RUN / "config" / name, dirs_exist_ok=True)
-    for pack in (PROFILE / "shaderpacks").glob("*.zip*"):
-        shutil.copy2(pack, RUN / "shaderpacks" / pack.name)
+    for pack in SETUP["shaderpacks"]:
+        shutil.copy2(found[pack["file"]], RUN / "shaderpacks" / pack["file"])
+    for name, values in SETUP["config"].items():
+        file = RUN / "config" / name
+        if args.reset or not file.exists():
+            file.write_text(toml(values) if name.endswith(".toml") else json.dumps(values, indent=2), encoding="utf-8")
     import scenes
     for pack in scenes.OPTIONS:
         tune(pack)
-    options = {}
-    for line in (PROFILE / "options.txt").read_text(encoding="utf-8").splitlines():
-        key, _, value = line.partition(":")
-        options[key] = value
-    options.update(OPTIONS)
-    (RUN / "options.txt").write_text("\n".join(f"{k}:{v}" for k, v in options.items()) + "\n", encoding="utf-8")
-    world = RUN / "saves" / WORLD
-    if args.reset and world.exists():
-        shutil.rmtree(world)
-    if not world.exists():
-        say(f"copying the world {WORLD}")
-        # robocopy: eight files at once; below 8 it says how it went, not that it failed.
-        code = subprocess.run(["robocopy", str(PROFILE / "saves" / WORLD), str(world), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NP",
-                               "/XF", "session.lock"], stdout=subprocess.DEVNULL).returncode
-        if code >= 8:
-            raise SystemExit(f"robocopy failed: {code}")
-        memory = PROFILE / "config" / "livinghorizon"
-        for kind in ("mobs", "foreseen", "ground", "calendar"):
-            for item in (memory / kind).glob(f"local-{WORLD.lower()}*"):
-                target = RUN / "config" / "livinghorizon" / kind / item.name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(item, target, dirs_exist_ok=True) if item.is_dir() else shutil.copy2(item, target)
+    (RUN / "options.txt").write_text("".join(f"{key}:{value}\n" for key, value in OPTIONS.items()), encoding="utf-8")
+    copy_world(args.reset)
     say(f"director: {build_director()}")
-    for far, jar in FAR.items():
-        other(far, jar)
+    for mod in SETUP["mods"]:
+        if mod["id"] in FAR:
+            folder = RUN / f"mods-{mod['id']}"
+            shutil.copy2(found[mod["file"]], folder / mod["file"])
+            for other in SETUP["mods"]:
+                if other["id"] not in (*FAR, *VOXY):
+                    os.link(RUN / "mods" / other["file"], folder / other["file"])
+            for name in ("lhdirector.jar", mod_jar().name):
+                os.link(RUN / "mods" / name, folder / name)
     say("mods: " + ", ".join(sorted(p.name for p in (RUN / "mods").glob("*.jar"))))
 
 
-def other(far: str, start: str) -> None:
-    """The same mods with another one for the far terrain. A jar turned off in the user's profile will do."""
-    folder = RUN / f"mods-{far}"
-    folder.mkdir(exist_ok=True)
-    for old in folder.glob("*.jar"):
-        old.unlink()
-    found = sorted((PROFILE / "mods").glob(start + "*.jar*"))
-    if not found:
-        say(f"no {start}* in {PROFILE.name}: its shot cannot be filmed")
+def toml(tables: dict) -> str:
+    """Settings by table, the first ones in none."""
+    return "".join((f"[{table}]\n" if table else "") + "".join(f"{key} = {json.dumps(value)}\n" for key, value in values.items()) for table, values in tables.items())
+
+
+def copy_world(afresh: bool) -> None:
+    """The world as the profile has it, and what the mod remembers of it."""
+    world, kept = RUN / "saves" / WORLD, PROFILE / "saves" / WORLD
+    if not kept.exists():
+        if not world.exists():
+            say(f"no world {WORLD} to copy: once the game is open, `python trailer.py world` makes it from its seed, then `python trailer.py land` its land")
         return
-    for mod in (RUN / "mods").glob("*.jar"):
-        if not mod.name.startswith("vox"):
-            os.link(mod, folder / mod.name)
-    shutil.copy2(found[-1], folder / found[-1].name.removesuffix(".disabled"))
-    settings = PROFILE / "config" / "DistantHorizons.toml"
-    if settings.exists():
-        lines = settings.read_text(encoding="utf-8").splitlines()
-        for i, line in enumerate(lines):
-            key = line.partition("=")[0].strip()
-            if key in DISTANT_HORIZONS and "=" in line:
-                lines[i] = f"{line[:len(line) - len(line.lstrip())]}{key} = {DISTANT_HORIZONS[key]}"
-        (RUN / "config" / settings.name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if afresh and world.exists():
+        shutil.rmtree(world)
+    if world.exists():
+        return
+    say(f"copying the world {WORLD}")
+    # robocopy: eight files at once; below 8 it says how it went, not that it failed.
+    code = subprocess.run(["robocopy", str(kept), str(world), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NP", "/XF", "session.lock"], stdout=subprocess.DEVNULL).returncode
+    if code >= 8:
+        raise SystemExit(f"robocopy failed: {code}")
+    memory = PROFILE / "config" / "livinghorizon"
+    for kind in ("mobs", "foreseen", "ground", "calendar"):
+        for item in (memory / kind).glob(f"local-{WORLD.lower()}*"):
+            target = RUN / "config" / "livinghorizon" / kind / item.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(item, target, dirs_exist_ok=True) if item.is_dir() else shutil.copy2(item, target)
 
 
 def game(args: argparse.Namespace) -> int:
@@ -247,6 +280,8 @@ def game(args: argparse.Namespace) -> int:
         if free_memory() < START_ABOVE:
             raise SystemExit(f"{free_memory():.1f} GB of memory left, {START_ABOVE} needed: close something first")
         need(RUN, DISK_START)
+        if args.pack:
+            wear(args.pack)
         return desktop.run_again(int(MOST * 2**30))
     natives = WORK / "natives"
     for kind in ("java", "jna", "lwjgl", "netty"):
@@ -263,7 +298,7 @@ def game(args: argparse.Namespace) -> int:
             "-cp", os.pathsep.join(map(str, [*libraries(), jar])), "net.fabricmc.loader.impl.launch.knot.KnotClient",
             "--username", "Director", "--uuid", "00000000000000000000000000000001", "--accessToken", "0", "--version", LOADER,
             "--versionType", "release", "--gameDir", str(RUN), "--assetsDir", str(META / "assets"), "--assetIndex", asset_index(),
-            "--width", "1280", "--height", "720", "--quickPlaySingleplayer", args.world]
+            "--width", "1280", "--height", "720", *(["--quickPlaySingleplayer", args.world] if (RUN / "saves" / args.world).exists() else [])]
     with open(WORK / "game.log", "w", encoding="utf-8") as log:
         # Below the normal priority: the user's own programs go first.
         process = subprocess.Popen(line, cwd=RUN, stdout=log, stderr=subprocess.STDOUT, creationflags=0x4000)
@@ -342,6 +377,46 @@ def wait_world(seconds: float) -> None:
     raise SystemExit(f"no world after {seconds:.0f} s: {last}")
 
 
+def wait_title(seconds: float) -> None:
+    """Until the game stands at its title screen."""
+    until, last = time.time() + seconds, None
+    while time.time() < until:
+        try:
+            last = ask({}, 10)
+            if last.get("screen") == "TitleScreen":
+                return
+        except OSError as error:
+            last = str(error)
+        time.sleep(1)
+    raise SystemExit(f"no title screen after {seconds:.0f} s: {last}")
+
+
+def new_world(args: argparse.Namespace) -> None:
+    """The film's world, made by the game from its seed."""
+    shots()
+    wait_title(args.wait)
+    say(json.dumps(play("NewWorld", {"name": WORLD, "seed": SETUP["world"]["seed"]})))
+
+
+def make_land(args: argparse.Namespace) -> None:
+    """Sends Voxygen over the land the cameras see, then surveys it. A dimension is entered with Voxygen held."""
+    shots()
+    wait_world(args.wait)
+    for world in args.worlds or LAND:
+        for x, y, z, radius in LAND[world]:
+            play("Scout", {"do": "gamemode spectator;gamerule advance_time false;weather clear 1000000;voxygen pause", "dim": world, "x": x, "y": y, "z": z, "wait": 5})
+            play("Scout", {"do": f"voxygen radius {radius};voxygen resume", "wait": 10})
+            calm = 0
+            while calm < 3:
+                said = play("Scout", {"do": "voxygen status"})["voxygen status"]
+                calm = calm + 1 if re.search(r"\b0 in flight, 0 left", said) else 0
+                say(f"{world} {x} {z}: {said}")
+                time.sleep(5)
+        play("Scout", {"do": "voxygen pause"})
+        if world != "the_nether":
+            say(f"{world}: " + json.dumps(play("Survey", {"dim": world, "out": str(WORK / "survey" / world)})))
+
+
 def shots() -> Path:
     """The scripts, compiled as they are now; the game loads them from there each time."""
     into = CLASSES / f"shots-{os.getpid()}"
@@ -378,15 +453,12 @@ def typed(value: str):
 def stage(args: argparse.Namespace) -> None:
     """The cast in its places: worked out on the land surveyed, the same every time."""
     import scenes
-    from land import Land
     shots()
     wait_world(args.wait)
     for world in args.worlds or [world for world, groups in scenes.CAST.items() if groups]:
-        folder = WORK / "survey" / world
-        land, taken = Land(folder) if (folder / "index.json").exists() else None, []
-        groups = []
-        for k, group in enumerate(scenes.CAST[world]):
-            places = scenes.spread(land, group, k, taken)
+        where, groups = cast(world), []
+        for group in scenes.CAST[world]:
+            places = where[group.tag]
             if args.only and group.tag not in args.only.split(","):
                 continue
             groups.append({"tag": group.tag, "type": group.type, "at": places, "ai": group.ai, "count": group.count,
@@ -395,6 +467,31 @@ def stage(args: argparse.Namespace) -> None:
         built = [] if args.only else scenes.BUILT.get(world, [])
         say(f"{world}: " + json.dumps(play("Populate", {"dimension": world, "groups": groups, "commands": built,
                                                          **({"load": scenes.loaded(built)} if built else {})})))
+
+
+def cast(world: str) -> dict[str, list]:
+    """Where each of a dimension's cast stands: worked out on the land surveyed, or as cast.json has it."""
+    import scenes
+    from land import Land
+    folder, taken = WORK / "survey" / world, []
+    if (folder / "index.json").exists():
+        land = Land(folder)
+        return {group.tag: scenes.spread(land, group, k, taken) for k, group in enumerate(scenes.CAST[world])}
+    kept = json.loads((HERE / "cast.json").read_text(encoding="utf-8")).get(world, {})
+    return {group.tag: group.at if group.at is not None else kept[group.tag] for group in scenes.CAST[world]}
+
+
+def keep_cast(args: argparse.Namespace) -> None:
+    """Writes cast.json again, after a change to the groups of scenes.py."""
+    import scenes
+    worlds = {}
+    for world in scenes.CAST:
+        spread = {group.tag for group in scenes.CAST[world] if group.at is None}
+        if spread:
+            worlds[world] = {tag: places for tag, places in cast(world).items() if tag in spread}
+    lines = [f" {json.dumps(world)}: {{\n" + ",\n".join(f"  {json.dumps(tag)}: {json.dumps(places, separators=(',', ':'))}" for tag, places in groups.items()) + "\n }"
+             for world, groups in worlds.items()]
+    (HERE / "cast.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")
 
 
 def filmed(name: str, height: int) -> dict:
@@ -426,10 +523,35 @@ def tune(pack: str, scene=None) -> bool:
     return old != new
 
 
+def wear(name: str) -> None:
+    """The shader pack the game will start with: taken later, it costs over a GB that never comes back."""
+    import scenes
+    pack, file = scenes.PACKS[name], RUN / "config" / "iris.properties"
+    lines = dict(line.split("=", 1) for line in file.read_text(encoding="utf-8").splitlines() if "=" in line and line[0] != "#") if file.exists() else {}
+    lines["enableShaders"] = "false" if pack == "none" else "true"
+    if pack != "none":
+        lines["shaderPack"] = pack
+        tune(pack)
+    file.write_text("".join(f"{key}={value}\n" for key, value in lines.items()), encoding="utf-8")
+
+
+def check(args: argparse.Namespace) -> None:
+    """Compiles everything there is to compile, as the game would get it."""
+    compile_java(sorted((HERE / "director" / "src").rglob("*.java")), CLASSES / "director", class_path())
+    compile_java(sorted((HERE / "shots").rglob("*.java")), CLASSES / "check", os.pathsep.join([str(CLASSES / "director"), class_path()]))
+    say("the director and the shots compile")
+
+
 def pack_now() -> str:
     """The shader pack the game has on, as Iris wrote it down."""
     lines = dict(line.split("=", 1) for line in (RUN / "config" / "iris.properties").read_text(encoding="utf-8").splitlines() if "=" in line)
     return lines.get("shaderPack", "") if lines.get("enableShaders") == "true" else "none"
+
+
+def dress(pack: str, scene) -> None:
+    """The shader pack a scene is filmed under, and its options: loaded again only when one of them changed."""
+    if tune(pack, scene) or pack_now() != pack:
+        say(f"{pack}: " + str(play("Shaders", {"on": "false"} if pack == "none" else {"on": "true", "pack": pack})))
 
 
 def film(args: argparse.Namespace) -> None:
@@ -441,9 +563,7 @@ def film(args: argparse.Namespace) -> None:
     wait_world(args.wait)
     for name in args.takes:
         take = story.TAKES[name]
-        pack = scenes.PACKS[take.pack or scenes.SCENES[take.scene].pack]
-        if tune(pack, scenes.SCENES[take.scene]) or pack_now() != pack:
-            say(f"{pack}: " + str(play("Shaders", {"on": "false"} if pack == "none" else {"on": "true", "pack": pack})))
+        dress(scenes.PACKS[take.pack or scenes.SCENES[take.scene].pack], scenes.SCENES[take.scene])
         wanted = filmed(name, args.height)
         for codec in (CODEC, CODEC, CODEC_CPU):
             try:
@@ -459,6 +579,9 @@ def film(args: argparse.Namespace) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
+    one = commands.add_parser("fetch")
+    one.add_argument("--list", action="store_true", help="says what is missing, brings nothing")
+    one.set_defaults(call=fetch)
     one = commands.add_parser("prepare")
     one.add_argument("--reset", action="store_true", help="copies the world and the settings afresh")
     one.set_defaults(call=prepare)
@@ -466,8 +589,20 @@ def main() -> int:
     one.add_argument("--memory", default="3g")
     one.add_argument("--world", default=WORLD)
     one.add_argument("--far", default="", choices=["", *FAR], help="another mod than Voxy for the far terrain")
+    one.add_argument("--pack", default="", help="the shader pack to start with, by its short name in scenes.py")
     one.add_argument("--jvm", action="append", default=[])
     one.set_defaults(call=game)
+    one = commands.add_parser("world")
+    one.add_argument("--wait", type=float, default=180)
+    one.set_defaults(call=new_world)
+    one = commands.add_parser("land")
+    one.add_argument("worlds", nargs="*")
+    one.add_argument("--wait", type=float, default=100)
+    one.set_defaults(call=make_land)
+    one = commands.add_parser("cast", help="writes cast.json again, after a change to the groups")
+    one.set_defaults(call=keep_cast)
+    one = commands.add_parser("check")
+    one.set_defaults(call=check)
     one = commands.add_parser("run")
     one.add_argument("script")
     one.add_argument("values", nargs="*")
