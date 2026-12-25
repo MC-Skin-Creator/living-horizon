@@ -202,7 +202,8 @@ public final class GuessedGroundScenario implements Scenario {
         });
     }
 
-    private static String answer(Minecraft minecraft, double x, double z) {
+    /** What the mod knows of the ground there, as a frame asks it: TERRAIN, VOID or UNKNOWN. */
+    static String answer(Minecraft minecraft, double x, double z) {
         try {
             Class<?> ground = Class.forName("fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround");
             Method answer = ground.getDeclaredMethod("answer", net.minecraft.client.multiplayer.ClientLevel.class, Vec3.class,

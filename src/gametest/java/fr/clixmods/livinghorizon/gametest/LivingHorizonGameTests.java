@@ -87,7 +87,9 @@ import fr.clixmods.livinghorizon.gametest.scenario.MinecartsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.MoreEggsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LightingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PhotonVoxyScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.VoxyHillScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VoxyLinkScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.VoxyReloadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorShadingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GiantCullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GiantZombieScenario;
@@ -204,6 +206,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new LightingScenario(),
             new PhotonVoxyScenario(),
             new VoxyLinkScenario(),
+            new VoxyHillScenario(),
+            new VoxyReloadScenario(),
             new ImpostorShadingScenario(),
             new FarFogScenario(),
             new DhHiddenScenario(),
