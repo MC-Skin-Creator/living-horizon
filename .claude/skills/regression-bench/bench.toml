@@ -132,6 +132,78 @@ noise = 10
 tolerance = 16
 max_pixels = 12
 
+# Voxy again, with no shader pack: its newest version, then the older ones players keep, one per change
+# in how the mod reads Voxy. Each takes one or two versions of Sodium, which `run` and `jars` find.
+#   0.1: Minecraft 1.20.4, another renderer and another world (`jars` alone: no game test there);
+#   0.2.5: its renderer handed over by the game's level renderer; 0.2.13: before it says how its depth is
+#   laid out (0.2.15); 0.2.16: before it is handed textures to draw into (0.2.17); 0.2.18: before its fog
+#   modes (0.2.19); 0.2.20: the newest before 0.2.21
+[profiles.voxy-plain]
+mods = ["sodium", "voxy"]
+scenarios = ["voxyhill", "voxyreload"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.1"]
+mods = ["sodium", "voxy@0.1"]
+nodes = ["1.20.4"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.5"]
+mods = ["sodium", "voxy@0.2.5"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["1.21.8", "1.21.10"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.13"]
+mods = ["sodium", "voxy@0.2.13"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["1.21.11"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.16"]
+mods = ["sodium", "voxy@0.2.16"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["26.1.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.18"]
+mods = ["sodium", "voxy@0.2.18"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["26.2.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+# No Iris goes with 0.2.21 on 26.3 (it refuses 1.12, and the Sodium it takes refuses those before):
+# the shader packs are played with 0.2.20 there.
+[profiles."voxy-0.2.20-shaders"]
+mods = ["sodium@0.9.2", "iris@1.11", "voxy@0.2.20"]
+shaderpacks = ["photon-shader", "complementary-reimagined"]
+scenarios = ["voxyhill"]
+nodes = ["26.3.x"]
+noise = 10
+tolerance = 16
+max_pixels = 12
+
+[profiles."voxy-0.2.20"]
+# It says it takes Sodium 0.9.3, and crashes with it as a world opens.
+mods = ["sodium@0.9.2", "voxy@0.2.20"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["26.3.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
 # Thousands of mobs foreseen in a usual world, seen from one view (`jars` only, CROWD_VERSION in
 # jars.py): for what a crowd costs. Asked for by name, `--profiles crowd`.
 [profiles.crowd]

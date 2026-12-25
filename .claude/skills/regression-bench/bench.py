@@ -180,11 +180,12 @@ def named(mod: str) -> tuple[str, str]:
 
 
 def published(mod: str, game: str, loader: str) -> list[dict]:
-    """A mod's versions for a game version and loader, the newest first, of its line only."""
+    """A mod's versions for a game version and loader, the newest first, of its line only (Sodium
+    names its own "mc26.3-0.9.2-fabric")."""
     project, line = named(mod)
     query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{loader}"]'
     versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
-    return [v for v in versions if not line or re.match(re.escape(line) + r"(?![0-9])", v["version_number"])]
+    return [v for v in versions if not line or re.match(r"(mc[\w.]+-)?" + re.escape(line) + r"(?![0-9])", v["version_number"])]
 
 
 def resolve(project: str, game: str, loader: str, pins: dict, update: bool) -> dict | None:
@@ -211,6 +212,14 @@ def resolve(project: str, game: str, loader: str, pins: dict, update: bool) -> d
     file = next((f for f in chosen["files"] if f["primary"]), chosen["files"][0])
     pins[game][key] = {"version": chosen["version_number"], "file": file["filename"], "url": file["url"]}
     return pins[game][key]
+
+
+def pin_key(project: str, projects: list[str], loader: str) -> str:
+    """Where the version of a project is pinned when another one makes it give way: with an old line of
+    a mod among them (`voxy@0.2.13`, which takes one or two versions of Sodium), apart, or the plain
+    profiles would play that old Sodium from then on."""
+    lines = sorted(p for p in projects if named(p)[1])
+    return f"{project}@{loader}" + (f" with {', '.join(lines)}" if lines and not named(project)[1] else "")
 
 
 def fetched(project: str, pin: dict) -> Path:
@@ -255,16 +264,18 @@ def mod_meta(jar: Path) -> dict:
 
 
 def version_parts(version: str) -> tuple:
-    """Comparable parts of a version: its numbers, then 1 for a release or 0 for a pre-release."""
+    """Comparable parts of a version: its numbers, then 1 for a release or 0 for a pre-release ("0.9.4-",
+    in a predicate, stands for the first of them)."""
     core = version.split("+", 1)[0]
-    main, _, pre = core.partition("-")
+    main, dash, _ = core.partition("-")
     numbers = [int(n) for n in re.findall(r"\d+", main)][:4]
-    return tuple(numbers + [0] * (4 - len(numbers))) + ((0,) if pre else (1,))
+    return tuple(numbers + [0] * (4 - len(numbers))) + ((0,) if dash else (1,))
 
 
 def satisfies(version: str, predicate) -> bool:
     """Fabric's version predicates: a list is any of them; a string is all of its space-separated
-    parts: *, =X, X, >=X, <=X, >X, <X, ~X (same minor), ^X (same major), X.x (wildcard)."""
+    parts: *, =X, X, >=X, <=X, >X, <X, ~X (same minor), ^X (same major), X.x (wildcard). A beta of
+    X is not X: the game would not start with Voxy, which names its Sodium exactly."""
     if isinstance(predicate, list):
         return any(satisfies(version, p) for p in predicate)
     have = version_parts(version)
@@ -279,7 +290,7 @@ def satisfies(version: str, predicate) -> bool:
                 return False
             continue
         target = version_parts(want)
-        ok = {"=": have[:4] == target[:4], ">=": have >= target, "<=": have[:4] <= target[:4],
+        ok = {"=": have == target, ">=": have >= target, "<=": have[:4] <= target[:4],
               ">": have > target, "<": have < target,
               "~": have[:2] == target[:2] and have >= target, "^": have[:1] == target[:1] and have >= target}[op]
         if not ok:
@@ -313,7 +324,8 @@ def fitting(projects: list[str], game: str, loader: str, pins: dict, update: boo
     modrinth_loader = "fabric" if loader == "quilt" else loader
     jars: dict[str, Path] = {}
     for project in projects:
-        pin = resolve(project, game, modrinth_loader, pins, update)
+        pin = None if update else pins.get(game, {}).get(pin_key(project, projects, modrinth_loader))
+        pin = pin or resolve(project, game, modrinth_loader, pins, update)
         if not pin:
             return f"no {project} for {game} on {loader}"
         jars[project] = fetched(project, pin)
@@ -358,7 +370,7 @@ def fitting(projects: list[str], game: str, loader: str, pins: dict, update: boo
                 if not any(project in (t, a) and {t, a} == {target, asker}
                            for t, _, a in conflicts({**metas, project: mod_meta(jar)})):
                     say(f"{project} {pin['version']} instead: {why}")
-                    pins[game][f"{project}@{modrinth_loader}"] = pin
+                    pins[game][pin_key(project, projects, modrinth_loader)] = pin
                     jars[project] = jar
                     moved = True
                     break
@@ -423,9 +435,14 @@ def instance(node: str, game: str, name: str, profile: dict, pins: dict, update:
         except OSError:
             shutil.copy2(jar, mods / jar.name)
     loaders = [v for v in (loader_needed(j) for j in jars) if v]
+
+    def played(project: str) -> str:
+        own = list(profile.get("mods", []))
+        return (pins[game].get(pin_key(project, own, "fabric")) or pins[game][f"{project}@fabric"])["version"]
+
     return {"mods": mods if jars else None, "pack": pack, "loader": max(loaders, key=version_key) if loaders else None,
             "scenarios": list(profile.get("scenarios", [])),
-            "versions": {p: pins[game][f"{p}@fabric"]["version"] for p in profile.get("mods", [])}
+            "versions": {p: played(p) for p in profile.get("mods", [])}
             | ({project: pins[game][f"{project}@iris"]["version"]} if pack else {})}
 
 
@@ -462,7 +479,8 @@ def scenarios_of(src: Path, more: list[str]) -> list[str]:
     """What one game plays: the still scene, the one in motion, then a profile's own scenarios. An
     older build that does not have one yet is played without it."""
     known = "\n".join(f.read_text("utf-8") for f in sorted((src / SCENARIOS).glob("*.java")))
-    return [SCENARIO] + [name for name in (MOTION, *more) if f'return "{name}";' in known]
+    # Its name is what name() returns, or what a scenario several mods share is made with (HillScenario).
+    return [SCENARIO] + [name for name in (MOTION, *more) if f'return "{name}";' in known or f'super("{name}",' in known]
 
 
 # Seconds a game may take to close a world once its scenario gave its verdict: with Distant Horizons
@@ -1098,9 +1116,9 @@ def command_jars(args, config: dict) -> list[Path]:
             extra = with_speed(projects, config.get("speed_mods", []), game, loader, pins, args.update_mods,
                                profile.get("optional", []))
             shaders = True
-            if isinstance(extra, str) and re.search(r"\b(iris|oculus)\b", extra):
+            if isinstance(extra, str) and any(p in ("iris", "oculus") for p in projects):
                 # No Iris that fits the far terrain mod on this version (Distant Horizons on 1.20.2 and
-                # 1.20.4): the far terrain is still worth playing, without shaders.
+                # 1.20.4, Voxy 0.2.21 through its Sodium): the far terrain is still worth playing, without shaders.
                 say(f"{node} / {name}: {extra}, played without shaders")
                 projects = [p for p in projects if p not in ("iris", "oculus")]
                 extra = with_speed(projects, config.get("speed_mods", []), game, loader, pins, args.update_mods,
