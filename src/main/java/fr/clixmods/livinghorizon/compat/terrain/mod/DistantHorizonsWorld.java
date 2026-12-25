@@ -614,20 +614,32 @@ final class DistantHorizonsWorld implements FarWorldSource {
      */
     private Object cache(Opened opened) throws Throwable {
         Cached cached = caches.get();
-        if (cached == null || cached.level != opened.level || cached.era != opened.era) {
-            if (cached != null && cached.cache != null) clearCache.invoke(cached.cache);
-            // Without a cache (before 2.4), Distant Horizons reads without one.
-            cached = new Cached(opened.level, softCache == null ? null : softCache.invoke(terrainRepo.invoke()), opened.era);
-            caches.set(cached);
-        } else if (cached.cache != null) {
-            long now = System.nanoTime();
-            if (now - cached.emptied > RENEW_NANOS || cached.missed && now - cached.emptied > MISSED_NANOS) {
-                clearCache.invoke(cached.cache);
-                cached.emptied = now;
-                cached.missed = false;
-            }
+        boolean same = cached != null && cached.level == opened.level && cached.era == opened.era;
+        long now = System.nanoTime();
+        if (same && (cached.cache == null || now - cached.emptied <= (cached.missed ? MISSED_NANOS : RENEW_NANOS))) return cached.cache;
+        boolean emptied = cached != null && cached.cache != null && emptied(clearCache, cached.cache);
+        if (same && emptied) {
+            cached.emptied = now;
+            cached.missed = false;
+            return cached.cache;
         }
+        // Without a cache (before 2.4), Distant Horizons reads without one.
+        cached = new Cached(opened.level, softCache == null ? null : softCache.invoke(terrainRepo.invoke()), opened.era);
+        caches.set(cached);
         return cached.cache;
+    }
+
+    /**
+     * Empties a cache, or says it could not: up to 3.2 Distant Horizons takes entries out of the map it
+     * is walking, which throws now and then. What it holds is softly held, so such a cache is let go.
+     */
+    static boolean emptied(MethodHandle clear, Object cache) throws Throwable {
+        try {
+            clear.invoke(cache);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**

@@ -577,6 +577,9 @@ come back, add it here in the same pull request: this file is what the next sess
   `DistantHorizonsWorld.open` takes the one of the player's dimension; taking the first read another
   dimension's ground. And Distant Horizons' read cache keeps an area as first read, empty if it
   was not built yet: `DistantHorizonsWorld.cache` empties it every 30 s, and 2 s after a column came back empty.
+  From 2.4 to 3.2 emptying it throws now and then inside Distant Horizons (a `NullPointerException` under
+  `DhApiTerrainDataCache.clear`), which paused every read of its world for 20 s ("it did not answer as
+  expected"): such a cache is let go for a new one.
 - **The game frozen for good as the player changes dimension or leaves** (a thread dump with the
   render thread in `FarWorld.release`, on a write lock; issue #248): a reader held the lock inside a
   Distant Horizons read, which waits with no time limit for Distant Horizons' threads, while those
