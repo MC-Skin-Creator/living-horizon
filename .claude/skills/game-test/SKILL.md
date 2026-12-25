@@ -152,7 +152,7 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   render distance after `flatWorld`, not before, for the same reason.
 - **The server's chunks under a shader pack.** The client game tests hold the server until each
   frame is drawn, and a frame under a pack takes the time the game leaves for its chunk work:
-  `ServerChunkTasks` does it at the end of each tick of a single player world, and `flatWorld` waits
+  `ServerTaskTimeMixin` gives a single player world's server that time back, and `flatWorld` waits
   until the server ticks the chunks round the player. A mob summoned where it does not is never sent.
 - **Options' bounds.** An option set out of its range is ignored: the field of view goes
   from 30 to 110, so 30 is the closest zoom.
@@ -161,9 +161,9 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
 
 - No real graphics card: a bug of one driver (NVIDIA, AMD) does not show here.
 - **Voxy cannot run** (it needs GLSL 4.60, llvmpipe has 4.50). Say so when a check depended on it.
-- **Distant Horizons runs on 26.3** (`LH_NODE=26.3.x ... --with distanthorizons`): it needs
-  Fabric Loader 0.19.5, so set `deps.fabric_loader` to it in `stonecutter.properties.toml` for
-  the run, and put it back; 3.3.4 needs the same. The game may hang as it closes with it: kill
+- **Distant Horizons on 26.2 and 26.3** needs Fabric Loader 0.19.5 (3.4.1 and later on 26.2,
+  3.3.4 and later on 26.3): `LH_LOADER=0.19.5 LH_NODE=26.3.x ... --with distanthorizons`. An older version of a mod:
+  put its jar in place of the one downloaded, `build/game-test-mods/<version>-with/<project>/<project>.jar`. The game may hang as it closes with it: kill
   `KnotClient` once the scenario says `done`. The `dhfog` scenario checks its fog on the mobs.
 - **Farfield runs with Mesa told to say 4.6**: it asks for an OpenGL 4.6 context as the window
   opens, llvmpipe has 4.5, and the game's boot error box then waits forever (the log stops at

@@ -122,7 +122,10 @@ jobs:
       - name: Test the CI scripts
         # The scripts that turn the changelog into the testers' Discord messages, the ones
         # that work out the versions, and which events this workflow runs on.
-        run: node --test .github/scripts/*.test.js
+        run: |
+          node --test .github/scripts/*.test.js
+          # What the regression bench plays, the older versions of other mods included.
+          python3 .claude/skills/regression-bench/bench_test.py
 
   # The version the merge releases, worked out once on the merge GitHub prepared, with
   # the same script as the release. Into develop, only with the `testing` or

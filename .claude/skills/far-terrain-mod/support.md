@@ -16,7 +16,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 |---|---|---|---|---|---|---|
 | Found by reflection, off for the session when something is missing | ✅ `VoxyLink` | ✅ `DistantHorizonsLink` | ✅ `LodistanceLink` | 🟡 `FarViewLink` | 🟡 `EcstaticLink` | ✅ `FarfieldLink` (its client API), `FarfieldWorld` (its internals) |
 | Line in `/livinghorizon lod` | ✅ | ✅ | ✅ | 🟡 | 🟡 (says whether its far plane is matched) | ✅ linked |
-| Fallbacks across its versions | ✅ (0.2.18's rename; its shader pipeline looked up only with Iris, #467) | ✅ (2.3 to 3.3.4) | ❌ 0.8.7 only | 🟡 0.1.5 and 0.1.6 (no far mobs, no *Seamless*) to 0.1.7 | ❌ 1.4.1 only; its fog falloff falls back to its default | ❌ 1.3.2 only (API 1, from 1.2.0) |
+| Fallbacks across its versions | ✅ (0.2.18's rename; its shader pipeline looked up only with Iris, #467) | ✅ (2.3 to 3.5.0; its hill played with versions from 2.3.6 to 3.5.0, on 1.20.1, 1.21.1, 1.21.4, 1.21.5, 1.21.11, 26.1, 26.2 and 26.3; on 26.2 with Iris installed only, since it draws no terrain there otherwise without a graphics card; 3.0 to 3.2 through Blaze3D read from its renderer, as the depth layout of 3.1 to 3.3.1) | ❌ 0.8.7 only | 🟡 0.1.5 and 0.1.6 (no far mobs, no *Seamless*) to 0.1.7 | ❌ 1.4.1 only; its fog falloff falls back to its default | ❌ 1.3.2 only (API 1, from 1.2.0) |
 | Counters on our mixins into it | ✅ `renderOpaque` | ✅ its fades | — no mixin into it | — no mixin into it | — no mixin into it | — no mixin into it |
 | Loaders and versions | several | several | Fabric 26.3 only (all it ships) | Forge and NeoForge 1.20.1 to 1.21.4 (all it ships) | NeoForge 1.21.1 only (all it ships) | Fabric 1.20.1 to 26.3, NeoForge 1.21.1 to 26.3, Forge 1.20.1 (all it ships); checked on Fabric 1.21.11 |
 
@@ -33,7 +33,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | World or dimension left without a freeze | ✅ | ✅ (#248) | 🟡 reads take no lock | 🟡 reads take no lock and never call it | 🟡 no wait on it; a closed file is never read (it frees its memory) | 🟡 reads take no lock; its world asked again twice a second |
 | The player's dimension in single player | ✅ | ✅ | 🟡 its world follows the client's level | 🟡 its grid follows the client's level | — overworld only, single player only (all it draws) | 🟡 `LodWorldProvider.current`, its own choice |
 | Parallel reads | ✅ | ✅ | 🟡 | 🟡 a copy of its grid, read without locks | 🟡 its files' own locks | 🟡 its store's reads are thread-safe, each decoded section ours |
-| Terrain far off kept at a lower detail | — | ✅ its coarser database sections read (`DistantHorizonsWorld.coarser`) | — | — | — | 🟡 read at the finest level that holds it, down to 16-block voxels; its seed preview past that |
+| Terrain far off kept at a lower detail | — | ✅ its coarser database sections read, from 3.5.0 in the holes of the finer ones too, as coarse as that version keeps them (`DistantHorizonsWorld.withCoarser`) | — | — | — | 🟡 read at the finest level that holds it, down to 16-block voxels; its seed preview past that |
 
 ## 3. Depth
 
@@ -44,7 +44,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 | Iris's shadow pass left out | ✅ | ✅ | — not under a pack yet | — 1.21.4 at most | — 1.21.1 only | 🟡 same code |
 | Under a shader pack | ✅ Photon | ✅ Iris, Oculus; on 26.3 and 26.4, with OpenGL and Vulkan, the depth Iris 1.12 draws its terrain into (`ShaderPacks.farTerrainDepthView`), translucent step too, the pack's picture unchanged (`dhhill`: Complementary; on 26.4 Bliss, and Photon with its TAAU on and off, too) | ❌ left alone, says why | 🟡 it draws in Iris's terrain phase, the game's projection | ❌ it advises against packs for now | 🟡 the depth it fills for the pack (`IrisLod`), merged; too slow to check headless |
 | A pack's render scale | ✅ | ✅ | ❌ | ❌ not looked at | ❌ | 🟡 same code |
-| Vulkan, 26.3's GPU path | — OpenGL only | ✅ · 🟡 the world's pass split round the entities, the depth given back after them (`SplitPass`), checked on 26.3 and 26.4 with 3.4.1 on an RTX 5050: mobs whole on the ground from 60 to 360 blocks up (`dhclimb`), hidden by its hills (`dhhill`) | ❌ | — 1.21.4 at most | — 1.21.1, OpenGL only | — it draws nothing with Vulkan |
+| Vulkan, 26.3's GPU path | — OpenGL only | ✅ · 🟡 the world's pass split round the entities, the depth given back after them (`SplitPass`), checked on 26.3 and 26.4 with 3.4.1 on an RTX 5050: mobs whole on the ground from 60 to 360 blocks up (`dhclimb`), hidden by its hills (`dhhill`); 3.5.0 on 26.4 headless only, with Complementary too | ❌ | — 1.21.4 at most | — 1.21.1, OpenGL only | — it draws nothing with Vulkan |
 | View bobbing | ✅ | ✅ `DistantHorizonsFrame.inverse` | ✅ its depth does not depend on it | 🟡 the game's own projection | 🟡 its projection and the game's are bobbed the same way | 🟡 its whole inverse view-projection (`DepthMathTest`) |
 | Far planes over the whole range (`DepthMathTest`) | ✅ | ✅ | ✅ moved both ways past half the far plane | — nothing converted · ❌ *Seamless* | 🟡 the game's is its own while it draws | ✅ |
 | *Skip Hidden Mobs* | ✅ | ✅ | ✅ | 🟡 queries; lines of sight with *Seamless* | ❌ its terrain is drawn after the queries; the depth test still hides them | ✅ the queries read the merged depth |

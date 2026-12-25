@@ -32,6 +32,20 @@ public final class Scene {
     private Scene() {
     }
 
+    /**
+     * Runs what a scenario checks, and says how it went before its world closes: with Distant Horizons
+     * the game may hang there for good, and what follows (an error, "done") is never written.
+     */
+    public static void verdict(Scenario scenario, Runnable checks) {
+        try {
+            checks.run();
+        } catch (RuntimeException | Error e) {
+            log("scenario " + scenario.name() + " failed: " + e.getMessage());
+            throw e;
+        }
+        log("scenario " + scenario.name() + " passed");
+    }
+
     public static void log(String line) {
         System.out.println(LOG + line);
     }
@@ -200,7 +214,7 @@ public final class Scene {
     /**
      * Waits until the server ticks the chunks round the player, their mobs with them: a mob summoned
      * in a chunk whose mobs it has not loaded is never ticked nor sent to the client, and the scenario
-     * looking for it sees nothing. Fails when it never does ({@link ServerChunkTasks}).
+     * looking for it sees nothing. Fails when it never does ({@code ServerTaskTimeMixin}).
      */
     private static void waitForServerChunks(ClientGameTestContext context, TestSingleplayerContext world) {
         for (int waited = 0; ; waited += 5) {
@@ -281,9 +295,29 @@ public final class Scene {
     /** Takes a screenshot after letting a few frames settle; where it was saved. */
     public static java.nio.file.Path screenshot(ClientGameTestContext context, Scenario scenario, String name) {
         context.waitTicks(5);
+        context.runOnClient(minecraft -> readySodium());
         java.nio.file.Path path = context.takeScreenshot(scenario.name() + "-" + name);
         log("screenshot " + path);
         return path;
+    }
+
+    /**
+     * Has Sodium work out its terrain's uniforms again. From 0.9.4 it does so once a frame, told apart in a
+     * step of the game's loop that the frame drawn for a test screenshot goes without: on 26.1 it threw there
+     * ("Global terrain uniforms have not been updated"). Nothing to do with a Sodium that has no such step.
+     */
+    private static void readySodium() {
+        try {
+            Class<?> renderer = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer");
+            Object drawing = renderer.getMethod("instanceNullable").invoke(null);
+            if (drawing == null) return;
+            java.lang.reflect.Field field = renderer.getDeclaredField("uniformBufferManager");
+            field.setAccessible(true);
+            Object uniforms = field.get(drawing);
+            if (uniforms != null) uniforms.getClass().getMethod("prepareFrame").invoke(uniforms);
+        } catch (ReflectiveOperationException absent) {
+            // Without Sodium, or with one that needs none of it.
+        }
     }
 
     /**

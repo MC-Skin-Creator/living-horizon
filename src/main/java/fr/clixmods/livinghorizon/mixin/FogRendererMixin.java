@@ -48,6 +48,10 @@ abstract class FogRendererMixin {
                                           float skyEnd, float cloudEnd, Operation<Void> original) {
         original.call(self, buffer, offset, color, environmentalStart, environmentalEnd,
                 renderDistanceStart, renderDistanceEnd, skyEnd, cloudEnd);
+        //? if <26.1 {
+        // Distant Horizons reads the fog's colour every frame through a renderer of its own, whose buffer is never the world's.
+        if (((GameRendererFogAccessor) net.minecraft.client.Minecraft.getInstance().gameRenderer).livinghorizon$fogRenderer() != self) return;
+        //?}
         GpuBuffer written = regularBuffer.currentBuffer();
         // Only where the room was made: a loader that builds the buffer its own way leaves the game's fog.
         DistantHorizonsFog.Ramps far = buffer.capacity() >= offset + FarFog.OFFSET + FogRenderer.FOG_UBO_SIZE

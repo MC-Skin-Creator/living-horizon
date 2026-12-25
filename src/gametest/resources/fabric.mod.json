@@ -9,6 +9,7 @@
   "entrypoints": {
     "fabric-client-gametest": ["fr.clixmods.livinghorizon.gametest.LivingHorizonGameTests"]
   },
+  "mixins": ["livinghorizon-gametest.mixins.json"],
   "depends": {
     "livinghorizon": "*",
     "fabric-client-gametest-api-v1": "*"

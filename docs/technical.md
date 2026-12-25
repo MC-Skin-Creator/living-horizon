@@ -820,7 +820,9 @@ below), and other flyers and swimmers get a flat disc at their own height.
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
   each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsWorld.holds`):
   it keeps its terrain by sections of 4 by 4 chunks, with how far each column was generated, and
-  one small query a section says which of its chunks hold terrain; a column read through its API
+  one small query a section says which of its chunks hold terrain. Where it has no such section, its
+  coarser ones are asked, one level after the other (a column of them stands for several blocks);
+  from 3.5.0 the holes of a section are looked for there too, since it draws those in them; a column read through its API
   loads or builds the section's terrain, a quarter of a second each. A version whose classes
   differ reads columns instead, as Voxy does. Any read of the far world that finds blocks (a
   mob's ground, most often) notes its chunk as terrain too (`DrawnGround.noted`). A chunk found
@@ -1926,9 +1928,19 @@ into the game's. `compat/terrain/mod/DistantHorizonsDepth` reads that depth text
 with, and `FarDepth` converts it into the game's depth the same way (and undoes it after the
 entities).
 
+From 26.1 it may draw through the game's Blaze3D instead of OpenGL. Its API hands that depth over
+from 3.3; versions 3.0 to 3.2 say they have none, so it is read from the public fields of their
+renderer (`BlazeDhMetaRenderer.dhDepthTextureWrapper`). Before 3.3.2 its API does not
+say how its depth is laid out: which end is far comes from its renderer's definition
+(`getRenderDepth`, from 3.1; its OpenGL renderer up to 3.2 is not reversed on 26.2, its Blaze3D one
+is), and the range is the one the game sets OpenGL to, 0..1 from 26.2.
+
 Without a shader pack, Distant Horizons fades the game's picture into its terrain after the
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
-paints its terrain over distant mobs.
+paints its terrain over distant mobs. It knows them by their depth, compared exactly with what the
+entities left: the restore after the entities writes only where the far terrain was merged and
+nothing drawn over it. The game's depth is kept as an integer there (24 bits before 1.21.5, 32
+after), and a figure's depth read and written back came out another one.
 
 **On 26.3**, with Vulkan, or with OpenGL over Distant Horizons without a shader pack (unless
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
@@ -2263,10 +2275,15 @@ game with Distant Horizons (26.3, `--with distanthorizons`), its fog made thick 
 blocks. `/livinghorizon lod` says whose fog the figures get, its ramps in blocks, and how many
 frames it was bound (`FarFog.status`, the *Fog on distant figures* line).
 
+`FogRendererMixin` writes ours next to the game's own fog alone: up to 1.21.11 Distant Horizons calls
+`setupFog` on a `FogRenderer` of its own every frame, to read the fog's colour.
+
 Before 1.21.6 the game's fog is not a buffer but one value (`RenderSystem`'s fog start, end,
 shape and colour; `FogParameters` from 1.21.2), read by every draw until it is set again, and
 a single ramp, smooth (`smoothstep`) from its start to its end. Distant Horizons pushes it out
-to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain. `FarFog.begin` and `end`,
+to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain; from 1.21.2 to 1.21.5 it
+hands the game `FogParameters.NO_FOG` instead, black and clear, so `GameFog.colour` asks the game for
+its fog's colour again. `FarFog.begin` and `end`,
 around the world's entities in `LevelRendererMixin`, set Distant Horizons' fog through
 `compat/terrain/GameFog` and put the game's back: one smooth ramp, in every direction or across the
 ground, its colour's alpha times `max`, fitted by least squares over two render distances

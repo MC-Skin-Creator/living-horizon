@@ -19,7 +19,10 @@ final class GameFog {
 //?} elif >=1.21.2 {
 /*import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogParameters;
+import net.minecraft.client.renderer.FogRenderer;
+import org.joml.Vector4f;
 
 final class GameFog {
     private GameFog() {
@@ -29,6 +32,17 @@ final class GameFog {
         FogParameters fog = RenderSystem.getShaderFog();
         return new float[]{fog.start(), fog.end(), fog.shape() == FogShape.SPHERE ? 0 : 1,
                 fog.red(), fog.green(), fog.blue(), fog.alpha()};
+    }
+
+    // The colour of the fog the game worked out, red, green, blue and alpha. Distant Horizons gives the game no fog
+    // at all in place of its own, black and clear: the colour is asked of the game again.
+    static float[] colour(float[] fog) {
+        if (fog[6] > 0f) return new float[]{fog[3], fog[4], fog[5], fog[6]};
+        Minecraft minecraft = Minecraft.getInstance();
+        float tick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vector4f colour = FogRenderer.computeFogColor(minecraft.gameRenderer.getMainCamera(), tick, minecraft.level,
+                minecraft.options.getEffectiveRenderDistance(), minecraft.gameRenderer.getDarkenWorldAmount(tick));
+        return new float[]{colour.x, colour.y, colour.z, colour.w};
     }
 
     static void set(float[] fog) {
@@ -48,6 +62,10 @@ final class GameFog {
         float[] colour = RenderSystem.getShaderFogColor();
         return new float[]{RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd(),
                 RenderSystem.getShaderFogShape() == FogShape.SPHERE ? 0 : 1, colour[0], colour[1], colour[2], colour[3]};
+    }
+
+    static float[] colour(float[] fog) {
+        return new float[]{fog[3], fog[4], fog[5], fog[6]};
     }
 
     static void set(float[] fog) {

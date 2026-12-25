@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -17,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Guessed mobs over Distant Horizons' terrain (`--with distanthorizons`, 26.3): with <i>Only Over
@@ -49,35 +51,41 @@ public final class GuessedGroundScenario implements Scenario {
                 .setUseConsistentSettings(false)
                 .adjustSettings(settings -> settings.setSeed("living horizon"))
                 .create()) {
-            Scene.command(world, "gamerule advance_time false");
-            Scene.command(world, "time set noon");
-            Scene.command(world, "weather clear");
-            int[] last = null;
-            for (int round = 0; round < 18; round++) {
-                context.waitTicks(200);
-                int[] counts = count(context, (round + 1) * 10);
-                last = counts;
-                if (counts[1] > 20 && round >= 5) break;
-            }
-            Scene.screenshot(context, this, "guessed");
-            if (last != null && last[2] > Math.max(2, last[1] / 20)) {
-                throw new AssertionError("guessedground: " + last[2] + " guessed mobs judged over the void where Distant Horizons has terrain, of "
-                        + last[1]);
-            }
+            Scene.verdict(this, () -> look(context, world));
         } finally {
             Scene.configure(context, config -> config.debugBoxes = false);
         }
     }
 
+    private void look(ClientGameTestContext context, TestSingleplayerContext world) {
+        Scene.command(world, "gamerule advance_time false");
+        Scene.command(world, "time set noon");
+        Scene.command(world, "weather clear");
+        int[] last = null;
+        for (int round = 0; round < 18; round++) {
+            context.waitTicks(200);
+            int[] counts = count(context, (round + 1) * 10);
+            last = counts;
+            if (counts[1] > 20 && round >= 5) break;
+        }
+        Scene.screenshotFrame(context, this, "guessed");
+        if (last != null && last[0] == 0) throw new AssertionError("guessedground: no column read directly, nothing was compared");
+        if (last != null && last[2] > Math.max(2, last[1] / 20)) {
+            throw new AssertionError("guessedground: " + last[2] + " guessed mobs judged over the void where Distant Horizons has terrain, of "
+                    + last[1]);
+        }
+    }
+
     /** Guessed mobs whose column is read through Distant Horizons' API, a quarter of a second each. */
     private static final int SAMPLE = 40;
+    private static final long AGAIN_NANOS = 15_000_000_000L;
     private static final long REFERENCE_NANOS = 30_000_000_000L;
-    private static boolean failureLogged;
+    private static volatile boolean failureLogged;
 
     /**
      * {sampled, with terrain in Distant Horizons, void though terrain, void without, unknown,
      * terrain} for a sample of the guessed mobs chosen now: the mod's answer asked of DrawnGround
-     * as the frame does, then Distant Horizons read directly on this thread, outside the mod's
+     * as the frame does, then Distant Horizons read directly, outside the mod's
      * readers, whose queue the guessed mobs' own ground reads fill.
      */
     private static int[] count(ClientGameTestContext context, int seconds) {
@@ -104,9 +112,20 @@ public final class GuessedGroundScenario implements Scenario {
                 + context.computeOnClient(minecraft -> DrawnGround.status() + "; " + FarWorld.status() + " " + FarWorld.details()
                 + " drawn to " + (int) FarWorld.drawnDistance()));
         int[] counts = new int[6];
+        FarWorldSource source = source();
+        Object opened = source == null ? null : context.computeOnClient(minecraft -> open(source));
         long started = System.nanoTime();
-        for (int i = 0; i < spots.size() && System.nanoTime() - started < REFERENCE_NANOS; i++) {
-            Boolean terrain = column((int) Math.floor(spots.get(i)[0]), (int) Math.floor(spots.get(i)[1]));
+        List<CompletableFuture<Boolean>> reads = new ArrayList<>();
+        for (double[] spot : opened == null ? List.<double[]>of() : spots) {
+            reads.add(column(source, opened, (int) Math.floor(spot[0]), (int) Math.floor(spot[1])));
+        }
+        // The game goes on meanwhile: a read may wait for its thread, which this one holds.
+        while (!reads.stream().allMatch(CompletableFuture::isDone) && System.nanoTime() - started < REFERENCE_NANOS) {
+            context.waitTick();
+        }
+        askAgain(context, spots, answers, reads);
+        for (int i = 0; i < reads.size(); i++) {
+            Boolean terrain = reads.get(i).getNow(null);
             if (terrain == null) continue;
             counts[0]++;
             if (terrain) counts[1]++;
@@ -122,30 +141,65 @@ public final class GuessedGroundScenario implements Scenario {
         return counts;
     }
 
-    /** Whether Distant Horizons holds blocks at this column, through its API; null when it did not answer. */
-    private static Boolean column(int x, int z) {
+    /**
+     * Asks the mod again about the mobs it said over the void where Distant Horizons has terrain:
+     * that terrain may have come since, and a chunk found empty is asked again after 10 s at most.
+     */
+    private static void askAgain(ClientGameTestContext context, List<double[]> spots, String[] answers, List<CompletableFuture<Boolean>> reads) {
+        long started = System.nanoTime();
+        int before = 0, late;
+        do {
+            late = 0;
+            for (int i = 0; i < reads.size(); i++) {
+                if (!answers[i].equals("VOID") || !Boolean.TRUE.equals(reads.get(i).getNow(null))) continue;
+                double[] spot = spots.get(i);
+                answers[i] = context.computeOnClient(minecraft -> answer(minecraft, spot[0], spot[1]));
+                if (answers[i].equals("VOID")) late++;
+            }
+            before = Math.max(before, late);
+            if (late > 0) context.waitTick();
+        } while (late > 0 && System.nanoTime() - started < AGAIN_NANOS);
+        if (before > 0) {
+            Scene.log("guessedground: " + before + " judged void as terrain came, " + late + " still after "
+                    + (System.nanoTime() - started) / 1_000_000 + " ms");
+        }
+    }
+
+    private static FarWorldSource source() {
         try {
             Method source = FarWorld.class.getDeclaredMethod("source");
             source.setAccessible(true);
-            Object lod = source.invoke(null);
-            if (lod == null) return null;
-            Class<?> type = Class.forName("fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource");
-            Method open = FarWorld.class.getDeclaredMethod("open", type);
-            open.setAccessible(true);
-            Object world = open.invoke(null, lod);
-            if (world == null) return null;
-            Method column = type.getDeclaredMethod("column", Object.class, int.class, int.class);
-            column.setAccessible(true);
-            return column.invoke(lod, world, x, z) != null;
+            return (FarWorldSource) source.invoke(null);
         } catch (ReflectiveOperationException e) {
-            // Unanswered, or no world: not counted, and the first reason logged.
-            if (!failureLogged) {
-                failureLogged = true;
-                Throwable cause = e.getCause() != null ? e.getCause() : e;
-                Scene.log("guessedground: a direct read of Distant Horizons gave no answer: " + cause);
-            }
-            return null;
+            throw new AssertionError("FarWorld.source: " + e, e);
         }
+    }
+
+    private static Object open(FarWorldSource source) {
+        try {
+            return source.open();
+        } catch (Throwable e) {
+            throw new AssertionError("Distant Horizons' world did not open: " + e, e);
+        }
+    }
+
+    /**
+     * Whether Distant Horizons holds blocks at this column, through its API; null when it did not
+     * answer. On a thread of its own: Distant Horizons asks for the game, refused on the tests' one.
+     */
+    private static CompletableFuture<Boolean> column(FarWorldSource source, Object opened, int x, int z) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return source.column(opened, x, z) != null;
+            } catch (Throwable e) {
+                // Unanswered: not counted, and the first reason logged.
+                if (!failureLogged) {
+                    failureLogged = true;
+                    Scene.log("guessedground: a direct read of Distant Horizons gave no answer: " + e);
+                }
+                return null;
+            }
+        });
     }
 
     private static String answer(Minecraft minecraft, double x, double z) {

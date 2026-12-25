@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -48,6 +49,8 @@ final class DistantHorizonsWorld implements FarWorldSource {
     private volatile @Nullable MethodHandle generationSteps;
     private MethodHandle dhWorld, loadedLevels, levelWrapper, dataProvider, providerRepo, sectionAt, newBytes, bytesOf;
     private @Nullable MethodHandle timestampAt;
+    /** The detail of its coarsest sections, as it says it: 15 or 14 (16 384 blocks across) up to 3.4.1, 26 from 3.5.0. */
+    private int coarsest = 14;
     /** Sections asked of its database, and those holding at least one chunk. */
     private final AtomicInteger sections = new AtomicInteger(), sectionsHeld = new AtomicInteger();
 
@@ -84,11 +87,17 @@ final class DistantHorizonsWorld implements FarWorldSource {
         final ConcurrentHashMap<Long, Long> tops = new ConcurrentHashMap<>();
         /** Which chunks of each section its database holds ({@link #holds}), and when that was read. */
         final ConcurrentHashMap<Long, long[]> held = new ConcurrentHashMap<>();
+        /** Its coarser sections, shared by many 64-block ones ({@link #coarseSteps}). */
+        final ConcurrentHashMap<Long, Steps> coarse = new ConcurrentHashMap<>();
         /** The database of the level last asked about, and that level. */
         volatile @Nullable Database database;
     }
 
     private record Database(Object level, Object repo) {
+    }
+
+    /** How far each column of a section was generated ({@code x * 64 + z}, 0 never), empty where there is no such section, and when it was read. */
+    private record Steps(byte[] columns, long readAt) {
     }
 
     /** A level opened for a read, in the era it was opened in. */
@@ -404,6 +413,8 @@ final class DistantHorizonsWorld implements FarWorldSource {
             newBytes = lookup.findConstructor(bytes, MethodType.methodType(void.class));
             bytesOf = lookup.findVirtual(bytes, "toByteArray", MethodType.methodType(byte[].class));
             timestampAt = Links.optional(lookup, repo, "getTimestampForPos", MethodType.methodType(Long.class, long.class));
+            Field root = Links.optionalField(provider, "ROOT_SECTION_DETAIL_LEVEL");
+            if (root != null) coarsest = root.getByte(null);
             generationSteps = lookup.findVirtual(repo, "getColumnGenerationStepForPos", MethodType.methodType(void.class, long.class, bytes));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             generationSteps = null;
@@ -451,66 +462,84 @@ final class DistantHorizonsWorld implements FarWorldSource {
         Object repo = repoOf(opened);
         if (repo == null) return null;
         long section = (long) sectionAt.invoke((byte) 6, sx, sz);
-        Object list = newBytes.invoke();
-        steps.invoke(repo, section, list);
-        byte[] generated = (byte[]) bytesOf.invoke(list);
-        sections.incrementAndGet();
-        if (generated.length == 0) {
-            // No steps: no such section, unless a row without them (cannot tell, then).
-            if (timestampAt != null && timestampAt.invoke(repo, section) != null) return null;
-            // Far off, Distant Horizons often keeps only coarser sections (generated there at a lower
-            // detail): 128 blocks and up, each column standing for several blocks. Read at the
-            // finest alone, all of its far terrain read as void (the End's islands past 1300 m).
-            return coarser(steps, repo, sx, sz);
-        }
-        if (generated.length != 64 * 64) return null;
-        long mask = 0;
-        // A column at (x, z) within the section is at x * 64 + z; 0 is a column never generated.
-        for (int chunk = 0; chunk < 16; chunk++) {
-            int fromX = (chunk >> 2) * 16, fromZ = (chunk & 3) * 16;
-            search:
-            for (int i = 0; i < 16; i++) {
-                for (int j = 0; j < 16; j++) {
-                    if (generated[(fromX + i) * 64 + fromZ + j] != 0) {
-                        mask |= 1L << chunk;
-                        break search;
-                    }
-                }
-            }
-        }
+        byte[] generated = steps(steps, repo, section);
+        // No steps: no such section, unless a row without them (cannot tell, then).
+        if (generated.length == 0 && timestampAt != null && timestampAt.invoke(repo, section) != null) return null;
+        if (generated.length != 0 && generated.length != COLUMNS) return null;
+        long mask = withCoarser(generated, sx, sz, coarsest,
+                (detail, x, z) -> coarseSteps(steps, repo, opened.era, (long) sectionAt.invoke((byte) detail, x, z)));
         if (mask != 0) sectionsHeld.incrementAndGet();
         return mask;
     }
 
-    /** The coarsest sections looked at for a chunk missing at the finest: 4096 blocks across. */
-    private static final int COARSEST = 12;
+    /** The columns of the section of a detail level at a place, in sections of that level, as {@link #steps}. */
+    interface CoarseSections {
+        byte[] at(int detail, int x, int z) throws Throwable;
+    }
 
     /**
-     * The chunks of a 64-block section that a coarser section holds terrain in, from the finest
-     * coarser one that exists: a bit each, as {@link #chunksHeld}; 0 where none does.
+     * The chunks of a 64-block section held at the finest ({@code finest}, empty where there is no
+     * such section), or in its coarser sections. Far off, Distant Horizons often keeps only coarser
+     * ones (generated there at a lower detail): 128 blocks and up, each column standing for several
+     * blocks. Read at the finest alone, all of its far terrain read as void (the End's islands past
+     * 1300 m). Up to 3.4.1 the finest section that exists is the one drawn, its holes seen as holes;
+     * from 3.5.0 a coarser one is drawn over them, until those are generated.
      */
-    private long coarser(MethodHandle steps, Object repo, int sx, int sz) throws Throwable {
-        for (int detail = 7; detail <= COARSEST; detail++) {
+    static long withCoarser(byte[] finest, int sx, int sz, int coarsest, CoarseSections sections) throws Throwable {
+        boolean fillsHoles = coarsest > COARSEST_LEAVING_HOLES;
+        boolean found = finest.length == COLUMNS;
+        long mask = found ? sectionMask(finest, sx, sz, 0) : 0;
+        for (int detail = 7; detail <= coarsest && mask != ALL_CHUNKS && (fillsHoles || !found); detail++) {
             int shift = detail - 6;
-            long section = (long) sectionAt.invoke((byte) detail, sx >> shift, sz >> shift);
-            Object list = newBytes.invoke();
-            steps.invoke(repo, section, list);
-            byte[] generated = (byte[]) bytesOf.invoke(list);
-            sections.incrementAndGet();
-            if (generated.length != 64 * 64) continue;
-            long mask = coarseMask(generated, sx, sz, shift);
-            if (mask != 0) sectionsHeld.incrementAndGet();
-            return mask;
+            byte[] generated = sections.at(detail, sx >> shift, sz >> shift);
+            if (generated.length != COLUMNS) continue;
+            found = true;
+            mask |= sectionMask(generated, sx, sz, shift);
         }
-        return 0L;
+        return mask;
+    }
+
+    /** The coarsest detail kept by the versions that leave the holes of a section as they are: 15 up to 3.2, 14 up to 3.4.1. */
+    private static final int COARSEST_LEAVING_HOLES = 15;
+
+    /** The columns of a section, 64 by 64 at every detail. */
+    private static final int COLUMNS = 64 * 64;
+    /** The 16 chunks of a 64-block section, a bit each. */
+    private static final long ALL_CHUNKS = 0xFFFFL;
+    /** Coarser sections kept, 4 kB each at most. */
+    private static final int COARSE_KEPT = 2_000;
+
+    /** How far each column of a section was generated, from its database: empty where it has no such section. */
+    private byte[] steps(MethodHandle steps, Object repo, long section) throws Throwable {
+        Object list = newBytes.invoke();
+        steps.invoke(repo, section, list);
+        sections.incrementAndGet();
+        return (byte[]) bytesOf.invoke(list);
+    }
+
+    /** {@link #steps} of a coarser section, kept for {@link #HELD_NANOS}: thousands of 64-block sections ask for the same ones. */
+    private byte[] coarseSteps(MethodHandle steps, Object repo, Era era, long section) throws Throwable {
+        long now = System.nanoTime();
+        Steps known = era.coarse.get(section);
+        if (known == null || now - known.readAt > HELD_NANOS) {
+            if (era.coarse.size() > COARSE_KEPT) era.coarse.clear();
+            era.coarse.put(section, known = new Steps(steps(steps, repo, section), now));
+        }
+        return known.columns;
     }
 
     /**
      * The chunks of the 64-block section {@code (sx, sz)} held in a section {@code shift} detail
-     * levels coarser, from its columns' generation steps ({@code x * 64 + z}, 0 never generated):
-     * a column covers 2^shift blocks, and the 64-block section is 64 >> shift of them from a corner.
+     * levels coarser (0: that section itself), from its columns' generation steps ({@code x * 64 + z},
+     * 0 never generated): a bit each, {@code x * 4 + z}. A column covers 2^shift blocks. Up to a
+     * shift of 6 the 64-block section is {@code 64 >> shift} columns from a corner; past it, it lies
+     * within a single column, which Distant Horizons only marks once all of it is generated.
      */
-    static long coarseMask(byte[] generated, int sx, int sz, int shift) {
+    static long sectionMask(byte[] generated, int sx, int sz, int shift) {
+        if (shift > 6) {
+            int x = sx >> (shift - 6) & 63, z = sz >> (shift - 6) & 63;
+            return generated[x * 64 + z] != 0 ? ALL_CHUNKS : 0L;
+        }
         int span = 64 >> shift, fromX = (sx & ((1 << shift) - 1)) * span, fromZ = (sz & ((1 << shift) - 1)) * span;
         // A chunk's 16 blocks, as columns of that section: one at least.
         int cols = Math.max(1, 16 >> shift);
@@ -585,20 +614,32 @@ final class DistantHorizonsWorld implements FarWorldSource {
      */
     private Object cache(Opened opened) throws Throwable {
         Cached cached = caches.get();
-        if (cached == null || cached.level != opened.level || cached.era != opened.era) {
-            if (cached != null && cached.cache != null) clearCache.invoke(cached.cache);
-            // Without a cache (before 2.4), Distant Horizons reads without one.
-            cached = new Cached(opened.level, softCache == null ? null : softCache.invoke(terrainRepo.invoke()), opened.era);
-            caches.set(cached);
-        } else if (cached.cache != null) {
-            long now = System.nanoTime();
-            if (now - cached.emptied > RENEW_NANOS || cached.missed && now - cached.emptied > MISSED_NANOS) {
-                clearCache.invoke(cached.cache);
-                cached.emptied = now;
-                cached.missed = false;
-            }
+        boolean same = cached != null && cached.level == opened.level && cached.era == opened.era;
+        long now = System.nanoTime();
+        if (same && (cached.cache == null || now - cached.emptied <= (cached.missed ? MISSED_NANOS : RENEW_NANOS))) return cached.cache;
+        boolean emptied = cached != null && cached.cache != null && emptied(clearCache, cached.cache);
+        if (same && emptied) {
+            cached.emptied = now;
+            cached.missed = false;
+            return cached.cache;
         }
+        // Without a cache (before 2.4), Distant Horizons reads without one.
+        cached = new Cached(opened.level, softCache == null ? null : softCache.invoke(terrainRepo.invoke()), opened.era);
+        caches.set(cached);
         return cached.cache;
+    }
+
+    /**
+     * Empties a cache, or says it could not: up to 3.2 Distant Horizons takes entries out of the map it
+     * is walking, which throws now and then. What it holds is softly held, so such a cache is let go.
+     */
+    static boolean emptied(MethodHandle clear, Object cache) throws Throwable {
+        try {
+            clear.invoke(cache);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**

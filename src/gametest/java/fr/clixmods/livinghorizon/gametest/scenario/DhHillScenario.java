@@ -18,6 +18,8 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -35,6 +37,10 @@ public final class DhHillScenario implements Scenario {
     private static final int ENOUGH = 80;
     /** Columns left out at each edge: Photon's antialiasing flickers there, the mod off too. */
     private static final int EDGE = 3;
+    /** Ticks Distant Horizons is given to draw the whole hill. */
+    private static final int BUILT_WITHIN = 6000;
+    /** Pictures of each kind (with the mobs or not, with the merge or not), taken by turns. */
+    private static final int ROUNDS = 3;
 
     @Override
     public String name() {
@@ -58,8 +64,10 @@ public final class DhHillScenario implements Scenario {
             config.onlyOverTerrain = false;
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
-            build(context, world);
-            look(context);
+            Scene.verdict(this, () -> {
+                build(context, world);
+                look(context);
+            });
         } finally {
             context.runOnClient(minecraft -> {
                 minecraft.options.renderDistance().set(12);
@@ -119,6 +127,10 @@ public final class DhHillScenario implements Scenario {
         }
     }
 
+    private static boolean hill(BufferedImage picture) {
+        return hill(picture, 0.2) && hill(picture, 0.4) && hill(picture, 0.6) && hill(picture, 0.8);
+    }
+
     /** Whether the hill stands over the horizon at a place of the picture: not the colour of the sky above it. */
     private static boolean hill(BufferedImage picture, double across) {
         int x = (int) (picture.getWidth() * across);
@@ -132,8 +144,7 @@ public final class DhHillScenario implements Scenario {
             minecraft.options.renderDistance().set(4);
             minecraft.options.fov().set(30);
         });
-        // Distant Horizons builds the hill into its own terrain at its own pace.
-        context.waitTicks(600);
+        waitForHill(context);
 
         BufferedImage merged = shot(context, "merged", config -> { });
         String depth = context.computeOnClient(minecraft -> FarDepth.state());
@@ -143,9 +154,25 @@ public final class DhHillScenario implements Scenario {
             config.depthOcclusion = false;
             config.distantMobs = false;
         });
-        int front = changed(merged, mergedBare, true), behind = changed(merged, mergedBare, false);
-        int through = changed(alone, aloneBare, false);
-        int untouched = changed(mergedBare, aloneBare);
+        // The edges of Distant Horizons' own terrain move a pixel now and then, merge or not, and its grass
+        // changes: a pixel counts only when every picture of one kind differs from every one of the other.
+        List<BufferedImage> mobs = new ArrayList<>(List.of(merged)), mobsAlone = new ArrayList<>(List.of(alone));
+        List<BufferedImage> with = new ArrayList<>(List.of(mergedBare)), without = new ArrayList<>(List.of(aloneBare));
+        for (int round = 1; round < ROUNDS; round++) {
+            mobs.add(shot(context, "merged-" + round, config -> { }));
+            with.add(shot(context, "merged-bare-" + round, config -> config.distantMobs = false));
+            mobsAlone.add(shot(context, "alone-" + round, config -> config.depthOcclusion = false));
+            without.add(shot(context, "alone-bare-" + round, config -> {
+                config.depthOcclusion = false;
+                config.distantMobs = false;
+            }));
+        }
+        int front = changed(mobs, with, true), behind = changed(mobs, with, false);
+        int through = changed(mobsAlone, without, false);
+        int untouched = changed(with, without);
+        Scene.log("dhhill: with no mob, one picture with the merge and one without differ by " + changed(mergedBare, aloneBare)
+                + " pixels, two without it by " + changed(without.get(0), without.get(1)) + " and " + changed(without.get(1), without.get(2))
+                + ", all of those with it from all of those without by " + untouched);
         Scene.log(String.format("dhhill: %d pixels of mobs before the hill, %d behind it, %d through it with the far depth off;"
                 + " %d pixels changed with no mob; far depth: %s", front, behind, through, untouched, depth));
         shot(context, "view", config -> config.debugDepthView = 2);
@@ -155,7 +182,7 @@ public final class DhHillScenario implements Scenario {
         int skipped = context.computeOnClient(minecraft -> OcclusionQueries.culled());
         Scene.log("dhhill: " + skipped + " mobs skipped as hidden; " + context.computeOnClient(minecraft -> OcclusionQueries.state()));
 
-        if (!hill(aloneBare, 0.2) || !hill(aloneBare, 0.6) || !hill(aloneBare, 0.8)) {
+        if (!hill(aloneBare)) {
             throw new AssertionError("dhhill: Distant Horizons does not draw the whole hill, the picture says nothing");
         }
         if (front < ENOUGH) throw new AssertionError("dhhill: the mobs before the hill are not drawn (" + front + " pixels)");
@@ -165,6 +192,22 @@ public final class DhHillScenario implements Scenario {
         }
         if (untouched > ENOUGH) throw new AssertionError("dhhill: merging the depth changed " + untouched + " pixels with no mob there");
         if (skipped < 10) throw new AssertionError("dhhill: Skip Hidden Mobs skips " + skipped + " of the 10 mobs behind the hill");
+    }
+
+    /** Distant Horizons builds the hill into its own terrain at its own pace: minutes on a busy machine, seconds on another. */
+    private void waitForHill(ClientGameTestContext context) {
+        for (int waited = 0; waited < BUILT_WITHIN; waited += 200) {
+            context.waitTicks(200);
+            BufferedImage bare = shot(context, "waiting", config -> {
+                config.depthOcclusion = false;
+                config.distantMobs = false;
+            });
+            if (!hill(bare)) continue;
+            Scene.log("dhhill: the whole hill drawn within " + (waited + 200) + " ticks");
+            // Its neighbours, and the finer sections still to come.
+            context.waitTicks(200);
+            return;
+        }
     }
 
     private BufferedImage shot(ClientGameTestContext context, String name, Consumer<FarConfig> change) {
@@ -186,21 +229,34 @@ public final class DhHillScenario implements Scenario {
     }
 
     private static int changed(BufferedImage a, BufferedImage b) {
-        return changed(a, b, true) + changed(a, b, false);
+        return changed(List.of(a), List.of(b));
+    }
+
+    private static int changed(List<BufferedImage> some, List<BufferedImage> others) {
+        return changed(some, others, true) + changed(some, others, false);
     }
 
     /**
-     * The pixels that differ in one half of the picture, where the mobs stand: under the horizon,
+     * The pixels of one half of the picture that differ between each of some and each of others, where the mobs stand: under the horizon,
      * since Distant Horizons' clouds move, over the hand, and short of the picture's edges.
      */
-    private static int changed(BufferedImage a, BufferedImage b, boolean left) {
-        int w = a.getWidth(), changed = 0;
-        for (int y = a.getHeight() / 2; y < a.getHeight() * 7 / 10; y++) {
+    private static int changed(List<BufferedImage> some, List<BufferedImage> others, boolean left) {
+        int w = some.get(0).getWidth(), h = some.get(0).getHeight(), changed = 0;
+        for (int y = h / 2; y < h * 7 / 10; y++) {
             for (int x = left ? EDGE : w / 2; x < (left ? w / 2 : w - EDGE); x++) {
-                if (difference(a.getRGB(x, y), b.getRGB(x, y)) > CHANGED) changed++;
+                if (differs(some, others, x, y)) changed++;
             }
         }
         return changed;
+    }
+
+    private static boolean differs(List<BufferedImage> some, List<BufferedImage> others, int x, int y) {
+        for (BufferedImage a : some) {
+            for (BufferedImage b : others) {
+                if (difference(a.getRGB(x, y), b.getRGB(x, y)) <= CHANGED) return false;
+            }
+        }
+        return true;
     }
 
     private static int difference(int p, int q) {
