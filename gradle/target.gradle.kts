@@ -228,6 +228,7 @@ extra["lhMixins"] = buildList {
     if (atLeast("1.21.6")) {
         // Voxy's fog on the entities: the overworld's own fog past the render distance came in 1.21.6.
         add("FogRendererMixin")
+        if (!atLeast("26.1")) add("GameRendererFogAccessor")
         add("GuiRendererMixin")
     } else {
         add("LevelRendererTargetMixin")
@@ -260,6 +261,7 @@ extra["lhMixins"] = buildList {
     // The end of a screen's set-up, shown again or resized too: the Options screen's button.
     add("ScreenInitMixin")
     add("TextureManagerMixin")
+    add("VoxyInstanceMixin")
     add("VoxyRenderSystemMixin")
 }.sorted().joinToString(",\n    ") { "\"$it\"" }
 

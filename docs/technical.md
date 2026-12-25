@@ -820,7 +820,9 @@ below), and other flyers and swimmers get a flat disc at their own height.
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
   each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsWorld.holds`):
   it keeps its terrain by sections of 4 by 4 chunks, with how far each column was generated, and
-  one small query a section says which of its chunks hold terrain; a column read through its API
+  one small query a section says which of its chunks hold terrain. Where it has no such section, its
+  coarser ones are asked, one level after the other (a column of them stands for several blocks);
+  from 3.5.0 the holes of a section are looked for there too, since it draws those in them; a column read through its API
   loads or builds the section's terrain, a quarter of a second each. A version whose classes
   differ reads columns instead, as Voxy does. Any read of the far world that finds blocks (a
   mob's ground, most often) notes its chunk as terrain too (`DrawnGround.noted`). A chunk found
@@ -1838,6 +1840,26 @@ installed or off and why, the fallbacks in use, and how often the mixins into Vo
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.
 
+Voxy changed its renderer more than any of them, and players keep each version with its game:
+
+| Voxy | Minecraft | What the mod does differently |
+|---|---|---|
+| 0.1 | 1.20.4 | Its renderer is `VoxelCore`. Always writes its depth into the game's, so there is nothing to merge. Its sections' voxels are a field, its blocks' opacity is not kept, its world is closed without waiting for its readers |
+| 0.2.0 to 0.2.2 | 1.21.6, 1.21.7 | `VoxyRenderSystem`, without a pipeline: always writes its depth too; its world is a field of it |
+| 0.2.4 to 0.2.6 | 1.21.6 to 1.21.10 | The level renderer hands the renderer over (`getVoxyRenderSystem()`). 0.2.4 writes its depth whatever the pack says, and takes part in a shader pack only in a game started with `-Dvoxy.enableExperimentalIrisPipeline=true`: without it its terrain does not show under a pack |
+| 0.2.7 to 0.2.14 | 1.21.9 to 1.21.11, 26.1 | `IGetVoxyRenderSystem.getNullable()`; its own depth is OpenGL's usual one |
+| 0.2.15, 0.2.16 | 1.21.11, 26.1 | `RenderProperties` says how its depth is laid out |
+| 0.2.17 to 0.2.21 | 26.1.2 to 26.3 | The same method on `IVoxyRenderSystemHolder`; from 0.2.19, `getFogMode()` for its fog |
+
+`VoxyRenderer` finds the renderer and the world of each; `VoxyLink` and `VoxyWorld` ask for the rest with
+fallbacks. A version neither knows has a world the mod never reads: distant mobs are drawn there without
+asking what is under them (`FarWorld.unreadable`), rather than all hidden by *Only Over Terrain*.
+
+Voxy closes its world with the player still in theirs (`/voxy reload`, *Enable Voxy* turned off), and
+waits on the game's thread, with no time limit, until nobody holds a section of it. The mod's readers keep
+some between two reads, so `VoxyInstanceMixin` has them let go first (`FarWorld.closing`), and that world
+is not opened again. The `voxyreload` scenario checks it, `voxyhill` the rest.
+
 ### Shader packs
 
 Shader packs are reached the way the far-terrain mods are: through adapters, and nothing else in
@@ -1934,6 +1956,12 @@ The pack still finds the depth it expects.
   the bottom left corner of the depth texture and says so to Voxy (`useViewportDims`). Voxy's
   depth, the depth view and the occlusion queries all go in that corner too.
 
+Some versions fail under a pack by themselves. Under Complementary (headless, software OpenGL), both
+of these fail the same way with this mod's rendering mixins taken out: on 26.2, Voxy 0.2.19 with
+Sodium 0.9.2 and Iris 1.11.4 draws no far terrain at all (with Sodium 0.9.1 and Iris 1.11.2 it does,
+and the merge hides the mobs behind it); on 1.21.11, Voxy 0.2.13 with Iris 1.10.7 stops the game in its
+own `DepthFramebuffer` ("Framebuffer incomplete", a viewport of no size).
+
 ### Distant Horizons
 
 Distant Horizons draws its terrain into a framebuffer of its own and never writes its depth
@@ -1941,9 +1969,19 @@ into the game's. `compat/terrain/mod/DistantHorizonsDepth` reads that depth text
 with, and `FarDepth` converts it into the game's depth the same way (and undoes it after the
 entities).
 
+From 26.1 it may draw through the game's Blaze3D instead of OpenGL. Its API hands that depth over
+from 3.3; versions 3.0 to 3.2 say they have none, so it is read from the public fields of their
+renderer (`BlazeDhMetaRenderer.dhDepthTextureWrapper`). Before 3.3.2 its API does not
+say how its depth is laid out: which end is far comes from its renderer's definition
+(`getRenderDepth`, from 3.1; its OpenGL renderer up to 3.2 is not reversed on 26.2, its Blaze3D one
+is), and the range is the one the game sets OpenGL to, 0..1 from 26.2.
+
 Without a shader pack, Distant Horizons fades the game's picture into its terrain after the
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
-paints its terrain over distant mobs.
+paints its terrain over distant mobs. It knows them by their depth, compared exactly with what the
+entities left: the restore after the entities writes only where the far terrain was merged and
+nothing drawn over it. The game's depth is kept as an integer there (24 bits before 1.21.5, 32
+after), and a figure's depth read and written back came out another one.
 
 **On 26.3**, with Vulkan, or with OpenGL over Distant Horizons without a shader pack (unless
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
@@ -2166,7 +2204,7 @@ On 26.3's GPU device path the same rectangle holds Distant Horizons' merge and i
 (`FarDepth.gpuRegion`); the `dhregion` scenario checks that its picture and the mobs hidden are
 the same as over the whole screen.
 
-Voxy's depth blit (0.2.16 to 0.2.20) leaves the scissor alone; one that turned it off would be
+Voxy's depth blit (0.2.4 to 0.2.21) leaves the scissor alone; one that turned it off would be
 caught after the blit and the whole texture used from then on. The `depthregion` scenario
 checks the rectangle and that the occlusion queries answer the same with it as without.
 
@@ -2237,7 +2275,7 @@ From 1.21.6 the game fogs the world twice: a render distance fog at the edge of 
 chunks, and an environmental fog, linear from its start to its end (0 to 1024 blocks in a
 clear overworld, nearer in rain). Voxy removes the first while it draws, and fogs its own
 terrain with the second, which it stops growing past a limit: the render distance, at least
-320 blocks, times the square root of 3 (1.5 render distances before Voxy 0.2.6). The game's
+320 blocks, times the square root of 3 (1.5 render distances up to Voxy 0.2.6). The game's
 fog on entities has no such limit: past it, a far mob was paler than the land under it, down
 to a flat patch of fog colour near the fog's end.
 
@@ -2278,10 +2316,15 @@ game with Distant Horizons (26.3, `--with distanthorizons`), its fog made thick 
 blocks. `/livinghorizon lod` says whose fog the figures get, its ramps in blocks, and how many
 frames it was bound (`FarFog.status`, the *Fog on distant figures* line).
 
+`FogRendererMixin` writes ours next to the game's own fog alone: up to 1.21.11 Distant Horizons calls
+`setupFog` on a `FogRenderer` of its own every frame, to read the fog's colour.
+
 Before 1.21.6 the game's fog is not a buffer but one value (`RenderSystem`'s fog start, end,
 shape and colour; `FogParameters` from 1.21.2), read by every draw until it is set again, and
 a single ramp, smooth (`smoothstep`) from its start to its end. Distant Horizons pushes it out
-to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain. `FarFog.begin` and `end`,
+to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain; from 1.21.2 to 1.21.5 it
+hands the game `FogParameters.NO_FOG` instead, black and clear, so `GameFog.colour` asks the game for
+its fog's colour again. `FarFog.begin` and `end`,
 around the world's entities in `LevelRendererMixin`, set Distant Horizons' fog through
 `compat/terrain/GameFog` and put the game's back: one smooth ramp, in every direction or across the
 ground, its colour's alpha times `max`, fitted by least squares over two render distances

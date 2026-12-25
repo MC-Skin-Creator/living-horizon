@@ -165,6 +165,31 @@ that changes the support of Voxy, Distant Horizons or another such mod. A mod wh
 entities or player looks are drawn far away: the `creature-mod` skill
 (`.claude/skills/creature-mod/`), its `support.md` updated the same way.
 
+## A newer version of a mod never breaks the older ones
+
+Supporting a newer version of another mod (Distant Horizons, Voxy, Iris, a creature mod) must
+**never** change or break what already works with the versions before it: players keep old ones for
+years. Before such a pull request is opened:
+
+- for each behaviour the new code relies on, check that the older versions have it too, in their
+  code (decompiled, never copied), not only that the classes and methods still exist. What only the
+  new version does goes behind a test of what that version has, and the older ones keep the code
+  path they had;
+- compare what the change reaches (names, types, constants) with `javap` across every version
+  supported, not only the one just before;
+- add a unit test of the older versions' behaviour, which fails if the new one's applies to them;
+- run the game tests with the new version, the one before it, and the oldest that runs there. The
+  pull request says which versions were run, and which were only compared;
+- add the version that was the newest until then to the regression bench, as a profile of its own
+  (`distanthorizons@3.4`; `bench.toml`, *Older versions of a mod* in its `SKILL.md`), and run those
+  profiles there: each plays the scenarios of its mod (`dhhill` and `guessedground`, `voxyhill` and
+  `voxyreload`) with no shader pack.
+
+What this comes from: Distant Horizons 3.5.0 draws coarse terrain in the holes of the finer one. Read
+that way for every version, *Only Over Terrain* would have left mobs floating over the holes that
+3.4.1 and older show; every test passed, since only 3.5.0 had been run. And with Voxy up to 0.2.6 every
+distant mob was hidden, which no test showed: only newer ones were ever played.
+
 ## Easter eggs are secret
 
 The mod hides a few easter eggs, in `ambient/` (the `eeN` commands in `LivingHorizonCommand`
@@ -391,6 +416,14 @@ locally) is sent as a `.zip` holding the `.jar`, never the `.jar` alone: a `.jar
 through the Claude app's conversations. Name it after what it holds and the node
 (`livinghorizon-<what>-mc26.3-fabric.zip`), and never push the local branch it was built from.
 
+## Tests come first
+
+Tests are essential to every change, never an extra. A fix or a feature has a test that fails without
+it, unit tests for the logic and a game test for what the player sees, and covers what must **not**
+change (the older versions of a mod, the other loaders and Minecraft versions) as much as what does.
+Nothing is said to work before it was run: the pull request and the answer to the user say what was
+tested, on which versions, and what was not. A test that fails is explained, never set aside.
+
 ## Testing in the game
 
 Unit tests (`./gradlew build`) do not show what the game draws. A change to rendering,
@@ -398,8 +431,8 @@ distant mobs or players, birds, impostors or a screen is checked in the real cli
 `.claude/skills/game-test/` runs it headless (Xvfb, software OpenGL), drives it with the
 scenarios in `src/gametest/java` and takes screenshots to look at. Run
 `.claude/skills/game-test/run.sh [scenario]`, read `SKILL.md` there first, add a scenario
-for what the change touches, and show the user the screenshots. Voxy cannot run there: say so
-when a check depends on it. Across versions and with Voxy, Distant Horizons and shader packs,
+for what the change touches, and show the user the screenshots. Voxy runs there with Mesa told to say
+OpenGL 4.6 and the Sodium it asks for (see the skill). Across versions and with Voxy, Distant Horizons and shader packs,
 on the machine with a graphics card: `.claude/skills/regression-bench/` plays one frozen scene
 on every Fabric node and compares its pictures with the reference the user validated. Distant Horizons runs there on 26.3 (`--with distanthorizons`,
 Fabric Loader 0.19.5 for the run: see the skill). That reference is kept on the bench machine
@@ -433,16 +466,25 @@ come back, add it here in the same pull request: this file is what the next sess
   `optDepthRegion` off to tell.
 - **Distant Horizons version.** Players run old ones: `DistantHorizonsDepth` and `DistantHorizonsWorld` work from
   2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
-  (`getDepthRange`, `getDepthDirection`: OpenGL's usual one), before 3.3 the depth texture is
-  `getDhDepthTextureId`, before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
+  (`getDepthRange`, `getDepthDirection`): which end is far is asked of its renderer's definition from 3.1
+  (`olderLayout`; it differs between its OpenGL and Blaze3D renderers), and the range is the one the game
+  sets OpenGL to, 0..1 from 26.2 (read as -1..1, its hills came out nearer than the mobs before them, all
+  hidden). Before 3.3 the depth texture is
+  `getDhDepthTextureId`, which says nothing where it draws through Blaze3D (3.0 to 3.2 on 26.1 and 26.2,
+  "waiting: no depth texture", every mob through its hills): it is read from its renderer's own fields
+  (`DistantHorizonsDepth.olderBlaze`). Before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
   near and far planes), before 3.0 no `getOpacity` (`isSolid` instead), before 2.4 no
   `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
   from Modrinth and running `javap` on the classes these two reach; a new requirement on
   its API gets a fallback, never a dead end.
   Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
   far off often the coarser ones alone (generated there at a lower detail): `DistantHorizonsWorld.holds` reads
-  the finest, then the coarser sections over it (`DistantHorizonsWorld.coarser`, up to 4096 blocks). Read at the
+  the finest, then the coarser sections over it (`DistantHorizonsWorld.withCoarser`), up to the coarsest that
+  version keeps (`ROOT_SECTION_DETAIL_LEVEL`: 15 up to 3.2, 14 up to 3.4.1, 26 from 3.5.0). Read at the
   finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
+  From 3.5.0 it draws a coarser section in the holes of a finer one: a finer one half generated is not
+  the last word there, and is before (a mob over its hole would float over the void). Its render distance goes up to two million chunks there: nothing may walk a line, a
+  ring or a grid that long on the game's thread (`Sight.FARTHEST`).
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
   26.1 (where `renderAllFeatures` draws the hand, after a depth clear: an empty depth view),
@@ -462,6 +504,12 @@ come back, add it here in the same pull request: this file is what the next sess
   core hidden; missing from the depth view): from 26.1 they are drawn in the translucent step,
   after the solid bracket. The late bracket covers it, for the dispatcher (26.1) or prepared frame
   (26.2) whose solid step was bracketed only: Iris draws the hand with one of its own in between.
+- **Every distant mob gone in front of Distant Horizons' terrain** (there with *Hide Behind Far
+  Terrain* off; in the entities' depth, not on screen; OpenGL, without a shader pack): its fade painted over
+  them. The fade's mask knows a figure by its exact depth, and `FarDepth`'s restore wrote each figure's own
+  depth back: kept as an integer (24 bits before 1.21.5, 32 after), it came out another one. Measured with every
+  Distant Horizons version, on 1.21.4 to 26.1. A pass leaves alone (`discard`) what it does not change, never
+  writes it back as read. The `dhhill` scenario checks it.
 - **Players or slimes painted over by Distant Horizons' terrain** (other mobs fine, Voxy fine;
   without a shader pack): its fade runs after the translucent step, where players and a slime's
   outer layer are drawn. `FarDepth.beforeFade` unmasks that step's copies too (`lateFade`); a
@@ -481,11 +529,21 @@ come back, add it here in the same pull request: this file is what the next sess
   its two depth terms only, so its depth is converted through its whole matrix
   (`DistantHorizonsFrame.inverse`), never through the two terms alone.
 - **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxyWorld` its world;
-  a renamed class turns them off ("Voxy found, but not the version this mod knows"). 0.2.18
-  renamed `IGetVoxyRenderSystem` to `IVoxyRenderSystemHolder` (`VoxyLink.renderSystemGetter`
-  tries both). Check a new version with `javap` on its jar from Modrinth, as for Distant
+  a renamed class turns them off ("Voxy found, but not the version this mod knows"). Both find
+  its renderer through `VoxyRenderer`: handed over by a static method from 0.2.7 (renamed
+  `IVoxyRenderSystemHolder` in 0.2.17), by the level renderer before, another class in 0.1 (1.20.4);
+  `docs/technical.md` ("Links to Voxy") says what each version lacks. Check a new version with `javap` on its jar from Modrinth, as for Distant
   Horizons, and read the links' lines in `/livinghorizon lod`: each says what it runs without,
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
+  **Every distant mob gone past the render distance with an old Voxy** (0.1 to 0.2.6; fine with *Only
+  Over Terrain* off): its world was not read, so no mob ever had an answer about its ground, and one
+  without an answer stays hidden. A world this session never reads (`FarWorld.unreadable`) hides nobody now.
+  Run `voxyhill` with the version the player has: each Voxy takes one or two versions of Sodium.
+  **The game frozen for good as Voxy is reloaded or turned off** (`/voxy reload`, its *Enable Voxy*; a
+  thread dump with the render thread asleep in `VoxyInstance.shutdown`): it waits for every section of its
+  world to be let go, and the mod's readers keep some between two reads. `VoxyInstanceMixin` lets them go
+  first (`FarWorld.closing`); Voxy 0.1 does not wait, and a read of its closed files would end the game.
+  Whatever else holds something of Voxy's needs the same. The `voxyreload` scenario checks it.
   Voxy's link off with `NoClassDefFoundError: net/irisshaders/...` (no Iris; issue #467): Voxy's
   shader pipeline data passes its own classes as Iris's, and the class fails to load without Iris.
   `VoxyLink` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.
@@ -531,6 +589,9 @@ come back, add it here in the same pull request: this file is what the next sess
   `DistantHorizonsWorld.open` takes the one of the player's dimension; taking the first read another
   dimension's ground. And Distant Horizons' read cache keeps an area as first read, empty if it
   was not built yet: `DistantHorizonsWorld.cache` empties it every 30 s, and 2 s after a column came back empty.
+  From 2.4 to 3.2 emptying it throws now and then inside Distant Horizons (a `NullPointerException` under
+  `DhApiTerrainDataCache.clear`), which paused every read of its world for 20 s ("it did not answer as
+  expected"): such a cache is let go for a new one.
 - **The game frozen for good as the player changes dimension or leaves** (a thread dump with the
   render thread in `FarWorld.release`, on a write lock; issue #248): a reader held the lock inside a
   Distant Horizons read, which waits with no time limit for Distant Horizons' threads, while those
@@ -1336,13 +1397,16 @@ come back, add it here in the same pull request: this file is what the next sess
   the player. Fabric's client game tests hold the server after each tick until the client's frame is
   drawn, which eats the time the game leaves for chunk work (`waitUntilNextTick`): under a pack a frame
   takes longer than a tick, that work never runs, and the player's chunk tickets, which it adds a few
-  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerChunkTasks`
-  does that work at the end of each tick of a single player world's server, and `Scene.flatWorld`
+  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerTaskTimeMixin`
+  (`src/gametest`) gives a single player world's server that time back after the hold, and `Scene.flatWorld`
   fails when the server ticks no chunk round the player. It came and went with how fast the first
   frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
   same commit's next run failed): a bisect of it says nothing. Every version is starved: without
-  `ServerChunkTasks` that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
+  it that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
   villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed).
+  "Timeout loading world" now and then ("Preparing spawn area: 16%" for two minutes, Distant Horizons
+  installed) was the same: from 1.21.9 the server is paused until its player is in, and a paused server
+  runs no overdue task either.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
@@ -1479,6 +1543,10 @@ come back, add it here in the same pull request: this file is what the next sess
   its terrain in a pass of its own. `DistantHorizonsFog` gives the entities its far fog through the game's two
   ramps (one a floor at its thinnest, one the slope), fitted to its formula (`DistantHorizonsFogTest`); a new
   Distant Horizons that fogs otherwise (`shaders/fog`, `GlDhFogShader.onApplyUniforms`) needs it to follow.
+  From 1.21.3 to 1.21.5, with every version of it: it gives the game `NO_FOG`, whose colour is black and clear,
+  and a ramp of that colour is no fog (`GameFog.colour`). From 1.21.6 to 1.21.11 ("another fog bound than the
+  game's" in `/livinghorizon lod`): it reads the fog's colour every frame through a `FogRenderer` of its own, whose
+  buffer was taken for the world's; `FogRendererMixin` listens to the game's alone. The `dhfog` scenario checks both.
 - **Water gone under a shader pack whenever a distant figure is in view** (Photon with Distant
   Horizons on 26.3: the lake shows its bare, shadowed bed, with *Hide Behind Far Terrain* on; the
   depth view looks right): from 26.3 the game caches blending and the colour mask per draw

@@ -23,3 +23,6 @@ bin/
 
 # Stonecutter
 versions/
+
+# Python
+__pycache__/

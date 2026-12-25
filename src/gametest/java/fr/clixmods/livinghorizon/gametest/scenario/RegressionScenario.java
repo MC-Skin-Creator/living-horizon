@@ -87,6 +87,7 @@ public final class RegressionScenario implements Scenario {
         view(context, "zoom", 5, 30);
 
         if (Boolean.getBoolean("livinghorizon.perf")) perf(context);
+        Scene.verdict(this, () -> { });
 
         context.runOnClient(minecraft -> {
             BenchmarkWorld.clearCrowd();

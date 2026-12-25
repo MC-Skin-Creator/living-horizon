@@ -158,6 +158,37 @@ public final class FarWorld {
         for (FarWorldSource source : SOURCES) source.cancel();
     }
 
+    /**
+     * The far-terrain mod is closing its world, on the game's thread, whether the player leaves theirs or
+     * not (Voxy turned off or reloaded): what readers hold of it is let go before it goes on. Voxy waits for
+     * that, with no time limit, and the game froze for good, since the readers' sections were let go only
+     * from the game's next tick; Voxy 0.1 does not wait, and a read of its closed files ends the game.
+     */
+    public static void closing() {
+        for (FarWorldSource source : SOURCES) {
+            if (source.loaded() && source.keepsBetweenReads()) source.closing();
+        }
+        release();
+    }
+
+    /**
+     * Whether terrain is drawn past the render distance that this session will never read: an installed mod
+     * whose version is not known, and none other to read. Nothing can be said of the ground there.
+     */
+    public static boolean unreadable() {
+        return unreadable(SOURCES);
+    }
+
+    static boolean unreadable(FarWorldSource[] sources) {
+        boolean unreadable = false;
+        for (FarWorldSource source : sources) {
+            if (!source.loaded()) continue;
+            if (!source.unreadable()) return false;
+            unreadable = true;
+        }
+        return unreadable;
+    }
+
     private static void release() {
         READS.writeLock().lock();
         try {

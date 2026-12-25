@@ -163,8 +163,9 @@ public final class DrawnGround {
             return Answer.TERRAIN;
         }
         if (!FarWorld.installed()) return Answer.VOID;
-        // Installed but not read now (paused after a failed read): no answer either way.
-        if (!FarWorld.present()) return Answer.UNKNOWN;
+        // Installed but not read now (paused after a failed read): no answer either way. Never read in this
+        // session (a version not known): a mob over a hole of its terrain is better than none drawn at all.
+        if (!FarWorld.present()) return FarWorld.unreadable() ? Answer.TERRAIN : Answer.UNKNOWN;
         if (!withinFar(eye, x, z)) return Answer.VOID;
         return chunk(cx, cz, bx, bz).answer();
     }

@@ -12,7 +12,6 @@ import fr.clixmods.livinghorizon.compat.terrain.depth.DepthMerge;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FigureDepth;
 import fr.clixmods.livinghorizon.compat.terrain.depth.MergeFrame;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
-import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
@@ -21,9 +20,6 @@ import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL33C;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 /**
  * Voxy: its terrain's depth, written by its own depth blit under a shader pack that keeps it
@@ -122,6 +118,7 @@ public final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth
 
     /** Voxy draws under a shader pack that keeps its terrain out of the game's depth. */
     private static boolean keepsOwnDepth() throws ReflectiveOperationException {
+        if (VoxyLink.alwaysWritesDepth()) return false;
         Object system = VoxyLink.renderSystem();
         return system != null && VoxyLink.keepsOwnDepth(VoxyLink.pipeline(system));
     }
@@ -134,6 +131,7 @@ public final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth
     public void picture(int w, int h, int[] size) throws ReflectiveOperationException {
         size[0] = w;
         size[1] = h;
+        if (VoxyLink.alwaysWritesDepth()) return;
         Object system = VoxyLink.renderSystem();
         if (system == null) return;
         Object pipeline = VoxyLink.pipeline(system);
@@ -155,6 +153,7 @@ public final class VoxyTerrain implements FarTerrainMod, DepthMerge, FigureDepth
      */
     @Override
     public boolean merge(MergeFrame frame, boolean late) throws ReflectiveOperationException {
+        if (VoxyLink.alwaysWritesDepth()) return frame.notNeeded();
         Object system = VoxyLink.renderSystem();
         if (system == null) return frame.skip("Voxy is not rendering");
         Object pipeline = VoxyLink.pipeline(system);

@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import urllib.error
 import sys
@@ -41,7 +42,7 @@ HOME = Path(os.environ.get("LH_BENCH_HOME", Path.home() / "living-horizon-bench"
 WINDOWS = os.name == "nt"
 SCENARIO = "regression"
 # Played right after it in the same game: mobs that vanish and come back, which no still picture shows.
-MOTION, MOTION_CLASS = "blinks", "BlinksScenario.java"
+MOTION = "blinks"
 SCENARIOS = Path("src/gametest/java/fr/clixmods/livinghorizon/gametest/scenario")
 USER_AGENT = "living-horizon-regression-bench"
 
@@ -171,15 +172,31 @@ def save_pins(pins: dict) -> None:
     pins_file().write_text(json.dumps(pins, indent=2, sort_keys=True), "utf-8")
 
 
+def named(mod: str) -> tuple[str, str]:
+    """A profile's mod, `project` or `project@line`: its Modrinth project, and the line of its versions
+    kept to ("2.4": the newest 2.4.x), "" for any."""
+    project, _, line = mod.partition("@")
+    return project, line
+
+
+def published(mod: str, game: str, loader: str) -> list[dict]:
+    """A mod's versions for a game version and loader, the newest first, of its line only (Sodium
+    names its own "mc26.3-0.9.2-fabric")."""
+    project, line = named(mod)
+    query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{loader}"]'
+    versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
+    return [v for v in versions if not line or re.match(r"(mc[\w.]+-)?" + re.escape(line) + r"(?![0-9])", v["version_number"])]
+
+
 def resolve(project: str, game: str, loader: str, pins: dict, update: bool) -> dict | None:
-    """The pinned version of a project for a game version: the newest release, else beta, else alpha
-    when first asked (or with --update). None when the project has none for that version."""
+    """The pinned version of a project (or of a line of it, `project@2.4`) for a game version: the
+    newest release, else beta, else alpha when first asked (or with --update). None when the project
+    has none for that version."""
     key = f"{project}@{loader}"
     if key in pins.setdefault(game, {}) and not update:
         return pins[game][key] or None
-    query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{loader}"]'
     try:
-        versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
+        versions = published(project, game, loader)
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
@@ -197,8 +214,16 @@ def resolve(project: str, game: str, loader: str, pins: dict, update: bool) -> d
     return pins[game][key]
 
 
+def pin_key(project: str, projects: list[str], loader: str) -> str:
+    """Where the version of a project is pinned when another one makes it give way: with an old line of
+    a mod among them (`voxy@0.2.13`, which takes one or two versions of Sodium), apart, or the plain
+    profiles would play that old Sodium from then on."""
+    lines = sorted(p for p in projects if named(p)[1])
+    return f"{project}@{loader}" + (f" with {', '.join(lines)}" if lines and not named(project)[1] else "")
+
+
 def fetched(project: str, pin: dict) -> Path:
-    path = HOME / "downloads" / project / pin["file"]
+    path = HOME / "downloads" / named(project)[0] / pin["file"]
     if not path.is_file():
         say(f"downloading {project} {pin['version']}")
         download(pin["url"], path)
@@ -239,16 +264,18 @@ def mod_meta(jar: Path) -> dict:
 
 
 def version_parts(version: str) -> tuple:
-    """Comparable parts of a version: its numbers, then 1 for a release or 0 for a pre-release."""
+    """Comparable parts of a version: its numbers, then 1 for a release or 0 for a pre-release ("0.9.4-",
+    in a predicate, stands for the first of them)."""
     core = version.split("+", 1)[0]
-    main, _, pre = core.partition("-")
+    main, dash, _ = core.partition("-")
     numbers = [int(n) for n in re.findall(r"\d+", main)][:4]
-    return tuple(numbers + [0] * (4 - len(numbers))) + ((0,) if pre else (1,))
+    return tuple(numbers + [0] * (4 - len(numbers))) + ((0,) if dash else (1,))
 
 
 def satisfies(version: str, predicate) -> bool:
     """Fabric's version predicates: a list is any of them; a string is all of its space-separated
-    parts: *, =X, X, >=X, <=X, >X, <X, ~X (same minor), ^X (same major), X.x (wildcard)."""
+    parts: *, =X, X, >=X, <=X, >X, <X, ~X (same minor), ^X (same major), X.x (wildcard). A beta of
+    X is not X: the game would not start with Voxy, which names its Sodium exactly."""
     if isinstance(predicate, list):
         return any(satisfies(version, p) for p in predicate)
     have = version_parts(version)
@@ -263,7 +290,7 @@ def satisfies(version: str, predicate) -> bool:
                 return False
             continue
         target = version_parts(want)
-        ok = {"=": have[:4] == target[:4], ">=": have >= target, "<=": have[:4] <= target[:4],
+        ok = {"=": have == target, ">=": have >= target, "<=": have[:4] <= target[:4],
               ">": have > target, "<": have < target,
               "~": have[:2] == target[:2] and have >= target, "^": have[:1] == target[:1] and have >= target}[op]
         if not ok:
@@ -297,7 +324,8 @@ def fitting(projects: list[str], game: str, loader: str, pins: dict, update: boo
     modrinth_loader = "fabric" if loader == "quilt" else loader
     jars: dict[str, Path] = {}
     for project in projects:
-        pin = resolve(project, game, modrinth_loader, pins, update)
+        pin = None if update else pins.get(game, {}).get(pin_key(project, projects, modrinth_loader))
+        pin = pin or resolve(project, game, modrinth_loader, pins, update)
         if not pin:
             return f"no {project} for {game} on {loader}"
         jars[project] = fetched(project, pin)
@@ -329,12 +357,10 @@ def fitting(projects: list[str], game: str, loader: str, pins: dict, update: boo
         # (the newest Sodium breaks with every Iris of 1.21.3: an older Sodium does not). Never a far
         # terrain mod: an alpha of Distant Horizons from before the mod supports it is no test, and
         # the profile is played without shaders instead (command_jars).
-        for project in (target, asker) if asker not in FAR_TERRAIN else (target,):
+        for project in (target, asker) if named(asker)[0] not in FAR_TERRAIN else (target,):
             tried.setdefault(project, set()).add(jars[project].name)
-            query = f'project/{project}/version?game_versions=["{game}"]&loaders=["{modrinth_loader}"]'
-            versions = modrinth(query.replace('"', "%22").replace("[", "%5B").replace("]", "%5D"))
             moved = False
-            for candidate in versions:
+            for candidate in published(project, game, modrinth_loader):
                 file = next((f for f in candidate["files"] if f["primary"]), candidate["files"][0])
                 if file["filename"] in tried[project]:
                     continue
@@ -344,7 +370,7 @@ def fitting(projects: list[str], game: str, loader: str, pins: dict, update: boo
                 if not any(project in (t, a) and {t, a} == {target, asker}
                            for t, _, a in conflicts({**metas, project: mod_meta(jar)})):
                     say(f"{project} {pin['version']} instead: {why}")
-                    pins[game][f"{project}@{modrinth_loader}"] = pin
+                    pins[game][pin_key(project, projects, modrinth_loader)] = pin
                     jars[project] = jar
                     moved = True
                     break
@@ -409,8 +435,14 @@ def instance(node: str, game: str, name: str, profile: dict, pins: dict, update:
         except OSError:
             shutil.copy2(jar, mods / jar.name)
     loaders = [v for v in (loader_needed(j) for j in jars) if v]
+
+    def played(project: str) -> str:
+        own = list(profile.get("mods", []))
+        return (pins[game].get(pin_key(project, own, "fabric")) or pins[game][f"{project}@fabric"])["version"]
+
     return {"mods": mods if jars else None, "pack": pack, "loader": max(loaders, key=version_key) if loaders else None,
-            "versions": {p: pins[game][f"{p}@fabric"]["version"] for p in profile.get("mods", [])}
+            "scenarios": list(profile.get("scenarios", [])),
+            "versions": {p: played(p) for p in profile.get("mods", [])}
             | ({project: pins[game][f"{project}@iris"]["version"]} if pack else {})}
 
 
@@ -426,6 +458,9 @@ def stop_tree(pid: int) -> None:
     except Exception:
         if WINDOWS:
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+        else:
+            # Gradle's own process: its daemon then stops the game it started.
+            os.kill(pid, signal.SIGTERM)
 
 
 def stray_games() -> None:
@@ -440,13 +475,79 @@ def stray_games() -> None:
             process.kill()
 
 
+def scenarios_of(src: Path, more: list[str]) -> list[str]:
+    """What one game plays: the still scene, the one in motion, then a profile's own scenarios. An
+    older build that does not have one yet is played without it."""
+    known = "\n".join(f.read_text("utf-8") for f in sorted((src / SCENARIOS).glob("*.java")))
+    # Its name is what name() returns, or what a scenario several mods share is made with (HillScenario).
+    return [SCENARIO] + [name for name in (MOTION, *more) if f'return "{name}";' in known or f'super("{name}",' in known]
+
+
+# Seconds a game may take to close a world once its scenario gave its verdict: with Distant Horizons
+# the game may hang there for good.
+CLOSING = 180
+
+
+class Progress:
+    """What a game's log says of the scenarios it plays, line after line. The game plays them in an order of its own."""
+
+    def __init__(self, scenarios: list[str]):
+        self.scenarios = scenarios
+        self.done: list[str] = []
+        self.failed = False
+        self.playing: str | None = None
+        self.verdict: tuple[str, float] | None = None
+
+    def read(self, line: str, now: float) -> None:
+        said = re.search(r"LHTEST scenario (\S+) (starts|done|passed|failed)", line)
+        if said and said[2] == "starts":
+            self.playing = said[1]
+        elif said and said[2] == "done":
+            self.done.append(said[1])
+            self.verdict = None
+        elif said:
+            self.verdict = (said[1], now)
+            self.failed |= said[2] == "failed"
+        elif "AssertionError" in line:
+            self.failed = True
+
+    def ended(self) -> bool:
+        """Nothing more to wait for but the game closing; one whose scenario failed may never close."""
+        return self.failed or self.all_done()
+
+    def all_done(self) -> bool:
+        return set(self.scenarios) <= set(self.done)
+
+    def hung(self, now: float) -> bool:
+        return self.verdict is not None and now - self.verdict[1] > CLOSING
+
+    def left(self) -> list[str]:
+        """The scenarios another game still has to play, once this one ended or was stopped: neither done nor the one it ended in."""
+        return [name for name in self.scenarios if name not in (*self.done, self.playing)]
+
+
 def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int) -> dict:
+    """Every scenario of a profile, in one game, or in a new one after a scenario that failed or whose world never closed."""
+    left, games = scenarios_of(src, setup["scenarios"]), []
+    while left:
+        result, left = play_game(src, node, setup, out, perf, base_loader, timeout, left, len(games))
+        games.append(result)
+    whole = {**games[-1], "ok": all(game["ok"] for game in games),
+             "stopped": next((game["stopped"] for game in games if game["stopped"]), None),
+             "failures": [failure for game in games for failure in game["failures"]][:20],
+             "minutes": round(sum(game["minutes"] for game in games), 1),
+             "scenarios": scenarios_of(src, setup["scenarios"]), "games": len(games)}
+    (out / "run.json").write_text(json.dumps(whole, indent=2), "utf-8")
+    return whole
+
+
+def play_game(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: str, timeout: int,
+              scenarios: list[str], number: int) -> tuple[dict, list[str]]:
+    """One game, and the scenarios it leaves to another."""
     out.mkdir(parents=True, exist_ok=True)
     gradlew = src / ("gradlew.bat" if WINDOWS else "gradlew")
-    # An older build has no scene in motion: its still pictures alone.
-    last = MOTION if (src / SCENARIOS / MOTION_CLASS).is_file() else SCENARIO
     command = [str(gradlew), f":{node}:runClientGameTest", "--configure-on-demand", "--console=plain",
-               f"-Plh.scenario={SCENARIO}" + (f",{MOTION}" if last == MOTION else "")]
+               "-Plh.scenario=" + ",".join(scenarios)]
     if setup["mods"]:
         command.append(f"-Plh.mods={setup['mods']}")
     if setup["pack"]:
@@ -455,7 +556,7 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
         command.append(f"-Plh.loader={setup['loader']}")
     if perf:
         command.append("-Plh.perf=true")
-    log_path = out / "game.log"
+    log_path = out / ("game.log" if number == 0 else f"game-{number + 1}.log")
     shots = src / "build" / "run" / "clientGameTest" / "screenshots"
     if shots.is_dir():
         shutil.rmtree(shots, ignore_errors=True)
@@ -464,28 +565,26 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
         process = subprocess.Popen(command, cwd=src, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf-8", errors="replace")
-        seen = {"done": False, "ended": False}
+        progress = Progress(scenarios)
 
         def pump():
             for line in process.stdout:
                 log.write(line)
-                if f"LHTEST scenario {last} done" in line:
-                    seen["done"] = seen["ended"] = True
-                # A game whose scenario failed may never close.
-                elif "AssertionError" in line:
-                    seen["ended"] = True
+                progress.read(line, time.time())
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
-        stopped = None
+        stopped, timed_out = None, False
         while process.poll() is None:
             time.sleep(2)
-            if seen["ended"] and done_at is None:
+            if progress.ended() and done_at is None:
                 done_at = time.time()
             if done_at and time.time() - done_at > 120:
                 stopped = "hung after the scenario ended"
+            elif progress.hung(time.time()):
+                stopped = f"hung closing the world of {progress.verdict[0]}"
             elif time.time() - started > timeout * 60:
-                stopped = f"stopped after {timeout} minutes"
+                stopped, timed_out = f"stopped after {timeout} minutes", True
             if stopped:
                 stop_tree(process.pid)
                 stray_games()
@@ -494,14 +593,18 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
         reader.join(timeout=10)
     text = log_path.read_text("utf-8", "replace")
     failures = [l.strip() for l in text.splitlines()
-                if re.search(r"AssertionError|What went wrong|FAILED|Exception in thread", l)][:20]
-    ok = seen["done"] and not any("AssertionError" in f for f in failures) and (process.returncode == 0 or stopped)
+                if re.search(r"AssertionError|LHTEST scenario \S+ failed|What went wrong|FAILED|Exception in thread", l)][:20]
+    # A game that never got to a scenario would not get to one the next time either.
+    left = progress.left() if progress.playing and not timed_out else []
+    checked = progress.all_done() or stopped and progress.verdict is not None
+    ok = checked and not progress.failed and (process.returncode == 0 or stopped)
     # Screenshots, named without their number: near-models-a.png.
     for shot in sorted(shots.glob("*.png")) if shots.is_dir() else []:
         name = re.sub(rf"^(\d+_|frame_)?{SCENARIO}-", "", shot.name)
         if name != shot.name:
             shutil.copy2(shot, out / name)
-    stats, perf_lines = {}, []
+    # What an earlier game of this profile said is kept.
+    stats, perf_lines = json.loads((out / "stats.json").read_text("utf-8")) if number else {}, []
     for line in text.splitlines():
         m = re.search(rf"LHTEST {SCENARIO} stat ([^=]+)=(.*)$", line)
         if m:
@@ -512,11 +615,8 @@ def play(src: Path, node: str, setup: dict, out: Path, perf: bool, base_loader: 
     (out / "stats.json").write_text(json.dumps(stats, indent=2, sort_keys=True), "utf-8")
     if perf_lines:
         (out / "perf.txt").write_text("\n".join(perf_lines) + "\n", "utf-8")
-    result = {"ok": bool(ok), "exit": process.returncode, "stopped": stopped, "failures": failures,
-              "minutes": round((time.time() - started) / 60, 1), "versions": setup["versions"],
-              "loader": setup["loader"]}
-    (out / "run.json").write_text(json.dumps(result, indent=2), "utf-8")
-    return result
+    return {"ok": bool(ok), "exit": process.returncode, "stopped": stopped, "failures": failures,
+            "minutes": round((time.time() - started) / 60, 1), "versions": setup["versions"], "loader": setup["loader"]}, left
 
 
 # --- Comparing ---------------------------------------------------------------------------------
@@ -918,6 +1018,12 @@ def report(run: Path, summary: dict, config: dict) -> None:
 
 # --- Commands ----------------------------------------------------------------------------------
 
+def plays(profile: dict, node: str, asked: bool) -> bool:
+    """Whether a profile is played on a node: on its own `nodes` where it lists some (an old version
+    of a mod needs no check on every game version), unless the nodes were asked for by name."""
+    return asked or not profile.get("nodes") or node in profile["nodes"]
+
+
 def command_run(args, config: dict) -> Path:
     src, label = checkout(args.ref, config)
     if not (src / SCENARIOS / "RegressionScenario.java").is_file():
@@ -939,6 +1045,8 @@ def command_run(args, config: dict) -> Path:
             continue
         game = tables[node]["mod"]["mc_releases"][-1]
         for name in names:
+            if not plays(config["profiles"][name], node, bool(args.nodes)):
+                continue
             setup = instance(node, game, name, config["profiles"][name], pins, args.update_mods,
                              config.get("speed_mods", []))
             save_pins(pins)
@@ -973,7 +1081,8 @@ def command_jars(args, config: dict) -> list[Path]:
         # References are only ever made by `approve`, once the user has validated a run: a release
         # approved on its own would hide the regressions it brought.
         have = references()
-        missing = [(n, p) for n in nodes for p in names if (n, p) not in have]
+        missing = [(n, p) for n in nodes for p in names
+                   if (n, p) not in have and plays(config["profiles"][p], n, bool(args.nodes))]
         if missing:
             say(f"no validated reference for {len(missing)} game(s) and profile(s) on this machine: "
                 + ", ".join(f"{n}/{p}" for n, p in missing) + "; they come out as new")
@@ -995,10 +1104,11 @@ def command_jars(args, config: dict) -> list[Path]:
         loader_pin = jars.loader_version(game, loader, pins, args.update_mods)
         save_pins(pins)
         jars.install(game, loader, HOME, loader_pin)
-        for name in names:
+        here = [name for name in names if plays(config["profiles"][name], node, bool(args.nodes))]
+        for name in here:
             played = config["profiles"][name]
             (jars.scene if not played.get("crowd") else jars.crowd_shaded_world if packs_of(played) else jars.crowd_world)(HOME, game)
-        for name in names:
+        for name in here:
             profile = config["profiles"][name]
             projects = [JAR_MODS.get((p, loader), p) for p in profile.get("mods", [])]
             if loader in ("fabric", "quilt"):
@@ -1006,9 +1116,9 @@ def command_jars(args, config: dict) -> list[Path]:
             extra = with_speed(projects, config.get("speed_mods", []), game, loader, pins, args.update_mods,
                                profile.get("optional", []))
             shaders = True
-            if isinstance(extra, str) and re.search(r"\b(iris|oculus)\b", extra):
+            if isinstance(extra, str) and any(p in ("iris", "oculus") for p in projects):
                 # No Iris that fits the far terrain mod on this version (Distant Horizons on 1.20.2 and
-                # 1.20.4): the far terrain is still worth playing, without shaders.
+                # 1.20.4, Voxy 0.2.21 through its Sodium): the far terrain is still worth playing, without shaders.
                 say(f"{node} / {name}: {extra}, played without shaders")
                 projects = [p for p in projects if p not in ("iris", "oculus")]
                 extra = with_speed(projects, config.get("speed_mods", []), game, loader, pins, args.update_mods,

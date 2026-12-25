@@ -152,7 +152,7 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   render distance after `flatWorld`, not before, for the same reason.
 - **The server's chunks under a shader pack.** The client game tests hold the server until each
   frame is drawn, and a frame under a pack takes the time the game leaves for its chunk work:
-  `ServerChunkTasks` does it at the end of each tick of a single player world, and `flatWorld` waits
+  `ServerTaskTimeMixin` gives a single player world's server that time back, and `flatWorld` waits
   until the server ticks the chunks round the player. A mob summoned where it does not is never sent.
 - **Options' bounds.** An option set out of its range is ignored: the field of view goes
   from 30 to 110, so 30 is the closest zoom.
@@ -160,10 +160,20 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
 ## Limits
 
 - No real graphics card: a bug of one driver (NVIDIA, AMD) does not show here.
-- **Voxy cannot run** (it needs GLSL 4.60, llvmpipe has 4.50). Say so when a check depended on it.
-- **Distant Horizons runs on 26.3** (`LH_NODE=26.3.x ... --with distanthorizons`): it needs
-  Fabric Loader 0.19.5, so set `deps.fabric_loader` to it in `stonecutter.properties.toml` for
-  the run, and put it back; 3.3.4 needs the same. The game may hang as it closes with it: kill
+- **Voxy runs with Mesa told to say 4.6** (it asks for GLSL 4.60, llvmpipe says 4.50 and draws it all the
+  same): `MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460` before
+  `run.sh voxyhill,voxyreload --sodium --with voxy`, and `LH_LOADER=0.19.5` on 26.1 to 26.3. Each Voxy takes
+  one or two versions of Sodium, named in its `fabric.mod.json` (`depends`), and `--sodium` downloads the
+  newest: put the right jar at `build/game-test-mods/<version>/sodium.jar`, an older Voxy at
+  `build/game-test-mods/<version>-with/voxy/voxy.jar` (0.2.4 says it takes any Sodium from 0.6.13 and starts
+  with 0.6.13 only; 0.2.20 crashes with 0.9.3 and takes 0.9.2). With `--shaders`, an Iris that fits both goes
+  beside Sodium as `iris.jar`; none fits Voxy 0.2.21. A pack must have a `voxy.json` for Voxy to draw through
+  it: Complementary's keeps Voxy's terrain out of the game's depth, as Photon's does, so it checks the merge.
+  `voxyhill` checks what hides behind its terrain, *Only Over Terrain* and what is read of its world;
+  `voxyreload` that the game goes on as Voxy closes its world.
+- **Distant Horizons on 26.2 and 26.3** needs Fabric Loader 0.19.5 (3.4.1 and later on 26.2,
+  3.3.4 and later on 26.3): `LH_LOADER=0.19.5 LH_NODE=26.3.x ... --with distanthorizons`. An older version of a mod:
+  put its jar in place of the one downloaded, `build/game-test-mods/<version>-with/<project>/<project>.jar`. The game may hang as it closes with it: kill
   `KnotClient` once the scenario says `done`. The `dhfog` scenario checks its fog on the mobs.
 - **Farfield runs with Mesa told to say 4.6**: it asks for an OpenGL 4.6 context as the window
   opens, llvmpipe has 4.5, and the game's boot error box then waits forever (the log stops at

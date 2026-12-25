@@ -21,6 +21,14 @@ public interface FarWorldSource {
     /** The mod is installed and its classes are the ones this source knows. */
     boolean available();
 
+    /**
+     * The mod is installed, draws its terrain, and will not be read in this session: a version this source
+     * does not know. Not a source only paused after a failed read.
+     */
+    default boolean unreadable() {
+        return false;
+    }
+
     /** Why this source turned itself off, or null. */
     @Nullable String failure();
 
@@ -38,6 +46,13 @@ public interface FarWorldSource {
      */
     default boolean keepsBetweenReads() {
         return false;
+    }
+
+    /**
+     * The mod is about to close the world it gives now: it is not opened again. {@link #clear()} follows,
+     * with no read running. On the thread that closes it, the game's.
+     */
+    default void closing() {
     }
 
     /**

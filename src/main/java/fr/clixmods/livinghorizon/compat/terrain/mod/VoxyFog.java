@@ -15,7 +15,7 @@ import java.lang.reflect.Method;
  * Voxy's fog on the entities. Voxy fogs its terrain the way the game fogs the world (the
  * environmental fog: none at its start, full at its end, 1024 blocks in a clear overworld),
  * but stops it growing past a distance of its own: the render distance, at least 320 blocks,
- * times the square root of 3 (1.5 render distances before 0.2.6). The game's fog on entities
+ * times the square root of 3 (1.5 render distances up to 0.2.6). The game's fog on entities
  * keeps growing: a mob past that distance was paler than the hill it stood on, down to a flat
  * patch of fog colour near the fog's end.
  *
@@ -55,7 +55,7 @@ final class VoxyFog implements FarTerrainFog {
     private static boolean linked, broken;
     private static @Nullable Field config, environmentalFog, hasFog;
     private static @Nullable Method renderingEnabled, fogMode;
-    /** A Voxy before 0.2.6, which stops its fog at 1.5 render distances. */
+    /** A Voxy up to 0.2.6, which stops its fog at 1.5 render distances. */
     private static boolean early;
 
     /** Blocks past which Voxy's fog stops growing, or NaN where Voxy draws no fog. */

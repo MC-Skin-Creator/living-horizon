@@ -5,7 +5,7 @@ description: Run Living Horizon's regression bench on the dedicated test machine
 
 # The regression bench
 
-`game-test` checks one scenario on one version, headless, without Voxy. The bench is its
+`game-test` checks one scenario on one version, headless. The bench is its
 companion for a machine with a graphics card: it plays one fixed scene on **every Fabric node
 from 1.21.4** (the client game tests need it), once per **profile** (a set of mods), and
 compares each picture with the validated reference on that same machine (see *References*).
@@ -71,7 +71,7 @@ bench.cmd mods [--update]                   # the mod versions pinned per game v
 bench.cmd runs
 ```
 
-A full run is 8 nodes by up to 7 profiles, a few minutes each: hours. Results are in
+A full run is 9 nodes by up to 9 profiles, a few minutes each: hours (`--profiles` for less). Results are in
 `LH_BENCH_HOME/results/<build>_<time>/`: `report.html` (open it, or publish it as an
 artifact for the user), per node and profile the pictures, `stats.json`, `game.log`.
 
@@ -345,6 +345,44 @@ on Forge); a pack missing for it is left out, and where no Iris fits the far ter
 Horizons on 1.20.2 and 1.20.4) the profile is played without Iris and its packs. Defaults: `vanilla`, `sodium`, `dh` (Distant
 Horizons) and `voxy` (Voxy), each without shaders, then with Photon, then with Complementary.
 `run` keeps a profile's first pack on from the start.
+
+### Older versions of a mod
+
+Players keep an old Distant Horizons for years, and what the mod does with one version must not
+break the others (CLAUDE.md, *A newer version of a mod never breaks the older ones*). A profile's mod
+may name a line of versions, `distanthorizons@2.4`: the newest 2.4.x, pinned apart from the others.
+`dh-plain` plays the newest version, `dh-2.3`, `dh-2.4`, `dh-3.2` and `dh-3.4` the older ones, all
+**without a shader pack**: `run` keeps `dh`'s first pack on, which turns Distant Horizons' fade off, and
+mobs painted over by that fade up to 26.1 went unseen for it. Each lists its own `nodes`, played by
+default; `--nodes` plays it on any other.
+
+`run` also plays their `scenarios` in the same game: `dhhill` (mobs before its hill drawn, those behind
+hidden, with the GPU's answers too) and `guessedground` (*Only Over Terrain*). A scenario that fails
+marks the game **failed**, with no reference needed: these profiles are worth running before any is
+approved. `jars` plays no scenario, only the pictures.
+
+Voxy has its own: `voxy-plain` plays the newest, `voxy-0.2.5`, `voxy-0.2.13`, `voxy-0.2.16`, `voxy-0.2.18`
+and `voxy-0.2.20` the older ones, each where players keep it, with the scenarios `voxyhill` (the same hill
+of Voxy's terrain, *Only Over Terrain* and what is read of its world) and `voxyreload` (the game goes on as
+Voxy closes its world). Each of these takes one or two versions of Sodium, found from its jar and pinned for that
+profile alone (`sodium@fabric with voxy@0.2.13` in `pins.json`), so that `sodium` keeps its own. Two cases
+are named in `bench.toml`: 0.2.20 with Sodium 0.9.2, since it crashes with the 0.9.3 it says it takes, and
+`voxy-0.2.20-shaders`, since no Iris goes with 0.2.21: `voxy` is played there without shaders (`jars`) or
+skipped (`run`). `voxy-0.1` is Minecraft 1.20.4 (`jars --nodes 1.20.4 --profiles voxy-0.1`, no game test there).
+
+With Distant Horizons a game may hang for good as a test world closes. Each scenario therefore gives its
+verdict before (`Scene.verdict`: "scenario dhhill passed" or "failed" in the log); three minutes later the
+bench stops such a game. What it had not played, or not after a scenario that failed, is played in another
+(`game-2.log`): the game plays the scenarios in an order of its own, `dhhill` before `regression`.
+
+```
+bench.cmd run --ref develop --profiles dh-plain,dh-2.3,dh-2.4,dh-3.2,dh-3.4
+bench.cmd run --ref develop --profiles voxy-plain,voxy-0.2.5,voxy-0.2.13,voxy-0.2.16,voxy-0.2.18,voxy-0.2.20,voxy-0.2.20-shaders
+```
+
+**When a far terrain mod gets a new version**: add a profile for the line that was the newest until
+then, with the nodes where players keep it, in the pull request that supports the new one. `bench_test.py`
+(run by the CI) checks that the profiles name nodes and scenarios that exist.
 
 `speed_mods` are added to every game where they exist and fit: FerriteCore, Lithium (Canary on
 Forge), FastLoad, Smooth Boot, Noisium. Never one that changes what is drawn or slows
