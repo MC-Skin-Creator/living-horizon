@@ -69,9 +69,7 @@ final class VulkanBake {
         family = vulkan.graphicsQueue().queueFamilyIndex();
         memory = VkPhysicalDeviceMemoryProperties.malloc();
         vkGetPhysicalDeviceMemoryProperties(device.getPhysicalDevice(), memory);
-        Thread thread = new Thread(VulkanBake::run, "Living Horizon picture drawing (Vulkan)");
-        thread.setDaemon(true);
-        thread.start();
+        BakeThread.launch("Living Horizon picture drawing (Vulkan)", VulkanBake::run);
     }
 
     /^* The game's texture view of a texture, by its location; null for none. ^/
@@ -156,7 +154,7 @@ final class VulkanBake {
             setUp();
         } catch (Throwable e) {
             BakeThread.off("the Vulkan thread could not be set up", e);
-            fail();
+            BakeThread.giveUp();
             return;
         }
         while (true) {
@@ -166,21 +164,16 @@ final class VulkanBake {
             } catch (InterruptedException e) {
                 return;
             }
+            if (job == BakeThread.END) return;
             try {
                 draw(job);
             } catch (Throwable e) {
                 BakeThread.off("drawing with Vulkan failed", e);
                 BakeThread.finish(job, null, null);
-                fail();
+                BakeThread.giveUp();
                 return;
             }
         }
-    }
-
-    /^* Every figure still waiting is asked for again, and drawn on the game's thread. ^/
-    private static void fail() {
-        BakeThread.Job left;
-        while ((left = BakeThread.JOBS.poll()) != null) BakeThread.finish(left, null, null);
     }
 
     private static final String VERTEX = """

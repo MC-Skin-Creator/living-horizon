@@ -44,6 +44,9 @@ import java.util.List;
  * <p>On every version, with OpenGL: a hidden SDL window from 26.3, where the game's window is SDL's,
  * a hidden GLFW window before. With Vulkan (from 26.2), {@link VulkanBake} draws the same jobs. Off with
  * {@code debugBakeThread}; turned off for the session by any failure of its own, said in the log.
+ *
+ * <p>It ends before the game closes its window ({@link #stop}): a driver closed under a thread that
+ * draws may wait for it for good.
  */
 public final class BakeThread {
     private BakeThread() {
@@ -172,9 +175,56 @@ public final class BakeThread {
 
     static final LinkedBlockingQueue<Job> JOBS = new LinkedBlockingQueue<>();
     static final ConcurrentLinkedQueue<Runnable> DONE = new ConcurrentLinkedQueue<>();
+    /** Set once the thread takes no more figures: it failed, or the game is closing. */
     private static volatile boolean broken;
     private static boolean started;
     private static long window, context;
+    /** The thread, OpenGL's or Vulkan's; null until a figure was asked of it. */
+    private static @org.jspecify.annotations.Nullable Thread thread;
+    /** Queued by {@link #stop}: the thread ends when it takes it. */
+    static final Job END = new Job(List.of(), List.of(), new Matrix4f[0], 0, 0, 0, 0, 0, false, new Vector3f(), new Vector3f(), null);
+    /** How long the game waits for the figure being drawn as it closes: far longer than one takes. */
+    private static final long STOP_MILLIS = 5000;
+
+    /** Every figure still waiting is asked for again, or forgotten as the game closes. */
+    static void giveUp() {
+        Job left;
+        while ((left = JOBS.poll()) != null) {
+            if (left != END) finish(left, null, null);
+        }
+    }
+
+    /** Starts the thread, on what it runs until {@link #END}. */
+    static void launch(String name, Runnable run) {
+        thread = new Thread(run, name);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Ends the thread, on the game's thread as the game closes, before anything of the graphics
+     * is destroyed: no figure is taken any more, those waiting are given up, and the one being
+     * drawn is waited for, a few seconds at most. A window closed under the thread froze the game
+     * for good: the driver waited for its own threads, which waited for a figure being read back.
+     */
+    public static void stop() {
+        broken = true;
+        if (thread == null) return;
+        giveUp();
+        JOBS.add(END);
+        long until = System.nanoTime() + STOP_MILLIS * 1_000_000L;
+        try {
+            // With Vulkan the figure being drawn may wait for this thread to submit it.
+            do {
+                drain();
+                thread.join(1);
+            } while (thread.isAlive() && System.nanoTime() < until);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        drain();
+        if (thread.isAlive()) LivingHorizonClient.LOGGER.warn("The picture thread is still drawing as the game closes");
+    }
 
     /** Places what the thread has drawn: on the game's thread, once a frame. */
     public static void drain() {
@@ -440,9 +490,7 @@ public final class BakeThread {
             context = window;
             if (window == 0) return off("no shared context could be made", null);
             //?}
-            Thread thread = new Thread(BakeThread::run, "Living Horizon picture drawing");
-            thread.setDaemon(true);
-            thread.start();
+            launch("Living Horizon picture drawing", BakeThread::run);
             return true;
         } catch (Throwable e) {
             return off("it could not start", e);
@@ -488,9 +536,19 @@ public final class BakeThread {
             GL.createCapabilities();
             setUp();
         } catch (Throwable e) {
+            release();
             off("the shared context could not be set up", e);
             return;
         }
+        try {
+            drawJobs();
+        } finally {
+            release();
+        }
+    }
+
+    /** Draws what is queued until {@link #END}, or a failure. */
+    private static void drawJobs() {
         while (true) {
             Job job;
             try {
@@ -498,17 +556,26 @@ public final class BakeThread {
             } catch (InterruptedException e) {
                 return;
             }
+            if (job == END) return;
             try {
                 draw(job);
             } catch (Throwable e) {
                 off("drawing failed", e);
                 // The figure is asked for again, and drawn on the game's thread.
                 finish(job, null, null);
-                Job left;
-                while ((left = JOBS.poll()) != null) finish(left, null, null);
+                giveUp();
                 return;
             }
         }
+    }
+
+    /** The context let go by the thread as it ends: the game destroys it with its own window's. */
+    private static void release() {
+        GL.setCapabilities(null);
+        //? if >=26.3 {
+        /*SDLVideo.SDL_GL_MakeCurrent(window, 0L);
+        *///?} else
+        GLFW.glfwMakeContextCurrent(0L);
     }
 
     private static final String VERTEX = """
