@@ -397,19 +397,20 @@ public final class OctahedralImpostors {
 
     // The page (its glow layer for GLOW) as Sampler0 and, whatever the variant, what is registered under
     // its normal map's name as Sampler1 (the normal map, or the table of where the trimmed frames went),
-    // in the order they are added; the lightmap is Sampler2.
+    // in the order they are added; the lightmap is Sampler2. CLASSIC: without mipmaps, as the game sets the page
+    // to draw it whole, or the picture would jump as it gets there.
     //? if >=1.21.6 && <1.21.11 {
     /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
         return RenderStateShard.MultiTextureStateShard.builder()
-                .add(colours(page, variant), true)
-                .add(beside(page, variant), true)
+                .add(colours(page, variant), (variant & CLASSIC) == 0)
+                .add(beside(page, variant), (variant & CLASSIC) == 0)
                 .build();
     }
     *///?} elif <1.21.6 {
     /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
         return new RenderStateShard.MultiTextureStateShard.Builder()
-                .add(colours(page, variant), false, true)
-                .add(beside(page, variant), false, true)
+                .add(colours(page, variant), false, (variant & CLASSIC) == 0)
+                .add(beside(page, variant), false, (variant & CLASSIC) == 0)
                 .build();
     }
     *///?}

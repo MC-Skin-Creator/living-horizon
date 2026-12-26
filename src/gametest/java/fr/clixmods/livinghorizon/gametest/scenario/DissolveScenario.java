@@ -76,11 +76,12 @@ public final class DissolveScenario implements Scenario {
             Path almost = shot(context, "almost");
             clock(context, STEPS);
             int whole = drawn(context, "whole");
-            // Cut into squares under a shader pack, the texels at their edges round one way or the other.
-            boolean squares = !mode.octahedral() && context.computeOnClient(minecraft -> ShaderPacks.packOn());
-            int jump = differing(almost, shot(context, "whole-again"), squares ? 40 : 12);
+            // A shader pack moves a few pixels from one frame to the next, and cuts classic pictures into
+            // squares, whose texels round one way or the other at their edges.
+            boolean pack = context.computeOnClient(minecraft -> ShaderPacks.packOn());
+            int jump = differing(almost, shot(context, "whole-again"), pack ? 40 : 12);
             Scene.log(name() + " as they get there: " + jump + " pixels change of " + whole);
-            check(jump < whole * (squares ? 0.1 : 0.02), "they jump as they get there: " + jump + " pixels change of " + whole);
+            check(jump < whole * (pack ? 0.1 : 0.02), "they jump as they get there: " + jump + " pixels change of " + whole);
             check(whole > 200, "not brought in little by little: " + whole + " pixels more once whole"
                     + context.computeOnClient(minecraft -> ", " + PolygonStats.impostors() + " pictures, " + PolygonStats.models()
                     + " models, " + FarPlayerTracker.get().mobs().live().size() + " mobs sent"));
