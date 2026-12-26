@@ -175,7 +175,7 @@ public final class GhostVillager {
         int pcx = Mth.floor(self.getX()) >> 4, pcz = Mth.floor(self.getZ()) >> 4;
         for (int cx = pcx - radius; cx <= pcx + radius; cx++) {
             for (int cz = pcz - radius; cz <= pcz + radius; cz++) {
-                if (!level.hasChunk(cx, cz)) continue;
+                if (!level.getChunkSource().hasChunk(cx, cz)) continue;
                 for (BlockEntity entity : level.getChunk(cx, cz).getBlockEntities().values()) {
                     if (!(entity instanceof BellBlockEntity)) continue;
                     BlockPos at = entity.getBlockPos();

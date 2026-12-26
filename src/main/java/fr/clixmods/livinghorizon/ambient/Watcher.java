@@ -307,7 +307,8 @@ public final class Watcher implements Egg {
         if (scoping) {
             Vec3 head = him.getEyePosition();
             double high = scopeHigh(), wide = Math.atan(Math.tan(high) * Statue.aspect());
-            if (Statue.inView(self, head, high, wide) && inSight(current, self, head)) {
+            if (Statue.inView(self, head, high, wide)
+                    && Ghosts.inSight(current, self, self.getEyePosition(), head.x, head.y, head.z)) {
                 seen = true;
                 unseen = 0;
             } else if (seen && ++unseen > UNSEEN) {
@@ -367,12 +368,6 @@ public final class Watcher implements Egg {
         Vec3 end = eye.add(self.getViewVector(1f).scale(Math.max(FAR_LOOK + 1, Sight.reach())));
         HitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, self));
         return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > FAR_LOOK;
-    }
-
-    /** Nothing loaded between the player's eye and its head; where it stands past them, as the far world said. */
-    private static boolean inSight(ClientLevel level, LocalPlayer self, Vec3 head) {
-        if (!level.hasChunk(Mth.floor(head.x) >> 4, Mth.floor(head.z) >> 4)) return true;
-        return Ghosts.inSight(level, self, self.getEyePosition(), head.x, head.y, head.z);
     }
 
     private void clear() {

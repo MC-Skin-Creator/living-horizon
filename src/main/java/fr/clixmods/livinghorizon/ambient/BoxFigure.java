@@ -105,7 +105,7 @@ final class BoxFigure {
      */
     static int light(ClientLevel level, double x, double y, double z) {
         BlockPos feet = BlockPos.containing(x, y + 0.1, z);
-        if (!level.hasChunkAt(feet)) return Ufo.LIT;
+        if (!Ambience.held(level, feet.getX(), feet.getZ())) return Ufo.LIT;
         int block = 0, sky = 0;
         for (int up = 0; up < 3; up++) {
             BlockPos at = feet.above(up);

@@ -74,6 +74,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The mobs this client has met, left where it last saw them once the server stops
@@ -311,6 +312,13 @@ public final class MobMemory {
     private static final long FREEZE_AFTER = 500_000_000L;
     /** Grounds asked for per tick, at most: a copy of a few sections each here, the rest off the game's thread. */
     private static final int READS_PER_TICK = 6;
+    /**
+     * Of those, at most this many at once for each thread reading the far world: thousands of copies
+     * would queue there, and the birds' own questions, good for a few seconds, would wait behind them.
+     */
+    private static final int FAR_READS = 4;
+    /** Grounds the far world is reading now. */
+    private final AtomicInteger farReads = new AtomicInteger();
     /** Mobs at most read from the blocks a second for {@link FarConfig#hideUndergroundMobs}, of those not known yet. */
     private static final int UNDERGROUND_CHECKS = 512;
     /** Mobs past the loaded chunks asked of the far world at once, whether underground. */
@@ -1557,20 +1565,9 @@ public final class MobMemory {
                         mob.ground = null;
                     }
                 }
-                if ((choice == null || again) && grounded && !mob.simulated && !mob.planning && reads < READS_PER_TICK) {
+                if ((choice == null || again) && grounded && !mob.simulated && !mob.planning && reads < READS_PER_TICK
+                        && (!farBusy() || ((clock + slot(mob)) & 15) == 0) && readGround(level, mob, living)) {
                     reads++;
-                    mob.planning = true;
-                    if (choice == null) mob.replans = 0;
-                    mob.replanAt = clock + Math.min(REPLAN_MAX, REPLAN_FIRST << Math.min(mob.replans++, 5));
-                    double x = mob.x, y = mob.y, z = mob.z;
-                    long seed = seed(mob);
-                    CompletableFuture<MobPaths.Choice> read = walker(living)
-                            ? MobPaths.plan(level, x, y, z, living.getBbWidth(), seed)
-                            : CompletableFuture.completedFuture(MobPaths.free(x, y, z, seed));
-                    read.whenComplete((found, error) -> {
-                        mob.choice = found != null ? found : MobPaths.stand(x, y, z);
-                        mob.planning = false;
-                    });
                 }
                 // Read whole: kept with it, for the next time the world is entered.
                 if (choice != null && choice != mob.saved && choice.complete() && walker(living)) {
@@ -1600,6 +1597,38 @@ public final class MobMemory {
         Profile.record(Profile.Section.TICK_MOBS_BUILD, buildNanos);
         Profile.record(Profile.Section.TICK_MOBS_GROUND, groundNanos);
         Profile.record(Profile.Section.TICK_MOBS_MOTION, motionNanos);
+    }
+
+    /**
+     * The far world has {@link #FAR_READS} to read already. A copy whose ground is still to be read is
+     * then looked at once in sixteen ticks: thousands wait, and looking at each cost 2 ms a tick.
+     */
+    private boolean farBusy() {
+        return farReads.get() >= FAR_READS * FarWorld.threads();
+    }
+
+    /**
+     * Has the ground around a copy read, and its animation chosen on it, off the game's thread. False
+     * when it has to wait for the far world ({@link #farBusy}).
+     */
+    private boolean readGround(ClientLevel level, Remembered mob, LivingEntity living) {
+        boolean walker = walker(living), far = walker && !MobPaths.held(level, mob.x, mob.z);
+        if (far && farBusy()) return false;
+        mob.planning = true;
+        if (mob.choice == null) mob.replans = 0;
+        mob.replanAt = clock + Math.min(REPLAN_MAX, REPLAN_FIRST << Math.min(mob.replans++, 5));
+        double x = mob.x, y = mob.y, z = mob.z;
+        long seed = seed(mob);
+        if (far) farReads.incrementAndGet();
+        CompletableFuture<MobPaths.Choice> read = walker
+                ? MobPaths.plan(level, x, y, z, living.getBbWidth(), seed)
+                : CompletableFuture.completedFuture(MobPaths.free(x, y, z, seed));
+        read.whenComplete((found, error) -> {
+            if (far) farReads.decrementAndGet();
+            mob.choice = (found != null ? found : MobPaths.stand(x, y, z)).orKeep(mob.choice);
+            mob.planning = false;
+        });
+        return true;
     }
 
     /**
@@ -1736,7 +1765,7 @@ public final class MobMemory {
         if (Math.max(Math.abs(cx - ((int) Math.floor(selfX) >> 4)), Math.abs(cz - ((int) Math.floor(selfZ) >> 4))) > range) return;
         MinecartCoast coast = cart.coast;
         if (coast == null) return;
-        MinecartCoast.Ground ground = (x, y, z) -> level.hasChunk(x >> 4, z >> 4) ? level.getBlockState(new BlockPos(x, y, z)) : null;
+        MinecartCoast.Ground ground = (x, y, z) -> Footing.loaded(level, x, z) ? level.getBlockState(new BlockPos(x, y, z)) : null;
         if (!coast.tick(ground, cart)) cart.coast = null;
         dirty = true;
     }

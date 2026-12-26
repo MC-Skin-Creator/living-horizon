@@ -197,12 +197,9 @@ public final class Herobrine {
             for (Columns.Column column : columns) {
                 if (!column.dry()) continue;
                 Vec3 head = new Vec3(column.x(), column.y() + 1.6, column.z());
-                if (!level.hasChunk(Mth.floor(column.x()) >> 4, Mth.floor(column.z()) >> 4)) {
-                    far.add(head);
-                } else if (Ghosts.inSight(level, self, eye, head.x, head.y, head.z)
-                        && Ghosts.inSight(level, self, eye, head.x, head.y - 1.0, head.z)) {
-                    clear.add(head);
-                }
+                if (!Ghosts.inSight(level, self, eye, head.x, head.y, head.z)
+                        || !Ghosts.inSight(level, self, eye, head.x, head.y - 1.0, head.z)) continue;
+                (Ambience.held(level, Mth.floor(column.x()), Mth.floor(column.z())) ? clear : far).add(head);
             }
             search = current = new Search(clear, far);
             if (!far.isEmpty()) {
@@ -252,13 +249,8 @@ public final class Herobrine {
     static boolean lookedAt(ClientLevel level, LocalPlayer self, Vec3 point) {
         Vec3 eye = self.getEyePosition(), to = point.subtract(eye);
         double cone = Math.max(Math.toRadians(1), Math.atan2(3, to.length()));
-        return self.getViewVector(1f).dot(to.normalize()) > Math.cos(cone) && inSight(level, self, eye, point);
-    }
-
-    /** Nothing between the player's eye and his head: the loaded blocks where he stands in them. */
-    private static boolean inSight(ClientLevel level, LocalPlayer self, Vec3 eye, Vec3 head) {
-        if (!level.hasChunk(Mth.floor(head.x) >> 4, Mth.floor(head.z) >> 4)) return true;
-        return Ghosts.inSight(level, self, eye, head.x, head.y, head.z);
+        return self.getViewVector(1f).dot(to.normalize()) > Math.cos(cone)
+                && Ghosts.inSight(level, self, eye, point.x, point.y, point.z);
     }
 
     /** Turned to the player, his head level. */

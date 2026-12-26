@@ -58,19 +58,16 @@ final class Sight {
     }
 
     /**
-     * For each point, whether it is in sight: the loaded ones read now, on the game's thread;
-     * the far ones by the far world, off it (none without Voxy or Distant Horizons).
+     * For each point, whether it is in sight: past the loaded blocks, read now, on the game's
+     * thread, and for the far ones past the far world's terrain too, read off it.
      */
     static CompletableFuture<boolean[]> of(ClientLevel level, LocalPlayer self, Vec3 eye,
                                            double[] xs, double[] ys, double[] zs) {
         boolean[] seen = new boolean[xs.length];
         List<Integer> far = new ArrayList<>();
         for (int i = 0; i < xs.length; i++) {
-            if (level.hasChunk(Mth.floor(xs[i]) >> 4, Mth.floor(zs[i]) >> 4)) {
-                seen[i] = Ghosts.inSight(level, self, eye, xs[i], ys[i], zs[i]);
-            } else {
-                far.add(i);
-            }
+            seen[i] = Ghosts.inSight(level, self, eye, xs[i], ys[i], zs[i]);
+            if (seen[i] && !Ambience.held(level, Mth.floor(xs[i]), Mth.floor(zs[i]))) far.add(i);
         }
         if (far.isEmpty()) return CompletableFuture.completedFuture(seen);
         double[] fx = new double[far.size()], fy = new double[far.size()], fz = new double[far.size()];
