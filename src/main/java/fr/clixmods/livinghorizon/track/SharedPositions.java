@@ -55,6 +55,8 @@ public final class SharedPositions {
     private int expectedPart;
     /** Whether the server lets this client list the players who logged off in its player list (Tab). */
     private boolean offlineListed = true;
+    /** Whether it lets this client point at them on the locator bar; null when it has not said. */
+    private @Nullable Boolean offlineLocated;
 
     /** A message from the server, on the game's thread. */
     void receive(byte[] data) {
@@ -74,7 +76,7 @@ public final class SharedPositions {
             active = true;
         }
         if (message.kind() == PositionsMessage.OFFLINE && message.players() != null && message.part() != null) {
-            offlinePart(message.players(), message.part(), message.listed());
+            offlinePart(message.players(), message.part(), message.listed(), message.located());
         }
         if (message.seed() != null) seed = message.seed().dimensions().isEmpty() ? null : message.seed();
         if (message.mobs() != null) {
@@ -91,7 +93,8 @@ public final class SharedPositions {
      * One part of the list of players who logged off: the list is taken once whole, so that
      * nobody seems to have left between two of its parts. A part out of order drops the list.
      */
-    private void offlinePart(List<PositionsMessage.Player> part, PositionsMessage.Part which, boolean listed) {
+    private void offlinePart(List<PositionsMessage.Player> part, PositionsMessage.Part which, boolean listed,
+                             @Nullable Boolean located) {
         if (which.index() == 0) {
             comingOffline = new ArrayList<>();
         } else if (comingOffline == null || which.index() != expectedPart) {
@@ -102,6 +105,7 @@ public final class SharedPositions {
         expectedPart = which.index() + 1;
         if (!which.last()) return;
         offlineListed = listed;
+        offlineLocated = located;
         offline.clear();
         for (PositionsMessage.Player player : comingOffline) {
             offline.put(player.name(), player);
@@ -127,6 +131,7 @@ public final class SharedPositions {
         seed = null;
         comingOffline = null;
         offlineListed = true;
+        offlineLocated = null;
         ticksSinceNews = STALE_TICKS;
         active = false;
         unreadable = null;
@@ -146,6 +151,15 @@ public final class SharedPositions {
      */
     public boolean offlineListed() {
         return offlineListed;
+    }
+
+    /**
+     * Whether the players who logged off may be pointed at on the locator bar: what the server
+     * with the mod last said, its {@code locatorBar} game rule included. Null from a server
+     * without the mod, or with one too old to say.
+     */
+    public @Nullable Boolean offlineLocated() {
+        return offlineLocated;
     }
 
     public boolean active() {

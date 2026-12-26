@@ -48,6 +48,8 @@
   "livinghorizon.options.offlineTag.tooltip": "在世界中，于已下线玩家头顶的名称后加上（离线）。",
   "livinghorizon.options.offlineTabList": "玩家列表中的离线玩家",
   "livinghorizon.options.offlineTabList.tooltip": "在玩家列表（Tab）中、在线玩家之后列出已下线的玩家，显示其头像和灰色名称。服务器可以为所有人关闭此功能：届时无论此设置如何，都不会列出离线玩家。",
+  "livinghorizon.options.offlineLocatorBar": "定位栏中的离线玩家",
+  "livinghorizon.options.offlineLocatorBar.tooltip": "在定位栏上指示最近的离线玩家：在线玩家显示为实心圆点，离线玩家显示为空心圆环，颜色为该玩家的颜色。即使没有其他人在线，定位栏也会显示。服务器可以为所有人关闭此功能：届时无论此设置如何，都不会显示离线玩家。",
   "livinghorizon.offline.tag": "（离线）",
   "livinghorizon.offline.lastSeen": "%s — 最后上线：%s",
   "livinghorizon.offline.unknown": "%s — 离线",

@@ -48,6 +48,8 @@
   "livinghorizon.options.offlineTag.tooltip": "Añade (sin conexión) tras el nombre encima de los jugadores desconectados, en el mundo.",
   "livinghorizon.options.offlineTabList": "Desconectados en la lista",
   "livinghorizon.options.offlineTabList.tooltip": "Añade a la lista de jugadores (Tab) los jugadores desconectados, tras los conectados, con su cabeza y su nombre en gris. Un servidor puede desactivarlo para todos: entonces no se muestra ningún jugador desconectado, sea cual sea este ajuste.",
+  "livinghorizon.options.offlineLocatorBar": "Desconectados en barra",
+  "livinghorizon.options.offlineLocatorBar.tooltip": "Señala a los jugadores desconectados más cercanos en la barra localizadora, con un anillo hueco donde los conectados son un punto lleno, del color del jugador. La barra se muestra entonces aunque no haya nadie más conectado. Un servidor puede desactivarlo para todos: entonces no se señala ningún jugador desconectado, sea cual sea este ajuste.",
   "livinghorizon.offline.tag": "(sin conexión)",
   "livinghorizon.offline.lastSeen": "%s — visto por última vez el %s",
   "livinghorizon.offline.unknown": "%s — sin conexión",

@@ -352,6 +352,11 @@
         "text": "Offline‐Aktivität",
         "width": 76
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 128,
+        "text": "Offline in Ortungsleiste",
+        "width": 116
+      },
       "livinghorizon.options.offlineNames": {
         "room": 128,
         "text": "Offline‐Spielernamen",
@@ -948,6 +953,11 @@
         "room": 128,
         "text": "Offline Player Activity",
         "width": 110
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 128,
+        "text": "Offline in Locator Bar",
+        "width": 111
       },
       "livinghorizon.options.offlineNames": {
         "room": 128,
@@ -1546,6 +1556,11 @@
         "text": "Actividad sin conexión",
         "width": 110
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 130,
+        "text": "Desconectados en barra",
+        "width": 126
+      },
       "livinghorizon.options.offlineNames": {
         "room": 130,
         "text": "Nombres sin conexión",
@@ -2142,6 +2157,11 @@
         "room": 122,
         "text": "Vie des déconnectés",
         "width": 104
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 122,
+        "text": "Hors ligne sur la barre",
+        "width": 120
       },
       "livinghorizon.options.offlineNames": {
         "room": 122,
@@ -2740,6 +2760,11 @@
         "text": "Attività dei disconnessi",
         "width": 114
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 131,
+        "text": "Disconnessi sulla barra",
+        "width": 120
+      },
       "livinghorizon.options.offlineNames": {
         "room": 131,
         "text": "Nomi dei disconnessi",
@@ -3336,6 +3361,11 @@
         "room": 119,
         "text": "オフライン時の活動",
         "width": 81
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 119,
+        "text": "方向バーに表示",
+        "width": 63
       },
       "livinghorizon.options.offlineNames": {
         "room": 119,
@@ -3934,6 +3964,11 @@
         "text": "오프라인 플레이어 활동",
         "width": 88
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 124,
+        "text": "위치 표시 바에 표시",
+        "width": 76
+      },
       "livinghorizon.options.offlineNames": {
         "room": 124,
         "text": "오프라인 플레이어 이름",
@@ -4530,6 +4565,11 @@
         "room": 127,
         "text": "Aktywność offline",
         "width": 88
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 127,
+        "text": "Offline na pasku",
+        "width": 82
       },
       "livinghorizon.options.offlineNames": {
         "room": 127,
@@ -5128,6 +5168,11 @@
         "text": "Atividade offline",
         "width": 81
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 126,
+        "text": "Offline na barra",
+        "width": 83
+      },
       "livinghorizon.options.offlineNames": {
         "room": 126,
         "text": "Nomes offline",
@@ -5724,6 +5769,11 @@
         "room": 123,
         "text": "Активность офлайн",
         "width": 99
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 123,
+        "text": "Офлайн в локаторе",
+        "width": 97
       },
       "livinghorizon.options.offlineNames": {
         "room": 123,
@@ -6322,6 +6372,11 @@
         "text": "Çevrim Dışı Etkinlik",
         "width": 89
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 118,
+        "text": "Çubukta Çevrim Dışı",
+        "width": 95
+      },
       "livinghorizon.options.offlineNames": {
         "room": 118,
         "text": "Çevrim Dışı Adları",
@@ -6918,6 +6973,11 @@
         "room": 110,
         "text": "Життя поза мережею",
         "width": 108
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 110,
+        "text": "Не в мережі на панелі",
+        "width": 110
       },
       "livinghorizon.options.offlineNames": {
         "room": 110,
@@ -7516,6 +7576,11 @@
         "text": "离线玩家活动",
         "width": 54
       },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 128,
+        "text": "定位栏中的离线玩家",
+        "width": 81
+      },
       "livinghorizon.options.offlineNames": {
         "room": 128,
         "text": "离线玩家名称",
@@ -8112,6 +8177,11 @@
         "room": 119,
         "text": "離線玩家活動",
         "width": 54
+      },
+      "livinghorizon.options.offlineLocatorBar": {
+        "room": 119,
+        "text": "定位條中的離線玩家",
+        "width": 81
       },
       "livinghorizon.options.offlineNames": {
         "room": 119,

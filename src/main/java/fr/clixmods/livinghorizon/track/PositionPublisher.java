@@ -249,7 +249,8 @@ public final class PositionPublisher {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
-                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList);
+                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList,
+                        config.offlineInLocatorBar && locatorBar(player));
                 byte[] around = PositionsMessage.mobs(
                         rules.mobs(viewer.dimension()) ? mobsAround(player, config) : noMobs(player));
                 sentBytes += everyone.length + around.length;
@@ -408,6 +409,16 @@ public final class PositionPublisher {
         String name = player.getScoreboardName();
         return new ShareRules.Viewer(name, SharedPositions.dimensionId(player.level().dimension()), player.getX(),
                 player.getZ(), teamOf(name));
+    }
+
+    /** Whether the game shows this player the locator bar where they are: its game rule, from 1.21.6. */
+    private static boolean locatorBar(ServerPlayer player) {
+        //? if >=1.21.11 {
+        return player.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR);
+        //?} elif >=1.21.6 {
+        /*return player.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_LOCATOR_BAR);
+        *///?} else
+        /*return true;*/
     }
 
     /** The name of a player's team, online or not; null when they have none. */
