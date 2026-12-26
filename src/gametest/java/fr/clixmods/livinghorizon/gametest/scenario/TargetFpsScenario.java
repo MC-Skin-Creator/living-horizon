@@ -145,6 +145,12 @@ public final class TargetFpsScenario implements Scenario {
         for (boolean on : new boolean[]{false, true, false}) {
             boolean shown = context.computeOnClient(minecraft -> visible(row("Target:"))), kept = context.computeOnClient(minecraft -> FarConfig.get().targetFpsOn);
             if (shown != on || kept != on) throw new AssertionError("targetfps: slider shown " + shown + ", target on " + kept + ", not " + on);
+            context.runOnClient(minecraft -> {
+                for (String name : new String[]{"impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities", "birdDensity", "birdMaxDistance"}) {
+                    String label = net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString();
+                    if (row(label).active == on) throw new AssertionError("targetfps: " + label + (on ? " can be changed" : " greyed out") + ", target on " + on);
+                }
+            });
             Scene.screenshot(context, this, on ? "switch-on" : "switch-off");
             hover(context, "Target FPS");
             context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);

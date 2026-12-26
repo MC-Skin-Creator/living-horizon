@@ -58,7 +58,7 @@ public final class SodiumControlsScenario implements Scenario {
             Scene.configure(context, c -> {
                 c.skyBirds = true;
                 c.impostorMemoryAuto = false;
-                c.targetFpsOn = true;
+                c.targetFpsOn = false;
                 c.offlinePlayers = c.offlineLife = true;
                 c.impostors = c.impostorEntities = c.impostorPlayers = Simplification.CLASSIC;
             });
@@ -71,7 +71,7 @@ public final class SodiumControlsScenario implements Scenario {
             Map<String, Object> shown = new LinkedHashMap<>();
             int k = 0;
             for (String name : names(context, "slider", "cycling")) {
-                if (name.equals("preset")) continue;
+                if (name.equals("preset") || name.equals("targetFps")) continue;
                 Object before = value(context, name);
                 if (kind(context, name).equals("slider")) drag(context, name, 0.15 + 0.17 * (k++ % 5));
                 else click(context, name);
@@ -101,6 +101,23 @@ public final class SodiumControlsScenario implements Scenario {
             screenshot(context, "ticked");
             apply(context);
             check(context, shown, failures);
+
+            // 2b. Target FPS, just ticked: its frame rate can be set, what it adjusts by itself cannot, until it is off.
+            for (String name : new String[]{"targetFps", "impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities",
+                    "birdDensity", "birdMaxDistance"}) {
+                boolean own = name.equals("targetFps");
+                Object before = value(context, name);
+                drag(context, name, 0.62);
+                if (own == value(context, name).equals(before)) failures.add(name + (own ? ": still greyed out" : ": changed") + " with Target FPS on");
+            }
+            reveal(context, "maxDistantMobs");
+            screenshot(context, "target-on");
+            click(context, "targetFpsOn");
+            apply(context);
+            for (String name : new String[]{"impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities"}) {
+                reveal(context, name);
+                if (!context.computeOnClient(minecraft -> SodiumUi.enabled(control(name)))) failures.add(name + ": greyed out with Target FPS off");
+            }
 
             // 3. The preset: one click goes to the next, and the sliders it sets show it once applied.
             openSodium(context, firstPage);
