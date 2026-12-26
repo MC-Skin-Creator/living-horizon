@@ -36,6 +36,8 @@ public final class GuessMeetingScenario implements Scenario {
     private static final int AROUND = 40, CLEARED = 4;
     /** Ticks after which no guess may still be waiting or walking: ten seconds, then thirty at most. */
     private static final int SETTLED = 900;
+    /** Blocks a guess too many walks at most to a real mob ({@code GuessMeeting}): with none so close, it goes where it stands. */
+    private static final int MERGES = 32;
 
     /** A herd of guesses: its kind, its middle, and who is in it. */
     private record Herd(String type, Vec3 middle, Set<UUID> guesses) {
@@ -126,14 +128,14 @@ public final class GuessMeetingScenario implements Scenario {
                 return count;
             });
             Scene.log("guessmeeting " + herd.guesses.size() + " guessed " + herd.type + ", " + left + " real left: guesses gone on it " + fate.met
-                    + ", away from it " + fate.blinked + ", the server has " + there + " there at the end, drawn " + around + fate.lines);
+                    + ", away from it " + fate.blinked + ", going over it " + fate.over + ", the server has " + there + " there at the end, drawn " + around + fate.lines);
             if (real == 0) throw new AssertionError("no real animal where herds were guessed");
             if (met == 0) throw new AssertionError("no guessed animal walked to its real one");
-            if (blinked > 0 || fate.blinked > 0) {
-                throw new AssertionError((blinked + fate.blinked) + " guessed animals gone away from the real ones around, " + (met + fate.met) + " on them");
-            }
             if (over + fate.over > 0) {
                 throw new AssertionError((over + fate.over) + " guessed animals seen going over the real one they reached");
+            }
+            if (blinked > 0 || fate.blinked > 0) {
+                throw new AssertionError((blinked + fate.blinked) + " guessed animals gone away from the real ones around, " + (met + fate.met) + " on them");
             }
             if (fate.met < 2 || there != left || around != there) {
                 throw new AssertionError(herd.guesses.size() + " guesses for " + left + " animal: " + fate.met + " went to it, " + around + " drawn there");
@@ -259,7 +261,7 @@ public final class GuessMeetingScenario implements Scenario {
                     double nearest = kind.stream().mapToDouble(entity -> entity.position().distanceTo(was.getValue())).min().orElse(1e9);
                     if (nearest < 1.5 && Dissolve.leaving(was.getKey())) fate.over++;
                     if (nearest < 1.5) fate.met++;
-                    else if (nearest < 40) fate.blinked++;
+                    else if (nearest < MERGES) fate.blinked++;
                     else fate.alone++;
                     fate.lines.add(String.format("%n  tick %d: gone %.1f from a real one, %.0f from the camera", now, Math.min(nearest, 999),
                             was.getValue().distanceTo(minecraft.player.position())));
