@@ -50,15 +50,15 @@ public final class DebugPages {
     }
 
     /**
-     * Target FPS: what is asked, what was last judged, how far down the settings are and what they are now.
+     * Target FPS: what is asked, what was last judged, how far down (up when negative) the settings are and what they are now.
      *
      * @param wanted    0 when it is off
      * @param elsewhere the target is missed, and not because of the mod
      * @param cost      the milliseconds of each frame the mod takes, negative when not measured, of {@code frame}
      */
-    public record Target(int wanted, int fps, int step, boolean elsewhere, int mobs, int distance, int pictures, int birds,
+    public record Target(int wanted, int fps, int step, boolean elsewhere, int mobs, int distance, int birds,
                          double cost, double frame) {
-        static final Target OFF = new Target(0, 0, 0, false, 0, 0, 0, 0, -1, 0);
+        static final Target OFF = new Target(0, 0, 0, false, 0, 0, 0, -1, 0);
     }
 
     /**
@@ -103,8 +103,9 @@ public final class DebugPages {
         rows.add(Row.of(lang.get(KEY + "hud.mobs", r.remembered(), r.chosen(), r.built(), r.waiting(), r.sent()), GREY));
         Target target = r.target();
         if (target.wanted() > 0) {
-            rows.add(Row.of(lang.get(KEY + "hud.targetFps", target.wanted(), target.fps(), target.step(), FrameTarget.STEPS,
-                    target.mobs(), target.distance(), target.pictures(), target.birds()),
+            rows.add(Row.of(lang.get(KEY + "hud.targetFps", target.wanted(), target.fps(),
+                    target.step() < 0 ? "+" + -target.step() : -target.step(), FrameTarget.STEPS,
+                    target.mobs(), target.distance(), target.birds()),
                     target.elsewhere() ? OFF : target.step() > 0 ? SLOW : ON));
             if (target.cost() >= 0) {
                 rows.add(Row.of(lang.get("livinghorizon.options.targetFps.cost", Profile.millis(target.cost() * 1e6),

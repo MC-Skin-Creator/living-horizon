@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.ui;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.ModVersion;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import net.minecraft.client.OptionInstance;
@@ -329,7 +330,10 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
             if (!distance.changedOnce || now - distance.changed >= CHANGE_HOLD) continue;
             if (shown == null || distance.changed - (shown == hovered ? hoveredSince : shown.changed) > 0) shown = distance;
         }
-        if (shown != null) DistancePreview.show(shown.shape, shown.value);
+        if (shown == null) return;
+        // What the mod draws up to right now, where it is not the setting's.
+        Integer adjusted = button(shown) instanceof NumberSlider slider ? slider.standIn() : null;
+        DistancePreview.show(shown.shape, adjusted == null ? shown.value : adjusted == NumberSlider.UNLIMITED ? 0 : adjusted);
     }
 
     private @Nullable AbstractWidget button(Distance distance) {
@@ -386,8 +390,19 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
 
     /** The mod's version in grey, centred under the title of the screens of the mod's settings. */
     private void drawVersion(GuiGraphics graphics) {
+        drawFps(graphics);
         if (showsVersion()) graphics.drawCenteredString(font, ModVersion.label(), titleCentre(), 23, 0xFFAAAAAA);
         drawOver(graphics);
+    }
+
+    /** The frames a second in the corner, beside the target there is, to see at once what a setting costs. The debug panel, there, says it itself. */
+    private void drawFps(GuiGraphics graphics) {
+        FarConfig config = FarConfig.get();
+        if (minecraft.level == null || config.debugHud) return;
+        int fps = minecraft.getFps();
+        Component said = Component.translatable("options.framerate", fps);
+        if (config.targetFpsOn) said = Component.literal(fps + " / ").append(Component.translatable("options.framerate", config.targetFps));
+        graphics.drawString(font, said, 5, 5, !config.targetFpsOn ? 0xFFFFFFFF : fps >= config.targetFps * 0.95 ? 0xFF55FF55 : 0xFFFFFF55);
     }
 
     /** Whether the version stands under the title: a screen with something else there says no. */

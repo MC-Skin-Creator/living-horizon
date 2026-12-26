@@ -87,7 +87,7 @@ final class PanelFixtures {
                 "on (Voxy, lazy, region of 14 figures, merged in 0.31 ms)", true, 4, 1234, 456_789, true, 321,
                 "12345 asked, 234 hidden, 3 frames in flight, one query each (one draw failed: see the log)",
                 "creature 128 m, monster 128 m, ambient 64 m, water_creature 80 m, misc 96 m", 2, options, costs, 123.4,
-                pictures(), new DebugPages.Target(144, 97, 12, false, 1234, 1234, 40, 100, 2.34, 10.31));
+                pictures(), new DebugPages.Target(144, 97, 12, false, 1234, 1234, 100, 2.34, 10.31));
     }
 
     /** Thousands of simplified images on a card they have filled: every line there is, the error too. */

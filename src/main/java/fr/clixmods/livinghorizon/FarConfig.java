@@ -312,6 +312,8 @@ public final class FarConfig {
 
     /** Percent: how many birds, all kinds together. 100 is the usual; 0 none; 500 five times as many. */
     public int birdDensity = 100;
+    /** The last numbers of the birds' sliders. */
+    public static final int MAX_BIRD_DENSITY = 500, MAX_BIRD_DISTANCE = 3000;
 
     /** Blocks: how far away birds can be. */
     public int birdMaxDistance = 800;
@@ -339,9 +341,9 @@ public final class FarConfig {
     public boolean easterEggs = true;
 
     /**
-     * "Target FPS": the settings that cost the most are brought down as far as it takes to hold
-     * {@link #targetFps}, and back up ({@code render/TargetFps}). They keep the player's numbers here,
-     * the most they go back to. No preset sets it.
+     * "Target FPS": how far and how many go up from the player's settings while the game holds
+     * {@link #targetFps}, and down while it does not ({@code render/TargetFps}). They keep the player's
+     * numbers here, used again as soon as it is off. No preset sets it.
      */
     public boolean targetFpsOn = false;
     /** Frames a second to hold, kept while {@link #targetFpsOn} is off. */

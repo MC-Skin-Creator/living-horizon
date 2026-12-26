@@ -3,7 +3,7 @@ package fr.clixmods.livinghorizon.render;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.debug.Benchmark;
-import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
+import fr.clixmods.livinghorizon.ui.SideOptionsScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,9 +13,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Target FPS ({@link FarConfig#targetFpsOn}): what the settings that cost the most are right now, brought
- * down as far as the frame rate the player asked for needs ({@link FrameTarget}). Everything drawn far away
- * asks here for them, and never reads the settings' own fields; the screens show and set the player's.
+ * Target FPS ({@link FarConfig#targetFpsOn}): how far and how many are drawn right now, from the player's
+ * settings, up while the game holds the frame rate they asked for and down while it does not
+ * ({@link FrameTarget}). Everything drawn far away asks here for them ({@link AdjustedSettings} says which),
+ * and never reads the settings' own fields, which are never written: off, the player's are used again.
  */
 public final class TargetFps {
     /** The game's own limit from there on: none. */
@@ -25,6 +26,8 @@ public final class TargetFps {
     private static final FrameTarget TARGET = new FrameTarget();
     /** What stands in for the settings; null while they are as the player chose them. */
     private static @Nullable AdjustedSettings adjusted;
+    /** The player's, as they were when last looked at: it starts from them, and again once they change (a preset). */
+    private static @Nullable AdjustedSettings own;
     private static @Nullable ClientLevel level;
     private static int refresh, refreshIn;
     /** For the game tests: the frame rate at each step, instead of this machine's, and its clock. */
@@ -34,49 +37,62 @@ public final class TargetFps {
     private TargetFps() {
     }
 
-    /** How many mobs, or other entities, are drawn at once among {@code there}, the nearest ones. */
+    /** What stands in for the settings right now; null while the player's own are used. */
+    private static @Nullable AdjustedSettings now(FarConfig config) {
+        // Off, the player's own at once, the frame after not waited for.
+        return config.targetFpsOn ? adjusted : null;
+    }
+
+    /** How many mobs, or other entities (which the target leaves alone), are drawn at once among {@code there}, the nearest ones. */
     public static int most(FarConfig config, boolean creature, int there) {
-        AdjustedSettings now = adjusted;
-        if (now == null) return config.most(creature, there);
-        return Math.max(0, Math.min(creature ? now.mobs() : now.entities(), there));
+        AdjustedSettings now = now(config);
+        if (now == null || !creature) return config.most(creature, there);
+        return Math.max(0, Math.min(now.mobs(), there));
+    }
+
+    /** How many players who logged off are drawn at once. */
+    public static int mostOffline(FarConfig config) {
+        AdjustedSettings now = now(config);
+        return now == null ? config.maxOfflinePlayers : now.offlinePlayers();
     }
 
     /** Blocks past which mobs are not drawn, 0 for no limit. */
     public static int mobDistance(FarConfig config) {
-        AdjustedSettings now = adjusted;
+        AdjustedSettings now = now(config);
         return now == null ? config.mobMaxDistance : now.mobDistance();
     }
 
-    /** Blocks past which a figure is a simplified image, 0 to go by its size alone. */
-    public static int pictureDistance(FarConfig config) {
-        AdjustedSettings now = adjusted;
-        return now == null ? config.impostorDistance : now.pictureDistance();
+    /** The same for boats, vehicles and mannequins. */
+    public static int entityDistance(FarConfig config) {
+        AdjustedSettings now = now(config);
+        return now == null ? config.entityMaxDistance : now.entityDistance();
     }
 
-    /**
-     * Whether a figure to be a simplified image is one for the target's sake only: within the player's own
-     * distance and size. It keeps its model until its image is made, where one past them waits unseen: it
-     * was its model a moment ago.
-     */
-    static boolean early(FarConfig config, double distance, double apparent, boolean pictured) {
-        return adjusted != null
-                && !ImpostorThreshold.pictured(distance, apparent, pictured, config.impostorDistance, config.impostorPixels);
+    /** The same for players. */
+    public static int playerDistance(FarConfig config) {
+        AdjustedSettings now = now(config);
+        return now == null ? config.playerMaxDistance : now.playerDistance();
     }
 
     public static int birdDensity(FarConfig config) {
-        AdjustedSettings now = adjusted;
+        AdjustedSettings now = now(config);
         return now == null ? config.birdDensity : now.birdDensity();
     }
 
     public static int birdDistance(FarConfig config) {
-        AdjustedSettings now = adjusted;
+        AdjustedSettings now = now(config);
         return now == null ? config.birdMaxDistance : now.birdDistance();
     }
 
-    /** Blocks past which mobs stand still, 0 for no limit. */
-    public static int movingDistance(FarConfig config) {
-        AdjustedSettings now = adjusted;
-        return now == null ? config.animationMaxDistance : now.movingDistance();
+    /** What the setting of this name ({@link FarConfig}'s field) is right now, as its field holds it; null while it is the player's. */
+    public static @Nullable Integer now(String setting) {
+        AdjustedSettings now = now(FarConfig.get());
+        return now == null ? null : now.named(setting);
+    }
+
+    /** Where the settings are next to the player's: yellow below, green above. */
+    public static ChatFormatting colour() {
+        return step() < 0 ? ChatFormatting.GREEN : ChatFormatting.YELLOW;
     }
 
     public static FrameTarget.State state() {
@@ -98,7 +114,7 @@ public final class TargetFps {
         return TARGET.costMillis();
     }
 
-    /** How far down the settings are, 0 to {@link FrameTarget#STEPS}. */
+    /** How far down the settings are, to {@link FrameTarget#STEPS}, or up when negative. */
     public static int step() {
         return TARGET.step();
     }
@@ -111,27 +127,31 @@ public final class TargetFps {
         long cost = FrameCost.frame();
         if (!config.targetFpsOn || Benchmark.running()) {
             TARGET.frame(System.nanoTime(), 0, false, -1);
-            adjusted = null;
+            adjusted = own = null;
             return;
         }
+        AdjustedSettings chosen = AdjustedSettings.of(config, 0);
+        if (!chosen.equals(own)) TARGET.restart();
+        own = chosen;
         boolean sameWorld = minecraft.level == level;
         level = minecraft.level;
         if (fake != null) {
             // Faster than time goes by: a game test does not wait minutes for the settings to come back.
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < 30; i++) {
                 clock += 1_000_000_000L / Math.max(1, fake.applyAsInt(TARGET.step()));
                 TARGET.frame(clock, config.targetFps, sameWorld, cost);
             }
         } else {
             TARGET.frame(System.nanoTime(), reachable(minecraft, config.targetFps), sameWorld && playing(minecraft), cost);
         }
-        // Worked out again every frame: the player may be changing the settings it comes down from.
         adjusted = TARGET.step() == 0 ? null : AdjustedSettings.of(config, TARGET.step());
     }
 
     /** Whether the frame rate is the one the player plays at. */
     private static boolean playing(Minecraft minecraft) {
-        if (minecraft.isPaused() || !minecraft.isWindowActive()) return false;
+        if (!minecraft.isWindowActive()) return false;
+        // Paused by the mod's own settings: the world is drawn all the same behind them, and the player watches.
+        if (minecraft.isPaused() && !(minecraft.screen instanceof SideOptionsScreen)) return false;
         // Brought down by the game itself: the player is away, or the window hidden.
         //? if >=1.21.2 {
         return minecraft.getFramerateLimitTracker().getFramerateLimit() >= minecraft.options.framerateLimit().get();
@@ -163,13 +183,14 @@ public final class TargetFps {
 
     /** What the target does to the settings right now, said under its tooltip; null while there is nothing to say. */
     public static @Nullable Component status() {
-        AdjustedSettings now = adjusted;
+        AdjustedSettings now = now(FarConfig.get());
         Component said = switch (state()) {
             case OFF -> null;
             case FULL -> Component.translatable(KEY + "full").withStyle(ChatFormatting.GREEN);
             case ELSEWHERE -> Component.translatable(KEY + "elsewhere").withStyle(ChatFormatting.GOLD);
-            case LOWERED -> now == null ? null : Component.translatable(KEY + "lowered", now.mobs(), now.mobDistance(),
-                    now.birdDensity()).withStyle(ChatFormatting.YELLOW);
+            case LOWERED, RAISED -> now == null ? null : Component.translatable(KEY + (step() > 0 ? "lowered" : "raised"),
+                    now.mobs() >= FarConfig.UNLIMITED_MOBS ? "∞" : now.mobs(), now.mobDistance() <= 0 ? "∞" : now.mobDistance(),
+                    now.birdDensity()).withStyle(colour());
         };
         if (said == null || fps() <= 0) return said;
         var measured = Component.literal(fps() + " / ").append(Component.translatable("options.framerate", FarConfig.get().targetFps));

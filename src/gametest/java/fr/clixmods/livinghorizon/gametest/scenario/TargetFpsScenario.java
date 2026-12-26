@@ -16,8 +16,9 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Target FPS over a herd the server no longer sends: with the frame rate of a slow computer, fewer of them are
- * drawn until the target is held; with a fast one they all come back; where the mod costs nothing, none is
- * taken. The player's settings never change. The frame rates are made up, since those of this machine say
+ * drawn until the target is held; with a fast one they all come back and the settings go past the player's, their
+ * sliders following in the screen that pauses the game; where the mod costs nothing, none is taken. The
+ * player's settings never change, and are used again as soon as it is off. The frame rates are made up, since those of this machine say
  * nothing of a player's. Screenshots {@code targetfps-<step>}.
  */
 public final class TargetFpsScenario implements Scenario {
@@ -61,10 +62,26 @@ public final class TargetFpsScenario implements Scenario {
             if (fewer >= all) throw new AssertionError("targetfps: " + fewer + " mobs of " + all + " with the settings lowered");
             screen(context, "screen-lowered", FrameTarget.State.LOWERED);
 
+            // A fast computer: they come back, then go past the player's settings, as the paused screen shows.
+            context.setScreen(() -> new FarConfigScreen(null));
+            context.waitTicks(5);
             play(context, 60, step -> 200);
-            waitFor(context, "the settings back", () -> TargetFps.step() == 0 && shown() >= all);
+            java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+            for (int i = 0; i < 600 && context.computeOnClient(minecraft -> TargetFps.step()) > -FrameTarget.RISES; i++) {
+                context.waitTicks(1);
+                seen.add(context.computeOnClient(minecraft -> text("mobMaxDistance")));
+            }
+            Scene.log("targetfps paused " + context.computeOnClient(minecraft -> minecraft.isPaused()) + ", the slider: " + seen);
+            if (!context.computeOnClient(minecraft -> minecraft.isPaused())) throw new AssertionError("targetfps: the settings do not pause the game");
+            if (seen.size() < 8) throw new AssertionError("targetfps: the slider does not follow: " + seen);
+            // One of them greyed out, its value green, the player's own in its tooltip.
+            context.runOnClient(minecraft -> FarConfig.get().debugHud = false);
+            DistancePreviewScenario.hover(context, "mobMaxDistance");
+            Scene.screenshot(context, this, "row-raised");
+            context.setScreen(() -> null);
+            waitFor(context, "the settings past the player's", () -> TargetFps.step() == -FrameTarget.RISES && shown() >= all);
             log(context, "fast", all);
-            screen(context, "screen-full", FrameTarget.State.FULL);
+            screen(context, "screen-raised", FrameTarget.State.RAISED);
 
             // A shader pack too heavy for this computer: nothing the mod could do.
             play(context, 60, step -> 25);
@@ -100,6 +117,11 @@ public final class TargetFpsScenario implements Scenario {
             }
             log(context, "own, later", all);
             play(context, 0, null);
+            // The player's own at once.
+            context.runOnClient(minecraft -> {
+                FarConfig c = FarConfig.get();
+                if (TargetFps.mobDistance(c) != c.mobMaxDistance || TargetFps.now("birdDensity") != null) throw new AssertionError("targetfps: still adjusted once off");
+            });
             waitFor(context, "off", () -> TargetFps.state() == FrameTarget.State.OFF && shown() >= all);
             clicks(context);
             if (!settings(context).equals(mine)) throw new AssertionError("targetfps: the player's settings changed: " + mine + " to " + settings(context));
@@ -124,8 +146,8 @@ public final class TargetFpsScenario implements Scenario {
     private static String settings(ClientGameTestContext context) {
         return context.computeOnClient(minecraft -> {
             FarConfig c = FarConfig.get();
-            return c.maxDistantMobs + " " + c.maxDistantEntities + " " + c.mobMaxDistance + " " + c.impostorDistance + " "
-                    + c.birdDensity + " " + c.birdMaxDistance + " " + c.animationMaxDistance;
+            return c.maxDistantMobs + " " + c.mobMaxDistance + " " + c.entityMaxDistance + " " + c.playerMaxDistance + " "
+                    + c.maxOfflinePlayers + " " + c.birdDensity + " " + c.birdMaxDistance;
         });
     }
 
@@ -146,8 +168,10 @@ public final class TargetFpsScenario implements Scenario {
             if (TargetFps.state() != state) throw new AssertionError("targetfps: " + TargetFps.state() + ", not " + state);
             // The rows greyed out say what the mod uses right now.
             FarConfig c = FarConfig.get();
+            minecraft.screen.tick();
             says("mobMaxDistance", TargetFps.mobDistance(c));
-            says("impostorDistance", TargetFps.pictureDistance(c));
+            says("playerMaxDistance", TargetFps.playerDistance(c));
+            says("impostorDistance", c.impostorDistance);
             says("birdDensity", TargetFps.birdDensity(c));
         });
         hover(context, "Target FPS");
@@ -157,8 +181,12 @@ public final class TargetFpsScenario implements Scenario {
         context.runOnClient(minecraft -> FarConfig.get().debugHud = true);
     }
 
+    private static String text(String name) {
+        return row(net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString()).getMessage().getString();
+    }
+
     private static void says(String name, int value) {
-        String text = row(net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString()).getMessage().getString();
+        String text = text(name);
         if (!text.replaceAll("[^0-9]", "").equals(String.valueOf(value))) throw new AssertionError("targetfps: \"" + text + "\", not " + value);
     }
 
@@ -172,9 +200,14 @@ public final class TargetFpsScenario implements Scenario {
             boolean shown = context.computeOnClient(minecraft -> visible(row("Target:"))), kept = context.computeOnClient(minecraft -> FarConfig.get().targetFpsOn);
             if (shown != on || kept != on) throw new AssertionError("targetfps: slider shown " + shown + ", target on " + kept + ", not " + on);
             context.runOnClient(minecraft -> {
-                for (String name : new String[]{"impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities", "animationMaxDistance", "birdDensity", "birdMaxDistance"}) {
+                for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance", "maxOfflinePlayers", "birdDensity", "birdMaxDistance"}) {
                     String label = net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString();
                     if (row(label).active == on) throw new AssertionError("targetfps: " + label + (on ? " can be changed" : " greyed out") + ", target on " + on);
+                }
+                for (String name : new String[]{"impostorDistance", "maxDistantEntities", "animationMaxDistance"}) {
+                    if (!row(net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString()).active) {
+                        throw new AssertionError("targetfps: " + name + " greyed out, though the target leaves it alone");
+                    }
                 }
             });
             Scene.screenshot(context, this, on ? "switch-on" : "switch-off");
@@ -220,7 +253,7 @@ public final class TargetFpsScenario implements Scenario {
         Scene.log("targetfps " + game + ": " + context.computeOnClient(minecraft -> TargetFps.state() + ", " + TargetFps.fps()
                 + " FPS, step " + TargetFps.step() + ", " + shown() + " of " + all + " mobs, "
                 + String.format("%.2f of %.2f ms, ", TargetFps.costMillis(), TargetFps.frameMillis())
-                + TargetFps.mobDistance(FarConfig.get()) + " blocks, pictures from " + TargetFps.pictureDistance(FarConfig.get())));
+                + TargetFps.mobDistance(FarConfig.get()) + " blocks"));
     }
 
     private static void waitFor(ClientGameTestContext context, String what, BooleanSupplier done) {

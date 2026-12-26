@@ -103,18 +103,23 @@ public final class SodiumControlsScenario implements Scenario {
             check(context, shown, failures);
 
             // 2b. Target FPS, just ticked: its frame rate can be set, what it adjusts by itself cannot, until it is off.
-            for (String name : new String[]{"targetFps", "impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities",
-                    "animationMaxDistance", "birdDensity", "birdMaxDistance"}) {
-                boolean own = name.equals("targetFps");
+            java.util.Set<String> free = java.util.Set.of("targetFps", "maxDistantEntities", "animationMaxDistance");
+            for (String name : new String[]{"targetFps", "maxDistantEntities", "animationMaxDistance", "maxDistantMobs", "mobMaxDistance",
+                    "entityMaxDistance", "playerMaxDistance", "maxOfflinePlayers", "birdDensity", "birdMaxDistance"}) {
+                boolean own = free.contains(name);
                 Object before = value(context, name);
                 drag(context, name, 0.62);
                 if (own == value(context, name).equals(before)) failures.add(name + (own ? ": still greyed out" : ": changed") + " with Target FPS on");
             }
+            // Its value is hidden there: the tooltip says it, beside the player's own.
             reveal(context, "maxDistantMobs");
+            int[] row = context.computeOnClient(minecraft -> SodiumUi.bounds(control("maxDistantMobs")));
+            moveTo(context, row[0] + row[2] / 2.0, row[1] + row[3] / 2.0);
+            context.waitTicks(20);
             screenshot(context, "target-on");
             click(context, "targetFpsOn");
             apply(context);
-            for (String name : new String[]{"impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities"}) {
+            for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance"}) {
                 reveal(context, name);
                 if (!context.computeOnClient(minecraft -> SodiumUi.enabled(control(name)))) failures.add(name + ": greyed out with Target FPS off");
             }

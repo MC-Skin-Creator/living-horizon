@@ -14,60 +14,82 @@ class AdjustedSettingsTest {
         return config;
     }
 
+    private static int[] numbers(AdjustedSettings s) {
+        return new int[]{s.mobs(), s.mobDistance(), s.entityDistance(), s.playerDistance(), s.offlinePlayers(), s.birdDensity(), s.birdDistance()};
+    }
+
     @Test
-    void itStartsFromThePlayersSettingsAndEndsAtTheLowestPreset() {
+    void itStartsFromThePlayersSettingsAndEndsAtTheLeastOrTheMost() {
         FarConfig least = on(QualityPreset.POTATO);
         for (QualityPreset preset : QualityPreset.values()) {
             FarConfig own = on(preset);
-            AdjustedSettings full = AdjustedSettings.of(own, 0), all = AdjustedSettings.of(own, FrameTarget.STEPS);
-            assertEquals(new AdjustedSettings(own.maxDistantMobs, own.maxDistantEntities, own.mobMaxDistance,
-                    own.impostorDistance, own.birdDensity, own.birdMaxDistance, own.animationMaxDistance), full);
-            assertEquals(least.maxDistantMobs, all.mobs());
-            assertEquals(least.mobMaxDistance, all.mobDistance());
-            assertEquals(least.impostorDistance, all.pictureDistance());
-            assertEquals(least.birdDensity, all.birdDensity());
-            assertEquals(least.birdMaxDistance, all.birdDistance());
-            assertEquals(128, all.movingDistance());
+            assertEquals(new AdjustedSettings(own.maxDistantMobs, own.mobMaxDistance, own.entityMaxDistance, own.playerMaxDistance,
+                    own.maxOfflinePlayers, own.birdDensity, own.birdMaxDistance), AdjustedSettings.of(own, 0));
+            assertEquals(new AdjustedSettings(least.maxDistantMobs, least.mobMaxDistance, 256, 512, 16, least.birdDensity,
+                    least.birdMaxDistance), AdjustedSettings.of(own, FrameTarget.STEPS));
+            assertEquals(new AdjustedSettings(4000, 4000, 4000, 4000, 1000, 500, 3000), AdjustedSettings.of(own, -FrameTarget.RISES));
         }
     }
 
     @Test
-    void everyStepIsNoMoreThanTheOneBefore() {
-        FarConfig own = on(QualityPreset.ULTRA);
-        AdjustedSettings before = AdjustedSettings.of(own, 0);
-        for (int step = 1; step <= FrameTarget.STEPS; step++) {
-            AdjustedSettings now = AdjustedSettings.of(own, step);
-            assertTrue(now.mobs() < before.mobs() && now.mobDistance() < before.mobDistance()
-                    && now.pictureDistance() <= before.pictureDistance() && now.birdDensity() < before.birdDensity(), "step " + step);
+    void everyStepDownIsNoMoreThanTheOneBefore() {
+        FarConfig own = on(QualityPreset.HIGH);
+        int[] before = numbers(AdjustedSettings.of(own, -FrameTarget.RISES));
+        for (int step = 1 - FrameTarget.RISES; step <= FrameTarget.STEPS; step++) {
+            int[] now = numbers(AdjustedSettings.of(own, step));
+            assertTrue(now[0] < before[0] && now[1] < before[1], "step " + step);
+            for (int i = 0; i < now.length; i++) assertTrue(now[i] <= before[i], "step " + step + ", number " + i);
             before = now;
         }
     }
 
     @Test
-    void whatIsAlreadyUnderTheLeastStaysAsItIs() {
+    void whatIsAlreadyPastAnEndStaysAsItIs() {
         FarConfig own = new FarConfig();
         own.maxDistantMobs = 10;
-        own.maxDistantEntities = 0;
         own.mobMaxDistance = 100;
-        // By the size on screen alone: still so.
-        own.impostorDistance = 0;
-        own.birdDensity = 0;
-        own.animationMaxDistance = 60;
-        assertEquals(new AdjustedSettings(10, 0, 100, 0, 0, 200, 60), AdjustedSettings.of(own, FrameTarget.STEPS));
+        assertEquals(10, AdjustedSettings.of(own, FrameTarget.STEPS).mobs());
+        assertEquals(100, AdjustedSettings.of(own, FrameTarget.STEPS).mobDistance());
+        // Typed past the slider's last number.
+        own.maxDistantMobs = 9000;
+        own.playerMaxDistance = 20000;
+        assertEquals(9000, AdjustedSettings.of(own, -FrameTarget.RISES).mobs());
+        assertEquals(20000, AdjustedSettings.of(own, -FrameTarget.RISES).playerDistance());
+        assertTrue(AdjustedSettings.of(own, 1).playerDistance() < FarConfig.MAX_DISTANCE);
     }
 
     @Test
-    void noLimitComesDownFromTheEndOfTheSlider() {
+    void whatThePlayerWantsNoneOfStaysSo() {
+        FarConfig own = new FarConfig();
+        own.maxDistantMobs = own.maxOfflinePlayers = own.birdDensity = 0;
+        for (int step : new int[]{-FrameTarget.RISES, -1, 1, FrameTarget.STEPS}) {
+            AdjustedSettings now = AdjustedSettings.of(own, step);
+            assertEquals(0, now.mobs());
+            assertEquals(0, now.offlinePlayers());
+            assertEquals(0, now.birdDensity());
+        }
+    }
+
+    @Test
+    void noLimitStaysOneAndComesDownFromTheEndOfTheSlider() {
         FarConfig own = new FarConfig();
         own.maxDistantMobs = FarConfig.UNLIMITED_MOBS;
         own.mobMaxDistance = 0;
-        own.animationMaxDistance = 0;
-        assertEquals(FarConfig.UNLIMITED_MOBS, AdjustedSettings.of(own, 0).mobs());
-        assertEquals(0, AdjustedSettings.of(own, 0).mobDistance());
-        assertEquals(0, AdjustedSettings.of(own, 0).movingDistance());
+        for (int step : new int[]{0, -1, -FrameTarget.RISES}) {
+            assertEquals(FarConfig.UNLIMITED_MOBS, AdjustedSettings.of(own, step).mobs());
+            assertEquals(0, AdjustedSettings.of(own, step).mobDistance());
+        }
         AdjustedSettings first = AdjustedSettings.of(own, 1);
         assertTrue(first.mobs() < FarConfig.MAX_MOBS && first.mobs() > FarConfig.MAX_MOBS / 2, "mobs " + first.mobs());
         assertTrue(first.mobDistance() < FarConfig.MAX_DISTANCE && first.mobDistance() > FarConfig.MAX_DISTANCE / 2);
-        assertTrue(first.movingDistance() < FarConfig.MAX_DISTANCE && first.movingDistance() > FarConfig.MAX_DISTANCE / 2);
+    }
+
+    @Test
+    void onlyHowFarAndHowManyFollowTheTarget() {
+        for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance", "maxOfflinePlayers",
+                "birdDensity", "birdMaxDistance"}) assertTrue(AdjustedSettings.follows(name), name);
+        for (String name : new String[]{"impostorDistance", "impostorPixels", "animationMaxDistance", "maxDistantEntities"}) {
+            assertTrue(!AdjustedSettings.follows(name), name);
+        }
     }
 }

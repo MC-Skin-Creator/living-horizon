@@ -2,48 +2,79 @@ package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The settings that weigh the most on the frame rate, brought down for a target ({@link FrameTarget}): from
- * the player's own numbers, never changed nor gone past, to those of the lowest preset. What shows least goes
- * first: simplified images come nearer in the first half of the way, the rest all along it. Each step takes
- * the same share off, so that the first ones off thousands of mobs count as much as the last. Nothing here
- * makes the images again: their mode, their detail and their memory stay as they are.
+ * How far and how many, as {@link FrameTarget} has them right now: from the player's own numbers, never
+ * written over, down to {@link #LEAST} or up to the last number of each slider. Each step takes or adds the
+ * same share, so that the first ones off thousands of mobs count as much as the last. Nothing else follows
+ * the target: neither from where mobs are simplified, nor what their images are.
  *
- * @param mobs            as {@link FarConfig#maxDistantMobs}
- * @param entities        as {@link FarConfig#maxDistantEntities}
- * @param mobDistance     as {@link FarConfig#mobMaxDistance}
- * @param pictureDistance as {@link FarConfig#impostorDistance}
- * @param birdDensity     as {@link FarConfig#birdDensity}
- * @param birdDistance    as {@link FarConfig#birdMaxDistance}
- * @param movingDistance  as {@link FarConfig#animationMaxDistance}, which no preset sets
+ * @param mobs           as {@link FarConfig#maxDistantMobs}
+ * @param mobDistance    as {@link FarConfig#mobMaxDistance}
+ * @param entityDistance as {@link FarConfig#entityMaxDistance}
+ * @param playerDistance as {@link FarConfig#playerMaxDistance}
+ * @param offlinePlayers as {@link FarConfig#maxOfflinePlayers}
+ * @param birdDensity    as {@link FarConfig#birdDensity}
+ * @param birdDistance   as {@link FarConfig#birdMaxDistance}
  */
-public record AdjustedSettings(int mobs, int entities, int mobDistance, int pictureDistance, int birdDensity,
-                               int birdDistance, int movingDistance) {
-    private static final int LEAST_ENTITIES = 32, LEAST_MOVING = 128;
-    private static final FarConfig LEAST = new FarConfig();
+public record AdjustedSettings(int mobs, int mobDistance, int entityDistance, int playerDistance, int offlinePlayers,
+                               int birdDensity, int birdDistance) {
+    /** The mobs' and the birds' are the lowest preset's, which sets none of the others. */
+    static final AdjustedSettings LEAST, MOST = new AdjustedSettings(FarConfig.MAX_MOBS, FarConfig.MAX_DISTANCE,
+            FarConfig.MAX_DISTANCE, FarConfig.MAX_DISTANCE, FarConfig.MAX_OFFLINE, FarConfig.MAX_BIRD_DENSITY, FarConfig.MAX_BIRD_DISTANCE);
 
     static {
-        QualityPreset.POTATO.apply(LEAST);
+        FarConfig potato = new FarConfig();
+        QualityPreset.POTATO.apply(potato);
+        LEAST = new AdjustedSettings(potato.maxDistantMobs, potato.mobMaxDistance, 256, 512, 16, potato.birdDensity, potato.birdMaxDistance);
     }
 
-    /** {@code own} as they are {@code step} steps down, of {@link FrameTarget#STEPS}. */
+    /** {@code own}, {@code step} steps down of {@link FrameTarget#STEPS}, or up of {@link FrameTarget#RISES} when negative. */
     static AdjustedSettings of(FarConfig own, int step) {
-        double share = Math.max(0, Math.min(1, (double) step / FrameTarget.STEPS));
-        // No limit comes down from the last number of its slider.
-        int mobs = step > 0 ? Math.min(own.maxDistantMobs, FarConfig.MAX_MOBS) : own.maxDistantMobs;
-        int entities = step > 0 ? Math.min(own.maxDistantEntities, FarConfig.MAX_MOBS) : own.maxDistantEntities;
-        int distance = step > 0 && own.mobMaxDistance <= 0 ? FarConfig.MAX_DISTANCE : own.mobMaxDistance;
-        int moving = step > 0 && own.animationMaxDistance <= 0 ? FarConfig.MAX_DISTANCE : own.animationMaxDistance;
-        return new AdjustedSettings(between(mobs, LEAST.maxDistantMobs, share), between(entities, LEAST_ENTITIES, share),
-                between(distance, LEAST.mobMaxDistance, share),
-                between(own.impostorDistance, LEAST.impostorDistance, Math.min(1, share * 2)),
-                between(own.birdDensity, LEAST.birdDensity, share), between(own.birdMaxDistance, LEAST.birdMaxDistance, share),
-                between(moving, LEAST_MOVING, share));
+        return new AdjustedSettings(
+                number(own.maxDistantMobs, LEAST.mobs, MOST.mobs, step),
+                distance(own.mobMaxDistance, LEAST.mobDistance, MOST.mobDistance, step),
+                distance(own.entityMaxDistance, LEAST.entityDistance, MOST.entityDistance, step),
+                distance(own.playerMaxDistance, LEAST.playerDistance, MOST.playerDistance, step),
+                number(own.maxOfflinePlayers, LEAST.offlinePlayers, MOST.offlinePlayers, step),
+                number(own.birdDensity, LEAST.birdDensity, MOST.birdDensity, step),
+                number(own.birdMaxDistance, LEAST.birdDistance, MOST.birdDistance, step));
     }
 
-    /** From {@code own} at 0 to {@code least} at 1; {@code own} where it is already under. */
-    private static int between(int own, int least, double share) {
-        return own <= least ? own : (int) Math.round(own * Math.pow((double) least / own, share));
+    /** Whether the target adjusts the setting of this name. */
+    public static boolean follows(String setting) {
+        return LEAST.named(setting) != null;
+    }
+
+    /** The one of the {@link FarConfig} field of this name, as that field holds it; null for one the target leaves alone. */
+    public @Nullable Integer named(String setting) {
+        return switch (setting) {
+            case "maxDistantMobs" -> mobs;
+            case "mobMaxDistance" -> mobDistance;
+            case "entityMaxDistance" -> entityDistance;
+            case "playerMaxDistance" -> playerDistance;
+            case "maxOfflinePlayers" -> offlinePlayers;
+            case "birdDensity" -> birdDensity;
+            case "birdMaxDistance" -> birdDistance;
+            default -> null;
+        };
+    }
+
+    /** The same, for a distance the settings keep 0 in for no limit. */
+    private static int distance(int own, int least, int most, int step) {
+        if (own > 0) return number(own, least, most, step);
+        return step > 0 ? number(most, least, most, step) : own;
+    }
+
+    /** From {@code own} to one end or the other; as it is where it is already past that end, or 0 (none wanted). */
+    private static int number(int own, int least, int most, int step) {
+        // No limit, or a number typed past the slider's last one, comes down from that last one.
+        if (step > 0) return between(Math.min(own, most), least, (double) step / FrameTarget.STEPS, own <= least);
+        return between(own, most, (double) -step / FrameTarget.RISES, own <= 0 || own >= most);
+    }
+
+    private static int between(int own, int end, double share, boolean still) {
+        return still || share <= 0 ? own : (int) Math.round(own * Math.pow((double) end / own, Math.min(1, share)));
     }
 }

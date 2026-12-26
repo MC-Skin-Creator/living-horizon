@@ -28,7 +28,7 @@ class FrameTargetTest {
         long end = now + (long) (seconds * SECOND);
         moves = 0;
         under = 0;
-        highest = 0;
+        highest = -FrameTarget.RISES;
         lowest = FrameTarget.STEPS;
         while (now < end) {
             long frame = Math.max((long) (millis.applyAsDouble(target.step()) * MILLI), SECOND / limit);
@@ -54,9 +54,58 @@ class FrameTargetTest {
     }
 
     @Test
-    void aFastGameKeepsThePlayersSettings() {
-        play(120, 60, 1000, game(5, 3));
-        assertEquals(0, highest);
+    void aFastGameGoesPastThePlayersSettingsStepByStep() {
+        // 1 ms at the player's settings, 20 at the most: 60 is held up to there about.
+        IntToDoubleFunction game = game(5, 1);
+        play(6, 60, 1000, game);
+        assertTrue(target.step() >= -2, "step " + target.step() + " after 6 s");
+        play(120, 60, 1000, game);
+        assertEquals(FrameTarget.State.RAISED, target.state());
+        assertTrue(1000 / game.applyAsDouble(target.step()) >= 57, "step " + target.step());
+        assertTrue(1000 / game.applyAsDouble(target.step() - 2) < 60, "step " + target.step());
+        assertTrue(highest <= 0);
+        play(600, 60, 1000, game);
+        assertTrue(highest - lowest <= 2, lowest + " to " + highest);
+        assertTrue(under < 30 * SECOND, "under the target for " + under / SECOND + " s");
+    }
+
+    @Test
+    void aGameMuchFasterAllAtOnceIsNotKeptWaitingByEarlierFailures() {
+        play(300, 60, 1000, game(8, 14));
+        int before = target.step();
+        assertTrue(before > 0);
+        play(20, 60, 1000, step -> 5);
+        assertTrue(target.step() <= before - 6, "step " + target.step() + " from " + before);
+    }
+
+    @Test
+    void whatCostsNothingGoesUpToTheMost() {
+        play(90, 60, 1000, step -> 5);
+        assertEquals(-FrameTarget.RISES, target.step());
+    }
+
+    @Test
+    void pastThePlayersSettingsItComesDownAsSoonAsTheGameIsSlower() {
+        play(120, 60, 1000, game(5, 0.5));
+        assertTrue(target.step() < -4);
+        play(12, 60, 1000, game(5, 8));
+        assertTrue(1000 / game(5, 8).applyAsDouble(target.step()) >= 57, "step " + target.step());
+    }
+
+    @Test
+    void whenSomethingElseTakesTheFramesItStopsAtThePlayersSettings() {
+        play(120, 60, 1000, game(5, 0.5));
+        assertTrue(target.step() < -4);
+        play(120, 60, 1000, game(40, 0.05));
+        assertEquals(0, target.step());
+        assertEquals(FrameTarget.State.ELSEWHERE, target.state());
+    }
+
+    @Test
+    void itStartsAgainFromSettingsThatChanged() {
+        play(120, 60, 1000, game(5, 0.5));
+        target.restart();
+        assertEquals(0, target.step());
         assertEquals(FrameTarget.State.FULL, target.state());
     }
 
@@ -64,7 +113,7 @@ class FrameTargetTest {
     void aGameHeldAtItsLimitIsNotASlowOne() {
         // VSync at 60 with a target of 60: 59.9 every second, never more.
         play(120, 60, 60, step -> 16.7);
-        assertEquals(0, highest);
+        assertTrue(highest <= 0, "step " + highest);
     }
 
     @Test
@@ -95,8 +144,8 @@ class FrameTargetTest {
         assertTrue(target.step() > 3);
         // The crowd is left behind; the game's limit hides how much room there is.
         play(180, 60, 60, game(8, 2));
-        assertEquals(0, target.step());
-        assertEquals(FrameTarget.State.FULL, target.state());
+        assertTrue(target.step() < 0, "step " + target.step());
+        assertEquals(FrameTarget.State.RAISED, target.state());
     }
 
     @Test
@@ -109,7 +158,7 @@ class FrameTargetTest {
         assertTrue(moves <= 24, moves + " changes in ten minutes");
         // The pack turned off.
         play(20, 60, 1000, game(8, 0.5));
-        assertEquals(FrameTarget.State.FULL, target.state());
+        assertEquals(FrameTarget.State.RAISED, target.state());
     }
 
     @Test
@@ -256,7 +305,7 @@ class FrameTargetTest {
         int[] frame = {0};
         // Terrain loading, the garbage collector: one frame in 25 takes 120 ms.
         play(120, 60, 1000, step -> frame[0]++ % 25 == 0 ? 120 : 14);
-        assertEquals(0, highest);
+        assertTrue(highest <= 0, "step " + highest);
     }
 
     @Test
@@ -269,7 +318,7 @@ class FrameTargetTest {
         // The world comes back slowly, for a moment.
         play(4, 60, 1000, step -> 60);
         play(30, 60, 1000, game(8, 2));
-        assertEquals(0, highest);
+        assertTrue(highest <= 0, "step " + highest);
     }
 
     @Test

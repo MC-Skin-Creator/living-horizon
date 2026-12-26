@@ -2664,10 +2664,11 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 
 ### Target FPS
 
-With `targetFpsOn`, off by default, the settings that weigh the most on the frame rate are brought down as far as it takes, and
-back up. The player's numbers are never written over: they are the most the mod uses, *Potato*'s the least.
+With `targetFpsOn`, off by default, how far and how many are drawn go up from the player's settings while the
+game holds the target, and down while it does not. The player's numbers are never written over: they are where it starts
+from, again whenever they change (a preset), and what is used the moment it is off.
 
-- `FrameTarget` decides how far: 12 steps, from the frames and the time the mod takes of them, without asking the
+- `FrameTarget` decides how far: 12 steps down (positive) and 12 up (negative), from the frames and the time the mod takes of them, without asking the
   game anything (`FrameTargetTest` plays made-up games). It judges two seconds at a time, freezes left out (five times
   the usual frame, one frame in twenty at most: uneven frames count, as on the game's counter), and waits two more
   after each change. Under 95 % of the target twice in a row (once, when far under) it goes down.
@@ -2676,6 +2677,8 @@ back up. The player's numbers are never written over: they are the most the mod 
     graphics card's work, which is not measured: one to four steps, then twice as many each time that was not enough.
   - **Up again**: once held, one step up is tried after 6 s, since a game held to its limit never says how much room it
     has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes.
+  - **Past the player's settings** it climbs the same way, a step at a time, as long as 97 % of the target holds (`SPARE`):
+    until the game slows down, or the last number of each slider. Never past a slider's end, and no limit is never set.
   - **Feeling its way** (`feel`): short of the target even at the least, something else takes the rest, and whatever
     gains no frames is given back. Back up by one step, two, four while the frame rate stays within 2 % of the least
     settings', then between what does and what does not; straight to where it came from when the way down gained
@@ -2687,22 +2690,29 @@ back up. The player's numbers are never written over: they are the most the mod 
 - `FrameCost` is the time the mod takes of a frame on the game's thread: its tick, its extraction and the sections
   timed there (`Profile`), one inside another counted once. The game's own drawing of the mod's figures and the
   graphics card's work are not in it: it is the least the mod takes, which is why the frame rate has the last word.
-- `AdjustedSettings` says what the settings are at a step: Max Mobs, Max Entities, Mob Render Distance, Animation
-  Distance, Bird Density and Bird Render Distance, by the same share at each step, and Simplification Distance in the first half of the
-  way. Nothing that has the images made again is touched, nor the players' settings.
-- Those seven settings are greyed out on both screens while it is on (`FarConfigScreen.adjusted`,
-  `SodiumOptions.notAdjusted`), and on the mod's own screen their sliders show what is used right now
-  (`NumberSlider.standIn`), the player's numbers again once it is off: one more setting in `AdjustedSettings` is greyed out there too. The preset stays
-  within reach, to choose the most it uses.
-- `TargetFps` is where the rest of the mod reads them (`mobDistance`, `most`, `pictureDistance`, `birdDensity`,
-  `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and the memory estimate use.
-  It lowers the target to what the game may draw (*Max Framerate*, the screen's rate with VSync), and does not count
-  the frames of a paused game, a window in the background, or a game that slows itself down while the player is away.
+- `AdjustedSettings` says what the settings are at a step, each by the same share at every step: Max Mobs, Mob, Entity and
+  Player Render Distance, Max Offline, Bird Density and Bird Distance, **and nothing else**: neither from where
+  mobs are simplified, nor Animation Distance, nor Max Entities. One at 0 (none wanted) stays there.
+- Those seven are greyed out on both screens while it is on (`FarConfigScreen.adjusted`, `SodiumOptions.notAdjusted`):
+  one more in `AdjustedSettings` is greyed out there too. They show what is used right now, yellow below the player's
+  number and green above (`NumberSlider.StandIn`), and their tooltip gives the player's own (`FarConfigScreen.adjustedNote`). Sodium shows no
+  value on a row greyed out: its tooltip there says both (`SodiumOptions.explained`).
+- `TargetFps` is where the rest of the mod reads them (`mobDistance`, `entityDistance`, `playerDistance`, `most`,
+  `mostOffline`, `birdDensity`, `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and
+  the memory estimate use. It lowers the target to what the game may draw (*Max Framerate*, the screen's rate with
+  VSync), and does not count the frames of a paused game, a window in the background, or a game that slows itself
+  down while the player is away. Paused by the mod's own settings they do count, so that the sliders move there.
 
-A mob brought under Simplification Distance by the target alone keeps its model until its picture is made
-(`early` in `GhostRenderer.picture`): it was one already, where a mob past the player's own distance waits unseen.
 The row's tooltip says what the settings are right now, the frame rate and the mod's milliseconds, and so does the debug panel's *Mobs* page. The `targetfps`
 scenario checks it on a herd, with made-up frame rates (`TargetFps.pretend`).
+
+### Settings changed while the game is paused
+
+A single player game is paused by its settings, and the mod's tick with it. `MobMemory.tickPaused` and
+`RestingPlayers.tickPaused` still choose, guess and build who is drawn, twice a second, so that a distance or a number
+changed there shows at once; nobody moves, and the copies' clock (`clock`) does not go on. The birds only come and go
+once the game goes on. The mod's screens show the frame rate in their corner (`SideOptionsScreen.drawFps`). The
+`pausedsettings` scenario checks it.
 
 ### Main screen
 
@@ -2711,7 +2721,7 @@ scenario checks it on a herd, with made-up frame rates (`TargetFps.pretend`).
 | Setting | In game | Default | Range | What it does |
 |---|---|---|---|---|
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
-| `targetFpsOn` | Target FPS | `false` | | The settings that cost the most come down by themselves to hold a frame rate, and back up (see [Target FPS](#target-fps)). No preset sets it |
+| `targetFpsOn` | Target FPS | `false` | | How far and how many are drawn follow a frame rate by themselves, up and down from the player's settings (see [Target FPS](#target-fps)). No preset sets it |
 | `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
 
 #### Performance

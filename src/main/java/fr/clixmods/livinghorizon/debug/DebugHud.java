@@ -392,7 +392,7 @@ public final class DebugHud {
         int mobs = TargetFps.most(config, true, FarConfig.UNLIMITED_MOBS);
         return new DebugPages.Target(config.targetFps, TargetFps.fps(), TargetFps.step(),
                 TargetFps.state() == FrameTarget.State.ELSEWHERE, mobs, TargetFps.mobDistance(config),
-                TargetFps.pictureDistance(config), TargetFps.birdDensity(config), TargetFps.costMillis(), TargetFps.frameMillis());
+                TargetFps.birdDensity(config), TargetFps.costMillis(), TargetFps.frameMillis());
     }
 
     /** What is drawn in place of the mobs, and the video memory it takes. On the render thread. */

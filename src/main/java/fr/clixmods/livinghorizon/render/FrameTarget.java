@@ -5,9 +5,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 
 /**
- * How far the settings are brought down for the game to run at the frame rate the player asked for
- * ({@code FarConfig.targetFps}): a number of steps, 0 for the settings as they are up to {@link #STEPS}
- * for the least ({@link AdjustedSettings}). It asks the game nothing: the frames are handed in with
+ * How far the settings go for the game to run at the frame rate the player asked for
+ * ({@code FarConfig.targetFps}): a number of steps, 0 for the settings as they are, down to {@link #STEPS}
+ * for the least, up to minus {@link #RISES} for the most ({@link AdjustedSettings}). It asks the game nothing: the frames are handed in with
  * their time, so that a test plays a game of its own.
  *
  * <p>Down fast, up slowly. The frames are judged two seconds at a time, a slow one left alone (a pause,
@@ -15,7 +15,7 @@ import java.util.Arrays;
  * take says it must; where that says nothing (the graphics card's work is not measured), further each time
  * it was not enough. Once the target is held it tries one step up now and then, since a game held to its
  * limit never says how much room it has: a step that does not hold is taken back, and tried again later
- * and later.
+ * and later. Past the player's own settings it goes on the same way, until the game slows down.
  *
  * <p>Where the least is still short of the target, something else takes the rest, and it feels its way
  * back up: whatever gains no frames is given back, up to the player's own settings when none does (a
@@ -26,6 +26,10 @@ import java.util.Arrays;
 public final class FrameTarget {
     /** The steps from the player's settings to the least. */
     public static final int STEPS = 12;
+    /** Those from the player's settings to the most. */
+    public static final int RISES = 12;
+    /** No step. */
+    private static final int NONE = Integer.MIN_VALUE;
     private static final long SECOND = 1_000_000_000L;
     /** The frames judged together. */
     static final long WINDOW = 2 * SECOND;
@@ -39,10 +43,14 @@ public final class FrameTarget {
     static final long FIRST_REFUSAL = 60 * SECOND, LAST_REFUSAL = 600 * SECOND;
     /** The share of the target that holds it: the game's own limit wavers a little under its number. */
     static final double HELD = 0.95;
+    /** The same past the player's own settings, which only frames to spare pay for. */
+    static final double SPARE = 0.97;
     /** Under this share of the target, it does not wait for a second look. */
     private static final double FAR_OFF = 0.7;
     /** This much over the target, there is room: no need to wait for the next try. */
     private static final double ROOM = 1.25;
+    /** The frame rate, over the target, that no failed try up explains: the game changed since, no wait then. */
+    static final double PLENTY = 1.6;
     /** What going all the way down must gain at least, as a share of a frame. */
     private static final double WORTH = 0.03;
     /** The most steps taken at once blindly: each push that was not enough is followed by one twice as long. */
@@ -91,6 +99,8 @@ public final class FrameTarget {
         FULL,
         /** Brought down. */
         LOWERED,
+        /** Past the player's own, the target held. */
+        RAISED,
         /** The target is missed, and the mod's settings are not what misses it. */
         ELSEWHERE
     }
@@ -105,11 +115,11 @@ public final class FrameTarget {
     private boolean started, doubted;
     /** Whether the mod's time is known for every frame judged. */
     private boolean measured = true;
-    /** The step it came up from to try this one, -1 when not trying. */
-    private int climbedFrom = -1;
+    /** The step it came up from to try this one, {@link #NONE} when not trying. */
+    private int climbedFrom = NONE;
     private long climb = FIRST_CLIMB, nextClimb;
-    /** Where the way down began, and what was seen there; -1 when not going down. */
-    private int fellFrom = -1;
+    /** Where the way down began, and what was seen there; {@link #NONE} when not going down. */
+    private int fellFrom = NONE;
     private @Nullable Look fell;
     /** The frames being judged, and how many windows of them. */
     private Look look = new Look(0, 0);
@@ -124,7 +134,7 @@ public final class FrameTarget {
     private @Nullable Look resting;
     private long restCost, restUntil, rest = FIRST_REFUSAL;
 
-    /** How far down the settings are, 0 to {@link #STEPS}. */
+    /** How far down the settings are, to {@link #STEPS}, or up when negative, to {@link #RISES}. */
     public int step() {
         return step;
     }
@@ -146,7 +156,7 @@ public final class FrameTarget {
 
     public State state() {
         if (target <= 0) return State.OFF;
-        if (step > 0) return State.LOWERED;
+        if (step != 0) return step > 0 ? State.LOWERED : State.RAISED;
         return resting != null || least != null ? State.ELSEWHERE : State.FULL;
     }
 
@@ -187,8 +197,12 @@ public final class FrameTarget {
             return;
         }
         empty();
-        if (fps >= target * HELD) held(now);
+        if (holds()) held(now);
         else missed(now);
+    }
+
+    private boolean holds() {
+        return fps >= target * (climbedFrom != NONE && step < 0 ? SPARE : HELD);
     }
 
     /** Frames a second without the freezes: uneven frames count, as they do on the game's own counter. */
@@ -205,7 +219,7 @@ public final class FrameTarget {
 
     /** The windows it takes to tell what this look says. */
     private int enough() {
-        if (fps >= target * HELD) return 1;
+        if (holds()) return 1;
         // The least settings, which the others are compared with.
         if (least == null) return step == STEPS && resting == null ? 2 : 1;
         if (!look.slower(least, FREE) || look.slower(least, PLAIN)) return 1;
@@ -234,30 +248,30 @@ public final class FrameTarget {
 
     private void held(long now) {
         doubted = false;
-        fellFrom = -1;
+        fellFrom = NONE;
         fell = null;
         push = 0;
         least = resting = null;
         rest = FIRST_REFUSAL;
-        boolean room = fps >= target * ROOM && climb == FIRST_CLIMB;
-        if (climbedFrom >= 0) {
+        boolean room = fps >= target * (climb == FIRST_CLIMB ? ROOM : PLENTY);
+        if (climbedFrom != NONE) {
             // The step up holds: the next one may be tried as soon.
-            climbedFrom = -1;
+            climbedFrom = NONE;
             climb = FIRST_CLIMB;
             nextClimb = now + climb;
         } else if (nextClimb == 0) {
             nextClimb = now + climb;
         }
-        if (step == 0 || !room && now < nextClimb) return;
+        if (step == -RISES || !room && now < nextClimb || step <= 0 && fps < target * SPARE) return;
         climbedFrom = step;
-        move(step - (fps >= target * ROOM * ROOM ? 2 : 1), now);
+        move(step - (step > 1 && fps >= target * ROOM * ROOM ? 2 : 1), now);
     }
 
     private void missed(long now) {
-        if (climbedFrom >= 0) {
+        if (climbedFrom != NONE) {
             // It held a step lower: back there, for longer.
             int back = climbedFrom;
-            climbedFrom = -1;
+            climbedFrom = NONE;
             climb = Math.min(climb * 2, LAST_CLIMB);
             nextClimb = now + climb;
             move(back, now);
@@ -294,10 +308,12 @@ public final class FrameTarget {
             // Something else takes the rest: what gained nothing is given back.
             least = look;
             fast = STEPS;
-            slow = fell != null && fell.slower(look, WORTH) && !fell.unsure(look) ? fellFrom : -1;
+            boolean gained = fell != null && fell.slower(look, WORTH) && !fell.unsure(look);
+            // Never past the player's own settings while the target is missed.
+            slow = gained ? Math.max(-1, fellFrom) : -1;
             // Straight back to where it came from when that was as fast.
-            push = fell != null && slow < 0 ? STEPS - fellFrom : 1;
-            fellFrom = -1;
+            push = fell != null && !gained ? STEPS - Math.max(0, fellFrom) : 1;
+            fellFrom = NONE;
             fell = null;
             feel(now);
             return;
@@ -320,7 +336,7 @@ public final class FrameTarget {
     }
 
     private void fall(int steps, long now) {
-        if (fellFrom < 0) {
+        if (fellFrom == NONE) {
             fellFrom = step;
             fell = look;
         }
@@ -346,8 +362,14 @@ public final class FrameTarget {
         if (step != fast) move(fast, now);
     }
 
+    /** The player changed their settings: from those again. */
+    public void restart() {
+        step = 0;
+        forget();
+    }
+
     private void move(int to, long now) {
-        step = Math.max(0, Math.min(STEPS, to));
+        step = Math.max(-RISES, Math.min(STEPS, to));
         doubted = false;
         settle(now + SETTLE);
     }
@@ -368,10 +390,10 @@ public final class FrameTarget {
     /** Another target: nothing learnt for the one before holds, but the settings stay where they are. */
     private void forget() {
         doubted = false;
-        climbedFrom = -1;
+        climbedFrom = NONE;
         climb = FIRST_CLIMB;
         nextClimb = 0;
-        fellFrom = -1;
+        fellFrom = NONE;
         fell = null;
         push = 0;
         least = resting = null;
