@@ -726,10 +726,8 @@ public final class GhostRenderer {
         MODEL,
         /** Nothing: its picture, or its live tile, is on its way. */
         NOTHING,
-        /** Its picture, which the shader cannot dither: a classic one, or one drawn by a shader pack as such. */
-        PICTURE,
-        /** Its octahedral picture, dithered as far as it has come ({@link #part}). */
-        DITHERED
+        /** Its picture, dithered as far as it has come ({@link #part}). */
+        PICTURE
     }
 
     private static Outcome outcome = Outcome.MODEL;
@@ -752,8 +750,8 @@ public final class GhostRenderer {
         outcome = Outcome.MODEL;
         try {
             boolean pictured = impostor(minecraft, eye, entity, partialTick, config, mayWalk);
-            if (outcome == Outcome.NOTHING || going && outcome != Outcome.DITHERED) presence.none();
-            else if (outcome != Outcome.DITHERED) presence.whole();
+            if (outcome == Outcome.NOTHING || going && outcome == Outcome.MODEL) presence.none();
+            else if (outcome == Outcome.MODEL) presence.whole();
             return pictured || going;
         } finally {
             part = Dissolve.WHOLE;
@@ -1800,7 +1798,7 @@ public final class GhostRenderer {
         // Near or large enough for its model, a mob coming in or going is its picture meanwhile, if there is one.
         if (!config.debugAllPictured
                 && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)
-                && !(part != Dissolve.WHOLE && dithered(ImpostorAtlas.sheet(key)))) {
+                && !(part != Dissolve.WHOLE && ImpostorAtlas.sheet(key) != null)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
@@ -1912,7 +1910,7 @@ public final class GhostRenderer {
         ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
                 outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live, from);
         ImpostorRenderer.dissolve(part);
-        outcome = model ? Outcome.MODEL : dithered(sheet) ? Outcome.DITHERED : Outcome.PICTURE;
+        outcome = model ? Outcome.MODEL : Outcome.PICTURE;
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;
@@ -1923,11 +1921,6 @@ public final class GhostRenderer {
                     ImpostorAtlas.octahedralShader(), ax, ay, az, distance, across);
         }
         return !model;
-    }
-
-    /** Whether the mod's shader draws a sheet, on screen or into a live tile, and so can dither it. */
-    private static boolean dithered(ImpostorAtlas.@Nullable Sheet sheet) {
-        return sheet != null && sheet.octahedral() && sheet.forShader() && ImpostorAtlas.octahedralShader();
     }
 
     /** What kind of figure an entity is, for {@link LiveTrace}. */

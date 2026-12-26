@@ -83,8 +83,24 @@ public final class OctahedralImpostors {
      */
     static final int LIVE = 32;
 
+    /**
+     * A classic picture coming in or going out ({@code Dissolve}), alone or with {@link #GLOW}: drawn as
+     * the game draws it, dithered as the octahedral ones are. Whole, the game's own shader draws it.
+     */
+    static final int CLASSIC = 64;
+
     /** Variants in all. */
-    private static final int VARIANTS = 64;
+    private static final int VARIANTS = 128;
+
+    /** The render type of a page's classic pictures coming in or going out; never under a shader pack ({@link ImpostorAtlas#classicShader}). */
+    static RenderType classicType(int page) {
+        return typeOf(page, CLASSIC);
+    }
+
+    /** The same for the page's glow layer, drawn over its figures. */
+    static RenderType classicGlowType(int page) {
+        return typeOf(page, CLASSIC | GLOW);
+    }
 
     /** The render type of a page's octahedral sheets, for the options set now and its layout: one per page and variant. */
     public static RenderType type(int page, int layout) {
@@ -99,6 +115,11 @@ public final class OctahedralImpostors {
     /** The colours a variant draws: the page, or its glow layer. */
     private static Identifier colours(int page, int variant) {
         return (variant & GLOW) != 0 ? ImpostorAtlas.glowId(page) : ImpostorAtlas.id(page);
+    }
+
+    /** What a variant reads beside the colours: a classic picture nothing, so the page again. */
+    private static Identifier beside(int page, int variant) {
+        return (variant & CLASSIC) != 0 ? ImpostorAtlas.id(page) : ImpostorAtlas.normalsId(page);
     }
 
     /**
@@ -158,6 +179,7 @@ public final class OctahedralImpostors {
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor_renderpearl"))
                 .withCull(false)
                 .withColorTargetState(ColorTargetState.DEFAULT);
+        if ((variant & CLASSIC) != 0) builder.withShaderDefine("CLASSIC");
         if ((variant & GLOW) != 0) builder.withShaderDefine("GLOW");
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
@@ -179,7 +201,7 @@ public final class OctahedralImpostors {
         if (type != null) return type;
         RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipeline(variant))
                 .withTexture("Sampler0", colours(page, variant))
-                .withTexture("Sampler1", ImpostorAtlas.normalsId(page))
+                .withTexture("Sampler1", beside(page, variant))
                 .useLightmap();
         return ofVariant[page] = RenderType.create("livinghorizon_octahedral_impostor_" + variant + "_" + page, setup.createRenderSetup());
     }
@@ -208,6 +230,7 @@ public final class OctahedralImpostors {
         //? if >=1.21.6 {
         builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"));
+        if ((variant & CLASSIC) != 0) builder.withShaderDefine("CLASSIC");
         if ((variant & GLOW) != 0) builder.withShaderDefine("GLOW");
         if ((variant & BLEND) != 0) builder.withShaderDefine("BLEND");
         if ((variant & PARALLAX) != 0) builder.withShaderDefine("PARALLAX");
@@ -259,7 +282,7 @@ public final class OctahedralImpostors {
         //? if >=1.21.11 {
         RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(pipeline(variant))
                 .withTexture("Sampler0", colours(page, variant))
-                .withTexture("Sampler1", ImpostorAtlas.normalsId(page))
+                .withTexture("Sampler1", beside(page, variant))
                 .useLightmap();
         if ((variant & LIVE) != 0) setup.setOutputTarget(LIVE_OUTPUT);
         return ofVariant[page] = RenderType.create(name, setup.createRenderSetup());
@@ -379,14 +402,14 @@ public final class OctahedralImpostors {
     /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
         return RenderStateShard.MultiTextureStateShard.builder()
                 .add(colours(page, variant), true)
-                .add(ImpostorAtlas.normalsId(page), true)
+                .add(beside(page, variant), true)
                 .build();
     }
     *///?} elif <1.21.6 {
     /*private static RenderStateShard.MultiTextureStateShard textures(int page, int variant) {
         return new RenderStateShard.MultiTextureStateShard.Builder()
                 .add(colours(page, variant), false, true)
-                .add(ImpostorAtlas.normalsId(page), false, true)
+                .add(beside(page, variant), false, true)
                 .build();
     }
     *///?}

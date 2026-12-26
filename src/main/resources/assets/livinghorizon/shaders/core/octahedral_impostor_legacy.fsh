@@ -5,7 +5,8 @@
 // octahedral_impostor_legacy.vsh for VARIANT and CAMERA_RELATIVE. LIVE (Variant 32): into the figure's
 // tile of the live texture instead (render/impostor/LiveTiles), which a shader pack draws as a classic
 // picture: no fog nor light where it stands, the pack adds its own, and nothing cut out, the coverage
-// kept in the alpha on the pages' ramp, where the pack cuts it.
+// kept in the alpha on the pages' ramp, where the pack cuts it. CLASSIC (Variant 64): a classic picture
+// coming in or going out, drawn as the game's entity shader draws it, less the pixels octaDissolved leaves out.
 
 #ifdef VARIANT
 const int Variant = VARIANT;
@@ -107,6 +108,20 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 }
 
 void main() {
+    if ((Variant & 64) != 0) {
+        vec4 picture = texture(Sampler0, worldPos.xy);
+        if (picture.a < OCTA_CUTOUT || octaDissolved(shown, gl_FragCoord.xy)) {
+            discard;
+        }
+        if ((Variant & 16) != 0) {
+            picture = vec4(picture.rgb * picture.a, 1.0) * ColorModulator;
+        } else {
+            picture = minecraft_mix_light(Light0_Direction, Light1_Direction, middleSize.xyz, picture) * ColorModulator;
+            picture *= lightMapColor;
+        }
+        fragColor = linear_fog(picture, vertexDistance, FogStart, FogEnd, FogColor);
+        return;
+    }
     vec4 colour = vec4(0.0), normal = vec4(0.0);
     float covered = 0.0;
     sampleFrame(frames.x, weights.x, colour, normal, covered);

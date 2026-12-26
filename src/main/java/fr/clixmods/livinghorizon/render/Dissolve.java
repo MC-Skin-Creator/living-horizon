@@ -13,10 +13,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Distant mobs coming in and going out little by little, dithered by the octahedral shader
- * ({@code octaDissolved}), where they appeared and vanished between two frames: reaching the
- * distance they are drawn to, given a place among the most shown at once or losing it, met,
- * pictured, or found gone.
+ * Distant mobs coming in and going out little by little, dithered by the mod's shader
+ * ({@code octaDissolved}; a classic picture under a shader pack is cut into squares instead),
+ * where they appeared and vanished between two frames: reaching the distance they are drawn to,
+ * given a place among the most shown at once or losing it, met, pictured, or found gone.
  *
  * <p>Only what appears or vanishes by itself: a mob coming into view, out from behind a hill, or
  * passing from the game to its copy and back was there all along, and is drawn whole
@@ -24,7 +24,7 @@ import java.util.UUID;
  * With <i>Gradual Appearance</i> off ({@link FarConfig#dissolveMobs}) they all come and go at once.
  */
 public final class Dissolve {
-    /** What the octahedral shader reads for a figure drawn whole; under it, the share of its pixels drawn. */
+    /** What the shader reads for a figure drawn whole; under it, the share of its pixels drawn. */
     public static final int WHOLE = 255;
     /** The most figures going at once: past it (a teleport, a setting changed), the rest go at once. */
     private static final int MOST_LEAVING = 256;

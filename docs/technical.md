@@ -1614,8 +1614,11 @@ over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it,
   colour, and `octaDissolved` leaves pixels out by an 8x8 Bayer matrix, on screen or in the live tile
   a shader pack draws. It is asked after the frames are read, whose level needs the neighbours. No
   blending: the depth written is the pixels'.
-- Only an octahedral picture is dithered. A classic one and a model come and go at once; a mob near
-  enough for its model is its picture meanwhile, when it has one.
+- A classic picture is drawn by the game's own shader, and by a variant of the octahedral one while it
+  comes or goes (`OctahedralImpostors.CLASSIC`): the game's lines, less the pixels `octaDissolved` leaves
+  out, so that nothing changes as it gets there (`dissolveclassic` compares the two). Under a shader pack,
+  whose shader draws it, its quad is cut into squares of two pixels or more instead (`Squares`).
+- A model comes and goes at once; a mob near enough for its model is its picture meanwhile, when it has one.
 - A mob coming or going is read each frame, never drawn again from its `Glance` row: 380 at once cost
   0.5 ms a frame, nothing once they are there (the `dissolvecost` scenario). `dissolve` checks the rest.
 
@@ -2746,7 +2749,7 @@ once the game goes on. The mod's screens show the frame rate in their corner (`S
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
 | `targetFpsOn` | Target FPS | `false` | | How far and how many are drawn follow a frame rate by themselves, up and down from the player's settings (see [Target FPS](#target-fps)). No preset sets it |
 | `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
-| `dissolveMobs` | Gradual Appearance | `true` | | Distant mobs drawn as octahedral pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
+| `dissolveMobs` | Gradual Appearance | `true` | | Distant mobs drawn as pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 
 #### Performance
 

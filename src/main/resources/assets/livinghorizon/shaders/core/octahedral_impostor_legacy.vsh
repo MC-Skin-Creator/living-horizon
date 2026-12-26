@@ -9,6 +9,9 @@
 // pack to draw: the corner goes to the tile, while the point of the quad stays where it is on screen,
 // so that the frames, their weights and the parallax are worked out as on screen. Its vertices come
 // along the world's axes whatever the version.
+// CLASSIC (Variant 64): a classic picture coming in or going out (render/Dissolve), its quad drawn as the
+// game's entity shader draws it. Its vertices are any entity's, the alpha of their colour what there is of
+// the figure; worldPos holds where the page is read, middleSize the normal.
 
 #ifdef VARIANT
 const int Variant = VARIANT;
@@ -60,6 +63,24 @@ flat out int shown;
 void main() {
     bool live = (Variant & 32) != 0;
     shown = int(Color.a * 255.0 + 0.5);
+    if ((Variant & 64) != 0) {
+        gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+#ifdef CAMERA_RELATIVE
+        vec3 from = Position;
+#else
+        vec3 from = IViewRotMat * Position;
+#endif
+        vertexDistance = FogShape == 0 ? length(from) : max(length(from.xz), abs(from.y));
+        lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
+        worldPos = vec3(UV0, 0.0);
+        middleSize = vec4(Normal, 0.0);
+        frames = ivec3(0);
+        weights = vec3(0.0);
+        sheetV = vec2(0.0);
+        gridTall = ivec2(0);
+        yaw = 0.0;
+        return;
+    }
 #ifdef CAMERA_RELATIVE
     vec3 middle = Position;
 #else
