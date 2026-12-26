@@ -121,14 +121,15 @@ public final class Links {
     }
 
     /**
-     * The behaviour of a {@link VersionTable} for the version installed, noted in the link's status. Said
-     * in the log when that version should have been read as the newest and is not: it changed again, and
-     * the table wants a line for it.
+     * The behaviour of a {@link VersionTable} for the version installed, noted in the link's status and
+     * the log. A warning when that version should have been read as the newest and is not: it changed
+     * again, and the table wants a line for it.
      */
     public static <T> T choose(VersionTable<T> table, InstalledMod mod, Status status) throws ReflectiveOperationException {
         VersionTable.Chosen<T> chosen = table.choose(mod);
         status.version(mod.version());
         status.readAs(chosen.part() + " " + chosen.versions());
+        LOGGER.info("{} {}: {} read as {}", mod.name(), mod.version(), chosen.part(), chosen.versions());
         if (chosen.renamed() != null) {
             LOGGER.warn("{} {} is newer than the versions this mod knows: its {} is read as {}", mod.name(), mod.version(),
                     chosen.part(), chosen.versions(), chosen.renamed());
