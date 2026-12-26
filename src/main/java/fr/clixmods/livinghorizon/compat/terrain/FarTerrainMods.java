@@ -50,11 +50,21 @@ public final class FarTerrainMods {
 
     /** Whether one of the list fades its terrain over the game's picture this frame. */
     public static boolean anyFades() {
-        for (FarTerrainMod mod : All.LIST) {
+        return fading(All.LIST) != null;
+    }
+
+    /** What the fade of this frame takes for sky ({@link FarTerrainFade#empty}). */
+    public static float fadeEmpty() {
+        FarTerrainFade fade = fading(All.LIST);
+        return fade == null ? FarTerrainFade.gameSky() : fade.empty();
+    }
+
+    static @Nullable FarTerrainFade fading(FarTerrainMod[] mods) {
+        for (FarTerrainMod mod : mods) {
             FarTerrainFade fade = mod.fade();
-            if (fade != null && fade.active()) return true;
+            if (fade != null && fade.active()) return fade;
         }
-        return false;
+        return null;
     }
 
     /** A hook into a mod's renderer says a fade is about to run: each fade notes it. */

@@ -32,14 +32,21 @@ final class Sight {
         return Math.max(minecraft.options.getEffectiveRenderDistance() * 16 - 16, farClear());
     }
 
+    /**
+     * Blocks past which nothing is looked for, however far the terrain is drawn: 4096 chunks. From
+     * 3.5.0 Distant Horizons draws up to two million, and a line of sight that long, walked block
+     * by block on the game's thread, froze the game.
+     */
+    static final double FARTHEST = 4096 * 16;
+
     private static double farClear;
     private static long farClearAt = Long.MIN_VALUE;
 
-    /** {@link FarWorld#clearDistance}, read again once a second: the settings it reads seldom change. */
+    /** {@link FarWorld#clearDistance}, {@link #FARTHEST} at most, read again once a second: the settings it reads seldom change. */
     static double farClear() {
         long now = System.nanoTime();
         if (farClearAt == Long.MIN_VALUE || now - farClearAt > 1_000_000_000L) {
-            farClear = FarWorld.clearDistance();
+            farClear = Math.min(FARTHEST, FarWorld.clearDistance());
             farClearAt = now;
         }
         return farClear;

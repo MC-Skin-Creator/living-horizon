@@ -49,7 +49,7 @@ public final class FarFogScenario implements Scenario {
             Scene.row(world, MOBS, 1, 100, 3);
             context.waitTicks(100);
             context.runOnClient(minecraft -> minecraft.options.fov().set(30));
-            Path game = still(context, "game");
+            Path game = still(context, this, "game");
             context.runOnClient(minecraft -> FarFog.limitForTests(0));
             Path limited = Scene.screenshot(context, this, "limited");
             compare("models", game, limited);
@@ -70,7 +70,7 @@ public final class FarFogScenario implements Scenario {
                 config.impostorDistance = 32;
             });
             context.waitTicks(100);
-            Path pictures = still(context, "pictures");
+            Path pictures = still(context, this, "pictures");
             context.runOnClient(minecraft -> FarFog.limitForTests(0));
             compare("pictures", pictures, Scene.screenshot(context, this, "pictures-limited"));
             Scene.log("farfog status: " + context.computeOnClient(minecraft -> FarFog.status()));
@@ -94,15 +94,15 @@ public final class FarFogScenario implements Scenario {
      * A picture once the view holds still: from 1.21.11 the sky and the fog ease into their
      * colours after a world opens, and pictures are baked a few frames after they are asked for.
      */
-    private Path still(ClientGameTestContext context, String name) {
-        Path view = Scene.screenshot(context, this, name);
+    static Path still(ClientGameTestContext context, Scenario scenario, String name) {
+        Path view = Scene.screenshot(context, scenario, name);
         for (int tries = 0; tries < 15; tries++) {
             context.waitTicks(20);
-            Path again = Scene.screenshot(context, this, name);
+            Path again = Scene.screenshot(context, scenario, name);
             int[] moved = differences(view, again);
             view = again;
             if (moved[0] + moved[2] == 0) break;
-            Scene.log("farfog view still changing: " + (moved[0] + moved[2]) + " pixels");
+            Scene.log(scenario.name() + " view still changing: " + (moved[0] + moved[2]) + " pixels");
         }
         return view;
     }

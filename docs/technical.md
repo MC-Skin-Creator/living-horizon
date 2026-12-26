@@ -869,9 +869,11 @@ below), and other flyers and swimmers get a flat disc at their own height.
   as the game picks its sections, or else a chunk the far world has terrain in, within Voxy's or
   Distant Horizons' own render distance (`FarWorld.drawnDistance`). The far world is asked a
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
-  each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsWorld.holds`):
+  each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsSections`):
   it keeps its terrain by sections of 4 by 4 chunks, with how far each column was generated, and
-  one small query a section says which of its chunks hold terrain; a column read through its API
+  one small query a section says which of its chunks hold terrain. Where it has no such section, its
+  coarser ones are asked, one level after the other (a column of them stands for several blocks);
+  from 3.5.0 the holes of a section are looked for there too, since it draws those in them; a column read through its API
   loads or builds the section's terrain, a quarter of a second each. A version whose classes
   differ reads columns instead, as Voxy does. Any read of the far world that finds blocks (a
   mob's ground, most often) notes its chunk as terrain too (`DrawnGround.noted`). A chunk found
@@ -1978,12 +1980,44 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 None of the seven has an API for what the mod needs, or not all of it: they are reached by
 reflection, each through one class, `VoxyLink`, `DistantHorizonsLink` (what `DistantHorizonsDepth` and `DistantHorizonsWorld` share),
 `LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisShaderPipeline`. A rename on their side is
-followed there and nowhere else. What an older or newer version lacks and the mod can do
-without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
-that part off for the session. `/livinghorizon lod` has one line per link: linked, not
+followed there and nowhere else. A single piece an older or newer version lacks and the mod can do
+without is a fallback (`Links.optional…`), noted by the link; a part read otherwise from one version
+to the next has [a behaviour per range of versions](#a-behaviour-per-range-of-versions); what it
+cannot do without turns that part off for the session. `/livinghorizon lod` has one line per link: linked, not
 installed or off and why, the fallbacks in use, and how often the mixins into Voxy
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.
+
+### A behaviour per range of versions
+
+Players run versions of a mod years apart, and what one of them renamed or changed must not reach the
+others. `compat/VersionTable` holds one part of a mod (its depth texture, its projection, how it keeps
+its sections) as a list of ways to read it, each a class of its own named after the first version that
+has it, newest first:
+
+```java
+static final VersionTable<DistantHorizonsTexture> VERSIONS = VersionTable.<DistantHorizonsTexture>of("depth texture")
+        .from("3.3", ByItsApi::new)
+        .from("3.0", ByItsRenderer::new)
+        .older(OpenGlOnly::new);
+```
+
+`InstalledMod` is the mod as installed: its version (from the loader) and its classes. The table goes down
+its lines and keeps the first that links, that is, whose classes, methods and values the installed version
+has. The version number does not choose: a snapshot, a fork or a build for another game version has what
+it has, whatever it is called. The number is for the reader: `/livinghorizon lod` says "version 3.2.0, read
+as: depth texture from 3.0, before 3.3; …", and a version at or past the newest line that does not link
+to it is a warning in the log, the sign that the mod changed again. The choice is made once, and what
+is kept are method handles: a frame costs the same with a table as without.
+
+`ReflectiveFarWorld` is the other shared base: every far world is linked once, read again 20 s after a
+read that failed, and off for the session when its version is not known. Off, it is `unreadable()`, and
+the ground under a mob is unknown, never the void, so *Only Over Terrain* hides none.
+
+Two tests hold each table. One plays the generations with stand-in classes, in the CI. The other
+(`DistantHorizonsJarsTest`) links the real code to every published jar, once
+`.claude/skills/far-terrain-mod/jars.py distanthorizons <game versions>` has downloaded them into
+`build/mod-jars/`; without them it is skipped.
 
 ### Shader packs
 
@@ -2085,12 +2119,24 @@ The pack still finds the depth it expects.
 
 Distant Horizons draws its terrain into a framebuffer of its own and never writes its depth
 into the game's. `compat/terrain/mod/DistantHorizonsDepth` reads that depth texture and the projection it was made
-with, and `FarDepth` converts it into the game's depth the same way (and undoes it after the
+with, each the way the installed version gives it (`DistantHorizonsTexture`, `DistantHorizonsLayout`,
+`DistantHorizonsProjection`; its database `DistantHorizonsSections`), and `FarDepth` converts it into the game's depth the same way (and undoes it after the
 entities).
+
+From 26.1 it may draw through the game's Blaze3D instead of OpenGL. Its API hands that depth over
+from 3.3; versions 3.0 to 3.2 say they have none, so it is read from the public fields of their
+renderer (`BlazeDhMetaRenderer.dhDepthTextureWrapper`). Before 3.3.2 its API does not
+say how its depth is laid out: which end is far comes from its renderer's definition
+(`getRenderDepth`, from 3.1; its OpenGL renderer up to 3.2 is not reversed on 26.2, its Blaze3D one
+is), and the range is the one the game sets OpenGL to, 0..1 from 26.2.
 
 Without a shader pack, Distant Horizons fades the game's picture into its terrain after the
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
-paints its terrain over distant mobs.
+paints its terrain over distant mobs. While it runs, their pixels hold the depth that version's fade takes for sky
+(`DistantHorizonsLayout.sky`: 3.3.0 and 3.3.1 read the game's depth as laid out like their own). The mod knows them by their depth, compared exactly with what the
+entities left: the restore after the entities writes only where the far terrain was merged and
+nothing drawn over it. The game's depth is kept as an integer there (24 bits before 1.21.5, 32
+after), and a figure's depth read and written back came out another one.
 
 **On 26.3**, with Vulkan, or with OpenGL over Distant Horizons without a shader pack (unless
 Distant Horizons draws with OpenGL itself, as it does with Iris installed), all of this goes
@@ -2425,10 +2471,15 @@ game with Distant Horizons (26.3, `--with distanthorizons`), its fog made thick 
 blocks. `/livinghorizon lod` says whose fog the figures get, its ramps in blocks, and how many
 frames it was bound (`FarFog.status`, the *Fog on distant figures* line).
 
+`FogRendererMixin` writes ours next to the game's own fog alone: up to 1.21.11 Distant Horizons calls
+`setupFog` on a `FogRenderer` of its own every frame, to read the fog's colour.
+
 Before 1.21.6 the game's fog is not a buffer but one value (`RenderSystem`'s fog start, end,
 shape and colour; `FogParameters` from 1.21.2), read by every draw until it is set again, and
 a single ramp, smooth (`smoothstep`) from its start to its end. Distant Horizons pushes it out
-to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain. `FarFog.begin` and `end`,
+to 4×10¹⁴ blocks there too, in `FogRenderer.setupFog` for the terrain; from 1.21.2 to 1.21.5 it
+hands the game `FogParameters.NO_FOG` instead, black and clear, so `GameFog.colour` asks the game for
+its fog's colour again. `FarFog.begin` and `end`,
 around the world's entities in `LevelRendererMixin`, set Distant Horizons' fog through
 `compat/terrain/GameFog` and put the game's back: one smooth ramp, in every direction or across the
 ground, its colour's alpha times `max`, fitted by least squares over two render distances

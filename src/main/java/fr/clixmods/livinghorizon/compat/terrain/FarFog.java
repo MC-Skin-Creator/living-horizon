@@ -276,7 +276,8 @@ public final class FarFog {
         if (fog == null) return;
         bound++;
         saved = game;
-        GameFog.set(new float[]{fog.start(), fog.end(), fog.spherical() ? 0 : 1, game[3], game[4], game[5], game[6] * fog.alpha()});
+        float[] colour = GameFog.colour(game);
+        GameFog.set(new float[]{fog.start(), fog.end(), fog.spherical() ? 0 : 1, colour[0], colour[1], colour[2], colour[3] * fog.alpha()});
     }
 
     public static boolean active() {

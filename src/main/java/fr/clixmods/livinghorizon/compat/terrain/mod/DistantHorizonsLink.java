@@ -1,8 +1,12 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.compat.InstalledMod;
 import fr.clixmods.livinghorizon.compat.Links;
+import fr.clixmods.livinghorizon.compat.VersionTable;
 import fr.clixmods.livinghorizon.platform.Platform;
+
+import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -12,17 +16,20 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * What {@link DistantHorizonsDepth} (its depth) and {@link DistantHorizonsWorld} (its world) share of Distant Horizons'
  * API: {@code DhApi$Delayed}, where its parts appear once it has started, and {@code DhApiResult},
- * what most of its calls answer. Each of the two links the rest of what it needs itself, and
- * notes here what it does without on this version ({@link #fallback}), for one line in
- * {@code /livinghorizon lod}.
+ * what most of its calls answer. Each of the two links the rest of what it needs itself. What
+ * changed from version to version is a {@link VersionTable} each, chosen here ({@link #choose}),
+ * which says in {@code /livinghorizon lod} how the installed version is read.
  */
 final class DistantHorizonsLink {
     static final String API = "com.seibel.distanthorizons.api.";
+    /** Its internals, which its API does not cover: they change from version to version without a word. */
+    static final String CORE = "com.seibel.distanthorizons.core.";
     private static final Links.Status STATUS = new Links.Status();
     /** How often {@code DhClientApiMixin} ran: never, with Distant Horizons drawing, means its fade was renamed. */
     private static final AtomicLong FADE_HOOK = new AtomicLong();
     private static boolean ready, linked;
 
+    private static InstalledMod mod;
     private static Class<?> delayed, result;
     private static MethodHandle success, payload, message;
 
@@ -38,12 +45,7 @@ final class DistantHorizonsLink {
             return false;
         }
         try {
-            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-            delayed = Class.forName(API + "DhApi$Delayed");
-            result = Class.forName(API + "objects.DhApiResult");
-            success = lookup.findGetter(result, "success", boolean.class).asType(MethodType.methodType(boolean.class, Object.class));
-            payload = lookup.findGetter(result, "payload", Object.class).asType(MethodType.methodType(Object.class, Object.class));
-            message = lookup.findGetter(result, "message", String.class).asType(MethodType.methodType(String.class, Object.class));
+            link(InstalledMod.of("Distant Horizons", "distanthorizons"));
             linked = true;
             STATUS.set("linked");
         } catch (ReflectiveOperationException | LinkageError e) {
@@ -51,6 +53,31 @@ final class DistantHorizonsLink {
             LivingHorizonClient.LOGGER.warn("Distant Horizons found, but not the version this mod knows", e);
         }
         return linked;
+    }
+
+    static void link(InstalledMod installed) throws ReflectiveOperationException {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        mod = installed;
+        delayed = mod.find(API + "DhApi$Delayed");
+        result = mod.find(API + "objects.DhApiResult");
+        success = lookup.findGetter(result, "success", boolean.class).asType(MethodType.methodType(boolean.class, Object.class));
+        payload = lookup.findGetter(result, "payload", Object.class).asType(MethodType.methodType(Object.class, Object.class));
+        message = lookup.findGetter(result, "message", String.class).asType(MethodType.methodType(String.class, Object.class));
+    }
+
+    /** Distant Horizons as installed here, once {@link #linked}. */
+    static InstalledMod mod() {
+        return mod;
+    }
+
+    /** How the installed version is read, of one of the parts of Distant Horizons that changed from version to version. */
+    static <T> T choose(VersionTable<T> versions) throws ReflectiveOperationException {
+        return Links.choose(versions, mod, STATUS);
+    }
+
+    /** {@link #choose}, for a part the mod can do without: null then, {@code without} noted. */
+    static <T> @Nullable T chooseOptional(VersionTable<T> versions, String without) {
+        return Links.chooseOptional(versions, mod, STATUS, without);
     }
 
     /** {@code DhApiResult}. */

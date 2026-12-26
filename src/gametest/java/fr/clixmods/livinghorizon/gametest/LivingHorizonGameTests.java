@@ -341,7 +341,6 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
                 throw new AssertionError("Unknown scenario '" + name + "', known: " + known);
             }
         }
-        ServerChunkTasks.register();
         Scene.shaderPack(context);
         Scene.resourcePacks(context);
         for (Scenario scenario : SCENARIOS) {
