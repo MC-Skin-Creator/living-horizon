@@ -99,6 +99,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.OtherDimensionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugEntriesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FarfieldScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.LocatorBarScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LodistanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OptionsButtonScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OptionsScreenScenario;
@@ -171,6 +172,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new PublishCostScenario(),
             new MobSaveCostScenario(),
             new OfflineTabListScenario(),
+            new LocatorBarScenario(),
             new OptionsButtonScenario(),
             new OctahedralScenario(),
             new MixedPicturesScenario(),
