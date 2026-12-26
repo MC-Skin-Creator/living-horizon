@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.compat;
 
 import org.junit.jupiter.api.Assumptions;
-import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
@@ -114,7 +113,7 @@ public final class ModJars {
             ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             new ClassReader(type).accept(new ClassVisitor(Opcodes.ASM9, writer) {
                 @Override
-                public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
                     if (name.equals("<clinit>")) return null;
                     MethodVisitor method = super.visitMethod(access, name, descriptor, signature, exceptions);
                     if ((access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0) {
