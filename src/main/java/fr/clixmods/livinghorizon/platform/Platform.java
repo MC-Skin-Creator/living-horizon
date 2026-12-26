@@ -38,17 +38,16 @@ public final class Platform {
         *///?}
     }
 
-    /**
-     * The version of a mod, for the benchmark's report: "" when the loader does not say it
-     * here, null when the mod is not loaded.
-     */
+    /** The version of a mod, as it writes it: "" when the loader does not say it, null when the mod is not loaded. */
     public static @Nullable String modVersion(String id) {
         if (!isModLoaded(id)) return null;
         //? if fabric || quilt {
         return FabricLoader.getInstance().getModContainer(id)
                 .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-        //?} else {
-        /*return "";
+        //?} elif forge && >=26.1 {
+        /*return ModList.getModContainerById(id).map(mod -> mod.getModInfo().getVersion().toString()).orElse("");
+        *///?} else {
+        /*return ModList.get().getModContainerById(id).map(mod -> mod.getModInfo().getVersion().toString()).orElse("");
         *///?}
     }
 
