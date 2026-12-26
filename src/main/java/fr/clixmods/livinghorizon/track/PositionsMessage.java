@@ -40,10 +40,12 @@ import java.util.UUID;
  * Version 5 adds, after it, how a player who logged off looks with Minecraft Comes Alive.
  * Version 6 adds, after which part of their list a message is, whether the server lets a client
  * list the players who logged off in its player list (Tab): version 5 takes them as listed.
+ * Version 7 adds, after that, whether a client may point at them on the locator bar: from an
+ * older version, not known.
  */
 public final class PositionsMessage {
     /** The layout written here. */
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     /** The oldest version that reads what is written here: a reader of it or newer skips what it does not know. */
     static final int READABLE_FROM = 3;
     /** The layout of the server's own file ({@link #saved}), apart from the messages'. */
@@ -172,20 +174,21 @@ public final class PositionsMessage {
      * A message read: its kind, and the list it carries (the other one is null). The players who
      * logged off come in {@code part} of a list that may take several messages; null for the others.
      * {@code listed}: with them, whether the server lets a client list them in its player list (Tab).
+     * {@code located}: whether it lets a client point at them on the locator bar; null when it does not say.
      */
     public record Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
-                          @Nullable Seed seed, boolean listed) {
+                          @Nullable Seed seed, boolean listed, @Nullable Boolean located) {
         public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs) {
-            this(kind, players, mobs, null, null, true);
+            this(kind, players, mobs, null, null, true, null);
         }
 
         public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part) {
-            this(kind, players, mobs, part, null, true);
+            this(kind, players, mobs, part, null, true, null);
         }
 
         public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
                        @Nullable Seed seed) {
-            this(kind, players, mobs, part, seed, true);
+            this(kind, players, mobs, part, seed, true, null);
         }
     }
 
@@ -264,12 +267,15 @@ public final class PositionsMessage {
      * it takes, in order. A client takes the list once the last has come.
      */
     public static List<byte[]> offline(List<Player> players) {
-        return offline(players, true, MAX_BYTES);
+        return offline(players, true, true, MAX_BYTES);
     }
 
-    /** The same, saying whether a client may list them in its player list (Tab). */
-    public static List<byte[]> offline(List<Player> players, boolean listed) {
-        return offline(players, listed, MAX_BYTES);
+    /**
+     * The same, saying whether a client may list them in its player list (Tab), and point at
+     * them on the locator bar.
+     */
+    public static List<byte[]> offline(List<Player> players, boolean listed, boolean located) {
+        return offline(players, listed, located, MAX_BYTES);
     }
 
     /**
@@ -300,12 +306,12 @@ public final class PositionsMessage {
     }
 
     static List<byte[]> offline(List<Player> players, int limit) {
-        return offline(players, true, limit);
+        return offline(players, true, true, limit);
     }
 
-    static List<byte[]> offline(List<Player> players, boolean listed, int limit) {
+    static List<byte[]> offline(List<Player> players, boolean listed, boolean located, int limit) {
         // Each message says which part of the list it is, before the players: room kept for it.
-        int head = 1 + 2 * COUNT + 1;
+        int head = 1 + 2 * COUNT + 2;
         List<Encoder> encoders = new ArrayList<>();
         List<Records> lists = new ArrayList<>();
         Encoder encoder = new Encoder(limit, head);
@@ -342,6 +348,8 @@ public final class PositionsMessage {
                     writeVarint(which, count);
                     // From version 6, last: version 5 leaves it unread.
                     which.writeBoolean(listed);
+                    // From version 7, last: version 6 leaves it unread.
+                    which.writeBoolean(located);
                 });
                 part.writeTo(out);
             }));
@@ -417,7 +425,9 @@ public final class PositionsMessage {
                 if (part.index() < 0 || part.index() >= part.count()) return null;
                 // Before version 6 the server did not say: listed.
                 boolean listed = head.available() <= 0 || head.readBoolean();
-                return new Decoded(kind, readPlayers(in, dimensions), null, part, null, listed);
+                // Before version 7 it did not say.
+                Boolean located = head.available() <= 0 ? null : head.readBoolean();
+                return new Decoded(kind, readPlayers(in, dimensions), null, part, null, listed, located);
             }
             if (kind == MOBS) {
                 DataInputStream head = readRecord(in);

@@ -218,6 +218,8 @@ extra["lhMixins"] = buildList {
     // The players who logged off in the player list (Tab), and the list open for them alone.
     add("GuiTabListMixin")
     add("PlayerTabOverlayMixin")
+    // The players who logged off on the locator bar, which came in 1.21.6.
+    if (atLeast("1.21.6")) add("ClientWaypointManagerMixin")
     // The feature renderers came in 1.21.9.
     if (atLeast("1.21.9")) {
         add("FeatureRenderDispatcherMixin")

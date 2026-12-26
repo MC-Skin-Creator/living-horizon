@@ -1316,6 +1316,12 @@ come back, add it here in the same pull request: this file is what the next sess
 - **A rider turned sideways** (a player resting in a boat facing left or right of it): the seat's
   yaw is the rider's body (`yBodyRot`), which the boat keeps in line with itself, never the head
   (`getYRot`), which looks wherever the player looked as they left.
+- **Players who logged off missing from the locator bar** (drawn in the world, the setting on;
+  from 1.21.6): the server's word (`SharedPositions.offlineLocated`: its `offlineInLocatorBar` and
+  the `locatorBar` game rule, every 5 s). Null, from a server without the mod or before message
+  version 7, they show only while the game has waypoints of its own (`OfflineLocator.allowed`):
+  never open the bar there, its owner may have turned it off. Never put them into the game's own
+  map of waypoints either, which the server's messages change. The `locatorbar` scenario checks it.
 - **A mount walking back from where it was first ridden** (a happy ghast, after its far rider got
   off): its remembered copy is left out while carried and kept the old spot. `FarPlayerTracker`
   hands `MobMemory.released` where the copy under the rider was, and the server's older word on it

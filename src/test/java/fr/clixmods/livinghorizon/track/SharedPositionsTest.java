@@ -149,6 +149,19 @@ class SharedPositionsTest {
         assertEquals("{equipment:{body:{count:1,id:\"minecraft:white_harness\"}}}", shared.readMob(GHAST).extra());
     }
 
+    /** Whether they may be on the locator bar: not known until the server says so, nor on the next server. */
+    @Test
+    void remembersWhetherTheyMayBeLocated() {
+        SharedPositions shared = new SharedPositions();
+        assertNull(shared.offlineLocated());
+        PositionsMessage.offline(List.of(), true, false).forEach(shared::receive);
+        assertEquals(false, shared.offlineLocated());
+        PositionsMessage.offline(List.of(), true, true).forEach(shared::receive);
+        assertEquals(true, shared.offlineLocated());
+        shared.clear();
+        assertNull(shared.offlineLocated());
+    }
+
     /** Too many players who logged off for one message: the list is taken once its last part has come. */
     @Test
     void takesTheOfflineListOnceWhole() {

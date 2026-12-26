@@ -202,6 +202,9 @@ the game's but a team's name:
 - `offlineInTabList` (on) lets the clients list the players who logged off in their player
   list (Tab); off, the list of players who logged off says so (from version 6) and the clients
   list those online only. A client of version 5 or older lists them whatever it says.
+- `offlineInLocatorBar` (on) lets the clients point at them on the locator bar, where the
+  `locatorBar` game rule of the dimension the player stands in is on; the same list says so,
+  from version 7.
 - `sharePlayers`, `shareOfflinePlayers`, `shareMobs` switch each list off. The players
   message is still sent, empty but for the player themselves, so the client knows the
   server has the mod. Mobs switched off, or a player in a hidden dimension, get an empty
@@ -466,6 +469,26 @@ rider and mount wait on the spot.
   players to list it opens (`mixin/GuiTabListMixin`, on the game's `isLocalServer` test there).
   Forge before 1.20.6 draws the list in an overlay of its own, which this misses.
 - `offlineTabList` turns it off; the server's `offlineInTabList` too, for everyone with the mod.
+
+### On the locator bar
+
+- From 1.21.6 the game's locator bar points at every player online in the dimension, however
+  far (60 million blocks). `ui/OfflineLocator` adds the players who logged off: the 16 nearest
+  of those drawn, within *Player Render Distance*, before the game's own, so that a player
+  online is drawn on top.
+- The game draws them (`mixin/ClientWaypointManagerMixin` hands them over as the bar asks for
+  its waypoints, never into the game's own list), in the colour it gives the player's id. Their
+  icon is a hollow ring where a player online is a full dot, in three sizes by distance
+  (128 and 332 blocks, as the game's): the style `livinghorizon:offline`, a resource of the
+  mod's a resource pack may change. The smallest ring stays larger than the game's smallest dot:
+  hollow, it would not read at 3 pixels.
+- `ui/OfflineWaypoint` points at where they are drawn, between two ticks; the game's own
+  waypoint points at a block, and would go in steps as they stroll near the player.
+- The server with the mod says whether they may be there. One without it, or too old to say,
+  leaves it unknown: they are then added only while the game shows waypoints of its own, since a
+  server that turned the bar off sends none.
+- With someone to point at, the bar takes the place of the experience bar, as with a player online.
+- `offlineLocatorBar` turns it off; the server's `offlineInLocatorBar` too, for everyone with the mod.
 
 ## Distant mobs
 
@@ -2625,6 +2648,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 | `offlineNames` | Offline Player Names | `true` | | Their name above them, marked offline, and when they were last seen, under the crosshair |
 | `offlineTag` | Offline Mark | `true` | | *(offline)* after their name above them |
 | `offlineTabList` | Offline in Player List | `true` | | They are listed in the player list (Tab) after those online, where the server allows it |
+| `offlineLocatorBar` | Offline in Locator Bar | `true` | | The 16 nearest are pointed at on the locator bar, as rings, where the server allows it (from 1.21.6) |
 
 *Clear Offline Players* forgets every player who logged off on this server. On a server with
 the mod, they come back at their last position.

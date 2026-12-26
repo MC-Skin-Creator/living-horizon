@@ -48,6 +48,8 @@
   "livinghorizon.options.offlineTag.tooltip": "Dünyada, oyundan çıkan oyuncuların üstündeki adın ardına (çevrim dışı) ekler.",
   "livinghorizon.options.offlineTabList": "Listede Çevrim Dışı",
   "livinghorizon.options.offlineTabList.tooltip": "Oyundan çıkan oyuncuları, çevrim içi olanlardan sonra, kafaları ve gri adlarıyla oyuncu listesine (Tab) ekler. Bir sunucu bunu herkes için kapatabilir: o zaman bu ayar ne olursa olsun hiçbir çevrim dışı oyuncu listelenmez.",
+  "livinghorizon.options.offlineLocatorBar": "Çubukta Çevrim Dışı",
+  "livinghorizon.options.offlineLocatorBar.tooltip": "En yakın çevrim dışı oyuncuları Konum Çubuğunda, çevrim içi oyuncuların dolu nokta olduğu yerde içi boş bir halkayla, oyuncunun renginde gösterir. Çubuk o zaman başka kimse çevrim içi değilken de görünür. Bir sunucu bunu herkes için kapatabilir: o zaman bu ayar ne olursa olsun hiçbir çevrim dışı oyuncu gösterilmez.",
   "livinghorizon.offline.tag": "(çevrim dışı)",
   "livinghorizon.offline.lastSeen": "%s — son görülme: %s",
   "livinghorizon.offline.unknown": "%s — çevrim dışı",

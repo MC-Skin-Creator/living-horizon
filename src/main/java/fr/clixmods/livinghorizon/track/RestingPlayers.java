@@ -135,8 +135,13 @@ public final class RestingPlayers {
                     && Objects.equals(mount, other.mount) && Objects.equals(rest, other.rest);
         }
 
+        /** Their id, or the one the game gives their name where it is not known. */
+        public UUID uuid() {
+            return id != null ? id : UUIDUtil.createOfflinePlayerUUID(name);
+        }
+
         public GameProfile profile() {
-            UUID uuid = id != null ? id : UUIDUtil.createOfflinePlayerUUID(name);
+            UUID uuid = uuid();
             if (textures == null) return new GameProfile(uuid, name);
             return Profiles.withSkin(uuid, name, new Property("textures", textures, signature));
         }
