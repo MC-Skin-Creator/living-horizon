@@ -7,6 +7,8 @@ import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -572,11 +575,22 @@ final class DistantHorizonsWorld implements FarWorldSource {
         if (best == null) return null;
         Object block = blockOf.invoke(best);
         Object biome = biomeOf.invoke(best);
-        String name = biome == null ? "" : String.valueOf(biomeName.invoke(biome));
+        String name = biome == null ? "" : biomeId(wrapped.invoke(biome), String.valueOf(biomeName.invoke(biome)));
         BlockState state = wrapped.invoke(block) instanceof BlockState found ? found : null;
         boolean water = state != null ? state.getFluidState().is(FluidTags.WATER) : (boolean) isLiquid.invoke(block);
         // The top of a data point is exclusive: the block itself is the one below.
         return new FarWorld.Surface(bestTop - 1, name, water, state);
+    }
+
+    /**
+     * A biome's id, {@code minecraft:plains}, from the game's own that Distant Horizons wraps. The name
+     * it gives, taken only when that is no biome of the game, is the registry's in every version up to
+     * 3.5: {@code minecraft:worldgen/biome}, whatever the biome.
+     */
+    static String biomeId(@Nullable Object game, String name) {
+        Optional<? extends ResourceKey<?>> key = game instanceof Holder<?> holder ? holder.unwrapKey() : Optional.empty();
+        if (key.isPresent()) return key.get().identifier().toString();
+        return name.endsWith("worldgen/biome") ? "" : name;
     }
 
     /**
