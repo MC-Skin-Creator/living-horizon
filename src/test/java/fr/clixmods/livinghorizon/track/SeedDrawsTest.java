@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -156,7 +158,7 @@ class SeedDrawsTest {
                 "minecraft:overworld", LevelHeightAccessor.create(-64, 384), overworld, null);
         assertNotNull(bare);
         SeedDraws.Source source = new SeedDraws.Source(bare.dimension(), bare.generator(), bare.random(), bare.seed(),
-                bare.height(), bare.type(), bare.seaLevel(), new SeedDraws.Tags(tag -> biomes(tag.location().getPath())), false);
+                bare.height(), bare.type(), bare.seaLevel(), new SeedDraws.Tags(tag -> biomes(path(tag))), false);
         // Far apart, to meet many biomes.
         long[] chunks = new long[6400];
         for (int i = 0; i < chunks.length; i++) chunks[i] = SeedDraws.chunk((i % 80 - 40) * 24, (i / 80 - 40) * 24);
@@ -194,6 +196,11 @@ class SeedDrawsTest {
         looks.addAll(List.of("minecraft:wolf minecraft:pale", "minecraft:wolf minecraft:ashen", "minecraft:wolf minecraft:woods"));
         //?}
         assertTrue(worn.keySet().containsAll(looks), "not every look was met: " + worn);
+    }
+
+    /** A tag's name; by reference, since the renames of stonecutter.gradle.kts take a call for a ResourceKey's. */
+    private static String path(TagKey<Biome> tag) {
+        return Optional.of(tag).map(TagKey::location).orElseThrow().getPath();
     }
 
     /** The variant a kind's saved data names, its default when it names none; null for a kind with none by name. */

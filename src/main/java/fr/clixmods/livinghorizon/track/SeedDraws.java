@@ -141,8 +141,9 @@ public final class SeedDraws {
         private final Function<TagKey<Biome>, Set<ResourceKey<Biome>>> reader;
         private final Map<TagKey<Biome>, Set<ResourceKey<Biome>>> held = new ConcurrentHashMap<>();
 
-        Tags(HolderLookup.@Nullable Provider registries) {
-            this(tag -> read(registries, tag));
+        /** The tags of some registries; none known, no biome is in one. */
+        static Tags of(HolderLookup.@Nullable Provider registries) {
+            return new Tags(tag -> read(registries, tag));
         }
 
         Tags(Function<TagKey<Biome>, Set<ResourceKey<Biome>>> reader) {
@@ -229,7 +230,7 @@ public final class SeedDraws {
         *///?} else
         RandomState random = RandomState.create(settings.get().value(), lookup.lookupOrThrow(Registries.NOISE), seed);
         return new Source(dimension, generator, random, seed, height, type, settings.get().value().seaLevel(),
-                new Tags(tags), fills(generator));
+                Tags.of(tags), fills(generator));
     }
 
     /** The game's own registries, as built for {@link #vanilla}. */
