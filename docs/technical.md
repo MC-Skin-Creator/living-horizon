@@ -864,7 +864,8 @@ below), and other flyers and swimmers get a flat disc at their own height.
   every choice: with more mobs than places, a few fewer than the limit may be drawn. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
   are applied after the choice, so copies there still take places and fewer may show.
 - With `onlyOverTerrain` (*Only Over Terrain*, in *Debug Options...*, on), a mob is drawn only where terrain is drawn
-  under it (`compat/terrain/world/DrawnGround`): a chunk the game holds within its render distance, measured
+  under it (`compat/terrain/world/DrawnGround`): a chunk the client holds (its chunk source says, not the
+  level, which says yes for all) within its render distance, measured
   as the game picks its sections, or else a chunk the far world has terrain in, within Voxy's or
   Distant Horizons' own render distance (`FarWorld.drawnDistance`). The far world is asked a
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,

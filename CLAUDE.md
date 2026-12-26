@@ -1676,6 +1676,10 @@ come back, add it here in the same pull request: this file is what the next sess
   mouse release only to the widget under the cursor, and a slider dragged past its end is
   released beside it. `SideOptionsScreen.mouseReleased` hands every release to
   `NumberSlider.afterRelease`; a screen of numbers that is not a `SideOptionsScreen` needs the same.
+- **Distant mobs in the sky where the terrain has not loaded yet** (within the render distance, on land
+  being generated, *Only Over Terrain* on): `DrawnGround` asked `ClientLevel.hasChunk`, which says yes for
+  every chunk, so all of them passed for terrain. It asks the chunk source (`held`), as anything that
+  wants to know what the client holds. The `void` scenario drops the chunks under the mobs to check it.
 - **Distant mobs over the far terrain marked "over the void"** (dark purple boxes on terrain that
   is drawn, *Only Over Terrain* hiding them): `DrawnGround` reads the far world with
   `FarWorld.ground`, where only a column read as empty is void. A read that failed, no world open

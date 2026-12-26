@@ -144,7 +144,7 @@ public final class DrawnGround {
     public static boolean known(ClientLevel level, Vec3 eye, double x, double z) {
         int cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4;
         int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
-        if (reach(eye, cx, cz) < (long) distance * distance && level.hasChunk(cx, cz)) return true;
+        if (reach(eye, cx, cz) < (long) distance * distance && held(level, cx, cz)) return true;
         long key = ChunkKey.pack(cx, cz);
         Chunk chunk = CHUNKS.get(ChunkKey.hashed(key));
         return chunk != null && chunk.ground || GroundMemory.has(key);
@@ -156,7 +156,7 @@ public final class DrawnGround {
         eyeZ = Mth.floor(eye.z) >> 4;
         int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
         long reach = reach(eye, cx, cz);
-        if (reach < (long) distance * distance && level.hasChunk(cx, cz)) {
+        if (reach < (long) distance * distance && held(level, cx, cz)) {
             // Near the edge, the far world is asked ahead: the answer is there when the mob or the edge moves.
             int inner = Math.max(0, distance - AHEAD);
             if (reach >= (long) inner * inner && FarWorld.present() && withinFar(eye, x, z)) chunk(cx, cz, bx, bz);
@@ -167,6 +167,14 @@ public final class DrawnGround {
         if (!FarWorld.present()) return Answer.UNKNOWN;
         if (!withinFar(eye, x, z)) return Answer.VOID;
         return chunk(cx, cz, bx, bz).answer();
+    }
+
+    /**
+     * Whether the client holds a chunk. Never {@code level.hasChunk}, which says yes for every one: on
+     * land still being generated, mobs stood in the sky as far as the render distance.
+     */
+    private static boolean held(ClientLevel level, int cx, int cz) {
+        return level.getChunkSource().hasChunk(cx, cz);
     }
 
     /**
