@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
+import fr.clixmods.livinghorizon.gametest.MadeUpTerrain;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -14,7 +15,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -52,7 +52,7 @@ public final class NoSeedScenario implements Scenario {
             config.mobMaxDistance = 640;
         });
         Foresight.seedless = true;
-        FarWorldSource before = real ? null : replaceSource(new MadeUp());
+        FarWorldSource before = real ? null : MadeUpTerrain.stand(new MadeUp());
         // The server in this game shares nothing of its mobs either: all that is guessed is this client's.
         String kept = Scene.serverSettings("{\"shareMobs\": false}");
         try (TestSingleplayerContext world = real ? usualTerrain(context) : Scene.flatWorld(context)) {
@@ -61,7 +61,7 @@ public final class NoSeedScenario implements Scenario {
         } finally {
             Foresight.seedless = false;
             Scene.serverSettings(kept);
-            if (!real) replaceSource(before);
+            if (!real) MadeUpTerrain.stand(before);
         }
     }
 
@@ -181,67 +181,14 @@ public final class NoSeedScenario implements Scenario {
                 .collect(Collectors.groupingBy(MobMemory.Remembered::type, TreeMap::new, Collectors.counting()));
     }
 
-    /** Puts a far-terrain mod of our own first in {@link FarWorld}'s list, and hands back the one it stands in for. */
-    private static FarWorldSource replaceSource(FarWorldSource source) {
-        try {
-            Field sources = FarWorld.class.getDeclaredField("SOURCES");
-            sources.setAccessible(true);
-            FarWorldSource[] list = (FarWorldSource[]) sources.get(null);
-            FarWorldSource before = list[0];
-            list[0] = source;
-            return before;
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("FarWorld.SOURCES: " + e, e);
-        }
-    }
-
     /** The flat world's height everywhere. */
-    private static final class MadeUp implements FarWorldSource {
-        @Override
-        public String name() {
-            return "made up";
-        }
-
-        @Override
-        public boolean loaded() {
-            return true;
-        }
-
-        @Override
-        public boolean available() {
-            return true;
-        }
-
-        @Override
-        public @Nullable String failure() {
-            return null;
-        }
-
-        @Override
-        public void clear() {
-        }
-
-        @Override
-        public Object open() {
-            return this;
-        }
-
+    private static final class MadeUp extends MadeUpTerrain {
         @Override
         public FarWorld.@Nullable Surface column(Object world, int x, int z) {
             if (Math.max(Math.abs(x), Math.abs(z)) > EDGE) return null;
             boolean road = x >= ROAD_FROM && x < ROAD_TO;
             return new FarWorld.Surface(-61, x < 0 ? "minecraft:snowy_plains" : "minecraft:plains", false,
                     (road ? Blocks.STONE_BRICKS : Blocks.GRASS_BLOCK).defaultBlockState());
-        }
-
-        @Override
-        public double firstHit(Object world, double ax, double ay, double az, double dx, double dy, double dz, double from, double to) {
-            return Double.NaN;
-        }
-
-        @Override
-        public void fail(Throwable e) {
-            throw new AssertionError("the made up terrain failed", e);
         }
     }
 }

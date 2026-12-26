@@ -4,6 +4,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
+import fr.clixmods.livinghorizon.gametest.MadeUpTerrain;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
@@ -16,7 +17,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,12 +60,12 @@ public final class FarGroundScenario implements Scenario {
             config.mobMaxDistance = 640;
         });
         MadeUp terrain = new MadeUp();
-        FarWorldSource before = replaceSource(terrain);
+        FarWorldSource before = MadeUpTerrain.stand(terrain);
         try {
             cows(context, terrain);
             crowd(context, terrain);
         } finally {
-            replaceSource(before);
+            MadeUpTerrain.stand(before);
         }
     }
 
@@ -152,55 +152,12 @@ public final class FarGroundScenario implements Scenario {
         return new double[]{all, path.size(), path.values().stream().filter(blocks -> blocks > 1).count(), wet[0]};
     }
 
-    /** Puts a far-terrain mod of our own first in {@link FarWorld}'s list, and hands back the one it stands in for. */
-    private static FarWorldSource replaceSource(FarWorldSource source) {
-        try {
-            Field sources = FarWorld.class.getDeclaredField("SOURCES");
-            sources.setAccessible(true);
-            FarWorldSource[] list = (FarWorldSource[]) sources.get(null);
-            FarWorldSource before = list[0];
-            list[0] = source;
-            return before;
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("FarWorld.SOURCES: " + e, e);
-        }
-    }
-
     /** The flat world's grass, and a lake west of {@link #SHORE}. */
-    private static final class MadeUp implements FarWorldSource {
+    private static final class MadeUp extends MadeUpTerrain {
         /** Columns read for the ground of a mob. */
         final AtomicInteger asked = new AtomicInteger();
         /** How long one takes. */
         volatile long columnNanos;
-
-        @Override
-        public String name() {
-            return "made up";
-        }
-
-        @Override
-        public boolean loaded() {
-            return true;
-        }
-
-        @Override
-        public boolean available() {
-            return true;
-        }
-
-        @Override
-        public @Nullable String failure() {
-            return null;
-        }
-
-        @Override
-        public void clear() {
-        }
-
-        @Override
-        public Object open() {
-            return this;
-        }
 
         @Override
         public FarWorld.Surface column(Object world, int x, int z) {
@@ -212,17 +169,7 @@ public final class FarGroundScenario implements Scenario {
         public BlockState @Nullable [] slice(Object world, int x, int z, int bottom, int height) throws Throwable {
             asked.incrementAndGet();
             if (columnNanos > 0) LockSupport.parkNanos(columnNanos);
-            return FarWorldSource.super.slice(world, x, z, bottom, height);
-        }
-
-        @Override
-        public double firstHit(Object world, double ax, double ay, double az, double dx, double dy, double dz, double from, double to) {
-            return Double.NaN;
-        }
-
-        @Override
-        public void fail(Throwable e) {
-            throw new AssertionError("the made up terrain failed", e);
+            return super.slice(world, x, z, bottom, height);
         }
     }
 }
