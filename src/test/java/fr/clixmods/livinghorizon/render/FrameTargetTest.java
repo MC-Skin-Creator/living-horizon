@@ -127,6 +127,39 @@ class FrameTargetTest {
     }
 
     @Test
+    void whatHelpsALittleIsKeptToo() {
+        // 94 frames a second for a target of 120, 100 at the least: still no reason to go back to the player's settings.
+        play(120, 120, 1000, game(10, 0.65));
+        assertTrue(target.step() >= FrameTarget.STEPS - 2, "step " + target.step());
+        assertEquals(FrameTarget.State.LOWERED, target.state());
+    }
+
+    @Test
+    void aHeavierViewOnTheWayDownIsNotTakenForTheModsFault() {
+        // The mod's share is a third, but the player walks into a heavier place as the settings come down.
+        long start = now;
+        play(200, 120, 1000, step -> game(now - start < 5 * SECOND ? 8 : 11, 4).applyAsDouble(step));
+        assertTrue(target.step() >= FrameTarget.STEPS - 2, "step " + target.step());
+        assertEquals(FrameTarget.State.LOWERED, target.state());
+    }
+
+    @Test
+    void aTargetNearlyHeldIsReachedSoon() {
+        // 104 frames a second for 120, held from the eighth step only.
+        IntToDoubleFunction game = game(8.6, 1);
+        play(18, 120, 1000, game);
+        assertTrue(Math.round(1000 / game.applyAsDouble(target.step())) >= 114, "step " + target.step());
+    }
+
+    @Test
+    void framesUnevenButNotFrozenAreCounted() {
+        int[] frame = {0};
+        // One in fifteen takes four times as long: 100 frames a second on the game's counter, not 120.
+        play(20, 120, 1000, step -> (frame[0]++ % 15 == 0 ? 32 : 8) * Math.pow(0.8, (double) step / FrameTarget.STEPS));
+        assertTrue(target.step() > 0);
+    }
+
+    @Test
     void aFreezeNowAndThenChangesNothing() {
         int[] frame = {0};
         // Terrain loading, the garbage collector: one frame in 25 takes 120 ms.

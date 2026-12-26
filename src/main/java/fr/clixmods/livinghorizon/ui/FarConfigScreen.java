@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.render.DistancePreview.Shape;
+import fr.clixmods.livinghorizon.render.FrameTarget;
 import fr.clixmods.livinghorizon.render.TargetFps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 /**
  * The settings, in game: the same list of buttons and sliders as the game's own option
@@ -64,8 +66,8 @@ public final class FarConfigScreen extends SideOptionsScreen {
         return WelcomeScreen.before(new FarConfigScreen(parent));
     }
 
-    /** The rows greyed out while Target FPS is on. */
-    private final List<OptionInstance<Integer>> adjusted = new java.util.ArrayList<>();
+    /** The rows greyed out while Target FPS is on, and what each setting is brought down to. */
+    private final java.util.Map<OptionInstance<Integer>, ToIntFunction<FarConfig>> adjusted = new java.util.LinkedHashMap<>();
 
     @Override
     protected void addOptions() {
@@ -90,7 +92,7 @@ public final class FarConfigScreen extends SideOptionsScreen {
         list.addSmall(OptionInstance.createBoolean(KEY + "targetFpsOn", v -> Tooltip.create(targetFpsTooltip()), c.targetFpsOn, v -> {
             c.targetFpsOn = v;
             OptionsButton.show(targetFps, v);
-            enable(adjusted, !v);
+            showAdjusted();
         }).createButton(minecraft.options, 0, 0, 150), targetFps);
         list.addSmall(
                 Button.builder(Component.translatable(KEY + "debug"), b -> minecraft.setScreen(new DebugScreen(this)))
@@ -109,7 +111,8 @@ public final class FarConfigScreen extends SideOptionsScreen {
         list.addSmall(bool("impostorAnimation", c.impostorAnimation, v -> c.impostorAnimation = v),
                 bool("impostorPlayerPostures", c.impostorPlayerPostures, v -> c.impostorPlayerPostures = v));
         list.addBig(adjusted(distance(Shape.AROUND, blocks("impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE,
-                c.impostorDistance, v -> c.impostorDistance = v))));
+                c.impostorDistance, v -> c.impostorDistance = v)),
+                TargetFps::pictureDistance));
         list.addBig(unit("impostorPixels", "pixels", 0, FarConfig.MAX_IMPOSTOR_PIXELS, c.impostorPixels,
                 v -> c.impostorPixels = v));
         list.addBig(distance(Shape.AROUND, blocks("impostorAnimationDistance", FarConfig.MIN_ANIMATION_DISTANCE,
@@ -152,29 +155,35 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 bool("distantMobs", c.distantMobs, v -> c.distantMobs = v),
                 bool("seedMobs", c.seedMobs, v -> c.seedMobs = v));
         list.addSmall(adjusted(integer("maxDistantMobs", 0, FarConfig.MAX_MOBS, c.maxDistantMobs, v -> c.maxDistantMobs = v,
-                FarConfig.UNLIMITED_MOBS)));
-        list.addBig(adjusted(distance(Shape.AROUND, reach("mobMaxDistance", c.mobMaxDistance, v -> c.mobMaxDistance = v))));
+                FarConfig.UNLIMITED_MOBS),
+                config -> TargetFps.most(config, true, FarConfig.UNLIMITED_MOBS)));
+        list.addBig(adjusted(distance(Shape.AROUND, reach("mobMaxDistance", c.mobMaxDistance, v -> c.mobMaxDistance = v)),
+                TargetFps::mobDistance));
         list.addBig(unit("animationMinPixels", "pixels", 0, 40, c.animationMinPixels, v -> c.animationMinPixels = v));
-        list.addBig(distance(Shape.AROUND, reach("animationMaxDistance", c.animationMaxDistance, v -> c.animationMaxDistance = v)));
+        list.addBig(adjusted(distance(Shape.AROUND, reach("animationMaxDistance", c.animationMaxDistance, v -> c.animationMaxDistance = v)),
+                TargetFps::movingDistance));
         subheader(Component.translatable(KEY + "mobs.entities"));
         list.addSmall(
                 bool("distantEntities", c.distantEntities, v -> c.distantEntities = v),
                 adjusted(integer("maxDistantEntities", 0, FarConfig.MAX_MOBS, c.maxDistantEntities,
-                        v -> c.maxDistantEntities = v, FarConfig.UNLIMITED_MOBS)));
+                        v -> c.maxDistantEntities = v, FarConfig.UNLIMITED_MOBS),
+                config -> TargetFps.most(config, false, FarConfig.UNLIMITED_MOBS)));
         list.addBig(distance(Shape.AROUND, reach("entityMaxDistance", c.entityMaxDistance, v -> c.entityMaxDistance = v)));
 
         header(Component.translatable(KEY + "birds"));
         list.addSmall(
                 bool("skyBirds", c.skyBirds, v -> c.skyBirds = v),
-                adjusted(unit("birdDensity", "percent", 0, 500, c.birdDensity, v -> c.birdDensity = v)));
+                adjusted(unit("birdDensity", "percent", 0, 500, c.birdDensity, v -> c.birdDensity = v),
+                TargetFps::birdDensity));
         list.addBig(adjusted(distance(Shape.AROUND, blocks("birdMaxDistance", 100, 3000, c.birdMaxDistance,
-                v -> c.birdMaxDistance = v))));
+                v -> c.birdMaxDistance = v)),
+                TargetFps::birdDistance));
         list.addSmall(
                 choice("birdStyle", List.of("3d", "2d"), c.birdStyle, v -> c.birdStyle = v).createButton(minecraft.options, 0, 0, 150),
                 Button.builder(Component.translatable(KEY + "chooseBirds"), b -> minecraft.setScreen(new BirdTypesScreen(this)))
                         .tooltip(Tooltip.create(Component.translatable(KEY + "chooseBirds.tooltip"))).build());
         list.addSmall(opens(this, "birdsAdvanced", BirdsAdvancedScreen::new), null);
-        enable(adjusted, !c.targetFpsOn);
+        showAdjusted();
     }
 
     @Override
@@ -292,10 +301,28 @@ public final class FarConfigScreen extends SideOptionsScreen {
     }
 
     /** The rows of these settings answer, or are greyed out. */
-    /** One of the settings Target FPS adjusts ({@code render/AdjustedSettings}). */
-    private OptionInstance<Integer> adjusted(OptionInstance<Integer> setting) {
-        adjusted.add(setting);
+    /** One of the settings Target FPS adjusts ({@code render/AdjustedSettings}); {@code now} gives what it is brought down to. */
+    private OptionInstance<Integer> adjusted(OptionInstance<Integer> setting, ToIntFunction<FarConfig> now) {
+        adjusted.put(setting, now);
         return setting;
+    }
+
+    /** With Target FPS on, those rows greyed out, each at what the mod uses right now; the player's own otherwise. */
+    private void showAdjusted() {
+        if (list == null) return;
+        FarConfig c = FarConfig.get();
+        boolean lowered = c.targetFpsOn && TargetFps.state() == FrameTarget.State.LOWERED;
+        adjusted.forEach((setting, now) -> {
+            if (!(list.findOption(setting) instanceof NumberSlider row)) return;
+            row.active = !c.targetFpsOn;
+            row.standIn(lowered ? now.applyAsInt(c) : null);
+        });
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (FarConfig.get().targetFpsOn) showAdjusted();
     }
 
     private void enable(List<OptionInstance<Integer>> settings, boolean on) {

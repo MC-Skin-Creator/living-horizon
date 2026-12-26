@@ -72,6 +72,12 @@ public final class TargetFps {
         return now == null ? config.birdMaxDistance : now.birdDistance();
     }
 
+    /** Blocks past which mobs stand still, 0 for no limit. */
+    public static int movingDistance(FarConfig config) {
+        AdjustedSettings now = adjusted;
+        return now == null ? config.animationMaxDistance : now.movingDistance();
+    }
+
     public static FrameTarget.State state() {
         return TARGET.state();
     }
@@ -146,13 +152,16 @@ public final class TargetFps {
     /** What the target does to the settings right now, said under its tooltip; null while there is nothing to say. */
     public static @Nullable Component status() {
         AdjustedSettings now = adjusted;
-        return switch (state()) {
+        Component said = switch (state()) {
             case OFF -> null;
             case FULL -> Component.translatable(KEY + "full").withStyle(ChatFormatting.GREEN);
             case ELSEWHERE -> Component.translatable(KEY + "elsewhere").withStyle(ChatFormatting.GOLD);
             case LOWERED -> now == null ? null : Component.translatable(KEY + "lowered", now.mobs(), now.mobDistance(),
                     now.birdDensity()).withStyle(ChatFormatting.YELLOW);
         };
+        if (said == null || fps() <= 0) return said;
+        return Component.literal(fps() + " / ").append(Component.translatable("options.framerate", FarConfig.get().targetFps))
+                .append("\n").append(said);
     }
 
     /** For the game tests: the frame rate the game would have at each step; null for its own again. */

@@ -55,6 +55,8 @@ public final class NumberSlider extends AbstractSliderButton {
     private int drawnIn = -1;
     /** A typed number past the slider's last one, shown at that last place until the slider moves. */
     private @Nullable Integer beyond;
+    /** What it shows instead of the setting while the mod chooses it by itself; the setting is left alone. */
+    private @Nullable Integer standIn;
 
     private NumberSlider(int x, int y, int width, OptionInstance<Integer> option, Range range,
                          OptionInstance.TooltipSupplier<Integer> tooltip, IntConsumer changed) {
@@ -94,7 +96,16 @@ public final class NumberSlider extends AbstractSliderButton {
         return drawnIn == frame && visible && active;
     }
 
+    /** Shows another number than the setting's, which stays as it is; null for the setting again. */
+    void standIn(@Nullable Integer shown) {
+        if (java.util.Objects.equals(shown, standIn)) return;
+        standIn = shown;
+        value = range.toSlider(shown != null ? shown : option.get());
+        updateMessage();
+    }
+
     int current() {
+        if (standIn != null) return standIn;
         if (beyond != null && value == range.toSlider(beyond)) return beyond;
         return range.fromSlider(value);
     }

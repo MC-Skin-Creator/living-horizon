@@ -2668,18 +2668,20 @@ With `targetFpsOn`, off by default, the settings that weigh the most on the fram
 back up. The player's numbers are never written over: they are the most the mod uses, *Potato*'s the least.
 
 - `FrameTarget` decides how far: 12 steps, from the frames alone, without asking the game anything
-  (`FrameTargetTest` plays made-up games). It judges two seconds at a time, the slowest frames in twenty left out,
-  and waits two more after each change. Under 95 % of the target twice in a row (once, when far under) it goes down
-  one to four steps. Once held, it tries one step up after 6 s, since a game held to its limit never says how much
+  (`FrameTargetTest` plays made-up games). It judges two seconds at a time, freezes left out (five times
+  the usual frame, one frame in twenty at most: uneven frames count, as on the game's counter), and waits two more after each change. Under 95 % of the target twice in a row (once, when far under) it goes down
+  one to four steps, then twice as many each time that was not enough (six at most). Once held, it tries one step up after 6 s, since a game held to its limit never says how much
   room it has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes. When going
-  all the way down gained less than 8 %, the frames are spent elsewhere (a shader pack, the render distance): the
+  all the way down gained less than 3 %, the frames are spent elsewhere (a shader pack, the render distance): the
   settings go back to where they were, for one minute, then two, up to ten, and on up to the player's while a step
-  up loses less than 3 %.
-- `AdjustedSettings` says what the settings are at a step: Max Mobs, Max Entities, Mob Render Distance, Bird Density
-  and Bird Render Distance, by the same share at each step, and Simplification Distance in the first half of the
+  up loses less than 3 %. Slower once back up than it was at the least, going down did help (the player had walked into a
+  heavier place meanwhile): down again at once. What gains a little is kept down, the target reached or not.
+- `AdjustedSettings` says what the settings are at a step: Max Mobs, Max Entities, Mob Render Distance, Animation
+  Distance, Bird Density and Bird Render Distance, by the same share at each step, and Simplification Distance in the first half of the
   way. Nothing that has the images made again is touched, nor the players' settings.
-- Those six settings are greyed out on both screens while it is on (`FarConfigScreen.adjusted`,
-  `SodiumOptions.notAdjusted`): one more setting in `AdjustedSettings` is greyed out there too. The preset stays
+- Those seven settings are greyed out on both screens while it is on (`FarConfigScreen.adjusted`,
+  `SodiumOptions.notAdjusted`), and on the mod's own screen their sliders show what is used right now
+  (`NumberSlider.standIn`), the player's numbers again once it is off: one more setting in `AdjustedSettings` is greyed out there too. The preset stays
   within reach, to choose the most it uses.
 - `TargetFps` is where the rest of the mod reads them (`mobDistance`, `most`, `pictureDistance`, `birdDensity`,
   `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and the memory estimate use.

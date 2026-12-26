@@ -1620,7 +1620,8 @@ public final class MobMemory {
      * the minimum. Once still it resumes only above the minimum plus a quarter and a pixel.
      */
     private static boolean isStill(LivingEntity puppet, Remembered mob, FarConfig config, double pixelsPerRadian) {
-        if (config.animationMaxDistance > 0 && mob.distance > config.animationMaxDistance) return true;
+        int moving = TargetFps.movingDistance(config);
+        if (moving > 0 && mob.distance > moving) return true;
         if (pixelsPerRadian <= 0 || config.animationMinPixels <= 0) return false;
         double min = config.animationMinPixels;
         return apparentPixels(puppet, mob, config, pixelsPerRadian) < (mob.still ? min * 1.25 + 1 : min);

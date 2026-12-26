@@ -204,7 +204,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().animationMinPixels = v, () -> FarConfig.get().animationMinPixels,
                                 unit("animationMinPixels", "pixels", 0)))
                         .addOption(reach(b, "animationMaxDistance", d.animationMaxDistance,
-                                v -> FarConfig.get().animationMaxDistance = v, () -> FarConfig.get().animationMaxDistance)))
+                                v -> FarConfig.get().animationMaxDistance = v, () -> FarConfig.get().animationMaxDistance)
+                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted())))
                 .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "mobs.entities"))
                         .addOption(bool(b, "distantEntities", d.distantEntities, v -> FarConfig.get().distantEntities = v,
                                 () -> FarConfig.get().distantEntities))

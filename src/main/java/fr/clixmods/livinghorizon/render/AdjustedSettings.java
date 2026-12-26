@@ -16,10 +16,11 @@ import fr.clixmods.livinghorizon.QualityPreset;
  * @param pictureDistance as {@link FarConfig#impostorDistance}
  * @param birdDensity     as {@link FarConfig#birdDensity}
  * @param birdDistance    as {@link FarConfig#birdMaxDistance}
+ * @param movingDistance  as {@link FarConfig#animationMaxDistance}, which no preset sets
  */
 public record AdjustedSettings(int mobs, int entities, int mobDistance, int pictureDistance, int birdDensity,
-                               int birdDistance) {
-    private static final int LEAST_ENTITIES = 32;
+                               int birdDistance, int movingDistance) {
+    private static final int LEAST_ENTITIES = 32, LEAST_MOVING = 128;
     private static final FarConfig LEAST = new FarConfig();
 
     static {
@@ -33,10 +34,12 @@ public record AdjustedSettings(int mobs, int entities, int mobDistance, int pict
         int mobs = step > 0 ? Math.min(own.maxDistantMobs, FarConfig.MAX_MOBS) : own.maxDistantMobs;
         int entities = step > 0 ? Math.min(own.maxDistantEntities, FarConfig.MAX_MOBS) : own.maxDistantEntities;
         int distance = step > 0 && own.mobMaxDistance <= 0 ? FarConfig.MAX_DISTANCE : own.mobMaxDistance;
+        int moving = step > 0 && own.animationMaxDistance <= 0 ? FarConfig.MAX_DISTANCE : own.animationMaxDistance;
         return new AdjustedSettings(between(mobs, LEAST.maxDistantMobs, share), between(entities, LEAST_ENTITIES, share),
                 between(distance, LEAST.mobMaxDistance, share),
                 between(own.impostorDistance, LEAST.impostorDistance, Math.min(1, share * 2)),
-                between(own.birdDensity, LEAST.birdDensity, share), between(own.birdMaxDistance, LEAST.birdMaxDistance, share));
+                between(own.birdDensity, LEAST.birdDensity, share), between(own.birdMaxDistance, LEAST.birdMaxDistance, share),
+                between(moving, LEAST_MOVING, share));
     }
 
     /** From {@code own} at 0 to {@code least} at 1; {@code own} where it is already under. */
