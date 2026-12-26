@@ -1,5 +1,6 @@
 part: server
 kind: fixed
+refs: 571
 
 en: Fixed distant foxes, frogs, wolves, cows, pigs and chickens the server shares appearing in their usual look instead of their biome's.
 

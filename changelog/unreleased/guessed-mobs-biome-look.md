@@ -1,5 +1,6 @@
 part: client
 kind: changed
+refs: 571
 
 en: Guessed mobs now look as they do in the biome they stand in: foxes, frogs, wolves (Minecraft 1.20.6 and later), cows, pigs and chickens (Minecraft 1.21.5 and later).
 

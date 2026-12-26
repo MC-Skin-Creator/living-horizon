@@ -1,5 +1,6 @@
 part: client
 kind: changed
+refs: 571
 
 en: Guessed mobs now walk to the real mobs as you get close, instead of vanishing as the real ones appear. When there are more of them than real mobs, the extra ones join the nearest real mob of their kind.
 
