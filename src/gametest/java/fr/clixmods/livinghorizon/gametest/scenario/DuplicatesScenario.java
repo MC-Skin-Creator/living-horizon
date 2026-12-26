@@ -119,6 +119,11 @@ public final class DuplicatesScenario implements Scenario {
         });
     }
 
+    /** A guess waiting for its real mob, or walking into one: gone within seconds, by design. */
+    private static boolean meeting(MobMemory memory, MobMemory.Remembered mob) {
+        return SeedDraws.foreseen(mob.id()) && (memory.awaitsReal(mob) || memory.handingOver(mob));
+    }
+
     /** The copies drawn on top of a real mob of their kind, logged; how many. */
     private static int step(ClientGameTestContext context, String step, List<String> seen) {
         return context.computeOnClient(minecraft -> {
@@ -132,7 +137,7 @@ public final class DuplicatesScenario implements Scenario {
             StringBuilder where = new StringBuilder();
             for (MobMemory.Remembered mob : shown) {
                 Entity puppet = mob.puppet();
-                if (puppet == null) continue;
+                if (puppet == null || meeting(memory, mob)) continue;
                 for (Entity entity : real) {
                     if (entity.getType() != puppet.getType() || entity.distanceTo(puppet) > TWICE) continue;
                     twice++;
@@ -152,7 +157,7 @@ public final class DuplicatesScenario implements Scenario {
             List<Entity> puppets = new ArrayList<>();
             for (MobMemory.Remembered mob : shown) {
                 Entity puppet = mob.puppet();
-                if (puppet == null) continue;
+                if (puppet == null || meeting(memory, mob)) continue;
                 for (Entity other : puppets) {
                     if (other.getType() != puppet.getType() || Math.abs(other.getY() - puppet.getY()) >= 1
                             || Math.hypot(other.getX() - puppet.getX(), other.getZ() - puppet.getZ())
@@ -167,7 +172,7 @@ public final class DuplicatesScenario implements Scenario {
                     break;
                 }
                 puppets.add(puppet);
-                // A guessed mob is never drawn in a chunk this client holds: the real ones stand there.
+                // A guessed mob is never settled in a chunk this client holds: the real ones stand there.
                 if (SeedDraws.foreseen(mob.id()) && minecraft.level.getChunkSource().hasChunk(
                         (int) Math.floor(puppet.getX()) >> 4, (int) Math.floor(puppet.getZ()) >> 4)) {
                     guessedHeld++;
