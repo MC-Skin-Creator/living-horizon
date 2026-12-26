@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.compat.terrain.mod;
 import fr.clixmods.livinghorizon.compat.InstalledMod;
 import fr.clixmods.livinghorizon.compat.Links;
 import fr.clixmods.livinghorizon.compat.VersionTable;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFade;
 import fr.clixmods.livinghorizon.render.DepthFar;
 
 import java.lang.invoke.MethodHandle;
@@ -31,6 +32,15 @@ interface DistantHorizonsLayout {
         return !DepthFar.REVERSED;
     }
 
+    /**
+     * The depth its fade takes for sky in the game's. Before 3.3.2 it reads the game's depth as if it were
+     * laid out as its own: with OpenGL up to Minecraft 26.1, 3.3.0 and 3.3.1 lay theirs reversed and the game
+     * does not, so that they take the game's sky for ground, and what stands at 0 for sky.
+     */
+    default float sky(Object proxy) throws Throwable {
+        return nothing(proxy);
+    }
+
     /** From 3.3.2 its API says both. */
     final class ByItsApi implements DistantHorizonsLayout {
         private final MethodHandle range, name, direction, farDepth;
@@ -51,6 +61,12 @@ interface DistantHorizonsLayout {
         @Override
         public boolean signed(Object proxy) throws Throwable {
             return "NEG_ONE_TO_POS_ONE".equals((Object) name.invokeExact((Object) range.invokeExact(proxy)));
+        }
+
+        /** Its fade asks how the game's depth is laid out. */
+        @Override
+        public float sky(Object proxy) {
+            return FarTerrainFade.gameSky();
         }
     }
 

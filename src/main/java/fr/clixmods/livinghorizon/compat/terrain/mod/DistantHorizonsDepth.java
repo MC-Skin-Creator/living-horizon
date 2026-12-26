@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.compat.terrain.mod;
 
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFade;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthMath;
@@ -160,6 +161,17 @@ final class DistantHorizonsDepth {
             return proxy != null && texture.openGl(proxy) > 0;
         } catch (Throwable e) {
             return false;
+        }
+    }
+
+    /** The depth its fade takes for sky in the game's ({@link DistantHorizonsLayout#sky}). */
+    static float sky() {
+        if (broken || !linked) return FarTerrainFade.gameSky();
+        try {
+            Object proxy = (Object) renderProxy.invokeExact();
+            return proxy == null ? FarTerrainFade.gameSky() : layout.sky(proxy);
+        } catch (Throwable e) {
+            return FarTerrainFade.gameSky();
         }
     }
 

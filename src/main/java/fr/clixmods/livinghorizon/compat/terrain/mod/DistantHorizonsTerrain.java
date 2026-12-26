@@ -137,6 +137,11 @@ public final class DistantHorizonsTerrain implements FarTerrainMod, DepthMerge, 
     }
 
     @Override
+    public float empty() {
+        return DistantHorizonsDepth.sky();
+    }
+
+    @Override
     public FarWorldSource source() {
         return source;
     }

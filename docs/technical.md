@@ -2119,7 +2119,8 @@ is), and the range is the one the game sets OpenGL to, 0..1 from 26.2.
 
 Without a shader pack, Distant Horizons fades the game's picture into its terrain after the
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
-paints its terrain over distant mobs. It knows them by their depth, compared exactly with what the
+paints its terrain over distant mobs. While it runs, their pixels hold the depth that version's fade takes for sky
+(`DistantHorizonsLayout.sky`: 3.3.0 and 3.3.1 read the game's depth as laid out like their own). The mod knows them by their depth, compared exactly with what the
 entities left: the restore after the entities writes only where the far terrain was merged and
 nothing drawn over it. The game's depth is kept as an integer there (24 bits before 1.21.5, 32
 after), and a figure's depth read and written back came out another one.

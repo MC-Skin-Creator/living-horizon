@@ -1000,7 +1000,7 @@ public final class FarDepth {
                     unmaskEmpty = GL20C.glGetUniformLocation(unmaskProgram, "empty");
                 }
                 GL20C.glUseProgram(unmaskProgram);
-                GL20C.glUniform1f(unmaskEmpty, DepthFar.reversed() ? 0f : 1f);
+                GL20C.glUniform1f(unmaskEmpty, FarTerrainMods.fadeEmpty());
                 GL30C.glBindVertexArray(DepthCopies.vertexArray);
                 for (int unit = 0; unit < 3; unit++) {
                     GL33C.glBindSampler(unit, 0);

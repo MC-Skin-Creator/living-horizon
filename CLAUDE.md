@@ -519,7 +519,9 @@ come back, add it here in the same pull request: this file is what the next sess
   them. The fade's mask knows a figure by its exact depth, and `FarDepth`'s restore wrote each figure's own
   depth back: kept as an integer (24 bits before 1.21.5, 32 after), it came out another one. Measured with every
   Distant Horizons version, on 1.21.4 to 26.1. A pass leaves alone (`discard`) what it does not change, never
-  writes it back as read. The `dhhill` scenario checks it.
+  writes it back as read. The `dhhill` scenario checks it. With 3.3.0 and 3.3.1 on OpenGL up to 26.1 alone:
+  their fade reads the game's depth as if it were reversed like theirs, so the 1 a figure was given to pass
+  for sky read as ground. What each version takes for sky is `DistantHorizonsLayout.sky`.
 - **Players or slimes painted over by Distant Horizons' terrain** (other mobs fine, Voxy fine;
   without a shader pack): its fade runs after the translucent step, where players and a slime's
   outer layer are drawn. `FarDepth.beforeFade` unmasks that step's copies too (`lateFade`); a
