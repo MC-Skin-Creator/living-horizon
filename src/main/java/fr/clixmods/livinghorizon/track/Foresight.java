@@ -91,6 +91,8 @@ public final class Foresight {
     private static final ExecutorService THREAD = thread("Living Horizon foresight (client)", Thread.MIN_PRIORITY);
     /** Where the spyglass looks, never behind a scan. */
     private static final ExecutorService URGENT = thread("Living Horizon foresight (client, urgent)", Thread.NORM_PRIORITY);
+    /** A scan by hand: it waits there for each of its parts, worked out on {@link #THREAD}. */
+    private static final ExecutorService SCANS = thread("Living Horizon foresight (scan)", Thread.MIN_PRIORITY);
     /** Files read and written, one at a time. */
     private static final ExecutorService FILES = thread("Living Horizon foresight (files)", Thread.MIN_PRIORITY);
 
@@ -593,7 +595,7 @@ public final class Foresight {
                     progress(minecraft, running);
                 });
             }
-        }, THREAD).whenComplete((done, error) -> minecraft.execute(() -> {
+        }, SCANS).whenComplete((done, error) -> minecraft.execute(() -> {
             if (scan == running) scan = null;
             if (asked != generation) return;
             running.finished = true;
