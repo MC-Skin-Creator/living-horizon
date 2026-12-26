@@ -170,6 +170,11 @@ final class FarViewWorld implements FarWorldSource {
     }
 
     @Override
+    public boolean knowsBiomes() {
+        return false;
+    }
+
+    @Override
     public FarWorld.@Nullable Surface column(Object world, int x, int z) {
         reads.incrementAndGet();
         Region region = region(world, x, z);

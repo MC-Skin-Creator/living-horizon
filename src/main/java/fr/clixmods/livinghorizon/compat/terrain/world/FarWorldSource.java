@@ -62,6 +62,11 @@ public interface FarWorldSource {
         return null;
     }
 
+    /** Whether {@link #column} tells the biome: some mods keep only heights and colours. */
+    default boolean knowsBiomes() {
+        return true;
+    }
+
     /** The highest block of a column and its biome; null where the mod knows nothing. */
     FarWorld.@Nullable Surface column(Object world, int x, int z) throws Throwable;
 

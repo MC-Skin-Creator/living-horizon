@@ -1400,6 +1400,9 @@ come back, add it here in the same pull request: this file is what the next sess
   respawn, now and then): the server took its chunk for unexplored, generated since its last save
   or while nobody was in the dimension. `MobMemory.pick` never draws a guess in a chunk where a real
   mob is remembered or shared; the `endreturn` scenario checks it, several runs (it comes and goes).
+  One already drawn there is the exception: `GuessMeeting` keeps it a moment, to walk to its real mob
+  or into the nearest one. It must always end (`missing`, `PATIENCE`), or it is a mob drawn twice again;
+  `/livinghorizon debug copies` says which are waiting or walking, and `guessmeeting` checks it.
 - **Mobs of the Overworld drawn in the Nether** (issue #343: squids in the Nether's air, at their
   Overworld coordinates): Forge and NeoForge never unload the old level's entities as the dimension
   changes, so they stayed among the live mobs `GhostRenderer` draws past the entity distance; and
@@ -1548,6 +1551,13 @@ come back, add it here in the same pull request: this file is what the next sess
   the chunks generated since (`SeedMobs.unexplored`); *Forget All* deletes it.
   The `seedmobs` scenario checks it all, the generator built from the seed against the server's,
   and how many stand where the game puts them; the boxes and outlines show them in pink.
+- **Mobs guessed on a server that shares no seed** (`RecordedLand`: from the biomes Voxy or Distant
+  Horizons recorded): none at all: for the first ten seconds (`SEED_WAIT`), under a ceiling, in a mod's
+  biome, with a far-terrain mod that keeps no biome (`FarWorldSource.knowsBiomes`), or inside the circle
+  a server with the mod tells its mobs in. Some on roofs or trees: `RecordedLand.stand`. *Guess Nearby
+  Mobs* never ending: a scan waits for its parts, so it runs on a thread of its own (`SCANS`), never on the
+  one that draws them. A test in single player must stop the server's own guesses (`shareMobs` off), or
+  it counts those. The `noseed` scenario checks it.
 - **Copies waiting to be built for minutes, or *Tick: choosing mobs* long** (thousands of mobs, guessed
   ones with Mob Render Distance at 4000): a short saved text is read at once, never queued on the
   game's background executor, which world generation keeps busy (a few copies a second); the
@@ -1666,6 +1676,10 @@ come back, add it here in the same pull request: this file is what the next sess
   mouse release only to the widget under the cursor, and a slider dragged past its end is
   released beside it. `SideOptionsScreen.mouseReleased` hands every release to
   `NumberSlider.afterRelease`; a screen of numbers that is not a `SideOptionsScreen` needs the same.
+- **Distant mobs in the sky where the terrain has not loaded yet** (within the render distance, on land
+  being generated, *Only Over Terrain* on): `DrawnGround` asked `ClientLevel.hasChunk`, which says yes for
+  every chunk, so all of them passed for terrain. It asks the chunk source (`held`), as anything that
+  wants to know what the client holds. The `void` scenario drops the chunks under the mobs to check it.
 - **Distant mobs over the far terrain marked "over the void"** (dark purple boxes on terrain that
   is drawn, *Only Over Terrain* hiding them): `DrawnGround` reads the far world with
   `FarWorld.ground`, where only a column read as empty is void. A read that failed, no world open

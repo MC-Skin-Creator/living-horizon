@@ -212,6 +212,11 @@ public final class SharedPositions {
         return lastMobs != null && lastMobs.covers(dimension, x, z);
     }
 
+    /** The last mobs the server told, and the circle it told all of them in; null before any. */
+    PositionsMessage.@Nullable Mobs told() {
+        return lastMobs;
+    }
+
     /** A dimension as the messages name it: its id, {@code minecraft:overworld}, {@code aether:the_aether}. */
     public static String dimensionId(ResourceKey<Level> dimension) {
         return dimension.identifier().toString();

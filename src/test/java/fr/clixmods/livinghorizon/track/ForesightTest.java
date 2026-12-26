@@ -130,7 +130,7 @@ class ForesightTest {
             assertTrue(within.size() > 20, within.size() + " within " + reach);
             for (int most : new int[]{0, 1, within.size() / 3, within.size(), Integer.MAX_VALUE}) {
                 List<PositionsMessage.Mob> wanted = Foresight.wanted(
-                        new Foresight.Wanting(index, OVERWORLD, null, new long[0], x, 70, z, reach, most));
+                        new Foresight.Wanting(index, OVERWORLD, null, new long[0], x, 70, z, reach, most, null));
                 int expected = Math.min(most, within.size());
                 assertEquals(expected, wanted.size());
                 // The same mobs as the nearest of them all sorted, each as it was packed.
@@ -142,6 +142,22 @@ class ForesightTest {
     @Test
     void wantsNothingWhereNothingIsForeseen() {
         assertTrue(Foresight.wanted(new Foresight.Wanting(new Long2ObjectOpenHashMap<>(), OVERWORLD, null, new long[0],
-                0, 70, 0, 500, 100)).isEmpty());
+                0, 70, 0, 500, 100, null)).isEmpty());
+    }
+
+    @Test
+    void leavesToTheServerWhatItTells() {
+        // Guessed without the seed, on a server that tells its mobs around the player: only past that circle.
+        Long2ObjectOpenHashMap<long[]> index = new Long2ObjectOpenHashMap<>();
+        for (int cx = 0; cx < 20; cx++) {
+            UUID id = SeedDraws.id(SEED, OVERWORLD, cx, 0, 0);
+            index.put(SeedDraws.chunk(cx, 0), Foresight.pack(List.of(new PositionsMessage.Mob(id, cx * 16 + 8, 70, 8, 1, OVERWORLD, false, 0))));
+        }
+        PositionsMessage.Mobs told = new PositionsMessage.Mobs(List.of(), OVERWORLD, 0, 0, 160);
+        List<PositionsMessage.Mob> wanted = Foresight.wanted(
+                new Foresight.Wanting(index, OVERWORLD, null, new long[0], 0, 70, 0, 1000, 100, told));
+        assertEquals(10, wanted.size());
+        assertTrue(wanted.stream().allMatch(mob -> mob.x() > 160));
+        assertEquals(20, Foresight.wanted(new Foresight.Wanting(index, OVERWORLD, null, new long[0], 0, 70, 0, 1000, 100, null)).size());
     }
 }

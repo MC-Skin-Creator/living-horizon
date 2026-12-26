@@ -63,6 +63,8 @@ final class MobMotion {
     /** Still and nothing of it changed this tick: until something moves it, {@link #rest} may stand for a tick. */
     private boolean settled;
     private int following;
+    /** Started where another copy stood ({@link #takeOver}): it walks to its own place, at its kind's pace. */
+    private boolean arriving;
     /** The copy stood on its real mob at the end of the last tick of {@link #follow}. */
     private boolean joined;
     /** How many times its pace it goes to its real mob this tick: 1 but in {@link #follow}. */
@@ -172,6 +174,11 @@ final class MobMotion {
         settle(mob, false);
         fit(puppet);
         place(mob.x, mob.y, mob.z, mob.yaw, Float.isNaN(mob.head) ? mob.yaw : mob.head);
+        stand(puppet);
+    }
+
+    /** Drawn where it was just put, as if it had stood there: no step from where it was before. */
+    private void stand(LivingEntity puppet) {
         air = -1;
         lift = 0;
         apply(puppet, 0);
@@ -180,6 +187,19 @@ final class MobMotion {
         puppet.yBodyRotO = body + backwards;
         puppet.yHeadRotO = head + backwards;
         MobGait.moved(puppet);
+    }
+
+    /**
+     * A copy put where another one of its kind stands, turned as it is, to walk from there to its
+     * own place: a guessed mob that turns out to be this one ({@link GuessMeeting}).
+     */
+    void takeOver(LivingEntity puppet, MobMemory.Remembered mob, MobMotion other, LivingEntity from) {
+        settle(mob, false);
+        fit(puppet);
+        start(from);
+        pitch = other.pitch;
+        arriving = true;
+        stand(puppet);
     }
 
     /**
@@ -325,7 +345,9 @@ final class MobMotion {
             reach = pace;
         } else {
             aimX = Double.NaN;
-            reach = Math.max(0.2, Math.min(0.5, d / 40));
+            // Close to its place after a walk from another one's: as any copy, from there.
+            if (d < 1) arriving = false;
+            reach = arriving ? walkPace(puppet) : Math.max(0.2, Math.min(0.5, d / 40));
         }
         double step = gait.hops() ? hop(d, reach) : Math.min(d, reach);
         double fromX = x, fromZ = z;
@@ -336,7 +358,8 @@ final class MobMotion {
             z += dz / d * step;
         }
         double ground = choice == null || followed ? Double.NaN : choice.ground().height(x, z);
-        if (Double.isNaN(ground) || catching) ground = d > 1e-6 ? y + (mob.y - y) * Math.min(1, step / d) : mob.y;
+        if (arriving && d - step > 1) ground = standAt(puppet.level(), x, y, z);
+        if (Double.isNaN(ground) || catching && !arriving) ground = d > 1e-6 ? y + (mob.y - y) * Math.min(1, step / d) : mob.y;
         climbing = Math.abs(ground - y) > 0.05;
         // Up a step in a few ticks, like a hop; down the same.
         y += (ground - y) * 0.4;

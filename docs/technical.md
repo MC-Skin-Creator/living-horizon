@@ -601,7 +601,12 @@ has its herds from afar, about where the game will put them.
   a square of such chunks and counts how many stand within 2 blocks of the game's (about half).
 - **Look.** The game draws a coat, colour or age with a random nothing can foresee: they are
   drawn from the mob's id, with the game's odds (a herd of horses one coat, a family of rabbits
-  one fur, the first of a group never a baby; sheep by climate from 1.21.5).
+  one fur, the first of a group never a baby; sheep by climate from 1.21.5). What the biome alone
+  decides is the game's own answer, from the biome under the mob's feet: the climate of a cow, a
+  pig, a chicken (from 1.21.5) or a frog, and, from the first of the group's for all of it, a wolf's
+  coat (from 1.20.6) or a fox's. Those variants are saved by name: `MobKinds.NAMED` numbers them
+  for the messages and the file, for the real mobs a server shares too. The `seedmobs` game test
+  compares them with the game's.
 - **Ids.** Each has a name-based id (version 3, from the seed, the dimension, the chunk and its
   place in it): the same every time, whoever works it out, and no mob the game makes has one
   (`SeedDraws.foreseen`).
@@ -661,7 +666,8 @@ Who works out what this client asks for:
   second or two the first time) and draws on a thread of its own. It knows only the chunks it has
   held itself; a chunk generated elsewhere may show its foreseen animals beside its real ones.
   The `seedmobs` game test checks that the generator built again draws exactly the server's.
-- **Any other server**: none but what the server shares around its players.
+- **Any other server** (without the mod, or that keeps its seed): this client too, from the biomes
+  and the ground a far-terrain mod recorded (*Guessed without a seed*, below).
 
 What this client foresees is kept per chunk, four numbers a mob (`Foresight.index`, 32 bytes): a
 guess of 1024 chunks around finds about a million animals, some 40 MB. Only the nearest become
@@ -685,6 +691,35 @@ some 5 MB for a guess of 1024 chunks around (a mob in the memory file takes a ki
 again on coming back; in a world played here, the server first leaves out the chunks generated
 since (`SeedMobs.unexplored`). *Forget All* deletes this server's files.
 
+**Guessed without a seed** (`track/RecordedLand`). The seed is always the first choice; where none is
+known, Voxy, Distant Horizons or Ecstatic still tells the biome and the top block of each column it
+recorded (`FarWorld.surfaces`, `FarWorldSource.knowsBiomes`: Lodistance, Farfield and Far View
+do not). The same draws are made on that land (`SeedDraws.Land`: the generator's, or the recorded
+one) with a number of our own for a seed (`RecordedLand.seed`), so they are the same at each visit.
+They are likely animals for the place, never the server's.
+
+- **When.** Ten seconds after coming into a world or dimension (`SEED_WAIT`: a server sends its
+  seed every five), and never where a saved file holds animals foreseen from a real seed. A server
+  that shares its seed after all has what was guessed without it dropped (`Foresight.dropGuesses`).
+- **What lives there.** A client is told a biome's name and colours, not its animals: they come
+  from the game's own registries, by the biome's name. A mod's or a data pack's biome gets none.
+- **Where they stand.** On the natural ground the game lets one animal or another spawn on
+  (`RecordedLand.stand`, by the game's block tags), under grass, flowers or thin snow: never on
+  water, a tree, a field, a road or a roof. The End's on end stone. Nothing under a ceiling, where
+  the top of a column is that ceiling.
+- **Land nothing is recorded of** is not marked as done: it is asked for again after a minute, then
+  twice as long each time up to eight, or a minute after the player moved eight chunks.
+- **Land seen already.** What is recorded was mostly travelled, so a chunk held is not left out for
+  good as it is with a seed: only within the distance this server was seen to send animals to
+  (`MobMemory.creaturesSeenWithin`). While it is held, none is drawn in it either way.
+- **A server with the mod that keeps its seed** tells every mob around the player, those it foresees
+  too: none of ours is added within that circle (`SharedPositions.told`).
+- The columns are read 256 chunks at a time (`RecordedLand.Reads`), the middle of each first, an
+  area of 4 by 4 chunks per task so that other reads get their turn, no farther than the far terrain
+  is drawn. The thread the draws are made on waits for them, 20 s at most, never the game's: a chunk
+  not read in time is unknown. The `noseed` game test checks it over a far
+  terrain of its own, and over Distant Horizons' with `--with distanthorizons`.
+
 - **Generated.** A chunk is left out once it has its animals. On the server: loaded, or saved in
   its region file past the step that puts them there. The region's header says which chunks are
   saved (read again when the file changes); the game's storage thread is then asked, in the
@@ -697,6 +732,21 @@ since (`SeedMobs.unexplored`). *Forget All* deletes this server's files.
   They are never saved in the memory file (the index has its own), those the server shares are taken only within
   *Mob Render Distance* plus 64 blocks, and they do not count in its 2000 mobs. The debug boxes
   and outlines show them in pink (*Foreseen Mobs*).
+- **Meeting the real mobs** (`track/GuessMeeting`). A guess's id is not its real mob's, so nothing
+  says which one it stood for. A guess drawn as its land becomes known (its chunk held, a real mob
+  remembered in it, or the server's word) stays, waiting; one not drawn yet is never drawn there. A
+  real mob of its kind sent within 10 blocks (`GuessMeeting.WITHIN`) is kept out of view while the guess walks up to it, as
+  a copy walks to its own mob (the *Join* settings). `Pairing` hands out one guess each, the nearest
+  first, one of the same age and coat before another. One only shared by the server, out of
+  range yet, has its copy start from where the guess stands (`MobMotion.takeOver`). A guess none
+  came for (missing where the server would have sent one, as any copy, or after 10 s where nothing
+  can say) walks into a real one of its kind as close (*Join Within* if less): two guesses for one
+  mob become one. Of several, it takes one the fewest guesses went to, then the nearest (`Pairing.join`):
+  four for two sheep go two by two, not all to one. With none so close it goes where it stands. A guess
+  not drawn for half a second (out of view, behind terrain) is let go at once, waiting or walking, and
+  its real mob shown. With
+  *Join Within* at 0, and for endermen, guesses are dropped as their chunk comes in. The
+  `guessmeeting` game test flies up to herds and follows each guess.
 
 ### Scanning nearby mobs
 
@@ -814,7 +864,8 @@ below), and other flyers and swimmers get a flat disc at their own height.
   every choice: with more mobs than places, a few fewer than the limit may be drawn. Past `mobMaxDistance` (512 blocks) none are drawn. Both that distance and the near zone
   are applied after the choice, so copies there still take places and fewer may show.
 - With `onlyOverTerrain` (*Only Over Terrain*, in *Debug Options...*, on), a mob is drawn only where terrain is drawn
-  under it (`compat/terrain/world/DrawnGround`): a chunk the game holds within its render distance, measured
+  under it (`compat/terrain/world/DrawnGround`): a chunk the client holds (its chunk source says, not the
+  level, which says yes for all) within its render distance, measured
   as the game picks its sections, or else a chunk the far world has terrain in, within Voxy's or
   Distant Horizons' own render distance (`FarWorld.drawnDistance`). The far world is asked a
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
@@ -1610,7 +1661,8 @@ over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it,
   comes back whole. One not drawn for half a second goes at once
   (a still copy is noted as drawn every two to four ticks only).
 - A copy the memory lets go (`MobMemory.dissolve`) is drawn from `Dissolve.LEAVING` until it is gone,
-  standing where it was, 256 at most. One gone in the smoke of `vanishPuff` is not.
+  standing where it was, 256 at most. One gone in the smoke of `vanishPuff` is not, nor a guessed mob
+  that reached its real one (`handOver`, `GuessMeeting.giveWay`): the real one is there as much as it was.
 - `ImpostorRenderer` puts the share shown (0 to 254, 255 whole) in the alpha of the octahedral quad's
   colour, and `octaDissolved` leaves pixels out by an 8x8 Bayer matrix, on screen or in the live tile
   a shader pack draws. It is asked after the frames are read, whose level needs the neighbours. No

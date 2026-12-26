@@ -92,7 +92,7 @@ public final class Dissolve {
         }
 
         /** Takes over from another figure of the same mob, however much of it is there. */
-        void follow(Presence other) {
+        public void follow(Presence other) {
             in = other.in;
             from = other.from;
             since = other.since;
@@ -203,5 +203,10 @@ public final class Dissolve {
     /** How many figures nothing holds any more are on their way out: for the game tests. */
     public static int leaving() {
         return LEAVING.size();
+    }
+
+    /** Whether this mob is one of them: for the game tests. */
+    public static boolean leaving(UUID id) {
+        return LEAVING.containsKey(id);
     }
 }

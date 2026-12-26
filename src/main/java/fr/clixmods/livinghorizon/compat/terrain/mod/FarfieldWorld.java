@@ -137,6 +137,11 @@ final class FarfieldWorld implements FarWorldSource {
     }
 
     @Override
+    public boolean knowsBiomes() {
+        return false;
+    }
+
+    @Override
     public FarWorld.@Nullable Surface column(Object world, int x, int z) throws Throwable {
         return column(world, x, z, null);
     }
