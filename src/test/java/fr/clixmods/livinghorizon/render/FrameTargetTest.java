@@ -1,6 +1,5 @@
 package fr.clixmods.livinghorizon.render;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -25,7 +24,7 @@ class FrameTargetTest {
     }
 
     /** {@code mod} is the milliseconds the mod is known to take of a frame at a step, null when it is not measured. */
-    private void play(double seconds, int wanted, int limit, IntToDoubleFunction millis, @Nullable IntToDoubleFunction mod) {
+    private void play(double seconds, int wanted, int limit, IntToDoubleFunction millis, IntToDoubleFunction mod) {
         long end = now + (long) (seconds * SECOND);
         moves = 0;
         under = 0;
