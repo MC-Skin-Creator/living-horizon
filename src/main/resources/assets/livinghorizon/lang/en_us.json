@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "The frame rate the mod aims for. No higher than the game's Max Framerate or VSync allow.",
   "livinghorizon.options.targetFps.full": "Right now: your settings, not lowered.",
   "livinghorizon.options.targetFps.lowered": "Right now: up to %s mobs, up to %s blocks away, birds at %s%%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms of each %s ms frame (processor)",
   "livinghorizon.options.targetFps.elsewhere": "Right now: something other than Living Horizon slows the game down, so its settings are not lowered.",
   "livinghorizon.options.easterEggs": "Easter Eggs",
   "livinghorizon.options.easterEggs.tooltip": "A few surprises, now and then. Nobody else sees them.",

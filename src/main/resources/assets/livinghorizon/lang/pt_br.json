@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "O FPS que o mod busca. Nunca além do que o limite de FPS do jogo ou a sincronização vertical permitem.",
   "livinghorizon.options.targetFps.full": "Agora: seus ajustes, sem redução.",
   "livinghorizon.options.targetFps.lowered": "Agora: até %s criaturas, até %s blocos, aves em %s%%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms dos %s ms de cada quadro (processador)",
   "livinghorizon.options.targetFps.elsewhere": "Agora: algo além do Living Horizon deixa o jogo lento, então os ajustes dele não são reduzidos.",
   "livinghorizon.options.easterEggs": "Easter eggs",
   "livinghorizon.options.easterEggs.tooltip": "Algumas surpresas, de vez em quando. Ninguém mais as vê.",

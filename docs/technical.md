@@ -2667,15 +2667,26 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 With `targetFpsOn`, off by default, the settings that weigh the most on the frame rate are brought down as far as it takes, and
 back up. The player's numbers are never written over: they are the most the mod uses, *Potato*'s the least.
 
-- `FrameTarget` decides how far: 12 steps, from the frames alone, without asking the game anything
-  (`FrameTargetTest` plays made-up games). It judges two seconds at a time, freezes left out (five times
-  the usual frame, one frame in twenty at most: uneven frames count, as on the game's counter), and waits two more after each change. Under 95 % of the target twice in a row (once, when far under) it goes down
-  one to four steps, then twice as many each time that was not enough (six at most). Once held, it tries one step up after 6 s, since a game held to its limit never says how much
-  room it has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes. When going
-  all the way down gained less than 3 %, the frames are spent elsewhere (a shader pack, the render distance): the
-  settings go back to where they were, for one minute, then two, up to ten, and on up to the player's while a step
-  up loses less than 3 %. Slower once back up than it was at the least, going down did help (the player had walked into a
-  heavier place meanwhile): down again at once. What gains a little is kept down, the target reached or not.
+- `FrameTarget` decides how far: 12 steps, from the frames and the time the mod takes of them, without asking the
+  game anything (`FrameTargetTest` plays made-up games). It judges two seconds at a time, freezes left out (five times
+  the usual frame, one frame in twenty at most: uneven frames count, as on the game's counter), and waits two more
+  after each change. Under 95 % of the target twice in a row (once, when far under) it goes down.
+  - **How far at once**: where the mod's milliseconds cover what the frame has too many, the step that takes them off
+    (each step takes the same share off, a tenth is left at the least). Where they do not, the rest may be the
+    graphics card's work, which is not measured: one to four steps, then twice as many each time that was not enough.
+  - **Up again**: once held, one step up is tried after 6 s, since a game held to its limit never says how much room it
+    has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes.
+  - **Feeling its way** (`feel`): short of the target even at the least, something else takes the rest, and whatever
+    gains no frames is given back. Back up by one step, two, four while the frame rate stays within 2 % of the least
+    settings', then between what does and what does not; straight to where it came from when the way down gained
+    less than 3 %. It ends on the most that costs nothing: the player's own settings under a heavy shader pack
+    (`ELSEWHERE`), somewhere between otherwise. A difference counts only past what the frames
+    waver by on their own (three times, told from how much a look's four parts differ), after up to three looks; in doubt, the
+    settings are given back. It asks again after one minute, then two, up to ten, or as
+    soon as the game slows down or the mod takes half as much time again.
+- `FrameCost` is the time the mod takes of a frame on the game's thread: its tick, its extraction and the sections
+  timed there (`Profile`), one inside another counted once. The game's own drawing of the mod's figures and the
+  graphics card's work are not in it: it is the least the mod takes, which is why the frame rate has the last word.
 - `AdjustedSettings` says what the settings are at a step: Max Mobs, Max Entities, Mob Render Distance, Animation
   Distance, Bird Density and Bird Render Distance, by the same share at each step, and Simplification Distance in the first half of the
   way. Nothing that has the images made again is touched, nor the players' settings.
@@ -2690,7 +2701,7 @@ back up. The player's numbers are never written over: they are the most the mod 
 
 A mob brought under Simplification Distance by the target alone keeps its model until its picture is made
 (`early` in `GhostRenderer.picture`): it was one already, where a mob past the player's own distance waits unseen.
-The row's tooltip says what the settings are right now, and so does the debug panel's *Mobs* page. The `targetfps`
+The row's tooltip says what the settings are right now, the frame rate and the mod's milliseconds, and so does the debug panel's *Mobs* page. The `targetfps`
 scenario checks it on a herd, with made-up frame rates (`TargetFps.pretend`).
 
 ### Main screen

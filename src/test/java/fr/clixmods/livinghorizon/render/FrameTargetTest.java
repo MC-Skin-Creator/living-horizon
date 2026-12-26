@@ -1,7 +1,9 @@
 package fr.clixmods.livinghorizon.render;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.util.Random;
 import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,6 +21,11 @@ class FrameTargetTest {
 
     /** Plays for {@code seconds}; {@code limit} is the most frames a second the game draws. */
     private void play(double seconds, int wanted, int limit, IntToDoubleFunction millis) {
+        play(seconds, wanted, limit, millis, null);
+    }
+
+    /** {@code mod} is the milliseconds the mod is known to take of a frame at a step, null when it is not measured. */
+    private void play(double seconds, int wanted, int limit, IntToDoubleFunction millis, @Nullable IntToDoubleFunction mod) {
         long end = now + (long) (seconds * SECOND);
         moves = 0;
         under = 0;
@@ -28,7 +35,7 @@ class FrameTargetTest {
             long frame = Math.max((long) (millis.applyAsDouble(target.step()) * MILLI), SECOND / limit);
             now += frame;
             int before = target.step();
-            target.frame(now, wanted, true);
+            target.frame(now, wanted, true, mod == null ? -1 : (long) (mod.applyAsDouble(before) * MILLI));
             if (target.step() != before) moves++;
             highest = Math.max(highest, target.step());
             lowest = Math.min(lowest, target.step());
@@ -39,6 +46,12 @@ class FrameTargetTest {
     /** A game of {@code rest} milliseconds a frame without the mod, whose share is {@code mod} at the player's settings. */
     private static IntToDoubleFunction game(double rest, double mod) {
         return step -> rest + mod * Math.pow(0.05, (double) step / FrameTarget.STEPS);
+    }
+
+    /** Short of the target: as fast as the least settings, give or take what is given back. */
+    private void keepsTheFrames(IntToDoubleFunction game) {
+        double now = game.applyAsDouble(target.step()), least = game.applyAsDouble(FrameTarget.STEPS);
+        assertTrue(least / now >= 0.975, "step " + target.step() + ": " + now + " ms, " + least + " at the least");
     }
 
     @Test
@@ -121,16 +134,19 @@ class FrameTargetTest {
 
     @Test
     void whatHelpsWithoutReachingTheTargetIsKept() {
-        play(120, 60, 1000, game(20, 15));
-        assertEquals(FrameTarget.STEPS, target.step());
+        IntToDoubleFunction game = game(20, 15);
+        play(120, 60, 1000, game);
+        keepsTheFrames(game);
         assertEquals(FrameTarget.State.LOWERED, target.state());
     }
 
     @Test
     void whatHelpsALittleIsKeptToo() {
         // 94 frames a second for a target of 120, 100 at the least: still no reason to go back to the player's settings.
-        play(120, 120, 1000, game(10, 0.65));
-        assertTrue(target.step() >= FrameTarget.STEPS - 2, "step " + target.step());
+        IntToDoubleFunction game = game(10, 0.65);
+        play(120, 120, 1000, game);
+        assertTrue(target.step() > 0);
+        keepsTheFrames(game);
         assertEquals(FrameTarget.State.LOWERED, target.state());
     }
 
@@ -139,7 +155,7 @@ class FrameTargetTest {
         // The mod's share is a third, but the player walks into a heavier place as the settings come down.
         long start = now;
         play(200, 120, 1000, step -> game(now - start < 5 * SECOND ? 8 : 11, 4).applyAsDouble(step));
-        assertTrue(target.step() >= FrameTarget.STEPS - 2, "step " + target.step());
+        keepsTheFrames(game(11, 4));
         assertEquals(FrameTarget.State.LOWERED, target.state());
     }
 
@@ -160,6 +176,83 @@ class FrameTargetTest {
     }
 
     @Test
+    void whatTheModIsKnownToTakeIsTakenOffAtOnce() {
+        // Half of the frame is the mod's, and measured: 47 frames a second for 90.
+        IntToDoubleFunction game = game(7, 14);
+        play(9, 90, 1000, game, step -> game.applyAsDouble(step) - 7);
+        assertTrue(1000 / game.applyAsDouble(target.step()) >= 85, "step " + target.step());
+        assertEquals(1, moves);
+        // Not further than it takes, or not for long.
+        play(120, 90, 90, game, step -> game.applyAsDouble(step) - 7);
+        assertTrue(1000 / game.applyAsDouble(Math.max(0, target.step() - 2)) < 90, "step " + target.step());
+    }
+
+    @Test
+    void timeTheGameDoesNotWaitForIsNotTakenOffForLong() {
+        // The graphics card alone is late: the mod's 2 ms on the processor cost no frame.
+        play(120, 120, 1000, step -> 12, game(0, 2));
+        assertEquals(0, target.step());
+        assertEquals(FrameTarget.State.ELSEWHERE, target.state());
+        assertEquals(2, target.costMillis(), 0.01);
+    }
+
+    @Test
+    void whatGainsNothingIsGivenBackUpToWhereItCosts() {
+        // Only what the first five steps take off is felt: the rest of the way down empties the horizon for nothing.
+        play(90, 120, 1000, step -> 10 + Math.max(0, 5 - step));
+        assertEquals(5, target.step());
+        assertEquals(FrameTarget.State.LOWERED, target.state());
+        // And stays: a look at the least now and then.
+        play(600, 120, 1000, step -> 10 + Math.max(0, 5 - step));
+        assertEquals(5, target.step());
+        assertTrue(moves <= 40, moves + " changes in ten minutes");
+        assertTrue(lowest >= 4, "up to step " + lowest);
+    }
+
+    @Test
+    void framesWaveringOnTheirOwnAreNotTakenForAGain() {
+        // 14 to 16 frames a second whatever the mod draws, for a few seconds each time: measured in the game test.
+        int wrong = 0;
+        for (int seed = 0; seed < 100; seed++) {
+            FrameTargetTest game = new FrameTargetTest();
+            Random random = new Random(seed);
+            double[] wave = {66, 0};
+            game.play(150, 60, 1000, step -> {
+                if (wave[1]-- <= 0) {
+                    wave[0] = 62 + random.nextDouble() * 9;
+                    wave[1] = 5 + random.nextInt(25);
+                }
+                return wave[0] + random.nextGaussian() * 3;
+            }, game(0, 0.7));
+            wrong += game.target.step() > 2 ? 1 : 0;
+        }
+        assertTrue(wrong <= 15, wrong + " times in 100 left down for nothing");
+    }
+
+    @Test
+    void aGainIsSeenThoughFramesWaver() {
+        // 85 frames a second for 120, 110 at the least, each frame 15 % off.
+        for (int seed = 0; seed < 20; seed++) {
+            FrameTargetTest game = new FrameTargetTest();
+            Random random = new Random(seed);
+            IntToDoubleFunction even = game(8.9, 2.9);
+            game.play(90, 120, 1000, step -> even.applyAsDouble(step) * (1 + random.nextGaussian() * 0.15));
+            assertTrue(even.applyAsDouble(game.target.step()) < 9.6, "seed " + seed + ": step " + game.target.step());
+        }
+    }
+
+    @Test
+    void theModCostingMoreIsLookedAtAtOnce() {
+        // A pack takes it all; then a village comes, at the same frame rate at first, and slows the game down.
+        play(120, 60, 1000, game(33, 0.5), game(0, 0.5));
+        assertEquals(FrameTarget.State.ELSEWHERE, target.state());
+        play(25, 60, 1000, game(28, 8), game(0, 8));
+        assertEquals(FrameTarget.State.LOWERED, target.state());
+        play(40, 60, 1000, game(28, 8), game(0, 8));
+        keepsTheFrames(game(28, 8));
+    }
+
+    @Test
     void aFreezeNowAndThenChangesNothing() {
         int[] frame = {0};
         // Terrain loading, the garbage collector: one frame in 25 takes 120 ms.
@@ -172,7 +265,7 @@ class FrameTargetTest {
         play(10, 60, 1000, game(8, 2));
         for (int i = 0; i < 40; i++) {
             now += SECOND / 4;
-            target.frame(now, 60, false);
+            target.frame(now, 60, false, -1);
         }
         // The world comes back slowly, for a moment.
         play(4, 60, 1000, step -> 60);
@@ -184,7 +277,7 @@ class FrameTargetTest {
     void withoutATargetNothingIsLowered() {
         play(30, 60, 1000, game(8, 40));
         assertTrue(target.step() > 0);
-        target.frame(now + MILLI, 0, true);
+        target.frame(now + MILLI, 0, true, -1);
         assertEquals(0, target.step());
         assertEquals(FrameTarget.State.OFF, target.state());
     }

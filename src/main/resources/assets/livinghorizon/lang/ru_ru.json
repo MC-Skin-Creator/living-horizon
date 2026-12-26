@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "Частота кадров, к которой стремится мод. Не выше, чем позволяют частота кадров в настройках игры и V-Sync.",
   "livinghorizon.options.targetFps.full": "Сейчас: ваши настройки, без снижения.",
   "livinghorizon.options.targetFps.lowered": "Сейчас: до %s мобов, до %s блоков, птицы: %s%%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s мс из %s мс кадра (процессор)",
   "livinghorizon.options.targetFps.elsewhere": "Сейчас: игру замедляет не Living Horizon, поэтому его настройки не снижаются.",
   "livinghorizon.options.easterEggs": "Пасхалки",
   "livinghorizon.options.easterEggs.tooltip": "Несколько сюрпризов, время от времени. Больше их никто не видит.",

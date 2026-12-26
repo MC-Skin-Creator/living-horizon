@@ -708,7 +708,9 @@ public final class GhostRenderer {
         if (LiveTrace.on) LiveTrace.endFrame(ImpostorAtlas.octahedralLive(), LiveTiles.used());
         fr.clixmods.livinghorizon.debug.Allocation.endFrame(allocated);
         Stats.extract(System.nanoTime() - started, drawn, skipped);
-        Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
+        long ended = System.nanoTime();
+        Profile.record(Profile.Section.EXTRACT, ended - started);
+        FrameCost.spent(started, ended);
         Profile.frame();
         fr.clixmods.livinghorizon.debug.PerfLog.frame();
         TargetFps.frame();

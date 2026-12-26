@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "모드가 목표로 하는 프레임률입니다. 게임의 최대 프레임률이나 수직 동기화가 허용하는 값을 넘지 않습니다.",
   "livinghorizon.options.targetFps.full": "현재: 사용자의 설정 그대로이며 낮추지 않았습니다.",
   "livinghorizon.options.targetFps.lowered": "현재: 몹 최대 %s마리, 최대 %s블록, 새 %s%%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms / 프레임당 %s ms (프로세서)",
   "livinghorizon.options.targetFps.elsewhere": "현재: Living Horizon이 아닌 다른 원인으로 게임이 느려서 설정을 낮추지 않습니다.",
   "livinghorizon.options.easterEggs": "이스터 에그",
   "livinghorizon.options.easterEggs.tooltip": "가끔씩 찾아오는 몇 가지 깜짝 요소. 다른 사람에게는 보이지 않습니다.",

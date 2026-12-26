@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "La frequenza a cui punta la mod. Mai oltre quanto permettono il limite di frequenza del gioco o il sincronismo verticale.",
   "livinghorizon.options.targetFps.full": "Adesso: le tue opzioni, non abbassate.",
   "livinghorizon.options.targetFps.lowered": "Adesso: fino a %s creature, fino a %s blocchi, uccelli al %s%%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms dei %s ms di ogni fotogramma (processore)",
   "livinghorizon.options.targetFps.elsewhere": "Adesso: qualcosa di diverso da Living Horizon rallenta il gioco, quindi le sue opzioni non vengono abbassate.",
   "livinghorizon.options.easterEggs": "Easter egg",
   "livinghorizon.options.easterEggs.tooltip": "Qualche sorpresa, ogni tanto. Nessun altro le vede.",

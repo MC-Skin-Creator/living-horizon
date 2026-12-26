@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "Modun hedeflediği FPS. Oyunun En Fazla Kare Hızı veya Dikey Senkronizasyon ayarının izin verdiğini aşmaz.",
   "livinghorizon.options.targetFps.full": "Şu anda: ayarlarınız, düşürülmedi.",
   "livinghorizon.options.targetFps.lowered": "Şu anda: en fazla %s canlı, en fazla %s blok, kuşlar %%%s.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms / kare başına %s ms (işlemci)",
   "livinghorizon.options.targetFps.elsewhere": "Şu anda: oyunu Living Horizon dışında bir şey yavaşlatıyor, bu yüzden ayarları düşürülmüyor.",
   "livinghorizon.options.easterEggs": "Gizli Sürprizler",
   "livinghorizon.options.easterEggs.tooltip": "Ara sıra birkaç sürpriz. Başka kimse onları görmez.",

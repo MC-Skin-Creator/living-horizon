@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "Modが目指すフレームレートです。ゲームの最大フレームレートや垂直同期が許す値を超えることはありません。",
   "livinghorizon.options.targetFps.full": "現在：あなたの設定のまま、下げていません。",
   "livinghorizon.options.targetFps.lowered": "現在：Mobは最大%s体、最大%sブロック先まで、鳥は%s%%。",
+  "livinghorizon.options.targetFps.cost": "Living Horizon：%s ms／1フレーム%s ms（CPU）",
   "livinghorizon.options.targetFps.elsewhere": "現在：Living Horizon以外の原因でゲームが遅いため、設定は下げていません。",
   "livinghorizon.options.easterEggs": "イースターエッグ",
   "livinghorizon.options.easterEggs.tooltip": "時々、ちょっとしたサプライズがいくつか。他の人には見えません。",

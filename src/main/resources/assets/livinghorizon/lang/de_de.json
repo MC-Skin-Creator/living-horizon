@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "Die Bildrate, die die Mod anstrebt. Nie mehr, als die maximale Bildrate des Spiels oder VSync zulassen.",
   "livinghorizon.options.targetFps.full": "Zurzeit: Ihre Einstellungen, nicht gesenkt.",
   "livinghorizon.options.targetFps.lowered": "Zurzeit: bis zu %s Kreaturen, bis zu %s Blöcke weit, Vögel bei %s %%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms der %s ms pro Bild (Prozessor)",
   "livinghorizon.options.targetFps.elsewhere": "Zurzeit: Etwas anderes als Living Horizon bremst das Spiel, deshalb werden seine Einstellungen nicht gesenkt.",
   "livinghorizon.options.easterEggs": "Easter Eggs",
   "livinghorizon.options.easterEggs.tooltip": "Ein paar Überraschungen, ab und zu. Niemand sonst sieht sie.",

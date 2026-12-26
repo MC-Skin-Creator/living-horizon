@@ -1,5 +1,7 @@
 package fr.clixmods.livinghorizon.render;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 
 /**
@@ -9,15 +11,17 @@ import java.util.Arrays;
  * their time, so that a test plays a game of its own.
  *
  * <p>Down fast, up slowly. The frames are judged two seconds at a time, a slow one left alone (a pause,
- * terrain loading) not counted. Under the target, it goes down, further the farther off. Once the target
- * is held it tries one step up now and then, since a game held to its limit never says how much room it
- * has: a step that does not hold is taken back, and tried again later and later.
+ * terrain loading) not counted. Under the target, it goes down as far as the time the mod is known to
+ * take says it must; where that says nothing (the graphics card's work is not measured), further each time
+ * it was not enough. Once the target is held it tries one step up now and then, since a game held to its
+ * limit never says how much room it has: a step that does not hold is taken back, and tried again later
+ * and later.
  *
- * <p>Where bringing everything down gains nothing, the frames are spent elsewhere (a shader pack, the
- * render distance): the settings go back to where they were rather than empty the horizon for nothing,
- * then further up as long as it costs nothing, and stay there a while. Whatever gains a little is kept
- * down, short of the target or not: the frame rate is what the player asked for. The way back up says so
- * too, when the player had walked into a heavier place on the way down.
+ * <p>Where the least is still short of the target, something else takes the rest, and it feels its way
+ * back up: whatever gains no frames is given back, up to the player's own settings when none does (a
+ * shader pack, the render distance), rather than empty the horizon for nothing. Frame rates waver on their
+ * own: a difference within what they waver by is looked at longer, then taken for none. It stays there a while,
+ * unless the game gets slower or the mod takes more time than it did.
  */
 public final class FrameTarget {
     /** The steps from the player's settings to the least. */
@@ -31,7 +35,7 @@ public final class FrameTarget {
     static final long REST = 5 * SECOND;
     /** From a held target to the next try upwards; twice as long after each that did not hold. */
     static final long FIRST_CLIMB = 6 * SECOND, LAST_CLIMB = 120 * SECOND;
-    /** How long it stays where it was once going down was no use; twice as long each time. */
+    /** How long it stays where feeling its way back up ended; twice as long each time. */
     static final long FIRST_REFUSAL = 60 * SECOND, LAST_REFUSAL = 600 * SECOND;
     /** The share of the target that holds it: the game's own limit wavers a little under its number. */
     static final double HELD = 0.95;
@@ -39,14 +43,45 @@ public final class FrameTarget {
     private static final double FAR_OFF = 0.7;
     /** This much over the target, there is room: no need to wait for the next try. */
     private static final double ROOM = 1.25;
-    /** What going all the way down must gain at least. */
-    private static final double WORTH = 1.03;
-    /** The most steps taken at once: each push that was not enough is followed by one twice as long. */
+    /** What going all the way down must gain at least, as a share of a frame. */
+    private static final double WORTH = 0.03;
+    /** The most steps taken at once blindly: each push that was not enough is followed by one twice as long. */
     private static final int LONGEST_PUSH = 6;
-    /** What a step back up may lose at most, once the frames are spent elsewhere. */
-    private static final double FREE = 0.97;
+    /** The share of the mod's time left at the least settings, about. */
+    private static final double LEFT = 0.1;
+    /** What the settings given back may add to a frame at the least settings, once those are short of the target. */
+    static final double FREE = 0.02;
+    /** Past so many times what the frames waver by, a difference is one; the most windows looked at to tell. */
+    private static final double SURE = 3;
+    private static final int LONGEST_LOOK = 3;
+    /** This share of a frame more is seen at once. */
+    private static final double PLAIN = 0.3;
+    /** The parts of a look compared with each other, to tell how much the frames waver on their own. */
+    private static final int PARTS = 4;
+    /** The game got slower since: this share of a frame more. */
+    private static final double HEAVIER = 0.13;
+    /** The mod takes more time than it did: so many times as much, and this share of a frame more. */
+    private static final double DEARER = 1.5, DEARER_BY = 0.03;
     /** Freezes left out: frames so many times the usual one, and no more than this share of them. */
     private static final double FREEZE = 5, FREEZES = 0.05;
+
+    /**
+     * What a look saw, in nanoseconds.
+     *
+     * @param frame  the usual frame, the slowest and the fastest quarters left out
+     * @param wavers how far off that may be, from how much it changes during the look
+     */
+    private record Look(double frame, double wavers) {
+        /** Whether a frame takes longer than {@code other}'s by more than {@code share} of it. */
+        boolean slower(Look other, double share) {
+            return frame - other.frame > other.frame * share;
+        }
+
+        /** Whether the frames waver too much for that difference to be one. */
+        boolean unsure(Look other) {
+            return Math.abs(frame - other.frame) <= SURE * Math.hypot(wavers, other.wavers);
+        }
+    }
 
     /** What it is doing, for the screens and the debug panel. */
     public enum State {
@@ -62,24 +97,32 @@ public final class FrameTarget {
 
     private int step, target;
     private int fps;
+    /** The time the mod took of a frame, on the game's thread, in nanoseconds; -1 when it is not known. */
+    private long cost = -1;
     private long[] frames = new long[256];
     private int count;
-    private long total, last, settled;
+    private long total, costs, last, settled;
     private boolean started, doubted;
+    /** Whether the mod's time is known for every frame judged. */
+    private boolean measured = true;
     /** The step it came up from to try this one, -1 when not trying. */
     private int climbedFrom = -1;
     private long climb = FIRST_CLIMB, nextClimb;
-    /** Where the way down began, and the frame rate there; -1 when not going down. */
-    private int fellFrom = -1, fellAt;
-    /** The steps last taken at once on the way down, 0 when not going down. */
+    /** Where the way down began, and what was seen there; -1 when not going down. */
+    private int fellFrom = -1;
+    private @Nullable Look fell;
+    /** The frames being judged, and how many windows of them. */
+    private Look look = new Look(0, 0);
+    private int windows = 1;
+    /** The steps last taken at once, down or, feeling its way, back up; 0 when it does neither, or goes between two. */
     private int push;
-    private long refusal = FIRST_REFUSAL, refusedUntil;
-    /** The frame rate going down did not help, 0 for none. */
-    private int refusedAt;
-    /** Whether, that known, the last step up is being looked at; and whether one more may be tried. */
-    private boolean returning, mayReturn;
-    /** Just back up from the least, which seemed no use: not judged there yet. */
-    private boolean backUp;
+    /** Feeling its way back up: what was seen at the least settings, null when it is not. */
+    private @Nullable Look least;
+    /** The least step known to be as fast as the least settings, and the last known to be slower, -1 for none. */
+    private int fast, slow;
+    /** Where that ended: the least settings' frames, which it must keep, null when it did not, and what the mod took there. */
+    private @Nullable Look resting;
+    private long restCost, restUntil, rest = FIRST_REFUSAL;
 
     /** How far down the settings are, 0 to {@link #STEPS}. */
     public int step() {
@@ -91,10 +134,20 @@ public final class FrameTarget {
         return fps;
     }
 
+    /** The milliseconds a frame took when last judged, 0 before the first. */
+    public double frameMillis() {
+        return fps > 0 ? 1000.0 / fps : 0;
+    }
+
+    /** Those of them the mod took on the game's thread, negative when that is not known. */
+    public double costMillis() {
+        return cost < 0 ? -1 : cost / 1e6;
+    }
+
     public State state() {
         if (target <= 0) return State.OFF;
-        if (refusedAt > 0) return State.ELSEWHERE;
-        return step > 0 ? State.LOWERED : State.FULL;
+        if (step > 0) return State.LOWERED;
+        return resting != null || least != null ? State.ELSEWHERE : State.FULL;
     }
 
     /**
@@ -102,8 +155,9 @@ public final class FrameTarget {
      *
      * @param target the frames a second wanted, 0 for none; never more than the game may draw
      * @param counts whether it says something of the game: not while paused, in the background...
+     * @param mod    the nanoseconds the mod took of it on the game's thread, -1 when that is not known
      */
-    public void frame(long now, int target, boolean counts) {
+    public void frame(long now, int target, boolean counts, long mod) {
         long took = now - last;
         boolean first = !started;
         last = now;
@@ -122,17 +176,25 @@ public final class FrameTarget {
         if (count == frames.length) frames = Arrays.copyOf(frames, count * 2);
         frames[count++] = took;
         total += took;
-        if (total < WINDOW) return;
+        if (mod < 0) measured = false;
+        else costs += mod;
+        if (total < WINDOW * windows) return;
         fps = (int) Math.round(usual());
-        count = 0;
-        total = 0;
+        cost = measured ? costs / count : -1;
+        look = look();
+        if (windows < enough()) {
+            windows++;
+            return;
+        }
+        empty();
         if (fps >= target * HELD) held(now);
         else missed(now);
     }
 
     /** Frames a second without the freezes: uneven frames count, as they do on the game's own counter. */
     private double usual() {
-        Arrays.sort(frames, 0, count);
+        long[] frames = Arrays.copyOf(this.frames, count);
+        Arrays.sort(frames);
         int kept = count, least = count - (int) (count * FREEZES);
         double freeze = frames[count / 2] * FREEZE;
         while (kept > least && frames[kept - 1] > freeze) kept--;
@@ -141,13 +203,42 @@ public final class FrameTarget {
         return (double) kept * SECOND / sum;
     }
 
+    /** The windows it takes to tell what this look says. */
+    private int enough() {
+        if (fps >= target * HELD) return 1;
+        // The least settings, which the others are compared with.
+        if (least == null) return step == STEPS && resting == null ? 2 : 1;
+        if (!look.slower(least, FREE) || look.slower(least, PLAIN)) return 1;
+        return look.unsure(least) ? LONGEST_LOOK : 2;
+    }
+
+    private Look look() {
+        double frame = middle(0, count), apart = 0;
+        for (int i = 0; i < PARTS; i++) {
+            double off = middle(count * i / PARTS, count * (i + 1) / PARTS) - frame;
+            apart += off * off;
+        }
+        return new Look(frame, Math.sqrt(apart / (PARTS - 1) / PARTS));
+    }
+
+    /** The mean of the frames from one to another, the slowest and the fastest quarters left out. */
+    private double middle(int from, int to) {
+        if (from >= to) return (double) total / count;
+        long[] some = Arrays.copyOfRange(frames, from, to);
+        Arrays.sort(some);
+        int cut = some.length / 4;
+        long sum = 0;
+        for (int i = cut; i < some.length - cut; i++) sum += some[i];
+        return (double) sum / (some.length - 2 * cut);
+    }
+
     private void held(long now) {
         doubted = false;
         fellFrom = -1;
+        fell = null;
         push = 0;
-        refusedAt = 0;
-        returning = backUp = false;
-        refusal = FIRST_REFUSAL;
+        least = resting = null;
+        rest = FIRST_REFUSAL;
         boolean room = fps >= target * ROOM && climb == FIRST_CLIMB;
         if (climbedFrom >= 0) {
             // The step up holds: the next one may be tried as soon.
@@ -172,45 +263,43 @@ public final class FrameTarget {
             move(back, now);
             return;
         }
-        if (refusedAt > 0) {
-            if (backUp && fps < refusedAt * FREE) {
-                // Slower than at the least: going down did help, the game got heavier meanwhile.
-                backUp = false;
-                refusedAt = 0;
-                refusal = FIRST_REFUSAL;
-                move(STEPS, now);
+        if (least != null) {
+            // Not sure, even so: the player's settings have the benefit of the doubt.
+            if (!look.slower(least, FREE) || look.unsure(least)) {
+                // From the first one on, a step, then twice as many each time.
+                push = fast == STEPS ? 1 : push * 2;
+                fast = step;
+            } else {
+                slow = step;
+                push = 0;
+            }
+            feel(now);
+            return;
+        }
+        if (resting != null) {
+            if (restCost < 0) restCost = cost;
+            boolean heavier = look.slower(resting, HEAVIER) && !look.unsure(resting)
+                    || cost > restCost * DEARER && cost - restCost > look.frame * DEARER_BY;
+            boolean again = heavier && doubted;
+            doubted = heavier;
+            if (!again && now < restUntil) return;
+            resting = null;
+            if (!again && step < STEPS) {
+                // The same question asked again, straight away: is it still something else?
+                fall(STEPS, now);
                 return;
             }
-            backUp = false;
-            if (returning && fps < refusedAt * FREE) {
-                // That step did cost something: it was taken for a reason.
-                returning = mayReturn = false;
-                move(step + 1, now);
-                return;
-            }
-            returning = false;
-            if (now < refusedUntil && fps >= refusedAt * HELD * HELD) {
-                // What an older slowness took off, given back as long as it costs nothing.
-                if (step > 0 && mayReturn) {
-                    returning = true;
-                    move(step - 1, now);
-                }
-                return;
-            }
-            refusedAt = 0;
         }
         if (step == STEPS) {
-            push = 0;
-            if (fellFrom >= 0 && fellFrom < STEPS && fps < fellAt * WORTH) {
-                int back = fellFrom;
-                refusedAt = fps;
-                refusedUntil = now + refusal;
-                refusal = Math.min(refusal * 2, LAST_REFUSAL);
-                fellFrom = -1;
-                returning = false;
-                mayReturn = backUp = true;
-                move(back, now);
-            }
+            // Something else takes the rest: what gained nothing is given back.
+            least = look;
+            fast = STEPS;
+            slow = fell != null && fell.slower(look, WORTH) && !fell.unsure(look) ? fellFrom : -1;
+            // Straight back to where it came from when that was as fast.
+            push = fell != null && slow < 0 ? STEPS - fellFrom : 1;
+            fellFrom = -1;
+            fell = null;
+            feel(now);
             return;
         }
         // One slow look says little: terrain loading, a turn of the head. On the way down, it is enough.
@@ -218,14 +307,43 @@ public final class FrameTarget {
             doubted = true;
             return;
         }
-        if (fellFrom < 0) {
-            fellFrom = step;
-            fellAt = fps;
-        }
-        nextClimb = 0;
         double off = (double) target / Math.max(1, fps);
         push = Math.min(LONGEST_PUSH, Math.max(off > 1.5 ? 4 : off > 1.2 ? 2 : 1, push * 2));
-        move(step + push, now);
+        fall(Math.max(push, known()), now);
+    }
+
+    /** The steps down that the time the mod takes says are needed, 0 when it cannot be enough or is not known. */
+    private int known() {
+        double over = (double) SECOND / Math.max(1, fps) - (double) SECOND / target;
+        // Each step takes off the same share of what is left.
+        return cost <= over ? 0 : (int) Math.ceil(STEPS * Math.log(1 - over / cost) / Math.log(LEFT));
+    }
+
+    private void fall(int steps, long now) {
+        if (fellFrom < 0) {
+            fellFrom = step;
+            fell = look;
+        }
+        nextClimb = 0;
+        move(step + steps, now);
+    }
+
+    /**
+     * The next try back up: from the least, a step, then twice as many while that costs no frames, so that a
+     * slow game is not made to stall; once one does, between the two. Ends on the most that costs none.
+     */
+    private void feel(long now) {
+        if (fast - slow > 1) {
+            move(push > 0 ? Math.max(fast - push, slow + 1) : (fast + slow) / 2, now);
+            return;
+        }
+        resting = least;
+        least = null;
+        push = 0;
+        restCost = -1;
+        restUntil = now + rest;
+        rest = Math.min(rest * 2, LAST_REFUSAL);
+        if (step != fast) move(fast, now);
     }
 
     private void move(int to, long now) {
@@ -236,8 +354,15 @@ public final class FrameTarget {
 
     private void settle(long until) {
         settled = Math.max(settled, until);
+        empty();
+    }
+
+    private void empty() {
         count = 0;
         total = 0;
+        costs = 0;
+        windows = 1;
+        measured = true;
     }
 
     /** Another target: nothing learnt for the one before holds, but the settings stay where they are. */
@@ -247,14 +372,13 @@ public final class FrameTarget {
         climb = FIRST_CLIMB;
         nextClimb = 0;
         fellFrom = -1;
+        fell = null;
         push = 0;
-        refusal = FIRST_REFUSAL;
-        refusedAt = 0;
-        returning = backUp = false;
-        refusedUntil = 0;
+        least = resting = null;
+        rest = FIRST_REFUSAL;
         settled = 0;
         fps = 0;
-        count = 0;
-        total = 0;
+        cost = -1;
+        empty();
     }
 }

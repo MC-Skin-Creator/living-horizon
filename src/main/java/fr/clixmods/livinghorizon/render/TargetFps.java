@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.debug.Benchmark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import net.minecraft.ChatFormatting;
@@ -87,6 +88,16 @@ public final class TargetFps {
         return TARGET.fps();
     }
 
+    /** The milliseconds of a frame when last judged. */
+    public static double frameMillis() {
+        return TARGET.frameMillis();
+    }
+
+    /** Those of them the mod took on the game's thread ({@link FrameCost}), negative when not known. */
+    public static double costMillis() {
+        return TARGET.costMillis();
+    }
+
     /** How far down the settings are, 0 to {@link FrameTarget#STEPS}. */
     public static int step() {
         return TARGET.step();
@@ -97,8 +108,9 @@ public final class TargetFps {
         Minecraft minecraft = Minecraft.getInstance();
         FarConfig config = FarConfig.get();
         IntUnaryOperator fake = pretended;
+        long cost = FrameCost.frame();
         if (!config.targetFpsOn || Benchmark.running()) {
-            TARGET.frame(System.nanoTime(), 0, false);
+            TARGET.frame(System.nanoTime(), 0, false, -1);
             adjusted = null;
             return;
         }
@@ -108,10 +120,10 @@ public final class TargetFps {
             // Faster than time goes by: a game test does not wait minutes for the settings to come back.
             for (int i = 0; i < 10; i++) {
                 clock += 1_000_000_000L / Math.max(1, fake.applyAsInt(TARGET.step()));
-                TARGET.frame(clock, config.targetFps, sameWorld);
+                TARGET.frame(clock, config.targetFps, sameWorld, cost);
             }
         } else {
-            TARGET.frame(System.nanoTime(), reachable(minecraft, config.targetFps), sameWorld && playing(minecraft));
+            TARGET.frame(System.nanoTime(), reachable(minecraft, config.targetFps), sameWorld && playing(minecraft), cost);
         }
         // Worked out again every frame: the player may be changing the settings it comes down from.
         adjusted = TARGET.step() == 0 ? null : AdjustedSettings.of(config, TARGET.step());
@@ -160,8 +172,12 @@ public final class TargetFps {
                     now.birdDensity()).withStyle(ChatFormatting.YELLOW);
         };
         if (said == null || fps() <= 0) return said;
-        return Component.literal(fps() + " / ").append(Component.translatable("options.framerate", FarConfig.get().targetFps))
-                .append("\n").append(said);
+        var measured = Component.literal(fps() + " / ").append(Component.translatable("options.framerate", FarConfig.get().targetFps));
+        if (costMillis() >= 0) {
+            measured.append("\n").append(Component.translatable(KEY + "cost", Profile.millis(costMillis() * 1e6),
+                    Profile.millis(frameMillis() * 1e6)));
+        }
+        return measured.append("\n").append(said);
     }
 
     /** For the game tests: the frame rate the game would have at each step; null for its own again. */

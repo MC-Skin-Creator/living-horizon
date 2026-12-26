@@ -1740,7 +1740,9 @@ come back, add it here in the same pull request: this file is what the next sess
   brings Max Mobs, the distances and the birds down to hold the frame rate; the debug panel's *Mobs* page and the
   row's tooltip say how far. Whatever is drawn far away reads those settings through `render/TargetFps`, never
   `FarConfig`'s fields, or the target does nothing there; a screen or a preset reads the fields. `FrameTargetTest`
-  plays made-up games: add one there for a frame rate it handles badly, and the `targetfps` scenario checks the herd.
+  plays made-up games: add one there for a frame rate it handles badly, and the `targetfps` scenario checks the herd. The horizon left empty
+  though the frame rate gained nothing: two looks compared without what the frames waver by (`Look.unsure`; 14 to 16 frames
+  a second in the game test read as a gain). The tooltip's milliseconds are the mod's on the game's thread only, never the graphics card's.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.

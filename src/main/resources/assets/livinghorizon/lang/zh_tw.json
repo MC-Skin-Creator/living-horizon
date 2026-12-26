@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "模組力求達到的 FPS。不會超過遊戲的最大 FPS 或垂直同步所允許的值。",
   "livinghorizon.options.targetFps.full": "目前：使用你的設定，未降低。",
   "livinghorizon.options.targetFps.lowered": "目前：最多 %s 個生物，最遠 %s 個方塊，鳥類 %s%%。",
+  "livinghorizon.options.targetFps.cost": "Living Horizon：%s 毫秒／每幀 %s 毫秒（處理器）",
   "livinghorizon.options.targetFps.elsewhere": "目前：拖慢遊戲的不是 Living Horizon，因此不降低其設定。",
   "livinghorizon.options.easterEggs": "彩蛋",
   "livinghorizon.options.easterEggs.tooltip": "偶爾出現的一些驚喜。其他人看不到。",

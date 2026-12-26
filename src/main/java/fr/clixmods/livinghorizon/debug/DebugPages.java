@@ -54,9 +54,11 @@ public final class DebugPages {
      *
      * @param wanted    0 when it is off
      * @param elsewhere the target is missed, and not because of the mod
+     * @param cost      the milliseconds of each frame the mod takes, negative when not measured, of {@code frame}
      */
-    public record Target(int wanted, int fps, int step, boolean elsewhere, int mobs, int distance, int pictures, int birds) {
-        static final Target OFF = new Target(0, 0, 0, false, 0, 0, 0, 0);
+    public record Target(int wanted, int fps, int step, boolean elsewhere, int mobs, int distance, int pictures, int birds,
+                         double cost, double frame) {
+        static final Target OFF = new Target(0, 0, 0, false, 0, 0, 0, 0, -1, 0);
     }
 
     /**
@@ -104,6 +106,10 @@ public final class DebugPages {
             rows.add(Row.of(lang.get(KEY + "hud.targetFps", target.wanted(), target.fps(), target.step(), FrameTarget.STEPS,
                     target.mobs(), target.distance(), target.pictures(), target.birds()),
                     target.elsewhere() ? OFF : target.step() > 0 ? SLOW : ON));
+            if (target.cost() >= 0) {
+                rows.add(Row.of(lang.get("livinghorizon.options.targetFps.cost", Profile.millis(target.cost() * 1e6),
+                        Profile.millis(target.frame() * 1e6)), GREY));
+            }
         }
         return rows;
     }

@@ -311,6 +311,7 @@
   "livinghorizon.options.targetFps.tooltip": "Liczba FPS, do której dąży mod. Nigdy więcej, niż pozwalają maksymalne FPS gry lub synchronizacja pionowa.",
   "livinghorizon.options.targetFps.full": "Teraz: twoje opcje, bez obniżania.",
   "livinghorizon.options.targetFps.lowered": "Teraz: do %s stworzeń, do %s bloków, ptaki na %s%%.",
+  "livinghorizon.options.targetFps.cost": "Living Horizon: %s ms z %s ms każdej klatki (procesor)",
   "livinghorizon.options.targetFps.elsewhere": "Teraz: grę spowalnia coś innego niż Living Horizon, więc jego opcje nie są obniżane.",
   "livinghorizon.options.easterEggs": "Easter eggi",
   "livinghorizon.options.easterEggs.tooltip": "Kilka niespodzianek, od czasu do czasu. Nikt inny ich nie widzi.",
