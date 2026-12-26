@@ -47,6 +47,8 @@ abstract class HillScenario implements Scenario {
     private static final int ROUNDS = 3;
     /** Cows before the hill, and as many behind it. */
     private static final int COWS = 5;
+    /** Where the player steps back to for the cows to walk. */
+    private static final int BACK = -48;
     /** Ticks they are given to walk. */
     private static final int WALKED_WITHIN = 2400;
 
@@ -99,6 +101,7 @@ abstract class HillScenario implements Scenario {
             Scene.verdict(this, () -> {
                 build(context, world);
                 look(context);
+                walk(context, world);
             });
         } finally {
             context.runOnClient(minecraft -> {
@@ -197,11 +200,15 @@ abstract class HillScenario implements Scenario {
         if (untouched > ENOUGH) throw new AssertionError(name + ": merging the depth changed " + untouched + " pixels with no mob there");
         if (skipped < 10) throw new AssertionError(name + ": Skip Hidden Mobs skips " + skipped + " of the 10 mobs behind the hill");
         check(context, without);
-        walk(context);
     }
 
-    /** The cows before the hill, in chunks this client no longer holds, walk on the ground read from the far-terrain mod. */
-    private void walk(ClientGameTestContext context) {
+    /**
+     * The cows before the hill walk on the ground read from the far-terrain mod. The player steps back first:
+     * from where the pictures are taken, the cows stand at the edge of the chunks held, and walk on those alone.
+     */
+    private void walk(ClientGameTestContext context, TestSingleplayerContext world) {
+        Scene.command(world, "tp @a 0.5 " + GROUND + " " + BACK + " 0 0");
+        context.waitTicks(100);
         Scene.configure(context, config -> {
             config.distantMobs = true;
             config.hideOccludedMobs = false;
@@ -217,7 +224,8 @@ abstract class HillScenario implements Scenario {
             for (Map.Entry<MobMemory.Remembered, Double> path : FarGroundScenario.paths(context, 200, minecraft -> { }).entrySet()) {
                 MobMemory.Remembered mob = path.getKey();
                 if (!mob.type().equals("minecraft:cow") || mob.z() > HILL) continue;
-                if (context.computeOnClient(minecraft -> minecraft.level.getChunkSource().hasChunk(Mth.floor(mob.x()) >> 4, Mth.floor(mob.z()) >> 4))) continue;
+                // The nearest of the ground read around it, and a little more.
+                if (context.computeOnClient(minecraft -> minecraft.level.getChunkSource().hasChunk(Mth.floor(mob.x()) >> 4, Mth.floor(mob.z() - 16) >> 4))) continue;
                 cows++;
                 if (path.getValue() > 1) walked++;
             }
