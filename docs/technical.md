@@ -818,7 +818,7 @@ below), and other flyers and swimmers get a flat disc at their own height.
   as the game picks its sections, or else a chunk the far world has terrain in, within Voxy's or
   Distant Horizons' own render distance (`FarWorld.drawnDistance`). The far world is asked a
   chunk at a time, on four threads of their own (`FarWorld.ground`), 256 chunks at most waiting,
-  each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsWorld.holds`):
+  each answered as it comes. Distant Horizons is asked through its database (`DistantHorizonsSections`):
   it keeps its terrain by sections of 4 by 4 chunks, with how far each column was generated, and
   one small query a section says which of its chunks hold terrain. Where it has no such section, its
   coarser ones are asked, one level after the other (a column of them stands for several blocks);
@@ -1928,12 +1928,44 @@ Horizon (on 26.3 the game's GPU device path works otherwise, see
 None of the seven has an API for what the mod needs, or not all of it: they are reached by
 reflection, each through one class, `VoxyLink`, `DistantHorizonsLink` (what `DistantHorizonsDepth` and `DistantHorizonsWorld` share),
 `LodistanceLink`, `FarfieldLink`, `FarViewLink`, `EcstaticLink` and `IrisShaderPipeline`. A rename on their side is
-followed there and nowhere else. What an older or newer version lacks and the mod can do
-without is a fallback (`Links.optional…`), noted by the link; what it cannot do without turns
-that part off for the session. `/livinghorizon lod` has one line per link: linked, not
+followed there and nowhere else. A single piece an older or newer version lacks and the mod can do
+without is a fallback (`Links.optional…`), noted by the link; a part read otherwise from one version
+to the next has [a behaviour per range of versions](#a-behaviour-per-range-of-versions); what it
+cannot do without turns that part off for the session. `/livinghorizon lod` has one line per link: linked, not
 installed or off and why, the fallbacks in use, and how often the mixins into Voxy
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.
+
+### A behaviour per range of versions
+
+Players run versions of a mod years apart, and what one of them renamed or changed must not reach the
+others. `compat/VersionTable` holds one part of a mod (its depth texture, its projection, how it keeps
+its sections) as a list of ways to read it, each a class of its own named after the first version that
+has it, newest first:
+
+```java
+static final VersionTable<DistantHorizonsTexture> VERSIONS = VersionTable.<DistantHorizonsTexture>of("depth texture")
+        .from("3.3", ByItsApi::new)
+        .from("3.0", ByItsRenderer::new)
+        .older(OpenGlOnly::new);
+```
+
+`InstalledMod` is the mod as installed: its version (from the loader) and its classes. The table goes down
+its lines and keeps the first that links, that is, whose classes, methods and values the installed version
+has. The version number does not choose: a snapshot, a fork or a build for another game version has what
+it has, whatever it is called. The number is for the reader: `/livinghorizon lod` says "version 3.2.0, read
+as: depth texture from 3.0, before 3.3; …", and a version at or past the newest line that does not link
+to it is a warning in the log, the sign that the mod changed again. The choice is made once, and what
+is kept are method handles: a frame costs the same with a table as without.
+
+`ReflectiveFarWorld` is the other shared base: every far world is linked once, read again 20 s after a
+read that failed, and off for the session when its version is not known. Off, it is `unreadable()`, and
+the ground under a mob is unknown, never the void, so *Only Over Terrain* hides none.
+
+Two tests hold each table. One plays the generations with stand-in classes, in the CI. The other
+(`DistantHorizonsJarsTest`) links the real code to every published jar, once
+`.claude/skills/far-terrain-mod/jars.py distanthorizons <game versions>` has downloaded them into
+`build/mod-jars/`; without them it is skipped.
 
 ### Shader packs
 
@@ -2035,7 +2067,8 @@ The pack still finds the depth it expects.
 
 Distant Horizons draws its terrain into a framebuffer of its own and never writes its depth
 into the game's. `compat/terrain/mod/DistantHorizonsDepth` reads that depth texture and the projection it was made
-with, and `FarDepth` converts it into the game's depth the same way (and undoes it after the
+with, each the way the installed version gives it (`DistantHorizonsTexture`, `DistantHorizonsLayout`,
+`DistantHorizonsProjection`; its database `DistantHorizonsSections`), and `FarDepth` converts it into the game's depth the same way (and undoes it after the
 entities).
 
 From 26.1 it may draw through the game's Blaze3D instead of OpenGL. Its API hands that depth over

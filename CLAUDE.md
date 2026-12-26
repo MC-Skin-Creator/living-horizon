@@ -175,9 +175,19 @@ years. Before such a pull request is opened:
   code (decompiled, never copied), not only that the classes and methods still exist. What only the
   new version does goes behind a test of what that version has, and the older ones keep the code
   path they had;
+- **one behaviour per range of the mod's versions, never conditions scattered in the code**: a part
+  read otherwise from a version on is a `VersionTable` (`compat/`), one class per way of reading it,
+  newest first (`.from("3.3", ByItsApi::new).from("3.0", ByItsRenderer::new).older(…)`). A new way
+  is a new line on top; the lines under it, which are the older versions', stay as they are. The mod
+  takes the first line the installed version has what it needs for, so a fork or a backport is read
+  right, and says which in `/livinghorizon lod` ("version 3.2.0, read as: …"); a newer version that
+  lost what the newest line reads is a warning in the log. A code path that still tells versions
+  apart with an `if`, a null handle or a caught exception becomes a table in the same pull request;
 - compare what the change reaches (names, types, constants) with `javap` across every version
-  supported, not only the one just before;
-- add a unit test of the older versions' behaviour, which fails if the new one's applies to them;
+  supported, not only the one just before; `.claude/skills/far-terrain-mod/jars.py` downloads every
+  version published, and a test links the mod's own code to each (`DistantHorizonsJarsTest`);
+- add a unit test of the older versions' behaviour, which fails if the new one's applies to them,
+  with stand-ins for what each generation has (`DistantHorizonsVersionsTest`): the CI has no jars;
 - run the game tests with the new version, the one before it, and the oldest that runs there. The
   pull request says which versions were run, and which were only compared;
 - add the version that was the newest until then to the regression bench, as a profile of its own
@@ -462,26 +472,26 @@ come back, add it here in the same pull request: this file is what the next sess
   Something drawn past the render distance must hand its place over (`FarDepth.figure` or
   `around`) or say it has none (`neededAnywhere`), before `FarDepth.before`. Turn
   `optDepthRegion` off to tell.
-- **Distant Horizons version.** Players run old ones: `DistantHorizonsDepth` and `DistantHorizonsWorld` work from
-  2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
+- **Distant Horizons version.** Players run old ones: it is read from 2.3 on, each part by a
+  `VersionTable` whose line in use is in `/livinghorizon lod`. Its layout (`DistantHorizonsLayout`): before 3.3.2 there is no depth layout
   (`getDepthRange`, `getDepthDirection`): which end is far is asked of its renderer's definition from 3.1
-  (`olderLayout`; it differs between its OpenGL and Blaze3D renderers), and the range is the one the game
+  (it differs between its OpenGL and Blaze3D renderers), and the range is the one the game
   sets OpenGL to, 0..1 from 26.2 (read as -1..1, its hills came out nearer than the mobs before them, all
-  hidden). Before 3.3 the depth texture is
+  hidden). Its texture (`DistantHorizonsTexture`): before 3.3 it is
   `getDhDepthTextureId`, which says nothing where it draws through Blaze3D (3.0 to 3.2 on 26.1 and 26.2,
-  "waiting: no depth texture", every mob through its hills): it is read from its renderer's own fields
-  (`DistantHorizonsDepth.olderBlaze`). Before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
-  near and far planes), before 3.0 no `getOpacity` (`isSolid` instead), before 2.4 no
-  `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
-  from Modrinth and running `javap` on the classes these two reach; a new requirement on
-  its API gets a fallback, never a dead end.
+  "waiting: no depth texture", every mob through its hills): it is read from its renderer's own fields.
+  Before 3.1 no `RENDER_PARAMS` (`DistantHorizonsProjection` rebuilds it from its near and far planes),
+  before 3.0.2 no `getOpacity` (`isSolid` instead), before 2.4 no `createSoftCache` (a null cache) and
+  no database read. Compare its versions with `jars.py distanthorizons <game versions>` (the
+  `far-terrain-mod` skill), then `DistantHorizonsJarsTest`; a new requirement on its API is a new
+  line of a table, never a dead end.
   Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
-  far off often the coarser ones alone (generated there at a lower detail): `DistantHorizonsWorld.holds` reads
-  the finest, then the coarser sections over it (`DistantHorizonsWorld.withCoarser`), up to the coarsest that
+  far off often the coarser ones alone (generated there at a lower detail): `DistantHorizonsSections` reads
+  the finest, then the coarser sections over it (`withCoarser`), up to the coarsest that
   version keeps (`ROOT_SECTION_DETAIL_LEVEL`: 15 up to 3.2, 14 up to 3.4.1, 26 from 3.5.0). Read at the
   finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
   From 3.5.0 it draws a coarser section in the holes of a finer one: a finer one half generated is not
-  the last word there, and is before (a mob over its hole would float over the void). Its render distance goes up to two million chunks there: nothing may walk a line, a
+  the last word there (`Holes.FILLED`), and is before (`Holes.LEFT`: a mob over its hole would float over the void). Its render distance goes up to two million chunks there: nothing may walk a line, a
   ring or a grid that long on the game's thread (`Sight.FARTHEST`).
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
@@ -527,7 +537,8 @@ come back, add it here in the same pull request: this file is what the next sess
   its two depth terms only, so its depth is converted through its whole matrix
   (`DistantHorizonsFrame.inverse`), never through the two terms alone.
 - **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxyWorld` its world;
-  a renamed class turns them off ("Voxy found, but not the version this mod knows"). 0.2.18
+  a renamed class turns them off ("Voxy found, but not the version this mod knows"), and its world unread hides
+  no mob (`FarWorldSource.unreadable`: unknown, never void). 0.2.18
   renamed `IGetVoxyRenderSystem` to `IVoxyRenderSystemHolder` (`VoxyLink.renderSystemGetter`
   tries both). Check a new version with `javap` on its jar from Modrinth, as for Distant
   Horizons, and read the links' lines in `/livinghorizon lod`: each says what it runs without,
@@ -1741,7 +1752,7 @@ come back, add it here in the same pull request: this file is what the next sess
   database, which an interrupt can close. An unanswered column (`FarWorld.Unanswered`) is never a
   failure (`FarWorldSource.fail` pauses every read 20 s). Even so a Distant Horizons column read through
   its API took 278 ms (it loads or builds its whole 64-block section), and thousands of chunks took
-  minutes: `DistantHorizonsWorld.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
+  minutes: `DistantHorizonsSections` asks its database instead (`FullDataSourceV2Repo`, the generation step
   of each column of a section, one query for 16 chunks). "its database not read" in the lod line
   means a version whose classes differ: check them with `javap`, as for its API.
   Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view

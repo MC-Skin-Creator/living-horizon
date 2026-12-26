@@ -67,7 +67,10 @@ cannot make). What is the mod's own goes into its adapter.
 3. **`link()`** looks up its classes and members, once, by reflection: `Class.forName`,
    `MethodHandles.publicLookup()` (a `MethodHandle` per member, never `getMethod` per call).
    Throw for a version this mod does not know (said once in the log, adapter off); return false
-   for a version that needs nothing (an older one drawn otherwise), said nowhere. `cover(type)` the
+   for a version that needs nothing (an older one drawn otherwise), said nowhere. A part that changed
+   from one version of the mod to the next is a `VersionTable` (`compat/`; `far-terrain-mod` skill,
+   part 4: one class per range of versions, newest first, tested with stand-ins), never an `if` or
+   a `catch` in a hook. `cover(type)` the
    mod's own entity class, so that the hooks that take an entity are only asked for its entities;
    without it they are asked for all.
 4. **The hooks**: one that takes an entity starts with `if (!working()) return`; one that takes
