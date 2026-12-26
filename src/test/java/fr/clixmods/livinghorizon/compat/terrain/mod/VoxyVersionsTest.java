@@ -589,7 +589,12 @@ class VoxyVersionsTest {
         }
         // Its sections' field is still there, as in 0.1: that alone does not make it one.
         assertThrows(ReflectiveOperationException.class, () -> VoxySections.VERSIONS.choose(new InstalledMod("Voxy", ModVersion.parse("0.3.0"),
-                type -> type.equals(WORLD + "WorldSection") ? Section01.class : known.find(type))));
+                type -> switch (type) {
+                    case WORLD + "WorldSection" -> Section01.class;
+                    case WORLD + "WorldEngine" -> World01.class;
+                    case WORLD + "other.Mapper" -> Mapper01.class;
+                    default -> known.find(type);
+                })));
         VersionTable.Chosen<VoxyDepthLayout> layout = VoxyDepthLayout.VERSIONS.choose(new InstalledMod("Voxy", ModVersion.parse("0.3.0"), type -> {
             if (type.equals(CORE + "RenderProperties")) throw new ClassNotFoundException(type);
             return known.find(type);
