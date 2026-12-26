@@ -5,6 +5,7 @@ package fr.clixmods.livinghorizon.render.impostor;
 import com.mojang.blaze3d.vulkan.VulkanDevice;
 import com.mojang.blaze3d.vulkan.VulkanGpuTextureView;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
@@ -58,12 +59,7 @@ final class VulkanBake {
 
     /^* The game's Vulkan device, and the thread: on the game's thread. ^/
     static void start() throws ReflectiveOperationException {
-        Object front = RenderSystem.getDevice();
-        java.lang.reflect.Field field = front.getClass().getDeclaredField("backend");
-        field.setAccessible(true);
-        if (!(field.get(front) instanceof VulkanDevice vulkan)) {
-            throw new IllegalStateException("the game's device is neither OpenGL nor Vulkan");
-        }
+        VulkanDevice vulkan = GraphicsMemory.vulkanDevice();
         device = vulkan.vkDevice();
         queue = vulkan.graphicsQueue().vkQueue();
         family = vulkan.graphicsQueue().queueFamilyIndex();

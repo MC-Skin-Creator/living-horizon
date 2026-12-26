@@ -1180,7 +1180,7 @@ are still there.
 **Live tiles** (`LiveTiles`, on every version: `BakeBackend.drawsLive`): under a pack the sheets
 stay our shader's (`octahedralShader()` means "sheets for our shader", `octahedralLive()` "and a
 pack on", read once in `settle`), and our shader draws each figure into a tile of a texture of the
-mod's own, `livinghorizon:impostors/live` (1024 to 4096 square, one level, read texel by texel), as it would
+mod's own, `livinghorizon:impostors/live` (1024 to 8192 square, one level, read texel by texel), as it would
 on screen: its `LIVE` variant (`OctahedralImpostors.LIVE`, `liveType`) places the corners at the
 tile through an orthographic projection, while the point of the quad stays the billboard square
 (`octaCorner`), so the frames, weights and parallax are worked out as on screen; no fog, no light
@@ -1237,13 +1237,25 @@ world's light (`drawLive`; `Lighting.Entry.LEVEL` from 1.21.6):
   texture is counted once (`LiveTiles.memory`).
 
 **The live texture's size** (`LiveSlots.side`): 1024 square (4 MB), it holds a few hundred figures.
-When no tile is free, once those nobody claims have given way, its side doubles, up to 4096 (64 MB);
-past that a figure is its model. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
+When no tile is free, once those nobody claims have given way, its side doubles, up to 8192 (256 MB,
+about 14 000 figures of 60 pixels): `LiveTiles.largest`, 4096 (64 MB) where that is more than a quarter
+of the mobs' budget, or where the graphics card refused a larger one. A cell stays where it was as it grows (`LiveSlots.column`, `row`: the
 new cells go to the right and under), so the slots are kept. `LiveTiles.make` makes the texture again
 right before the tiles are drawn, after the world drew from the old one, and every figure in view is
 drawn in the new one at once: none shows its model for it. Until then the quads read the old one at its
 own size (`LiveTiles.side`). It shrinks the same way once few of its cells have been taken for 300 frames, the
 figures left in the outer ones moved in first, shown from their old tile until the new one is drawn.
+
+**A crowd past the largest texture** is drawn with fewer pixels each, never as models: left without a
+tile, 14 000 mobs in view made 12 000 models a frame. `LiveSlots` counts what the frame's figures ask
+for, those left out included (`LiveDemand`), and `settle`, before the tiles are drawn, finds the most
+`detail` (the share of its pixels a tile keeps) that fits them in seven eighths of the cells, then lays
+every tile claimed this frame out anew. The boards follow (`ImpostorRenderer.moveLive`), every tile is
+drawn where it went at once, and those left out have one the frame after. The same layout is made for a
+figure come too close for its tile (every 20 frames at most), for a texture that may no longer be as
+large, and to give the detail back once there has been room for it for 300 frames. The tiles come in
+nine sizes from 16 to 256 pixels, as many as fit a cell side by side, so that little of a cell is left
+empty.
 
 Up to 1.21.10 the tiles' render types set the game's shader textures 0 to 2 (a page, its normal map
 or table, the lightmap), which its texture states never clear, and the next draw binds whatever it
@@ -1262,9 +1274,9 @@ one is drawn (`LiveSlots.showing`), and the quad is as large as the sheet the ti
 (`drawnFor`: a walk's steps differ). Out of room, the tiles nobody claimed for longest give way to a
 newcomer, a tier at a time until one fits (`LiveSlots.IDLE`: 60 frames, then 16, 4 and 1), never
 those claimed in the last frame, so a figure hidden a moment behind a hill keeps its own; a figure
-keeps its tile (drawn as large as it holds), one without is its model. Only a figure new to its
-tiles is a model for a frame, and a mob the game left to the mod is then drawn as its model by the
-mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
+keeps its tile (drawn as large as it holds), one without is not drawn until the tiles are laid out anew. Only a figure new to its
+tiles is missing for a frame, or its model as it passes the threshold; a mob the game left to the mod is
+drawn by the mod (`GhostRenderer.forced`), which draws nothing out of view, so nothing out of view takes a tile.
 The `liveflicker` scenario counts, frame by frame and by cause, each figure drawn otherwise than
 from its tile (`LiveTrace`). The read-back rows run bottom up on OpenGL and Vulkan alike
 (`BakeBackend.liveFlipped`). The pack gets no normal map for a tile: `IrisNormalMaps` registers its
@@ -1305,10 +1317,9 @@ drawn from its live tile has its tile's), and a camera below a figure (it sees t
 frames).
 
 The mobs, boats and vehicles (`Vehicles.is`) the game draws itself are pictures past the same thresholds as the copies (*Simplification
-Distance*, *Simplification Size*): the game leaves a mob whose sheet is baked to the mod
+Distance*, *Simplification Size*): the game leaves such a mob to the mod
 (`GhostRenderer.forcedPicture`, from `EntityRenderDispatcherMixin`), which draws it when in view
-(`GhostRenderer.forced`), as its model on a frame with no picture to show; until it is baked the game
-draws it. *Always Simplify* (`debugAllPictured`,
+(`GhostRenderer.forced`); until it is baked, neither draws it. *Always Simplify* (`debugAllPictured`,
 *Debug Options...*) does it whatever the distance and size, through a spyglass too. The presets turn
 every pictured kind octahedral (a kind off stays off), with a *Simplification Distance* of 24 (Potato),
 32, 40 (the default), 52 and 64 blocks (Ultra); settings version 16 moves settings that were on a preset
@@ -1322,9 +1333,8 @@ other entities, as `GhostRenderer.creature` sorts them).
 Past the thresholds a figure is a picture however large on screen (a giant close by, *Minimum
 Size* raised): it was a model past twice its picture's pixels, which made those settings look
 broken. A picture larger than its pixels is magnified sharp (the pages' magnifying filter is nearest).
-Through a spyglass the distance no longer counts, only the size on screen (`ImpostorThreshold.fromDistance`,
-`belowPixels`): *Simplification Size*, or 10 pixels when it is off. A mob brought close by the
-spyglass is its model, not a magnified picture.
+Through a spyglass too: the same two settings count, the size as it is with the zoom. It used to set
+the distance aside, so that a mob brought close was its model: a crowd was drawn as models at once.
 
 ### Baking the pictures
 
@@ -1404,9 +1414,14 @@ spyglass is its model, not a magnified picture.
   frames above the horizon stand 63 degrees up, a step seen from above or half way up was another
   figure for a moment, stretched or cut, between two resting pictures (the `octawalktop` scenario).
 - **Awaited pictures.** A figure past the thresholds whose picture is asked for and not yet baked
-  is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture` and `forcedPicture`),
-  for 8 s at most, rather than as the model its picture saves. A figure refused for want of room
-  is a model for 30 s, said in the log ("found no room in the pages").
+  is drawn not at all (`ImpostorAtlas.awaited`, from `GhostRenderer.picture`, `forcedPicture` and the 3D
+  birds), however long it takes, never as the model its picture saves: hidden for 8 s at most, thousands
+  of mobs came back as models while the bakes still ran, which slowed them further. A figure refused for
+  want of room waits the same way, asked for again every 10 s, said in the log ("found no room in the
+  pages"). Under a shader pack, one whose first live tile is not drawn yet is missing for that frame, but
+  for one just past the threshold (`ImpostorThreshold.justPast`), its model until then, which would blink.
+  Models are left to what no picture can show (`UNDRAWABLE`, the ender dragon, a glider, a mount carrying
+  several) and to a bake that failed for good. The `nomodels` scenario looks every tick.
 - **Asked ahead.** Once a second `GhostRenderer.prewarm` asks for the pictures of the copies, of
   the far players, and of the players and mobs the game draws itself (`pictureable`: what
   `forcedPicture` asks, distance and size aside), 1024 at most: a figure asked for only once in
@@ -1496,7 +1511,7 @@ spyglass is its model, not a magnified picture.
   second, near or far, and baked a little each frame (from the GUI pass from 1.21.6; see
   below), 3 ms of it, checked after each sheet, one sheet at least, so it is ready when the
   figure crosses the distance. Sheets read back from disk are uploaded all at once. A figure
-  whose sheet is missing is drawn as a model meanwhile.
+  whose sheet is missing is not drawn meanwhile (*Awaited pictures*, below).
 - **Resource reload.** A reload throws every sheet away. The mobs' sheets are read back from
   disk when the fingerprint (see [On disk](#on-disk)) is the same, and baked again otherwise;
   the others are always baked again.
@@ -1581,7 +1596,34 @@ has returned.
   before, such a player still turns at once). *Smooth Simplification* and *Smooth Turn Distance*
   are on the simplification's *Advanced* screen.
 - When its look changes, a player or a mob keeps its old picture until the new one is baked;
-  a 3D bird is drawn as a model meanwhile.
+  a 3D bird is not drawn meanwhile.
+
+### Coming in and going out
+
+With `dissolveMobs` (*Gradual Appearance*, on), a mob that appears or vanishes by itself does so
+over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it, given a place among
+*Max Mobs* or losing it, terrain found or lost under it, its first picture ready, forgotten.
+
+- Each mob has a `Presence`: whether it is coming or going, how much of it was there as it turned, and
+  when. Turned back half way, it goes on from there. A remembered mob holds its own; one the server
+  sends has one in `Dissolve.SENT`. The mob and its copy hand it to each other.
+- Through a spyglass a mob comes in at once, and goes out little by little all the same.
+- One out of view, behind terrain or drawn by the game is there all the same (`Presence.whole`): it
+  comes back whole. One not drawn for half a second goes at once
+  (a still copy is noted as drawn every two to four ticks only).
+- A copy the memory lets go (`MobMemory.dissolve`) is drawn from `Dissolve.LEAVING` until it is gone,
+  standing where it was, 256 at most. One gone in the smoke of `vanishPuff` is not.
+- `ImpostorRenderer` puts the share shown (0 to 254, 255 whole) in the alpha of the octahedral quad's
+  colour, and `octaDissolved` leaves pixels out by an 8x8 Bayer matrix, on screen or in the live tile
+  a shader pack draws. It is asked after the frames are read, whose level needs the neighbours. No
+  blending: the depth written is the pixels'.
+- A classic picture is drawn by the game's own shader, and by a variant of the octahedral one while it
+  comes or goes (`OctahedralImpostors.CLASSIC`): the game's lines, less the pixels `octaDissolved` leaves
+  out, so that nothing changes as it gets there (`dissolveclassic` compares the two). Under a shader pack,
+  whose shader draws it, its quad is cut into squares of two pixels or more instead (`Squares`).
+- A model comes and goes at once; a mob near enough for its model is its picture meanwhile, when it has one.
+- A mob coming or going is read each frame, never drawn again from its `Glance` row: 380 at once cost
+  0.5 ms a frame, nothing once they are there (the `dissolvecost` scenario). `dissolve` checks the rest.
 
 ### Walking
 
@@ -1664,15 +1706,18 @@ video memory the walks take as well as which mobs walk.
 - **Copies' size.** A copy loaded from a mob's saved data works its box out again
   (`EntityNbt.load`): mods that size their mobs in the tick (Ice and Fire's dragons, by age)
   left a copy, which never ticks, with a newborn's box.
-- **Mobs** keep their sheets, up to `impostorMobMemory` (1 GB) in all, taken only as looks are
+- **Mobs** keep their sheets, up to their budget (`GraphicsMemory.budget`, below) in all, taken only as looks are
   met (50 sheets take about 11 MB, of one kind or of fifty). Past that, the sheets unused for longest
   give way, whatever their kind, or the figure stays a model for 30 seconds. Any kind, since the
   kinds share the pages: after Normal Map or a shader pack was switched, or the grid made larger,
   no kind alone could empty a page of the old layout or free a taller run.
-- **Players** (riders with what they ride included) have `impostorPlayerMemory` (512 MB) of
-  their own, some three thousand sheets, thrown away after a minute unused. They never take
+- **Players** (riders with what they ride included) have a budget of
+  their own, half as large, their sheets thrown away after a minute unused. They never take
   the mobs' room, nor the mobs theirs.
 - A sheet drawn or asked for in the last 10 seconds is never replaced.
+- **A budget that comes down** (the card running out of memory, a slider lowered) takes back the pages
+  past it, every 5 seconds, those whose sheets went unused for longest first (`SheetAllocator.shrink`);
+  a page with a sheet still in use stays. The mobs' sheets come back from disk.
 
 `SheetAllocator` holds the pages, their rows and the budgets. It asks the game nothing (the
 clock and the page textures are handed in), so `SheetAllocatorTest` checks it on its own.
@@ -1784,14 +1829,79 @@ that a mob met in an earlier game is read back rather than baked.
 
 ### Preview
 
-*Simplified Images...* in the settings, or `/livinghorizon impostors` (`ui/ImpostorScreen`): every
-figure baked, a card each in a row that scrolls across, the figure turning round on itself (the
-eight views of a classic sheet, or the frames on the horizon of an octahedral one, in the order a
-camera going round meets them) and walking when its pictures walk; under it its name, *Classic* or
-*Octahedral*, and where, when and in which world its pictures were made. A click on a card shows
-its whole sheet as the atlas holds it; a click or Escape goes back. `ImpostorScreen.still` stops
-the figures for the game tests, which compare screenshots. *Rebuild* throws every picture away, on
-disk too, and bakes the figures on hand anew, even after a failed bake.
+*Simplified Images...* in the settings and in *Debug Options*, or `/livinghorizon impostors`
+(`ui/ImpostorScreen`). On the left, the figures baked, by tab (mobs, entities, players) and by name;
+on the right, the one chosen, in one of four views:
+
+- *Figure*: what a camera sees that the mouse turns round it (`OrbitCamera`, which picks a picture as
+  the world does, through `ImpostorViews`), beside a map of its pictures: the octahedral grid, its
+  middle straight above and its edge the horizon, or the eight classic views round the figure. The one
+  shown is outlined in yellow, the three the octahedral shader blends in blue, with their weights;
+- *Images*: the whole sheet, a tile a picture, numbered, with the side each was taken from;
+- *Atlas*: a page as the graphics card holds it, the rows of the figure outlined; its colours, its
+  texels as stored (a packed page), its normal map, its glow layer;
+- *Shaders*: the texture octahedral pictures are drawn from under a shader pack (`LiveTiles`), turned upright where
+  the backend writes it bottom row first (`LiveTiles.flipped`); the `impostorviews` scenario checks it (`--shaders`).
+
+The first two show a layer (`SheetLayer`): the colours, the alpha, the normals, the depth or the glow,
+those the sheet has. `ImpostorPreview` reads the page back, once however many layers are asked for,
+and lays each out in a texture of its own, dropped 5 s after the screen last asked for it. A walk
+plays, or stops at one of its steps. The sheet and the two textures are zoomed with the wheel and
+moved with the mouse (`PanZoom`). `ImpostorScreen.still` stops the figures for the game tests, which
+compare screenshots. *Rebuild* throws every picture away, on disk too, and bakes the figures on hand
+anew, even after a failed bake.
+
+### The graphics card's memory
+
+Above the rows of the mod's screen, of the octahedral settings and of the advanced ones, a panel that
+never scrolls (`VideoMemoryPanel`, `SideOptionsScreen.showsVideoMemory`) holds a bar for the whole card:
+what others use, about what the pictures take with these settings, the most they may take (under a shader
+pack, what the live texture may grow to as well, `LiveTiles.growth`), what is free. When the most is
+more than is left, or nothing is left, the text under it is an error in red; Sodium's page says the
+same at the end of the tooltips of the settings that weigh on it, for the value chosen there, and the
+debug panel, F3 and the pictures' screen too.
+
+What the pictures take with these settings is worked out by `PictureNeed`, before anything is made
+again: the looks met so far (`ImpostorAtlas.met`, once a second), each with the sheets its kind's mode,
+*Animated Pictures*, *Player Postures* and, under a shader pack, *Shader Lighting* give it, of the rows
+*Octahedral Grid* gives, in whole pages. How much of its rows a sheet keeps once trimmed, how many need
+a normal map apart (*Normal Map*) and how many have a glow layer are read from the sheets there are. Before
+any look was met, on the title screen, there is no estimate and only the two memory settings move the bar. What is
+taken now does not come down with the settings at once: the sheets made with the older ones stay for
+coming back, and give way when room is needed, or the budget comes down.
+
+**The budgets** (`GraphicsMemory.budget`) are the mod's own choice with `impostorMemoryAuto`, on by default:
+`CardMemory.automatic`, half of what is free and of what the pages hold already, up to the sliders' start (1024
+and 512 MB), a quarter of it past that, two thirds for the mobs. 9 GB free give 1472 and 736 MB, 2 GB give
+640 and 320. Never under 256 and 128, even on a full card: a look without room for its picture is not drawn at
+all. When one finds none, every image being in use, `GraphicsMemory.grow` allows 64 MB more than they hold while
+the card keeps about 200 MB free. The limit coming down never takes an image in use, so what is shown as the limit
+(`ImpostorAtlas.memoryLimit`) is what they hold when that is more, and only a full card is an error
+(`Forecast.chosenByTheMod`). The `automaticmemory` scenario plays it on a card of 4 GB. The glow layers count
+in the budgets, the player's own numbers too. A card that says
+only its size is taken as half free, between 256 and 128 MB and the sliders' start (1024 and 512); one that says
+nothing gets 256 and 128. Read again every 5 seconds, and kept while it moves by less than an eighth
+(`Budget.settled`): what is free changes all the time, and the live texture's largest size follows the mobs'
+budget. Off, the two sliders, greyed out meanwhile, say it. Settings from before (version 18) keep their
+numbers, the choice turned off, when the player had changed one. As no slider can be lowered then, the
+error of a full card names what else to do (`videoMemory.fullAuto`).
+
+`GraphicsMemory` asks the driver, once a second at most while something shows it, every 5 seconds for the budgets:
+
+| Graphics | Total | Free |
+|---|---|---|
+| OpenGL, NVIDIA's `GL_NVX_gpu_memory_info` (Mesa answers it too) | yes | yes |
+| OpenGL, AMD's `GL_ATI_meminfo` | asked of the system (OSHI) | yes |
+| OpenGL, neither (Intel on Windows, macOS) | asked of the system | no |
+| Vulkan with `VK_EXT_memory_budget` | yes | yes |
+| OpenGL on the processor (llvmpipe, the game tests) | no: it answers random numbers | no |
+
+Without the free part there is nothing to compare with, and never an error. A processor's own
+graphics count the system's memory they may take. `CardMemory` compares and `VideoMemoryText` puts it
+in words, both without the game: `CardMemoryTest` and `VideoMemoryTextTest` check them; the
+`videomemoryleft` scenario puts made-up cards (`GraphicsMemory.pretend`) above the settings and compares the
+estimate with what the pictures take once made again with a finer grid, and the `sodium` one
+reads Sodium's tooltips.
 
 ## Far terrain depth
 
@@ -2349,13 +2459,18 @@ the GPU path asks Distant Horizons and Iris through reflection, too much for eve
 The switches are in *Debug Options...* in the settings, the F3 entries in the game's own
 debug options. `/livinghorizon debug` turns the panel and the boxes on or off together.
 
+What the mod says of itself is a list of subjects, `debug/DebugTopic`: mobs, impostors, far terrain,
+costs, spikes. Every view goes through that list, never one of its own: the panel has a page for each,
+the F3 screen an entry (`DebugHudEntry`), the performance log a group of lines (`PerfLog`). A new
+subject has to say what it shows to compile, and is then in all three; `DebugTopicTest` checks it.
+
 | Tool | Switch | What it shows |
 |---|---|---|
-| Panel | `debugHud` | Top left, in pages that fit the screen at any window size and GUI scale (`debug/panel/PanelLayout`: columns as tall as the screen, a page too wide for it split into parts, long text wrapped, tables shortened). A header on every page: the frame rate, the average frame time, the slowest 1 in 100 kept frames and the worst of 10 s, and a graph of the last 240 frames, a bar every two pixels for the worst of two frames (green, yellow over 33 ms, red a spike, cyan the mod's costliest section in that frame; `debug/FrameHistory`). The pages: *Mobs* (cost per tick and frame, the mobs remembered, chosen and built, and what became of every distant mob in the last frame), *Far terrain* (its reads and depth, occlusion, how far this server sends mobs, which optimisations are on), *Costs* (the cost per section below, as a table), *Spikes* (the 8 worst frames of the last 30 s, a spike being a frame over twice the usual and 8 ms longer, each with the three sections of the mod that cost the most in that very frame, or none). Page Down and Page Up turn the pages and their parts, End freezes the panel (numbers, graph and spikes) and lets it go on, Home (or `/livinghorizon debug reset`) forgets everything measured so far: the frames, the spikes, every section's times; rebound in the game's Controls. Only the page shown is read and laid out, once a tick (the numbers change no faster), and drawn every frame from what was laid out; only the *Costs* page asks for the GPU's times. With the panel off nothing is recorded. `DebugPages` builds the pages from numbers read beforehand, so `DebugPanelLayoutTest` lays them out in every language at the issue's window sizes and scales with the game's font and draws them into `build/ui-preview/debug-panel/` |
+| Panel | `debugHud` | Top left, hidden with the interface (F1) and while the F3 screen is open, under the lines kept on without F3 (`DebugOverlayMixin` says how far down they go), in pages that fit the screen at any window size and GUI scale (`debug/panel/PanelLayout`: columns as tall as the screen, a page too wide for it split into parts, long text wrapped, tables shortened). A header on every page: the frame rate, the average frame time, the slowest 1 in 100 kept frames and the worst of 10 s, and a graph of the last 240 frames, a bar every two pixels for the worst of two frames (green, yellow over 33 ms, red a spike, cyan the mod's costliest section in that frame; `debug/FrameHistory`). The pages: *Mobs* (cost per tick and frame, the mobs remembered, chosen and built, and what became of every distant mob in the last frame), *Impostors* (the polygons, birds and simplified images of the last frame, the video memory these take, the graphics card's), *Far terrain* (its reads and depth, occlusion, how far this server sends mobs, which optimisations are on), *Costs* (the cost per section below, as a table), *Spikes* (the 8 worst frames of the last 30 s, a spike being a frame over twice the usual and 8 ms longer, each with the three sections of the mod that cost the most in that very frame, or none). Page Down and Page Up turn the pages and their parts, End freezes the panel (numbers, graph and spikes) and lets it go on, Home (or `/livinghorizon debug reset`) forgets everything measured so far: the frames, the spikes, every section's times; rebound in the game's Controls. Only the page shown is read and laid out, once a tick (the numbers change no faster), and drawn every frame from what was laid out; only the *Costs* page asks for the GPU's times. With the panel off nothing is recorded. `DebugPages` builds the pages from numbers read beforehand, so `DebugPanelLayoutTest` lays them out in every language at the issue's window sizes and scales with the game's font and draws them into `build/ui-preview/debug-panel/` |
 | Cost per section | `debugHud` | The panel's *Costs* page, and `/livinghorizon`: for each part of the mod the last time, a smoothed average and the worst of the last 5 seconds, which an average alone hides (a save of 100 ms once a minute). A time is that of one call: choosing runs once a second (guessed mobs included, nested in it), so its time is spread over twenty ticks, while the other parts of the tick run every tick and those of the frame every frame. Sections: the client tick (following the server's mobs, choosing, building copies, reading the ground, motion, the copies resting between two looks included, resting players, birds, hidden mobs), the frame (extraction, each step of the far terrain's depth, the occlusion queries, baking and storing the flat pictures, submitting birds and flat pictures, drawing the debug panel itself), the saves with their size in bytes, the server's publication (whole, then its parts: reading the mobs, the guessed mobs, building and sending the messages, with the bytes sent) and the client's handling of what it receives. Over 2 ms shows yellow, over 8 ms red. With OpenGL the GPU's time is shown too for the depth steps, the occlusion boxes and the baking (`GL_TIME_ELAPSED` queries read a few frames later, never waited for), and so is what the game's thread allocates per tick; both are measured only while the panel or the command was asked for in the last 10 seconds. Each section is named `livinghorizon:<section>` in the game's profiler (F3 pie chart, spark). Code: `Profile`, `debug/ProfileHook`, `debug/GpuTimer` |
-| Panel in F3 | `living_horizon_mobs`, `living_horizon_terrain`, `living_horizon_costs` in the game's debug options (F3 + F6, from 1.21.9) | The panel's lines in the F3 screen, in three entries turned on one by one: the mobs on screen, the far terrain and the optimisations, the cost per section. Each is a group under a title with the mod's name (the group's own title from 26.4, a first line before), which no line of it repeats. `/livinghorizon debug` turns the three on too |
-| Polygons in F3 | `fake_entities` in the game's debug options (F3 + F6, from 1.21.9) | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; and a line of impostor sheets baked and waiting; under the title "Living Horizon: polygons, birds and impostors"; and the video memory the impostors take now, from the textures and buffers that exist (`ImpostorAtlas.videoMemory`): the mobs' pages (normal maps, glow layers and tables included) out of *Mob Picture Memory*, the players' out of *Player Picture Memory*, the impostor screen's previews, and what drawing views keeps (targets, read-back buffers, the picture thread's) and the live tiles' texture under a shader pack (`LiveTiles.memory`, 4 MB once made), the last two under *baking*. The `videomemory` scenario checks it against OpenGL's own sizes |
-| Boxes (from 1.21.11) | `debugBoxes` | A box around every distant mob and player, seen through terrain, coloured by what became of it (below). A dot in the middle keeps it visible when the box is smaller than its lines |
+| Panel in F3 | `living_horizon_mobs`, `fake_entities`, `living_horizon_terrain`, `living_horizon_costs`, `living_horizon_spikes` in the game's debug options (F3 + F6, from 1.21.9) | Each page of the panel as an entry of the F3 screen, turned on one by one; `/livinghorizon debug` turns them all on. Each is a group under a title with the mod's name (the group's own title from 26.4, a first line before), which no line of it repeats. `fake_entities` (*Impostors*) is on from the start |
+| Impostors | the panel's *Impostors* page, `fake_entities` in F3 | The polygons of the mod's own entities (distant players and mobs, never the game's), split into full models and impostors (one quad each); with birds shown, a line of the birds drawn, as 3D models and as impostors; a line of impostor sheets baked and waiting; the video memory the impostors take now, from the textures and buffers that exist (`ImpostorAtlas.videoMemory`): the mobs' pages (normal maps, glow layers and tables included) out of *Mob Picture Memory*, the players' out of *Player Picture Memory*, the impostor screen's previews, and what drawing views keeps (targets, read-back buffers, the picture thread's) and the live tiles' texture under a shader pack (`LiveTiles.memory`, 4 MB once made), the last two under *baking*; the live texture; and the graphics card's memory. The `videomemory` scenario checks the count against OpenGL's own sizes |
+| Boxes (from 1.21.11) | `debugBoxes` | A box around every distant mob and player, seen through terrain, coloured by what became of it (below). A dot in the middle keeps it visible when the box is smaller than its lines. The nearest 1500 in view only, and the nearest 300 labels (`DebugMarks.MOST_BOXES`, `MOST_LABELS`) |
 | Game's mobs | `debugGameMobs` | Boxes around the mobs the game draws itself too |
 | Boxes per kind | `box*`, in *Boxes...* | The boxes and labels of one kind on their own switch: real ones drawn by the mod, copies, foreseen animals, players, those not drawn (the game's are `debugGameMobs`) |
 | Labels (from 1.21.11) | `debugLabels` | State, kind, distance and size on screen above each box, at a constant size |
@@ -2591,6 +2706,58 @@ says yes; stepped there, at once. The release is heard by the screen too (`SideO
 and a slider dragged past its end is released beside it. Sodium's page cannot ask as its slider moves:
 `SodiumOptions.asking` holds the value at *Apply* and asks then, and no reads the page back.
 
+### Target FPS
+
+With `targetFpsOn`, off by default, how far and how many are drawn go up from the player's settings while the
+game holds the target, and down while it does not. The player's numbers are never written over: they are where it starts
+from, again whenever they change (a preset), and what is used the moment it is off.
+
+- `FrameTarget` decides how far: 12 steps down (positive) and 12 up (negative), from the frames and the time the mod takes of them, without asking the
+  game anything (`FrameTargetTest` plays made-up games). It judges two seconds at a time, freezes left out (five times
+  the usual frame, one frame in twenty at most: uneven frames count, as on the game's counter), and waits two more
+  after each change. Under 95 % of the target twice in a row (once, when far under) it goes down.
+  - **How far at once**: where the mod's milliseconds cover what the frame has too many, the step that takes them off
+    (each step takes the same share off, a tenth is left at the least). Where they do not, the rest may be the
+    graphics card's work, which is not measured: one to four steps, then twice as many each time that was not enough.
+  - **Up again**: once held, one step up is tried after 6 s, since a game held to its limit never says how much room it
+    has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes.
+  - **Past the player's settings** it climbs the same way, a step at a time, as long as 97 % of the target holds (`SPARE`):
+    until the game slows down, or the last number of each slider. Never past a slider's end, and no limit is never set.
+  - **Feeling its way** (`feel`): short of the target even at the least, something else takes the rest, and whatever
+    gains no frames is given back. Back up by one step, two, four while the frame rate stays within 2 % of the least
+    settings', then between what does and what does not; straight to where it came from when the way down gained
+    less than 3 %. It ends on the most that costs nothing: the player's own settings under a heavy shader pack
+    (`ELSEWHERE`), somewhere between otherwise. A difference counts only past what the frames
+    waver by on their own (three times, told from how much a look's four parts differ), after up to three looks; in doubt, the
+    settings are given back. It asks again after one minute, then two, up to ten, or as
+    soon as the game slows down or the mod takes half as much time again.
+- `FrameCost` is the time the mod takes of a frame on the game's thread: its tick, its extraction and the sections
+  timed there (`Profile`), one inside another counted once. The game's own drawing of the mod's figures and the
+  graphics card's work are not in it: it is the least the mod takes, which is why the frame rate has the last word.
+- `AdjustedSettings` says what the settings are at a step, each by the same share at every step: Max Mobs, Mob, Entity and
+  Player Render Distance, Max Offline, Bird Density and Bird Distance, **and nothing else**: neither from where
+  mobs are simplified, nor Animation Distance, nor Max Entities. One at 0 (none wanted) stays there.
+- Those seven are greyed out on both screens while it is on (`FarConfigScreen.adjusted`, `SodiumOptions.notAdjusted`):
+  one more in `AdjustedSettings` is greyed out there too. They show what is used right now, yellow below the player's
+  number and green above (`NumberSlider.StandIn`), and their tooltip gives the player's own (`FarConfigScreen.adjustedNote`). Sodium shows no
+  value on a row greyed out unless told to (`setControlHiddenWhenDisabled`): `SodiumOptions.live` gives it.
+- `TargetFps` is where the rest of the mod reads them (`mobDistance`, `entityDistance`, `playerDistance`, `most`,
+  `mostOffline`, `birdDensity`, `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and
+  the memory estimate use. It lowers the target to what the game may draw (*Max Framerate*, the screen's rate with
+  VSync), and does not count the frames of a paused game, a window in the background, or a game that slows itself
+  down while the player is away. Paused by the mod's own settings they do count, so that the sliders move there.
+
+The row's tooltip says what the settings are right now, the frame rate and the mod's milliseconds, and so does the debug panel's *Mobs* page. The `targetfps`
+scenario checks it on a herd, with made-up frame rates (`TargetFps.pretend`).
+
+### Settings changed while the game is paused
+
+A single player game is paused by its settings, and the mod's tick with it. `MobMemory.tickPaused` and
+`RestingPlayers.tickPaused` still choose, guess and build who is drawn, twice a second, so that a distance or a number
+changed there shows at once; nobody moves, and the copies' clock (`clock`) does not go on. The birds only come and go
+once the game goes on. The mod's screens show the frame rate in their corner (`SideOptionsScreen.drawFps`). The
+`pausedsettings` scenario checks it.
+
 ### Main screen
 
 #### General
@@ -2598,6 +2765,9 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 | Setting | In game | Default | Range | What it does |
 |---|---|---|---|---|
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
+| `targetFpsOn` | Target FPS | `false` | | How far and how many are drawn follow a frame rate by themselves, up and down from the player's settings (see [Target FPS](#target-fps)). No preset sets it |
+| `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
+| `dissolveMobs` | Gradual Appearance | `true` | | Distant mobs drawn as pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 
 #### Performance
 
@@ -2610,6 +2780,7 @@ and a slider dragged past its end is released beside it. Sodium's page cannot as
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
 | `impostorPixels` | Simplification Size | `10` pixels | 0 to 64 | A figure shorter than this on screen is an impostor too, even closer than `impostorDistance` (`0`: the distance alone) |
+| `impostorMemoryAuto` | Automatic Picture Memory | `true` | | The two below follow what the graphics card has free, and what they say is left aside |
 | `impostorMobMemory` | Mob Picture Memory | `1024` MB | 64 to 4096 | Video memory the mobs' pictures may take, apart from the players' |
 | `impostorPlayerMemory` | Player Picture Memory | `512` MB | 32 to 2048 | Video memory the players' pictures may take (riders with what they ride), apart from the mobs' |
 
@@ -2702,7 +2873,7 @@ Every one is on by default. Switch one off to see what it saves.
 
 | Setting | In game | What it does |
 |---|---|---|
-| `optViewCulling` | Skip Outside the View | Copies outside the view are not prepared at all; a copy the hitbox would leave out is asked again with the box the game culls it by (`render/CullBox`), its whole model |
+| `optViewCulling` | Skip Outside the View | Copies outside the view are not prepared at all: past the circle round the corners of the screen as it is zoomed this frame (`DepthFar.tanHalfFov`), and through a spyglass past its sides too (`Apparent.pastSide`); a copy the hitbox would leave out is asked again with the box the game culls it by (`render/CullBox`), its whole model |
 | `optGlance` | Quick View Check | A copy out of view, or in view but behind terrain, is left out of the frame from a row of numbers kept beside the others (`track/Glance`: where it stands, its culling box, what the hidden-mob test keeps of it, whether terrain is known under it), filled when it was last left out and forgotten once the tick moved it; one standing still and drawn as a picture is drawn again from its row for two to four ticks; off, each copy is read every frame |
 | `optTinyCulling` | Skip Specks | Copies smaller than about half a pixel are not prepared (only when no minimum size is set) |
 | `depthOcclusion` | Hide Behind Far Terrain | The far terrain's depth on distant mobs and players, pixel by pixel (see [Far terrain depth](#far-terrain-depth)) |

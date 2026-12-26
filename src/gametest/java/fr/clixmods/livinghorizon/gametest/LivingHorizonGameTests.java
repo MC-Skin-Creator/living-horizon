@@ -1,9 +1,12 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedTravelScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryLeftScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.AutomaticMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
@@ -52,6 +55,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorEdgesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorLongMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorScreenScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ImpostorViewsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSharingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
@@ -62,6 +66,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.OctaFullScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaSwitchScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveCrowdScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.NoModelsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.SpyglassViewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveFlickerScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveReloadScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BakeReplayScenario;
@@ -69,6 +75,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.NightGlowScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFrontScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DissolveCostScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DissolveScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOrbitScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkTopScenario;
@@ -77,6 +85,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.EndReturnScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PausedSettingsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.TargetFpsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
@@ -173,6 +183,10 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctahedralScenario(),
             new MixedPicturesScenario(),
             new OctaFrontScenario(),
+            new DissolveScenario(Simplification.OCTAHEDRAL),
+            new DissolveScenario(Simplification.CLASSIC),
+            new DissolveCostScenario(Simplification.OCTAHEDRAL),
+            new DissolveCostScenario(Simplification.CLASSIC),
             OctaFrontScenario.hard(),
             new OctaOrbitScenario(),
             new OctaWalkScenario(),
@@ -186,9 +200,14 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctaSwitchScenario(),
             new LiveFlickerScenario(),
             new LiveCrowdScenario(),
+            new NoModelsScenario(), new SpyglassViewScenario(),
             new LiveReloadScenario(),
             new OctaFullScenario(),
             new VideoMemoryScenario(),
+            new VideoMemoryLeftScenario(),
+            new AutomaticMemoryScenario(),
+            new TargetFpsScenario(),
+            new PausedSettingsScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),
@@ -200,6 +219,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ImpostorEdgesScenario(),
             new ImpostorLongMobsScenario(),
             new ImpostorScreenScenario(),
+            new ImpostorViewsScenario(),
             new ImpostorTurnScenario(),
             new LightingScenario(),
             new PhotonVoxyScenario(),

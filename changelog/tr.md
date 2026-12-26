@@ -2,6 +2,13 @@
 
 ## Sonraki sürüm
 
+## 0.23.0 — 2026-12-25
+
+### İstemci
+
+#### Eklenenler
+- Hmm… az önce gece göğünden bir şey mi geçti? 😉
+
 ## 0.22.1 — 2026-12-23
 
 ### İstemci

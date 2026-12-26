@@ -11,6 +11,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
@@ -220,27 +221,29 @@ public final class AmbientRenderer {
      * Draws a 3D bird as a picture of itself ({@link BirdFigure}) when it is past the impostor
      * distance or smaller on screen than the impostor size ({@link ImpostorThreshold}), and its
      * pictures are baked; they are asked for otherwise, every height and beat of its pose at
-     * once, and the model is drawn meanwhile. Like a mob, a bird keeps its picture until it is
+     * once, and nothing is drawn meanwhile. Like a mob, a bird keeps its picture until it is
      * a little inside both, and until it has clearly turned to the next view.
      */
     private static boolean impostor(Ambience.Flyer bird, double x, double y, double z, double distance, double pull,
                                     float yaw, float wingDegrees, FarConfig config, double pixelsPerRadian) {
         if (!config.impostorBirds.on() || !ImpostorAtlas.usable()) return false;
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : extent(bird) / distance * pixelsPerRadian;
-        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, GhostRenderer.simplifyDistance(config),
-                GhostRenderer.simplifySize(config))) {
+        if (!ImpostorThreshold.pictured(distance, apparent, bird.view >= 0, config.impostorDistance,
+                config.impostorPixels)) {
             return false;
         }
         // Degrees the camera looks down on the bird from.
         double elevation = Math.toDegrees(Math.atan2(-y, Math.sqrt(x * x + z * z)));
-        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(BirdFigure.keyOf(bird.species, bird.perched, wingDegrees, elevation));
+        ImpostorKey key = BirdFigure.keyOf(bird.species, bird.perched, wingDegrees, elevation);
+        ImpostorAtlas.Sheet sheet = ImpostorAtlas.sheet(key);
         if (sheet == null) {
             int pose = bird.species.ordinal() * 2 + (bird.perched ? 1 : 0);
             if (!ASKED[pose]) {
                 ASKED[pose] = true;
                 for (BirdFigure each : BirdFigure.all(bird.species, bird.perched)) ImpostorAtlas.request(each.key(), each);
             }
-            return false;
+            // Not drawn until its picture is there, as a mob; its model only when none can show it.
+            return ImpostorAtlas.awaited(key);
         }
         bird.view = ImpostorViews.view(yaw, -x, -z, bird.view);
         ImpostorRenderer.add(x * pull, y * pull, z * pull,

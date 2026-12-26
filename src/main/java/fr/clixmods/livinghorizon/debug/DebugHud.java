@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.debug;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.ModVersion;
 import fr.clixmods.livinghorizon.Stats;
+import fr.clixmods.livinghorizon.ambient.AmbientRenderer;
 import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
@@ -11,9 +12,13 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.debug.panel.Panel;
 import fr.clixmods.livinghorizon.debug.panel.PanelCanvas;
 import fr.clixmods.livinghorizon.debug.panel.PanelLayout;
+import fr.clixmods.livinghorizon.render.FrameTarget;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.Occlusion;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
+import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import net.minecraft.client.KeyMapping;
@@ -27,34 +32,36 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
 /**
  * The debug panel, top left, and its lines in the F3 screen through the mod's debug options
- * ({@link DebugHudEntry}). The panel has pages (what became of every distant mob in the last
- * frame, in the colours of their boxes; the far terrain and the optimisations; the cost of each
- * section; the spikes of the last half minute) under a header every page shares: the frame rate,
- * the frame time and a graph of the last frames. It is read, laid out and drawn every frame, the
- * page shown alone, and {@link PanelLayout} fits it on the screen at any size and GUI scale. Keys
- * turn the pages, freeze it, to read a spike at leisure, and reset what it measured. Before
- * 1.21.9 it also draws the depth view.
+ * ({@link DebugHudEntry}). The panel has a page for each {@link DebugTopic}, as F3 has an entry for
+ * each, under a header every page shares: the frame rate, the frame time and a graph of the last
+ * frames. It is read and laid out once a tick, the page shown alone, and {@link PanelLayout} fits it
+ * on the screen at any size and GUI scale, under the lines the player keeps on without F3. Keys turn
+ * the pages, freeze it, to read a spike at leisure, and reset what it measured. Like the rest of the
+ * interface it goes with F1, and it gives its place to F3. Before 1.21.9 it also draws the depth view.
  */
 public final class DebugHud {
     private static final FrameHistory HISTORY = new FrameHistory();
     private static final long[] SECTIONS = new long[Profile.Section.values().length];
     /** How many parts each page took when last laid out, to step back into the last one. */
-    private static final int[] PARTS = new int[DebugPages.PAGES];
+    private static final int[] PARTS = new int[DebugTopic.values().length];
     private static long lastFrame;
-    private static int page, part;
+    private static DebugTopic topic = DebugTopic.MOBS;
+    private static int part;
     private static boolean frozen;
     private static long frozenAt;
     private static PanelLayout.@Nullable Laid laid;
     /** Read and laid out again once a tick, at most: drawn every frame from what was laid out. */
     private static boolean stale = true;
-    private static int laidWidth, laidHeight;
+    private static int laidWidth, laidHeight, laidTop;
+    /** How far down the lines kept on without F3 go, in GUI pixels, as they were last drawn: DebugOverlayMixin says. */
+    private static int linesBottom;
     private static @Nullable KeyMapping next, previous, freeze, reset;
 
     private DebugHud() {
@@ -81,19 +88,19 @@ public final class DebugHud {
 
     /** The next part of the page, or the next page; back, the last part of the page before. */
     private static void turn(int by) {
-        int parts = Math.max(1, PARTS[page]);
+        int parts = Math.max(1, PARTS[topic.ordinal()]);
         if (by > 0) {
             if (part + 1 < parts) {
                 part++;
             } else {
-                page = (page + 1) % DebugPages.PAGES;
+                topic = topic.turn(1);
                 part = 0;
             }
         } else if (part > 0) {
             part--;
         } else {
-            page = Math.floorMod(page - 1, DebugPages.PAGES);
-            part = Math.max(1, PARTS[page]) - 1;
+            topic = topic.turn(-1);
+            part = Math.max(1, PARTS[topic.ordinal()]) - 1;
         }
         laid = null;
     }
@@ -123,12 +130,17 @@ public final class DebugHud {
         laid = null;
     }
 
-    /** A frame is over: its time and what each section cost in it go into the history, while the panel is on. */
+    /** Whether something shows the frames measured: the panel, the spikes in F3, the performance log. */
+    private static boolean measuring() {
+        return FarConfig.get().debugHud || PerfLog.ON || entryShown(DebugTopic.SPIKES);
+    }
+
+    /** A frame is over: its time and what each section cost in it go into the history, while something shows them. */
     public static void frame() {
         long now = System.nanoTime();
         long since = now - lastFrame;
         lastFrame = now;
-        if (frozen || !FarConfig.get().debugHud) return;
+        if (frozen || !measuring()) return;
         Profile.Section[] sections = Profile.Section.values();
         for (int i = 0; i < sections.length; i++) SECTIONS[i] = sections[i].inFrame() ? sections[i].cpu().frameNanos() : 0;
         HISTORY.record(since, SECTIONS, now);
@@ -146,10 +158,7 @@ public final class DebugHud {
         // runs before the world is drawn, which would paint over it.
         //? if <1.21.9
         /*if (config.debugDepthView != 0) FarDepth.drawDebugView(config.debugDepthView);*/
-        //? if >=1.20.2 {
-        if (!config.debugHud || minecraft.player == null || minecraft.getDebugOverlay().showDebugScreen()) return;
-        //?} else
-        /*if (!config.debugHud || minecraft.player == null || minecraft.options.renderDebug) return;*/
+        if (!config.debugHud || minecraft.player == null || hidden(minecraft) || f3Open(minecraft)) return;
 
         long started = Profile.begin(Profile.Section.DEBUG_PANEL);
         try {
@@ -157,6 +166,44 @@ public final class DebugHud {
         } finally {
             Profile.end(Profile.Section.DEBUG_PANEL, started);
         }
+    }
+
+    /** Whether the player hid the interface (F1). */
+    private static boolean hidden(Minecraft minecraft) {
+        //? if >=26.2 {
+        /*return minecraft.gui.hud.isHidden();
+        *///?} else
+        return minecraft.options.hideGui;
+    }
+
+    /**
+     * Whether the F3 screen itself is open. From 1.21.9 the game's {@code showDebugScreen} is no answer:
+     * it says yes as soon as one line is kept on without F3 (F3 + F6), and the panel was then hidden for
+     * good, seen with the interface hidden alone.
+     */
+    private static boolean f3Open(Minecraft minecraft) {
+        //? if >=1.21.11 {
+        return minecraft.debugEntries.isOverlayVisible();
+        //?} elif >=1.21.9 {
+        /*return minecraft.debugEntries.isF3Visible();
+        *///?} elif >=1.20.2 {
+        /*return minecraft.getDebugOverlay().showDebugScreen();
+        *///?} else
+        /*return minecraft.options.renderDebug;*/
+    }
+
+    /** The game wrote debug lines down to {@code bottom}, in GUI pixels; 0 as it starts a frame's. */
+    public static void debugLines(int bottom) {
+        linesBottom = bottom == 0 ? 0 : Math.max(linesBottom, bottom);
+    }
+
+    /** Where the panel starts: under the lines the player keeps on without F3, but on half the screen at least. */
+    private static int top(Minecraft minecraft, int height) {
+        //? if >=1.21.9 {
+        // None on: the game does not draw them at all, and does not say so.
+        if (minecraft.debugEntries.getCurrentlyEnabled().isEmpty()) return 0;
+        //?}
+        return Math.min(linesBottom, height / 2);
     }
 
     /**
@@ -167,18 +214,17 @@ public final class DebugHud {
     private static void drawPanel(GuiGraphics graphics, FarConfig config, Minecraft minecraft) {
         PanelCanvas canvas = new GuiCanvas(graphics, minecraft.font);
         int width = minecraft.getWindow().getGuiScaledWidth(), height = minecraft.getWindow().getGuiScaledHeight();
-        if (laid == null || !frozen && stale || width != laidWidth || height != laidHeight) {
+        int top = top(minecraft, height);
+        if (laid == null || !frozen && stale || width != laidWidth || height != laidHeight || top != laidTop) {
             long now = frozen ? frozenAt : System.nanoTime();
             String[] keys = {name(previous), name(next), name(freeze), name(reset)};
-            Panel panel = DebugPages.panel(I18n::get, readings(config, minecraft, DebugPages.needsState(page),
-                            DebugPages.needsCosts(page)), HISTORY.summary(now),
-                    page == DebugPages.SPIKES ? HISTORY.worst(now, DebugPages.SPIKES_SHOWN) : List.of(),
-                    HISTORY.graph(), keys, now, frozen, page);
-            laid = PanelLayout.lay(canvas, panel, width, height, page, part);
+            Panel panel = DebugPages.panel(I18n::get, facts(config, topic, now), HISTORY.graph(), keys, frozen, topic);
+            laid = PanelLayout.lay(canvas, panel, width, height, top, topic.ordinal(), part);
             part = laid.part();
-            PARTS[page] = laid.parts();
+            PARTS[topic.ordinal()] = laid.parts();
             laidWidth = width;
             laidHeight = height;
+            laidTop = top;
             stale = false;
         }
         laid.paint(canvas);
@@ -227,36 +273,18 @@ public final class DebugHud {
         }
     }
 
-    /** The lines of one of the mod's F3 entries, in legacy colour codes: F3 lines are plain strings. */
-    static List<String> f3Lines(DebugPages.F3 part) {
-        FarConfig config = FarConfig.get();
-        Minecraft minecraft = Minecraft.getInstance();
+    /** A subject in plain lines, in legacy colour codes, for its F3 entry: F3 lines are plain strings. */
+    static List<String> lines(DebugTopic topic) {
         List<String> out = new ArrayList<>();
-        switch (part) {
-            case MOBS -> {
-                DebugPages.Readings r = readings(config, minecraft, true, false);
-                for (Panel.Row row : DebugPages.mobsRows(I18n::get, r)) out.add(f3(row));
-                for (Panel.Row row : DebugPages.marks(I18n::get, r)) out.add(f3(row));
-            }
-            case TERRAIN -> {
-                DebugPages.Readings r = readings(config, minecraft, true, false);
-                for (Panel.Row row : DebugPages.terrain(I18n::get, r)) out.add(f3(row));
-                out.add(nearest(DebugPages.GREY) + I18n.get("livinghorizon.debug.hud.opts"));
-                for (Panel.Row row : DebugPages.options(I18n::get, r)) out.add(f3(row));
-            }
-            case COSTS -> {
-                for (ProfileLines.Line line : ProfileLines.lines()) {
-                    out.add(nearest(DebugPages.severityColor(line.severity())) + line.content());
-                }
-            }
-        }
+        DebugPages.Facts facts = facts(FarConfig.get(), topic, System.nanoTime());
+        for (Panel.Row row : topic.lines(I18n::get, facts)) out.add(f3(row));
         return out;
     }
 
-    /** Every F3 entry's lines, for the performance log. */
-    static List<String> f3Lines() {
+    /** Every subject in plain lines, for the performance log. */
+    static List<String> lines() {
         List<String> out = new ArrayList<>();
-        for (DebugPages.F3 part : DebugPages.F3.values()) out.addAll(f3Lines(part));
+        for (DebugTopic topic : DebugTopic.values()) out.addAll(lines(topic));
         return out;
     }
 
@@ -264,42 +292,34 @@ public final class DebugHud {
     private static String f3(Panel.Row row) {
         StringBuilder line = new StringBuilder();
         for (int i = 0; i < row.cells().length; i++) {
+            if (row.cells()[i].isEmpty()) continue;
             // A label and its count close together, two of them apart.
-            if (i > 0) line.append(row.cells().length == 4 && i % 2 == 1 ? " " : "    ");
+            if (!line.isEmpty()) line.append(row.cells().length == 4 && i % 2 == 1 ? " " : "    ");
             line.append(nearest(row.colors()[Math.min(i, row.colors().length - 1)])).append(row.cells()[i]);
         }
         return line.toString();
     }
 
-    //? if <1.21.9 {
-    /*/^* Before 1.21.9 the F3 screen has no options a mod can add: the switch is kept here. ^/
-    private static boolean entry;
-    *///?}
-
-    /** Whether one of the mod's entries is on in the F3 debug options (F3 + F6). */
-    public static boolean entryEnabled() {
-        Minecraft minecraft = Minecraft.getInstance();
+    /** Whether a subject's entry shows in the F3 screen now: never before 1.21.9, whose F3 a mod cannot add to. */
+    public static boolean entryShown(DebugTopic topic) {
         //? if >=1.21.9 {
-        if (minecraft == null) return false;
-        for (DebugHudEntry entry : DebugHudEntry.ALL) {
-            if (minecraft.debugEntries.isCurrentlyEnabled(entry.id)) return true;
-        }
-        return false;
-        //?} else {
-        /*return entry;
-        *///?}
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft != null && minecraft.debugEntries.isCurrentlyEnabled(DebugHudEntry.of(topic).id);
+        //?} else
+        /*return false;*/
     }
 
-    /** Turns the mod's F3 debug options on or off, all of them, as the player would in the debug options. */
-    public static void setEntry(boolean on) {
+    /**
+     * Turns the mod's F3 entries on, all of them, as the player would in the debug options, or back to
+     * how they are before the player chooses.
+     */
+    public static void setEntries(boolean on) {
         //? if >=1.21.9 {
         for (DebugHudEntry entry : DebugHudEntry.ALL) {
-            Minecraft.getInstance().debugEntries.setStatus(entry.id,
-                    on ? DebugScreenEntryStatus.IN_OVERLAY : DebugScreenEntryStatus.NEVER);
+            Minecraft.getInstance().debugEntries.setStatus(entry.id, on || entry.topic.shownFromTheStart()
+                    ? DebugScreenEntryStatus.IN_OVERLAY : DebugScreenEntryStatus.NEVER);
         }
-        //?} else {
-        /*entry = on;
-        *///?}
+        //?}
     }
 
     /**
@@ -327,20 +347,25 @@ public final class DebugHud {
         return "\u00a7" + Integer.toHexString(best);
     }
 
-    /**
-     * What the panel shows besides the frames, read from the game: the mobs and the far terrain
-     * only when {@code state} (a loop over every copy), the sections' costs only when {@code costs}.
-     */
-    private static DebugPages.Readings readings(FarConfig config, Minecraft minecraft, boolean state, boolean costs) {
+    /** What a subject shows, read from the game: nothing it does not ask for ({@link DebugTopic#reads}). */
+    private static DebugPages.Facts facts(FarConfig config, DebugTopic topic, long now) {
+        return new DebugPages.Facts(readings(config, topic.reads()), HISTORY.summary(now),
+                topic.reads().contains(DebugTopic.Reads.SPIKES) ? HISTORY.worst(now, DebugPages.SPIKES_SHOWN) : List.of(), now);
+    }
+
+    private static DebugPages.Readings readings(FarConfig config, Set<DebugTopic.Reads> reads) {
         boolean[] options = {config.optViewCulling, config.optTinyCulling, config.depthOcclusion, config.optLazyDepth,
                 config.optDepthRegion, config.optParallelRead, config.optColumnCache, config.hideOccludedMobs, config.optOcclusionQueries,
                 config.optDhFade, config.optVoxyShadows, config.optVoxyFog, config.optDhFog, config.optBackgroundBuild, config.optStillTiny, config.optFreezeHidden};
         int[] marks = new int[Mark.values().length];
+        boolean costs = reads.contains(DebugTopic.Reads.COSTS);
         List<ProfileLines.Cost> sections = costs ? ProfileLines.costs() : List.of();
         double allocated = costs ? Allocation.kilobytesPerTick() : -1;
-        if (!state) {
+        DebugPages.Pictures pictures = reads.contains(DebugTopic.Reads.PICTURES) ? pictures(config) : DebugPages.Pictures.NONE;
+        if (!reads.contains(DebugTopic.Reads.STATE)) {
             return new DebugPages.Readings(ModVersion.get(), "", "", 0, 0, 0, 0, 0, 0, 0, marks, "", false, 0, 0, 0,
-                    false, 0, "", "", config.debugDepthView, options, sections, allocated, 0, 0);
+                    false, 0, "", "", config.debugDepthView, options, sections, allocated, pictures,
+                    DebugPages.Target.OFF);
         }
         MobMemory mobs = FarPlayerTracker.get().mobs();
         int waiting = 0, built = 0;
@@ -359,30 +384,25 @@ public final class DebugHud {
                 FarDepth.state(), FarDepth.mergedLastFrame(), FarWorld.threads(), FarWorld.pending(), FarWorld.columnsKnown(),
                 config.hideOccludedMobs, Occlusion.hiddenCount(), OcclusionQueries.state(),
                 reach.isEmpty() ? "?" : reach.toString(), config.debugDepthView, options, sections, allocated,
-                LiveTiles.size(), LiveTiles.used());
+                pictures, target(config));
     }
 
-    /**
-     * The video memory the simplified images take now, as the textures and buffers that exist say
-     * ({@link ImpostorAtlas#videoMemory}), in megabytes, beside what the settings allow the mobs and
-     * the players: for F3. On the render thread.
-     */
-    static String memoryLine() {
-        ImpostorAtlas.VideoMemory memory = ImpostorAtlas.videoMemory();
-        return I18n.get("livinghorizon.debug.f3.impostorMemory", megabytes(memory.total()), megabytes(memory.mobs()),
-                megabytes(ImpostorAtlas.memoryLimit(false)), megabytes(memory.players()),
-                megabytes(ImpostorAtlas.memoryLimit(true)), megabytes(memory.previews()), megabytes(memory.baking()));
+    private static DebugPages.Target target(FarConfig config) {
+        if (!config.targetFpsOn) return DebugPages.Target.OFF;
+        int mobs = TargetFps.most(config, true, FarConfig.UNLIMITED_MOBS);
+        return new DebugPages.Target(config.targetFps, TargetFps.fps(), TargetFps.step(),
+                TargetFps.state() == FrameTarget.State.ELSEWHERE, mobs, TargetFps.mobDistance(config),
+                TargetFps.birdDensity(config), TargetFps.costMillis(), TargetFps.frameMillis());
     }
 
-    /** The live texture in words ({@link DebugPages#live}): for F3 and the impostor screen. On the render thread. */
-    public static String liveLine() {
-        return DebugPages.live(I18n::get, LiveTiles.size(), LiveTiles.used());
-    }
-
-    /** Bytes as megabytes, a decimal below ten and none for nothing: "0", "4.7", "512". */
-    private static String megabytes(long bytes) {
-        if (bytes == 0) return "0";
-        double value = bytes / (1024.0 * 1024.0);
-        return value < 10 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf(Math.round(value));
+    /** What is drawn in place of the mobs, and the video memory it takes. On the render thread. */
+    private static DebugPages.Pictures pictures(FarConfig config) {
+        return new DebugPages.Pictures(PolygonStats.polygons(), PolygonStats.triangles(), PolygonStats.models(),
+                PolygonStats.modelPolygons(), PolygonStats.impostors(), config.skyBirds, AmbientRenderer.drawn(),
+                AmbientRenderer.asModels(), AmbientRenderer.asPictures(),
+                config.anyDistant() && config.anyImpostors() || config.birdImpostors(), ImpostorAtlas.failed(),
+                ImpostorAtlas.sheets(), ImpostorAtlas.waiting(), ImpostorAtlas.videoMemory(), ImpostorAtlas.memoryLimit(false),
+                ImpostorAtlas.memoryLimit(true), LiveTiles.size(), LiveTiles.used(), GraphicsMemory.read(),
+                GraphicsMemory.forecast());
     }
 }

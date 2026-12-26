@@ -96,7 +96,7 @@ public final class DistancePreviewScenario implements Scenario {
     }
 
     /** Scrolls the settings until the slider of this setting is in view, and puts the mouse over it. */
-    private static void hover(ClientGameTestContext context, String setting) {
+    static void hover(ClientGameTestContext context, String setting) {
         context.runOnClient(minecraft -> list(minecraft).setScrollAmount(0));
         context.waitTicks(2);
         for (int page = 0; page < 30; page++) {

@@ -11,7 +11,7 @@ import java.util.function.ToDoubleFunction;
  * the list in the low ones, and numbers are sorted many times faster than objects through a
  * comparator. Asks the game nothing.
  */
-final class ByDistance {
+public final class ByDistance {
     /** The low bits that hold the place: a list longer than this is sorted through a comparator. */
     private static final int PLACE = 0xFFFFF;
 
@@ -47,7 +47,7 @@ final class ByDistance {
      * them all when a few thousand of tens of thousands are kept. Two at the same distance on the
      * edge: either.
      */
-    static int[] nearest(double[] distance, int count, int most) {
+    public static int[] nearest(double[] distance, int count, int most) {
         int[] order = new int[count];
         for (int i = 0; i < count; i++) order[i] = i;
         if (most >= count) return order;

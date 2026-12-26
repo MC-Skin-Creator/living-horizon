@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
@@ -318,10 +319,11 @@ public final class Ambience {
     private final GatePass dragonPass = new GatePass(calendar, GatePass.Kind.END);
     private final GatePass ghastPass = new GatePass(calendar, GatePass.Kind.NETHER);
     private final FarMeteor farMeteor = new FarMeteor(calendar);
+    private final Sleigh sleigh = new Sleigh();
     /** The easter eggs from 9 on, in their order: 14 and 20 are no more. */
     private final List<Egg> more = List.of(sect, statue, watcher, glider, skyLanterns, herd, lostPet,
             seaCreature, birdShape, campfire, fireworks, highSaucer, titan, giantPhantom, phantomFlock, boatWatcher,
-            meteor, kraken, dragonPass, ghastPass, farMeteor);
+            meteor, kraken, dragonPass, ghastPass, farMeteor, sleigh);
 
     /** When the easter eggs may come, per world. */
     public EggCalendar calendar() {
@@ -473,6 +475,11 @@ public final class Ambience {
         return farMeteor;
     }
 
+    /** Easter egg 32. */
+    public Sleigh sleigh() {
+        return sleigh;
+    }
+
     /** The easter eggs from 9 on. */
     public List<Egg> more() {
         return more;
@@ -526,8 +533,8 @@ public final class Ambience {
             return;
         }
         // Never farther than they can be seen: without a far terrain, the fog ends at the render distance.
-        double reach = Math.min(Math.max(100, config.birdMaxDistance), Math.max(100, seenWithin()));
-        double density = Math.max(0, config.birdDensity) / 100.0;
+        double reach = Math.min(Math.max(100, TargetFps.birdDistance(config)), Math.max(100, seenWithin()));
+        double density = Math.max(0, TargetFps.birdDensity(config)) / 100.0;
         boolean day = current.isBrightOutside();
         boolean rain = current.isRaining();
 

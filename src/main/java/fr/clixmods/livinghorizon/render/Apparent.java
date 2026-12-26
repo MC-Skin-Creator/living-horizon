@@ -50,6 +50,47 @@ final class Apparent {
         return distance > reach ? reach / distance : 1.0;
     }
 
+    /** How far past the corners of the screen the view is taken to reach, in radians: a quick turn of the head. */
+    private static final double TURN = 0.15;
+
+    /**
+     * How far from where the camera looks the view reaches, in radians: the corners of a screen
+     * {@code aspect} times wider than high, and a little more. Zoomed in, that little is less in
+     * proportion, as the head turns slower through a spyglass.
+     *
+     * @param tan   the tangent of half the angle shown from top to bottom this frame
+     * @param usual the same with nothing zooming
+     */
+    static double viewAngle(double tan, double usual, double aspect) {
+        return Math.atan(tan * Math.sqrt(1 + aspect * aspect)) + margin(tan, usual);
+    }
+
+    /**
+     * How far the picture reaches to one side of where the camera looks, as a tangent, the margin of
+     * {@link #viewAngle} included.
+     *
+     * @param side the tangent of the angle shown to that side
+     */
+    static double viewSide(double side, double tan, double usual) {
+        return Math.tan(Math.atan(side) + margin(tan, usual));
+    }
+
+    private static double margin(double tan, double usual) {
+        return TURN * Math.min(1, tan / usual);
+    }
+
+    /**
+     * Whether a ball is wholly past one side of the picture, or the side across from it.
+     *
+     * @param ahead  how far in front of the camera its middle is
+     * @param aside  how far from the middle of the view, towards that side
+     * @param radius of the ball
+     * @param side   the tangent of the angle the view reaches there ({@link #viewSide})
+     */
+    static boolean pastSide(double ahead, double aside, double radius, double side) {
+        return Math.abs(aside) - ahead * side > radius * Math.sqrt(1 + side * side);
+    }
+
     /**
      * Whether a figure is outside the view. Its middle makes an angle with where the camera looks
      * whose cosine is {@code cosine}; the view reaches an angle whose cosine and sine are

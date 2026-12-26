@@ -7,6 +7,8 @@
 // LIVE: into the figure's tile of the live texture instead (render/impostor/LiveTiles), which a
 // shader pack draws as a classic picture: no fog nor light where it stands, the pack adds its own,
 // and nothing cut out, the coverage kept in the alpha on the pages' ramp, where the pack cuts it.
+// CLASSIC: a classic picture coming in or going out, drawn as the game's entity shader draws it, less
+// the pixels octaDissolved leaves out.
 
 #moj_import <minecraft:light.glsl>
 #moj_import <minecraft:fog.glsl>
@@ -34,6 +36,7 @@ flat in vec2 sheetV;
 flat in ivec2 gridTall;
 flat in float yaw;
 flat in vec3 packLight;
+flat in int shown;
 
 out vec4 fragColor;
 
@@ -99,12 +102,32 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 }
 
 void main() {
+#ifdef CLASSIC
+    vec4 color = texture(Sampler0, worldPos.xy);
+    if (color.a < OCTA_CUTOUT || octaDissolved(shown, gl_FragCoord.xy)) {
+        discard;
+    }
+#ifdef GLOW
+    color = vec4(color.rgb * color.a, 1.0) * ColorModulator;
+#else
+    color = minecraft_mix_light(Light0_Direction, Light1_Direction, middleSize.xyz, color) * ColorModulator;
+    color *= lightMapColor;
+#endif
+#else
     vec4 colour = vec4(0.0), normal = vec4(0.0);
     float covered = 0.0;
     sampleFrame(frames.x, weights.x, colour, normal, covered);
     sampleFrame(frames.y, weights.y, colour, normal, covered);
     sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
+    if (octaDissolved(shown, gl_FragCoord.xy)) {
+#ifdef LIVE
+        fragColor = vec4(0.0);
+        return;
+#else
+        discard;
+#endif
+    }
 #ifdef GLOW
     // What glows on the figure: at full light, dimmer where only part of a pixel does.
     float lit = colour.a / total;
@@ -147,6 +170,7 @@ void main() {
 #endif
     color *= ColorModulator;
     color *= lightMapColor;
+#endif
 #endif
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

@@ -83,7 +83,8 @@ public final class VideoMemoryScenario implements Scenario {
             //? if >=1.21.9 {
             // The mod's F3 line is on from the start, a first game with no file of F3's lines too.
             if (!context.computeOnClient(minecraft -> minecraft.debugEntries.isCurrentlyEnabled(
-                    fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry.ID))) {
+                    fr.clixmods.livinghorizon.debug.DebugHudEntry.of(
+                            fr.clixmods.livinghorizon.debug.DebugTopic.IMPOSTORS).id))) {
                 throw new AssertionError("The mod's F3 line is not shown by default");
             }
             //?}
