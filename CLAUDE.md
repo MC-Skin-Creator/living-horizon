@@ -1400,6 +1400,9 @@ come back, add it here in the same pull request: this file is what the next sess
   respawn, now and then): the server took its chunk for unexplored, generated since its last save
   or while nobody was in the dimension. `MobMemory.pick` never draws a guess in a chunk where a real
   mob is remembered or shared; the `endreturn` scenario checks it, several runs (it comes and goes).
+  One already drawn there is the exception: `GuessMeeting` keeps it a moment, to walk to its real mob
+  or into the nearest one. It must always end (`missing`, `PATIENCE`), or it is a mob drawn twice again;
+  `/livinghorizon debug copies` says which are waiting or walking, and `guessmeeting` checks it.
 - **Mobs of the Overworld drawn in the Nether** (issue #343: squids in the Nether's air, at their
   Overworld coordinates): Forge and NeoForge never unload the old level's entities as the dimension
   changes, so they stayed among the live mobs `GhostRenderer` draws past the entity distance; and
