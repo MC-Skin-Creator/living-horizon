@@ -104,7 +104,7 @@ public final class SodiumControlsScenario implements Scenario {
 
             // 2b. Target FPS, just ticked: its frame rate can be set, what it adjusts by itself cannot, until it is off.
             for (String name : new String[]{"targetFps", "impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities",
-                    "birdDensity", "birdMaxDistance"}) {
+                    "animationMaxDistance", "birdDensity", "birdMaxDistance"}) {
                 boolean own = name.equals("targetFps");
                 Object before = value(context, name);
                 drag(context, name, 0.62);

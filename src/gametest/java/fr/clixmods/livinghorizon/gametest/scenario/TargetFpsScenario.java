@@ -83,6 +83,16 @@ public final class TargetFpsScenario implements Scenario {
                 return TargetFps.fps() > 0;
             });
             log(context, "own", all);
+            // Far under the target: all the way down, or, had that gained nothing, back to the player's settings.
+            waitFor(context, "all the way down", () -> {
+                Scene.minecraft().getFramerateLimitTracker().onInputReceived();
+                return TargetFps.step() == FrameTarget.STEPS || TargetFps.state() == FrameTarget.State.ELSEWHERE;
+            });
+            for (int i = 0; i < 20; i++) {
+                context.waitTicks(20);
+                context.runOnClient(minecraft -> minecraft.getFramerateLimitTracker().onInputReceived());
+            }
+            log(context, "own, later", all);
             play(context, 0, null);
             waitFor(context, "off", () -> TargetFps.state() == FrameTarget.State.OFF && shown() >= all);
             clicks(context);
@@ -109,7 +119,7 @@ public final class TargetFpsScenario implements Scenario {
         return context.computeOnClient(minecraft -> {
             FarConfig c = FarConfig.get();
             return c.maxDistantMobs + " " + c.maxDistantEntities + " " + c.mobMaxDistance + " " + c.impostorDistance + " "
-                    + c.birdDensity + " " + c.birdMaxDistance;
+                    + c.birdDensity + " " + c.birdMaxDistance + " " + c.animationMaxDistance;
         });
     }
 
@@ -128,12 +138,22 @@ public final class TargetFpsScenario implements Scenario {
         // Over the switch, for its tooltip.
         context.runOnClient(minecraft -> {
             if (TargetFps.state() != state) throw new AssertionError("targetfps: " + TargetFps.state() + ", not " + state);
+            // The rows greyed out say what the mod uses right now.
+            FarConfig c = FarConfig.get();
+            says("mobMaxDistance", TargetFps.mobDistance(c));
+            says("impostorDistance", TargetFps.pictureDistance(c));
+            says("birdDensity", TargetFps.birdDensity(c));
         });
         hover(context, "Target FPS");
         context.waitTicks(15);
         Scene.screenshot(context, this, name);
         context.setScreen(() -> null);
         context.runOnClient(minecraft -> FarConfig.get().debugHud = true);
+    }
+
+    private static void says(String name, int value) {
+        String text = row(net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString()).getMessage().getString();
+        if (!text.replaceAll("[^0-9]", "").equals(String.valueOf(value))) throw new AssertionError("targetfps: \"" + text + "\", not " + value);
     }
 
     /** The switch clicked on and off: the slider beside it comes and goes, its frame rate kept. */
@@ -146,7 +166,7 @@ public final class TargetFpsScenario implements Scenario {
             boolean shown = context.computeOnClient(minecraft -> visible(row("Target:"))), kept = context.computeOnClient(minecraft -> FarConfig.get().targetFpsOn);
             if (shown != on || kept != on) throw new AssertionError("targetfps: slider shown " + shown + ", target on " + kept + ", not " + on);
             context.runOnClient(minecraft -> {
-                for (String name : new String[]{"impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities", "birdDensity", "birdMaxDistance"}) {
+                for (String name : new String[]{"impostorDistance", "maxDistantMobs", "mobMaxDistance", "maxDistantEntities", "animationMaxDistance", "birdDensity", "birdMaxDistance"}) {
                     String label = net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString();
                     if (row(label).active == on) throw new AssertionError("targetfps: " + label + (on ? " can be changed" : " greyed out") + ", target on " + on);
                 }
