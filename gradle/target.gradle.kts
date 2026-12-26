@@ -196,6 +196,7 @@ run {
 extra["lhMixins"] = buildList {
     // The F3 screen's entries a mod can add came in 1.21.9.
     if (atLeast("1.21.9")) {
+        add("DebugOverlayMixin")
         add("DebugScreenEntriesMixin")
         add("DebugScreenEntryListMixin")
     }

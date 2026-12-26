@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.23.0 — 2026-12-25
+
+### Client
+
+#### Added
+- Hmm… did something just cross the night sky? 😉
+
 ## 0.22.1 — 2026-12-23
 
 ### Client

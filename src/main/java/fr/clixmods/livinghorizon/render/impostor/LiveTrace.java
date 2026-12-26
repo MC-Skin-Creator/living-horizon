@@ -76,7 +76,7 @@ public final class LiveTrace {
         THRESHOLD,
         /** Its picture on its way: nothing meanwhile, as without live tiles. */
         AWAITED,
-        /** Its picture neither baked nor on its way: its model. */
+        /** No picture can show it: its model. */
         UNBAKED,
         /** A sheet baked for the other shader, left out by the submission. */
         OTHER_SHEET,
@@ -221,9 +221,9 @@ public final class LiveTrace {
     /**
      * A figure pictured this frame ({@code GhostRenderer.picture}): its tile {@code live} (-1 for none),
      * the tile it is drawn from ({@code from}: its own or the one it took over from, -1 for none), and
-     * whether it took the live tiles' way ({@code claimed}).
+     * whether it took the live tiles' way ({@code claimed}); {@code model}, its model drawn until its tile is.
      */
-    public static void figure(UUID id, String kind, Object entity, Object owner, boolean claimed, int live, int from,
+    public static void figure(UUID id, String kind, Object entity, Object owner, boolean claimed, boolean model, int live, int from,
                               ImpostorAtlas.Sheet sheet, boolean shaderSheets, double ax, double ay, double az,
                               double distance, double pixels) {
         Track t = track(id);
@@ -233,7 +233,7 @@ public final class LiveTrace {
             if (t.onScreen) liveClaimsOnScreen++;
             else liveClaimsOffScreen++;
             if (live < 0) {
-                set(t, Outcome.MODEL, Cause.FULL);
+                set(t, Outcome.NOTHING, Cause.FULL);
             } else if (from >= 0) {
                 set(t, Outcome.LIVE, Cause.NONE);
                 ImpostorAtlas.Sheet drawnWith = SLOT_SHEETS.get(from);
@@ -246,7 +246,7 @@ public final class LiveTrace {
                     }
                 }
             } else {
-                set(t, Outcome.MODEL, notReady(t, entity, owner));
+                set(t, model ? Outcome.MODEL : Outcome.NOTHING, notReady(t, entity, owner));
             }
         } else if (sheet.octahedral() && sheet.forShader() != shaderSheets) {
             set(t, Outcome.NOTHING, Cause.OTHER_SHEET);

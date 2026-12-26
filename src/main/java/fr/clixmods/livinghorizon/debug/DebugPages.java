@@ -5,6 +5,10 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.debug.panel.Panel;
 import fr.clixmods.livinghorizon.debug.panel.Panel.Block;
 import fr.clixmods.livinghorizon.debug.panel.Panel.Row;
+import fr.clixmods.livinghorizon.render.CardMemory;
+import fr.clixmods.livinghorizon.render.FrameTarget;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
+import fr.clixmods.livinghorizon.ui.VideoMemoryText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -12,8 +16,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The debug panel's pages and the F3 screen's lines, made from numbers read beforehand
- * ({@link Readings}) and a translation: nothing here asks the game, so that a test can build
+ * What the debug panel and the F3 screen say of each {@link DebugTopic}, made from numbers read
+ * beforehand ({@link Facts}) and a translation: nothing here asks the game, so that a test can build
  * the panel from made-up numbers in every language and lay it out at every screen size.
  */
 public final class DebugPages {
@@ -36,15 +40,52 @@ public final class DebugPages {
      *
      * @param marks   how many mobs got each {@link Mark} last frame, by its ordinal
      * @param options whether each of {@link #OPTIONS} is on
-     * @param liveSide the live texture's side in pixels, 0 without one ({@code LiveTiles})
-     * @param liveUsed how many figures have a tile in it
      */
     public record Readings(String version, String tickMillis, String extractMillis, int drawn, int skipped,
                            int remembered, int chosen, int built, int waiting, int sent, int[] marks,
                            String depthState, boolean merged, int threads, int pending, int columns,
                            boolean occlusion, int hidden, String queries, String reach, int depthView,
                            boolean[] options, List<ProfileLines.Cost> costs, double allocatedKilobytes,
-                           int liveSide, int liveUsed) {
+                           Pictures pictures, Target target) {
+    }
+
+    /**
+     * Target FPS: what is asked, what was last judged, how far down (up when negative) the settings are and what they are now.
+     *
+     * @param wanted    0 when it is off
+     * @param elsewhere the target is missed, and not because of the mod
+     * @param cost      the milliseconds of each frame the mod takes, negative when not measured, of {@code frame}
+     */
+    public record Target(int wanted, int fps, int step, boolean elsewhere, int mobs, int distance, int birds,
+                         double cost, double frame) {
+        static final Target OFF = new Target(0, 0, 0, false, 0, 0, 0, -1, 0);
+    }
+
+    /**
+     * What is drawn in place of the distant mobs, and what it takes: the last frame's polygons and
+     * birds, the simplified images made and waiting, and their video memory.
+     *
+     * @param birds    whether the mod's birds are on
+     * @param simplified whether anything may be drawn as a simplified image
+     * @param failed   whether making them failed, for good
+     * @param mobLimit what the settings allow the mobs' pages, in bytes; {@code playerLimit} the players'
+     * @param liveSide the live texture's side in pixels, 0 without one ({@code LiveTiles})
+     * @param liveUsed how many figures have a tile in it
+     * @param card     the graphics card's own memory, as far as it says
+     * @param forecast what the images take of it, and may take with these settings
+     */
+    public record Pictures(int polygons, int triangles, int models, int modelPolygons, int impostors,
+                           boolean birds, int birdsDrawn, int birdModels, int birdPictures,
+                           boolean simplified, boolean failed, int sheets, int waiting,
+                           ImpostorAtlas.VideoMemory memory, long mobLimit, long playerLimit,
+                           int liveSide, int liveUsed, CardMemory card, CardMemory.Forecast forecast) {
+        /** Not read: no page shown needs it. */
+        static final Pictures NONE = new Pictures(0, 0, 0, 0, 0, false, 0, 0, 0, false, false, 0, 0,
+                new ImpostorAtlas.VideoMemory(0, 0, 0, 0), 0, 0, 0, 0, CardMemory.UNKNOWN, new CardMemory.Forecast(CardMemory.State.UNKNOWN, 0, CardMemory.UNKNOWN_BYTES, 0, 0, false));
+    }
+
+    /** All a {@link DebugTopic} may show: the readings, the frames' summary, the worst ones, and when their ages count from. */
+    public record Facts(Readings readings, FrameHistory.Summary summary, List<FrameHistory.Spike> spikes, long now) {
     }
 
     private DebugPages() {
@@ -55,49 +96,53 @@ public final class DebugPages {
         return severity == 2 ? OFF : severity == 1 ? SLOW : GREY;
     }
 
-    /** The mod's entries in the F3 debug options, and the end of each id: {@code livinghorizon:living_horizon_<id>}. */
-    public enum F3 {
-        MOBS("mobs"), TERRAIN("terrain"), COSTS("costs");
-
-        final String id;
-
-        F3(String id) {
-            this.id = id;
-        }
-
-        /** The key of its title in {@code lang/}. */
-        String titleKey() {
-            return "livinghorizon.debug.f3.title." + id;
-        }
-    }
-
-    /** The pages, in order: the mobs on screen, the far terrain and the optimisations, the costs, the spikes. */
-    public static final int MOBS = 0, TERRAIN = 1, COSTS = 2, SPIKES = 3, PAGES = 4;
-
-    /** Whether a page shows what {@link Readings} holds of the mobs and the far terrain: it costs a loop over every copy. */
-    public static boolean needsState(int page) {
-        return page == MOBS || page == TERRAIN;
-    }
-
-    /** Whether a page shows the cost of each section. */
-    public static boolean needsCosts(int page) {
-        return page == COSTS;
-    }
-
-    /** The F3 entry of the mobs on screen: the cost, the mobs, what became of each, two to a line. */
-    static List<Row> mobsRows(Lang lang, Readings r) {
+    /** What the mobs cost, and how many there are at each step. */
+    static List<Row> mobs(Lang lang, Readings r) {
         List<Row> rows = new ArrayList<>();
         rows.add(Row.of(lang.get(KEY + "hud.cost", r.tickMillis(), r.extractMillis(), r.drawn(), r.skipped()), GREY));
         rows.add(Row.of(lang.get(KEY + "hud.mobs", r.remembered(), r.chosen(), r.built(), r.waiting(), r.sent()), GREY));
-        rows.add(Row.of(live(lang, r.liveSide(), r.liveUsed()), GREY));
+        Target target = r.target();
+        if (target.wanted() > 0) {
+            rows.add(Row.of(lang.get(KEY + "hud.targetFps", target.wanted(), target.fps(),
+                    target.step() < 0 ? "+" + -target.step() : -target.step(), FrameTarget.STEPS,
+                    target.mobs(), target.distance(), target.birds()),
+                    target.elsewhere() ? OFF : target.step() > 0 ? SLOW : ON));
+            if (target.cost() >= 0) {
+                rows.add(Row.of(lang.get("livinghorizon.options.targetFps.cost", Profile.millis(target.cost() * 1e6),
+                        Profile.millis(target.frame() * 1e6)), GREY));
+            }
+        }
         return rows;
+    }
+
+    /** What is drawn in the mobs' place: polygons, birds, simplified images, then the video memory. */
+    static List<Block> pictures(Lang lang, Pictures p) {
+        List<Row> rows = new ArrayList<>();
+        rows.add(Row.of(lang.get(KEY + "f3.polygons", p.polygons(), p.triangles(), p.models(), p.modelPolygons(), p.impostors()), GREY));
+        if (p.birds()) rows.add(Row.of(lang.get(KEY + "f3.birds", p.birdsDrawn(), p.birdModels(), p.birdPictures()), GREY));
+        List<Block> blocks = new ArrayList<>();
+        blocks.add(Block.flowing(null, rows));
+        if (!p.simplified()) return blocks;
+        rows.add(p.failed() ? Row.of(lang.get(KEY + "f3.impostorsFailed"), OFF)
+                : Row.of(lang.get(KEY + "f3.impostors", p.sheets(), p.waiting()), GREY));
+        ImpostorAtlas.VideoMemory memory = p.memory();
+        rows.add(Row.of(lang.get(KEY + "f3.impostorMemory", VideoMemoryText.megabytes(memory.total()), VideoMemoryText.megabytes(memory.mobs()),
+                VideoMemoryText.megabytes(p.mobLimit()), VideoMemoryText.megabytes(memory.players()), VideoMemoryText.megabytes(p.playerLimit()),
+                VideoMemoryText.megabytes(memory.previews()), VideoMemoryText.megabytes(memory.baking())), GREY));
+        rows.add(Row.of(live(lang, p.liveSide(), p.liveUsed()), GREY));
+        CardMemory.Forecast forecast = p.forecast();
+        int color = VideoMemoryText.colorOf(forecast.state());
+        rows.add(Row.of(VideoMemoryText.card(lang, p.card()), color));
+        String warning = VideoMemoryText.warning(lang, forecast);
+        if (warning != null) rows.add(Row.of(warning, color));
+        return blocks;
     }
 
     /**
      * The live texture the octahedral pictures are drawn from under a shader pack: its size, the video
      * memory it takes (four bytes a pixel) and how many figures have a tile in it.
      */
-    static String live(Lang lang, int side, int used) {
+    public static String live(Lang lang, int side, int used) {
         return side == 0 ? lang.get("livinghorizon.impostors.live.none")
                 : lang.get("livinghorizon.impostors.live", side, side, (long) side * side * 4 >> 20, used);
     }
@@ -156,39 +201,26 @@ public final class DebugPages {
     }
 
     /**
-     * The panel, with the blocks of page {@code page} alone: the others are names, laid out only
-     * when shown. Built every frame.
+     * The panel, with the blocks of {@code shown} alone: the other pages are names, laid out only
+     * when shown. Built once a tick.
      *
      * @param graph  the frames to draw, or null
      * @param keys   the names of the keys that turn the pages back and forth, freeze the panel and reset it
-     * @param now    when the spikes' ages are counted from: the moment it was frozen, if it is
      * @param frozen whether the panel is frozen
      */
-    public static Panel panel(Lang lang, Readings r, FrameHistory.Summary summary, List<FrameHistory.Spike> spikes,
-                              FrameHistory.@Nullable Graph graph, String[] keys, long now, boolean frozen, int page) {
+    public static Panel panel(Lang lang, Facts facts, FrameHistory.@Nullable Graph graph, String[] keys, boolean frozen,
+                              DebugTopic shown) {
+        FrameHistory.Summary summary = facts.summary();
         List<Row> header = List.of(new Row(new String[]{lang.get(KEY + "panel.fps", summary.fps()),
                 lang.get(KEY + "panel.frame", Profile.millis(summary.averageNanos())),
                 lang.get(KEY + "panel.slow", Profile.millis(summary.slowNanos())),
                 lang.get(KEY + "panel.worst", FrameHistory.WORST_SECONDS, Profile.millis(summary.worstNanos()))},
                 new int[]{summary.fps() >= 60 ? ON : summary.fps() >= 30 ? SLOW : OFF, WHITE, GREY, GREY}));
-        int shown = Math.floorMod(page, PAGES);
-        String[] names = {"mobs", "terrain", "costs", "spikes"};
-        List<Panel.Page> pages = new ArrayList<>(PAGES);
-        for (int i = 0; i < PAGES; i++) {
-            List<Block> blocks = i != shown ? List.of() : switch (i) {
-                case MOBS -> List.of(Block.flowing(null, mobsRows(lang, r)), Block.table(null, marks(lang, r), false, true, false, true));
-                case TERRAIN -> List.of(Block.flowing(null, terrain(lang, r)),
-                        Block.table(lang.get(KEY + "hud.opts"), options(lang, r), false, false));
-                case COSTS -> costs(lang, r);
-                default -> spikes(lang, summary, spikes, now);
-            };
-            pages.add(new Panel.Page(lang.get(KEY + "panel.page." + names[i]), blocks));
-        }
-        return new Panel(lang.get(KEY + "hud.title") + " v" + r.version(), frozen ? lang.get(KEY + "panel.frozen") : null,
-                header, graph, lang.get(KEY + "panel.hint", keys[0], keys[1], keys[2], keys[3]), pages);
+        return new Panel(lang.get(KEY + "hud.title") + " v" + facts.readings().version(), frozen ? lang.get(KEY + "panel.frozen") : null,
+                header, graph, lang.get(KEY + "panel.hint", keys[0], keys[1], keys[2], keys[3]), DebugTopic.pages(lang, facts, shown));
     }
 
-    private static List<Block> costs(Lang lang, Readings r) {
+    static List<Block> costs(Lang lang, Readings r) {
         List<Row> rows = new ArrayList<>();
         rows.add(Row.cells(WHITE, "", lang.get(KEY + "panel.col.last"), lang.get(KEY + "panel.col.average"),
                 lang.get(KEY + "panel.col.worst"), lang.get(KEY + "panel.col.gpu"), lang.get(KEY + "panel.col.gpuWorst"), ""));
@@ -212,7 +244,7 @@ public final class DebugPages {
         return blocks;
     }
 
-    private static List<Block> spikes(Lang lang, FrameHistory.Summary summary, List<FrameHistory.Spike> spikes, long now) {
+    static List<Block> spikes(Lang lang, FrameHistory.Summary summary, List<FrameHistory.Spike> spikes, long now) {
         List<Block> blocks = new ArrayList<>();
         blocks.add(Block.flowing(null, List.of(
                 Row.of(lang.get(KEY + "panel.spikeRule", Profile.millis(summary.usualNanos())), GREY),

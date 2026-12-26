@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
+import fr.clixmods.livinghorizon.compat.terrain.mod.DistantHorizonsSections.Holes;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -26,7 +27,7 @@ class DistantHorizonsCoarseTest {
         for (int shift = 0; shift <= 20; shift++) {
             // A block of chunk (x 2, z 1) of the 64-block section (sx 5, sz -3).
             int sx = 5, sz = -3, blockX = sx * 64 + 2 * 16 + 3, blockZ = sz * 64 + 16 + 7;
-            long mask = DistantHorizonsWorld.sectionMask(oneColumn(blockX, blockZ, shift), sx, sz, shift);
+            long mask = DistantHorizonsSections.sectionMask(oneColumn(blockX, blockZ, shift), sx, sz, shift);
             if (shift <= 4) {
                 // A column no wider than a chunk: that chunk alone.
                 assertEquals(1L << (2 * 4 + 1), mask, "shift " + shift);
@@ -41,9 +42,9 @@ class DistantHorizonsCoarseTest {
     void ignoresTheRestOfTheCoarseSection() {
         // Generated beside the 64-block section, in the same 128-block one: none of its chunks.
         int sx = 4, sz = 4;
-        long mask = DistantHorizonsWorld.sectionMask(oneColumn((sx + 1) * 64 + 5, sz * 64 + 5, 1), sx, sz, 1);
+        long mask = DistantHorizonsSections.sectionMask(oneColumn((sx + 1) * 64 + 5, sz * 64 + 5, 1), sx, sz, 1);
         assertEquals(0L, mask);
-        assertEquals(0L, DistantHorizonsWorld.sectionMask(new byte[64 * 64], sx, sz, 3));
+        assertEquals(0L, DistantHorizonsSections.sectionMask(new byte[64 * 64], sx, sz, 3));
     }
 
     @Test
@@ -52,9 +53,9 @@ class DistantHorizonsCoarseTest {
         for (int shift = 7; shift <= 20; shift++) {
             int sx = -7, sz = 9, wide = 1 << shift;
             byte[] over = oneColumn(sx * 64, sz * 64, shift);
-            assertEquals(0xFFFFL, DistantHorizonsWorld.sectionMask(over, sx, sz, shift), "shift " + shift);
+            assertEquals(0xFFFFL, DistantHorizonsSections.sectionMask(over, sx, sz, shift), "shift " + shift);
             byte[] beside = oneColumn(sx * 64 + wide, sz * 64, shift);
-            assertEquals(0L, DistantHorizonsWorld.sectionMask(beside, sx, sz, shift), "beside, shift " + shift);
+            assertEquals(0L, DistantHorizonsSections.sectionMask(beside, sx, sz, shift), "beside, shift " + shift);
         }
     }
 
@@ -62,7 +63,7 @@ class DistantHorizonsCoarseTest {
     private static final byte[] NONE = new byte[0];
 
     /** Sections of the levels given, each with every column generated, and none at the others. */
-    private static DistantHorizonsWorld.CoarseSections only(int... details) {
+    private static DistantHorizonsSections.Coarse only(int... details) {
         byte[] full = new byte[64 * 64];
         Arrays.fill(full, (byte) 1);
         return (detail, x, z) -> Arrays.stream(details).anyMatch(d -> d == detail) ? full : new byte[0];
@@ -71,42 +72,42 @@ class DistantHorizonsCoarseTest {
     @Test
     void fillsTheHolesOfAFinerSectionFromACoarserOne() throws Throwable {
         // From 3.5.0 a finer section still being generated leaves the coarser one drawn in its holes.
-        assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(oneColumn(3 * 64, -8 * 64, 0), 3, -8, 26, only(9)));
+        assertEquals(0xFFFFL, DistantHorizonsSections.withCoarser(oneColumn(3 * 64, -8 * 64, 0), 3, -8, 26, Holes.FILLED, only(9)));
         // A coarser one that exists but holds nothing here does not hide the ones over it.
-        DistantHorizonsWorld.CoarseSections emptyFirst =
+        DistantHorizonsSections.Coarse emptyFirst =
                 (detail, x, z) -> detail == 7 ? new byte[64 * 64] : only(11).at(detail, x, z);
-        assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(NONE, 3, -8, 26, emptyFirst));
+        assertEquals(0xFFFFL, DistantHorizonsSections.withCoarser(NONE, 3, -8, 26, Holes.FILLED, emptyFirst));
     }
 
     @Test
     void leavesTheHolesThatOlderVersionsLeave() throws Throwable {
         // Up to 3.4.1 (15, then 14) the finest section that exists is drawn alone: a mob over one of its holes is over the void.
         for (int coarsest : new int[]{14, 15}) {
-            assertEquals(1L, DistantHorizonsWorld.withCoarser(oneColumn(3 * 64, -8 * 64, 0), 3, -8, coarsest, only(9)));
-            assertEquals(0L, DistantHorizonsWorld.withCoarser(new byte[64 * 64], 3, -8, coarsest, only(7)));
+            assertEquals(1L, DistantHorizonsSections.withCoarser(oneColumn(3 * 64, -8 * 64, 0), 3, -8, coarsest, Holes.LEFT, only(9)));
+            assertEquals(0L, DistantHorizonsSections.withCoarser(new byte[64 * 64], 3, -8, coarsest, Holes.LEFT, only(7)));
             // The same between two coarser ones, where there is no finest.
-            DistantHorizonsWorld.CoarseSections holed =
+            DistantHorizonsSections.Coarse holed =
                     (detail, x, z) -> detail == 7 ? oneColumn(3 * 64, -8 * 64, 1) : only(8).at(detail, x, z);
-            assertEquals(1L, DistantHorizonsWorld.withCoarser(NONE, 3, -8, coarsest, holed));
-            assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(NONE, 3, -8, coarsest, only(9)));
+            assertEquals(1L, DistantHorizonsSections.withCoarser(NONE, 3, -8, coarsest, Holes.LEFT, holed));
+            assertEquals(0xFFFFL, DistantHorizonsSections.withCoarser(NONE, 3, -8, coarsest, Holes.LEFT, only(9)));
         }
     }
 
     @Test
     void looksAsFarAsItsCoarsestSections() throws Throwable {
         for (int detail = 7; detail <= 26; detail++) {
-            assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(NONE, 100, -100, 26, only(detail)), "detail " + detail);
+            assertEquals(0xFFFFL, DistantHorizonsSections.withCoarser(NONE, 100, -100, 26, Holes.FILLED, only(detail)), "detail " + detail);
         }
         // From 3.3 to 3.4.1 there is nothing past 14, nor is it asked.
-        assertEquals(0L, DistantHorizonsWorld.withCoarser(NONE, 100, -100, 14, only(15)));
-        assertEquals(0L, DistantHorizonsWorld.withCoarser(NONE, 100, -100, 26, only()));
+        assertEquals(0L, DistantHorizonsSections.withCoarser(NONE, 100, -100, 14, Holes.LEFT, only(15)));
+        assertEquals(0L, DistantHorizonsSections.withCoarser(NONE, 100, -100, 26, Holes.FILLED, only()));
     }
 
     @Test
     void asksNoCoarserSectionOnceEveryChunkIsHeld() throws Throwable {
         byte[] full = new byte[64 * 64];
         Arrays.fill(full, (byte) 1);
-        assertEquals(0xFFFFL, DistantHorizonsWorld.withCoarser(full, 1, 1, 26, (detail, x, z) -> {
+        assertEquals(0xFFFFL, DistantHorizonsSections.withCoarser(full, 1, 1, 26, Holes.FILLED, (detail, x, z) -> {
             throw new AssertionError("asked detail " + detail);
         }));
     }
