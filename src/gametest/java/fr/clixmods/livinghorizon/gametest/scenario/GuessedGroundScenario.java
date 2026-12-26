@@ -61,16 +61,18 @@ public final class GuessedGroundScenario implements Scenario {
         Scene.command(world, "gamerule advance_time false");
         Scene.command(world, "time set noon");
         Scene.command(world, "weather clear");
+        // Of the looks that compared something: from 3.4, Distant Horizons answers no read for a minute at a
+        // time while it makes its terrain on a slow machine, the last look's among them now and then.
         int[] last = null;
         for (int round = 0; round < 18; round++) {
             context.waitTicks(200);
             int[] counts = count(context, (round + 1) * 10);
-            last = counts;
+            if (counts[0] > 0) last = counts;
             if (counts[1] > 20 && round >= 5) break;
         }
         Scene.screenshotFrame(context, this, "guessed");
-        if (last != null && last[0] == 0) throw new AssertionError("guessedground: no column read directly, nothing was compared");
-        if (last != null && last[2] > Math.max(2, last[1] / 20)) {
+        if (last == null) throw new AssertionError("guessedground: no column read directly, nothing was compared");
+        if (last[2] > Math.max(2, last[1] / 20)) {
             throw new AssertionError("guessedground: " + last[2] + " guessed mobs judged over the void where Distant Horizons has terrain, of "
                     + last[1]);
         }
