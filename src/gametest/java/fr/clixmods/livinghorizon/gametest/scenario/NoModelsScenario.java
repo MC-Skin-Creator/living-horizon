@@ -21,8 +21,9 @@ import java.util.Locale;
  * on screen: the settings count, not the zoom. Looked at every tick, from before they come.
  */
 public final class NoModelsScenario implements Scenario {
-    private static final String[] MOBS = {"cow", "pig", "sheep", "chicken", "horse", "wolf", "villager", "zombie",
-            "skeleton", "creeper", "spider", "goat"};
+    /** None that burns in daylight: a zombie and a skeleton died before the last pictures were counted. */
+    private static final String[] MOBS = {"cow", "pig", "sheep", "chicken", "horse", "wolf", "villager", "husk",
+            "witch", "creeper", "spider", "goat"};
 
     private int models, byTheGame;
 

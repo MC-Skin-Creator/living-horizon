@@ -669,7 +669,7 @@ public final class GhostRenderer {
                 add(frame, minecraft, eye, body, mountState, false, Mark.PLAYER, config, live.getUUID());
             } else if (player.showsPuppet(config)) {
                 Entity puppet = player.puppet();
-                if (tooFar(puppet, eye, config.playerMaxDistance)) continue;
+                if (tooFar(puppet, eye, TargetFps.playerDistance(config))) continue;
                 if (skipped(puppet, false)) continue;
                 if (debug) DebugMarks.mark(puppet, Mark.PLAYER);
                 Entity mount = config.showVehicles ? player.mountPuppet() : null;
@@ -708,9 +708,12 @@ public final class GhostRenderer {
         if (LiveTrace.on) LiveTrace.endFrame(ImpostorAtlas.octahedralLive(), LiveTiles.used());
         fr.clixmods.livinghorizon.debug.Allocation.endFrame(allocated);
         Stats.extract(System.nanoTime() - started, drawn, skipped);
-        Profile.record(Profile.Section.EXTRACT, System.nanoTime() - started);
+        long ended = System.nanoTime();
+        Profile.record(Profile.Section.EXTRACT, ended - started);
+        FrameCost.spent(started, ended);
         Profile.frame();
         fr.clixmods.livinghorizon.debug.PerfLog.frame();
+        TargetFps.frame();
         if (debug) DebugMarks.end();
     }
 
@@ -767,7 +770,7 @@ public final class GhostRenderer {
 
     /** How far a remembered or sent figure of the mobs' list is drawn: the mobs' distance, or the other entities'. */
     private static int maxDistance(Entity entity, FarConfig config) {
-        return creature(entity) ? config.mobMaxDistance : config.entityMaxDistance;
+        return creature(entity) ? TargetFps.mobDistance(config) : TargetFps.entityDistance(config);
     }
 
     /** Copies left out, with no recent answer saying so, as they took over from their mob: for the game tests. */
@@ -906,7 +909,7 @@ public final class GhostRenderer {
                 ? memory.glance(shown) : null;
         // Behind terrain at a glance too, while the depth says which are.
         boolean hides = rows != null && config.hideOccludedMobs && Occlusion.atAGlance();
-        int tick = memory.clock(), glances = 0;
+        int tick = memory.clock(), glances = 0, mobDistance = TargetFps.mobDistance(config), entityDistance = TargetFps.entityDistance(config);
         for (int row = 0; row < shown.size(); row++) {
             // What its row answered already this frame: terrain under it, and not hidden.
             boolean grounded = false, showing = false;
@@ -916,7 +919,7 @@ public final class GhostRenderer {
                 if (!config.shows(creature)) continue;
                 double dx = rows.x(row) - eyeX, dy = rows.y(row) - eyeY, dz = rows.z(row) - eyeZ;
                 double square = dx * dx + dy * dy + dz * dz;
-                int limit = creature ? config.mobMaxDistance : config.entityMaxDistance;
+                int limit = creature ? mobDistance : entityDistance;
                 double width = rows.width(row), tall = rows.tall(row);
                 // Where the spyglass looks, as far as it looks.
                 if (limit > 0 && square > (double) limit * limit
@@ -961,7 +964,7 @@ public final class GhostRenderer {
             }
             // Where the spyglass looks, as far as it looks.
             boolean creature = mob.creature(puppet);
-            if (!config.shows(creature) || tooFar(puppet, eye, creature ? config.mobMaxDistance : config.entityMaxDistance)
+            if (!config.shows(creature) || tooFar(puppet, eye, creature ? mobDistance : entityDistance)
                     && !memory.foresight().inScope(puppet.getX(), puppet.getY() + puppet.getBbHeight() / 2, puppet.getZ())) continue;
             // However close: a copy is only kept while the real mob is not sent. One the server
             // should send there and does not is forgotten within seconds (MobMemory.reconcile).
@@ -1190,7 +1193,7 @@ public final class GhostRenderer {
                 made = true;
             }
             if (!drawable(dispatcher, puppet)) continue;
-            if (tooFar(puppet, eye, config.playerMaxDistance)) continue;
+            if (tooFar(puppet, eye, TargetFps.playerDistance(config))) continue;
             if (skipped(puppet, true)) continue;
             RestingPuppet.Look look = puppet.look();
             // On what they rode when they logged off: the mount drawn under them, they seated on it.

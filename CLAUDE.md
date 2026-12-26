@@ -1039,8 +1039,8 @@ come back, add it here in the same pull request: this file is what the next sess
   screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
   targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`), and the live
   tiles' texture under a shader pack (`LiveTiles.memory`). Anything new
-  the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
-  `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
+  the impostors allocate on the GPU counts itself there. The budget (`GraphicsMemory.budget`,
+  `ImpostorAtlas.memory`) counts the pages and their glow layers. The `videomemory` scenario compares the count with
   OpenGL's own sizes, level by level.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
@@ -1611,6 +1611,30 @@ come back, add it here in the same pull request: this file is what the next sess
   choice after a mob is forgotten waits five ticks for the others (`MobMemory.chooseIn`), and
   the chunks the client holds are asked for once a second. The `seedtravel` scenario measures
   all of it with those settings, `glance` checks that the same copies are drawn either way.
+- **The debug panel only there with the interface hidden (F1)**: from 1.21.9 the game's
+  `showDebugScreen()` says yes as soon as one F3 line is kept on without F3 (F3 + F6), and the panel
+  gave its place to an F3 screen that was not open. `DebugHud.f3Open` asks whether F3 itself is open;
+  the panel goes with F1, as F3 does, and starts under those lines (`DebugOverlayMixin`). The
+  `debugpanel` scenario checks it.
+- **A debug line in F3 but not on the panel, or the other way round**: anything the mod says of itself
+  belongs to a `DebugTopic` (`blocks`), which every view goes through (the panel's pages, the F3
+  entries, the performance log). Never write a line into one view alone. An entry's id is kept in the
+  player's file of F3 lines: never rename one.
+- **The graphics card's memory unknown or wrong** (the bar above the settings missing, an error with
+  room left): `GraphicsMemory` has only what the driver says; without `GL_NVX_gpu_memory_info`,
+  `GL_ATI_meminfo` or Vulkan's memory budget the free part is unknown and nothing is an error. The
+  system's total comes from OSHI, which tops out at 4 GB on some Windows drivers and is then left
+  out. llvmpipe answers random numbers: a renderer of the processor's is unknown
+  (`CardMemory.drawsOnProcessor`). A setting off (*Simplified Mobs* and the rest) counts for nothing (`PictureNeed.Settings.limit`).
+  What the images would take with other settings is an estimate (`PictureNeed`, from the looks met): a
+  setting that changes how large or how many sheets are goes into it, or the bar above the settings
+  does not move with it; the `videomemoryleft` scenario compares it with what they then take.
+  How much they may take is `GraphicsMemory.budget()`, never `impostorMobMemory` read alone: with *Automatic
+  Picture Memory* on (the default) it follows what is free (`CardMemory.automatic`), and a test that needs a
+  given limit turns it off.
+  "129 of 96 MB" in red with it on (591 MB free of 4 GB): a quarter of so little was less than the images in
+  use, and a new look without room is not drawn at all. It has a floor and grows while the card has room
+  (`GraphicsMemory.grow`); the `automaticmemory` scenario checks it. The budgets count the glow layers too.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in
@@ -1712,6 +1736,17 @@ come back, add it here in the same pull request: this file is what the next sess
   Photon): it was held at so many pixels at least, and a pack draws anything that glows far brighter,
   a faint halo as solid as its core. `LightSize` gives a light its own size and fades it once too small,
   and `SkyGlow.round` has no edge. The `skylight` scenario checks it, with `--shaders` too.
+- **More or fewer distant mobs, players or birds than the settings say, or coming and going by the minute** (*Target
+  FPS* on): it moves how many and how far, both ways, to hold the frame rate, and nothing else (`AdjustedSettings`: never
+  Simplification Distance); the debug panel's *Mobs* page and the row's tooltip say how far. Whatever is drawn far away reads those settings through `render/TargetFps`, never
+  `FarConfig`'s fields, or the target does nothing there; a screen or a preset reads the fields. `FrameTargetTest`
+  plays made-up games: add one there for a frame rate it handles badly, and the `targetfps` scenario checks the herd. The horizon left empty
+  though the frame rate gained nothing: two looks compared without what the frames waver by (`Look.unsure`; 14 to 16 frames
+  a second in the game test read as a gain). The tooltip's milliseconds are the mod's on the game's thread only, never the graphics card's.
+- **A setting changed in the menu doing nothing until it is closed** (single player; *Max Mobs* or *Mob Render Distance* up
+  and no mob more, fewer at once when down): the settings pause the game, and the mod's tick stopped with it.
+  `MobMemory.tickPaused` chooses, guesses and builds meanwhile; a new setting that acts in the tick needs its part
+  there. The `pausedsettings` scenario checks it.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.

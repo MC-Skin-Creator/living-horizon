@@ -143,7 +143,12 @@ public record ImpostorKey(String type, long appearance, int posture) {
      * of {@link ImpostorViews#HEIGHTS}. A few per look of a phantom, a ghast, a vehicle or a
      * rider on one; {@link #seenFrom} puts a key back each time it is asked for.
      */
-    private static final Map<ImpostorKey, Integer> HEIGHTS = new HashMap<>();
+    private static final Map<ImpostorKey, Seen> HEIGHTS = new HashMap<>();
+
+    /** A flying figure's own key, and the height it is pictured from. */
+    private record Seen(ImpostorKey figure, int height) {
+    }
+
     /** Mixed into the key of a figure pictured from a height, so that it never meets the same figure standing. */
     private static final long HEIGHT_SALT = 0x5EE7F20L;
 
@@ -154,7 +159,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
      */
     public static ImpostorKey seenFrom(ImpostorKey key, int height) {
         ImpostorKey seen = new ImpostorKey(key.type, key.appearance * 31 + HEIGHT_SALT * (height + 1));
-        HEIGHTS.putIfAbsent(seen, height);
+        HEIGHTS.putIfAbsent(seen, new Seen(key, height));
         return seen;
     }
 
@@ -198,13 +203,13 @@ public record ImpostorKey(String type, long appearance, int posture) {
      * figure pictured standing, the way most are, level with it and from its feet.
      */
     public static float elevation(ImpostorKey key) {
-        Integer height = HEIGHTS.get(key);
-        if (height == null) {
+        Seen seen = HEIGHTS.get(key);
+        if (seen == null) {
             // A picture of a movement is seen from the height its resting picture is.
             Walk walk = WALKS.get(key);
-            if (walk != null) height = HEIGHTS.get(walk.rest());
+            if (walk != null) seen = HEIGHTS.get(walk.rest());
         }
-        return height == null ? Float.NaN : ImpostorViews.HEIGHTS[height];
+        return seen == null ? Float.NaN : ImpostorViews.HEIGHTS[seen.height];
     }
 
     /**
@@ -326,6 +331,24 @@ public record ImpostorKey(String type, long appearance, int posture) {
     /** What an octahedral key stands for, null for a classic one. */
     public static @Nullable Octahedral octahedral(ImpostorKey key) {
         return OCTAHEDRAL.get(key);
+    }
+
+    /** What {@link #figure} found on its way to the figure: a step of its walk, a height it is seen from. */
+    record Figure(ImpostorKey key, boolean walking, boolean flying) {
+    }
+
+    /** The figure {@code key} is a picture of: at rest, standing, however the picture is baked. */
+    static Figure figure(ImpostorKey key) {
+        boolean walking = false, flying = false;
+        while (true) {
+            Octahedral octa = OCTAHEDRAL.get(key);
+            Walk walk = WALKS.get(key);
+            Seen seen = HEIGHTS.get(key);
+            if (octa == null && walk == null && seen == null) return new Figure(inPosture(key, STANDING), walking, flying);
+            key = octa != null ? octa.classic() : walk != null ? walk.rest() : seen.figure();
+            walking |= octa == null && walk != null;
+            flying |= octa == null && walk == null;
+        }
     }
 
     /** The classic key an octahedral one stands for; the key itself for a classic one. */

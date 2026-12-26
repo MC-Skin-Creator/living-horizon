@@ -3,7 +3,6 @@ package fr.clixmods.livinghorizon.mixin;
 // The F3 entries exist from 1.21.9.
 //? if >=1.21.9 {
 import fr.clixmods.livinghorizon.debug.DebugHudEntry;
-import fr.clixmods.livinghorizon.debug.FakeEntitiesDebugEntry;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
 import net.minecraft.resources.Identifier;
@@ -17,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The mod's entry, registered with the game's own, before any debug option is read. */
+/** The mod's entries, registered with the game's own, before any debug option is read. */
 @Mixin(DebugScreenEntries.class)
 abstract class DebugScreenEntriesMixin {
     // From 26.4 the entries are a client registry, filled by bootstrap.
@@ -25,7 +24,6 @@ abstract class DebugScreenEntriesMixin {
     /*@Inject(method = "bootstrap", at = @At("TAIL"))
     private static void livinghorizon$register(WritableRegistry<DebugScreenEntry> registry, CallbackInfo ci) {
         for (DebugHudEntry entry : DebugHudEntry.ALL) Registry.register(registry, entry.id, entry);
-        Registry.register(registry, FakeEntitiesDebugEntry.ID, new FakeEntitiesDebugEntry());
     }
     *///?} else {
     @Shadow
@@ -36,7 +34,6 @@ abstract class DebugScreenEntriesMixin {
     @Inject(method = "<clinit>", at = @At("TAIL"))
     private static void livinghorizon$register(CallbackInfo ci) {
         for (DebugHudEntry entry : DebugHudEntry.ALL) register(entry.id, entry);
-        register(FakeEntitiesDebugEntry.ID, new FakeEntitiesDebugEntry());
     }
     //?}
 }

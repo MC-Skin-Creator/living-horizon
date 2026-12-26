@@ -67,12 +67,13 @@ public final class PanelLayout {
 
     /**
      * Lays page {@code page} of the panel out for a screen of {@code width} by {@code height} GUI
-     * pixels, its part {@code part}: both wrap round.
+     * pixels, its part {@code part}: both wrap round. The {@code top} first pixels are left alone:
+     * something else is written there.
      */
-    public static Laid lay(PanelCanvas canvas, Panel panel, int width, int height, int page, int part) {
+    public static Laid lay(PanelCanvas canvas, Panel panel, int width, int height, int top, int page, int part) {
         int rowHeight = canvas.lineHeight() + 1;
         int maxWidth = Math.max(40, width - 2 * (MARGIN + PAD));
-        int maxHeight = Math.max(rowHeight, height - 2 * (MARGIN + PAD));
+        int maxHeight = Math.max(rowHeight, height - top - 2 * (MARGIN + PAD));
         int wrap = Math.min(maxWidth, Math.max(WRAP, maxWidth / 2 - COLUMN_GAP));
 
         List<Line> header = flow(canvas, panel.header(), maxWidth, rowHeight);
@@ -101,7 +102,7 @@ public final class PanelLayout {
         Part laidPart = parts.get(shownPart);
 
         List<Op> ops = new ArrayList<>();
-        int x = MARGIN + PAD, y = MARGIN + PAD, used = 0;
+        int x = MARGIN + PAD, y = top + MARGIN + PAD, used = 0;
         Panel.Row title = titleRow(panel, current.name(), shownPage + 1, pages, shownPart + 1, parts.size(), hint);
         for (Line line : flow(canvas, List.of(title), maxWidth, rowHeight)) {
             used = Math.max(used, draw(ops, line, x, y));
@@ -129,9 +130,9 @@ public final class PanelLayout {
         }
         if (!laidPart.columns().isEmpty()) used = Math.max(used, columnX - COLUMN_GAP - x);
         int right = x + used + PAD, bottomEdge = bottom + PAD;
-        ops.add(0, new Op(MARGIN, MARGIN, right - MARGIN, bottomEdge - MARGIN, BACKDROP, null));
+        ops.add(0, new Op(MARGIN, top + MARGIN, right - MARGIN, bottomEdge - top - MARGIN, BACKDROP, null));
         ops.add(1, new Op(x, rule, used, 1, RULE, null));
-        return new Laid(ops, shownPage, parts.size(), shownPart, current.name(), MARGIN, MARGIN, right, bottomEdge);
+        return new Laid(ops, shownPage, parts.size(), shownPart, current.name(), MARGIN, top + MARGIN, right, bottomEdge);
     }
 
     private static int headerHeight(int titleLines, List<Line> header, boolean graph, int rowHeight) {

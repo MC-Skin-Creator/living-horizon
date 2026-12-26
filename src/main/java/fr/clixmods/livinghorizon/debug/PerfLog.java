@@ -164,7 +164,7 @@ public final class PerfLog {
         }
         // The debug panel as it reads now: the counts of mobs, pictures, occlusion and the far terrain.
         try {
-            for (String line : DebugHud.f3Lines()) out.add("panel " + line.replaceAll("§.", ""));
+            for (String line : DebugHud.lines()) out.add("panel " + line.replaceAll("§.", ""));
         } catch (RuntimeException e) {
             out.add("panel unavailable: " + e);
         }

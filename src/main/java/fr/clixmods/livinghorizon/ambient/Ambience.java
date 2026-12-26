@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
@@ -532,8 +533,8 @@ public final class Ambience {
             return;
         }
         // Never farther than they can be seen: without a far terrain, the fog ends at the render distance.
-        double reach = Math.min(Math.max(100, config.birdMaxDistance), Math.max(100, seenWithin()));
-        double density = Math.max(0, config.birdDensity) / 100.0;
+        double reach = Math.min(Math.max(100, TargetFps.birdDistance(config)), Math.max(100, seenWithin()));
+        double density = Math.max(0, TargetFps.birdDensity(config)) / 100.0;
         boolean day = current.isBrightOutside();
         boolean rain = current.isRaining();
 

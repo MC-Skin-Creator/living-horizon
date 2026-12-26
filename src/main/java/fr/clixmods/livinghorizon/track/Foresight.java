@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -288,7 +289,8 @@ public final class Foresight {
 
     /** Blocks around the player it foresees by itself: as far as mobs are drawn, and a little more. */
     private static int reach(FarConfig config) {
-        return config.mobMaxDistance > 0 ? config.mobMaxDistance + 64 : UNLIMITED_REACH;
+        int most = TargetFps.mobDistance(config);
+        return most > 0 ? most + 64 : UNLIMITED_REACH;
     }
 
     // --- Who works them out ----------------------------------------------------------------
@@ -688,7 +690,7 @@ public final class Foresight {
         }
         Scope seen = scope;
         return new Wanting(copied, here, seen, seen == null ? new long[0] : coneChunks(seen), x, y, z, reach(config),
-                config.most(true, Integer.MAX_VALUE));
+                TargetFps.most(config, true, Integer.MAX_VALUE));
     }
 
     /**
@@ -743,8 +745,8 @@ public final class Foresight {
         long from = version;
         from = from * 31 + SeedDraws.chunk(Mth.floor(x) >> 4, Mth.floor(z) >> 4);
         from = from * 31 + (seen == null ? 0 : seen.key());
-        from = from * 31 + config.mobMaxDistance;
-        from = from * 31 + config.maxDistantMobs;
+        from = from * 31 + TargetFps.mobDistance(config);
+        from = from * 31 + TargetFps.most(config, true, Integer.MAX_VALUE);
         from = from * 31 + (config.seedMobs ? 1 : 0);
         if (from == wantedFrom) return null;
         wantedFrom = from;

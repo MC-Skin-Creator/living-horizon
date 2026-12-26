@@ -54,7 +54,7 @@ public final class FarConfig {
     @SerializedName(value = "depthOcclusion", alternate = "voxyOcclusion")
     public boolean depthOcclusion = true;
 
-    private static final int CURRENT = 18;
+    private static final int CURRENT = 19;
 
     /** The game's own namespace, the one an id without a colon belongs to. */
     private static final String GAME = "minecraft";
@@ -312,6 +312,8 @@ public final class FarConfig {
 
     /** Percent: how many birds, all kinds together. 100 is the usual; 0 none; 500 five times as many. */
     public int birdDensity = 100;
+    /** The last numbers of the birds' sliders. */
+    public static final int MAX_BIRD_DENSITY = 500, MAX_BIRD_DISTANCE = 3000;
 
     /** Blocks: how far away birds can be. */
     public int birdMaxDistance = 800;
@@ -337,6 +339,17 @@ public final class FarConfig {
 
     /** The easter eggs: secret, never described anywhere a player reads. Only pictures, on this screen. */
     public boolean easterEggs = true;
+
+    /**
+     * "Target FPS": how far and how many go up from the player's settings while the game holds
+     * {@link #targetFps}, and down while it does not ({@code render/TargetFps}). They keep the player's
+     * numbers here, used again as soon as it is off. No preset sets it.
+     */
+    public boolean targetFpsOn = false;
+    /** Frames a second to hold, kept while {@link #targetFpsOn} is off. */
+    public int targetFps = 60;
+    /** Range of {@link #targetFps}. */
+    public static final int MIN_TARGET_FPS = 30, MAX_TARGET_FPS = 240;
     /** Before version 10, {@link #easterEggs} for the one there was; read once, then dropped. */
     private @Nullable Boolean ufo;
 
@@ -494,18 +507,25 @@ public final class FarConfig {
     public boolean impostorOctaBands = false;
 
     /**
+     * The video memory the impostor pictures may take follows what the graphics card has free
+     * ({@link fr.clixmods.livinghorizon.render.CardMemory#automatic}); off, the two numbers below.
+     */
+    public boolean impostorMemoryAuto = true;
+
+    /**
      * Megabytes of video memory the mobs' impostor pictures may take, apart from the players':
      * taken only as looks are met, the picture used longest ago making room when full.
      */
-    public int impostorMobMemory = 1024;
+    public int impostorMobMemory = USUAL_MOB_MEMORY;
 
     /**
      * Megabytes of video memory the players' impostor pictures may take (riders with what they
      * ride included), apart from the mobs'. Thrown away a minute after their last use.
      */
-    public int impostorPlayerMemory = 512;
+    public int impostorPlayerMemory = USUAL_PLAYER_MEMORY;
 
-    /** Ranges of the two above, in megabytes. */
+    /** What the two above start at, and their ranges, in megabytes. */
+    public static final int USUAL_MOB_MEMORY = 1024, USUAL_PLAYER_MEMORY = 512;
     public static final int MIN_MOB_MEMORY = 64, MAX_MOB_MEMORY = 4096, MIN_PLAYER_MEMORY = 32, MAX_PLAYER_MEMORY = 2048;
 
     /**
@@ -901,6 +921,11 @@ public final class FarConfig {
             // are, now that thousands of copies walking unseen were found to be most of the tick.
             config.optFreezeHidden = true;
         }
+        if (config.version < 19) {
+            // The pictures' memory follows the graphics card, unless the player had chosen it.
+            config.impostorMemoryAuto = config.impostorMobMemory == USUAL_MOB_MEMORY
+                    && config.impostorPlayerMemory == USUAL_PLAYER_MEMORY;
+        }
         // Written by hand out of range: the nearest end.
         // Birds are never octahedral.
         if (config.impostorBirds.octahedral()) config.impostorBirds = Simplification.CLASSIC;
@@ -912,6 +937,7 @@ public final class FarConfig {
         config.impostorAnimationDistance = Math.clamp(config.impostorAnimationDistance, MIN_ANIMATION_DISTANCE,
                 MAX_ANIMATION_DISTANCE);
         config.impostorTurnDistance = Math.clamp(config.impostorTurnDistance, MIN_TURN_DISTANCE, MAX_TURN_DISTANCE);
+        config.targetFps = Math.clamp(config.targetFps, MIN_TARGET_FPS, MAX_TARGET_FPS);
         config.version = CURRENT;
     }
 

@@ -4,6 +4,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SeedTravelScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryLeftScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.AutomaticMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
@@ -52,6 +54,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.ImpostorCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorEdgesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorLongMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorScreenScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ImpostorViewsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSharingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ImpostorTurnScenario;
@@ -79,6 +82,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.MixedPicturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SimplificationModesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.EndReturnScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.PausedSettingsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.TargetFpsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
@@ -192,6 +197,10 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new LiveReloadScenario(),
             new OctaFullScenario(),
             new VideoMemoryScenario(),
+            new VideoMemoryLeftScenario(),
+            new AutomaticMemoryScenario(),
+            new TargetFpsScenario(),
+            new PausedSettingsScenario(),
             OctaOptionsScenario.underShaders(),
             new BirdCostScenario(),
             new ImpostorSizeScenario(),
@@ -203,6 +212,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new ImpostorEdgesScenario(),
             new ImpostorLongMobsScenario(),
             new ImpostorScreenScenario(),
+            new ImpostorViewsScenario(),
             new ImpostorTurnScenario(),
             new LightingScenario(),
             new PhotonVoxyScenario(),

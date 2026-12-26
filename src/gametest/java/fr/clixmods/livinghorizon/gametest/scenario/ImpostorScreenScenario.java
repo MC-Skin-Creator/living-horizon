@@ -1,10 +1,15 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
+import fr.clixmods.livinghorizon.render.CardMemory;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
+import fr.clixmods.livinghorizon.render.impostor.OrbitCamera;
+import fr.clixmods.livinghorizon.render.impostor.SheetLayer;
 import fr.clixmods.livinghorizon.ui.ImpostorScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -17,13 +22,18 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The impostor screen with two figures of one name: villagers in two outfits. The atlas hands
  * its figures out in order of last use, which the world changes every frame; the screen must
  * keep its rows in place whatever that order. The villagers stand close, drawn by the game
  * itself, so that only this scenario uses their pictures: once in one order, once in the other,
- * a screenshot after each, which must be the same.
+ * a screenshot after each, which must be the same. Then, at GUI scale 2, the mouse: a row chosen,
+ * the list's bar dragged, the figure turned round; and each view and layer of an octahedral figure,
+ * a screenshot each, which must show something of its own.
  */
 public final class ImpostorScreenScenario implements Scenario {
     private static final String[] PROFESSIONS = {"farmer", "librarian"};
@@ -64,7 +74,9 @@ public final class ImpostorScreenScenario implements Scenario {
                 throw new AssertionError("Expected two villager pictures, got " + keys.size() + " keys, " + baked + " baked");
             }
 
-            // Figures turning and walking on their cards would tell the two screenshots apart.
+            // So would the card's free memory, which other programs change.
+            context.runOnClient(minecraft -> GraphicsMemory.pretend(CardMemory.of(8L << 30, 5L << 30)));
+            // Figures turning and walking would tell the two screenshots apart.
             ImpostorScreen.still(true);
             context.setScreen(() -> new ImpostorScreen(null));
             context.runOnClient(minecraft -> keys.forEach(ImpostorAtlas::sheet));
@@ -84,50 +96,34 @@ public final class ImpostorScreenScenario implements Scenario {
                 }
             });
             context.waitTicks(60);
-            // A click on the first card opens its whole sheet, a second click goes back.
-            context.getInput().setCursorPos(62, 110);
-            context.getInput().pressMouse(0);
-            context.waitTicks(2);
-            boolean openedAtOne = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).opened() != null);
-            context.getInput().pressMouse(0);
-            context.waitTicks(2);
             // At GUI scale 2, as most players have it: the window's pixels are twice the screen's.
             context.runOnClient(minecraft -> minecraft.options.guiScale().set(2));
             // A new size makes the game work its GUI scale out again.
             context.getInput().resizeWindow(856, 480);
             context.setScreen(() -> new ImpostorScreen(null));
             context.waitTicks(5);
-            context.getInput().setCursorPos(124, 220);
-            context.getInput().pressMouse(0);
-            context.waitTicks(2);
-            boolean opened = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).opened() != null);
-            Scene.screenshot(context, this, "sheet");
-            context.getInput().pressMouse(0);
-            context.waitTicks(2);
-            boolean closed = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).opened() == null);
-            // The scroll bar under the cards, dragged from its left end to the right.
-            double barY = context.computeOnClient(minecraft -> (double) ((ImpostorScreen) minecraft.screen).barY());
-            double before = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).scrolled());
-            context.getInput().setCursorPos(30, barY * 2 + 6);
-            context.getInput().holdMouse(0);
-            context.waitTicks(2);
-            context.getInput().moveCursor(500, 0);
-            context.waitTicks(2);
-            context.getInput().releaseMouse(0);
-            context.waitTicks(2);
-            double after = context.computeOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).scrolled());
+            // A click on a row shows its figure: two rows, since the screen may open on either.
+            click(context, ask(context, screen -> screen.rowAt(0)));
+            ImpostorKey chosen = ask(context, ImpostorScreen::selected);
+            click(context, ask(context, screen -> screen.rowAt(1)));
+            ImpostorKey clicked = ask(context, ImpostorScreen::selected);
+            // The figure turns with the mouse, in height too.
+            OrbitCamera from = ask(context, ImpostorScreen::camera);
+            drag(context, ask(context, ImpostorScreen::pictureAt), 60, 40);
+            OrbitCamera to = ask(context, ImpostorScreen::camera);
+            Scene.screenshot(context, this, "turned");
+            // The list's bar, dragged down.
+            double before = ask(context, ImpostorScreen::scrolled);
+            drag(context, ask(context, ImpostorScreen::barAt), 0, 200);
+            double after = ask(context, ImpostorScreen::scrolled);
             Scene.screenshot(context, this, "scrolled");
-            context.runOnClient(minecraft -> minecraft.options.guiScale().set(1));
-            context.getInput().resizeWindow(854, 480);
-            Scene.log("impostorscreen click at scale 1 opened=" + openedAtOne + ", at scale 2 opened=" + opened
-                    + " closed=" + closed + ", scroll bar dragged " + before + " -> " + after);
-            if (!openedAtOne || !opened || !closed) {
-                throw new AssertionError("A click on a card did not open its sheet, or a second did not close it");
-            }
-            if (after <= before) throw new AssertionError("Dragging the scroll bar did not scroll the cards");
-            ImpostorScreen.still(false);
+            Scene.log("impostorscreen chosen " + chosen + " -> " + clicked + ", camera " + from + " -> " + to
+                    + ", scroll bar dragged " + before + " -> " + after);
+            if (clicked == null || clicked.equals(chosen)) throw new AssertionError("A click on a row did not choose its figure");
+            if (from.equals(to) || to.above() <= from.above()) throw new AssertionError("Dragging the figure did not turn it");
+            if (after <= before) throw new AssertionError("Dragging the scroll bar did not scroll the list");
 
-            // The same villagers octahedral: tagged so on their cards, their sheets taller.
+            // The same villagers octahedral: every view of one of them, then every layer.
             Scene.configure(context, config -> config.picturesIn(Simplification.OCTAHEDRAL));
             context.setScreen(() -> null);
             context.waitTicks(10);
@@ -138,9 +134,38 @@ public final class ImpostorScreenScenario implements Scenario {
             });
             context.waitTicks(120);
             context.setScreen(() -> new ImpostorScreen(null));
-            Scene.screenshot(context, this, "octahedral");
-            context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(ImpostorAtlas.shown(keys.get(0))));
-            Scene.screenshot(context, this, "octahedral-sheet");
+            List<Path> shots = new ArrayList<>();
+            for (ImpostorScreen.View view : ImpostorScreen.View.values()) {
+                context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(ImpostorAtlas.shown(keys.get(0)), view));
+                context.waitTicks(20);
+                shots.add(Scene.screenshot(context, this, "octahedral-" + view.name().toLowerCase(Locale.ROOT)));
+            }
+            Set<SheetLayer> layers = context.computeOnClient(minecraft -> ImpostorAtlas.layers(ImpostorAtlas.sheet(keys.get(0))));
+            Scene.log("impostorscreen layers " + layers);
+            if (!layers.containsAll(Set.of(SheetLayer.ALPHA, SheetLayer.NORMALS, SheetLayer.DEPTH))) {
+                throw new AssertionError("An octahedral villager has the layers " + layers + " only");
+            }
+            context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).open(ImpostorAtlas.shown(keys.get(0)), ImpostorScreen.View.SHEET));
+            for (SheetLayer layer : layers) {
+                context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).show(layer));
+                context.waitTicks(20);
+                Path shot = Scene.screenshot(context, this, "octahedral-layer-" + layer.name().toLowerCase(Locale.ROOT));
+                if (layer != SheetLayer.COLOURS) shots.add(shot);
+            }
+            for (int i = 0; i < shots.size(); i++) {
+                for (int j = 0; j < i; j++) {
+                    if (changedPixels(shots.get(i), shots.get(j)) < 500) {
+                        throw new AssertionError(shots.get(i).getFileName() + " shows the same as " + shots.get(j).getFileName());
+                    }
+                }
+            }
+            context.runOnClient(minecraft -> ((ImpostorScreen) minecraft.screen).show(SheetLayer.COLOURS));
+            ImpostorScreen.still(false);
+            context.runOnClient(minecraft -> {
+                GraphicsMemory.pretend(null);
+                minecraft.options.guiScale().set(1);
+            });
+            context.getInput().resizeWindow(854, 480);
             context.setScreen(() -> null);
             Scene.configure(context, config -> config.picturesIn(Simplification.CLASSIC));
 
@@ -149,6 +174,28 @@ public final class ImpostorScreenScenario implements Scenario {
             Scene.log("impostorscreen changed=" + changed);
             if (changed > 0) throw new AssertionError("The impostor screen's rows moved: " + changed + " pixels changed");
         }
+    }
+
+    private static <T> T ask(ClientGameTestContext context, Function<ImpostorScreen, T> question) {
+        return context.computeOnClient(minecraft -> question.apply((ImpostorScreen) minecraft.screen));
+    }
+
+    /** A click, at GUI scale 2. */
+    private static void click(ClientGameTestContext context, int[] at) {
+        context.getInput().setCursorPos(at[0] * 2, at[1] * 2);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+    }
+
+    /** The mouse pressed at a place, moved and let go, at GUI scale 2. */
+    private static void drag(ClientGameTestContext context, int[] from, int right, int down) {
+        context.getInput().setCursorPos(from[0] * 2, from[1] * 2);
+        context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+        context.getInput().moveCursor(right, down);
+        context.waitTicks(2);
+        context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
     }
 
     private static long changedPixels(Path first, Path second) {

@@ -432,6 +432,15 @@ final class LiveSlots {
         return drawnFor[slot];
     }
 
+    /** Pixels from the texture's left and top that hold every tile taken: the rest is empty. */
+    int reach() {
+        int reach = 0;
+        for (int slot = 0; slot < owner.length; slot++) {
+            if (held(slot)) reach = Math.max(reach, Math.max(x(slot), y(slot)) - GUTTER + tileSize(slot));
+        }
+        return reach;
+    }
+
     /** Slots taken now. */
     int used() {
         int used = 0;

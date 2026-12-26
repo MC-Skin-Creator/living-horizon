@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.gametest.SodiumUi;
@@ -57,6 +58,8 @@ public final class SodiumControlsScenario implements Scenario {
             // click on each goes on to octahedral rather than off, which would grey the pictures' rows.
             Scene.configure(context, c -> {
                 c.skyBirds = true;
+                c.impostorMemoryAuto = false;
+                c.targetFpsOn = false;
                 c.offlinePlayers = c.offlineLife = true;
                 c.impostors = c.impostorEntities = c.impostorPlayers = Simplification.CLASSIC;
             });
@@ -69,7 +72,7 @@ public final class SodiumControlsScenario implements Scenario {
             Map<String, Object> shown = new LinkedHashMap<>();
             int k = 0;
             for (String name : names(context, "slider", "cycling")) {
-                if (name.equals("preset")) continue;
+                if (name.equals("preset") || name.equals("targetFps")) continue;
                 Object before = value(context, name);
                 if (kind(context, name).equals("slider")) drag(context, name, 0.15 + 0.17 * (k++ % 5));
                 else click(context, name);
@@ -99,6 +102,36 @@ public final class SodiumControlsScenario implements Scenario {
             screenshot(context, "ticked");
             apply(context);
             check(context, shown, failures);
+
+            // 2b. Target FPS, just ticked: its frame rate can be set, what it adjusts by itself cannot, until it is off.
+            java.util.Set<String> free = java.util.Set.of("targetFps", "maxDistantEntities", "animationMaxDistance");
+            for (String name : new String[]{"targetFps", "maxDistantEntities", "animationMaxDistance", "maxDistantMobs", "mobMaxDistance",
+                    "entityMaxDistance", "playerMaxDistance", "maxOfflinePlayers", "birdDensity", "birdMaxDistance"}) {
+                boolean own = free.contains(name);
+                Object before = value(context, name);
+                drag(context, name, 0.62);
+                if (own == value(context, name).equals(before)) failures.add(name + (own ? ": still greyed out" : ": changed") + " with Target FPS on");
+            }
+            // Greyed out, its value still there, and the player's own in the tooltip.
+            reveal(context, "maxDistantMobs");
+            int[] row = context.computeOnClient(minecraft -> SodiumUi.bounds(control("maxDistantMobs")));
+            moveTo(context, row[0] + row[2] / 2.0, row[1] + row[3] / 2.0);
+            context.waitTicks(20);
+            // A made-up frame rate, for the values to go somewhere.
+            context.runOnClient(minecraft -> TargetFps.pretend(step -> 120));
+            for (int i = 0; i < 200 && context.computeOnClient(minecraft -> TargetFps.step()) > -2; i++) context.waitTicks(1);
+            String live = context.computeOnClient(minecraft -> SodiumUi.said(control("mobMaxDistance")));
+            Integer now = context.computeOnClient(minecraft -> TargetFps.now("mobMaxDistance"));
+            Scene.log("sodiumcontrols: Mob Render Distance says " + live + ", Target FPS " + now);
+            if (now == null || !live.contains(String.valueOf(now))) failures.add("mobMaxDistance: says " + live + ", not " + now);
+            screenshot(context, "target-on");
+            context.runOnClient(minecraft -> TargetFps.pretend(null));
+            click(context, "targetFpsOn");
+            apply(context);
+            for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance"}) {
+                reveal(context, name);
+                if (!context.computeOnClient(minecraft -> SodiumUi.enabled(control(name)))) failures.add(name + ": greyed out with Target FPS off");
+            }
 
             // 3. The preset: one click goes to the next, and the sliders it sets show it once applied.
             openSodium(context, firstPage);

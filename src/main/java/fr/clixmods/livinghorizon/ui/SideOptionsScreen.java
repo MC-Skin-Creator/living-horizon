@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.ui;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.ModVersion;
 import fr.clixmods.livinghorizon.render.DistancePreview;
 import net.minecraft.client.OptionInstance;
@@ -47,6 +48,7 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
     @Override
     protected void init() {
         forgetDistances();
+        addVideoMemory();
         addTitle();
         //? if >=1.20.5 {
         list = layout.addToContents(new OptionsList(minecraft, width, height, this));
@@ -77,6 +79,18 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
         layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(200).build());
     }
     *///?}
+
+    /** The graphics card's memory, between the title and the rows, which scroll under it; null on the screens without. */
+    private @Nullable VideoMemoryPanel videoMemory;
+
+    /** Whether the graphics card's memory stays above the rows: a screen whose settings weigh on it says yes. */
+    protected boolean showsVideoMemory() {
+        return false;
+    }
+
+    private void addVideoMemory() {
+        videoMemory = showsVideoMemory() ? addRenderableWidget(new VideoMemoryPanel(font)) : null;
+    }
 
     /** A title over part of a group of settings, in grey under the group's own. */
     protected final void subheader(Component title) {
@@ -261,6 +275,7 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
     @Override
     protected void init() {
         forgetDistances();
+        addVideoMemory();
         super.init();
     }
     //?}
@@ -315,7 +330,10 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
             if (!distance.changedOnce || now - distance.changed >= CHANGE_HOLD) continue;
             if (shown == null || distance.changed - (shown == hovered ? hoveredSince : shown.changed) > 0) shown = distance;
         }
-        if (shown != null) DistancePreview.show(shown.shape, shown.value);
+        if (shown == null) return;
+        // What the mod draws up to right now, where it is not the setting's.
+        Integer adjusted = button(shown) instanceof NumberSlider slider ? slider.standIn() : null;
+        DistancePreview.show(shown.shape, adjusted == null ? shown.value : adjusted == NumberSlider.UNLIMITED ? 0 : adjusted);
     }
 
     private @Nullable AbstractWidget button(Distance distance) {
@@ -372,8 +390,19 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
 
     /** The mod's version in grey, centred under the title of the screens of the mod's settings. */
     private void drawVersion(GuiGraphics graphics) {
+        drawFps(graphics);
         if (showsVersion()) graphics.drawCenteredString(font, ModVersion.label(), titleCentre(), 23, 0xFFAAAAAA);
         drawOver(graphics);
+    }
+
+    /** The frames a second in the corner, beside the target there is, to see at once what a setting costs. The debug panel, there, says it itself. */
+    private void drawFps(GuiGraphics graphics) {
+        FarConfig config = FarConfig.get();
+        if (minecraft.level == null || config.debugHud) return;
+        int fps = minecraft.getFps();
+        Component said = Component.translatable("options.framerate", fps);
+        if (config.targetFpsOn) said = Component.literal(fps + " / ").append(Component.translatable("options.framerate", config.targetFps));
+        graphics.drawString(font, said, 5, 5, !config.targetFpsOn ? 0xFFFFFFFF : fps >= config.targetFps * 0.95 ? 0xFF55FF55 : 0xFFFFFF55);
     }
 
     /** Whether the version stands under the title: a screen with something else there says no. */
@@ -402,5 +431,20 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
                 widget.setX(widget.getX() - shift);
             }
         }
+        if (videoMemory == null) return;
+        int top = layout.getHeaderHeight() + 2;
+        videoMemory.place(panel, top);
+        if (list != null) lower(panel, top + VideoMemoryPanel.HEIGHT + 4, height - layout.getFooterHeight());
+    }
+
+    /** The rows between {@code top} and {@code bottom}, under the graphics card's memory. */
+    private void lower(int width, int top, int bottom) {
+        //? if >=1.20.5 {
+        list.updateSizeAndPosition(width, bottom - top, top);
+        //?} elif >=1.20.3 {
+        /*list.setRectangle(width, bottom - top, 0, top);
+        *///?} else {
+        /*list.updateSize(width, bottom - top, top, bottom);
+        *///?}
     }
 }
