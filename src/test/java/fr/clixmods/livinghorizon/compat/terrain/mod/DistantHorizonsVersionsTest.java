@@ -358,6 +358,17 @@ class DistantHorizonsVersionsTest {
         assertFalse(api.signed(NEWEST));
     }
 
+    /** What its fade leaves alone, the figures being given it: 3.3.0 and 3.3.1 read the game's depth as their own, reversed. */
+    @Test
+    void knowsWhatItsFadeTakesForSky() throws Throwable {
+        float game = DepthFar.REVERSED ? 0 : 1;
+        Util31.RENDER_API_DEF = new Reversed();
+        assertEquals(1f, DistantHorizonsLayout.VERSIONS.choose(version("3.0.3")).reading().sky(OLD));
+        assertEquals(0f, DistantHorizonsLayout.VERSIONS.choose(version("3.3.1")).reading().sky(NEW));
+        assertEquals(game, DistantHorizonsLayout.VERSIONS.choose(version("3.3.2")).reading().sky(NEWEST), "it asks the game's layout");
+        assertEquals(game, DistantHorizonsLayout.VERSIONS.choose(version("3.5.0")).reading().sky(NEWEST));
+    }
+
     @Test
     void readsTheProjectionOfItsLastRender() throws Throwable {
         DistantHorizonsProjection last = DistantHorizonsProjection.VERSIONS.choose(version("3.1.0")).reading();
