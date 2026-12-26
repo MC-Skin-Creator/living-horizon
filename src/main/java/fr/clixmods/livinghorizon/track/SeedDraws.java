@@ -164,6 +164,107 @@ public final class SeedDraws {
         }
     }
 
+    /**
+     * The land a chunk's animals are drawn on: the generator's, for a chunk the game has not made
+     * yet ({@link Generated}), or what a far-terrain mod recorded of it where no seed is known
+     * ({@link RecordedLand}). One chunk after the other, on one thread.
+     */
+    interface Land {
+        String dimension();
+
+        long seed();
+
+        DimensionType type();
+
+        /** Whether mobs are {@link SeedDraws#filled} at random here: the End. */
+        boolean filled();
+
+        /** The biome a chunk's first animals are those of, from its corner. */
+        Holder<Biome> biome(int minX, int minZ);
+
+        /** The biome their odds are read from: the same but on 26.3, where the game reads it unzoomed. */
+        default Holder<Biome> oddsBiome(int minX, int minZ) {
+            return biome(minX, minZ);
+        }
+
+        /** The biome under a mob's feet. */
+        Holder<Biome> under(double x, int y, double z);
+
+        /** The height a mob stands at on a column, or {@code MIN_VALUE} where it cannot. */
+        int top(int x, int z);
+
+        /** Whether a turtle may stand this high, the one rule bare terrain can tell: on a beach low enough. */
+        boolean beach(int y);
+
+        boolean is(Holder<Biome> biome, TagKey<Biome> tag);
+    }
+
+    /** The land as the game's generator makes it, on the bare terrain of its noise. */
+    private static final class Generated implements Land {
+        private final Source source;
+        private final BiomeManager biomes;
+        private final Map<Long, Integer> tops = new HashMap<>();
+
+        Generated(Source source, BiomeManager biomes) {
+            this.source = source;
+            this.biomes = biomes;
+        }
+
+        @Override
+        public String dimension() {
+            return source.dimension();
+        }
+
+        @Override
+        public long seed() {
+            return source.seed();
+        }
+
+        @Override
+        public DimensionType type() {
+            return source.type();
+        }
+
+        @Override
+        public boolean filled() {
+            return source.filled();
+        }
+
+        /** The biome the game reads for them: at the chunk's corner, at the top of the world; the End's at its middle. */
+        @Override
+        public Holder<Biome> biome(int minX, int minZ) {
+            int in = source.filled() ? 8 : 0;
+            return biomes.getBiome(new BlockPos(minX + in, topY(source.height()), minZ + in));
+        }
+
+        //? if >=26.3 <26.4 {
+        /*@Override
+        public Holder<Biome> oddsBiome(int minX, int minZ) {
+            return biomes.getNoiseBiomeAtPosition(minX + 0.5, topY(source.height()) + 0.5, minZ + 0.5);
+        }
+        *///?}
+
+        @Override
+        public Holder<Biome> under(double x, int y, double z) {
+            return biomes.getBiome(BlockPos.containing(x, y, z));
+        }
+
+        @Override
+        public int top(int x, int z) {
+            return tops.computeIfAbsent(chunk(x, z), key -> SeedDraws.top(source, x, z));
+        }
+
+        @Override
+        public boolean beach(int y) {
+            return y < source.seaLevel() + 4;
+        }
+
+        @Override
+        public boolean is(Holder<Biome> biome, TagKey<Biome> tag) {
+            return source.is(biome, tag);
+        }
+    }
+
     /** Whether a dimension's mobs are drawn at random: the End's, told by its biomes. */
     static boolean fills(ChunkGenerator generator) {
         return generator.getBiomeSource() instanceof TheEndBiomeSource;
@@ -268,20 +369,23 @@ public final class SeedDraws {
      * the game, and those a server shares ({@link MobKinds}) kept. Throws what the generator throws.
      */
     public static List<PositionsMessage.Mob> spawns(Source source, BiomeManager biomes, int cx, int cz) {
-        if (source.filled()) return filled(source, biomes, cx, cz);
+        return spawns(new Generated(source, biomes), cx, cz);
+    }
+
+    /** The same draws on any land: the game's own only on the {@link Generated} one. */
+    static List<PositionsMessage.Mob> spawns(Land land, int cx, int cz) {
+        if (land.filled()) return filled(land, cx, cz);
         int minX = cx << 4, minZ = cz << 4;
-        // The biome the game reads for them: at the chunk's corner, at the top of the world.
-        Holder<Biome> biome = biomes.getBiome(new BlockPos(minX, topY(source.height()), minZ));
+        Holder<Biome> biome = land.biome(minX, minZ);
         // From 26.3 the animals and their odds are environment attributes: the dimension's, then the biome's.
         // 26.4 reads both from the zoomed biome of that block; 26.3 the odds from the unzoomed one.
         //? if >=26.4 {
-        /*MobSpawnSettings settings = attribute(source, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS);
-        float probability = attribute(source, biome, EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY);
+        /*MobSpawnSettings settings = attribute(land, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS);
+        float probability = attribute(land, biome, EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY);
         var creatures = settings.getMobsToSpawn(MobCategory.CREATURE);
         *///?} else if >=26.3 {
-        /*MobSpawnSettings settings = attribute(source, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS);
-        Holder<Biome> noiseBiome = biomes.getNoiseBiomeAtPosition(minX + 0.5, topY(source.height()) + 0.5, minZ + 0.5);
-        float probability = attribute(source, noiseBiome, EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY);
+        /*MobSpawnSettings settings = attribute(land, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS);
+        float probability = attribute(land, land.oddsBiome(minX, minZ), EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY);
         var creatures = settings.getMobsToSpawn(MobCategory.CREATURE);
         *///?} else {
         MobSpawnSettings settings = biome.value().getMobSettings();
@@ -291,8 +395,7 @@ public final class SeedDraws {
         if (creatures.isEmpty()) return List.of();
 
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
-        random.setDecorationSeed(source.seed(), minX, minZ);
-        Map<Long, Integer> tops = new HashMap<>();
+        random.setDecorationSeed(land.seed(), minX, minZ);
         List<PositionsMessage.Mob> mobs = new ArrayList<>();
         List<Float> widths = new ArrayList<>();
         int index = 0;
@@ -306,27 +409,27 @@ public final class SeedDraws {
             int startX = x, startZ = z;
             String id = EntityType.getKey(type).toString();
             int kind = MobKinds.kind(id);
-            Random group = new Random(mix(source.seed(), cx, cz, index * 31L + 7));
-            Look look = new Look(id, source, group);
+            Random group = new Random(mix(land.seed(), cx, cz, index * 31L + 7));
+            Look look = new Look(id, land, group);
             for (int member = 0; member < count; member++) {
                 boolean placed = false;
                 for (int attempt = 0; !placed && attempt < 4; attempt++) {
-                    int y = type.canSummon() ? top(source, tops, x, z) : Integer.MIN_VALUE;
+                    int y = type.canSummon() ? land.top(x, z) : Integer.MIN_VALUE;
                     if (y != Integer.MIN_VALUE) {
                         // Turned down by its own rules: the game tries the same spot again, with no draw.
-                        if (!allowed(id, y, source)) continue;
+                        if (!allowed(id, y, land)) continue;
                         float width = type.getWidth();
                         double px = Mth.clamp(x, minX + width, minX + 16.0 - width);
                         double pz = Mth.clamp(z, minZ + width, minZ + 16.0 - width);
                         random.nextFloat(); // Which way it faces.
                         placed = true;
                         if (kind > 0) {
-                            UUID uuid = id(source.seed(), source.dimension(), cx, cz, index);
+                            UUID uuid = id(land.seed(), land.dimension(), cx, cz, index);
                             Random own = new Random(uuid.getLeastSignificantBits());
                             boolean baby = look.baby(own);
                             // The biome under its feet, as the game reads it: not the chunk corner's, high above.
-                            int variant = look.variant(own, () -> biomes.getBiome(BlockPos.containing(px, y, pz)));
-                            mobs.add(new PositionsMessage.Mob(uuid, px, y, pz, kind, source.dimension(), baby, variant, null));
+                            int variant = look.variant(own, () -> land.under(px, y, pz));
+                            mobs.add(new PositionsMessage.Mob(uuid, px, y, pz, kind, land.dimension(), baby, variant, null));
                             widths.add(width);
                         }
                         index++;
@@ -342,7 +445,7 @@ public final class SeedDraws {
             index++;
         }
         if (mobs.isEmpty()) return List.of();
-        return List.copyOf(apart(mobs, widths, minX, minZ, (x, z) -> top(source, tops, x, z)));
+        return List.copyOf(apart(mobs, widths, minX, minZ, land::top));
     }
 
     /** How many times the animals of a chunk are pushed apart, as many ticks of the game's pushing. */
@@ -424,15 +527,15 @@ public final class SeedDraws {
      * spawn around the players and despawn once they leave. One group of the kinds its biome lists
      * now and then, the same for the same chunk every time, on columns of land. Never the game's draws.
      */
-    private static List<PositionsMessage.Mob> filled(Source source, BiomeManager biomes, int cx, int cz) {
+    private static List<PositionsMessage.Mob> filled(Land land, int cx, int cz) {
         int minX = cx << 4, minZ = cz << 4;
-        Holder<Biome> biome = biomes.getBiome(new BlockPos(minX + 8, topY(source.height()), minZ + 8));
+        Holder<Biome> biome = land.biome(minX, minZ);
         //? if >=26.3 {
-        /*var monsters = attribute(source, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS).getMobsToSpawn(MobCategory.MONSTER);
+        /*var monsters = attribute(land, biome, EnvironmentAttributes.NATURAL_MOB_SPAWNS).getMobsToSpawn(MobCategory.MONSTER);
         *///?} else
         var monsters = biome.value().getMobSettings().getMobs(MobCategory.MONSTER);
         if (monsters.isEmpty()) return List.of();
-        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(mix(source.seed(), cx, cz, 0x456E64L)));
+        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(mix(land.seed(), cx, cz, 0x456E64L)));
         if (random.nextInt(100) >= FILL_CHANCE) return List.of();
         var picked = monsters.getRandom(random);
         if (picked.isEmpty()) return List.of();
@@ -441,18 +544,17 @@ public final class SeedDraws {
         if (kind <= 0 || !type.canSummon()) return List.of();
         int count = 1 + random.nextInt(Math.max(1, count(picked.get(), random)));
         float width = type.getWidth();
-        Map<Long, Integer> tops = new HashMap<>();
         List<PositionsMessage.Mob> mobs = new ArrayList<>();
         int index = 0;
         for (int member = 0; member < count; member++) {
             for (int attempt = 0; attempt < 4; attempt++) {
                 int x = minX + random.nextInt(16), z = minZ + random.nextInt(16);
-                int y = top(source, tops, x, z);
+                int y = land.top(x, z);
                 if (y == Integer.MIN_VALUE) continue;
                 double px = Mth.clamp(x + 0.5, minX + width, minX + 16.0 - width);
                 double pz = Mth.clamp(z + 0.5, minZ + width, minZ + 16.0 - width);
-                mobs.add(new PositionsMessage.Mob(id(source.seed(), source.dimension(), cx, cz, index++), px, y, pz, kind,
-                        source.dimension(), false, 0, null));
+                mobs.add(new PositionsMessage.Mob(id(land.seed(), land.dimension(), cx, cz, index++), px, y, pz, kind,
+                        land.dimension(), false, 0, null));
                 break;
             }
         }
@@ -461,9 +563,9 @@ public final class SeedDraws {
 
     //? if >=26.3 {
     /*/^* An attribute where nothing but the dimension and the biome sets it, as in a chunk being generated. ^/
-    private static <T> T attribute(Source source, Holder<Biome> biome, EnvironmentAttribute<T> attribute) {
+    private static <T> T attribute(Land land, Holder<Biome> biome, EnvironmentAttribute<T> attribute) {
         T value = attribute.defaultValue();
-        value = source.type().attributes().applyModifier(attribute, value);
+        value = land.type().attributes().applyModifier(attribute, value);
         return biome.value().getAttributes().applyModifier(attribute, value);
     }
     *///?}
@@ -472,28 +574,26 @@ public final class SeedDraws {
      * The height an animal stands at on a column of bare terrain, or {@code MIN_VALUE} where it
      * cannot: water or lava on top, or nothing at all.
      */
-    private static int top(Source source, Map<Long, Integer> tops, int x, int z) {
-        return tops.computeIfAbsent(chunk(x, z), key -> {
-            LevelHeightAccessor height = source.height();
-            NoiseColumn column = source.generator().getBaseColumn(x, z, height, source.random());
-            for (int y = height.getMinY() + height.getHeight() - 1; y >= height.getMinY(); y--) {
-                BlockState state = column.getBlock(y);
-                // From 26.4 the column leaves its solid blocks null: the dimension's default block,
-                // put in later.
-                if (state == null) return y + 1;
-                if (state.isAir()) continue;
-                return state.getFluidState().isEmpty() ? y + 1 : Integer.MIN_VALUE;
-            }
-            return Integer.MIN_VALUE;
-        });
+    private static int top(Source source, int x, int z) {
+        LevelHeightAccessor height = source.height();
+        NoiseColumn column = source.generator().getBaseColumn(x, z, height, source.random());
+        for (int y = height.getMinY() + height.getHeight() - 1; y >= height.getMinY(); y--) {
+            BlockState state = column.getBlock(y);
+            // From 26.4 the column leaves its solid blocks null: the dimension's default block,
+            // put in later.
+            if (state == null) return y + 1;
+            if (state.isAir()) continue;
+            return state.getFluidState().isEmpty() ? y + 1 : Integer.MIN_VALUE;
+        }
+        return Integer.MIN_VALUE;
     }
 
     /**
      * The game's own rules for a kind, where the bare terrain can tell them: a turtle only on a
      * beach low enough. The others want grass, sand or snow, which the bare terrain does not have.
      */
-    private static boolean allowed(String type, int y, Source source) {
-        return !type.equals("minecraft:turtle") || y < source.seaLevel() + 4;
+    private static boolean allowed(String type, int y, Land land) {
+        return !type.equals("minecraft:turtle") || land.beach(y);
     }
 
     /**
@@ -503,7 +603,7 @@ public final class SeedDraws {
      */
     private static final class Look {
         final String type;
-        final Source source;
+        final Land land;
         final float babies;
         /** The group's draw: a coat, or the odds its fur is picked with. */
         final int roll;
@@ -511,9 +611,9 @@ public final class SeedDraws {
         int shared = -1;
         int members;
 
-        Look(String type, Source source, Random group) {
+        Look(String type, Land land, Random group) {
             this.type = type;
-            this.source = source;
+            this.land = land;
             this.roll = switch (type) {
                 case "minecraft:horse" -> group.nextInt(7);
                 case "minecraft:llama" -> group.nextInt(4);
@@ -556,20 +656,20 @@ public final class SeedDraws {
         private int ofGroup(Holder<Biome> biome) {
             return switch (type) {
                 case "minecraft:rabbit" -> rabbit(biome);
-                case "minecraft:fox" -> MobKinds.variant(type, source.is(biome, BiomeTags.SPAWNS_SNOW_FOXES) ? "snow" : "red");
+                case "minecraft:fox" -> MobKinds.variant(type, land.is(biome, BiomeTags.SPAWNS_SNOW_FOXES) ? "snow" : "red");
                 default -> MobKinds.variant(type, wolf(biome));
             };
         }
 
         private int climate(Holder<Biome> biome, TagKey<Biome> warm, TagKey<Biome> cold) {
-            return MobKinds.variant(type, source.is(biome, warm) ? "minecraft:warm"
-                    : source.is(biome, cold) ? "minecraft:cold" : "minecraft:temperate");
+            return MobKinds.variant(type, land.is(biome, warm) ? "minecraft:warm"
+                    : land.is(biome, cold) ? "minecraft:cold" : "minecraft:temperate");
         }
 
         /** {@code Rabbit.getRandomRabbitVariant}: brown 0, white 1, black 2, splotched 3, gold 4, salt 5. */
         private int rabbit(Holder<Biome> biome) {
-            if (source.is(biome, BiomeTags.SPAWNS_WHITE_RABBITS)) return roll < 80 ? 1 : 3;
-            if (source.is(biome, BiomeTags.SPAWNS_GOLD_RABBITS)) return 4;
+            if (land.is(biome, BiomeTags.SPAWNS_WHITE_RABBITS)) return roll < 80 ? 1 : 3;
+            if (land.is(biome, BiomeTags.SPAWNS_GOLD_RABBITS)) return 4;
             return roll < 50 ? 0 : roll < 90 ? 5 : 2;
         }
 
@@ -581,9 +681,9 @@ public final class SeedDraws {
             if (biome.is(Biomes.OLD_GROWTH_PINE_TAIGA)) return "minecraft:black";
             if (biome.is(Biomes.OLD_GROWTH_SPRUCE_TAIGA)) return "minecraft:chestnut";
             if (biome.is(Biomes.GROVE)) return "minecraft:snowy";
-            if (source.is(biome, BiomeTags.IS_SAVANNA)) return "minecraft:spotted";
-            if (source.is(biome, BiomeTags.IS_JUNGLE)) return "minecraft:rusty";
-            if (source.is(biome, BiomeTags.IS_BADLANDS)) return "minecraft:striped";
+            if (land.is(biome, BiomeTags.IS_SAVANNA)) return "minecraft:spotted";
+            if (land.is(biome, BiomeTags.IS_JUNGLE)) return "minecraft:rusty";
+            if (land.is(biome, BiomeTags.IS_BADLANDS)) return "minecraft:striped";
             //?}
             return "minecraft:pale";
         }
@@ -593,10 +693,10 @@ public final class SeedDraws {
             int common = 0;
             int[] rare = {15, 7, 8, 12};
             //? if >=1.21.5 {
-            if (source.is(biome, BiomeTags.SPAWNS_WARM_VARIANT_FARM_ANIMALS)) {
+            if (land.is(biome, BiomeTags.SPAWNS_WARM_VARIANT_FARM_ANIMALS)) {
                 common = 12;
                 rare = new int[]{7, 8, 0, 15};
-            } else if (source.is(biome, BiomeTags.SPAWNS_COLD_VARIANT_FARM_ANIMALS)) {
+            } else if (land.is(biome, BiomeTags.SPAWNS_COLD_VARIANT_FARM_ANIMALS)) {
                 common = 15;
                 rare = new int[]{8, 7, 0, 12};
             }

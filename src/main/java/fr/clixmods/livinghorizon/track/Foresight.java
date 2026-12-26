@@ -2,9 +2,11 @@ package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -50,7 +52,11 @@ import java.util.zip.GZIPOutputStream;
  * ({@link SeedMobs#foresee}), which knows which chunks are generated; on another server, this
  * client, from the seed that server shares when its owner allows it ({@code shareSeed}) and the
  * game's own generator built again ({@link SeedDraws#vanilla}). This client then only knows the
- * chunks it has held itself: those are left out, their real mobs being there.
+ * chunks it has held itself: those are left out, their real mobs being there. On a server that
+ * shares none, or without the mod, this client again, from the biomes and the ground that Voxy or
+ * Distant Horizons recorded ({@link RecordedLand}): likely animals, not those of that world. The
+ * land there was mostly seen already: only the chunks the server would have sent the animals of are
+ * left out, or those it tells about itself ({@link SharedPositions#told}).
  *
  * <p>What is found is kept per chunk in a few numbers a mob ({@link #index}): a scan of a thousand
  * chunks around finds about a million animals. Only the nearest become remembered mobs, as many as
@@ -88,9 +94,26 @@ public final class Foresight {
      * ({@code SeedDraws.Look}). An older file is foreseen again.
      */
     private static final int MAGIC = 0x4C484653, FILE_VERSION = 3;
+    /** Ticks after coming into a world or dimension before a server is taken for one that shares no seed: it says so every five seconds. */
+    private static final int SEED_WAIT = 200;
+    /**
+     * Ticks before the chunks the far terrain had nothing of are asked for again: Voxy and Distant
+     * Horizons open their world after the game's and fill it as the player travels. Twice as long
+     * each time, up to the second; from the first again once the player is this many chunks away.
+     */
+    private static final int UNKNOWN_FIRST = 1200, UNKNOWN_LAST = 9600, UNKNOWN_MOVED = 8;
+    /**
+     * Chunks in a request read from the far terrain: a column each at least, on the readers
+     * everything else that asks about the far terrain waits for.
+     */
+    private static final int RECORDED_BATCH = 256;
+    /** As on a server without the mod: no seed, wherever it is played. For the game tests. */
+    public static volatile boolean seedless;
     private static final ExecutorService THREAD = thread("Living Horizon foresight (client)", Thread.MIN_PRIORITY);
     /** Where the spyglass looks, never behind a scan. */
     private static final ExecutorService URGENT = thread("Living Horizon foresight (client, urgent)", Thread.NORM_PRIORITY);
+    /** A scan by hand: it waits there for each of its parts, worked out on {@link #THREAD}. */
+    private static final ExecutorService SCANS = thread("Living Horizon foresight (scan)", Thread.MIN_PRIORITY);
     /** Files read and written, one at a time. */
     private static final ExecutorService FILES = thread("Living Horizon foresight (files)", Thread.MIN_PRIORITY);
 
@@ -103,10 +126,14 @@ public final class Foresight {
         });
     }
 
-    /** Works out the chunks given; the map holds those with animals only. */
+    /** Works out the chunks given. */
     private interface Seer {
-        CompletableFuture<Long2ObjectMap<List<PositionsMessage.Mob>>> foresee(long[] chunks, @Nullable IntConsumer progress,
-                                                                            boolean urgent);
+        CompletableFuture<RecordedLand.Drawn> foresee(long[] chunks, boolean urgent);
+    }
+
+    /** What a seed says: nothing left unknown. */
+    private static RecordedLand.Drawn whole(Long2ObjectMap<List<PositionsMessage.Mob>> mobs) {
+        return new RecordedLand.Drawn(mobs, new long[0]);
     }
 
     /** Where the spyglass looks: from the eye, along a line, a few degrees round it. */
@@ -191,11 +218,22 @@ public final class Foresight {
     /** The chunks along the spyglass, middle of the view first, for the way it looked last. */
     private long coneKey = Long.MIN_VALUE;
     private long[] cone = new long[0];
+    /** Since which tick this client is in this world and dimension. */
+    private int arrived;
+    /** Chunks marked as asked for that the far terrain had nothing of: asked for again later, never saved as done. */
+    private final LongOpenHashSet unknown = new LongOpenHashSet();
+    /** When and where {@link #unknown} was last asked for again, and how long the next time waits. */
+    private int unknownAt, unknownWait = UNKNOWN_FIRST;
+    private long unknownFrom;
+    /** Where the server itself tells every mob, guessed ones too; null where it tells nothing. */
+    private PositionsMessage.@Nullable Mobs told;
 
     // --- Every tick ------------------------------------------------------------------------
 
+    /** @param seenWithin blocks round the player within which this server sends every animal; 0 when not known yet */
     void tick(Minecraft minecraft, ClientLevel level, LocalPlayer self, long world, FarConfig config,
-              @Nullable SharedPositions pack) {
+              @Nullable SharedPositions shares, double seenWithin) {
+        SharedPositions pack = seedless ? null : shares;
         String here = SharedPositions.dimensionId(level.dimension());
         if (world != this.world || !here.equals(dimension)) reset(world, here);
         clock++;
@@ -203,7 +241,15 @@ public final class Foresight {
         Vec3 eye = self.getEyePosition();
         Vec3 look = self.getViewVector(1f);
         scope = config.seedMobs && self.isScoping() ? new Scope(eye.x, eye.y, eye.z, look.x, look.y, look.z) : null;
-        if (clock % 20 == 0) forgetHeld(level, self, minecraft.options.getEffectiveRenderDistance() + 2);
+        boolean seeded = seeded(minecraft, level, pack);
+        if (seeded && guessedFromLand()) dropGuesses();
+        if (clock % 20 == 0) {
+            told = pack == null ? null : pack.told();
+            int held = minecraft.options.getEffectiveRenderDistance() + 2;
+            // No seed: the land is known already, and a chunk held whose animals were never sent keeps its guess.
+            forgetHeld(level, self, held, seeded ? Double.MAX_VALUE : seenWithin);
+            if (!seeded) askUnknownAgain(self);
+        }
         if (dirty && clock % SAVE_EVERY == 0) save();
         if (!config.seedMobs) return;
         Seer seer = null;
@@ -213,7 +259,10 @@ public final class Foresight {
             if (chunks.length > 0 && (seer = seer(minecraft, level, pack)) != null) scoping = ask(minecraft, seer, chunks, true);
         }
         if (clock % AUTO_EVERY == 0 && (asking == null || asking.isDone())) {
-            long[] chunks = around(self.getX(), self.getZ(), look.x, look.z, reach(config) / 16 + 1, BATCH);
+            // From the far terrain, no farther than it is drawn.
+            double drawn = seeded ? 0 : FarWorld.drawnDistance();
+            int reach = drawn > 0 ? (int) Math.min(reach(config), drawn) : reach(config);
+            long[] chunks = around(self.getX(), self.getZ(), look.x, look.z, reach / 16 + 1, seeded ? BATCH : RECORDED_BATCH);
             if (chunks.length > 0 && (seer != null || (seer = seer(minecraft, level, pack)) != null)) {
                 asking = ask(minecraft, seer, chunks, false);
             }
@@ -223,7 +272,7 @@ public final class Foresight {
     private CompletableFuture<?> ask(Minecraft minecraft, Seer seer, long[] chunks, boolean urgent) {
         for (long chunk : chunks) worked.mark(chunk);
         int asked = generation;
-        return seer.foresee(chunks, null, urgent).whenComplete((found, error) -> minecraft.execute(() -> {
+        return seer.foresee(chunks, urgent).whenComplete((found, error) -> minecraft.execute(() -> {
             if (error != null) LivingHorizonClient.LOGGER.debug("Could not foresee the mobs of the chunks around", error);
             if (asked != generation) return;
             if (found != null) take(found);
@@ -247,6 +296,10 @@ public final class Foresight {
         seed = null;
         dirty = false;
         coneKey = Long.MIN_VALUE;
+        arrived = clock;
+        unknown.clear();
+        unknownWait = UNKNOWN_FIRST;
+        told = null;
         Path file = file();
         loading = file == null ? null : CompletableFuture.supplyAsync(() -> read(file, dimension), FILES);
     }
@@ -262,28 +315,52 @@ public final class Foresight {
         folder = null;
     }
 
-    /** The chunks this client holds are generated: their real mobs are there, never those foreseen. */
-    private void forgetHeld(ClientLevel level, LocalPlayer self, int reach) {
+    /**
+     * The chunks this client holds are generated: their real mobs are there, never those foreseen.
+     * Only those whose middle is {@code within} so many blocks.
+     */
+    private void forgetHeld(ClientLevel level, LocalPlayer self, int reach, double within) {
         int cx = self.getBlockX() >> 4, cz = self.getBlockZ() >> 4;
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
+                if (Math.hypot(((cx + dx) << 4) + 8 - self.getX(), ((cz + dz) << 4) + 8 - self.getZ()) > within) continue;
                 if (!level.getChunkSource().hasChunk(cx + dx, cz + dz)) continue;
                 long chunk = SeedDraws.chunk(cx + dx, cz + dz);
                 if (index.remove(chunk) != null) {
                     dirty = true;
                     version++;
                 }
+                if (!worked.contains(chunk)) dirty = true;
                 worked.mark(chunk);
+                unknown.remove(chunk);
             }
         }
     }
 
-    private void take(Long2ObjectMap<List<PositionsMessage.Mob>> found) {
-        for (Long2ObjectMap.Entry<List<PositionsMessage.Mob>> entry : found.long2ObjectEntrySet()) {
+    private void take(RecordedLand.Drawn found) {
+        for (Long2ObjectMap.Entry<List<PositionsMessage.Mob>> entry : found.mobs().long2ObjectEntrySet()) {
             index.put(entry.getLongKey(), pack(entry.getValue()));
         }
+        for (long chunk : found.unknown()) unknown.add(chunk);
         dirty = true;
-        if (!found.isEmpty()) version++;
+        if (!found.mobs().isEmpty()) version++;
+    }
+
+    /** The chunks the far terrain had nothing of are asked for again, now and then. */
+    private void askUnknownAgain(LocalPlayer self) {
+        int cx = self.getBlockX() >> 4, cz = self.getBlockZ() >> 4;
+        if (unknown.isEmpty()) {
+            unknownAt = clock;
+            unknownFrom = SeedDraws.chunk(cx, cz);
+            return;
+        }
+        boolean moved = Math.max(Math.abs(SeedDraws.chunkX(unknownFrom) - cx), Math.abs(SeedDraws.chunkZ(unknownFrom) - cz)) >= UNKNOWN_MOVED;
+        if (clock - unknownAt < (moved ? UNKNOWN_FIRST : unknownWait)) return;
+        unknownWait = moved ? UNKNOWN_FIRST : Math.min(unknownWait * 2, UNKNOWN_LAST);
+        unknownAt = clock;
+        unknownFrom = SeedDraws.chunk(cx, cz);
+        for (long chunk : unknown) worked.unmark(chunk);
+        unknown.clear();
     }
 
     /** Blocks around the player it foresees by itself: as far as mobs are drawn, and a little more. */
@@ -293,20 +370,37 @@ public final class Foresight {
 
     // --- Who works them out ----------------------------------------------------------------
 
-    /** Whether anything can be foreseen here: a world played here, or a server sharing its seed for this dimension. */
+    /**
+     * Whether anything can be foreseen here: a world played here, a server sharing its seed for this
+     * dimension, or a far terrain that knows its biomes.
+     */
     public boolean available(Minecraft minecraft) {
         ClientLevel level = minecraft.level;
         if (level == null) return false;
-        if (minecraft.getSingleplayerServer() != null) return true;
-        return ground(FarPlayerTracker.get().shared().seed(), SharedPositions.dimensionId(level.dimension())) != null;
+        return seeded(minecraft, level, seedless ? null : FarPlayerTracker.get().shared()) || recorded(level);
     }
 
+    /** Whether the seed is known here: the first choice, always. */
+    private static boolean seeded(Minecraft minecraft, ClientLevel level, @Nullable SharedPositions pack) {
+        if (seedless) return false;
+        return minecraft.getSingleplayerServer() != null
+                || pack != null && ground(pack.seed(), SharedPositions.dimensionId(level.dimension())) != null;
+    }
+
+    /** Whether a far-terrain mod tells the biomes here. Under a ceiling the top of a column is that ceiling. */
+    private boolean recorded(ClientLevel level) {
+        // Foreseen from the seed when this server shared it: better than anything found here.
+        return !level.dimensionType().hasCeiling() && FarWorld.knowsBiomes() && (seed == null || guessedFromLand());
+    }
+
+    /** From the seed, in a world played here or once a server shares it; or else from the far terrain. */
     private @Nullable Seer seer(Minecraft minecraft, ClientLevel level, @Nullable SharedPositions pack) {
+        if (!seeded(minecraft, level, pack)) return recordedSeer(level);
         IntegratedServer server = minecraft.getSingleplayerServer();
         if (server != null) {
             ResourceKey<Level> key = level.dimension();
             seed = server.overworld().getSeed();
-            return (chunks, progress, urgent) -> SeedMobs.foresee(server, key, chunks, progress, urgent);
+            return (chunks, urgent) -> SeedMobs.foresee(server, key, chunks, null, urgent).thenApply(Foresight::whole);
         }
         PositionsMessage.Seed shares = pack == null ? null : pack.seed();
         PositionsMessage.SeedGround ground = ground(shares, SharedPositions.dimensionId(level.dimension()));
@@ -331,8 +425,35 @@ public final class Foresight {
         SeedDraws.Source source = shared;
         if (source == null) return null;
         seed = source.seed();
-        return (chunks, progress, urgent) -> CompletableFuture.supplyAsync(
-                () -> SeedMobs.draw(source, chunks, progress, urgent), urgent ? URGENT : THREAD);
+        return (chunks, urgent) -> CompletableFuture.supplyAsync(
+                () -> whole(SeedMobs.draw(source, chunks, null, urgent)), urgent ? URGENT : THREAD);
+    }
+
+    /** From what Voxy or Distant Horizons recorded, once the server had time to share its seed. */
+    private @Nullable Seer recordedSeer(ClientLevel level) {
+        if (!recorded(level) || loading != null || clock - arrived < SEED_WAIT) return null;
+        long number = RecordedLand.seed(world);
+        seed = number;
+        RecordedLand.World land = new RecordedLand.World(SharedPositions.dimensionId(level.dimension()), number, level.dimensionType(),
+                level.getSeaLevel(), level.dimension() == Level.END, SeedDraws.Tags.of(level.registryAccess()));
+        return (chunks, urgent) -> CompletableFuture.supplyAsync(() -> RecordedLand.draw(land, chunks), urgent ? URGENT : THREAD);
+    }
+
+    /** Whether what is kept was guessed from the far terrain, with no seed. */
+    private boolean guessedFromLand() {
+        return seed != null && seed == RecordedLand.seed(world);
+    }
+
+    /** The seed is known after all: what was guessed without it goes, for what is foreseen from it. */
+    private void dropGuesses() {
+        index = new Long2ObjectOpenHashMap<>();
+        worked = new Worked();
+        unknown.clear();
+        generation++;
+        version++;
+        asking = scoping = null;
+        scan = lastScan = null;
+        seed = null;
     }
 
     private static PositionsMessage.@Nullable SeedGround ground(PositionsMessage.@Nullable Seed seed, String dimension) {
@@ -506,7 +627,7 @@ public final class Foresight {
             // Along the line of sight and across it, half a chunk at a time: only the chunks in view.
             double ux = scope.dx() / flat, uz = scope.dz() / flat, ox = scope.x() / 16, oz = scope.z() / 16;
             double tan = Math.tan(Math.acos(SCOPE_COS - 0.01));
-            it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            LongOpenHashSet seen = new LongOpenHashSet();
             for (double along = 0; along <= SCOPE_REACH; along += 0.5) {
                 double width = along * tan + 1;
                 for (double side = -width; side <= width; side += 0.5) {
@@ -575,14 +696,15 @@ public final class Foresight {
         tell(minecraft, Component.translatable("livinghorizon.foresee.started", r));
         // What was asked for already is left out: a copy, read off the game's thread.
         Worked before = worked.copy();
+        int batch = guessedFromLand() ? RECORDED_BATCH : SCAN_BATCH;
         CompletableFuture.runAsync(() -> {
             long[] left = rings(cx, cz, r, Integer.MAX_VALUE, (x, z) -> !before.contains(SeedDraws.chunk(x, z)));
-            for (int from = 0; from < left.length; from += SCAN_BATCH) {
+            for (int from = 0; from < left.length; from += batch) {
                 if (asked != generation || running.stopping) return;
-                long[] part = java.util.Arrays.copyOfRange(left, from, Math.min(left.length, from + SCAN_BATCH));
-                Long2ObjectMap<List<PositionsMessage.Mob>> found = seer.foresee(part, null, false).join();
+                long[] part = java.util.Arrays.copyOfRange(left, from, Math.min(left.length, from + batch));
+                RecordedLand.Drawn found = seer.foresee(part, false).join();
                 int mobs = 0;
-                for (List<PositionsMessage.Mob> list : found.values()) mobs += list.size();
+                for (List<PositionsMessage.Mob> list : found.mobs().values()) mobs += list.size();
                 int counted = mobs;
                 minecraft.execute(() -> {
                     if (asked != generation) return;
@@ -593,7 +715,7 @@ public final class Foresight {
                     progress(minecraft, running);
                 });
             }
-        }, THREAD).whenComplete((done, error) -> minecraft.execute(() -> {
+        }, SCANS).whenComplete((done, error) -> minecraft.execute(() -> {
             if (scan == running) scan = null;
             if (asked != generation) return;
             running.finished = true;
@@ -668,7 +790,7 @@ public final class Foresight {
      * where the player and the spyglass were, and the settings.
      */
     record Wanting(Long2ObjectOpenHashMap<long[]> index, String dimension, @Nullable Scope scope, long[] cone,
-                   double x, double y, double z, int reach, int most) {
+                   double x, double y, double z, int reach, int most, PositionsMessage.@Nullable Mobs told) {
     }
 
     /** {@link #index} as {@link #wanting} last copied it, and the {@link #version} it had then. */
@@ -679,7 +801,7 @@ public final class Foresight {
     Wanting wanting(double x, double y, double z, FarConfig config) {
         String here = dimension;
         if (!config.seedMobs || here == null || index.isEmpty()) {
-            return new Wanting(new Long2ObjectOpenHashMap<>(), "", null, new long[0], x, y, z, 0, 0);
+            return new Wanting(new Long2ObjectOpenHashMap<>(), "", null, new long[0], x, y, z, 0, 0, null);
         }
         // Copied only when a chunk came or went since: the player walking on reads the same copy.
         if (copiedAt != version) {
@@ -688,7 +810,7 @@ public final class Foresight {
         }
         Scope seen = scope;
         return new Wanting(copied, here, seen, seen == null ? new long[0] : coneChunks(seen), x, y, z, reach(config),
-                config.most(true, Integer.MAX_VALUE));
+                config.most(true, Integer.MAX_VALUE), guessedFromLand() ? told : null);
     }
 
     /**
@@ -746,6 +868,8 @@ public final class Foresight {
         from = from * 31 + config.mobMaxDistance;
         from = from * 31 + config.maxDistantMobs;
         from = from * 31 + (config.seedMobs ? 1 : 0);
+        PositionsMessage.Mobs circle = guessedFromLand() ? told : null;
+        from = from * 31 + (circle == null ? 0 : SeedDraws.chunk(Mth.floor(circle.x()) >> 4, Mth.floor(circle.z()) >> 4) + 1);
         if (from == wantedFrom) return null;
         wantedFrom = from;
         return wanting(x, y, z, config);
@@ -779,6 +903,8 @@ public final class Foresight {
         for (int i = 0; i < mobs.length; i += LONGS) {
             long place = mobs[i + 2];
             double x = Float.intBitsToFloat((int) (place >>> 32)), z = Float.intBitsToFloat((int) place);
+            // Guessed without the seed where the server tells its mobs, and those it foresees: its word alone.
+            if (w.told != null && w.told.covers(w.dimension, x, z)) continue;
             double dx = x - w.x, dz = z - w.z, far = dx * dx + dz * dz;
             if (seen != null && seen.contains(x, (short) (mobs[i + 3] >>> 48) + 0.5, z)) looked.add(mobs, i, far);
             else if (far <= reachSquared) near.add(mobs, i, far);
@@ -938,6 +1064,7 @@ public final class Foresight {
         dirty = false;
         Long2ObjectOpenHashMap<long[]> mobs = new Long2ObjectOpenHashMap<>(index);
         Worked asked = worked.copy();
+        for (long chunk : unknown) asked.unmark(chunk);
         String here = dimension;
         long at = world;
         FILES.execute(() -> {
@@ -1088,6 +1215,7 @@ public final class Foresight {
         loading = null;
         dirty = false;
         coneKey = Long.MIN_VALUE;
+        unknown.clear();
         Path files = folder;
         if (files == null) return;
         FILES.execute(() -> {

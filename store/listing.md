@@ -126,8 +126,9 @@ other mods included. Choose which ones in *Mobs & Entities...*.
 
 Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
 mobs the game will put there, and where. A guessed mob may not be there when you arrive.
-This needs the mod on the server, and works in single player. Look through a spyglass to
-see them farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
+This works in single player and on servers with the mod. On other servers, the mod guesses
+from the biomes Voxy or Distant Horizons recorded. Look through a spyglass to see them
+farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
 
 ### Players at any distance
 

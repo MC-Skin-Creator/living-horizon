@@ -666,7 +666,8 @@ Who works out what this client asks for:
   second or two the first time) and draws on a thread of its own. It knows only the chunks it has
   held itself; a chunk generated elsewhere may show its foreseen animals beside its real ones.
   The `seedmobs` game test checks that the generator built again draws exactly the server's.
-- **Any other server**: none but what the server shares around its players.
+- **Any other server** (without the mod, or that keeps its seed): this client too, from the biomes
+  and the ground a far-terrain mod recorded (*Guessed without a seed*, below).
 
 What this client foresees is kept per chunk, four numbers a mob (`Foresight.index`, 32 bytes): a
 guess of 1024 chunks around finds about a million animals, some 40 MB. Only the nearest become
@@ -689,6 +690,35 @@ in the chunk to a 256th of a block, its height, kind, age and variant: about fiv
 some 5 MB for a guess of 1024 chunks around (a mob in the memory file takes a kilobyte). Read
 again on coming back; in a world played here, the server first leaves out the chunks generated
 since (`SeedMobs.unexplored`). *Forget All* deletes this server's files.
+
+**Guessed without a seed** (`track/RecordedLand`). The seed is always the first choice; where none is
+known, Voxy, Distant Horizons or Ecstatic still tells the biome and the top block of each column it
+recorded (`FarWorld.surfaces`, `FarWorldSource.knowsBiomes`: Lodistance, Farfield and Far View
+do not). The same draws are made on that land (`SeedDraws.Land`: the generator's, or the recorded
+one) with a number of our own for a seed (`RecordedLand.seed`), so they are the same at each visit.
+They are likely animals for the place, never the server's.
+
+- **When.** Ten seconds after coming into a world or dimension (`SEED_WAIT`: a server sends its
+  seed every five), and never where a saved file holds animals foreseen from a real seed. A server
+  that shares its seed after all has what was guessed without it dropped (`Foresight.dropGuesses`).
+- **What lives there.** A client is told a biome's name and colours, not its animals: they come
+  from the game's own registries, by the biome's name. A mod's or a data pack's biome gets none.
+- **Where they stand.** On the natural ground the game lets one animal or another spawn on
+  (`RecordedLand.stand`, by the game's block tags), under grass, flowers or thin snow: never on
+  water, a tree, a field, a road or a roof. The End's on end stone. Nothing under a ceiling, where
+  the top of a column is that ceiling.
+- **Land nothing is recorded of** is not marked as done: it is asked for again after a minute, then
+  twice as long each time up to eight, or a minute after the player moved eight chunks.
+- **Land seen already.** What is recorded was mostly travelled, so a chunk held is not left out for
+  good as it is with a seed: only within the distance this server was seen to send animals to
+  (`MobMemory.creaturesSeenWithin`). While it is held, none is drawn in it either way.
+- **A server with the mod that keeps its seed** tells every mob around the player, those it foresees
+  too: none of ours is added within that circle (`SharedPositions.told`).
+- The columns are read 256 chunks at a time (`RecordedLand.Reads`), the middle of each first, an
+  area of 4 by 4 chunks per task so that other reads get their turn, no farther than the far terrain
+  is drawn. The thread the draws are made on waits for them, 20 s at most, never the game's: a chunk
+  not read in time is unknown. The `noseed` game test checks it over a far
+  terrain of its own, and over Distant Horizons' with `--with distanthorizons`.
 
 - **Generated.** A chunk is left out once it has its animals. On the server: loaded, or saved in
   its region file past the step that puts them there. The region's header says which chunks are
