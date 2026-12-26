@@ -20,9 +20,15 @@ public final class DissolveCostScenario implements Scenario {
     private static final int ROUNDS = 5, FRAMES = 60, SETTLE = 12;
     private static final String[] WAYS = {"off", "on, all there", "on, all half way in"};
 
+    private final Simplification mode;
+
+    public DissolveCostScenario(Simplification mode) {
+        this.mode = mode;
+    }
+
     @Override
     public String name() {
-        return "dissolvecost";
+        return mode.octahedral() ? "dissolvecost" : "dissolvecost" + mode.id();
     }
 
     @Override
@@ -33,7 +39,7 @@ public final class DissolveCostScenario implements Scenario {
             Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, config -> {
-            config.picturesIn(Simplification.OCTAHEDRAL);
+            config.picturesIn(mode);
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
         });
@@ -76,7 +82,7 @@ public final class DissolveCostScenario implements Scenario {
             for (int way = 0; way < WAYS.length; way++) {
                 double frame = middle(frames[way]);
                 Arrays.sort(frames[way]);
-                Scene.log(String.format(Locale.ROOT, "dissolvecost %-20s %d drawn, %.2f ms a frame (%.1f FPS; rounds %.2f to %.2f), extraction %.3f ms",
+                Scene.log(String.format(Locale.ROOT, name() + " %-20s %d drawn, %.2f ms a frame (%.1f FPS; rounds %.2f to %.2f), extraction %.3f ms",
                         WAYS[way], drawn[way], frame, 1000 / frame, frames[way][0], frames[way][ROUNDS - 1], middle(own[way])));
             }
             for (int way = 0; way < WAYS.length; way++) {

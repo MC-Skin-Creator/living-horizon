@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.scenario.BlinksScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DebugPanelScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GlanceScenario;
@@ -182,8 +183,10 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctahedralScenario(),
             new MixedPicturesScenario(),
             new OctaFrontScenario(),
-            new DissolveScenario(),
-            new DissolveCostScenario(),
+            new DissolveScenario(Simplification.OCTAHEDRAL),
+            new DissolveScenario(Simplification.CLASSIC),
+            new DissolveCostScenario(Simplification.OCTAHEDRAL),
+            new DissolveCostScenario(Simplification.CLASSIC),
             OctaFrontScenario.hard(),
             new OctaOrbitScenario(),
             new OctaWalkScenario(),

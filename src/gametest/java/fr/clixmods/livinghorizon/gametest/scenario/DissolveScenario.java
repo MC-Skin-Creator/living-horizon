@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.Dissolve;
@@ -21,15 +22,22 @@ import java.util.Locale;
  * Distant mobs come in and go out dithered ({@link Dissolve}) as they pass the distance they are drawn
  * to, have a place among the most shown or lose it, and die far away; those the player merely looks
  * away from come back whole. Through a spyglass they come in at once, and still go out dithered.
+ * {@code dissolve} plays it with octahedral pictures, {@code dissolveclassic} with classic ones.
  */
 public final class DissolveScenario implements Scenario {
     private static final String[] MOBS = {"cow", "villager", "sheep", "pig", "horse"};
     private static final int DISTANCE = 70, STEPS = 16;
     private static final long STEP = 50_000_000L;
 
+    private final Simplification mode;
+
+    public DissolveScenario(Simplification mode) {
+        this.mode = mode;
+    }
+
     @Override
     public String name() {
-        return "dissolve";
+        return mode.octahedral() ? "dissolve" : "dissolve" + mode.id();
     }
 
     @Override
@@ -42,7 +50,7 @@ public final class DissolveScenario implements Scenario {
             Scene.hideGui(minecraft, true);
         });
         Scene.configure(context, config -> {
-            config.picturesIn(Simplification.OCTAHEDRAL);
+            config.picturesIn(mode);
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
         });
@@ -61,7 +69,18 @@ public final class DissolveScenario implements Scenario {
             // field the other shots are compared with. One brought in at once would be no difference later.
             field = shot(context, "held");
             film(context, "in", 0);
+            // A moment before they are whole, every pixel is there, still drawn as they come in; then as they
+            // are drawn for good: the same picture, or they would jump as they get there.
+            context.runOnClient(minecraft -> Dissolve.held = STEPS * STEP - 1000);
+            context.waitTicks(2);
+            Path almost = shot(context, "almost");
+            clock(context, STEPS);
             int whole = drawn(context, "whole");
+            // Cut into squares under a shader pack, the texels at their edges round one way or the other.
+            boolean squares = !mode.octahedral() && context.computeOnClient(minecraft -> ShaderPacks.packOn());
+            int jump = differing(almost, shot(context, "whole-again"), squares ? 40 : 12);
+            Scene.log(name() + " as they get there: " + jump + " pixels change of " + whole);
+            check(jump < whole * (squares ? 0.1 : 0.02), "they jump as they get there: " + jump + " pixels change of " + whole);
             check(whole > 200, "not brought in little by little: " + whole + " pixels more once whole"
                     + context.computeOnClient(minecraft -> ", " + PolygonStats.impostors() + " pictures, " + PolygonStats.models()
                     + " models, " + FarPlayerTracker.get().mobs().live().size() + " mobs sent"));
@@ -91,7 +110,7 @@ public final class DissolveScenario implements Scenario {
             context.waitTicks(3);
             int again = drawn(context, "again");
             check(again > whole * 0.9, "not whole as the camera comes back: " + again + " pixels of " + whole);
-            Scene.log("dissolve pixels: whole " + whole + ", half " + half + ", back " + back + ", again " + again);
+            Scene.log(name() + " pixels: whole " + whole + ", half " + half + ", back " + back + ", again " + again);
 
             // Turned off: gone and back at once, the clock standing still.
             Scene.configure(context, config -> config.dissolveMobs = false);
@@ -133,7 +152,7 @@ public final class DissolveScenario implements Scenario {
         int half = drawn(context, "scoped-half-out");
         clock(context, 360);
         int gone = drawn(context, "scoped-gone");
-        Scene.log("dissolve through a spyglass: " + shown + " pixels at once, " + half + " half way out, " + gone + " gone");
+        Scene.log(name() + " through a spyglass: " + shown + " pixels at once, " + half + " half way out, " + gone + " gone");
         check(shown > 2000, "not there at once through a spyglass: " + shown + " pixels");
         check(half > shown * 0.35 && half < shown * 0.65, "half way out through a spyglass, " + half + " pixels of " + shown);
         check(gone < 20, "still there past their distance through a spyglass: " + gone + " pixels");
@@ -163,7 +182,7 @@ public final class DissolveScenario implements Scenario {
         int dead = leaving(context);
         clock(context, 500);
         context.waitTicks(3);
-        Scene.log("dissolve copies: " + cut + " past Max Mobs, " + dead + " dead");
+        Scene.log(name() + " copies: " + cut + " past Max Mobs, " + dead + " dead");
         check(dead == 2 && leaving(context) == 0, dead + " on their way out once dead, " + leaving(context) + " later");
     }
 
@@ -207,8 +226,12 @@ public final class DissolveScenario implements Scenario {
     /** The pixels of the picture that are not the empty field's. */
     private int drawn(ClientGameTestContext context, String shot) {
         context.waitTicks(2);
-        Path path = shot(context, shot);
-        try (InputStream one = Files.newInputStream(path); InputStream other = Files.newInputStream(field);
+        return differing(shot(context, shot), field, 40);
+    }
+
+    /** The pixels more than this far apart in two pictures. */
+    private static int differing(Path shot, Path from, int apart) {
+        try (InputStream one = Files.newInputStream(shot); InputStream other = Files.newInputStream(from);
              NativeImage picture = NativeImage.read(one); NativeImage empty = NativeImage.read(other)) {
             int differ = 0;
             // Round the horizon, where they stand: the sky's clouds are left out.
@@ -216,7 +239,7 @@ public final class DissolveScenario implements Scenario {
                 // The line of the horizon, which comes and goes from one shot to the next.
                 if (Math.abs(y - picture.getHeight() / 2 + 3) <= 1) continue;
                 for (int x = 0; x < picture.getWidth(); x++) {
-                    if (apart(picture.getPixel(x, y), empty.getPixel(x, y)) > 40) differ++;
+                    if (apart(picture.getPixel(x, y), empty.getPixel(x, y)) > apart) differ++;
                 }
             }
             return differ;
