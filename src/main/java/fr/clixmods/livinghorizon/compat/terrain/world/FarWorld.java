@@ -158,6 +158,24 @@ public final class FarWorld {
         for (FarWorldSource source : SOURCES) source.cancel();
     }
 
+    /**
+     * Whether terrain is drawn past the render distance that this session will never read: an installed mod
+     * whose version is not known, and none other to read. Nothing can be said of the ground there.
+     */
+    public static boolean unreadable() {
+        return unreadable(SOURCES);
+    }
+
+    static boolean unreadable(FarWorldSource[] sources) {
+        boolean unreadable = false;
+        for (FarWorldSource source : sources) {
+            if (!source.loaded()) continue;
+            if (!source.unreadable()) return false;
+            unreadable = true;
+        }
+        return unreadable;
+    }
+
     private static void release() {
         READS.writeLock().lock();
         try {
