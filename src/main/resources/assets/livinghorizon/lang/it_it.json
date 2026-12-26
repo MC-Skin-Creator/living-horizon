@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "Pappagalli",
   "livinghorizon.options.birdTypes.parrots.tooltip": "Ogni tanto uno stormo dei pappagalli del gioco.",
   "livinghorizon.options.targetFpsOn": "FPS obiettivo",
-  "livinghorizon.options.targetFpsOn.tooltip": "La frequenza a cui punta la mod. Quando il gioco è più lento, la mod abbassa da sola le proprie opzioni: quante creature, entità e uccelli vengono disegnati e fino a dove, e da quale distanza le creature sono semplificate. Risalgono quando c'è margine.\n\nLe tue opzioni sono il massimo usato, quelle di Patata il minimo. Scegli Alta o Ultra per lasciarle mostrare di più.\n\nSe è altro a rallentare il gioco, le opzioni restano come sono.",
+  "livinghorizon.options.targetFpsOn.tooltip": "La frequenza a cui punta la mod. Quando il gioco è più lento, la mod abbassa da sola le proprie opzioni: quante creature, entità e uccelli vengono disegnati e fino a dove, e da quale distanza le creature sono semplificate. Risalgono quando c'è margine.\n\nLe opzioni che regola sono in grigio nel frattempo. Le tue opzioni sono il massimo usato, quelle di Patata il minimo. Scegli Alta o Ultra per lasciarle mostrare di più.\n\nSe è altro a rallentare il gioco, le opzioni restano come sono.",
   "livinghorizon.options.targetFps": "Obiettivo",
   "livinghorizon.options.targetFps.tooltip": "La frequenza a cui punta la mod. Mai oltre quanto permettono il limite di frequenza del gioco o il sincronismo verticale.",
   "livinghorizon.options.targetFps.full": "Adesso: le tue opzioni, non abbassate.",

@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "オウム",
   "livinghorizon.options.birdTypes.parrots.tooltip": "時々、ゲームのオウムの群れが現れます。",
   "livinghorizon.options.targetFpsOn": "目標FPS",
-  "livinghorizon.options.targetFpsOn.tooltip": "Modが目指すフレームレートです。ゲームがそれより遅いとき、Modは自身の設定を自動で下げます：Mob、エンティティ、鳥をいくつ、どこまで描画するか、Mobをどの距離から簡略化するか。余裕ができると元に戻していきます。\n\nあなたの設定が上限、「ポテト」の設定が下限です。もっと多く表示させたいときは「高」か「ウルトラ」を選んでください。\n\nほかの原因でゲームが遅いときは、設定はそのままです。",
+  "livinghorizon.options.targetFpsOn.tooltip": "Modが目指すフレームレートです。ゲームがそれより遅いとき、Modは自身の設定を自動で下げます：Mob、エンティティ、鳥をいくつ、どこまで描画するか、Mobをどの距離から簡略化するか。余裕ができると元に戻していきます。\n\nその間、自動で調整される設定は灰色になり、変更できません。あなたの設定が上限、「ポテト」の設定が下限です。もっと多く表示させたいときは「高」か「ウルトラ」を選んでください。\n\nほかの原因でゲームが遅いときは、設定はそのままです。",
   "livinghorizon.options.targetFps": "目標",
   "livinghorizon.options.targetFps.tooltip": "Modが目指すフレームレートです。ゲームの最大フレームレートや垂直同期が許す値を超えることはありません。",
   "livinghorizon.options.targetFps.full": "現在：あなたの設定のまま、下げていません。",

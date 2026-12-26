@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "鹦鹉",
   "livinghorizon.options.birdTypes.parrots.tooltip": "偶尔出现一群游戏中的鹦鹉。",
   "livinghorizon.options.targetFpsOn": "目标帧率",
-  "livinghorizon.options.targetFpsOn.tooltip": "模组力求达到的帧率。当游戏运行较慢时，模组会自动降低自身的设置：绘制多少生物、实体和鸟类以及多远，还有生物从多远开始简化。有余力时会重新提高。\n\n你的设置是它使用的上限，“土豆”的设置是下限。选择“高”或“极高”可让它显示更多。\n\n如果拖慢游戏的是其他原因，设置将保持不变。",
+  "livinghorizon.options.targetFpsOn.tooltip": "模组力求达到的帧率。当游戏运行较慢时，模组会自动降低自身的设置：绘制多少生物、实体和鸟类以及多远，还有生物从多远开始简化。有余力时会重新提高。\n\n期间，由它调整的设置会变灰。你的设置是它使用的上限，“土豆”的设置是下限。选择“高”或“极高”可让它显示更多。\n\n如果拖慢游戏的是其他原因，设置将保持不变。",
   "livinghorizon.options.targetFps": "目标",
   "livinghorizon.options.targetFps.tooltip": "模组力求达到的帧率。不会超过游戏的最大帧率或垂直同步所允许的值。",
   "livinghorizon.options.targetFps.full": "当前：使用你的设置，未降低。",

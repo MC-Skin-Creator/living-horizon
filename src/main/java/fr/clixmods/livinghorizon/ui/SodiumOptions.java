@@ -129,7 +129,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(opens(b, "impostorOctaSettings", OctahedralScreen::new))
                         .addOption(blocks(b, "impostorDistance", 0, FarConfig.MAX_IMPOSTOR_DISTANCE, d.impostorDistance,
                                 v -> FarConfig.get().impostorDistance = v, () -> FarConfig.get().impostorDistance)
-                                .setEnabledProvider(any(PICTURED), ids(PICTURED)))
+                                .setEnabledProvider(notAdjusted(any(PICTURED)), notAdjusted(PICTURED)))
                         .addOption(integer(b, "impostorPixels", 0, FarConfig.MAX_IMPOSTOR_PIXELS, d.impostorPixels,
                                 v -> FarConfig.get().impostorPixels = v, () -> FarConfig.get().impostorPixels,
                                 unit("impostorPixels", "pixels", 0))
@@ -195,9 +195,11 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(bool(b, "seedMobs", d.seedMobs,
                                 v -> FarConfig.get().seedMobs = v, () -> FarConfig.get().seedMobs))
                         .addOption(count(b, "maxDistantMobs", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantMobs,
-                                v -> FarConfig.get().maxDistantMobs = v, () -> FarConfig.get().maxDistantMobs))
+                                v -> FarConfig.get().maxDistantMobs = v, () -> FarConfig.get().maxDistantMobs)
+                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted()))
                         .addOption(reach(b, "mobMaxDistance", d.mobMaxDistance,
-                                v -> FarConfig.get().mobMaxDistance = v, () -> FarConfig.get().mobMaxDistance))
+                                v -> FarConfig.get().mobMaxDistance = v, () -> FarConfig.get().mobMaxDistance)
+                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted()))
                         .addOption(integer(b, "animationMinPixels", 0, 40, d.animationMinPixels,
                                 v -> FarConfig.get().animationMinPixels = v, () -> FarConfig.get().animationMinPixels,
                                 unit("animationMinPixels", "pixels", 0)))
@@ -207,7 +209,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(bool(b, "distantEntities", d.distantEntities, v -> FarConfig.get().distantEntities = v,
                                 () -> FarConfig.get().distantEntities))
                         .addOption(count(b, "maxDistantEntities", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantEntities,
-                                v -> FarConfig.get().maxDistantEntities = v, () -> FarConfig.get().maxDistantEntities))
+                                v -> FarConfig.get().maxDistantEntities = v, () -> FarConfig.get().maxDistantEntities)
+                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted()))
                         .addOption(reach(b, "entityMaxDistance", d.entityMaxDistance,
                                 v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)));
     }
@@ -221,10 +224,10 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(integer(b, "birdDensity", 0, 500, d.birdDensity,
                                 v -> FarConfig.get().birdDensity = v, () -> FarConfig.get().birdDensity,
                                 unit("birdDensity", "percent", 0))
-                                .setEnabledProvider(birds, id("skyBirds")))
+                                .setEnabledProvider(notAdjusted(birds), notAdjusted("skyBirds")))
                         .addOption(blocks(b, "birdMaxDistance", 100, 3000, d.birdMaxDistance,
                                 v -> FarConfig.get().birdMaxDistance = v, () -> FarConfig.get().birdMaxDistance)
-                                .setEnabledProvider(birds, id("skyBirds"))))
+                                .setEnabledProvider(notAdjusted(birds), notAdjusted("skyBirds"))))
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(b.createEnumOption(id("birdStyle"), BirdStyle.class)
                                 .setName(Component.translatable(KEY + "birdStyle"))
@@ -540,6 +543,18 @@ public final class SodiumOptions implements ConfigEntryPoint {
     /** The same, but off while the mod chooses the pictures' memory by itself. */
     private static Function<ConfigState, Boolean> chosenByHand(Function<ConfigState, Boolean> on) {
         return state -> !state.readBooleanOption(id("impostorMemoryAuto")) && on.apply(state);
+    }
+
+    /** The same, but off while Target FPS adjusts the setting by itself. */
+    private static Function<ConfigState, Boolean> notAdjusted(Function<ConfigState, Boolean> on) {
+        return state -> !state.readBooleanOption(id("targetFpsOn")) && on.apply(state);
+    }
+
+    /** What such a row follows: these, and Target FPS. */
+    private static Identifier[] notAdjusted(String... names) {
+        String[] all = java.util.Arrays.copyOf(names, names.length + 1);
+        all[names.length] = "targetFpsOn";
+        return ids(all);
     }
 
     private static Identifier[] ids(String[] names) {

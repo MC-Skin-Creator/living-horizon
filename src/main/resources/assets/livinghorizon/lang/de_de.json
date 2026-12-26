@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "Papageien",
   "livinghorizon.options.birdTypes.parrots.tooltip": "Ab und zu ein Schwarm der Papageien aus dem Spiel.",
   "livinghorizon.options.targetFpsOn": "Ziel-FPS",
-  "livinghorizon.options.targetFpsOn.tooltip": "Die Bildrate, die die Mod anstrebt. Läuft das Spiel langsamer, senkt die Mod ihre eigenen Einstellungen von selbst: wie viele Kreaturen, Objekte und Vögel gezeichnet werden und wie weit, und ab welcher Entfernung Kreaturen vereinfacht werden. Sie steigen wieder, sobald Luft ist.\n\nIhre Einstellungen sind das Höchste, die von Kartoffel das Niedrigste. Wählen Sie Hoch oder Ultra, damit mehr gezeigt werden kann.\n\nBremst etwas anderes das Spiel, bleiben die Einstellungen, wie sie sind.",
+  "livinghorizon.options.targetFpsOn.tooltip": "Die Bildrate, die die Mod anstrebt. Läuft das Spiel langsamer, senkt die Mod ihre eigenen Einstellungen von selbst: wie viele Kreaturen, Objekte und Vögel gezeichnet werden und wie weit, und ab welcher Entfernung Kreaturen vereinfacht werden. Sie steigen wieder, sobald Luft ist.\n\nDie Einstellungen, die sie anpasst, sind solange ausgegraut. Ihre Einstellungen sind das Höchste, die von Kartoffel das Niedrigste. Wählen Sie Hoch oder Ultra, damit mehr gezeigt werden kann.\n\nBremst etwas anderes das Spiel, bleiben die Einstellungen, wie sie sind.",
   "livinghorizon.options.targetFps": "Ziel",
   "livinghorizon.options.targetFps.tooltip": "Die Bildrate, die die Mod anstrebt. Nie mehr, als die maximale Bildrate des Spiels oder VSync zulassen.",
   "livinghorizon.options.targetFps.full": "Zurzeit: Ihre Einstellungen, nicht gesenkt.",

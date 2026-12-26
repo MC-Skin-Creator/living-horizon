@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "Papağanlar",
   "livinghorizon.options.birdTypes.parrots.tooltip": "Ara sıra oyunun papağanlarından bir sürü.",
   "livinghorizon.options.targetFpsOn": "Hedef FPS",
-  "livinghorizon.options.targetFpsOn.tooltip": "Modun hedeflediği FPS. Oyun daha yavaş çalıştığında mod kendi ayarlarını kendiliğinden düşürür: kaç canlının, varlığın ve kuşun ne kadar uzağa kadar çizileceğini ve canlıların hangi mesafeden sonra basitleştirileceğini. Pay olduğunda yeniden yükselirler.\n\nAyarlarınız kullanılan en yüksek, Patates ayarları en düşük değerlerdir. Daha fazlasını gösterebilmesi için Yüksek veya Ultra seçin.\n\nOyunu başka bir şey yavaşlatıyorsa ayarlar olduğu gibi kalır.",
+  "livinghorizon.options.targetFpsOn.tooltip": "Modun hedeflediği FPS. Oyun daha yavaş çalıştığında mod kendi ayarlarını kendiliğinden düşürür: kaç canlının, varlığın ve kuşun ne kadar uzağa kadar çizileceğini ve canlıların hangi mesafeden sonra basitleştirileceğini. Pay olduğunda yeniden yükselirler.\n\nAyarladığı seçenekler bu sırada gri görünür. Ayarlarınız kullanılan en yüksek, Patates ayarları en düşük değerlerdir. Daha fazlasını gösterebilmesi için Yüksek veya Ultra seçin.\n\nOyunu başka bir şey yavaşlatıyorsa ayarlar olduğu gibi kalır.",
   "livinghorizon.options.targetFps": "Hedef",
   "livinghorizon.options.targetFps.tooltip": "Modun hedeflediği FPS. Oyunun En Fazla Kare Hızı veya Dikey Senkronizasyon ayarının izin verdiğini aşmaz.",
   "livinghorizon.options.targetFps.full": "Şu anda: ayarlarınız, düşürülmedi.",

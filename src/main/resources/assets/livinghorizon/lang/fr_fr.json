@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "Perroquets",
   "livinghorizon.options.birdTypes.parrots.tooltip": "De temps en temps, une volée de perroquets du jeu.",
   "livinghorizon.options.targetFpsOn": "FPS cible",
-  "livinghorizon.options.targetFpsOn.tooltip": "Le nombre de FPS que le mod vise. Quand le jeu est plus lent, le mod baisse de lui-même ses propres réglages : combien de créatures, d'entités et d'oiseaux sont affichés et jusqu'où, et à partir de quelle distance les créatures sont simplifiées. Ils remontent dès qu'il y a de la marge.\n\nVos réglages sont le maximum utilisé, ceux de Patate le minimum. Choisissez Élevé ou Ultra pour lui permettre d'en montrer plus.\n\nQuand autre chose ralentit le jeu, les réglages restent tels quels.",
+  "livinghorizon.options.targetFpsOn.tooltip": "Le nombre de FPS que le mod vise. Quand le jeu est plus lent, le mod baisse de lui-même ses propres réglages : combien de créatures, d'entités et d'oiseaux sont affichés et jusqu'où, et à partir de quelle distance les créatures sont simplifiées. Ils remontent dès qu'il y a de la marge.\n\nLes réglages qu'il ajuste sont grisés pendant ce temps. Vos réglages sont le maximum utilisé, ceux de Patate le minimum. Choisissez Élevé ou Ultra pour lui permettre d'en montrer plus.\n\nQuand autre chose ralentit le jeu, les réglages restent tels quels.",
   "livinghorizon.options.targetFps": "Cible",
   "livinghorizon.options.targetFps.tooltip": "Le nombre de FPS que le mod vise. Jamais au-delà de ce que permettent les FPS max du jeu ou la synchro verticale.",
   "livinghorizon.options.targetFps.full": "En ce moment : vos réglages, sans baisse.",

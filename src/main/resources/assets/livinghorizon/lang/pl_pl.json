@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "Papugi",
   "livinghorizon.options.birdTypes.parrots.tooltip": "Od czasu do czasu stado papug z gry.",
   "livinghorizon.options.targetFpsOn": "Docelowe FPS",
-  "livinghorizon.options.targetFpsOn.tooltip": "Liczba FPS, do której dąży mod. Gdy gra działa wolniej, mod sam obniża własne opcje: ile stworzeń, bytów i ptaków jest rysowanych i jak daleko oraz od jakiej odległości stworzenia są upraszczane. Wracają w górę, gdy jest zapas.\n\nTwoje opcje to najwięcej, ile użyje, a te z Ziemniaka to najmniej. Wybierz Wysoki lub Ultra, by mógł pokazać więcej.\n\nGdy grę spowalnia coś innego, opcje pozostają bez zmian.",
+  "livinghorizon.options.targetFpsOn.tooltip": "Liczba FPS, do której dąży mod. Gdy gra działa wolniej, mod sam obniża własne opcje: ile stworzeń, bytów i ptaków jest rysowanych i jak daleko oraz od jakiej odległości stworzenia są upraszczane. Wracają w górę, gdy jest zapas.\n\nOpcje, które dostosowuje, są w tym czasie wyszarzone. Twoje opcje to najwięcej, ile użyje, a te z Ziemniaka to najmniej. Wybierz Wysoki lub Ultra, by mógł pokazać więcej.\n\nGdy grę spowalnia coś innego, opcje pozostają bez zmian.",
   "livinghorizon.options.targetFps": "Cel",
   "livinghorizon.options.targetFps.tooltip": "Liczba FPS, do której dąży mod. Nigdy więcej, niż pozwalają maksymalne FPS gry lub synchronizacja pionowa.",
   "livinghorizon.options.targetFps.full": "Teraz: twoje opcje, bez obniżania.",

@@ -2678,6 +2678,9 @@ back up. The player's numbers are never written over: they are the most the mod 
 - `AdjustedSettings` says what the settings are at a step: Max Mobs, Max Entities, Mob Render Distance, Bird Density
   and Bird Render Distance, by the same share at each step, and Simplification Distance in the first half of the
   way. Nothing that has the images made again is touched, nor the players' settings.
+- Those six settings are greyed out on both screens while it is on (`FarConfigScreen.adjusted`,
+  `SodiumOptions.notAdjusted`): one more setting in `AdjustedSettings` is greyed out there too. The preset stays
+  within reach, to choose the most it uses.
 - `TargetFps` is where the rest of the mod reads them (`mobDistance`, `most`, `pictureDistance`, `birdDensity`,
   `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and the memory estimate use.
   It lowers the target to what the game may draw (*Max Framerate*, the screen's rate with VSync), and does not count

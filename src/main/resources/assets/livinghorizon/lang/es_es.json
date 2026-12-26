@@ -306,7 +306,7 @@
   "livinghorizon.options.birdTypes.parrots": "Loros",
   "livinghorizon.options.birdTypes.parrots.tooltip": "De vez en cuando, una bandada de los loros del juego.",
   "livinghorizon.options.targetFpsOn": "FPS objetivo",
-  "livinghorizon.options.targetFpsOn.tooltip": "Los FPS a los que apunta el mod. Cuando el juego va más lento, el mod baja por sí solo sus propias opciones: cuántas criaturas, entidades y aves se dibujan y hasta dónde, y a partir de qué distancia se simplifican las criaturas. Vuelven a subir cuando hay margen.\n\nTus opciones son lo máximo que usa, y las de Patata lo mínimo. Elige Alto o Ultra para que pueda mostrar más.\n\nSi otra cosa ralentiza el juego, las opciones se quedan como están.",
+  "livinghorizon.options.targetFpsOn.tooltip": "Los FPS a los que apunta el mod. Cuando el juego va más lento, el mod baja por sí solo sus propias opciones: cuántas criaturas, entidades y aves se dibujan y hasta dónde, y a partir de qué distancia se simplifican las criaturas. Vuelven a subir cuando hay margen.\n\nLas opciones que ajusta aparecen en gris mientras tanto. Tus opciones son lo máximo que usa, y las de Patata lo mínimo. Elige Alto o Ultra para que pueda mostrar más.\n\nSi otra cosa ralentiza el juego, las opciones se quedan como están.",
   "livinghorizon.options.targetFps": "Objetivo",
   "livinghorizon.options.targetFps.tooltip": "Los FPS a los que apunta el mod. Nunca más de lo que permitan los FPS máximos del juego o el VSync.",
   "livinghorizon.options.targetFps.full": "Ahora mismo: tus opciones, sin bajar.",
