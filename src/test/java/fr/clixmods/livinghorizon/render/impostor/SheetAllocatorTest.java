@@ -366,6 +366,48 @@ class SheetAllocatorTest {
     }
 
     @Test
+    void aBudgetThatComesDownTakesBackThePagesUnusedForLongest() {
+        // Three pages of the mobs: the first and the last no longer used, the second one still, by one sheet.
+        for (int look = 0; look < 3 * FIRST; look++) place(new Key(COW, look));
+        assertEquals(3, opened.size());
+        long before = allocator.taken(false);
+        now += SheetAllocator.IN_USE + SheetAllocator.SWEEP_EVERY;
+        allocator.touch(new Key(COW, FIRST));
+        allocator.sweep();
+        assertEquals(before, allocator.taken(false), "within the budget, nothing goes");
+
+        mobTiles = before - 1;
+        now += SheetAllocator.SWEEP_EVERY;
+        allocator.sweep();
+        assertTrue(opened.get(0).released, "the page unused for longest");
+        assertFalse(opened.get(2).released, "no more than it takes");
+        assertEquals(FIRST, dropped.size());
+
+        mobTiles = 1;
+        now += SheetAllocator.SWEEP_EVERY - 1;
+        allocator.touch(new Key(COW, FIRST));
+        now += 1;
+        allocator.sweep();
+        assertTrue(opened.get(2).released);
+        assertFalse(opened.get(1).released, "one of its sheets is in use");
+        assertNotNull(allocator.get(new Key(COW, FIRST + 1)));
+    }
+
+    @Test
+    void rowsBeingBakedKeepTheirPage() {
+        place(new Key(COW, 0));
+        int baking = allocator.allocate(new Key(COW, 1));
+        mobTiles = 1;
+        now += SheetAllocator.IN_USE + SheetAllocator.SWEEP_EVERY;
+        allocator.sweep();
+        assertFalse(opened.get(0).released);
+        allocator.free(baking);
+        now += SheetAllocator.SWEEP_EVERY;
+        allocator.sweep();
+        assertTrue(opened.get(0).released);
+    }
+
+    @Test
     void aPlayerSeenLatelyIsKept() {
         Key player = new Key(SheetAllocator.PLAYER, 0);
         place(player);

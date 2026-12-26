@@ -10,6 +10,7 @@ import fr.clixmods.livinghorizon.debug.ProfileHook;
 import fr.clixmods.livinghorizon.platform.ClientNetwork;
 import fr.clixmods.livinghorizon.platform.Events;
 import fr.clixmods.livinghorizon.platform.Network;
+import fr.clixmods.livinghorizon.render.FrameCost;
 import fr.clixmods.livinghorizon.render.Occlusion;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.ui.FarConfigScreen;
@@ -229,6 +230,8 @@ public final class LivingHorizonClient {
             }
         }
         Allocation.end(allocated);
-        Stats.tick(System.nanoTime() - started);
+        long ended = System.nanoTime();
+        Stats.tick(ended - started);
+        FrameCost.spent(started, ended);
     }
 }

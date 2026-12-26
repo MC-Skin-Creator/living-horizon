@@ -60,30 +60,34 @@ public final class ProfileLines {
 
     /** The lines of every section that ran once, in the order of the sections. Reading them asks for the GPU's time. */
     public static List<Line> lines() {
+        return lines(I18n::get, costs(), Allocation.kilobytesPerTick());
+    }
+
+    /** These costs in words, then the memory allocated per tick, in kilobytes (less than 0: not known). */
+    static List<Line> lines(DebugPages.Lang lang, List<Cost> costs, double allocated) {
         List<Line> lines = new ArrayList<>();
-        for (Cost cost : costs()) {
-            StringBuilder text = new StringBuilder(I18n.get("livinghorizon.debug.hud.section", I18n.get(cost.section().langKey()),
+        for (Cost cost : costs) {
+            StringBuilder text = new StringBuilder(lang.get("livinghorizon.debug.hud.section", lang.get(cost.section().langKey()),
                     Profile.millis(cost.last()), Profile.millis(cost.average()), Profile.millis(cost.worst())));
             if (cost.gpuShown()) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionGpu", Profile.millis(cost.gpuLast()),
+                text.append(lang.get("livinghorizon.debug.hud.sectionGpu", Profile.millis(cost.gpuLast()),
                         Profile.millis(cost.gpuWorst())));
             }
             if (cost.perFrame() >= 0) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionCount", String.valueOf(cost.perFrame())));
+                text.append(lang.get("livinghorizon.debug.hud.sectionCount", String.valueOf(cost.perFrame())));
             }
             // The worst of five seconds is empty when nothing ran in them: say so, rather than a last time beside a worst of zero.
             if (cost.idleSeconds() >= 0) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionIdle", String.valueOf(cost.idleSeconds())));
+                text.append(lang.get("livinghorizon.debug.hud.sectionIdle", String.valueOf(cost.idleSeconds())));
             }
             if (cost.bytes() >= 0) {
-                text.append(I18n.get("livinghorizon.debug.hud.sectionBytes",
+                text.append(lang.get("livinghorizon.debug.hud.sectionBytes",
                         String.format(Locale.ROOT, "%.1f", cost.bytes() / 1024.0)));
             }
             lines.add(new Line(text.toString(), cost.severity()));
         }
-        double allocated = Allocation.kilobytesPerTick();
         if (allocated >= 0) {
-            lines.add(new Line(I18n.get("livinghorizon.debug.hud.alloc", String.format(Locale.ROOT, "%.1f", allocated)), 0));
+            lines.add(new Line(lang.get("livinghorizon.debug.hud.alloc", String.format(Locale.ROOT, "%.1f", allocated)), 0));
         }
         return lines;
     }

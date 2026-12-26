@@ -102,7 +102,7 @@ public final class DebugMarks {
     public static boolean active() {
         FarConfig config = FarConfig.get();
         return config.debugBoxes || config.debugLabels || config.outlineLeftOut || config.debugHud
-                || DebugHud.entryEnabled();
+                || DebugHud.entryShown(DebugTopic.MOBS);
     }
 
     public static boolean gameMobs() {

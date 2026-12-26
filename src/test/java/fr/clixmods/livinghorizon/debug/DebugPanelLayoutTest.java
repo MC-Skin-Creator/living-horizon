@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code build/ui-preview/debug-panel/}: look at them after changing the panel.
  */
 class DebugPanelLayoutTest {
+    private static final int PAGES = DebugTopic.values().length, COSTS = DebugTopic.COSTS.ordinal();
     private static final Path PREVIEW = Path.of("..", "..", "build", "ui-preview", "debug-panel");
 
     /** Six pixels a character, as wide as the game's widest Latin letters. */
@@ -92,13 +93,19 @@ class DebugPanelLayoutTest {
     /** Lays every part of every page out and checks it; the texts of all of them, and how many parts in all. */
     private static Set<String> check(PanelCanvas canvas, DebugPages.Lang lang, boolean frozen, int width, int height,
                                      String where, int[] partsInAll) {
+        return check(canvas, lang, frozen, width, height, 0, where, partsInAll);
+    }
+
+    /** The same with {@code top} GUI pixels at the top of the screen taken by lines of the game's. */
+    private static Set<String> check(PanelCanvas canvas, DebugPages.Lang lang, boolean frozen, int width, int height, int top,
+                                     String where, int[] partsInAll) {
         Set<String> texts = new HashSet<>();
-        for (int page = 0; page < DebugPages.PAGES; page++) {
-            Panel panel = PanelFixtures.panel(lang, frozen, page);
-            int parts = PanelLayout.lay(canvas, panel, width, height, page, 0).parts();
+        for (int page = 0; page < PAGES; page++) {
+            Panel panel = PanelFixtures.panel(lang, frozen, DebugTopic.values()[page]);
+            int parts = PanelLayout.lay(canvas, panel, width, height, top, page, 0).parts();
             partsInAll[0] += parts;
             for (int part = 0; part < parts; part++) {
-                PanelLayout.Laid laid = PanelLayout.lay(canvas, panel, width, height, page, part);
+                PanelLayout.Laid laid = PanelLayout.lay(canvas, panel, width, height, top, page, part);
                 assertEquals(page, laid.page());
                 assertEquals(part, laid.part());
                 String at = where + " page " + page + " part " + part;
@@ -107,7 +114,7 @@ class DebugPanelLayoutTest {
                 for (PanelLayout.Op op : laid.ops()) {
                     int right = op.fill() ? op.x() + op.width() : op.x() + canvas.width(op.words());
                     int bottom = op.fill() ? op.y() + op.height() : op.y() + canvas.lineHeight();
-                    assertTrue(op.x() >= 0 && op.y() >= 0 && right <= width && bottom <= height,
+                    assertTrue(op.x() >= 0 && op.y() >= top && right <= width && bottom <= height,
                             at + ": " + (op.fill() ? "a fill" : "\"" + op.words() + "\"") + " at "
                                     + op.x() + "," + op.y() + " to " + right + "," + bottom + " leaves the screen");
                     if (!op.fill()) texts.add(op.words());
@@ -144,11 +151,25 @@ class DebugPanelLayoutTest {
     }
 
     @Test
+    void startsUnderTheLinesKeptOnWithoutF3() throws IOException {
+        DebugPages.Lang lang = PanelFixtures.lang("en_us");
+        // Half the screen at most: DebugHud never leaves less.
+        for (int top : new int[]{11, 60, 120}) {
+            Set<String> texts = check(new FixedFont(), lang, false, 427, 240, top, "427x240 under " + top, new int[1]);
+            for (Profile.Section section : Profile.Section.values()) {
+                String name = lang.get(section.langKey());
+                assertTrue(texts.stream().anyMatch(t -> t.equals(name) || t.endsWith("…") && name.startsWith(t.substring(0, t.length() - 1))),
+                        name + " is lost under " + top);
+            }
+        }
+    }
+
+    @Test
     void onlyThePageShownIsBuilt() throws IOException {
-        Panel panel = PanelFixtures.panel(PanelFixtures.lang("en_us"), false, DebugPages.COSTS);
-        assertEquals(DebugPages.PAGES, panel.pages().size());
-        for (int page = 0; page < DebugPages.PAGES; page++) {
-            assertEquals(page == DebugPages.COSTS, !panel.pages().get(page).blocks().isEmpty(), "page " + page);
+        Panel panel = PanelFixtures.panel(PanelFixtures.lang("en_us"), false, DebugTopic.COSTS);
+        assertEquals(PAGES, panel.pages().size());
+        for (int page = 0; page < PAGES; page++) {
+            assertEquals(page == COSTS, !panel.pages().get(page).blocks().isEmpty(), "page " + page);
         }
     }
 
@@ -158,13 +179,13 @@ class DebugPanelLayoutTest {
         int[] small = new int[1], large = new int[1];
         check(new FixedFont(), lang, false, 427, 240, "427x240", small);
         check(new FixedFont(), lang, false, 1280, 720, "1280x720", large);
-        assertEquals(DebugPages.PAGES, large[0], "at 1280x720 GUI pixels each page fits in one part");
+        assertEquals(PAGES, large[0], "at 1280x720 GUI pixels each page fits in one part");
         assertTrue(small[0] > large[0], small[0] + " parts");
-        Panel costs = PanelFixtures.panel(lang, false, DebugPages.COSTS);
-        int parts = PanelLayout.lay(new FixedFont(), costs, 427, 240, DebugPages.COSTS, 0).parts();
+        Panel costs = PanelFixtures.panel(lang, false, DebugTopic.COSTS);
+        int parts = PanelLayout.lay(new FixedFont(), costs, 427, 240, 0, COSTS, 0).parts();
         assertTrue(parts > 1, "the costs take " + parts + " parts at 427x240");
-        assertEquals(0, PanelLayout.lay(new FixedFont(), costs, 427, 240, DebugPages.COSTS, parts).part());
-        assertEquals(parts - 1, PanelLayout.lay(new FixedFont(), costs, 427, 240, DebugPages.COSTS, -1).part());
+        assertEquals(0, PanelLayout.lay(new FixedFont(), costs, 427, 240, 0, COSTS, parts).part());
+        assertEquals(parts - 1, PanelLayout.lay(new FixedFont(), costs, 427, 240, 0, COSTS, -1).part());
     }
 
     @Test
@@ -175,8 +196,8 @@ class DebugPanelLayoutTest {
                 String line = lang.get("livinghorizon.debug.f3." + key);
                 assertTrue(!line.contains("Living Horizon") && !line.contains("Living‐Horizon"), language + ": " + line);
             }
-            for (String title : new String[]{"mobs", "terrain", "costs", "entities"}) {
-                assertTrue(lang.get("livinghorizon.debug.f3.title." + title).startsWith("Living Horizon"), language + " " + title);
+            for (DebugTopic title : DebugTopic.values()) {
+                assertTrue(lang.get(title.titleKey()).startsWith("Living Horizon"), language + " " + title);
             }
         }
         // Two kinds of mob to a line: half as many lines as there are kinds.
@@ -189,7 +210,7 @@ class DebugPanelLayoutTest {
         String words = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen";
         Panel panel = new Panel("Title", null, List.of(), null, "keys",
                 List.of(new Panel.Page("Page", List.of(Panel.Block.flowing(null, List.of(Panel.Row.of(words, 0xFFFFFFFF)))))));
-        PanelLayout.Laid laid = PanelLayout.lay(new FixedFont(), panel, 200, 200, 0, 0);
+        PanelLayout.Laid laid = PanelLayout.lay(new FixedFont(), panel, 200, 200, 0, 0, 0);
         StringBuilder all = new StringBuilder();
         int lines = 0;
         // Every text but the title line's.
@@ -216,7 +237,7 @@ class DebugPanelLayoutTest {
         spikes[150] = true;
         Panel panel = new Panel("Title", null, List.of(), new FrameHistory.Graph(frames, top, spikes), "keys",
                 List.of(new Panel.Page("Page", List.of())));
-        PanelLayout.Laid laid = PanelLayout.lay(new FixedFont(), panel, 640, 360, 0, 0);
+        PanelLayout.Laid laid = PanelLayout.lay(new FixedFont(), panel, 640, 360, 0, 0, 0);
         List<PanelLayout.Op> labels = laid.ops().stream().filter(op -> !op.fill() && op.words().endsWith(" ms")).toList();
         // 20 ms frames on a scale of 33.3 ms, the spike clipped at the top rather than flattening them.
         assertEquals("33.3 ms", labels.get(0).words());
@@ -266,10 +287,10 @@ class DebugPanelLayoutTest {
             int windowWidth = Integer.parseInt(run[1]), windowHeight = Integer.parseInt(run[2]), set = Integer.parseInt(run[3]);
             int scale = PanelFixtures.scale(windowWidth, windowHeight, set);
             int shot = 0;
-            for (int page = 0; page < DebugPages.PAGES; page++) {
-                Panel panel = PanelFixtures.panel(PanelFixtures.lang(run[0]), false, page);
+            for (int page = 0; page < PAGES; page++) {
+                Panel panel = PanelFixtures.panel(PanelFixtures.lang(run[0]), false, DebugTopic.values()[page]);
                 int parts = PanelLayout.lay(new Picture(font, null, scale), panel, PanelFixtures.gui(windowWidth, scale),
-                        PanelFixtures.gui(windowHeight, scale), page, 0).parts();
+                        PanelFixtures.gui(windowHeight, scale), 0, page, 0).parts();
                 for (int part = 0; part < parts; part++) {
                     String name = String.format(Locale.ROOT, "%s-%sx%s-gui%s-%d.png", run[0], run[1], run[2],
                             set == 0 ? "auto" : String.valueOf(set), ++shot);
@@ -288,7 +309,7 @@ class DebugPanelLayoutTest {
             for (int x = 0; x < windowWidth; x++) image.setRGB(x, y, rgb);
         }
         Picture canvas = new Picture(font, image, scale);
-        PanelLayout.lay(canvas, panel, PanelFixtures.gui(windowWidth, scale), PanelFixtures.gui(windowHeight, scale), page, part)
+        PanelLayout.lay(canvas, panel, PanelFixtures.gui(windowWidth, scale), PanelFixtures.gui(windowHeight, scale), 0, page, part)
                 .paint(canvas);
         ImageIO.write(image, "png", to.toFile());
     }

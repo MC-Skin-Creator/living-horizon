@@ -152,9 +152,14 @@ public final class FarPlayerTracker {
             }
         }
         resting.maintain();
-        // Paused in single player: the world is frozen, and so is everything drawn on its horizon.
-        if (minecraft.isPaused()) return;
         FarConfig config = FarConfig.get();
+        // Paused in single player: the world is frozen, and so is everything drawn on its horizon. Who is
+        // drawn there still follows the settings, which are changed from a screen that pauses the game.
+        if (minecraft.isPaused()) {
+            resting.tickPaused(current, config);
+            mobs.tickPaused(current, self, ServerView.chunks(minecraft.options) * 16, config, shared.active() ? shared : null);
+            return;
+        }
         // A world the mod has never been in: read its mobs at once, the way a scan would later.
         if (mobs.takeFirstVisit() && (config.distantMobs || config.distantEntities) && MobScan.available(minecraft)) {
             MobScan.start(minecraft, config.scanRadius);

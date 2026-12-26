@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.ambient;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.Puppets;
@@ -126,7 +127,7 @@ public final class Ufo {
         if (!FarConfig.get().easterEggs || level.dimension() != Level.OVERWORLD) return Call.NOTHING;
         if (active || searching) return Call.AROUND;
         MobMemory memory = FarPlayerTracker.get().mobs();
-        int limit = FarConfig.get().mobMaxDistance;
+        int limit = TargetFps.mobDistance(FarConfig.get());
         double close = called ? CALLED_MIN : CHANCE_MIN, far = called ? CALLED_MAX : CHANCE_MAX;
         if (limit > 0) far = Math.min(far, limit);
         // No farther than the terrain is drawn and clear of fog.
