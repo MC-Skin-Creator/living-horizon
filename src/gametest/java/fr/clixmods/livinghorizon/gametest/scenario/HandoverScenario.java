@@ -96,7 +96,7 @@ public final class HandoverScenario implements Scenario {
                 write(settings, before);
             }
         }
-        if (!gaps.isEmpty()) throw new AssertionError("cows drawn by nobody: " + String.join("; ", gaps));
+        if (!gaps.isEmpty()) throw new AssertionError("cows drawn by nobody, or twice: " + String.join("; ", gaps));
     }
 
     private static void walk(ClientGameTestContext context, TestDedicatedServerContext server, int z, String way,
@@ -106,7 +106,7 @@ public final class HandoverScenario implements Scenario {
         step(context, z, way, gaps);
     }
 
-    /** What drew each cow in the last frame; a step where fewer than all are drawn is a gap. */
+    /** What drew each cow in the last frame; a step where one is drawn by nobody, or twice, is a gap. */
     private static void step(ClientGameTestContext context, int z, String way, List<String> gaps) {
         context.runOnClient(minecraft -> {
             int game = DebugMarks.count(Mark.GAME), live = DebugMarks.count(Mark.LIVE), copy = DebugMarks.count(Mark.FAKE);
@@ -118,7 +118,7 @@ public final class HandoverScenario implements Scenario {
             int drawn = game + live + copy;
             String line = way + " z=" + z + " game=" + game + " live=" + live + " copy=" + copy + others;
             Scene.log("handover " + line);
-            if (drawn < COWS) gaps.add(line);
+            if (drawn != COWS) gaps.add(line);
         });
     }
 

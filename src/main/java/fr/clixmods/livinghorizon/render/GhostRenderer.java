@@ -1080,6 +1080,28 @@ public final class GhostRenderer {
     }
 
     /**
+     * Draws a real mob in the game's place, as its picture or its model. Marked for the debug view
+     * once {@link #impostor} answered, since one whose picture is not baked yet is drawn by nobody.
+     *
+     * @param marked whether the debug view is told of it, when it is on
+     * @return whether it is a picture, or will be once baked
+     */
+    private static boolean live(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
+                                Vec3 eye, Entity entity, float partialTick, FarConfig config, boolean marked) {
+        boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+        if (debug && marked) {
+            Shown shown = pictured ? SHOWN.get(entity) : null;
+            boolean awaited = pictured && (shown == null || shown.frame != GhostRenderer.frame);
+            DebugMarks.mark(entity, awaited ? Mark.WAITING : Mark.LIVE);
+        }
+        if (pictured) return true;
+        EntityRenderState body = extract(dispatcher, entity, partialTick);
+        turned(entity, body, partialTick);
+        add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
+        return false;
+    }
+
+    /**
      * Mobs the server sends, of the kinds shown far away, that the game leaves out of the
      * frame: past its entity distance (the "Entity Distance" slider), or in a part of the
      * world it does not draw. Their copy only takes over once the server stops sending them;
@@ -1147,11 +1169,7 @@ public final class GhostRenderer {
                 continue;
             }
             MobCompats.drawn(entity);
-            if (debug) DebugMarks.mark(entity, Mark.LIVE);
-            if (impostor(minecraft, eye, entity, partialTick, config)) continue;
-            EntityRenderState body = extract(dispatcher, entity, partialTick);
-            turned(entity, body, partialTick);
-            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
+            live(frame, minecraft, dispatcher, eye, entity, partialTick, config, true);
         }
         DrawnGround.ask();
     }
@@ -1997,12 +2015,10 @@ public final class GhostRenderer {
                 if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
                 continue;
             }
-            boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+            // Past the game's distance, unseen() has said already what became of it.
+            boolean marked = debug && entity.shouldRender(eye.x, eye.y, eye.z);
+            boolean pictured = live(frame, minecraft, dispatcher, eye, entity, partialTick, config, marked);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
-            if (pictured) continue;
-            EntityRenderState body = extract(dispatcher, entity, partialTick);
-            turned(entity, body, partialTick);
-            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
         }
         FORCED.clear();
     }

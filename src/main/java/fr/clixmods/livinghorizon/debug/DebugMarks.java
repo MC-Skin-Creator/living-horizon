@@ -59,7 +59,7 @@ public final class DebugMarks {
         VOID(0xFF5522AA, true),
         /** Not drawn: outside the view. */
         OUTSIDE(0xFFFF5555, true),
-        /** Not drawn yet: its copy is being built. */
+        /** Not drawn yet: its copy is being built, or a real mob's picture baked. */
         WAITING(0xFFAA55FF, true),
         /** Not drawn: remembered, but past the most mobs shown at once. */
         SPARE(0xFF888888, true),
