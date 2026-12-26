@@ -48,6 +48,8 @@
   "livinghorizon.options.offlineTag.tooltip": "Adds (offline) after the name above players who logged off, in the world.",
   "livinghorizon.options.offlineTabList": "Offline in Player List",
   "livinghorizon.options.offlineTabList.tooltip": "Lists players who logged off in the player list (Tab), after those online, with their head and their name in grey. A server can turn this off for everyone: then nobody who logged off is listed, whatever this setting says.",
+  "livinghorizon.options.offlineLocatorBar": "Offline in Locator Bar",
+  "livinghorizon.options.offlineLocatorBar.tooltip": "Points at the nearest players who logged off on the locator bar, as a hollow ring where players online are a full dot, in the colour of the player. The bar then shows even with nobody else online. A server can turn this off for everyone: then nobody who logged off is shown on it, whatever this setting says.",
   "livinghorizon.offline.tag": "(offline)",
   "livinghorizon.offline.lastSeen": "%s — last seen %s",
   "livinghorizon.offline.unknown": "%s — offline",

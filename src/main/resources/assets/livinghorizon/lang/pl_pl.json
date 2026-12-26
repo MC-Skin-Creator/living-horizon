@@ -48,6 +48,8 @@
   "livinghorizon.options.offlineTag.tooltip": "Dodaje (offline) po nazwie nad graczami, którzy się wylogowali, w świecie.",
   "livinghorizon.options.offlineTabList": "Offline na liście graczy",
   "livinghorizon.options.offlineTabList.tooltip": "Dodaje graczy, którzy się wylogowali, do listy graczy (Tab), po graczach online, z ich głową i nazwą na szaro. Serwer może to wyłączyć dla wszystkich: wtedy żaden gracz offline nie jest pokazywany, niezależnie od tego ustawienia.",
+  "livinghorizon.options.offlineLocatorBar": "Offline na pasku",
+  "livinghorizon.options.offlineLocatorBar.tooltip": "Wskazuje najbliższych graczy offline na pasku nawigacyjnym pustym pierścieniem, tam gdzie gracze online są pełną kropką, w kolorze gracza. Pasek pojawia się wtedy nawet bez nikogo innego online. Serwer może to wyłączyć dla wszystkich: wtedy żaden gracz offline nie jest wskazywany, niezależnie od tego ustawienia.",
   "livinghorizon.offline.tag": "(offline)",
   "livinghorizon.offline.lastSeen": "%s — ostatnio online: %s",
   "livinghorizon.offline.unknown": "%s — offline",

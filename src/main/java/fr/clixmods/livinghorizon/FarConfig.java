@@ -180,6 +180,12 @@ public final class FarConfig {
     public boolean offlineTabList = true;
 
     /**
+     * The nearest players who logged off pointed at on the game's locator bar (from 1.21.6), as
+     * rings where those online are dots, when the server allows it ({@code ServerConfig#offlineInLocatorBar}).
+     */
+    public boolean offlineLocatorBar = true;
+
+    /**
      * Mobs met on the way stay where they were once out of range, living there on their
      * own (no AI: a stroll around, a look around, grazing).
      */

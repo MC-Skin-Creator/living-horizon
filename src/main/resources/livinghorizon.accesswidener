@@ -62,6 +62,12 @@ accessible field net/minecraft/world/entity/Entity wasEyeInWater Z
 accessible class net/minecraft/client/model/geom/ModelPart$Polygon
 accessible field net/minecraft/client/model/geom/ModelPart$Cube polygons [Lnet/minecraft/client/model/geom/ModelPart$Polygon;
 
+# A mark of the mod's own on the locator bar, for a player who logged off (ui/OfflineWaypoint):
+# the game keeps the constructor of its waypoints to itself.
+# @since 1.21.6
+accessible class net/minecraft/world/waypoints/TrackedWaypoint$Type
+accessible method net/minecraft/world/waypoints/TrackedWaypoint <init> (Lcom/mojang/datafixers/util/Either;Lnet/minecraft/world/waypoints/Waypoint$Icon;Lnet/minecraft/world/waypoints/TrackedWaypoint$Type;)V
+
 # The view distance the server announced, which Bobby leaves out of the effective render distance.
 accessible field net/minecraft/client/Options serverRenderDistance I
 
