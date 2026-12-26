@@ -81,6 +81,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.LanShareScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.EndReturnScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.GuessMeetingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DuplicatesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ReplacedMobsScenario;
@@ -289,6 +290,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new EndReturnScenario(),
             new TrimmedCopiesScenario(),
             new StackedGuessesScenario(),
+            new GuessMeetingScenario(),
             new ServerGhostsScenario(),
             new ReplacedMobsScenario(),
             new DuplicatesScenario(),

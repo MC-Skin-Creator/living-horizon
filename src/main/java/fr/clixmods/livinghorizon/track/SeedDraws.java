@@ -24,6 +24,9 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
+//? if >=1.20.5 {
+import net.minecraft.world.level.biome.Biomes;
+//?}
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
@@ -50,6 +53,8 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The game's draws for a chunk's first animals ({@code NaturalSpawner.spawnMobsForChunkGeneration}),
@@ -63,7 +68,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * no place for an animal, any other is, and a turtle only low enough. Where the game turns a spot
  * down for what the bare terrain lacks, its draws and these part ways for the rest of the chunk.
  * The look (colour, coat, age) the game draws with a random nothing can foresee: it is drawn here
- * from the mob's own id, with the game's odds.
+ * from the mob's own id, with the game's odds. What only the biome under its feet decides (a cow's
+ * climate, a wolf's coat, a fox's) is the game's own answer.
  *
  * <p>The End gets no first animals: its endermen spawn
  * around the players and despawn once they leave. There a few of the monsters its biomes list are
@@ -132,19 +138,24 @@ public final class SeedDraws {
      * client reads them from its level, where the server sent them; none known, no biome is in one.
      */
     public static final class Tags {
-        private final HolderLookup.@Nullable Provider registries;
+        private final Function<TagKey<Biome>, Set<ResourceKey<Biome>>> reader;
         private final Map<TagKey<Biome>, Set<ResourceKey<Biome>>> held = new ConcurrentHashMap<>();
 
-        Tags(HolderLookup.@Nullable Provider registries) {
-            this.registries = registries;
+        /** The tags of some registries; none known, no biome is in one. */
+        static Tags of(HolderLookup.@Nullable Provider registries) {
+            return new Tags(tag -> read(registries, tag));
+        }
+
+        Tags(Function<TagKey<Biome>, Set<ResourceKey<Biome>>> reader) {
+            this.reader = reader;
         }
 
         boolean has(Holder<Biome> biome, TagKey<Biome> tag) {
-            Set<ResourceKey<Biome>> keys = held.computeIfAbsent(tag, this::read);
+            Set<ResourceKey<Biome>> keys = held.computeIfAbsent(tag, reader);
             return biome.unwrapKey().map(keys::contains).orElse(false);
         }
 
-        private Set<ResourceKey<Biome>> read(TagKey<Biome> tag) {
+        private static Set<ResourceKey<Biome>> read(HolderLookup.@Nullable Provider registries, TagKey<Biome> tag) {
             if (registries == null) return Set.of();
             Set<ResourceKey<Biome>> keys = new HashSet<>();
             registries.lookupOrThrow(Registries.BIOME).get(tag)
@@ -219,7 +230,7 @@ public final class SeedDraws {
         *///?} else
         RandomState random = RandomState.create(settings.get().value(), lookup.lookupOrThrow(Registries.NOISE), seed);
         return new Source(dimension, generator, random, seed, height, type, settings.get().value().seaLevel(),
-                new Tags(tags), fills(generator));
+                Tags.of(tags), fills(generator));
     }
 
     /** The game's own registries, as built for {@link #vanilla}. */
@@ -296,7 +307,7 @@ public final class SeedDraws {
             String id = EntityType.getKey(type).toString();
             int kind = MobKinds.kind(id);
             Random group = new Random(mix(source.seed(), cx, cz, index * 31L + 7));
-            Look look = new Look(id, source, biome, group);
+            Look look = new Look(id, source, group);
             for (int member = 0; member < count; member++) {
                 boolean placed = false;
                 for (int attempt = 0; !placed && attempt < 4; attempt++) {
@@ -312,8 +323,10 @@ public final class SeedDraws {
                         if (kind > 0) {
                             UUID uuid = id(source.seed(), source.dimension(), cx, cz, index);
                             Random own = new Random(uuid.getLeastSignificantBits());
-                            mobs.add(new PositionsMessage.Mob(uuid, px, y, pz, kind, source.dimension(),
-                                    look.baby(own), look.variant(own), null));
+                            boolean baby = look.baby(own);
+                            // The biome under its feet, as the game reads it: not the chunk corner's, high above.
+                            int variant = look.variant(own, () -> biomes.getBiome(BlockPos.containing(px, y, pz)));
+                            mobs.add(new PositionsMessage.Mob(uuid, px, y, pz, kind, source.dimension(), baby, variant, null));
                             widths.add(width);
                         }
                         index++;
@@ -485,24 +498,26 @@ public final class SeedDraws {
 
     /**
      * How a group looks: what its members share (a herd of horses one coat, a family of rabbits
-     * one fur), then each one's own, with the game's odds.
+     * one fur, a pack of wolves the coat of the first one's biome), then each one's own, with the
+     * game's odds and rules.
      */
     private static final class Look {
         final String type;
         final Source source;
-        final Holder<Biome> biome;
-        final int shared;
         final float babies;
+        /** The group's draw: a coat, or the odds its fur is picked with. */
+        final int roll;
+        /** What the first member's biome gives the whole group, -1 before one stands. */
+        int shared = -1;
         int members;
 
-        Look(String type, Source source, Holder<Biome> biome, Random group) {
+        Look(String type, Source source, Random group) {
             this.type = type;
             this.source = source;
-            this.biome = biome;
-            this.shared = switch (type) {
+            this.roll = switch (type) {
                 case "minecraft:horse" -> group.nextInt(7);
                 case "minecraft:llama" -> group.nextInt(4);
-                case "minecraft:rabbit" -> rabbit(source, biome, group.nextInt(100));
+                case "minecraft:rabbit" -> group.nextInt(100);
                 default -> 0;
             };
             // The first of a group is never a baby; the game's odds for each one after it.
@@ -518,25 +533,63 @@ public final class SeedDraws {
             return members++ > 0 && own.nextFloat() <= babies;
         }
 
-        int variant(Random own) {
+        /** A member's variant ({@link MobKinds#nbt}); the biome where it stands is read only for a kind it changes. */
+        int variant(Random own, Supplier<Holder<Biome>> biome) {
             return switch (type) {
-                case "minecraft:horse" -> shared | own.nextInt(5) << 8;
-                case "minecraft:llama", "minecraft:rabbit" -> shared;
+                case "minecraft:horse" -> roll | own.nextInt(5) << 8;
+                case "minecraft:llama" -> roll;
                 case "minecraft:parrot" -> own.nextInt(5);
-                case "minecraft:sheep" -> sheep(source, biome, own);
+                case "minecraft:rabbit", "minecraft:fox", "minecraft:wolf" -> {
+                    if (shared < 0) shared = ofGroup(biome.get());
+                    yield shared;
+                }
+                case "minecraft:sheep" -> sheep(biome.get(), own);
+                //? if >=1.21.5 {
+                case "minecraft:cow", "minecraft:pig", "minecraft:chicken" -> climate(biome.get(),
+                        BiomeTags.SPAWNS_WARM_VARIANT_FARM_ANIMALS, BiomeTags.SPAWNS_COLD_VARIANT_FARM_ANIMALS);
+                //?}
+                case "minecraft:frog" -> climate(biome.get(), BiomeTags.SPAWNS_WARM_VARIANT_FROGS, BiomeTags.SPAWNS_COLD_VARIANT_FROGS);
                 default -> 0;
             };
         }
 
+        private int ofGroup(Holder<Biome> biome) {
+            return switch (type) {
+                case "minecraft:rabbit" -> rabbit(biome);
+                case "minecraft:fox" -> MobKinds.variant(type, source.is(biome, BiomeTags.SPAWNS_SNOW_FOXES) ? "snow" : "red");
+                default -> MobKinds.variant(type, wolf(biome));
+            };
+        }
+
+        private int climate(Holder<Biome> biome, TagKey<Biome> warm, TagKey<Biome> cold) {
+            return MobKinds.variant(type, source.is(biome, warm) ? "minecraft:warm"
+                    : source.is(biome, cold) ? "minecraft:cold" : "minecraft:temperate");
+        }
+
         /** {@code Rabbit.getRandomRabbitVariant}: brown 0, white 1, black 2, splotched 3, gold 4, salt 5. */
-        private static int rabbit(Source source, Holder<Biome> biome, int roll) {
+        private int rabbit(Holder<Biome> biome) {
             if (source.is(biome, BiomeTags.SPAWNS_WHITE_RABBITS)) return roll < 80 ? 1 : 3;
             if (source.is(biome, BiomeTags.SPAWNS_GOLD_RABBITS)) return 4;
             return roll < 50 ? 0 : roll < 90 ? 5 : 2;
         }
 
+        /** The game's {@code wolf_variant} data: a coat per biome, the pale one everywhere else and before 1.20.5. */
+        private String wolf(Holder<Biome> biome) {
+            //? if >=1.20.5 {
+            if (biome.is(Biomes.FOREST)) return "minecraft:woods";
+            if (biome.is(Biomes.SNOWY_TAIGA)) return "minecraft:ashen";
+            if (biome.is(Biomes.OLD_GROWTH_PINE_TAIGA)) return "minecraft:black";
+            if (biome.is(Biomes.OLD_GROWTH_SPRUCE_TAIGA)) return "minecraft:chestnut";
+            if (biome.is(Biomes.GROVE)) return "minecraft:snowy";
+            if (source.is(biome, BiomeTags.IS_SAVANNA)) return "minecraft:spotted";
+            if (source.is(biome, BiomeTags.IS_JUNGLE)) return "minecraft:rusty";
+            if (source.is(biome, BiomeTags.IS_BADLANDS)) return "minecraft:striped";
+            //?}
+            return "minecraft:pale";
+        }
+
         /** {@code SheepColorSpawnRules}, as wool colour ids: most white, brown where warm, black where cold. */
-        private static int sheep(Source source, Holder<Biome> biome, Random own) {
+        private int sheep(Holder<Biome> biome, Random own) {
             int common = 0;
             int[] rare = {15, 7, 8, 12};
             //? if >=1.21.5 {

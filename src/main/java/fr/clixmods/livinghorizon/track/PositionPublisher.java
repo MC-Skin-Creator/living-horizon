@@ -539,15 +539,13 @@ public final class PositionPublisher {
         } catch (RuntimeException e) {
             return new Read(0, null, runs);
         }
-        String field = MobKinds.variantField(type);
-        int variant = field != null ? number(tag, field) & 2047 : 0;
         CompoundTag kept = new CompoundTag();
         for (String key : EXTRA_KEYS) {
             Tag value = tag.get(key);
             if (value != null) kept.put(key, value.copy());
         }
         String extra = kept.isEmpty() ? null : kept.toString();
-        return new Read(variant, extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
+        return new Read(MobKinds.variant(type, tag), extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
     }
 
     private PositionsMessage.Mobs mobsAround(ServerPlayer player, ServerConfig config) {
@@ -772,13 +770,5 @@ public final class PositionPublisher {
         *///?} else {
         return pos.toLong();
         //?}
-    }
-
-    private static int number(CompoundTag tag, String key) {
-        //? if >=1.21.5 {
-        return tag.getIntOr(key, 0);
-        //?} else {
-        /*return tag.getInt(key);
-        *///?}
     }
 }

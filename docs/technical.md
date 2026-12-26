@@ -601,7 +601,12 @@ has its herds from afar, about where the game will put them.
   a square of such chunks and counts how many stand within 2 blocks of the game's (about half).
 - **Look.** The game draws a coat, colour or age with a random nothing can foresee: they are
   drawn from the mob's id, with the game's odds (a herd of horses one coat, a family of rabbits
-  one fur, the first of a group never a baby; sheep by climate from 1.21.5).
+  one fur, the first of a group never a baby; sheep by climate from 1.21.5). What the biome alone
+  decides is the game's own answer, from the biome under the mob's feet: the climate of a cow, a
+  pig, a chicken (from 1.21.5) or a frog, and, from the first of the group's for all of it, a wolf's
+  coat (from 1.20.6) or a fox's. Those variants are saved by name: `MobKinds.NAMED` numbers them
+  for the messages and the file, for the real mobs a server shares too. The `seedmobs` game test
+  compares them with the game's.
 - **Ids.** Each has a name-based id (version 3, from the seed, the dimension, the chunk and its
   place in it): the same every time, whoever works it out, and no mob the game makes has one
   (`SeedDraws.foreseen`).
@@ -697,6 +702,18 @@ since (`SeedMobs.unexplored`). *Forget All* deletes this server's files.
   They are never saved in the memory file (the index has its own), those the server shares are taken only within
   *Mob Render Distance* plus 64 blocks, and they do not count in its 2000 mobs. The debug boxes
   and outlines show them in pink (*Foreseen Mobs*).
+- **Meeting the real mobs** (`track/GuessMeeting`). A guess's id is not its real mob's, so nothing
+  says which one it stood for. A guess drawn as its land becomes known (its chunk held, a real mob
+  remembered in it, or the server's word) stays, waiting; one not drawn yet is never drawn there. A
+  real mob of its kind sent within 16 blocks is kept out of view while the guess walks up to it, as
+  a copy walks to its own mob (the *Join* settings). `Pairing` hands out one guess each, the nearest
+  first, one of the same age and coat before another. One only shared by the server, out of
+  range yet, has its copy start from where the guess stands (`MobMotion.takeOver`). A guess none
+  came for (missing where the server would have sent one, as any copy, or after 10 s where nothing
+  can say) walks into the nearest real one of its kind within 32 blocks (*Join Within* if less): two guesses for one
+  mob become one. With none around it goes in a puff of smoke. Out of view it is let go at once. With
+  *Join Within* at 0, and for endermen, guesses are dropped as their chunk comes in. The
+  `guessmeeting` game test flies up to herds and follows each guess.
 
 ### Scanning nearby mobs
 
