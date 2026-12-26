@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 575
 
 en: **Distant Horizons**: Fixed seagulls missing from distant coasts.
 

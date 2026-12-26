@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 575
 
 en: Fixed *Guess Nearby Mobs* never ending on a server that shares its seed, with no more mobs guessed until you rejoin.
 

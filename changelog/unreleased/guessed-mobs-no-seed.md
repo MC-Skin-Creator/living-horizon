@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 575
 
 en: **Voxy and Distant Horizons**: Added guessed mobs on servers without the mod, or that do not share their seed, from the biomes of the distant terrain. They suit the place, but are not the server's real mobs.
 

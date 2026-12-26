@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 import fr.clixmods.livinghorizon.ServerConfig;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
+import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -19,7 +20,9 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -143,11 +146,12 @@ public final class NoSeedScenario implements Scenario {
     }
 
     private void recordedByTheMod(ClientGameTestContext context, TestSingleplayerContext world) {
-        // What it recorded as the player went by, as on a server: seen again from 300 blocks off, over the trees.
+        // What it recorded as the player went by, as on a server: seen again from outside, over the trees.
         Scene.command(world, "gamemode spectator @a");
         Scene.command(world, "tp @a ~ 130 ~ 0 15");
         context.waitTicks(300);
-        Scene.command(world, "execute as @a at @s run tp @s ~ 130 ~-300 0 15");
+        Scene.command(world, "execute as @a at @s run tp @s ~ 100 ~-230 0 8");
+        context.runOnClient(minecraft -> minecraft.options.renderDistance().set(3));
         List<MobMemory.Remembered> shown = List.of();
         for (int round = 0; round < 12 && shown.size() < 30; round++) {
             context.waitTicks(200);
@@ -155,14 +159,34 @@ public final class NoSeedScenario implements Scenario {
             Scene.log("noseed after " + (round + 1) * 10 + " s, over " + context.computeOnClient(minecraft -> FarWorld.status() + " " + FarWorld.details())
                     + ": " + shown.size() + " guessed " + shown.stream().collect(Collectors.groupingBy(MobMemory.Remembered::type, TreeMap::new, Collectors.counting())));
         }
-        // Closer, as they are a few pixels high from here; then without them, to compare.
+        if (shown.isEmpty()) throw new AssertionError("nothing guessed from the terrain recorded");
+        // The largest group on dry land, from just past the chunks held; then without them, to compare.
+        List<MobMemory.Remembered> all = shown;
+        MobMemory.Remembered middle = shown.stream().filter(mob -> mob.y() > 64)
+                .max(Comparator.comparingLong(mob -> all.stream().filter(other -> near(mob, other)).count())).orElse(shown.get(0));
+        Scene.log("noseed looks at " + shown.stream().filter(mob -> near(middle, mob)).map(MobMemory.Remembered::type).toList());
+        Scene.command(world, String.format(Locale.ROOT, "tp @a %.1f %.1f %.1f 0 20", middle.x(), middle.y() + 47, middle.z() - 130));
         context.runOnClient(minecraft -> minecraft.options.fov().set(30));
+        Scene.configure(context, config -> config.debugBoxes = true);
+        context.waitTicks(100);
+        // Chosen is not drawn: the mark says what the frame did with each.
+        int drawn = context.computeOnClient(minecraft -> DebugMarks.count(DebugMarks.Mark.FORESEEN));
+        Scene.log("noseed draws " + drawn + " guessed mobs over Distant Horizons' terrain");
+        if (drawn == 0) throw new AssertionError("none of the guessed mobs is drawn");
+        // This looks at which mobs are guessed; what hides behind its hills is dhhill's.
+        Scene.configure(context, config -> {
+            config.debugBoxes = false;
+            config.depthOcclusion = false;
+        });
         context.waitTicks(20);
         Scene.screenshot(context, this, "recorded");
         Scene.configure(context, config -> config.seedMobs = false);
         context.waitTicks(40);
         Scene.screenshot(context, this, "recorded-none");
-        if (shown.isEmpty()) throw new AssertionError("nothing guessed from the terrain recorded");
+    }
+
+    private static boolean near(MobMemory.Remembered mob, MobMemory.Remembered other) {
+        return Math.hypot(mob.x() - other.x(), mob.z() - other.z()) < 16;
     }
 
     private static List<MobMemory.Remembered> guessed(ClientGameTestContext context) {
