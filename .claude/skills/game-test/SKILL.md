@@ -154,6 +154,8 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   frame is drawn, and a frame under a pack takes the time the game leaves for its chunk work:
   `ServerChunkTasks` does it at the end of each tick of a single player world, and `flatWorld` waits
   until the server ticks the chunks round the player. A mob summoned where it does not is never sent.
+- **A screenshot's size.** Before 1.21.5, one taken at another size than the window's
+  (`TestScreenshotOptions.withSize`) shows none of the figures the mod draws: leave the size alone.
 - **Options' bounds.** An option set out of its range is ignored: the field of view goes
   from 30 to 110, so 30 is the closest zoom.
 

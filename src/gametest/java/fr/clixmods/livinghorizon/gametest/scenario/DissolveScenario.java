@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.render.Dissolve;
+import fr.clixmods.livinghorizon.render.impostor.PolygonStats;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -49,9 +50,6 @@ public final class DissolveScenario implements Scenario {
             double ground = context.computeOnClient(minecraft -> minecraft.player.getY());
             look(world, ground, 0);
             clock(context, 0);
-            // The camera at rest and the last chunks drawn.
-            context.waitTicks(40);
-            int empty = colours(context, "empty", null);
             for (int i = 0; i < MOBS.length; i++) {
                 Scene.command(world, String.format(Locale.ROOT,
                         "summon %s %.2f %.2f %.2f {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[%df,0f]}",
@@ -59,11 +57,14 @@ public final class DissolveScenario implements Scenario {
             }
             distance(context, 512);
             context.waitTicks(100);
-            // Their pictures are baked, and none of them is there yet: the clock stands still.
-            int none = drawn(context, "held");
+            // Their pictures are baked, and none of them is there yet, the clock standing still: the empty
+            // field the other shots are compared with. One brought in at once would be no difference later.
+            field = shot(context, "held");
             film(context, "in", 0);
             int whole = drawn(context, "whole");
-            check(none < 20 && whole > 200, "not brought in little by little: " + none + " pixels, then " + whole);
+            check(whole > 200, "not brought in little by little: " + whole + " pixels more once whole"
+                    + context.computeOnClient(minecraft -> ", " + PolygonStats.impostors() + " pictures, " + PolygonStats.models()
+                    + " models, " + FarPlayerTracker.get().mobs().live().size() + " mobs sent"));
 
             // Past the distance set, then back within it half way through.
             distance(context, DISTANCE - 10);
@@ -90,7 +91,7 @@ public final class DissolveScenario implements Scenario {
             context.waitTicks(3);
             int again = drawn(context, "again");
             check(again > whole * 0.9, "not whole as the camera comes back: " + again + " pixels of " + whole);
-            Scene.log("dissolve pixels: whole " + whole + ", half " + half + ", back " + back + ", again " + again + ", empty " + empty);
+            Scene.log("dissolve pixels: whole " + whole + ", half " + half + ", back " + back + ", again " + again);
 
             // Turned off: gone and back at once, the clock standing still.
             Scene.configure(context, config -> config.dissolveMobs = false);
@@ -164,25 +165,23 @@ public final class DissolveScenario implements Scenario {
     }
 
     private Path shot(ClientGameTestContext context, String shot) {
-        return context.takeScreenshot(TestScreenshotOptions.of(name() + "-" + shot).withSize(1280, 720));
+        // At the window's own size: before 1.21.5, one asked for at another misses every figure the mod draws.
+        return context.takeScreenshot(TestScreenshotOptions.of(name() + "-" + shot));
     }
 
     private Path field;
 
     /** The pixels of the picture that are not the empty field's. */
     private int drawn(ClientGameTestContext context, String shot) {
-        return colours(context, shot, field);
-    }
-
-    private int colours(ClientGameTestContext context, String shot, Path without) {
         context.waitTicks(2);
         Path path = shot(context, shot);
-        if (without == null) field = path;
-        try (InputStream one = Files.newInputStream(path); InputStream other = Files.newInputStream(without == null ? path : without);
+        try (InputStream one = Files.newInputStream(path); InputStream other = Files.newInputStream(field);
              NativeImage picture = NativeImage.read(one); NativeImage empty = NativeImage.read(other)) {
             int differ = 0;
             // Round the horizon, where they stand: the sky's clouds are left out.
-            for (int y = 300; y < 420; y++) {
+            for (int y = picture.getHeight() * 5 / 12; y < picture.getHeight() * 7 / 12; y++) {
+                // The line of the horizon, which comes and goes from one shot to the next.
+                if (Math.abs(y - picture.getHeight() / 2 + 3) <= 1) continue;
                 for (int x = 0; x < picture.getWidth(); x++) {
                     if (apart(picture.getPixel(x, y), empty.getPixel(x, y)) > 40) differ++;
                 }
