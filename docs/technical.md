@@ -809,6 +809,10 @@ Once its copy is drawn, the blocks within 8 blocks of a mob (a square of 17 by 1
 (`track/BlockCopy`) and the ground and animation worked out on `track/GroundWork`'s threads,
 so the answer comes a tick or so later. They are read again when the mob moves, and later and later while
 columns are missing; a ground read whole is saved with the mob and used at once next time.
+Whether a chunk is loaded is asked of the client's chunk source, never of its level, which says
+yes to every one. The far world reads four grounds at once per reader at most
+(`MobMemory.farBusy`); the copies still waiting then ask once in sixteen ticks. A ground saved
+before that was so, with one of its chunks empty, is walked on and read again.
 Mobs that stand still and mobs the server moves read nothing, phantoms and ghasts fly (see
 below), and other flyers and swimmers get a flat disc at their own height.
 
