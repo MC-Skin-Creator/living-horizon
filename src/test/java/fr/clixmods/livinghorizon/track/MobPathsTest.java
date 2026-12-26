@@ -219,6 +219,51 @@ class MobPathsTest {
         assertNull(MobPaths.Ground.load("1 2 3 AAAA"));
     }
 
+    /** A ground as it was saved before the chunks this client lacks were read from the far world. */
+    private static MobPaths.Ground savedBefore(double[][] ground) {
+        String saved = new MobPaths.Ground(ground, X, Y, Z).save();
+        return MobPaths.Ground.load(saved.substring(0, saved.lastIndexOf(' ')));
+    }
+
+    @Test
+    void groundSavedWithAChunkMissingIsReadAgain() {
+        // Every chunk this client did not hold was saved as if read, empty: the cow would never walk.
+        double[][] none = ground(Double.NaN);
+        MobPaths.Ground lost = savedBefore(none);
+        assertNotNull(lost);
+        assertFalse(lost.complete);
+        // Only the chunk to the east missing: walked on as it is, and read again.
+        double[][] half = ground(64);
+        for (int i = 0; i < N; i++) if (BX + i - R >= 16) Arrays.fill(half[i], Double.NaN);
+        MobPaths.Ground part = savedBefore(half);
+        assertNotNull(part);
+        assertFalse(part.complete);
+        assertNotNull(MobPaths.choose(part, WIDTH, 5).animation());
+        // Ground in every chunk: read whole, as it says.
+        MobPaths.Ground whole = savedBefore(ground(64));
+        assertNotNull(whole);
+        assertTrue(whole.complete);
+        // Saved since: nothing but water around it is what was read.
+        MobPaths.Ground lake = MobPaths.Ground.load(new MobPaths.Ground(none, X, Y, Z).save());
+        assertNotNull(lake);
+        assertTrue(lake.complete);
+    }
+
+    @Test
+    void groundReadAgainWithColumnsMissingNeverStopsAWalk() {
+        MobPaths.Choice walking = MobPaths.choose(new MobPaths.Ground(ground(64), X, Y, Z, false), WIDTH, 5);
+        assertNotNull(walking.animation());
+        // Its chunks let go and no far world to read: it goes on.
+        MobPaths.Choice nothing = MobPaths.stand(X, Y, Z);
+        assertSame(walking, nothing.orKeep(walking));
+        // Read whole with nowhere to go, elsewhere, or for the first time: what was read stands.
+        MobPaths.Choice pillar = choose(ground(Double.NaN), WIDTH, 5);
+        assertSame(pillar, pillar.orKeep(walking));
+        MobPaths.Choice elsewhere = MobPaths.stand(X + 30, Y, Z);
+        assertSame(elsewhere, elsewhere.orKeep(walking));
+        assertSame(nothing, nothing.orKeep(null));
+    }
+
     @Test
     void flyersStayAFewBlocksAround() {
         MobPaths.Choice choice = MobPaths.free(X, Y, Z, 9);
