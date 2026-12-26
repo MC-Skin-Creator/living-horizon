@@ -1080,6 +1080,15 @@ public final class GhostRenderer {
     }
 
     /**
+     * A real mob the mod draws in the game's place, for the debug view: once {@link #impostor} said
+     * whether it is a picture, since one whose picture is not baked yet is drawn by nobody.
+     */
+    private static void markLive(Entity entity, boolean pictured) {
+        Shown shown = pictured ? SHOWN.get(entity) : null;
+        DebugMarks.mark(entity, pictured && (shown == null || shown.frame != frame) ? Mark.WAITING : Mark.LIVE);
+    }
+
+    /**
      * Mobs the server sends, of the kinds shown far away, that the game leaves out of the
      * frame: past its entity distance (the "Entity Distance" slider), or in a part of the
      * world it does not draw. Their copy only takes over once the server stops sending them;
@@ -1147,8 +1156,9 @@ public final class GhostRenderer {
                 continue;
             }
             MobCompats.drawn(entity);
-            if (debug) DebugMarks.mark(entity, Mark.LIVE);
-            if (impostor(minecraft, eye, entity, partialTick, config)) continue;
+            boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+            if (debug) markLive(entity, pictured);
+            if (pictured) continue;
             EntityRenderState body = extract(dispatcher, entity, partialTick);
             turned(entity, body, partialTick);
             add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
@@ -1998,6 +2008,8 @@ public final class GhostRenderer {
                 continue;
             }
             boolean pictured = impostor(minecraft, eye, entity, partialTick, config);
+            // Past the game's distance, unseen() has said already what became of it.
+            if (debug && entity.shouldRender(eye.x, eye.y, eye.z)) markLive(entity, pictured);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
             if (pictured) continue;
             EntityRenderState body = extract(dispatcher, entity, partialTick);
