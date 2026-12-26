@@ -198,6 +198,12 @@ public final class FarWorld {
         return source() != null;
     }
 
+    /** Whether the far world answers and tells the biome of its columns. */
+    public static boolean knowsBiomes() {
+        FarWorldSource source = source();
+        return source != null && source.knowsBiomes();
+    }
+
     /**
      * Blocks across to which the far world's terrain is drawn at all, fog or not, on the game's
      * thread; 0 without Voxy, Distant Horizons or Lodistance, or when it cannot say.

@@ -1328,7 +1328,7 @@ public final class MobMemory {
             chooseSoon = true;
         }
         if (clock % STRAND_EVERY == 0) strand(level);
-        foresight.tick(Minecraft.getInstance(), level, self, world, config, pack);
+        foresight.tick(Minecraft.getInstance(), level, self, world, config, pack, creaturesSeenWithin());
         // Through a spyglass and back: the mobs where it looks are chosen first, and then no longer.
         if (self.isScoping() != scoping) {
             scoping = self.isScoping();
@@ -2165,6 +2165,12 @@ public final class MobMemory {
 
     private double nearRange(@Nullable EntityType<?> type) {
         double range = Math.min(sent(type), renderBlocks);
+        return range - Math.min(16, range / 4);
+    }
+
+    /** Blocks round the player within which this server sends every animal, as far as it was seen to; 0 before any. */
+    private double creaturesSeenWithin() {
+        double range = Math.min(reach.getOrDefault(MobCategory.CREATURE, 0.0), renderBlocks);
         return range - Math.min(16, range / 4);
     }
 

@@ -119,6 +119,11 @@ final class LodistanceWorld implements FarWorldSource {
     }
 
     @Override
+    public boolean knowsBiomes() {
+        return false;
+    }
+
+    @Override
     public FarWorld.@Nullable Surface column(Object world, int x, int z) throws Throwable {
         Column column = read(world, x, z);
         if (column == null) return null;
