@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ImpactTest {
     private static final String[] SIMPLIFICATION = {"impostors", "impostorEntities", "impostorPlayers", "impostorBirds",
             "impostorAnimation", "impostorPlayerPostures", "impostorDistance", "impostorPixels",
-            "impostorAnimationDistance", "impostorMobMemory", "impostorPlayerMemory"};
+            "impostorAnimationDistance", "impostorMemoryAuto", "impostorMobMemory", "impostorPlayerMemory"};
 
     @Test
     void everySimplificationSettingSaysItsImpact() throws NoSuchFieldException {

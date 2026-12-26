@@ -120,7 +120,7 @@ public final class OptionsButton {
         return widget.visible;
     }
 
-    private static void show(AbstractWidget widget, boolean shown) {
+    static void show(AbstractWidget widget, boolean shown) {
         //? if >=26.4 {
         /*widget.setVisible(shown);
         *///?} else

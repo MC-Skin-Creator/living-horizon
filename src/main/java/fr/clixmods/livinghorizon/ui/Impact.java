@@ -27,6 +27,7 @@ public enum Impact {
             Map.entry("impostorDistance", HIGH),
             Map.entry("impostorPixels", MEDIUM),
             Map.entry("impostorAnimationDistance", LOW),
+            Map.entry("impostorMemoryAuto", VARIES),
             Map.entry("impostorMobMemory", VARIES),
             Map.entry("impostorPlayerMemory", VARIES));
 

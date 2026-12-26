@@ -14,7 +14,9 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.CardMemory;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.Posture;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.track.Puppets;
@@ -38,6 +40,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -140,9 +143,8 @@ public final class ImpostorAtlas {
 
     /**
      * Bytes of video memory the pages of the mobs, or of the players, may take in all: what the
-     * settings allow each
-     * ({@link FarConfig#impostorMobMemory}, 1 GB, and {@link FarConfig#impostorPlayerMemory},
-     * 512 MB), taken only as pages are needed. Each has its own: the players never take the mobs'
+     * settings allow each ({@link GraphicsMemory#budget}: a share of what the graphics card has free,
+     * or the numbers the player chose), taken only as pages are needed. Each has its own: the players never take the mobs'
      * room, nor the mobs the players'. The mobs keep theirs: a world has only so many looks, met
      * again from one world to the next, and a server of endless variations stays bounded. The
      * players come and go: theirs are thrown away once unused for {@link SheetAllocator#PLAYER_KEEP},
@@ -151,9 +153,17 @@ public final class ImpostorAtlas {
      */
     private static long budget(boolean players) {
         if (!players && mobRowsForTests > 0) return mobRowsForTests * rowBytesNow();
-        FarConfig config = FarConfig.get();
-        long megabytes = players ? config.impostorPlayerMemory : config.impostorMobMemory;
-        return Math.max(1, megabytes << 20);
+        CardMemory.Budget budget = GraphicsMemory.budget();
+        return ((long) (players ? budget.players() : budget.mobs()) << 20) - glowBytes(players);
+    }
+
+    /** Bytes of video memory the glow layers of the players' pages, or of the mobs', take: they come after the page. */
+    private static long glowBytes(boolean players) {
+        long bytes = 0;
+        for (int number : GLOWS.keySet()) {
+            if (ALLOCATOR.players(number) == players) bytes += textureBytes(ALLOCATOR.pageWidth(number), ALLOCATOR.pageHeight(number), MIPS);
+        }
+        return bytes;
     }
 
     /** Bytes of video memory a row takes, with its normal map's while {@link #relief}. */
@@ -229,9 +239,73 @@ public final class ImpostorAtlas {
         return ALLOCATOR.taken(players);
     }
 
-    /** Bytes of video memory the pages of the players, or of the mobs, may take at most. */
+    /**
+     * Bytes of video memory the pages of the players, or of the mobs, may take at most, their glow layers
+     * included. Left to the mod, never less than they hold: when the limit comes down, what is in use stays.
+     */
     public static long memoryLimit(boolean players) {
-        return budget(players);
+        long limit = budget(players) + glowBytes(players);
+        return FarConfig.get().impostorMemoryAuto ? Math.max(limit, loaded(players)) : limit;
+    }
+
+    /** Nanoseconds the count of the looks met is kept: thousands of sheets are gone through for it. */
+    private static final long MET_KEPT = 1_000_000_000L;
+    private static PictureNeed.@Nullable Met met;
+    private static long metAt;
+
+    /**
+     * The looks pictured so far or waiting to be, and how their sheets turned out: what
+     * {@link PictureNeed} works out other settings from. A second old at most, on the render thread.
+     */
+    public static PictureNeed.Met met() {
+        long now = System.nanoTime();
+        if (met != null && now - metAt < MET_KEPT) return met;
+        metAt = now;
+        Map<PictureNeed.Kind, Set<ImpostorKey>> all = new java.util.EnumMap<>(PictureNeed.Kind.class);
+        Set<ImpostorKey> walking = new HashSet<>(), flying = new HashSet<>();
+        java.util.function.Consumer<ImpostorKey> count = key -> {
+            ImpostorKey.Figure figure = ImpostorKey.figure(key);
+            all.computeIfAbsent(kind(figure.key()), k -> new HashSet<>()).add(figure.key());
+            if (figure.walking()) walking.add(figure.key());
+            if (figure.flying()) flying.add(figure.key());
+        };
+        ALLOCATOR.forEach((key, sheet) -> count.accept(key));
+        QUEUED.forEach(count);
+        Map<PictureNeed.Kind, PictureNeed.Looks> looks = new java.util.EnumMap<>(PictureNeed.Kind.class);
+        all.forEach((kind, keys) -> looks.put(kind, new PictureNeed.Looks(keys.size(),
+                (int) keys.stream().filter(walking::contains).count(), (int) keys.stream().filter(flying::contains).count())));
+        return met = new PictureNeed.Met(looks, measured(false), measured(true), octahedralShaderWanted, BACKEND.readsDepth(),
+                BACKEND.reliefs() && ShaderPacks.readsNormalMaps(), tileBytes(PLAIN), tileBytes(NORMAL_MAPPED));
+    }
+
+    private static PictureNeed.Kind kind(ImpostorKey figure) {
+        return FIGURES.contains(figure) ? PictureNeed.Kind.BIRD
+                : player(figure) ? PictureNeed.Kind.PLAYER
+                : MobKinds.creature(figure.type()) ? PictureNeed.Kind.MOB : PictureNeed.Kind.ENTITY;
+    }
+
+    /** How the sheets of the players, or of the mobs, turned out: see {@link PictureNeed.Measured}. */
+    private static PictureNeed.Measured measured(boolean players) {
+        // Rows of every sheet, those of a page with a glow layer; of the octahedral ones, as baked and
+        // once trimmed; of those with normal maps, all and the ones with it apart.
+        long[] rows = new long[6];
+        ALLOCATOR.forEach((key, sheet) -> {
+            if (player(key) != players) return;
+            int run = ALLOCATOR.run(sheet.index());
+            rows[0] += run;
+            if (GLOWS.containsKey(sheet.page())) rows[1] += run;
+            ImpostorKey.Octahedral octa = ImpostorKey.octahedral(key);
+            if (octa == null) return;
+            rows[2] += ImpostorViews.tall(octa.grid());
+            rows[3] += run;
+            if (!octa.normals()) return;
+            rows[4] += run;
+            if (sheet.layout() == NORMAL_MAPPED) rows[5] += run;
+        });
+        PictureNeed.Measured usual = PictureNeed.Measured.USUAL;
+        return new PictureNeed.Measured(rows[2] == 0 ? usual.trimmed() : (double) rows[3] / rows[2],
+                rows[4] == 0 ? usual.apart() : (double) rows[5] / rows[4],
+                rows[0] == 0 ? usual.glowing() : (double) rows[1] / rows[0]);
     }
 
     /**
@@ -1209,6 +1283,11 @@ public final class ImpostorAtlas {
         return QUEUED.size();
     }
 
+    /** Figures that found no room in the pages of late, and are not drawn far away. */
+    public static int withoutRoom() {
+        return REFUSED.size();
+    }
+
     public static boolean failed() {
         return failed;
     }
@@ -1257,12 +1336,44 @@ public final class ImpostorAtlas {
 
     /** What a screen draws {@code sheet} from: its page, or for a trimmed one its preview; null while that is read. */
     public static @Nullable Shown shown(Sheet sheet) {
-        if (!sheet.trimmed()) {
+        return shown(sheet, SheetLayer.COLOURS);
+    }
+
+    /** The same for one of the sheet's {@link #layers}, never the colours alone. */
+    public static @Nullable Shown shown(Sheet sheet, SheetLayer layer) {
+        if (layer == SheetLayer.COLOURS && !sheet.trimmed()) {
             return new Shown(id(sheet.page()), sheet.pageWidth(), sheet.pageHeight(), sheet.row() * ImpostorViews.TILE, sheet.tall());
         }
-        Identifier preview = ImpostorPreview.shown(sheet);
-        int tall = ImpostorViews.tall(sheet.grid());
+        Identifier preview = ImpostorPreview.shown(sheet, layer);
+        int tall = sheet.trimmed() ? ImpostorViews.tall(sheet.grid()) : sheet.tall();
         return preview == null ? null : new Shown(preview, ImpostorViews.TILE * ImpostorViews.VIEWS, ImpostorViews.TILE * tall, 0, tall);
+    }
+
+    /** What there is to see of a sheet: its normals where its page keeps them, its depth where they hold it, its glow. */
+    public static Set<SheetLayer> layers(Sheet sheet) {
+        Set<SheetLayer> layers = EnumSet.of(SheetLayer.COLOURS, SheetLayer.ALPHA);
+        boolean packed = sheet.layout() == PACKED;
+        if (packed || NORMALS.containsKey(sheet.page())) {
+            layers.add(SheetLayer.NORMALS);
+            // A shader pack's normal map keeps something else there.
+            if (packed || sheet.octahedral() && sheet.forShader()) layers.add(SheetLayer.DEPTH);
+        }
+        if (glows(sheet)) layers.add(SheetLayer.GLOW);
+        return layers;
+    }
+
+    /** Whether page {@code number} holds packed texels, which only their shader reads ({@link #PACKED}). */
+    public static boolean packed(int number) {
+        return pageLayout(number) == PACKED;
+    }
+
+    /** Whether page {@code number} has a normal map, and a glow layer, of its own. */
+    public static boolean hasNormals(int number) {
+        return NORMALS.containsKey(number);
+    }
+
+    public static boolean hasGlow(int number) {
+        return GLOWS.containsKey(number);
     }
 
     /** The texture a screen shows for page {@code number}: itself, or what a packed one holds; null while it is read. */
@@ -1277,6 +1388,14 @@ public final class ImpostorAtlas {
 
     static @Nullable AbstractTexture tables(int number) {
         return TABLES.get(number);
+    }
+
+    static @Nullable AbstractTexture normals(int number) {
+        return NORMALS.get(number);
+    }
+
+    static @Nullable AbstractTexture glow(int number) {
+        return GLOWS.get(number);
     }
 
     /** The layout of page {@code number}: {@link #PLAIN}, {@link #NORMAL_MAPPED} or {@link #PACKED}. */
@@ -1463,7 +1582,7 @@ public final class ImpostorAtlas {
             // Saved with its normal map apart: a look of many colours.
             if (layout(loaded.key) == PACKED && layout(loaded.stored.levels()) == NORMAL_MAPPED) MANY_COLOURS.add(loaded.key);
             // As many tile rows as it was saved with: an octahedral sheet's frames are trimmed.
-            int index = ALLOCATOR.allocate(loaded.key, rows(loaded.stored.levels()));
+            int index = allocate(loaded.key, rows(loaded.stored.levels()));
             if (index < 0) {
                 refuse(loaded.key);
                 continue;
@@ -1526,6 +1645,12 @@ public final class ImpostorAtlas {
         LivingHorizonClient.LOGGER.error("Impostors could not be baked, falling back to full models", error);
     }
 
+    /** {@code tall} rows for a figure, the images given more memory where the mod may ({@link GraphicsMemory#grow}); -1 for none. */
+    private static int allocate(ImpostorKey key, int tall) {
+        int index = ALLOCATOR.allocate(key, tall);
+        return index < 0 && GraphicsMemory.grow(player(key)) ? ALLOCATOR.allocate(key, tall) : index;
+    }
+
     /**
      * A row for a figure. -1 for none: the figure is not drawn ({@link #awaited}), nor asked for again
      * for {@link #REFUSED_FOR}, rather than baked again every second for nothing.
@@ -1535,7 +1660,7 @@ public final class ImpostorAtlas {
         // 5 of 8 for the game's mobs), and moved once its size is known (finish): set aside whole,
         // pages were opened as large as before trimming.
         int tall = tall(request.key);
-        int index = ALLOCATOR.allocate(request.key, ImpostorKey.octahedral(request.key) != null ? (tall + 1) / 2 : tall);
+        int index = allocate(request.key, ImpostorKey.octahedral(request.key) != null ? (tall + 1) / 2 : tall);
         if (index >= 0) return index;
         QUEUED.remove(request.key);
         refuse(request.key);
@@ -2124,7 +2249,7 @@ public final class ImpostorAtlas {
                 if (layout(done.levels) == NORMAL_MAPPED) MANY_COLOURS.add(key);
                 BAKING.remove(index);
                 ALLOCATOR.free(index);
-                index = ALLOCATOR.allocate(key, rows(done.levels));
+                index = allocate(key, rows(done.levels));
                 if (index < 0) {
                     refuse(key);
                     return;
@@ -2137,7 +2262,7 @@ public final class ImpostorAtlas {
             if (done.levels != null && rows(done.levels) != ALLOCATOR.run(index)) {
                 BAKING.remove(index);
                 ALLOCATOR.free(index);
-                index = ALLOCATOR.allocate(key, rows(done.levels));
+                index = allocate(key, rows(done.levels));
                 if (index < 0) {
                     refuse(key);
                     return;

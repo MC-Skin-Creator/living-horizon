@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.serialization.Codec;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -9,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -55,6 +57,12 @@ public final class NumberSlider extends AbstractSliderButton {
     private int drawnIn = -1;
     /** A typed number past the slider's last one, shown at that last place until the slider moves. */
     private @Nullable Integer beyond;
+    /** What it says instead of the setting while the mod chooses it by itself; the setting is left alone. */
+    private @Nullable StandIn standIn;
+
+    /** A number that is not the setting's, its colour, and a tooltip that says why. */
+    record StandIn(int value, ChatFormatting colour, Component tooltip) {
+    }
 
     private NumberSlider(int x, int y, int width, OptionInstance<Integer> option, Range range,
                          OptionInstance.TooltipSupplier<Integer> tooltip, IntConsumer changed) {
@@ -94,7 +102,26 @@ public final class NumberSlider extends AbstractSliderButton {
         return drawnIn == frame && visible && active;
     }
 
+    /** Shows another number than the setting's, which stays as it is; null for the setting again. */
+    void standIn(@Nullable StandIn shown) {
+        if (java.util.Objects.equals(shown, standIn)) return;
+        standIn = shown;
+        value = range.toSlider(shown != null ? shown.value : option.get());
+        updateMessage();
+    }
+
+    /** The number that stands in for the setting's, null when none does. */
+    @Nullable Integer standIn() {
+        return standIn == null ? null : standIn.value;
+    }
+
+    /** The setting's own number in words, whatever stands in for it. */
+    Component own() {
+        return range.label.toString(range.caption, option.get());
+    }
+
     int current() {
+        if (standIn != null) return standIn.value;
         if (beyond != null && value == range.toSlider(beyond)) return beyond;
         return range.fromSlider(value);
     }
@@ -102,8 +129,9 @@ public final class NumberSlider extends AbstractSliderButton {
     @Override
     protected void updateMessage() {
         int v = current();
-        setMessage(range.label.toString(range.caption, v));
-        setTooltip(tooltip.apply(v));
+        Component said = range.label.toString(range.caption, v);
+        setMessage(standIn == null ? said : said.copy().withStyle(standIn.colour));
+        setTooltip(standIn == null ? tooltip.apply(v) : Tooltip.create(standIn.tooltip));
     }
 
     /** Dragged or clicked to the right end: shown, but kept only once the player says yes, on release. */

@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.debug.DebugHud;
+import fr.clixmods.livinghorizon.debug.DebugTopic;
 import fr.clixmods.livinghorizon.debug.panel.PanelLayout;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
@@ -51,7 +52,7 @@ public final class DebugPanelScenario implements Scenario {
             context.runOnClient(minecraft -> minecraft.options.guiScale().set(2));
             context.waitTicks(20);
             // What the panel itself costs a frame, page by page, now that it is drawn anew every frame.
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < DebugTopic.values().length; i++) {
                 context.runOnClient(minecraft -> Profile.Section.DEBUG_PANEL.cpu().reset());
                 context.waitTicks(100);
                 String name = laid(context).name();
@@ -63,15 +64,62 @@ public final class DebugPanelScenario implements Scenario {
                 });
                 page(context);
             }
+            withTheInterface(context);
             spike(context);
             reset(context);
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < DebugTopic.values().length; i++) {
                 page(context);
                 Scene.screenshotFrame(context, this, "page-" + laid(context).name() + "-" + laid(context).part());
             }
             context.runOnClient(minecraft -> minecraft.options.guiScale().set(1));
             context.getInput().resizeWindow(854, 480);
         }
+    }
+
+    /**
+     * The panel goes with the interface (F1) and gives its place to the F3 screen, and to nothing else:
+     * a line the player keeps on without F3 (F3 + F6, from 1.21.9) only moves it down.
+     */
+    private void withTheInterface(ClientGameTestContext context) {
+        if (!drawn(context)) throw new AssertionError("The panel is not drawn with the interface shown");
+        //? if >=1.21.9 {
+        int top = boxTop(context);
+        context.runOnClient(minecraft -> minecraft.debugEntries.setStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.FPS,
+                net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.ALWAYS_ON));
+        boolean beside = drawn(context);
+        Scene.screenshotFrame(context, this, "beside-an-f3-line");
+        if (!beside) throw new AssertionError("The panel is hidden by a line kept on without F3");
+        int moved = boxTop(context);
+        Scene.log("the panel starts at " + top + ", and at " + moved + " under an F3 line");
+        if (moved <= top) throw new AssertionError("The panel covers the line kept on without F3");
+        context.runOnClient(minecraft -> minecraft.debugEntries.setStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.FPS,
+                net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.NEVER));
+        //?}
+        context.runOnClient(minecraft -> hideInterface(minecraft, true));
+        boolean hidden = !drawn(context);
+        context.runOnClient(minecraft -> hideInterface(minecraft, false));
+        if (!hidden) throw new AssertionError("The panel stays once the interface is hidden");
+        if (!drawn(context)) throw new AssertionError("The panel did not come back with the interface");
+    }
+
+    /** Whether the panel is drawn now: whether drawing it costs anything. */
+    private static boolean drawn(ClientGameTestContext context) {
+        context.waitTicks(5);
+        context.runOnClient(minecraft -> Profile.Section.DEBUG_PANEL.cpu().reset());
+        context.waitTicks(5);
+        return context.computeOnClient(minecraft -> Profile.Section.DEBUG_PANEL.cpu().average()) > 0;
+    }
+
+    private static int boxTop(ClientGameTestContext context) {
+        return laid(context).ops().stream().mapToInt(PanelLayout.Op::y).min().orElseThrow();
+    }
+
+    /** As F1 does. */
+    private static void hideInterface(net.minecraft.client.Minecraft minecraft, boolean hide) {
+        //? if >=26.2 {
+        /*if (minecraft.gui.hud.isHidden() != hide) minecraft.gui.hud.toggle();
+        *///?} else
+        minecraft.options.hideGui = hide;
     }
 
     /** A frame held 1.5 s, 1.2 s of them on a section of the mod; found on the spikes page, then frozen there. */

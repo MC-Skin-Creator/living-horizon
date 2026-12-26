@@ -222,6 +222,11 @@
         "text": "Vereinfachte Objekte",
         "width": 108
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 288,
+        "text": "Bilderspeicher automatisch",
+        "width": 135
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Speicher für Kreaturenbilder",
@@ -408,7 +413,7 @@
         "width": 56
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Unsichtbare einfrieren",
         "width": 115
       },
@@ -566,6 +571,16 @@
         "room": 146,
         "text": "Statistik...",
         "width": 45
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 106,
+        "text": "Ziel",
+        "width": 17
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 128,
+        "text": "Ziel-FPS",
+        "width": 41
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -799,6 +814,11 @@
         "text": "Simplified Entities",
         "width": 84
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 288,
+        "text": "Automatic Picture Memory",
+        "width": 126
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Mob Picture Memory",
@@ -985,7 +1005,7 @@
         "width": 52
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Freeze Undrawn Mobs",
         "width": 110
       },
@@ -1143,6 +1163,16 @@
         "room": 146,
         "text": "Statistics...",
         "width": 52
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 107,
+        "text": "Target",
+        "width": 34
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 128,
+        "text": "Target FPS",
+        "width": 56
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -1376,6 +1406,11 @@
         "text": "Entidades simplificadas",
         "width": 114
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 290,
+        "text": "Memoria de imágenes automática",
+        "width": 158
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Memoria de imágenes de criaturas",
@@ -1562,7 +1597,7 @@
         "width": 93
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 130,
         "text": "Congelar no dibujados",
         "width": 115
       },
@@ -1720,6 +1755,16 @@
         "room": 146,
         "text": "Estadísticas...",
         "width": 67
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 106,
+        "text": "Objetivo",
+        "width": 42
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 130,
+        "text": "FPS objetivo",
+        "width": 64
       },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
@@ -1953,6 +1998,11 @@
         "text": "Entités simplifiées",
         "width": 88
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 282,
+        "text": "Mémoire des images automatique",
+        "width": 158
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 256,
         "text": "Mémoire des images de créatures",
@@ -2139,7 +2189,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 118,
+        "room": 122,
         "text": "Figer les non dessinés",
         "width": 115
       },
@@ -2297,6 +2347,16 @@
         "room": 146,
         "text": "Statistiques...",
         "width": 64
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 102,
+        "text": "Cible",
+        "width": 23
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 122,
+        "text": "FPS cible",
+        "width": 45
       },
       "livinghorizon.options.vanishPuff": {
         "room": 118,
@@ -2530,6 +2590,11 @@
         "text": "Entità semplificate",
         "width": 90
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 291,
+        "text": "Memoria immagini automatica",
+        "width": 134
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Memoria immagini creature",
@@ -2716,7 +2781,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 131,
         "text": "Blocca non disegnati",
         "width": 103
       },
@@ -2874,6 +2939,16 @@
         "room": 146,
         "text": "Statistiche...",
         "width": 58
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 107,
+        "text": "Obiettivo",
+        "width": 42
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 131,
+        "text": "FPS obiettivo",
+        "width": 64
       },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
@@ -3106,6 +3181,11 @@
         "room": 270,
         "text": "簡略化エンティティ",
         "width": 81
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 279,
+        "text": "画像メモリの自動調整",
+        "width": 90
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 257,
@@ -3452,6 +3532,16 @@
         "text": "統計...",
         "width": 24
       },
+      "livinghorizon.options.targetFps": {
+        "room": 103,
+        "text": "目標",
+        "width": 18
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 119,
+        "text": "目標FPS",
+        "width": 36
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 119,
         "text": "消えるときの煙",
@@ -3683,6 +3773,11 @@
         "room": 276,
         "text": "간소화된 개체",
         "width": 52
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 284,
+        "text": "그림 메모리 자동 조절",
+        "width": 84
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
@@ -4029,6 +4124,16 @@
         "text": "통계...",
         "width": 22
       },
+      "livinghorizon.options.targetFps": {
+        "room": 106,
+        "text": "목표",
+        "width": 16
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 124,
+        "text": "목표 FPS",
+        "width": 38
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 124,
         "text": "사라질 때 연기",
@@ -4261,6 +4366,11 @@
         "text": "Uproszczone byty",
         "width": 92
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 287,
+        "text": "Automatyczna pamięć obrazów",
+        "width": 150
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Pamięć obrazów stworzeń",
@@ -4447,7 +4557,7 @@
         "width": 90
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 121,
+        "room": 127,
         "text": "Zamrażaj nierysowane",
         "width": 114
       },
@@ -4605,6 +4715,16 @@
         "room": 146,
         "text": "Statystyki...",
         "width": 55
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 106,
+        "text": "Cel",
+        "width": 15
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 127,
+        "text": "Docelowe FPS",
+        "width": 67
       },
       "livinghorizon.options.vanishPuff": {
         "room": 121,
@@ -4838,6 +4958,11 @@
         "text": "Entidades simplificadas",
         "width": 114
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 286,
+        "text": "Memória de imagens automática",
+        "width": 152
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Memória de imagens de criaturas",
@@ -5024,7 +5149,7 @@
         "width": 67
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 126,
         "text": "Congelar invisíveis",
         "width": 94
       },
@@ -5182,6 +5307,16 @@
         "room": 146,
         "text": "Estatísticas...",
         "width": 65
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 128,
+        "text": "Meta",
+        "width": 22
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 126,
+        "text": "FPS desejado",
+        "width": 70
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -5415,6 +5550,11 @@
         "text": "Упрощённые сущности",
         "width": 115
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 283,
+        "text": "Автоматическая память картинок",
+        "width": 173
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Память картинок мобов",
@@ -5601,7 +5741,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 116,
+        "room": 123,
         "text": "Заморозка скрытых",
         "width": 100
       },
@@ -5758,6 +5898,16 @@
       "livinghorizon.options.stats.open": {
         "room": 146,
         "text": "Статистика...",
+        "width": 65
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 106,
+        "text": "Цель",
+        "width": 25
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 123,
+        "text": "Целевой FPS",
         "width": 65
       },
       "livinghorizon.options.vanishPuff": {
@@ -5992,6 +6142,11 @@
         "text": "Basit Varlıklar",
         "width": 71
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 278,
+        "text": "Otomatik Resim Belleği",
+        "width": 105
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Canlı Resimleri Belleği",
@@ -6178,7 +6333,7 @@
         "width": 77
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 106,
+        "room": 118,
         "text": "Çizilmeyeni Dondur",
         "width": 91
       },
@@ -6336,6 +6491,16 @@
         "room": 146,
         "text": "İstatistikler...",
         "width": 64
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 106,
+        "text": "Hedef",
+        "width": 29
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 118,
+        "text": "Hedef FPS",
+        "width": 51
       },
       "livinghorizon.options.vanishPuff": {
         "room": 106,
@@ -6569,6 +6734,11 @@
         "text": "Спрощені сутності",
         "width": 93
       },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 270,
+        "text": "Автоматична пам'ять зображень",
+        "width": 166
+      },
       "livinghorizon.options.impostorMobMemory": {
         "room": 260,
         "text": "Пам'ять зображень мобів",
@@ -6755,7 +6925,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 114,
+        "room": 110,
         "text": "Заморозка схованих",
         "width": 105
       },
@@ -6913,6 +7083,16 @@
         "room": 146,
         "text": "Статистика...",
         "width": 65
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 107,
+        "text": "Ціль",
+        "width": 21
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 110,
+        "text": "Цільова част. кадрів",
+        "width": 105
       },
       "livinghorizon.options.vanishPuff": {
         "room": 114,
@@ -7145,6 +7325,11 @@
         "room": 270,
         "text": "简化实体",
         "width": 36
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 288,
+        "text": "自动分配图片显存",
+        "width": 72
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 257,
@@ -7491,6 +7676,16 @@
         "text": "统计...",
         "width": 24
       },
+      "livinghorizon.options.targetFps": {
+        "room": 103,
+        "text": "目标",
+        "width": 18
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 128,
+        "text": "目标帧率",
+        "width": 36
+      },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
         "text": "消失时的烟雾",
@@ -7722,6 +7917,11 @@
         "room": 270,
         "text": "簡化實體",
         "width": 36
+      },
+      "livinghorizon.options.impostorMemoryAuto": {
+        "room": 279,
+        "text": "自動分配圖片顯示記憶體",
+        "width": 99
       },
       "livinghorizon.options.impostorMobMemory": {
         "room": 257,
@@ -8067,6 +8267,16 @@
         "room": 146,
         "text": "統計...",
         "width": 24
+      },
+      "livinghorizon.options.targetFps": {
+        "room": 103,
+        "text": "目標",
+        "width": 18
+      },
+      "livinghorizon.options.targetFpsOn": {
+        "room": 119,
+        "text": "目標 FPS",
+        "width": 40
       },
       "livinghorizon.options.vanishPuff": {
         "room": 119,

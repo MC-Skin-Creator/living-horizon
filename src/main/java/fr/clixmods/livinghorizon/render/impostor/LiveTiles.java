@@ -1,8 +1,8 @@
 package fr.clixmods.livinghorizon.render.impostor;
 
-import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
+import fr.clixmods.livinghorizon.render.GraphicsMemory;
 import fr.clixmods.livinghorizon.render.Sink;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -208,7 +208,12 @@ public final class LiveTiles {
      * low or the graphics card refused one that large.
      */
     private static int largest() {
-        long bytes = ((long) FarConfig.get().impostorMobMemory << 20) / MEMORY_SHARE;
+        return largest(GraphicsMemory.budget().mobs());
+    }
+
+    /** The same with *Mob Picture Memory* at {@code megabytes}. */
+    private static int largest(int megabytes) {
+        long bytes = ((long) megabytes << 20) / MEMORY_SHARE;
         int side = LARGEST;
         while (side > LEAST_LARGEST && bytes(side) > bytes) side /= 2;
         return Math.min(side, refusedPast);
@@ -267,6 +272,11 @@ public final class LiveTiles {
         return bytes(side);
     }
 
+    /** Bytes it may still grow by with *Mob Picture Memory* at {@code megabytes}: nothing while no shader pack draws from it. */
+    public static long growth(int megabytes) {
+        return failed || !ImpostorAtlas.octahedralLive() ? 0 : Math.max(0, bytes(largest(megabytes)) - memory());
+    }
+
     private static long bytes(int side) {
         return (long) side * side * ImpostorAtlas.PIXEL_BYTES;
     }
@@ -311,6 +321,16 @@ public final class LiveTiles {
             return;
         }
         ImpostorAtlas.backend().read(texture, 0, side, side, done);
+    }
+
+    /** Whether the texture's last row is the top of what it shows ({@link BakeBackend#liveFlipped}). */
+    public static boolean flipped() {
+        return ImpostorAtlas.backend().liveFlipped();
+    }
+
+    /** Pixels from the left and top of what the live texture shows that hold every tile. */
+    public static int reach() {
+        return SLOTS.reach();
     }
 
     /** Pixels along a side of the live texture now, 0 without one. */

@@ -135,7 +135,7 @@ public final class LivingHorizonCommand {
                             boolean on = !(config.debugHud || config.debugBoxes);
                             config.debugHud = on;
                             config.debugBoxes = on;
-                            DebugHud.setEntry(on);
+                            DebugHud.setEntries(on);
                             FarConfig.save();
                             source.apply(c.getSource()).feedback(Component.translatable(
                                     on ? "livinghorizon.debug.on" : "livinghorizon.debug.off"));
