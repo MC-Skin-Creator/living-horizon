@@ -1,6 +1,6 @@
 part: server
 kind: added
-refs: 566
+refs: 572
 
 en: Added offline players to the locator bar of players with the mod. Server owners can turn this off with `offlineInLocatorBar` in `config/livinghorizon-server.json`, and nobody is shown where the game rule for the locator bar is off. (Minecraft 1.21.6 and later.)
 

@@ -1,6 +1,6 @@
 part: client
 kind: added
-refs: 566
+refs: 572
 
 en: Added the nearest offline players to the locator bar, as a hollow ring where players online are a full dot, with *Offline in Locator Bar* to turn them off. The bar now shows even with nobody else online. On a server without the mod, or with an older version of it, they only appear while the bar already shows. (Minecraft 1.21.6 and later.)
 
