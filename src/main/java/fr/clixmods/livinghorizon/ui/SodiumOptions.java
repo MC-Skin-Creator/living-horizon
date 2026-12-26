@@ -77,6 +77,8 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(bool(b, "targetFpsOn", d.targetFpsOn, v -> FarConfig.get().targetFpsOn = v,
                                 () -> FarConfig.get().targetFpsOn, v -> FarConfigScreen.targetFpsTooltip()))
                         .addOption(targetFps(b, d))
+                        .addOption(bool(b, "dissolveMobs", d.dissolveMobs, v -> FarConfig.get().dissolveMobs = v,
+                                () -> FarConfig.get().dissolveMobs))
                         .addOption(bool(b, "easterEggs", d.easterEggs, v -> FarConfig.get().easterEggs = v,
                                 () -> FarConfig.get().easterEggs)))
                 .addOptionGroup(b.createOptionGroup()

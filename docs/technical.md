@@ -1596,6 +1596,33 @@ has returned.
 - When its look changes, a player or a mob keeps its old picture until the new one is baked;
   a 3D bird is not drawn meanwhile.
 
+### Coming in and going out
+
+With `dissolveMobs` (*Gradual Appearance*, on), a mob that appears or vanishes by itself does so
+over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it, given a place among
+*Max Mobs* or losing it, terrain found or lost under it, its first picture ready, forgotten.
+
+- Each mob has a `Presence`: whether it is coming or going, how much of it was there as it turned, and
+  when. Turned back half way, it goes on from there. A remembered mob holds its own; one the server
+  sends has one in `Dissolve.SENT`. The mob and its copy hand it to each other.
+- Through a spyglass a mob comes in at once, and goes out little by little all the same.
+- One out of view, behind terrain or drawn by the game is there all the same (`Presence.whole`): it
+  comes back whole. One not drawn for half a second goes at once
+  (a still copy is noted as drawn every two to four ticks only).
+- A copy the memory lets go (`MobMemory.dissolve`) is drawn from `Dissolve.LEAVING` until it is gone,
+  standing where it was, 256 at most. One gone in the smoke of `vanishPuff` is not.
+- `ImpostorRenderer` puts the share shown (0 to 254, 255 whole) in the alpha of the octahedral quad's
+  colour, and `octaDissolved` leaves pixels out by an 8x8 Bayer matrix, on screen or in the live tile
+  a shader pack draws. It is asked after the frames are read, whose level needs the neighbours. No
+  blending: the depth written is the pixels'.
+- A classic picture is drawn by the game's own shader, and by a variant of the octahedral one while it
+  comes or goes (`OctahedralImpostors.CLASSIC`): the game's lines, less the pixels `octaDissolved` leaves
+  out, so that nothing changes as it gets there (`dissolveclassic` compares the two). Under a shader pack,
+  whose shader draws it, its quad is cut into squares of two pixels or more instead (`Squares`).
+- A model comes and goes at once; a mob near enough for its model is its picture meanwhile, when it has one.
+- A mob coming or going is read each frame, never drawn again from its `Glance` row: 380 at once cost
+  0.5 ms a frame, nothing once they are there (the `dissolvecost` scenario). `dissolve` checks the rest.
+
 ### Walking
 
 *Animated Pictures* (`impostorAnimation`, on by default) keeps whatever is pictured moving, rather
@@ -2723,6 +2750,7 @@ once the game goes on. The mod's screens show the frame rate in their corner (`S
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
 | `targetFpsOn` | Target FPS | `false` | | How far and how many are drawn follow a frame rate by themselves, up and down from the player's settings (see [Target FPS](#target-fps)). No preset sets it |
 | `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
+| `dissolveMobs` | Gradual Appearance | `true` | | Distant mobs drawn as pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 
 #### Performance
 
