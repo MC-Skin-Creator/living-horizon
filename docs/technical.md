@@ -2696,7 +2696,7 @@ from, again whenever they change (a preset), and what is used the moment it is o
 - Those seven are greyed out on both screens while it is on (`FarConfigScreen.adjusted`, `SodiumOptions.notAdjusted`):
   one more in `AdjustedSettings` is greyed out there too. They show what is used right now, yellow below the player's
   number and green above (`NumberSlider.StandIn`), and their tooltip gives the player's own (`FarConfigScreen.adjustedNote`). Sodium shows no
-  value on a row greyed out: its tooltip there says both (`SodiumOptions.explained`).
+  value on a row greyed out unless told to (`setControlHiddenWhenDisabled`): `SodiumOptions.live` gives it.
 - `TargetFps` is where the rest of the mod reads them (`mobDistance`, `entityDistance`, `playerDistance`, `most`,
   `mostOffline`, `birdDensity`, `birdDistance`), **never the fields of `FarConfig`**, which the screens, the presets and
   the memory estimate use. It lowers the target to what the game may draw (*Max Framerate*, the screen's rate with

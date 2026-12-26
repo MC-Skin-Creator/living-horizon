@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.gametest.SodiumUi;
@@ -111,12 +112,20 @@ public final class SodiumControlsScenario implements Scenario {
                 drag(context, name, 0.62);
                 if (own == value(context, name).equals(before)) failures.add(name + (own ? ": still greyed out" : ": changed") + " with Target FPS on");
             }
-            // Its value is hidden there: the tooltip says it, beside the player's own.
+            // Greyed out, its value still there, and the player's own in the tooltip.
             reveal(context, "maxDistantMobs");
             int[] row = context.computeOnClient(minecraft -> SodiumUi.bounds(control("maxDistantMobs")));
             moveTo(context, row[0] + row[2] / 2.0, row[1] + row[3] / 2.0);
             context.waitTicks(20);
+            // A made-up frame rate, for the values to go somewhere.
+            context.runOnClient(minecraft -> TargetFps.pretend(step -> 120));
+            for (int i = 0; i < 200 && context.computeOnClient(minecraft -> TargetFps.step()) > -2; i++) context.waitTicks(1);
+            String live = context.computeOnClient(minecraft -> SodiumUi.said(control("mobMaxDistance")));
+            Integer now = context.computeOnClient(minecraft -> TargetFps.now("mobMaxDistance"));
+            Scene.log("sodiumcontrols: Mob Render Distance says " + live + ", Target FPS " + now);
+            if (now == null || !live.contains(String.valueOf(now))) failures.add("mobMaxDistance: says " + live + ", not " + now);
             screenshot(context, "target-on");
+            context.runOnClient(minecraft -> TargetFps.pretend(null));
             click(context, "targetFpsOn");
             apply(context);
             for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance"}) {

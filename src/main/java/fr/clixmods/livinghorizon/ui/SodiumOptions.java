@@ -353,9 +353,10 @@ public final class SodiumOptions implements ConfigEntryPoint {
         IntSupplier shown = () -> Math.clamp(get.getAsInt(), min, max);
         return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
-                .setTooltip(v -> explained(name, tooltip.apply(v), format, format, shown))
+                .setTooltip(v -> explained(name, tooltip.apply(v), format, shown))
                 .setRange(min, max, 1)
-                .setValueFormatter(format)
+                .setControlHiddenWhenDisabled(!AdjustedSettings.follows(name))
+                .setValueFormatter(live(name, format, format, shown))
                 .setDefaultValue(Math.clamp(fallback, min, max))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, max, set, shown)::accept, shown::getAsInt), name);
@@ -378,10 +379,10 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 : Component.literal(String.valueOf(typedPast(v, last, unlimited, get)));
         return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
-                .setTooltip(v -> explained(name, tooltip(name), format,
-                        now -> now > last ? format.format(now >= unlimited ? top : last) : Component.literal(String.valueOf(now)), shown))
+                .setTooltip(v -> explained(name, tooltip(name), format, shown))
                 .setRange(0, top, 1)
-                .setValueFormatter(format)
+                .setControlHiddenWhenDisabled(!AdjustedSettings.follows(name))
+                .setValueFormatter(live(name, format, now -> now > last ? format.format(now >= unlimited ? top : last) : Component.literal(String.valueOf(now)), shown))
                 .setDefaultValue(fallback >= unlimited ? top : Math.clamp(fallback, 0, last))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(last, unlimited, v -> set.accept(v >= top ? unlimited : v), get), shown)::accept,
@@ -426,10 +427,10 @@ public final class SodiumOptions implements ConfigEntryPoint {
                 : Component.translatable(KEY + "blocks", typedPast(v, FarConfig.MAX_DISTANCE, Integer.MAX_VALUE, get));
         return impact(b.createIntegerOption(id(name))
                 .setName(Component.translatable(KEY + name))
-                .setTooltip(v -> explained(name, tooltip(name), format,
-                        now -> now <= 0 ? format.format(top) : Component.translatable(KEY + "blocks", now), shown))
+                .setTooltip(v -> explained(name, tooltip(name), format, shown))
                 .setRange(1, top, 1)
-                .setValueFormatter(format)
+                .setControlHiddenWhenDisabled(!AdjustedSettings.follows(name))
+                .setValueFormatter(live(name, format, now -> now <= 0 ? format.format(top) : Component.translatable(KEY + "blocks", now), shown))
                 .setDefaultValue(fallback <= 0 ? top : Math.clamp(fallback, 1, FarConfig.MAX_DISTANCE))
                 .setStorageHandler(storage)
                 .setBinding(asking(name, top, beyond(FarConfig.MAX_DISTANCE, Integer.MAX_VALUE,
@@ -559,19 +560,20 @@ public final class SodiumOptions implements ConfigEntryPoint {
     }
 
     /**
-     * A row's tooltip, saying first, while Target FPS adjusts it, what it is right now ({@link TargetFps#now}) and
-     * the player's own: Sodium shows no value on a row greyed out.
+     * A row's value as Target FPS has it right now ({@link TargetFps#now}), in its colour, read again every frame:
+     * the option itself keeps the player's. Theirs as soon as they move it.
      */
-    private static Component explained(String name, Component tooltip, ControlValueFormatter own, ControlValueFormatter now, IntSupplier shown) {
-        if (!FarConfig.get().targetFpsOn || !AdjustedSettings.follows(name)) return tooltip;
-        Integer adjusted = TargetFps.now(name);
-        Component mine = said(name, own.format(shown.getAsInt()));
-        Component current = adjusted == null ? mine : said(name, now.format(adjusted)).copy().withStyle(TargetFps.colour());
-        return Component.empty().append(current).append("\n").append(FarConfigScreen.adjustedNote(mine)).append(tooltip);
+    private static ControlValueFormatter live(String name, ControlValueFormatter own, ControlValueFormatter now, IntSupplier shown) {
+        return v -> {
+            Integer adjusted = v == shown.getAsInt() ? TargetFps.now(name) : null;
+            return adjusted == null ? own.format(v) : now.format(adjusted).copy().withStyle(TargetFps.colour());
+        };
     }
 
-    private static Component said(String name, Component value) {
-        return Options.genericValueLabel(Component.translatable(KEY + name), value);
+    /** A row's tooltip, saying first that Target FPS adjusts it, and what the player's own is, while it does. */
+    private static Component explained(String name, Component tooltip, ControlValueFormatter own, IntSupplier shown) {
+        if (!FarConfig.get().targetFpsOn || !AdjustedSettings.follows(name)) return tooltip;
+        return FarConfigScreen.adjustedNote(Options.genericValueLabel(Component.translatable(KEY + name), own.format(shown.getAsInt()))).append(tooltip);
     }
 
     /** What such a row follows: these, and Target FPS. */
