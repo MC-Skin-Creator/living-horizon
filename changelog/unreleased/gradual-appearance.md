@@ -1,5 +1,6 @@
 part: client
 kind: added
+refs: 573
 
 en: Added *Gradual Appearance*: distant mobs appear and disappear little by little, instead of all at once, when they come within the distance they are shown at or leave it. On by default for mobs simplified in the *Octahedral* mode; turn it off in the *Advanced...* settings of distant mobs.
 

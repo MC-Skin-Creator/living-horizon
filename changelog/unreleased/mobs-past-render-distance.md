@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 573
 
 en: Fixed mobs past *Mob Render Distance* still being drawn as simplified images while the server was sending them.
 
