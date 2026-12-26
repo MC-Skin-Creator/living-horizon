@@ -57,6 +57,8 @@ public final class ImpostorRenderer {
         float tileScale = 1f;
         /** Where its tile is drawn in the GUI pass: its corner (x, y << 16) and pixels along a side. */
         int tileOrigin, tilePixels;
+        /** How far gone it is and how it goes ({@code Vanishing}), for the octahedral shader; 255 whole. */
+        int going = 255;
         /** The pictures' generation its sheet was looked up in ({@link ImpostorAtlas#generation()}). */
         int generation;
     }
@@ -248,6 +250,7 @@ public final class ImpostorRenderer {
         board.yaw = yaw;
         board.lit = lit;
         board.live = live;
+        board.going = 255;
         board.generation = ImpostorAtlas.generation();
         // Where the tile it is drawn from is read, worked out now: the slots change only as figures claim them.
         board.fromTile = live >= 0 && from >= 0;
@@ -255,6 +258,11 @@ public final class ImpostorRenderer {
             LiveTiles.tileUv(from, board.tileUv);
             board.tileScale = LiveTiles.drawnScale(from, sheet.worldSize());
         }
+    }
+
+    /** The figure just added is on its way out: what the octahedral shader is told of it ({@code Vanishing.code}). */
+    public static void going(int code) {
+        FRAME.get(count - 1).going = code;
     }
 
     /** From the entity submission, with the pose at the camera. */
@@ -586,7 +594,7 @@ public final class ImpostorRenderer {
         float[] light = liveLight;
         for (int corner = 0; corner < 4; corner++) {
             out.addVertex(at, x, y, z)
-                    .setColor(yaw >> 8, yaw & 0xFF, sheet.grid(), 255)
+                    .setColor(yaw >> 8, yaw & 0xFF, sheet.grid(), board.going)
                     .setUv((float) board.size, code)
                     .setOverlay(corner | board.tilePixels << 16)
                     .setLight(board.tileOrigin)
@@ -702,7 +710,7 @@ public final class ImpostorRenderer {
         int band = left | right << 4 | strips << 8;
         for (int corner = 0; corner < 4; corner++) {
             out.addVertex(at, x, y, z)
-                    .setColor(yaw >> 8, yaw & 0xFF, board.sheet.grid(), 255)
+                    .setColor(yaw >> 8, yaw & 0xFF, board.sheet.grid(), board.going)
                     .setUv((float) board.size * pull, code)
                     .setOverlay(corner + 4 * first | band << 16)
                     .setLight(board.light)

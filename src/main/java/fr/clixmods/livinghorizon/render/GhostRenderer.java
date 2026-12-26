@@ -694,6 +694,7 @@ public final class GhostRenderer {
         LiveTrace.caller = LiveTrace.FORCED;
         forced(frame, minecraft, dispatcher, eye, partialTick, config);
         LiveTrace.caller = LiveTrace.OTHER;
+        vanishing(minecraft, eye, partialTick, config);
         if (config.easterEggs) eggs(frame, minecraft, dispatcher, eye, partialTick, config);
         if (config.skyBirds && debug) AmbientRenderer.markBirds();
         if (config.skyBirds) {
@@ -713,6 +714,33 @@ public final class GhostRenderer {
         fr.clixmods.livinghorizon.debug.PerfLog.frame();
         if (debug) DebugMarks.end();
     }
+
+    /** The share of its size and the shader's code of the figure going ({@link Vanishing}) being drawn; whole for any other. */
+    private static double goingSize = 1;
+    private static int goingCode = Vanishing.WHOLE;
+
+    /** The mobs on their way out, each as its picture, however near. */
+    private static void vanishing(Minecraft minecraft, Vec3 eye, float partialTick, FarConfig config) {
+        if (minecraft.level == null) return;
+        for (Entity figure : Vanishing.going(minecraft.level)) {
+            if (skipped(figure, true)) continue;
+            float progress = Vanishing.progress(figure);
+            goingSize = Vanishing.size(progress);
+            goingCode = Vanishing.code(progress);
+            goes = true;
+            try {
+                impostor(minecraft, eye, figure, partialTick, config);
+            } finally {
+                goes = false;
+                goingSize = 1;
+                goingCode = Vanishing.WHOLE;
+                plain = null;
+            }
+        }
+    }
+
+    /** Whether the figure being drawn is one on its way out: a picture whatever its distance and size. */
+    private static boolean goes;
 
     /** The figures of the easter eggs that are the game's own: the cow taken, the watcher, those from 9 on. */
     private static void eggs(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
@@ -1704,7 +1732,7 @@ public final class GhostRenderer {
         double distance = Math.sqrt(ax * ax + ay * ay + az * az);
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
-        if (!config.debugAllPictured
+        if (!config.debugAllPictured && !goes
                 && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
@@ -1812,8 +1840,10 @@ public final class GhostRenderer {
                 && at.xOld == at.getX() && at.yOld == at.getY() && at.zOld == at.getZ()) {
             plain = new Pictured(sheet, last, yaw, light, facing, dy, size);
         }
-        ImpostorRenderer.add(ax * pull, ay * pull, az * pull, sheet.worldSize() * pull * boost, sheet, view, light,
-                outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live, from);
+        // Going, it may be drawn smaller, round its feet.
+        ImpostorRenderer.add(ax * pull, (ay - dy * (1 - goingSize)) * pull, az * pull, sheet.worldSize() * pull * boost * goingSize,
+                sheet, view, light, outline, facing, yaw, ownLight && !ridden ? at.getType() : null, live, from);
+        ImpostorRenderer.going(goingCode);
         double extent = sheet.worldSize() * boost;
         // Round its feet, or round its middle for a picture seen from a height.
         double centre = facing ? ay : ay + extent * 0.5;

@@ -34,6 +34,7 @@ flat in vec2 sheetV;
 flat in ivec2 gridTall;
 flat in float yaw;
 flat in vec3 packLight;
+flat in int going;
 
 out vec4 fragColor;
 
@@ -98,13 +99,68 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 #endif
 }
 
+// A number of its own, 0 to 1, for each cell.
+float cellNoise(vec2 cell) {
+    uvec2 c = uvec2(ivec2(cell) + 4096);
+    uint h = c.x * 374761393u + c.y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return float((h ^ (h >> 16)) & 1023u) / 1023.0;
+}
+
+// Whether a figure on its way out has lost this pixel. glow: how close the pixel is to going (EMBERS).
+bool octaVanished(out float glow, out float opacity) {
+    glow = 0.0;
+    opacity = 1.0;
+    if (going == 255) return false;
+    int effect = going >> 5;
+    float gone = float(going & 31) / 31.0;
+    // Where the pixel is on the quad, in pixels of a model (16 a block): square to the line of sight.
+    vec3 forward = normalize(middleSize.xyz);
+    vec3 side = normalize(vec3(-forward.z, 0.0, forward.x)), up = cross(side, forward);
+    vec3 off = worldPos - middleSize.xyz;
+    vec2 at = vec2(dot(off, side), dot(off, up)) * 16.0;
+    // Never smaller than a pixel of the screen, or the squares turn into noise far away.
+    float cell = max(1.0, max(length(dFdx(at)), length(dFdy(at))));
+    vec2 square = floor(at / cell);
+    float noise = cellNoise(square);
+    if (effect == 1) {
+        opacity = 1.0 - gone;
+        return false;
+    }
+    if (effect == 2) {
+        int x = int(gl_FragCoord.x) & 3, y = int(gl_FragCoord.y) & 3;
+        int m = x ^ y;
+        int bayer = ((m & 1) << 3) | ((y & 1) << 2) | (m & 2) | ((y & 2) >> 1);
+        return (float(bayer) + 0.5) / 16.0 < gone;
+    }
+    float order = noise;
+    if (effect == 4) {
+        // From the feet up, the figure being about the middle two thirds of its frame.
+        float height = clamp((square.y * cell / (middleSize.w * 16.0) + 0.38) / 0.76, 0.0, 1.0);
+        order = height * 0.7 + noise * 0.3;
+    }
+    if (effect == 5) glow = 1.0 - smoothstep(0.0, 0.25, order - gone);
+    return order < gone;
+}
+
 void main() {
+    float glow, opacity;
+    bool vanished = octaVanished(glow, opacity);
     vec4 colour = vec4(0.0), normal = vec4(0.0);
     float covered = 0.0;
     sampleFrame(frames.x, weights.x, colour, normal, covered);
     sampleFrame(frames.y, weights.y, colour, normal, covered);
     sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
+    // Only now: a pixel leaving earlier spoils the level its neighbours are read at.
+    if (vanished) {
+#ifdef LIVE
+        fragColor = vec4(0.0);
+        return;
+#else
+        discard;
+#endif
+    }
 #ifdef GLOW
     // What glows on the figure: at full light, dimmer where only part of a pixel does.
     float lit = colour.a / total;
@@ -148,5 +204,9 @@ void main() {
     color *= ColorModulator;
     color *= lightMapColor;
 #endif
+    if (going != 255) {
+        color.rgb = mix(color.rgb, vec3(0.85, 0.55, 1.0), glow * 0.85);
+        color.a *= opacity;
+    }
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

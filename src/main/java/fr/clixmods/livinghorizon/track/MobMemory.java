@@ -14,6 +14,7 @@ import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
+import fr.clixmods.livinghorizon.render.Vanishing;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -854,7 +855,10 @@ public final class MobMemory {
      */
     private void vanish(UUID id) {
         Remembered mob = mobs.get(id);
-        if (mob != null) poof(mob);
+        if (mob != null) {
+            poof(mob);
+            if (!mob.gone && mob.puppet != null && System.nanoTime() - mob.drawnAt <= POOF_DRAWN) Vanishing.start(mob.puppet);
+        }
         forget(id);
     }
 
