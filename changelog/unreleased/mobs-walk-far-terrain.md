@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 576
 
 en: **Voxy and Distant Horizons**: Fixed distant mobs and offline players standing on the spot on their terrain, past the chunks your game has loaded, instead of walking around. Same with Lodistance, Farfield, Far View and Ecstatic.
 
