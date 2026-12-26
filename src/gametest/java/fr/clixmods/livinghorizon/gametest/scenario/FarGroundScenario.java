@@ -9,6 +9,8 @@ import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
+import fr.clixmods.livinghorizon.track.RestingPlayers;
+import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.util.Mth;
@@ -25,7 +27,7 @@ import java.util.concurrent.locks.LockSupport;
 /**
  * Remembered mobs in chunks this client no longer holds walk on the ground of the far world. The
  * client's level says it has every chunk, so their columns were read as its own, empty: no far
- * world was ever asked, and they only turned on the spot, for good. Cows are left 240 blocks
+ * world was ever asked, and they only turned on the spot, for good, offline players too. Cows are left 240 blocks
  * behind at a render distance of 8 chunks, under a far terrain made up here which counts the
  * columns it is asked for; a lake it alone knows of, to the west of them, must stay clear of them.
  *
@@ -34,6 +36,8 @@ import java.util.concurrent.locks.LockSupport;
  */
 public final class FarGroundScenario implements Scenario {
     private static final int COWS = 6;
+    /** A test player who logged off among the cows. */
+    private static final String OFFLINE = "Walker";
     /** West of this the made up far world is water. */
     private static final int SHORE = -14;
     /** Reads waiting at once: the grounds let through, and the few others of a tick. */
@@ -58,6 +62,7 @@ public final class FarGroundScenario implements Scenario {
             // What is measured is where they walk, drawn or not.
             config.optFreezeHidden = false;
             config.mobMaxDistance = 640;
+            config.offlineLife = true;
         });
         MadeUp terrain = new MadeUp();
         FarWorldSource before = MadeUpTerrain.stand(terrain);
@@ -74,6 +79,7 @@ public final class FarGroundScenario implements Scenario {
             for (int i = 0; i < COWS; i++) {
                 Scene.command(world, "execute at @p run summon cow ~" + (i * 6 - 10) + " ~ ~40 {NoAI:1b,PersistenceRequired:1b}");
             }
+            context.runOnClient(minecraft -> minecraft.player.connection.sendCommand("livinghorizon debug offline test spawn " + OFFLINE));
             context.waitTicks(60);
             terrain.asked.set(0);
             Scene.command(world, "tp @a 0 ~ -200 0 0");
@@ -86,13 +92,16 @@ public final class FarGroundScenario implements Scenario {
                 return chunks;
             });
             double[] walked = walked(context);
+            context.runOnClient(minecraft -> minecraft.player.connection.sendCommand("livinghorizon debug offline test clear"));
             Scene.log("farground " + (int) walked[1] + " copies, " + held + " in chunks held, " + terrain.asked.get()
                     + " columns asked of the far world, " + String.format("%.1f", walked[0]) + " blocks walked, "
-                    + (int) walked[2] + " copies walked, " + (int) walked[3] + " times in the lake");
+                    + (int) walked[2] + " copies walked, " + (int) walked[3] + " times in the lake; the offline player walked "
+                    + String.format("%.1f", walked[4]) + " blocks");
             if (walked[1] < COWS || held > 0) throw new AssertionError("Not " + COWS + " copies past the chunks held: nothing is checked");
             if (terrain.asked.get() == 0) throw new AssertionError("The far world was never asked for the ground of mobs past the chunks held");
             if (walked[2] < COWS) throw new AssertionError("Only " + (int) walked[2] + " of " + COWS + " copies walk on the far world's ground");
             if (walked[3] > 0) throw new AssertionError("Copies walked into the far world's lake " + (int) walked[3] + " times");
+            if (walked[4] < 1) throw new AssertionError("The offline player far away only turned on the spot");
         }
     }
 
@@ -130,11 +139,12 @@ public final class FarGroundScenario implements Scenario {
         }
     }
 
-    /** Over 400 ticks: the blocks covered together, the copies seen, those that walked, the times one was in the lake. */
+    /** Over 400 ticks: the blocks covered together, the copies seen, those that walked, the times one was in the lake, the blocks the offline player walked. */
     private static double[] walked(ClientGameTestContext context) {
         Map<MobMemory.Remembered, double[]> last = new IdentityHashMap<>();
         Map<MobMemory.Remembered, Double> path = new IdentityHashMap<>();
         int[] wet = new int[1];
+        double[] offline = {0, Double.NaN, Double.NaN};
         for (int tick = 0; tick < 400; tick++) {
             context.runOnClient(minecraft -> {
                 for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
@@ -145,11 +155,19 @@ public final class FarGroundScenario implements Scenario {
                     if (at[0] < SHORE) wet[0]++;
                     path.merge(mob, was == null ? 0 : Math.hypot(at[0] - was[0], at[1] - was[1]), Double::sum);
                 }
+                RestingPlayers resting = FarPlayerTracker.get().resting();
+                for (RestingPlayers.Spot spot : resting.spots()) {
+                    if (!spot.name().equals(OFFLINE)) continue;
+                    RestingPuppet player = resting.puppet(minecraft.level, spot);
+                    if (!Double.isNaN(offline[1])) offline[0] += Math.hypot(player.getX() - offline[1], player.getZ() - offline[2]);
+                    offline[1] = player.getX();
+                    offline[2] = player.getZ();
+                }
             });
             context.waitTicks(1);
         }
         double all = path.values().stream().mapToDouble(Double::doubleValue).sum();
-        return new double[]{all, path.size(), path.values().stream().filter(blocks -> blocks > 1).count(), wet[0]};
+        return new double[]{all, path.size(), path.values().stream().filter(blocks -> blocks > 1).count(), wet[0], offline[0]};
     }
 
     /** The flat world's grass, and a lake west of {@link #SHORE}. */
