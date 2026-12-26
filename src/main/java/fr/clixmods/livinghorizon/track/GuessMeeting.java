@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -36,18 +37,22 @@ import java.util.function.Function;
  * each, the nearest ({@link Pairing});</li>
  * <li>one the server only shares, out of range yet: its copy starts from where the guess stands, and
  * walks to its place;</li>
- * <li>none for it, where the server would have sent one by now: it walks to the nearest real one of its
- * kind and is let go there, two guesses for one mob becoming one; with none around, it goes in a puff
- * of smoke.</li>
+ * <li>none for it, where the server would have sent one by now: it walks to a real one of its kind as
+ * close, the one the fewest guesses went to, and is let go there, two guesses for one mob becoming one;
+ * with none so close, it goes where it stands.</li>
  * </ul>
+ * Only while the player sees it: out of view or behind terrain, it is let go at once.
+ *
+ * <p>
  * Never drawn anew on land already known, and never kept there for good: a guess left on a real mob
  * was a mob drawn twice (issue #502). On the game's thread.
  */
 final class GuessMeeting {
-    /** Blocks between a real mob and the guess that stands for it: farther, the real one would be missed meanwhile. */
-    private static final double WITHIN = 16;
-    /** Blocks a guess too many walks at most to one already there: about what a cow walks before it gives up. */
-    private static final int MERGE_WITHIN = 32;
+    /**
+     * Blocks a guess walks at most to a real mob, about as wide as a herd: at 16, and 32 for one too
+     * many, mobs were seen leaving for another a long way off.
+     */
+    static final double WITHIN = 10;
     /** Ticks a guess waits where the server shares its mobs (every seven seconds or so), or where nothing says how far it sends them. */
     private static final int PATIENCE = 200;
 
@@ -58,6 +63,8 @@ final class GuessMeeting {
     private final Map<Remembered, Integer> waiting = new LinkedHashMap<>();
     /** Guesses too many, on their way to a real mob drawn already or that another guess stands for, by its id. */
     private final Map<Remembered, UUID> merging = new LinkedHashMap<>();
+    /** How many guesses went to each real mob, by its id: the next one goes to another. */
+    private final Map<UUID, Integer> taken = new HashMap<>();
     /** The guesses drawn, by chunk ({@link SeedDraws#chunk}), as of the last choice. */
     private Long2ObjectMap<List<Remembered>> drawn = Long2ObjectMaps.emptyMap();
 
@@ -73,13 +80,13 @@ final class GuessMeeting {
     /** The guesses the last choice draws, by chunk, and those of them whose land is known by now. */
     void chosen(Long2ObjectMap<List<Remembered>> byChunk, List<Remembered> landed) {
         drawn = byChunk;
-        for (Remembered guess : landed) keep(guess);
+        for (Remembered guess : landed) if (!keep(guess)) memory.forget(guess.id);
     }
 
-    /** Whether a guess about to be let go for its land being known is kept instead, to meet its real mob: only one drawn. */
+    /** Whether a guess about to be let go for its land being known is kept instead, to meet its real mob: only one the player sees. */
     boolean keep(Remembered guess) {
         if (guess.handover != null || waiting.containsKey(guess)) return true;
-        if (!(guess.puppet() instanceof LivingEntity) || !meets(guess)) return false;
+        if (!(guess.puppet() instanceof LivingEntity) || !meets(guess) || memory.unseen(guess)) return false;
         waiting.put(guess, memory.clock());
         return true;
     }
@@ -118,6 +125,9 @@ final class GuessMeeting {
     }
 
     void tick(ClientLevel level, FarConfig config) {
+        List<Remembered> kept = new ArrayList<>(waiting.keySet());
+        kept.addAll(merging.keySet());
+        for (Remembered guess : kept) if (memory.unseen(guess)) memory.forget(guess.id);
         if (!arrivals.isEmpty()) {
             List<Entity> reals = new ArrayList<>();
             for (Entity real : arrivals) if (MobMemory.inWorld(level, real)) reals.add(real);
@@ -125,7 +135,8 @@ final class GuessMeeting {
             pairSent(reals, level);
         }
         for (Map.Entry<Remembered, UUID> walk : new ArrayList<>(merging.entrySet())) merge(walk.getKey(), walk.getValue(), config);
-        if (waiting.isEmpty() || memory.clock() % MobMemory.RECONCILE_EVERY != 0) return;
+        if (memory.clock() % MobMemory.RECONCILE_EVERY != 0) return;
+        taken.keySet().removeIf(id -> memory.standing(id) == null);
         for (Map.Entry<Remembered, Integer> wait : new ArrayList<>(waiting.entrySet())) {
             Remembered guess = wait.getKey();
             // Close enough to be sent its real mob, it is found missing instead (MobMemory.reconcile).
@@ -141,6 +152,7 @@ final class GuessMeeting {
         }, (guess, real) -> waits(guess) || memory.generated(guess), (guess, real) -> {
             waiting.remove(guess);
             merging.remove(guess);
+            taken.merge(real.getUUID(), 1, Integer::sum);
             memory.join(guess, real);
         });
     }
@@ -191,6 +203,7 @@ final class GuessMeeting {
             return new Pairing.Spot(real.type, real.x, real.y, real.z, look != null && look.baby(), look == null ? 0 : look.variant());
             // The land a real mob stands on is generated, whatever is still foreseen there.
         }, (guess, real) -> waits(guess) || memory.generated(guess) || chunk(guess) == chunk(real), (guess, real) -> {
+            taken.merge(real.id, 1, Integer::sum);
             memory.showNow(real, level, config);
             giveWay(guess, real);
         });
@@ -210,45 +223,41 @@ final class GuessMeeting {
         memory.forget(guess.id);
     }
 
-    /** No real mob came for a guess: it walks into the nearest one of its kind, or goes in a puff of smoke. */
+    /** No real mob came for a guess: it walks into one of its kind close by, or goes where it stands. */
     void missing(Remembered guess) {
         waiting.remove(guess);
         if (guess.handover != null) return;
-        UUID into = meets(guess) && !memory.unseen(guess) ? nearest(guess) : null;
+        UUID into = meets(guess) && !memory.unseen(guess) ? closeBy(guess) : null;
         Entity real = into == null ? null : memory.standing(into);
         if (real == null) {
             memory.vanish(guess.id);
             return;
         }
         merging.put(guess, into);
+        taken.merge(into, 1, Integer::sum);
         memory.walkTo(guess, real);
     }
 
-    /** The nearest real mob of its kind, sent or drawn as a copy, within {@link #MERGE_WITHIN}: its id. */
-    private @Nullable UUID nearest(Remembered guess) {
+    /** The real mob of its kind it joins ({@link Pairing#join}), sent or drawn as a copy: its id. */
+    private @Nullable UUID closeBy(Remembered guess) {
         Entity puppet = guess.puppet;
         if (!(puppet instanceof LivingEntity)) return null;
-        int far = Math.min(MERGE_WITHIN, FarConfig.get().joinMaxDistance);
-        double best = (double) far * far;
-        UUID nearest = null;
+        List<UUID> ids = new ArrayList<>();
+        List<Pairing.Spot> reals = new ArrayList<>();
         for (Entity real : memory.live()) {
             if (real.getType() != puppet.getType() || real.isPassenger() || real.isVehicle()) continue;
-            double apart = puppet.distanceToSqr(real);
-            if (apart < best) {
-                best = apart;
-                nearest = real.getUUID();
-            }
+            ids.add(real.getUUID());
+            reals.add(new Pairing.Spot(guess.type, real.getX(), real.getY(), real.getZ(), false, 0));
         }
         for (Remembered other : memory.shown()) {
             Entity copy = other.puppet();
             if (copy == null || copy.getType() != puppet.getType() || SeedDraws.foreseen(other.id)) continue;
-            double apart = puppet.distanceToSqr(copy);
-            if (apart < best) {
-                best = apart;
-                nearest = other.id;
-            }
+            ids.add(other.id);
+            reals.add(new Pairing.Spot(guess.type, copy.getX(), copy.getY(), copy.getZ(), false, 0));
         }
-        return nearest;
+        int real = Pairing.join(spot(guess), reals, ids.stream().mapToInt(id -> taken.getOrDefault(id, 0)).toArray(),
+                Math.min(WITHIN, FarConfig.get().joinMaxDistance));
+        return real < 0 ? null : ids.get(real);
     }
 
     /** A tick of the walk of a guess too many: the real mob is followed by its id, sent or not as the player moves. */
@@ -281,6 +290,7 @@ final class GuessMeeting {
         waiting.clear();
         for (Remembered guess : merging.keySet()) guess.handover = null;
         merging.clear();
+        taken.clear();
         drawn = Long2ObjectMaps.emptyMap();
     }
 }

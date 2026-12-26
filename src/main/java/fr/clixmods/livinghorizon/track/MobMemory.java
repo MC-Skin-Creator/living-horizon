@@ -817,7 +817,7 @@ public final class MobMemory {
         Remembered joined = joining.remove(real);
         if (joined == null) return null;
         joined.handover = null;
-        if (SeedDraws.foreseen(joined.id)) guesses.keep(joined);
+        if (SeedDraws.foreseen(joined.id) && !guesses.keep(joined)) forget(joined.id);
         return joined;
     }
 
@@ -1443,7 +1443,9 @@ public final class MobMemory {
         if (!joining.isEmpty()) {
             List<Remembered> arrived = new ArrayList<>();
             for (Map.Entry<Entity, Remembered> joined : joining.entrySet()) {
-                if (walkUp(joined.getValue(), joined.getKey(), config)) arrived.add(joined.getValue());
+                Remembered mob = joined.getValue();
+                // A guess out of view is not walked on for nobody: the real one is there at once.
+                if (SeedDraws.foreseen(mob.id) && unseen(mob) || walkUp(mob, joined.getKey(), config)) arrived.add(mob);
             }
             arrived.forEach(this::handOver);
         }

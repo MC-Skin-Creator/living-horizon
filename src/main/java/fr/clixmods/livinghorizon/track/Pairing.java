@@ -49,4 +49,19 @@ final class Pairing {
         }
         return paired;
     }
+
+    /**
+     * The real mob a guess too many joins, by its place in {@code reals}: of those of its kind
+     * {@code within} blocks, one the fewest guesses went to ({@code taken}) and then the nearest, so that
+     * four guesses for two sheep go two by two; -1 with none.
+     */
+    static int join(Spot guess, List<Spot> reals, int[] taken, double within) {
+        int best = -1;
+        for (int real = 0; real < reals.size(); real++) {
+            if (!reals.get(real).type.equals(guess.type) || guess.distance(reals.get(real)) > within) continue;
+            if (best < 0 || taken[real] < taken[best]
+                    || taken[real] == taken[best] && guess.distance(reals.get(real)) < guess.distance(reals.get(best))) best = real;
+        }
+        return best;
+    }
 }

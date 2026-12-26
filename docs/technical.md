@@ -735,13 +735,16 @@ They are likely animals for the place, never the server's.
 - **Meeting the real mobs** (`track/GuessMeeting`). A guess's id is not its real mob's, so nothing
   says which one it stood for. A guess drawn as its land becomes known (its chunk held, a real mob
   remembered in it, or the server's word) stays, waiting; one not drawn yet is never drawn there. A
-  real mob of its kind sent within 16 blocks is kept out of view while the guess walks up to it, as
+  real mob of its kind sent within 10 blocks (`GuessMeeting.WITHIN`) is kept out of view while the guess walks up to it, as
   a copy walks to its own mob (the *Join* settings). `Pairing` hands out one guess each, the nearest
   first, one of the same age and coat before another. One only shared by the server, out of
   range yet, has its copy start from where the guess stands (`MobMotion.takeOver`). A guess none
   came for (missing where the server would have sent one, as any copy, or after 10 s where nothing
-  can say) walks into the nearest real one of its kind within 32 blocks (*Join Within* if less): two guesses for one
-  mob become one. With none around it goes in a puff of smoke. Out of view it is let go at once. With
+  can say) walks into a real one of its kind as close (*Join Within* if less): two guesses for one
+  mob become one. Of several, it takes one the fewest guesses went to, then the nearest (`Pairing.join`):
+  four for two sheep go two by two, not all to one. With none so close it goes where it stands. A guess
+  not drawn for half a second (out of view, behind terrain) is let go at once, waiting or walking, and
+  its real mob shown. With
   *Join Within* at 0, and for endermen, guesses are dropped as their chunk comes in. The
   `guessmeeting` game test flies up to herds and follows each guess.
 
