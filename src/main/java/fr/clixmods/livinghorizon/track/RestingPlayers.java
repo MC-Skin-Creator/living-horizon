@@ -742,6 +742,11 @@ public final class RestingPlayers {
         if (struck && config.offlineLife) puppets.get(aimed).strike(eye);
     }
 
+    /** While the game is paused: those drawn follow the settings, and nobody moves. */
+    void tickPaused(ClientLevel level, FarConfig config) {
+        if (config.offlinePlayers) choose(level, config);
+    }
+
     /** Every one of them lives a tick: idle animations, their life around their spot, the ground under them. */
     void tick(ClientLevel level, FarConfig config) {
         choose(level, config);

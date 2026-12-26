@@ -1201,8 +1201,8 @@ public final class MobMemory {
 
     // --- Every tick --------------------------------------------------------------------
 
-    void tick(ClientLevel level, LocalPlayer self, int renderDistanceBlocks, FarConfig config,
-              @Nullable SharedPositions pack) {
+    /** Where the player is, for this tick. */
+    private void enter(ClientLevel level, LocalPlayer self, int renderDistanceBlocks) {
         bound = level;
         if (shownIn != level) {
             showNone();
@@ -1217,6 +1217,45 @@ public final class MobMemory {
         renderBlocks = renderDistanceBlocks;
         builtNow = 0;
         builtCount = 0;
+    }
+
+    /** Ticks since the game was paused, which {@link #clock} does not count: the copies stand still. */
+    private int paused;
+
+    /**
+     * While the game is paused: the mobs drawn follow the settings, the same way and at the same pace as in
+     * {@link #tick}, so that a distance or a number changed there shows. Those already there do not move.
+     */
+    void tickPaused(ClientLevel level, LocalPlayer self, int renderDistanceBlocks, FarConfig config, @Nullable SharedPositions pack) {
+        enter(level, self, renderDistanceBlocks);
+        adoptRead(false);
+        if (!config.distantMobs && !config.distantEntities) {
+            showNone();
+            return;
+        }
+        String dimension = level.dimension().identifier().toString();
+        foresight.tick(Minecraft.getInstance(), level, self, world, config, pack);
+        applyPicked(dimension);
+        applyWanted(dimension);
+        // Twice a second: someone is watching a slider.
+        int turn = paused++ % 10;
+        if (turn == FORESEE_AT % 10) foresee(config, dimension);
+        if (turn == 0 || chooseSoon) {
+            if (turn == 0 && pack != null) sync(pack, config.optBackgroundBuild);
+            hidingUnderground = Underground.hiding(level, config);
+            if (turn == 0 && hidingUnderground) placeUnderground(level, dimension);
+            choose(dimension, config);
+        }
+        List<Remembered> built = new ArrayList<>();
+        List<Remembered> copies = shown();
+        buildWaiting(level, self, copies, glance(copies), !Herd.holding(), config.optBackgroundBuild, built);
+        // In what they ride from the start: no tick seats them.
+        for (Remembered mob : built) if (mob.puppet instanceof LivingEntity && seat(mob) != null) ride(mob);
+    }
+
+    void tick(ClientLevel level, LocalPlayer self, int renderDistanceBlocks, FarConfig config,
+              @Nullable SharedPositions pack) {
+        enter(level, self, renderDistanceBlocks);
         clock++;
         riders.clear();
         for (var it = live.values().iterator(); it.hasNext(); ) {
@@ -1329,38 +1368,8 @@ public final class MobMemory {
         boolean background = config.optBackgroundBuild;
         long budget = System.nanoTime() + BUILD_BUDGET;
         int reads = 0;
-        // Those the spyglass looks at first, then those the player sees, the nearest first, then the
-        // others: sorted out before the budget starts, which counts the building alone, however many
-        // wait. Through the spyglass thousands may be in view: those it points at come first.
-        int builds = 0, unbuilt = 0;
-        if (background) {
-            Vec3 sight = self.getViewVector(1f);
-            List<Remembered> scoped = new ArrayList<>(), seen = new ArrayList<>(), unseen = new ArrayList<>();
-            for (int row = 0; row < copies.size(); row++) {
-                // Resting: built long ago, and not read for this either.
-                if (marks && rows.resting(row, clock)) continue;
-                Remembered mob = copies.get(row);
-                if (mob.gone || mob.handover != null || mob.puppet != null || mob.failed) continue;
-                if (foresight.inScope(mob.x, mob.y + 1, mob.z)) scoped.add(mob);
-                else (seen(mob, sight) ? seen : unseen).add(mob);
-            }
-            unbuilt = scoped.size() + seen.size() + unseen.size();
-            long started = System.nanoTime();
-            budget = started + BUILD_BUDGET;
-            building:
-            for (List<Remembered> group : List.of(scoped, seen, unseen)) {
-                for (Remembered mob : group) {
-                    if (System.nanoTime() >= budget) break building;
-                    CompletableFuture<CompoundTag> parsed = reading(mob, true);
-                    if (parsed == null || !parsed.isDone()) continue;
-                    build(mob, level);
-                    builds++;
-                }
-            }
-            buildNanos += System.nanoTime() - started;
-        }
-        lastBuilds = builds;
-        lastCandidates = unbuilt;
+        if (background) buildNanos += buildWaiting(level, self, copies, rows, marks, true, null);
+        else lastBuilds = lastCandidates = 0;
         // Moving them is the whole of this loop but what is building and reading the ground: the
         // copies resting between two looks included, thousands of them far off.
         long loopStarted = System.nanoTime(), loopBuild = 0;
@@ -1498,6 +1507,43 @@ public final class MobMemory {
         Profile.record(Profile.Section.TICK_MOBS_BUILD, buildNanos);
         Profile.record(Profile.Section.TICK_MOBS_GROUND, groundNanos);
         Profile.record(Profile.Section.TICK_MOBS_MOTION, motionNanos);
+    }
+
+    /**
+     * Makes the copies still missing, as long as this tick's budget lasts; those made go into {@code built}.
+     * Those the spyglass looks at first, then those the player sees, the nearest first, then the
+     * others: sorted out before the budget starts, which counts the building alone, however many
+     * wait. Through the spyglass thousands may be in view: those it points at come first.
+     *
+     * @return the nanoseconds it took
+     */
+    private long buildWaiting(ClientLevel level, LocalPlayer self, List<Remembered> copies, Glance rows, boolean marks,
+                              boolean background, @Nullable List<Remembered> built) {
+        Vec3 sight = self.getViewVector(1f);
+        List<Remembered> scoped = new ArrayList<>(), seen = new ArrayList<>(), unseen = new ArrayList<>();
+        for (int row = 0; row < copies.size(); row++) {
+            // Resting: built long ago, and not read for this either.
+            if (marks && rows.resting(row, clock)) continue;
+            Remembered mob = copies.get(row);
+            if (mob.gone || mob.handover != null || mob.puppet != null || mob.failed) continue;
+            if (foresight.inScope(mob.x, mob.y + 1, mob.z)) scoped.add(mob);
+            else (seen(mob, sight) ? seen : unseen).add(mob);
+        }
+        lastBuilds = 0;
+        lastCandidates = scoped.size() + seen.size() + unseen.size();
+        long started = System.nanoTime(), budget = started + BUILD_BUDGET;
+        building:
+        for (List<Remembered> group : List.of(scoped, seen, unseen)) {
+            for (Remembered mob : group) {
+                if (System.nanoTime() >= budget) break building;
+                CompletableFuture<CompoundTag> parsed = reading(mob, background);
+                if (parsed == null || !parsed.isDone()) continue;
+                build(mob, level);
+                lastBuilds++;
+                if (built != null) built.add(mob);
+            }
+        }
+        return System.nanoTime() - started;
     }
 
     /** The copy of what a mob was last seen riding, when there is one to sit in. */

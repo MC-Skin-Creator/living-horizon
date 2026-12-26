@@ -1,7 +1,11 @@
 package fr.clixmods.livinghorizon.gametest;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+
+import java.lang.reflect.Field;
 
 /**
  * The chunk work of a single player world's server, done at the end of each of its ticks.
@@ -38,5 +42,21 @@ final class ServerChunkTasks {
                 }
             }
         });
+        // Paused, no tick ends: the time is given back while the client's frame holds the server, or what is
+        // asked of its thread (Foresight, for a distance raised in the settings) is never answered.
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+            if (minecraft.isPaused() && minecraft.getSingleplayerServer() != null) lend(minecraft.getSingleplayerServer());
+        });
+    }
+
+    /** The server's tasks may run for up to a second, the client's frame included. */
+    private static void lend(MinecraftServer server) {
+        try {
+            Field until = MinecraftServer.class.getDeclaredField("delayedTasksMaxNextTickTimeNanos");
+            until.setAccessible(true);
+            until.setLong(server, System.nanoTime() + 20 * BUDGET);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("The server's time for its tasks was renamed", e);
+        }
     }
 }

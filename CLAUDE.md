@@ -1736,13 +1736,17 @@ come back, add it here in the same pull request: this file is what the next sess
   Photon): it was held at so many pixels at least, and a pack draws anything that glows far brighter,
   a faint halo as solid as its core. `LightSize` gives a light its own size and fades it once too small,
   and `SkyGlow.round` has no edge. The `skylight` scenario checks it, with `--shaders` too.
-- **Fewer distant mobs or birds than the settings say, or coming and going by the minute** (*Target FPS* on): it
-  brings Max Mobs, the distances and the birds down to hold the frame rate; the debug panel's *Mobs* page and the
-  row's tooltip say how far. Whatever is drawn far away reads those settings through `render/TargetFps`, never
+- **More or fewer distant mobs, players or birds than the settings say, or coming and going by the minute** (*Target
+  FPS* on): it moves how many and how far, both ways, to hold the frame rate, and nothing else (`AdjustedSettings`: never
+  Simplification Distance); the debug panel's *Mobs* page and the row's tooltip say how far. Whatever is drawn far away reads those settings through `render/TargetFps`, never
   `FarConfig`'s fields, or the target does nothing there; a screen or a preset reads the fields. `FrameTargetTest`
   plays made-up games: add one there for a frame rate it handles badly, and the `targetfps` scenario checks the herd. The horizon left empty
   though the frame rate gained nothing: two looks compared without what the frames waver by (`Look.unsure`; 14 to 16 frames
   a second in the game test read as a gain). The tooltip's milliseconds are the mod's on the game's thread only, never the graphics card's.
+- **A setting changed in the menu doing nothing until it is closed** (single player; *Max Mobs* or *Mob Render Distance* up
+  and no mob more, fewer at once when down): the settings pause the game, and the mod's tick stopped with it.
+  `MobMemory.tickPaused` chooses, guesses and builds meanwhile; a new setting that acts in the tick needs its part
+  there. The `pausedsettings` scenario checks it.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.
