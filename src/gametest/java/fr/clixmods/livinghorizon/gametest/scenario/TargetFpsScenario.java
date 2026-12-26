@@ -83,14 +83,20 @@ public final class TargetFpsScenario implements Scenario {
                 return TargetFps.fps() > 0;
             });
             log(context, "own", all);
+            double cost = context.computeOnClient(minecraft -> TargetFps.costMillis()), frame = context.computeOnClient(minecraft -> TargetFps.frameMillis());
+            if (cost <= 0 || cost >= frame) throw new AssertionError("targetfps: the mod takes " + cost + " ms of a frame of " + frame);
             // Far under the target: all the way down, or, had that gained nothing, back to the player's settings.
             waitFor(context, "all the way down", () -> {
                 Scene.minecraft().getFramerateLimitTracker().onInputReceived();
                 return TargetFps.step() == FrameTarget.STEPS || TargetFps.state() == FrameTarget.State.ELSEWHERE;
             });
-            for (int i = 0; i < 20; i++) {
-                context.waitTicks(20);
-                context.runOnClient(minecraft -> minecraft.getFramerateLimitTracker().onInputReceived());
+            // Then what gains nothing here comes back, step by step.
+            for (int i = 0; i < 6; i++) {
+                for (int j = 0; j < 6; j++) {
+                    context.waitTicks(20);
+                    context.runOnClient(minecraft -> minecraft.getFramerateLimitTracker().onInputReceived());
+                }
+                log(context, "own, feeling its way", all);
             }
             log(context, "own, later", all);
             play(context, 0, null);
@@ -213,6 +219,7 @@ public final class TargetFpsScenario implements Scenario {
     private static void log(ClientGameTestContext context, String game, int all) {
         Scene.log("targetfps " + game + ": " + context.computeOnClient(minecraft -> TargetFps.state() + ", " + TargetFps.fps()
                 + " FPS, step " + TargetFps.step() + ", " + shown() + " of " + all + " mobs, "
+                + String.format("%.2f of %.2f ms, ", TargetFps.costMillis(), TargetFps.frameMillis())
                 + TargetFps.mobDistance(FarConfig.get()) + " blocks, pictures from " + TargetFps.pictureDistance(FarConfig.get())));
     }
 
