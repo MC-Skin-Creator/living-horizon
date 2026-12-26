@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "사라짐",
   "livinghorizon.options.rememberNamedMobs": "이름표가 붙은 몹",
   "livinghorizon.options.rememberNamedMobs.tooltip": "이름표가 붙은 몹은 종류와 관계없이 항상 기억되고 표시됩니다.",
+  "livinghorizon.options.dissolveMobs": "점진적 등장",
+  "livinghorizon.options.dissolveMobs.tooltip": "먼 몹이 표시되는 거리에 들어오거나 벗어날 때 한꺼번에가 아니라 픽셀 단위로 조금씩 나타나고 사라집니다. 팔면체 모드로 간소화된 몹에만 적용됩니다.",
   "livinghorizon.options.vanishPuff": "사라질 때 연기",
   "livinghorizon.options.vanishPuff.tooltip": "더 이상 그 자리에 없는 먼 몹(죽었거나 떠남)이 게임에서 죽는 몹처럼 연기와 함께 사라집니다. 엔더맨은 순간이동합니다. 끔: 그냥 더 이상 표시되지 않습니다.",
   "livinghorizon.options.hideUndergroundMobs": "지하 몹 숨기기",

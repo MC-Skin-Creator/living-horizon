@@ -45,11 +45,11 @@ flat out ivec2 gridTall;
 flat out float yaw;
 // LIVE: where the shader pack's sun or moon is (ImpostorRenderer.liveLight), zero when not known.
 flat out vec3 packLight;
-// How the figure goes and how far gone it is (render/Vanishing): 255 for one drawn whole.
-flat out int going;
+// How much of the figure is there as it comes or goes (render/Dissolve): 255 for one drawn whole.
+flat out int shown;
 
 void main() {
-    going = int(Color.a * 255.0 + 0.5);
+    shown = int(Color.a * 255.0 + 0.5);
     vec3 middle = Position;
     float size = UV0.x;
     int code = int(UV0.y + 0.5);

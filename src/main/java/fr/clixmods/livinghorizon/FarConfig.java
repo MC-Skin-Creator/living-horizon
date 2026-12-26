@@ -273,6 +273,12 @@ public final class FarConfig {
     public boolean rememberNamedMobs = true;
 
     /**
+     * Distant mobs come in and go out little by little, dithered ({@code Dissolve}), at the distance
+     * they are drawn to and wherever else they appear or vanish by themselves. Off, all at once.
+     */
+    public boolean dissolveMobs = true;
+
+    /**
      * A distant mob seen vanishing (gone from where it was remembered) does so in the game's puff
      * of smoke, an enderman in the specks of its teleport ({@code MobMemory.poof}). Off by default.
      */

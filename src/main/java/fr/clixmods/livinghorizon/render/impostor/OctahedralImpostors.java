@@ -205,8 +205,6 @@ public final class OctahedralImpostors {
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
                 .withLocation(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "pipeline/octahedral_impostor_" + variant))
                 .withCull(false);
-        //? if >=1.21.6 && <26.1
-        if ((variant & LIVE) == 0) builder.withBlend(com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT);
         //? if >=1.21.6 {
         builder.withVertexShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath(LivingHorizonClient.MOD_ID, "core/octahedral_impostor"));

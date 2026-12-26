@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "verschwunden",
   "livinghorizon.options.rememberNamedMobs": "Benannte Kreaturen",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Eine Kreatur mit Namensschild wird immer gespeichert und angezeigt, egal welcher Art.",
+  "livinghorizon.options.dissolveMobs": "Sanftes Erscheinen",
+  "livinghorizon.options.dissolveMobs.tooltip": "Entfernte Kreaturen erscheinen und verschwinden nach und nach, Pixel für Pixel, statt auf einen Schlag, wenn sie in ihre Sichtweite kommen oder sie verlassen. Nur für Kreaturen, die im Modus Oktaeder vereinfacht werden.",
   "livinghorizon.options.vanishPuff": "Verschwinden im Rauch",
   "livinghorizon.options.vanishPuff.tooltip": "Eine entfernte Kreatur, die nicht mehr da ist (gestorben oder fortgewandert), verschwindet in einer Rauchwolke wie eine sterbende Kreatur im Spiel; ein Enderman teleportiert sich weg. Aus: Sie wird einfach nicht mehr angezeigt.",
   "livinghorizon.options.hideUndergroundMobs": "Unter Tage ausblenden",

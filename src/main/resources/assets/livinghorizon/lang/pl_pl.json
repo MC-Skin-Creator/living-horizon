@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "zniknął",
   "livinghorizon.options.rememberNamedMobs": "Stworzenia z plakietką",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Stworzenie z plakietką jest zawsze zapamiętywane i pokazywane, bez względu na rodzaj.",
+  "livinghorizon.options.dissolveMobs": "Stopniowe pojawianie",
+  "livinghorizon.options.dissolveMobs.tooltip": "Odległe stworzenia pojawiają się i znikają stopniowo, piksel po pikselu, a nie nagle, gdy wchodzą w zasięg, w którym są wyświetlane, lub go opuszczają. Tylko dla stworzeń uproszczonych w trybie Oktaedryczny.",
   "livinghorizon.options.vanishPuff": "Dym przy znikaniu",
   "livinghorizon.options.vanishPuff.tooltip": "Odległe stworzenie, którego już nie ma (zginęło lub odeszło), znika w obłoku dymu jak ginące stworzenie w grze; enderman się teleportuje. Wyłączone: po prostu przestaje być wyświetlane.",
   "livinghorizon.options.hideUndergroundMobs": "Ukryj pod ziemią",
