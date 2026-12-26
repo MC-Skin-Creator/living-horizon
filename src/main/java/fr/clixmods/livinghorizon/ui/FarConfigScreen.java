@@ -95,9 +95,9 @@ public final class FarConfigScreen extends SideOptionsScreen {
             showAdjusted();
         }).createButton(minecraft.options, 0, 0, 150), targetFps);
         list.addSmall(
+                bool("dissolveMobs", c.dissolveMobs, v -> c.dissolveMobs = v).createButton(minecraft.options, 0, 0, 150),
                 Button.builder(Component.translatable(KEY + "debug"), b -> minecraft.setScreen(new DebugScreen(this)))
-                        .tooltip(Tooltip.create(Component.translatable(KEY + "debug.tooltip"))).build(),
-                null);
+                        .tooltip(Tooltip.create(Component.translatable(KEY + "debug.tooltip"))).build());
 
         // Distances take a whole row: their names are long, as the game's own are. Each is drawn
         // in the world behind the screen while it is hovered or changed (distance()).

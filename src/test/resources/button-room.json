@@ -137,6 +137,11 @@
         "text": "Geländeverdeckung",
         "width": 98
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 128,
+        "text": "Sanftes Erscheinen",
+        "width": 99
+      },
       "livinghorizon.options.distantEntities": {
         "room": 128,
         "text": "Objekte anzeigen",
@@ -605,7 +610,7 @@
         "width": 86
       },
       "livinghorizon.options.birdDensity": {
-        "room": 116,
+        "room": 122,
         "text": "Bird Density",
         "width": 60
       },
@@ -728,6 +733,11 @@
         "room": 128,
         "text": "Hide Behind Far Terrain",
         "width": 120
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 128,
+        "text": "Gradual Appearance",
+        "width": 103
       },
       "livinghorizon.options.distantEntities": {
         "room": 128,
@@ -915,7 +925,7 @@
         "width": 46
       },
       "livinghorizon.options.maxOfflinePlayers": {
-        "room": 116,
+        "room": 122,
         "text": "Max Offline",
         "width": 55
       },
@@ -1320,6 +1330,11 @@
         "room": 130,
         "text": "Ocultar tras el relieve",
         "width": 115
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 130,
+        "text": "Aparición gradual",
+        "width": 89
       },
       "livinghorizon.options.distantEntities": {
         "room": 130,
@@ -1913,6 +1928,11 @@
         "text": "Masquer par le relief",
         "width": 109
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 122,
+        "text": "Apparition progressive",
+        "width": 116
+      },
       "livinghorizon.options.distantEntities": {
         "room": 122,
         "text": "Afficher les entités",
@@ -2504,6 +2524,11 @@
         "room": 131,
         "text": "Nascondi dietro i rilievi",
         "width": 115
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 131,
+        "text": "Comparsa graduale",
+        "width": 97
       },
       "livinghorizon.options.distantEntities": {
         "room": 131,
@@ -3097,6 +3122,11 @@
         "text": "遠方の地形に隠す",
         "width": 72
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 119,
+        "text": "徐々に現れる",
+        "width": 54
+      },
       "livinghorizon.options.distantEntities": {
         "room": 119,
         "text": "エンティティを表示",
@@ -3688,6 +3718,11 @@
         "room": 124,
         "text": "원거리 지형 뒤에 숨기기",
         "width": 92
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 124,
+        "text": "점진적 등장",
+        "width": 44
       },
       "livinghorizon.options.distantEntities": {
         "room": 124,
@@ -4281,6 +4316,11 @@
         "text": "Ukrywaj za terenem",
         "width": 101
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 127,
+        "text": "Stopniowe pojawianie",
+        "width": 104
+      },
       "livinghorizon.options.distantEntities": {
         "room": 127,
         "text": "Pokazuj byty",
@@ -4872,6 +4912,11 @@
         "room": 126,
         "text": "Ocultar atrás do relevo",
         "width": 122
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 126,
+        "text": "Aparição gradual",
+        "width": 87
       },
       "livinghorizon.options.distantEntities": {
         "room": 126,
@@ -5465,6 +5510,11 @@
         "text": "Прятать за рельефом",
         "width": 110
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 123,
+        "text": "Плавное появление",
+        "width": 100
+      },
       "livinghorizon.options.distantEntities": {
         "room": 123,
         "text": "Показывать сущности",
@@ -6056,6 +6106,11 @@
         "room": 118,
         "text": "Uzak Arazide Gizle",
         "width": 92
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 118,
+        "text": "Kademeli Belirme",
+        "width": 80
       },
       "livinghorizon.options.distantEntities": {
         "room": 118,
@@ -6649,6 +6704,11 @@
         "text": "Ховати за рельєфом",
         "width": 104
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 110,
+        "text": "Плавна поява",
+        "width": 70
+      },
       "livinghorizon.options.distantEntities": {
         "room": 110,
         "text": "Показувати сутності",
@@ -7241,6 +7301,11 @@
         "text": "被远景地形遮挡",
         "width": 63
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 128,
+        "text": "渐进显现",
+        "width": 36
+      },
       "livinghorizon.options.distantEntities": {
         "room": 128,
         "text": "显示实体",
@@ -7832,6 +7897,11 @@
         "room": 119,
         "text": "被遠景地形遮擋",
         "width": 63
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 119,
+        "text": "漸進顯現",
+        "width": 36
       },
       "livinghorizon.options.distantEntities": {
         "room": 119,

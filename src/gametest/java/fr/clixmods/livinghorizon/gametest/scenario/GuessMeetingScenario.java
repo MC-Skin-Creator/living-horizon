@@ -2,6 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
+import fr.clixmods.livinghorizon.render.Dissolve;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.SeedDraws;
@@ -40,9 +41,9 @@ public final class GuessMeetingScenario implements Scenario {
     private record Herd(String type, Vec3 middle, Set<UUID> guesses) {
     }
 
-    /** What became of a herd's guesses: gone on a real mob, gone away from any, and real mobs drawn beside their guess. */
+    /** What became of a herd's guesses: gone on a real mob, gone away from any, and gone little by little over the real one. */
     private static final class Fate {
-        int met, blinked, alone, real;
+        int met, blinked, alone, real, over;
         final List<String> lines = new ArrayList<>();
     }
 
@@ -78,17 +79,18 @@ public final class GuessMeetingScenario implements Scenario {
             context.waitTicks(260);
 
             Set<UUID> tried = new HashSet<>();
-            int met = 0, blinked = 0, real = 0;
+            int met = 0, blinked = 0, real = 0, over = 0;
             // About half the herds are where the game puts them: the first few, until enough met theirs.
             for (int herds = 0; herds < 5 && met < 4; herds++) {
                 Herd herd = herd(context, tried);
                 if (herd == null) break;
                 Fate fate = fly(context, world, herd, met == 0 ? "herd" : null);
                 Scene.log("guessmeeting herd of " + herd.guesses.size() + " " + herd.type + ": real ones " + fate.real + ", guesses gone on one "
-                        + fate.met + ", away from one " + fate.blinked + ", with none around " + fate.alone + fate.lines);
+                        + fate.met + ", away from one " + fate.blinked + ", with none around " + fate.alone + ", going over one " + fate.over + fate.lines);
                 met += fate.met;
                 blinked += fate.blinked;
                 real += fate.real;
+                over += fate.over;
             }
 
             // One animal left of a herd the server generated: two guesses and more become that one.
@@ -129,6 +131,9 @@ public final class GuessMeetingScenario implements Scenario {
             if (met == 0) throw new AssertionError("no guessed animal walked to its real one");
             if (blinked > 0 || fate.blinked > 0) {
                 throw new AssertionError((blinked + fate.blinked) + " guessed animals gone away from the real ones around, " + (met + fate.met) + " on them");
+            }
+            if (over + fate.over > 0) {
+                throw new AssertionError((over + fate.over) + " guessed animals seen going over the real one they reached");
             }
             if (fate.met < 2 || there != left || around != there) {
                 throw new AssertionError(herd.guesses.size() + " guesses for " + left + " animal: " + fate.met + " went to it, " + around + " drawn there");
@@ -252,6 +257,7 @@ public final class GuessMeetingScenario implements Scenario {
                 for (Map.Entry<UUID, Vec3> was : last.entrySet()) {
                     if (here.containsKey(was.getKey())) continue;
                     double nearest = kind.stream().mapToDouble(entity -> entity.position().distanceTo(was.getValue())).min().orElse(1e9);
+                    if (nearest < 1.5 && Dissolve.leaving(was.getKey())) fate.over++;
                     if (nearest < 1.5) fate.met++;
                     else if (nearest < 40) fate.blinked++;
                     else fate.alone++;

@@ -204,6 +204,9 @@ final class GuessMeeting {
     void giveWay(Remembered guess, Remembered real) {
         if (!(guess.puppet() instanceof LivingEntity from) || !(real.puppet() instanceof LivingEntity copy)) return;
         MobMemory.motion(real).takeOver(copy, real, MobMemory.motion(guess), from);
+        // Drawn in its place from now on, as much as it was: the guess is not seen going over it.
+        real.presence.follow(guess.presence);
+        guess.drawnAt = 0;
         memory.forget(guess.id);
     }
 

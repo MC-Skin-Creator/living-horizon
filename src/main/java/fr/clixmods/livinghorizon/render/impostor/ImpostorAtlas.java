@@ -613,6 +613,8 @@ public final class ImpostorAtlas {
     private static boolean octahedralMobs, octahedralEntities, octahedralPlayers;
     /** Whether the octahedral sheets are drawn by the mod's own shader: see {@link #octahedralShader()}. */
     private static boolean octahedralShader;
+    /** Whether it can draw the classic pictures: see {@link #classicShader()}. */
+    private static boolean classicShader;
     /** Whether that shader draws them into live tiles, for a shader pack: see {@link #octahedralLive()}. */
     private static boolean octahedralLive;
     /** Whether the octahedral sheets drawn by the mod's shader have normal maps ({@code impostorOctaNormals}). */
@@ -652,6 +654,14 @@ public final class ImpostorAtlas {
      */
     public static boolean octahedralShader() {
         return octahedral() && octahedralShader;
+    }
+
+    /**
+     * Whether the mod's shader draws the classic pictures coming in or going out ({@code Dissolve}). Not
+     * under a shader pack, whose own shader draws every entity: they are cut into squares there.
+     */
+    static boolean classicShader() {
+        return classicShader;
     }
 
     /**
@@ -771,6 +781,7 @@ public final class ImpostorAtlas {
             boolean pack = ShaderPacks.packPrograms();
             octahedralShaderWanted = OctahedralImpostors.supported() && (!pack || LiveTiles.usable());
             octahedralLiveWanted = octahedralShaderWanted && pack;
+            classicShaderWanted = OctahedralImpostors.supported() && !pack;
             // Normal maps come from the depth of the views, which only some versions' bake reads back.
             octahedralNormalsWanted = config.impostorOctaNormals && BACKEND.readsDepth();
             gridWanted = config.impostorOctaGrid;
@@ -781,7 +792,7 @@ public final class ImpostorAtlas {
     /** Nanoseconds between two readings of whether the pack lights the pictures with normal maps. */
     private static final long RELIEF_EVERY = 250_000_000L;
     private static long reliefAsked;
-    private static boolean reliefRead, reliefWanted, octahedralShaderWanted, octahedralLiveWanted, octahedralNormalsWanted;
+    private static boolean reliefRead, reliefWanted, octahedralShaderWanted, classicShaderWanted, octahedralLiveWanted, octahedralNormalsWanted;
     private static boolean octahedralMobsWanted, octahedralEntitiesWanted, octahedralPlayersWanted;
     private static int gridWanted = 8;
 
@@ -1446,6 +1457,7 @@ public final class ImpostorAtlas {
         octahedralEntities = octahedralEntitiesWanted;
         octahedralPlayers = octahedralPlayersWanted;
         octahedralShader = octahedralShaderWanted;
+        classicShader = classicShaderWanted;
         octahedralLive = octahedralLiveWanted;
         octahedralNormals = octahedralNormalsWanted;
         grid = gridWanted;
