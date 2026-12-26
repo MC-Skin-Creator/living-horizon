@@ -54,9 +54,12 @@ flat out vec2 sheetV;
 flat out ivec2 gridTall;
 // The figure's yaw, in radians.
 flat out float yaw;
+// How much of the figure is there as it comes or goes (render/Dissolve): 255 for one drawn whole.
+flat out int shown;
 
 void main() {
     bool live = (Variant & 32) != 0;
+    shown = int(Color.a * 255.0 + 0.5);
 #ifdef CAMERA_RELATIVE
     vec3 middle = Position;
 #else

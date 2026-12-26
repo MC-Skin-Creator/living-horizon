@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "消失",
   "livinghorizon.options.rememberNamedMobs": "名札付きのMob",
   "livinghorizon.options.rememberNamedMobs.tooltip": "名札を付けたMobは、種類にかかわらず常に記憶され、表示されます。",
+  "livinghorizon.options.dissolveMobs": "徐々に現れる",
+  "livinghorizon.options.dissolveMobs.tooltip": "遠くのMobが表示される距離に入るときや出るとき、一度にではなく、1ピクセルずつ徐々に現れたり消えたりします。「八面体」モードで簡略化されたMobのみが対象です。",
   "livinghorizon.options.vanishPuff": "消えるときの煙",
   "livinghorizon.options.vanishPuff.tooltip": "もうそこにいない遠くのMob（死んだか、どこかへ行った）が、ゲームで死んだMobのように煙とともに消えます。エンダーマンはテレポートします。オフ：単に表示されなくなります。",
   "livinghorizon.options.hideUndergroundMobs": "地下のMobを隠す",

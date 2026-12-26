@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "disparu",
   "livinghorizon.options.rememberNamedMobs": "Créatures renommées",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Une créature renommée avec une étiquette est toujours retenue et affichée, quel que soit son type.",
+  "livinghorizon.options.dissolveMobs": "Apparition progressive",
+  "livinghorizon.options.dissolveMobs.tooltip": "Les créatures lointaines apparaissent et disparaissent peu à peu, pixel par pixel, au lieu d'un seul coup, quand elles entrent dans la distance où elles sont affichées ou en sortent. Seulement pour les créatures simplifiées en mode Octaédrique.",
   "livinghorizon.options.vanishPuff": "Fumée de disparition",
   "livinghorizon.options.vanishPuff.tooltip": "Une créature lointaine qui n'est plus là (morte ou partie) disparaît dans une bouffée de fumée, comme une créature qui meurt dans le jeu ; un Enderman se téléporte. Désactivé : elle cesse simplement d'être affichée.",
   "livinghorizon.options.hideUndergroundMobs": "Masquer sous terre",

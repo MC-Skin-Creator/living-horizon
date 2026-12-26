@@ -45,7 +45,8 @@ public final class MobsAdvancedScreen extends SideOptionsScreen {
         header(Component.translatable(KEY + "mobs.creatures"));
         list.addSmall(
                 bool("hideUndergroundMobs", c.hideUndergroundMobs, v -> c.hideUndergroundMobs = v),
-                bool("rememberNamedMobs", c.rememberNamedMobs, v -> c.rememberNamedMobs = v));
+                bool("rememberNamedMobs", c.rememberNamedMobs, v -> c.rememberNamedMobs = v),
+                bool("dissolveMobs", c.dissolveMobs, v -> c.dissolveMobs = v));
 
         header(Component.translatable(KEY + "mobsAdvanced.copies"));
         list.addSmall(

@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "sumiu",
   "livinghorizon.options.rememberNamedMobs": "Criaturas com etiqueta",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Uma criatura com etiqueta é sempre lembrada e exibida, seja qual for o tipo.",
+  "livinghorizon.options.dissolveMobs": "Aparição gradual",
+  "livinghorizon.options.dissolveMobs.tooltip": "As criaturas distantes aparecem e somem aos poucos, pixel por pixel, em vez de uma só vez, quando entram na distância em que são mostradas ou saem dela. Só para as criaturas simplificadas no modo Octaédrico.",
   "livinghorizon.options.vanishPuff": "Fumaça ao sumir",
   "livinghorizon.options.vanishPuff.tooltip": "Uma criatura distante que não está mais lá (morreu ou foi embora) some numa nuvem de fumaça, como uma criatura que morre no jogo; um enderman se teletransporta. Desativado: ela simplesmente deixa de ser mostrada.",
   "livinghorizon.options.hideUndergroundMobs": "Ocultar subterrâneas",

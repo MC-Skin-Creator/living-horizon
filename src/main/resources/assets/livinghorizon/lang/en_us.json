@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "gone",
   "livinghorizon.options.rememberNamedMobs": "Name-Tagged Mobs",
   "livinghorizon.options.rememberNamedMobs.tooltip": "A mob with a name tag is always remembered and shown, whatever its type.",
+  "livinghorizon.options.dissolveMobs": "Gradual Appearance",
+  "livinghorizon.options.dissolveMobs.tooltip": "Distant mobs appear and disappear little by little, pixel by pixel, instead of all at once, when they come within the distance they are shown at or leave it. Only for mobs simplified in the Octahedral mode.",
   "livinghorizon.options.vanishPuff": "Vanishing Puff",
   "livinghorizon.options.vanishPuff.tooltip": "A distant mob that turns out to be gone (it died or wandered off) disappears in a puff of smoke, as a mob dying in the game; an enderman teleports away. Off: it simply stops being shown.",
   "livinghorizon.options.hideUndergroundMobs": "Hide Underground Mobs",

@@ -34,6 +34,7 @@ flat in vec2 sheetV;
 flat in ivec2 gridTall;
 flat in float yaw;
 flat in vec3 packLight;
+flat in int shown;
 
 out vec4 fragColor;
 
@@ -105,6 +106,14 @@ void main() {
     sampleFrame(frames.y, weights.y, colour, normal, covered);
     sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
+    if (octaDissolved(shown, gl_FragCoord.xy)) {
+#ifdef LIVE
+        fragColor = vec4(0.0);
+        return;
+#else
+        discard;
+#endif
+    }
 #ifdef GLOW
     // What glows on the figure: at full light, dimmer where only part of a pixel does.
     float lit = colour.a / total;
