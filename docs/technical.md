@@ -1605,6 +1605,7 @@ over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it,
 - Each mob has a `Presence`: whether it is coming or going, how much of it was there as it turned, and
   when. Turned back half way, it goes on from there. A remembered mob holds its own; one the server
   sends has one in `Dissolve.SENT`. The mob and its copy hand it to each other.
+- Through a spyglass a mob comes in at once, and goes out little by little all the same.
 - One out of view, behind terrain or drawn by the game is there all the same (`Presence.whole`): it
   comes back whole. One not drawn for 250 ms goes at once.
 - A copy the memory lets go (`MobMemory.dissolve`) is drawn from `Dissolve.LEAVING` until it is gone,
@@ -2745,6 +2746,7 @@ once the game goes on. The mod's screens show the frame rate in their corner (`S
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
 | `targetFpsOn` | Target FPS | `false` | | How far and how many are drawn follow a frame rate by themselves, up and down from the player's settings (see [Target FPS](#target-fps)). No preset sets it |
 | `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
+| `dissolveMobs` | Gradual Appearance | `true` | | Distant mobs drawn as octahedral pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 
 #### Performance
 
@@ -2795,7 +2797,6 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `maxDistantMobs` | Mobs: Max Mobs | `512` | 0 to 4000, more when typed, or no limit | How many are drawn at once, nearest first, the animals foreseen from the seed included (`0`: none; no limit is the slider's right end, which 1000 in an older settings file becomes). No limit here and in `mobMaxDistance` together can crash the game |
 | `mobMaxDistance` | Mobs: Mob Render Distance | `512` blocks | 1 to 4000, or no limit | Past this, distant mobs are not drawn (`0`: no limit, the right end of the slider) |
 | `rememberNamedMobs` | Mobs: Name-Tagged Mobs | `true` | | A mob with a name tag is shown whatever its type |
-| `dissolveMobs` | Mobs, Advanced: Gradual Appearance | `true` | | Distant mobs drawn as octahedral pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 | `vanishPuff` | Mobs, Advanced: Vanishing Puff | `false` | | A distant mob seen vanishing does so in the game's puff of smoke, an enderman in its teleport's specks (`MobMemory.poof`) |
 | `hideUndergroundMobs` | Mobs: Hide Underground Mobs | `false` | | Distant mobs and entities underground are not drawn, never in the Nether or the End. The *Toggle Underground Mobs* key flips it |
 | `seedMobs` | Mobs: Show Guessed Mobs | `true` | | The animals a server with the mod foresees in land nobody has explored, from the seed, are shown |

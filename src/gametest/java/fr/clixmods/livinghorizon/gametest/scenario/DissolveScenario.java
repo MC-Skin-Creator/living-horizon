@@ -20,7 +20,7 @@ import java.util.Locale;
 /**
  * Distant mobs come in and go out dithered ({@link Dissolve}) as they pass the distance they are drawn
  * to, have a place among the most shown or lose it, and die far away; those the player merely looks
- * away from come back whole.
+ * away from come back whole. Through a spyglass they come in at once, and still go out dithered.
  */
 public final class DissolveScenario implements Scenario {
     private static final String[] MOBS = {"cow", "villager", "sheep", "pig", "horse"};
@@ -104,11 +104,44 @@ public final class DissolveScenario implements Scenario {
             check(cut < 20 && shown > whole * 0.9, "turned off, " + cut + " pixels then " + shown + " of " + whole);
             Scene.configure(context, config -> config.dissolveMobs = true);
 
+            spyglass(context, world);
             copies(context, world, ground);
             context.runOnClient(minecraft -> Scene.hideGui(minecraft, false));
         } finally {
             Dissolve.held = -1;
         }
+    }
+
+    /** Through a spyglass, the clock standing still as they come in; then half way out. */
+    private void spyglass(ClientGameTestContext context, TestSingleplayerContext world) {
+        Scene.command(world, "item replace entity @p weapon.mainhand with minecraft:spyglass");
+        distance(context, DISTANCE - 10);
+        clock(context, 320);
+        context.waitTicks(10);
+        clock(context, 340);
+        context.getInput().holdKey(options -> options.keyUse);
+        context.waitTicks(40);
+        check(context.computeOnClient(minecraft -> minecraft.player.isScoping()), "not looking through the spyglass");
+        Path plain = field;
+        field = shot(context, "scoped-empty");
+        distance(context, 512);
+        context.waitTicks(3);
+        int shown = drawn(context, "scoped-in");
+        distance(context, DISTANCE - 10);
+        context.waitTicks(3);
+        clock(context, 340 + STEPS / 2);
+        int half = drawn(context, "scoped-half-out");
+        clock(context, 360);
+        int gone = drawn(context, "scoped-gone");
+        Scene.log("dissolve through a spyglass: " + shown + " pixels at once, " + half + " half way out, " + gone + " gone");
+        check(shown > 2000, "not there at once through a spyglass: " + shown + " pixels");
+        check(half > shown * 0.35 && half < shown * 0.65, "half way out through a spyglass, " + half + " pixels of " + shown);
+        check(gone < 20, "still there past their distance through a spyglass: " + gone + " pixels");
+        context.getInput().releaseKey(options -> options.keyUse);
+        field = plain;
+        distance(context, 512);
+        context.waitTicks(20);
+        clock(context, 380);
     }
 
     /** The copies of mobs no longer sent: past the most shown at once, then dead far away. */

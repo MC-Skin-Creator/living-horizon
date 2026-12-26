@@ -190,6 +190,8 @@ public final class GhostRenderer {
      * picture, and the whole horizon just above it. Not without a spyglass: a mod may roll the camera.
      */
     private static double scopeHigh, scopeWide, upX, upY, upZ, leftX, leftY, leftZ;
+    /** Whether the player looks through a spyglass this frame. */
+    private static boolean scoping;
     /** Figures drawn this frame, models or pictures, and those left out: for the debug panel. */
     private static int drawn, skipped;
     /** Pictures drawn this frame at a step of their walk, and the frame before: for the game tests. */
@@ -213,7 +215,7 @@ public final class GhostRenderer {
         // As this frame is zoomed: with the options' field of view, a spyglass drew every mob round what it shows.
         double tan = DepthFar.tanHalfFov(minecraft), usual = DepthFar.tanHalfFovOption(minecraft), aspect = width / (double) height;
         double viewAngle = Apparent.viewAngle(tan, usual, aspect);
-        boolean scoping = minecraft.player != null && minecraft.player.isScoping();
+        scoping = minecraft.player != null && minecraft.player.isScoping();
         scopeHigh = scoping ? Apparent.viewSide(tan, tan, usual) : 0;
         scopeWide = scoping ? Apparent.viewSide(tan * aspect, tan, usual) : 0;
         Vector3fc up = camera.upVector(), left = camera.leftVector();
@@ -316,7 +318,7 @@ public final class GhostRenderer {
     private static boolean outsideView(double dx, double dy, double dz, double distance, double size) {
         double ahead = dx * lookX + dy * lookY + dz * lookZ;
         if (Apparent.outsideView(ahead / distance, size / distance, viewCos, viewSin)) return true;
-        return scopeHigh > 0 && (Apparent.pastSide(ahead, dx * upX + dy * upY + dz * upZ, size, scopeHigh)
+        return scoping && (Apparent.pastSide(ahead, dx * upX + dy * upY + dz * upZ, size, scopeHigh)
                 || Apparent.pastSide(ahead, dx * leftX + dy * leftY + dz * leftZ, size, scopeWide));
     }
 
@@ -743,7 +745,8 @@ public final class GhostRenderer {
     private static boolean dissolving(Minecraft minecraft, Vec3 eye, Entity entity, Dissolve.Presence presence, boolean going,
                                       float partialTick, FarConfig config, boolean mayWalk) {
         long now = Dissolve.now();
-        if (!config.dissolveMobs && !going) presence.whole();
+        // Through a spyglass, what the player looks for is there at once; it still goes little by little.
+        if ((!config.dissolveMobs || scoping) && !going) presence.whole();
         if (!going) presence.enter(now);
         part = Dissolve.code(presence.part(now));
         outcome = Outcome.MODEL;

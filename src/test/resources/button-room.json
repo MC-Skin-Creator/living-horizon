@@ -610,7 +610,7 @@
         "width": 86
       },
       "livinghorizon.options.birdDensity": {
-        "room": 116,
+        "room": 122,
         "text": "Bird Density",
         "width": 60
       },
@@ -925,7 +925,7 @@
         "width": 46
       },
       "livinghorizon.options.maxOfflinePlayers": {
-        "room": 116,
+        "room": 122,
         "text": "Max Offline",
         "width": 55
       },
