@@ -538,11 +538,11 @@ come back, add it here in the same pull request: this file is what the next sess
   reads it for `FarDepth.noteView`). Distant Horizons takes that bobbed projection and replaces
   its two depth terms only, so its depth is converted through its whole matrix
   (`DistantHorizonsFrame.inverse`), never through the two terms alone.
-- **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxyWorld` its world;
-  a renamed class turns them off ("Voxy found, but not the version this mod knows"). Both find
-  its renderer through `VoxyRenderer`: handed over by a static method from 0.2.7 (renamed
-  `IVoxyRenderSystemHolder` in 0.2.17), by the level renderer before, another class in 0.1 (1.20.4);
-  `docs/technical.md` ("Links to Voxy") says what each version lacks. Check a new version with `javap` on its jar from Modrinth, as for Distant
+- **Voxy version.** What changed from version to version is a `VersionTable` per part (`VoxyRenderer`, `VoxyPipeline`,
+  `VoxyShaderPipeline`, `VoxyDepthLayout`, `VoxySections`, `VoxySettings`), chosen through `VoxyLink`; a renamed class
+  turns its part off ("Voxy found, but not the version this mod knows", "its depth cannot be used").
+  `docs/technical.md` ("Links to Voxy") says what is particular to each version. A new one: `jars.py voxy <game versions>`, then
+  `VoxyJarsTest`, and a line on top of the table it changed; `javap` on its jar, as for Distant
   Horizons, and read the links' lines in `/livinghorizon lod`: each says what it runs without,
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
   **Every distant mob gone past the render distance with an old Voxy** (0.1 to 0.2.6; fine with *Only
@@ -556,7 +556,7 @@ come back, add it here in the same pull request: this file is what the next sess
   Whatever else holds something of Voxy's needs the same. The `voxyreload` scenario checks it.
   Voxy's link off with `NoClassDefFoundError: net/irisshaders/...` (no Iris; issue #467): Voxy's
   shader pipeline data passes its own classes as Iris's, and the class fails to load without Iris.
-  `VoxyLink` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.
+  `VoxyDepth` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.
 - **Distant mobs through Lodistance's terrain** (Fabric 26.3; hidden only far behind its hills):
   with Sodium, Lodistance writes its terrain into the game's depth at half the depth of its
   distance, so that the game's terrain always wins. `LodistanceTerrain.merge` moves the pixels
@@ -1547,7 +1547,7 @@ come back, add it here in the same pull request: this file is what the next sess
   pack, with Voxy's fog on): Voxy stops its terrain's fog growing past a limit of its own, which
   the game's fog on entities does not know. `FarFog` gives the world's entities Voxy's curve, from
   a second fog `FogRendererMixin` writes next to the game's; a new Voxy that computes its limit
-  otherwise (`NormalRenderPipeline.finish`, `javap`) needs `VoxyTerrain`'s `voxyLimit` to follow.
+  otherwise (`NormalRenderPipeline.finish`, `javap`) needs a line of its own in `VoxySettings`, with its `FogLimit`.
 - **Distant mobs sharp against Distant Horizons' fogged terrain** (no fog on them at all, without a
   shader pack): Distant Horizons pushes both of the game's fog ramps out to 4×10¹⁴ blocks and fogs
   its terrain in a pass of its own. `DistantHorizonsFog` gives the entities its far fog through the game's two

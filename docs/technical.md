@@ -1938,7 +1938,7 @@ installed or off and why, the fallbacks in use, and how often the mixins into Vo
 
 Voxy changed its renderer more than any of them, and players keep each version with its game:
 
-| Voxy | Minecraft | What the mod does differently |
+| Voxy | Minecraft | What is particular to it |
 |---|---|---|
 | 0.1 | 1.20.4 | Its renderer is `VoxelCore`. Always writes its depth into the game's, so there is nothing to merge. Its sections' voxels are a field, its blocks' opacity is not kept, its world is closed without waiting for its readers |
 | 0.2.0 to 0.2.2 | 1.21.6, 1.21.7 | `VoxyRenderSystem`, without a pipeline: always writes its depth too; its world is a field of it |
@@ -1947,9 +1947,20 @@ Voxy changed its renderer more than any of them, and players keep each version w
 | 0.2.15, 0.2.16 | 1.21.11, 26.1 | `RenderProperties` says how its depth is laid out |
 | 0.2.17 to 0.2.21 | 26.1.2 to 26.3 | The same method on `IVoxyRenderSystemHolder`; from 0.2.19, `getFogMode()` for its fog |
 
-`VoxyRenderer` finds the renderer and the world of each; `VoxyLink` and `VoxyWorld` ask for the rest with
-fallbacks. A version neither knows has a world the mod never reads: distant mobs are drawn there without
-asking what is under them (`FarWorld.unreadable`), rather than all hidden by *Only Over Terrain*.
+Each part that changed has its table ([next section](#a-behaviour-per-range-of-versions)), chosen through
+`VoxyLink`; the versions were measured on every jar Voxy published:
+
+| Part | Class | Its lines |
+|---|---|---|
+| How its renderer and its world are handed over | `VoxyRenderer` | 0.2.17, 0.2.7, 0.2.4, 0.2.0, older |
+| The pipeline and viewport it draws with | `VoxyPipeline` | 0.2.4, 0.2.0 and older (none) |
+| What a shader pack asks of it, and the depth it keeps (with Iris only) | `VoxyShaderPipeline` | 0.2.5, 0.2.4 |
+| The layout of its own depth | `VoxyDepthLayout` | 0.2.15, older |
+| Its sections, voxels and opacity | `VoxySections` | 0.2.0, older |
+| Whether it draws, how far, its fog and where that stops | `VoxySettings` | 0.2.19, 0.2.7, 0.2.4, 0.2.0, 0.1.2, older |
+
+An old version is known by something it had (`IGetVoxelCore`, a holder without `getNullable`), never by what is
+missing: a newer one that renames a class would be read as 0.1, and its world as one that never closes.
 
 Voxy closes its world with the player still in theirs (`/voxy reload`, *Enable Voxy* turned off), and
 waits on the game's thread, with no time limit, until nobody holds a section of it. The mod's readers keep
@@ -1983,9 +1994,11 @@ read that failed, and off for the session when its version is not known. Off, it
 the ground under a mob is unknown, never the void, so *Only Over Terrain* hides none.
 
 Two tests hold each table. One plays the generations with stand-in classes, in the CI. The other
-(`DistantHorizonsJarsTest`) links the real code to every published jar, once
-`.claude/skills/far-terrain-mod/jars.py distanthorizons <game versions>` has downloaded them into
-`build/mod-jars/`; without them it is skipped.
+(`DistantHorizonsJarsTest`, `VoxyJarsTest`) links the real code to every published jar, once
+`.claude/skills/far-terrain-mod/jars.py <distanthorizons or voxy> <game versions>` has downloaded them into
+`build/mod-jars/`; without them it is skipped. `ModJars.members` empties the methods of the jars it reads, for a
+link that runs nothing of its mod (Voxy's): Java would check their code against the empty classes that stand
+for the game's.
 
 ### Shader packs
 
