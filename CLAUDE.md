@@ -1551,6 +1551,13 @@ come back, add it here in the same pull request: this file is what the next sess
   the chunks generated since (`SeedMobs.unexplored`); *Forget All* deletes it.
   The `seedmobs` scenario checks it all, the generator built from the seed against the server's,
   and how many stand where the game puts them; the boxes and outlines show them in pink.
+- **Mobs guessed on a server that shares no seed** (`RecordedLand`: from the biomes Voxy or Distant
+  Horizons recorded): none at all: for the first ten seconds (`SEED_WAIT`), under a ceiling, in a mod's
+  biome, with a far-terrain mod that keeps no biome (`FarWorldSource.knowsBiomes`), or inside the circle
+  a server with the mod tells its mobs in. Some on roofs or trees: `RecordedLand.stand`. *Guess Nearby
+  Mobs* never ending: a scan waits for its parts, so it runs on a thread of its own (`SCANS`), never on the
+  one that draws them. A test in single player must stop the server's own guesses (`shareMobs` off), or
+  it counts those. The `noseed` scenario checks it.
 - **Copies waiting to be built for minutes, or *Tick: choosing mobs* long** (thousands of mobs, guessed
   ones with Mob Render Distance at 4000): a short saved text is read at once, never queued on the
   game's background executor, which world generation keeps busy (a few copies a second); the

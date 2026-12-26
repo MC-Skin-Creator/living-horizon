@@ -26,6 +26,7 @@ of it checked in game but the depth view's *Whole World* picture (without Ecstat
 |---|---|---|---|---|---|---|
 | Height, block, water of a column | ✅ | ✅ | 🟡 | 🟡 `FarViewWorldTest` | 🟡 height only, water under 63 as it draws it, no block | ✅ wall 25 blocks over the field (`farfield` scenario) |
 | Biome | ✅ | ✅ | ❌ it keeps none | ❌ it keeps none | 🟡 its biome per sample, through the server's registry | ❌ not read yet (its sections keep one) |
+| Mobs guessed from its biomes, on a server that shares no seed (`RecordedLand`) | 🟡 same code | ✅ 3.5.0 on 1.21.11 (`noseed`); its API names every biome `worldgen/biome`, so the id is read from what it wraps (`DistantHorizonsWorld.biomeId`) | ❌ no biome | ❌ no biome | — single player only | ❌ no biome read |
 | Blocks of a column (walking) | ✅ | ✅ (top block only) | 🟡 up to three runs | 🟡 top block; ground and leaves under trees | 🟡 top block only (the default `slice`) | 🟡 top block only (the default `slice`) |
 | First block along a ray | ✅ | ✅ | 🟡 | 🟡 `FarViewWorldTest` | 🟡 | ✅ the wall at 259.5 blocks of 260 |
 | Drawn and clear distances | ✅ | ✅ | 🟡 | 🟡 its distance and haze settings | 🟡 its outermost ring, its fog ramp | 🟡 its farthest terrain drawn, from its API; clear to 0.6 of it |
