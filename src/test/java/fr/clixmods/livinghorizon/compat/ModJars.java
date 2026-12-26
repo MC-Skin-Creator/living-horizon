@@ -1,7 +1,11 @@
 package fr.clixmods.livinghorizon.compat;
 
 import org.junit.jupiter.api.Assumptions;
+import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 import java.io.IOException;
@@ -29,6 +33,18 @@ public final class ModJars {
     }
 
     public static List<Jar> of(String slug, String modName) throws IOException {
+        return of(slug, modName, false);
+    }
+
+    /**
+     * {@link #of}, their methods emptied: for a mod whose link runs nothing of it. Its code need not agree with
+     * the empty classes that stand for the game's and other mods', which Java checks as it reads a class's members.
+     */
+    public static List<Jar> members(String slug, String modName) throws IOException {
+        return of(slug, modName, true);
+    }
+
+    private static List<Jar> of(String slug, String modName, boolean members) throws IOException {
         String given = System.getenv("LH_MOD_JARS");
         Path folder = Path.of(given == null ? "build/mod-jars" : given).resolve(slug);
         for (Path up = Path.of("").toAbsolutePath(); given == null && up != null && !Files.isDirectory(folder); up = up.getParent()) {
@@ -39,7 +55,7 @@ public final class ModJars {
         try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, "*__*.jar")) {
             for (Path file : files) {
                 String[] name = file.getFileName().toString().replaceAll("\\.jar$", "").split("__");
-                ClassLoader loader = new Loader(file.toUri().toURL());
+                ClassLoader loader = new Loader(file.toUri().toURL(), members);
                 ModVersion version = ModVersion.of(name[0]);
                 jars.add(new Jar(String.join(" for ", name), version, name[1],
                         new InstalledMod(modName, version, type -> Class.forName(type, false, loader))));
@@ -58,8 +74,11 @@ public final class ModJars {
 
     /** The jar's classes, and an empty one for each of the game's it names that is not here under that name. */
     private static final class Loader extends URLClassLoader {
-        Loader(URL jar) {
+        private final boolean members;
+
+        Loader(URL jar, boolean members) {
             super(new URL[]{jar}, ModJars.class.getClassLoader());
+            this.members = members;
         }
 
         @Override
@@ -73,17 +92,42 @@ public final class ModJars {
                         bytes[6] = (byte) (newest >> 8);
                         bytes[7] = (byte) newest;
                     }
+                    if (members) bytes = emptied(bytes);
                     return defineClass(name, bytes, 0, bytes.length);
                 }
             } catch (IOException e) {
                 throw new ClassNotFoundException(name, e);
             }
-            if (!name.startsWith("net.minecraft.") && !name.startsWith("com.mojang.")) throw new ClassNotFoundException(name);
+            boolean game = name.startsWith("net.minecraft.") || name.startsWith("com.mojang.");
+            if (!game && (!members || findResource(name.substring(0, name.lastIndexOf('.')).replace('.', '/')) != null)) throw new ClassNotFoundException(name);
             ClassWriter empty = new ClassWriter(0);
-            empty.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, name.replace('.', '/'), null, "java/lang/Object", null);
+            // Another mod's as an interface: what a mod's class most often takes of one.
+            int kind = game ? Opcodes.ACC_PUBLIC : Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT;
+            empty.visit(Opcodes.V17, kind, name.replace('.', '/'), null, "java/lang/Object", null);
             empty.visitEnd();
             byte[] bytes = empty.toByteArray();
             return defineClass(name, bytes, 0, bytes.length);
+        }
+
+        /** The same members, every method throwing. */
+        private static byte[] emptied(byte[] type) {
+            ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            new ClassReader(type).accept(new ClassVisitor(Opcodes.ASM9, writer) {
+                @Override
+                public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (name.equals("<clinit>")) return null;
+                    MethodVisitor method = super.visitMethod(access, name, descriptor, signature, exceptions);
+                    if ((access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0) {
+                        method.visitCode();
+                        method.visitInsn(Opcodes.ACONST_NULL);
+                        method.visitInsn(Opcodes.ATHROW);
+                        method.visitMaxs(0, 0);
+                    }
+                    method.visitEnd();
+                    return null;
+                }
+            }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+            return writer.toByteArray();
         }
     }
 }
