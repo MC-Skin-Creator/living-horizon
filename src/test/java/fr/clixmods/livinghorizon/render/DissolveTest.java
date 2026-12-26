@@ -81,4 +81,13 @@ class DissolveTest {
         assertFalse(Dissolve.lately(0));
         assertTrue(Dissolve.lately(System.nanoTime()));
     }
+
+    @Test
+    void aStillCopyOfALaggingGameIsStillOnScreen() {
+        // Noted as drawn every four ticks at most, twice as long as they should be.
+        long now = System.nanoTime();
+        assertTrue(Dissolve.lately(now - 400_000_000L));
+        assertFalse(Dissolve.lately(now - 2 * Dissolve.LATELY));
+        assertFalse(Dissolve.lately(0));
+    }
 }

@@ -1607,7 +1607,8 @@ over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it,
   sends has one in `Dissolve.SENT`. The mob and its copy hand it to each other.
 - Through a spyglass a mob comes in at once, and goes out little by little all the same.
 - One out of view, behind terrain or drawn by the game is there all the same (`Presence.whole`): it
-  comes back whole. One not drawn for 250 ms goes at once.
+  comes back whole. One not drawn for half a second goes at once
+  (a still copy is noted as drawn every two to four ticks only).
 - A copy the memory lets go (`MobMemory.dissolve`) is drawn from `Dissolve.LEAVING` until it is gone,
   standing where it was, 256 at most. One gone in the smoke of `vanishPuff` is not.
 - `ImpostorRenderer` puts the share shown (0 to 254, 255 whole) in the alpha of the octahedral quad's

@@ -28,8 +28,12 @@ public final class Dissolve {
     public static final int WHOLE = 255;
     /** The most figures going at once: past it (a teleport, a setting changed), the rest go at once. */
     private static final int MOST_LEAVING = 256;
-    /** How long ago a figure may have been drawn and still be seen going, in nanoseconds. */
-    private static final long LATELY = 250_000_000L;
+    /**
+     * How long ago a figure may have been drawn and still be seen going, in nanoseconds. A copy standing
+     * still is noted as drawn every two to four ticks only ({@code Glance}), later when the game lags: at
+     * a quarter of a second some went at once.
+     */
+    static final long LATELY = 500_000_000L;
 
     /** How long a figure takes to come or to go, in nanoseconds. */
     public static long lasts = 1_000_000_000L;
