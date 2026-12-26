@@ -1611,6 +1611,10 @@ come back, add it here in the same pull request: this file is what the next sess
   choice after a mob is forgotten waits five ticks for the others (`MobMemory.chooseIn`), and
   the chunks the client holds are asked for once a second. The `seedtravel` scenario measures
   all of it with those settings, `glance` checks that the same copies are drawn either way.
+- **The debug panel counting fewer mobs than are drawn** (the `handover` scenario failing with "cows drawn
+  by nobody", every cow on the screenshot): something draws a real mob and does not mark it, as
+  `GhostRenderer.forced` did with the mobs the game leaves to the mod. Mark it once drawn, `WAITING`
+  while its picture is not baked, never before: a mark set first counts a mob nobody draws.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in
