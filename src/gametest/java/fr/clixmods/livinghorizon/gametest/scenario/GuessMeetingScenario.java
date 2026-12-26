@@ -15,6 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,17 +28,19 @@ import java.util.UUID;
  * Herds guessed from the seed, flown up to until their land is generated and the real ones are sent.
  * A guess drawn as its chunk comes in must walk to a real mob of its kind and be let go there, never
  * blink out with a real one around; the real mob it stands for must not be drawn beside it. Then a
- * herd whose land the server generates with one of its animals left: every guess ends in that one.
+ * herd whose land the server generates with one animal left in its middle: the guesses end in that one.
+ * One with two left: they share them out. And one the camera turns away from as its guesses walk: none
+ * of them is left.
  */
 public final class GuessMeetingScenario implements Scenario {
-    /** Blocks the camera starts from a herd, past the render distance, and ends at. */
-    private static final int FROM = 104, TO = 28;
+    /** Blocks the camera starts from a herd, past the render distance, and ends at, and how high it stands. */
+    private static final int FROM = 104, TO = 28, ABOVE = 24;
     /** Blocks round a herd its kind is counted in, and chunks each way emptied of it but for one: wider. */
     private static final int AROUND = 40, CLEARED = 4;
     /** Ticks after which no guess may still be waiting or walking: ten seconds, then thirty at most. */
     private static final int SETTLED = 900;
-    /** Blocks a guess too many walks at most to a real mob ({@code GuessMeeting}): with none so close, it goes where it stands. */
-    private static final int MERGES = 32;
+    /** Blocks within which a guess walks to a real mob for sure ({@code GuessMeeting}, 10): with none so close, it goes where it stands. */
+    private static final int MERGES = 8;
 
     /** A herd of guesses: its kind, its middle, and who is in it. */
     private record Herd(String type, Vec3 middle, Set<UUID> guesses) {
@@ -46,6 +49,9 @@ public final class GuessMeetingScenario implements Scenario {
     /** What became of a herd's guesses: gone on a real mob, gone away from any, and gone little by little over the real one. */
     private static final class Fate {
         int met, blinked, alone, real, over;
+        /** How many guesses were gone on each real mob; how many were left a moment after the camera turned away, -1 when it did not. */
+        final Map<UUID, Integer> on = new HashMap<>();
+        int unseen = -1;
         final List<String> lines = new ArrayList<>();
     }
 
@@ -66,6 +72,7 @@ public final class GuessMeetingScenario implements Scenario {
             config.onlyOverTerrain = false;
             config.hideOccludedMobs = false;
         });
+        String kept = Scene.serverSettings(null);
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(false)
                 .adjustSettings(settings -> settings.setSeed("living horizon"))
@@ -86,7 +93,7 @@ public final class GuessMeetingScenario implements Scenario {
             for (int herds = 0; herds < 5 && met < 4; herds++) {
                 Herd herd = herd(context, tried);
                 if (herd == null) break;
-                Fate fate = fly(context, world, herd, met == 0 ? "herd" : null);
+                Fate fate = fly(context, world, herd, met == 0 ? "herd" : null, false);
                 Scene.log("guessmeeting herd of " + herd.guesses.size() + " " + herd.type + ": real ones " + fate.real + ", guesses gone on one "
                         + fate.met + ", away from one " + fate.blinked + ", with none around " + fate.alone + ", going over one " + fate.over + fate.lines);
                 met += fate.met;
@@ -98,8 +105,8 @@ public final class GuessMeetingScenario implements Scenario {
             // One animal left of a herd the server generated: two guesses and more become that one.
             Herd herd = herd(context, tried);
             if (herd == null) throw new AssertionError("no other herd to leave one animal of");
-            int left = leaveOne(context, world, herd);
-            Fate fate = fly(context, world, herd, "one");
+            int left = leave(context, world, herd, 1);
+            Fate fate = fly(context, world, herd, "one", false);
             // Guesses of the herds around may walk to it too: until they are done.
             for (int waited = 0; waited < SETTLED && context.computeOnClient(minecraft -> {
                 MobMemory memory = FarPlayerTracker.get().mobs();
@@ -140,6 +147,31 @@ public final class GuessMeetingScenario implements Scenario {
             if (fate.met < 2 || there != left || around != there) {
                 throw new AssertionError(herd.guesses.size() + " guesses for " + left + " animal: " + fate.met + " went to it, " + around + " drawn there");
             }
+
+            // Two left, four blocks apart, for four guesses or so: not all to the same one. The server shares none,
+            // or those of the herd it generated would be met before they are taken out.
+            Scene.serverSettings("{\"shareMobs\": false}");
+            context.waitTicks(40);
+            Herd shared = herd(context, tried);
+            if (shared == null) throw new AssertionError("no other herd to leave two animals of");
+            leave(context, world, shared, 2);
+            Fate two = fly(context, world, shared, "two", false);
+            Scene.log("guessmeeting " + shared.guesses.size() + " guessed " + shared.type + ", 2 real left: gone on each " + two.on.values()
+                    + ", away from them " + two.blinked + two.lines);
+
+            // The camera turned away as they walk: let go at once, the real ones shown.
+            Herd away = herd(context, tried);
+            if (away == null) throw new AssertionError("no other herd to turn away from");
+            leave(context, world, away, 2);
+            Fate turned = fly(context, world, away, null, true);
+            Scene.log("guessmeeting " + away.guesses.size() + " guessed " + away.type + ", the camera turned away as they walk: " + turned.unseen
+                    + " left" + turned.lines);
+            if (two.met < 3 || two.on.size() != 2 || Collections.max(two.on.values()) - Collections.min(two.on.values()) > 1) {
+                throw new AssertionError(two.met + " guesses shared out among the 2 real animals left: " + two.on.values());
+            }
+            if (turned.unseen != 0) throw new AssertionError(turned.unseen + " guesses still there, nobody looking at them");
+        } finally {
+            Scene.serverSettings(kept);
         }
     }
 
@@ -180,8 +212,13 @@ public final class GuessMeetingScenario implements Scenario {
         return null;
     }
 
-    /** The herd's land generated on the server, its animals but one of the kind taken out; how many are left. */
-    private static int leaveOne(ClientGameTestContext context, TestSingleplayerContext world, Herd herd) {
+    /** The herd's land generated on the server, this many animals of its kind left there, four blocks apart in its middle; how many. */
+    private static int leave(ClientGameTestContext context, TestSingleplayerContext world, Herd herd, int count) {
+        // Looked at first: guesses out of view are let go as soon as their land is generated.
+        Vec3 from = context.computeOnClient(minecraft -> minecraft.player.position());
+        double dx = herd.middle.x - from.x, dz = herd.middle.z - from.z, length = Math.hypot(dx, dz);
+        stand(world, herd, dx / length, dz / length, FROM);
+        context.waitTicks(20);
         int cx = (int) Math.floor(herd.middle.x) >> 4, cz = (int) Math.floor(herd.middle.z) >> 4;
         Scene.command(world, "forceload add " + (cx - CLEARED) * 16 + " " + (cz - CLEARED) * 16 + " " + (cx + CLEARED) * 16 + " " + (cz + CLEARED) * 16);
         for (int waited = 0; !world.getServer().computeOnServer(server -> {
@@ -194,13 +231,12 @@ public final class GuessMeetingScenario implements Scenario {
             if (waited > 1200) throw new AssertionError("the server never generated the land of the herd");
             context.waitTicks(10);
         }
-        int left = world.getServer().computeOnServer(server -> {
-            List<Entity> kind = kind(server.getLevel(Level.OVERWORLD), herd, AROUND + 16);
-            for (int i = 1; i < kind.size(); i++) kind.get(i).discard();
-            return Math.min(1, kind.size());
-        });
-        if (left == 0) Scene.command(world, "summon " + herd.type + " " + herd.middle.x + " " + (herd.middle.y + 1) + " " + herd.middle.z);
-        return 1;
+        world.getServer().runOnServer(server -> kind(server.getLevel(Level.OVERWORLD), herd, AROUND + 16).forEach(Entity::discard));
+        for (int i = 0; i < count; i++) {
+            Scene.command(world, String.format(java.util.Locale.ROOT, "summon %s %.2f %.2f %.2f {NoAI:1b}", herd.type,
+                    herd.middle.x + i * 4 - (count - 1) * 2, herd.middle.y, herd.middle.z));
+        }
+        return count;
     }
 
     /** The animals of a herd's kind the server has round its middle, the nearest first. */
@@ -213,8 +249,14 @@ public final class GuessMeetingScenario implements Scenario {
         return kind;
     }
 
-    /** Flies up to a herd, watching every tick what becomes of its guesses. */
-    private Fate fly(ClientGameTestContext context, TestSingleplayerContext world, Herd herd, String shot) {
+    /** The camera this many blocks from a herd, above it, looking at it along {@code ux}, {@code uz}. */
+    private static void stand(TestSingleplayerContext world, Herd herd, double ux, double uz, double away) {
+        Scene.command(world, String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f %.1f %.1f", herd.middle.x - ux * away, herd.middle.y + ABOVE,
+                herd.middle.z - uz * away, Math.toDegrees(Math.atan2(-ux, uz)), Math.toDegrees(Math.atan2(ABOVE, away))));
+    }
+
+    /** Flies up to a herd, watching every tick what becomes of its guesses; turns away from it once they walk, if asked. */
+    private Fate fly(ClientGameTestContext context, TestSingleplayerContext world, Herd herd, String shot, boolean turn) {
         Fate fate = new Fate();
         Vec3 start = context.computeOnClient(minecraft -> minecraft.player.position());
         double dx = herd.middle.x - start.x, dz = herd.middle.z - start.z, length = Math.hypot(dx, dz);
@@ -222,14 +264,11 @@ public final class GuessMeetingScenario implements Scenario {
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         Map<UUID, Vec3> last = new HashMap<>();
         Set<UUID> beside = new HashSet<>(), real = new HashSet<>();
-        double height = 24;
         int shots = 0;
         for (int tick = 0; tick < 900; tick++) {
             double away = Math.max(TO, FROM - Math.max(0, tick - 40) * 0.5);
             if (tick % 2 == 0 && away > TO || tick == 0) {
-                float pitch = (float) Math.toDegrees(Math.atan2(height, away));
-                Scene.command(world, String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f %.1f %.1f", herd.middle.x - ux * away,
-                        herd.middle.y + height, herd.middle.z - uz * away, yaw, pitch));
+                stand(world, herd, ux, uz, away);
             }
             context.waitTicks(1);
             int now = tick;
@@ -258,6 +297,9 @@ public final class GuessMeetingScenario implements Scenario {
                 }
                 for (Map.Entry<UUID, Vec3> was : last.entrySet()) {
                     if (here.containsKey(was.getKey())) continue;
+                    kind.stream().filter(entity -> entity.position().distanceTo(was.getValue()) < 1.5)
+                            .min(Comparator.comparingDouble(entity -> entity.position().distanceTo(was.getValue())))
+                            .ifPresent(entity -> fate.on.merge(entity.getUUID(), 1, Integer::sum));
                     double nearest = kind.stream().mapToDouble(entity -> entity.position().distanceTo(was.getValue())).min().orElse(1e9);
                     if (nearest < 1.5 && Dissolve.leaving(was.getKey())) fate.over++;
                     if (nearest < 1.5) fate.met++;
@@ -273,9 +315,24 @@ public final class GuessMeetingScenario implements Scenario {
             if (shot != null && (tick == 38 || !real.isEmpty() && shots < 8 && tick % 30 == 0)) {
                 Scene.screenshot(context, this, shot + "-" + shots++);
             }
+            if (turn && meeting(context, herd) > 0) {
+                Scene.command(world, String.format(java.util.Locale.ROOT, "execute as @a at @s run tp @s ~ ~ ~ %.1f 0", yaw + 180));
+                context.waitTicks(25);
+                fate.unseen = meeting(context, herd);
+                break;
+            }
             if (!left && away <= TO) break;
         }
         fate.real = real.size();
         return fate;
+    }
+
+    /** The guesses of a herd waiting for a real mob or walking to one. */
+    private static int meeting(ClientGameTestContext context, Herd herd) {
+        return context.computeOnClient(minecraft -> {
+            MobMemory memory = FarPlayerTracker.get().mobs();
+            return (int) memory.shown().stream().filter(mob -> herd.guesses.contains(mob.id())
+                    && (memory.awaitsReal(mob) || memory.handingOver(mob))).count();
+        });
     }
 }

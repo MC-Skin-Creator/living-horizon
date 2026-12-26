@@ -1,6 +1,8 @@
 package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.ServerConfig;
+import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -15,6 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 
 /**
@@ -458,5 +463,18 @@ public final class Scene {
 
     public static Minecraft minecraft() {
         return Minecraft.getInstance();
+    }
+
+    /** Replaces the server's settings, read again while it runs; what they were, null for no file, to put back. */
+    public static @Nullable String serverSettings(@Nullable String text) {
+        Path settings = Platform.configDir().resolve(ServerConfig.FILE);
+        try {
+            String before = Files.exists(settings) ? Files.readString(settings) : null;
+            if (text == null) Files.deleteIfExists(settings);
+            else Files.writeString(settings, text);
+            return before;
+        } catch (IOException e) {
+            throw new AssertionError("could not change " + settings, e);
+        }
     }
 }

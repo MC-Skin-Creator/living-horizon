@@ -1,12 +1,10 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.ServerConfig;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
-import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.Foresight;
 import fr.clixmods.livinghorizon.track.MobMemory;
@@ -16,10 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
 import java.lang.reflect.Field;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -59,14 +54,13 @@ public final class NoSeedScenario implements Scenario {
         Foresight.seedless = true;
         FarWorldSource before = real ? null : replaceSource(new MadeUp());
         // The server in this game shares nothing of its mobs either: all that is guessed is this client's.
-        Path settings = Platform.configDir().resolve(ServerConfig.FILE);
-        String kept = write(settings, "{\"shareMobs\": false}");
+        String kept = Scene.serverSettings("{\"shareMobs\": false}");
         try (TestSingleplayerContext world = real ? usualTerrain(context) : Scene.flatWorld(context)) {
             if (real) recordedByTheMod(context, world);
             else madeUp(context);
         } finally {
             Foresight.seedless = false;
-            write(settings, kept);
+            Scene.serverSettings(kept);
             if (!real) replaceSource(before);
         }
     }
@@ -131,18 +125,6 @@ public final class NoSeedScenario implements Scenario {
         int left = guessed(context).size();
         if (left > 0) throw new AssertionError(left + " mobs guessed without the seed still there once it is known");
         Scene.log("noseed the seed known: none left");
-    }
-
-    /** Writes the server's settings, and hands back what they were: null for no file, which null leaves too. */
-    private static @Nullable String write(Path settings, @Nullable String text) {
-        try {
-            String before = Files.exists(settings) ? Files.readString(settings) : null;
-            if (text == null) Files.deleteIfExists(settings);
-            else Files.writeString(settings, text);
-            return before;
-        } catch (IOException e) {
-            throw new AssertionError("could not change " + settings, e);
-        }
     }
 
     private void recordedByTheMod(ClientGameTestContext context, TestSingleplayerContext world) {
