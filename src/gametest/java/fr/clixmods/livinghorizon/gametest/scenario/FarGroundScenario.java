@@ -13,6 +13,7 @@ import fr.clixmods.livinghorizon.track.RestingPlayers;
 import fr.clixmods.livinghorizon.track.RestingPuppet;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
@@ -23,6 +24,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 
 /**
  * Remembered mobs in chunks this client no longer holds walk on the ground of the far world. The
@@ -141,33 +143,43 @@ public final class FarGroundScenario implements Scenario {
 
     /** Over 400 ticks: the blocks covered together, the copies seen, those that walked, the times one was in the lake, the blocks the offline player walked. */
     private static double[] walked(ClientGameTestContext context) {
-        Map<MobMemory.Remembered, double[]> last = new IdentityHashMap<>();
-        Map<MobMemory.Remembered, Double> path = new IdentityHashMap<>();
         int[] wet = new int[1];
         double[] offline = {0, Double.NaN, Double.NaN};
-        for (int tick = 0; tick < 400; tick++) {
+        Map<MobMemory.Remembered, Double> path = paths(context, 400, minecraft -> {
+            for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
+                if (mob.puppet() != null && mob.puppet().getX() < SHORE) wet[0]++;
+            }
+            RestingPlayers resting = FarPlayerTracker.get().resting();
+            for (RestingPlayers.Spot spot : resting.spots()) {
+                if (!spot.name().equals(OFFLINE)) continue;
+                RestingPuppet player = resting.puppet(minecraft.level, spot);
+                if (!Double.isNaN(offline[1])) offline[0] += Math.hypot(player.getX() - offline[1], player.getZ() - offline[2]);
+                offline[1] = player.getX();
+                offline[2] = player.getZ();
+            }
+        });
+        double all = path.values().stream().mapToDouble(Double::doubleValue).sum();
+        return new double[]{all, path.size(), path.values().stream().filter(blocks -> blocks > 1).count(), wet[0], offline[0]};
+    }
+
+    /** The blocks each copy shown covers over some ticks, {@code each} run at every one of them. */
+    static Map<MobMemory.Remembered, Double> paths(ClientGameTestContext context, int ticks, Consumer<Minecraft> each) {
+        Map<MobMemory.Remembered, double[]> last = new IdentityHashMap<>();
+        Map<MobMemory.Remembered, Double> path = new IdentityHashMap<>();
+        for (int tick = 0; tick < ticks; tick++) {
             context.runOnClient(minecraft -> {
                 for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
                     Entity puppet = mob.puppet();
                     if (puppet == null) continue;
                     double[] at = {puppet.getX(), puppet.getZ()};
                     double[] was = last.put(mob, at);
-                    if (at[0] < SHORE) wet[0]++;
                     path.merge(mob, was == null ? 0 : Math.hypot(at[0] - was[0], at[1] - was[1]), Double::sum);
                 }
-                RestingPlayers resting = FarPlayerTracker.get().resting();
-                for (RestingPlayers.Spot spot : resting.spots()) {
-                    if (!spot.name().equals(OFFLINE)) continue;
-                    RestingPuppet player = resting.puppet(minecraft.level, spot);
-                    if (!Double.isNaN(offline[1])) offline[0] += Math.hypot(player.getX() - offline[1], player.getZ() - offline[2]);
-                    offline[1] = player.getX();
-                    offline[2] = player.getZ();
-                }
+                each.accept(minecraft);
             });
             context.waitTicks(1);
         }
-        double all = path.values().stream().mapToDouble(Double::doubleValue).sum();
-        return new double[]{all, path.size(), path.values().stream().filter(blocks -> blocks > 1).count(), wet[0], offline[0]};
+        return path;
     }
 
     /** The flat world's grass, and a lake west of {@link #SHORE}. */

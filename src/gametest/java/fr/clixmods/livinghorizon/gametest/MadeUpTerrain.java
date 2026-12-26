@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 import java.lang.reflect.Field;
 
 /**
- * A far-terrain mod made up by a scenario, whose columns alone are left to say: no such mod runs
- * without a graphics card, or only on some versions. It is read once it {@link #stand}s in.
+ * A far-terrain mod made up by a scenario, whose columns alone are left to say: the real ones
+ * run only on some versions, and slowly without a graphics card. It is read once it {@link #stand}s in.
  */
 public abstract class MadeUpTerrain implements FarWorldSource {
     /** Puts a far-terrain mod first in {@link FarWorld}'s list, and hands back the one it stands in for. */

@@ -156,6 +156,8 @@ thread), `setScreen`, `clickScreenButton(translation key)`, `takeScreenshot`. Th
   until the server ticks the chunks round the player. A mob summoned where it does not is never sent.
 - **A screenshot's size.** Before 1.21.5, one taken at another size than the window's
   (`TestScreenshotOptions.withSize`) shows none of the figures the mod draws: leave the size alone.
+- **Distant mobs walk past the chunks held**, on the ground of Voxy, Distant Horizons or a made-up far terrain:
+  a scenario that compares pictures taken one after the other holds them still (`Scene.still(config, "cow")`).
 - **Options' bounds.** An option set out of its range is ignored: the field of view goes
   from 30 to 110, so 30 is the closest zoom.
 

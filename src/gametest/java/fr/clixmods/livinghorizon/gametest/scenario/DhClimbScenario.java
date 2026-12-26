@@ -44,6 +44,7 @@ public final class DhClimbScenario implements Scenario {
         });
         Scene.configure(context, config -> {
             config.onlyOverTerrain = false;
+            Scene.still(config, "pig");
             config.optLazyDepth = false;
             // Models at every height: a picture is drawn in front of the ground it stands on.
             config.impostors = Simplification.OFF;

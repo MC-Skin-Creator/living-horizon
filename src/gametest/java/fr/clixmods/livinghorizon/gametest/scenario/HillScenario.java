@@ -7,9 +7,11 @@ import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.track.MobMemory;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CloudStatus;
+import net.minecraft.util.Mth;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -17,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -24,7 +27,8 @@ import java.util.function.Consumer;
  * ({@link DhHillScenario}, {@link VoxyHillScenario}; with a shader pack too: `--shaders`). Those in front,
  * on the left of the picture, are drawn; those behind, on the right, are not, though they show through it
  * with *Hide Behind Far Terrain* off. And the mod changes nothing else of the picture: with its
- * mobs off, merging the depth or not gives the same one.
+ * mobs off, merging the depth or not gives the same one. The mobs stand still for the pictures; at the
+ * end, the cows before the hill walk on the ground read from the far-terrain mod.
  */
 abstract class HillScenario implements Scenario {
     /** The first block over the ground, and the hill's: 80 blocks wide, 14 high, {@code HILL} blocks south. */
@@ -41,6 +45,10 @@ abstract class HillScenario implements Scenario {
     private static final int BUILT_WITHIN = 6000;
     /** Pictures of each kind (with the mobs or not, with the merge or not), taken by turns. */
     private static final int ROUNDS = 3;
+    /** Cows before the hill, and as many behind it. */
+    private static final int COWS = 5;
+    /** Ticks they are given to walk. */
+    private static final int WALKED_WITHIN = 2400;
 
     private final String name, project, mod;
     /** Whether hiding the mobs behind the hill takes the mod's merge: a mod that writes its depth into the game's itself hides them without. */
@@ -85,6 +93,7 @@ abstract class HillScenario implements Scenario {
             config.mobTypes.add("minecraft:slime");
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
+            Scene.still(config, "cow", "slime");
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.verdict(this, () -> {
@@ -107,7 +116,7 @@ abstract class HillScenario implements Scenario {
         Scene.command(world, "difficulty easy");
         Scene.command(world, "fill -40 " + GROUND + " " + HILL + " 40 " + HILL_TOP + " " + (HILL + 4) + " stone");
         // Facing south, east is on the left: in front of the hill there, behind it on the right.
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < COWS; i++) {
             String still = " {NoAI:1b,Silent:1b,PersistenceRequired:1b";
             Scene.command(world, "summon cow " + (8 + i * 5) + " " + GROUND + " 96" + still + "}");
             Scene.command(world, "summon cow " + (-8 - i * 5) + " " + GROUND + " 116" + still + "}");
@@ -188,6 +197,33 @@ abstract class HillScenario implements Scenario {
         if (untouched > ENOUGH) throw new AssertionError(name + ": merging the depth changed " + untouched + " pixels with no mob there");
         if (skipped < 10) throw new AssertionError(name + ": Skip Hidden Mobs skips " + skipped + " of the 10 mobs behind the hill");
         check(context, without);
+        walk(context);
+    }
+
+    /** The cows before the hill, in chunks this client no longer holds, walk on the ground read from the far-terrain mod. */
+    private void walk(ClientGameTestContext context) {
+        Scene.configure(context, config -> {
+            config.distantMobs = true;
+            config.hideOccludedMobs = false;
+            config.optFreezeHidden = false;
+            config.animationMinPixels = 0;
+            config.animationMaxDistance = 0;
+            config.stillMobTypes.remove("minecraft:cow");
+        });
+        int cows = 0, walked = 0;
+        // A ground read before the mod had it is read again, later and later.
+        for (int waited = 0; waited < WALKED_WITHIN && walked < COWS; waited += 200) {
+            cows = walked = 0;
+            for (Map.Entry<MobMemory.Remembered, Double> path : FarGroundScenario.paths(context, 200, minecraft -> { }).entrySet()) {
+                MobMemory.Remembered mob = path.getKey();
+                if (!mob.type().equals("minecraft:cow") || mob.z() > HILL) continue;
+                if (context.computeOnClient(minecraft -> minecraft.level.getChunkSource().hasChunk(Mth.floor(mob.x()) >> 4, Mth.floor(mob.z()) >> 4))) continue;
+                cows++;
+                if (path.getValue() > 1) walked++;
+            }
+        }
+        Scene.log(name + ": " + walked + " of " + cows + " cows before the hill walk on " + mod + "'s ground");
+        if (walked < COWS) throw new AssertionError(name + ": only " + walked + " of " + COWS + " cows walk on " + mod + "'s ground");
     }
 
     /** The mod builds the hill into its own terrain at its own pace: minutes on a busy machine, seconds on another. */
