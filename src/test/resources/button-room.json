@@ -137,6 +137,11 @@
         "text": "Geländeverdeckung",
         "width": 98
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 128,
+        "text": "Sanftes Erscheinen",
+        "width": 99
+      },
       "livinghorizon.options.distantEntities": {
         "room": 128,
         "text": "Objekte anzeigen",
@@ -408,7 +413,7 @@
         "width": 56
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Unsichtbare einfrieren",
         "width": 115
       },
@@ -714,6 +719,11 @@
         "text": "Hide Behind Far Terrain",
         "width": 120
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 128,
+        "text": "Gradual Appearance",
+        "width": 103
+      },
       "livinghorizon.options.distantEntities": {
         "room": 128,
         "text": "Show Entities",
@@ -985,7 +995,7 @@
         "width": 52
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 128,
         "text": "Freeze Undrawn Mobs",
         "width": 110
       },
@@ -1291,6 +1301,11 @@
         "text": "Ocultar tras el relieve",
         "width": 115
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 130,
+        "text": "Aparición gradual",
+        "width": 89
+      },
       "livinghorizon.options.distantEntities": {
         "room": 130,
         "text": "Mostrar entidades",
@@ -1562,7 +1577,7 @@
         "width": 93
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 130,
         "text": "Congelar no dibujados",
         "width": 115
       },
@@ -1868,6 +1883,11 @@
         "text": "Masquer par le relief",
         "width": 109
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 122,
+        "text": "Apparition progressive",
+        "width": 116
+      },
       "livinghorizon.options.distantEntities": {
         "room": 122,
         "text": "Afficher les entités",
@@ -2139,7 +2159,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 118,
+        "room": 122,
         "text": "Figer les non dessinés",
         "width": 115
       },
@@ -2445,6 +2465,11 @@
         "text": "Nascondi dietro i rilievi",
         "width": 115
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 131,
+        "text": "Comparsa graduale",
+        "width": 97
+      },
       "livinghorizon.options.distantEntities": {
         "room": 131,
         "text": "Mostra entità",
@@ -2716,7 +2741,7 @@
         "width": 108
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 128,
+        "room": 131,
         "text": "Blocca non disegnati",
         "width": 103
       },
@@ -3021,6 +3046,11 @@
         "room": 119,
         "text": "遠方の地形に隠す",
         "width": 72
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 119,
+        "text": "徐々に現れる",
+        "width": 54
       },
       "livinghorizon.options.distantEntities": {
         "room": 119,
@@ -3599,6 +3629,11 @@
         "text": "원거리 지형 뒤에 숨기기",
         "width": 92
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 124,
+        "text": "점진적 등장",
+        "width": 44
+      },
       "livinghorizon.options.distantEntities": {
         "room": 124,
         "text": "개체 표시",
@@ -4176,6 +4211,11 @@
         "text": "Ukrywaj za terenem",
         "width": 101
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 127,
+        "text": "Stopniowe pojawianie",
+        "width": 104
+      },
       "livinghorizon.options.distantEntities": {
         "room": 127,
         "text": "Pokazuj byty",
@@ -4447,7 +4487,7 @@
         "width": 90
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 121,
+        "room": 127,
         "text": "Zamrażaj nierysowane",
         "width": 114
       },
@@ -4753,6 +4793,11 @@
         "text": "Ocultar atrás do relevo",
         "width": 122
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 126,
+        "text": "Aparição gradual",
+        "width": 87
+      },
       "livinghorizon.options.distantEntities": {
         "room": 126,
         "text": "Mostrar entidades",
@@ -5024,7 +5069,7 @@
         "width": 67
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 122,
+        "room": 126,
         "text": "Congelar invisíveis",
         "width": 94
       },
@@ -5330,6 +5375,11 @@
         "text": "Прятать за рельефом",
         "width": 110
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 123,
+        "text": "Плавное появление",
+        "width": 100
+      },
       "livinghorizon.options.distantEntities": {
         "room": 123,
         "text": "Показывать сущности",
@@ -5601,7 +5651,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 116,
+        "room": 123,
         "text": "Заморозка скрытых",
         "width": 100
       },
@@ -5907,6 +5957,11 @@
         "text": "Uzak Arazide Gizle",
         "width": 92
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 118,
+        "text": "Kademeli Belirme",
+        "width": 80
+      },
       "livinghorizon.options.distantEntities": {
         "room": 118,
         "text": "Varlıkları Göster",
@@ -6178,7 +6233,7 @@
         "width": 77
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 106,
+        "room": 118,
         "text": "Çizilmeyeni Dondur",
         "width": 91
       },
@@ -6484,6 +6539,11 @@
         "text": "Ховати за рельєфом",
         "width": 104
       },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 110,
+        "text": "Плавна поява",
+        "width": 70
+      },
       "livinghorizon.options.distantEntities": {
         "room": 110,
         "text": "Показувати сутності",
@@ -6755,7 +6815,7 @@
         "width": 91
       },
       "livinghorizon.options.optFreezeHidden": {
-        "room": 114,
+        "room": 110,
         "text": "Заморозка схованих",
         "width": 105
       },
@@ -7060,6 +7120,11 @@
         "room": 128,
         "text": "被远景地形遮挡",
         "width": 63
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 128,
+        "text": "渐进显现",
+        "width": 36
       },
       "livinghorizon.options.distantEntities": {
         "room": 128,
@@ -7637,6 +7702,11 @@
         "room": 119,
         "text": "被遠景地形遮擋",
         "width": 63
+      },
+      "livinghorizon.options.dissolveMobs": {
+        "room": 119,
+        "text": "漸進顯現",
+        "width": 36
       },
       "livinghorizon.options.distantEntities": {
         "room": 119,

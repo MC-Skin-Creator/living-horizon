@@ -14,6 +14,8 @@ import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.DepthFar;
+import fr.clixmods.livinghorizon.render.Dissolve;
+import fr.clixmods.livinghorizon.render.GhostRenderer;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -204,6 +206,8 @@ public final class MobMemory {
 
         /** The real mob stood there until it stopped being sent: perhaps in plain view, its copy drawn at once. */
         transient boolean tookOver;
+        /** How much of its copy is there as it comes in or goes out. */
+        public final transient Dissolve.Presence presence = new Dissolve.Presence();
         public boolean tookOver() { return tookOver; }
         /** Out of view or behind terrain: as it comes back, it is a copy like the others. */
         public void leftView() { tookOver = false; }
@@ -777,8 +781,10 @@ public final class MobMemory {
             wake(mob, clock);
             mob.handover = entity;
             joining.put(entity, mob);
+            Dissolve.takesOver(entity, mob.presence);
             return;
         }
+        if (mob != null && mob.puppet != null && Dissolve.lately(mob.drawnAt)) Dissolve.takesOver(entity, mob.presence);
         forget(entity.getUUID());
     }
 
@@ -838,6 +844,7 @@ public final class MobMemory {
         if (mob == null) return;
         if (mob.handover != null) joining.remove(mob.handover);
         mob.handover = null;
+        dissolve(mob);
         mob.gone = true;
         mob.puppet = null;
         glance.forget(mob);
@@ -848,32 +855,43 @@ public final class MobMemory {
     }
 
     /**
+     * Its copy is let go: on screen until now, it goes out little by little ({@link Dissolve}). Not one
+     * whose mob is drawn in its place, by the game, or under the player riding it.
+     */
+    private void dissolve(Remembered mob) {
+        if (mob.puppet == null || !Dissolve.lately(mob.drawnAt) || live.containsKey(mob.id) || carried.contains(mob.id)) return;
+        Dissolve.leave(mob.id, mob.puppet, mob.presence);
+    }
+
+    /**
      * Forgotten because the mob is not there any more (died, despawned, never was): a copy the
-     * player was looking at goes in the puff of smoke the game shows as a mob dies, rather than
-     * blinking out.
+     * player was looking at goes in the puff of smoke the game shows as a mob dies, if the
+     * settings ask for it ({@link FarConfig#vanishPuff}), little by little otherwise ({@link #dissolve}).
      */
     private void vanish(UUID id) {
         Remembered mob = mobs.get(id);
-        if (mob != null) poof(mob);
+        // Gone in the smoke: nothing of it left to go out little by little.
+        if (mob != null && poof(mob)) mob.drawnAt = 0;
         forget(id);
     }
 
     /**
      * The game's puff of smoke where a copy drawn a moment ago stands, as {@code LivingEntity.makePoofParticles}
      * makes it, and as the game's Particles setting allows. An enderman leaves the specks of its teleport.
+     * False when there is none.
      */
-    private static void poof(Remembered mob) {
-        if (!FarConfig.get().vanishPuff) return;
+    private static boolean poof(Remembered mob) {
+        if (!FarConfig.get().vanishPuff) return false;
         Entity puppet = mob.puppet;
-        if (mob.gone || puppet == null || System.nanoTime() - mob.drawnAt > POOF_DRAWN) return;
+        if (mob.gone || puppet == null || !Dissolve.lately(mob.drawnAt)) return false;
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null || puppet.level() != level || minecraft.player == null
-                || puppet.distanceToSqr(minecraft.player) > POOF_RANGE * POOF_RANGE) return;
+                || puppet.distanceToSqr(minecraft.player) > POOF_RANGE * POOF_RANGE) return false;
         // The game's Particles setting, as for its own smoke: Decreased drops a third, Minimal all of it.
         // Its order (All, Decreased, Minimal) is the same on every version; its class moved in 1.21.2.
         int particles = minecraft.options.particles().get().ordinal();
-        if (particles >= 2) return;
+        if (particles >= 2) return false;
         var random = java.util.concurrent.ThreadLocalRandom.current();
         if (puppet.getType() == EntityType.ENDERMAN) {
             // An enderman teleports away instead: the purple specks the game scatters over its body as it goes.
@@ -886,7 +904,7 @@ public final class MobMemory {
                         (random.nextFloat() - 0.5f) * 0.2f, (random.nextFloat() - 0.5f) * 0.2f,
                         (random.nextFloat() - 0.5f) * 0.2f);
             }
-            return;
+            return true;
         }
         for (int i = 0; i < 20; i++) {
             if (particles == 1 && random.nextInt(3) == 0) continue;
@@ -895,10 +913,9 @@ public final class MobMemory {
                     puppet.getRandomZ(1.0), random.nextGaussian() * 0.02, random.nextGaussian() * 0.02,
                     random.nextGaussian() * 0.02);
         }
+        return true;
     }
 
-    /** How long ago a copy may have been drawn to vanish in smoke: on screen, not one long out of view. */
-    private static final long POOF_DRAWN = 250_000_000L;
     /** Blocks within which a vanishing copy leaves a puff: farther, it is a speck on screen. */
     private static final double POOF_RANGE = 160;
 
@@ -973,6 +990,8 @@ public final class MobMemory {
         // well inside where this server sends that kind: a server that stops sending mobs at 24
         // blocks drops every one of them closer than 32, and none of them was remembered.
         if (selfKnown && Math.hypot(mob.getX() - selfX, mob.getZ() - selfZ) < goneNear(sent(mob.getType()), renderBlocks)) {
+            // Its picture, which the mod drew, goes little by little; the game's own model as the game has it.
+            if (GhostRenderer.pictured(mob)) Dissolve.leave(mob);
             forget(mob.getUUID());
             return;
         }
@@ -990,6 +1009,7 @@ public final class MobMemory {
         Remembered fresh = mobs.get(entity.getUUID());
         if (fresh != null) {
             fresh.tookOver = true;
+            Dissolve.copies(entity, fresh.presence);
             OcclusionQueries.takesOver(fresh.id);
             fresh.underground = Underground.at(level, mob.getX(), mob.getY(), mob.getZ());
             if (mob instanceof LivingEntity living) fresh.head = living.yHeadRot;
@@ -2439,7 +2459,9 @@ public final class MobMemory {
         int choice = ++choices;
         for (Remembered mob : chosen) mob.chosenIn = choice;
         for (Remembered mob : shown()) {
-            if (mob.chosenIn != choice) mob.puppet = null;
+            if (mob.chosenIn == choice) continue;
+            dissolve(mob);
+            mob.puppet = null;
         }
         shown = Collections.unmodifiableList(chosen);
         // Its rows now, while every mob of it was just read.

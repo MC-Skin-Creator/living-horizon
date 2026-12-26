@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "scomparso",
   "livinghorizon.options.rememberNamedMobs": "Creature con nome",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Una creatura con una targhetta è sempre ricordata e mostrata, di qualunque tipo sia.",
+  "livinghorizon.options.dissolveMobs": "Comparsa graduale",
+  "livinghorizon.options.dissolveMobs.tooltip": "Le creature lontane compaiono e scompaiono a poco a poco, pixel per pixel, invece che di colpo, quando entrano nella distanza a cui sono mostrate o ne escono. Solo per le creature semplificate in modalità Ottaedrico.",
   "livinghorizon.options.vanishPuff": "Fumo alla scomparsa",
   "livinghorizon.options.vanishPuff.tooltip": "Una creatura lontana che non c'è più (morta o andata via) scompare in uno sbuffo di fumo, come una creatura che muore nel gioco; un enderman si teletrasporta. Disattivato: smette semplicemente di essere mostrata.",
   "livinghorizon.options.hideUndergroundMobs": "Nascondi sotterranee",

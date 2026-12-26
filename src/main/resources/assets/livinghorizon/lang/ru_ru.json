@@ -153,6 +153,8 @@
   "livinghorizon.source.vanished": "исчез",
   "livinghorizon.options.rememberNamedMobs": "Мобы с бирками",
   "livinghorizon.options.rememberNamedMobs.tooltip": "Моб с биркой всегда запоминается и показывается, какого бы вида он ни был.",
+  "livinghorizon.options.dissolveMobs": "Плавное появление",
+  "livinghorizon.options.dissolveMobs.tooltip": "Далёкие мобы появляются и исчезают постепенно, пиксель за пикселем, а не сразу, когда входят в пределы дальности, на которой они видны, или выходят из них. Только для мобов, упрощённых в режиме «Октаэдр».",
   "livinghorizon.options.vanishPuff": "Дымок исчезновения",
   "livinghorizon.options.vanishPuff.tooltip": "Далёкий моб, которого больше нет (погиб или ушёл), исчезает в облачке дыма, как умирающий моб в игре; эндермен телепортируется. Выкл.: он просто перестаёт отображаться.",
   "livinghorizon.options.hideUndergroundMobs": "Скрыть подземных",

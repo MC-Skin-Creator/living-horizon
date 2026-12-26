@@ -71,6 +71,8 @@ import fr.clixmods.livinghorizon.gametest.scenario.NightGlowScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ClosedTexturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ThreadAdaptersScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaFrontScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DissolveCostScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DissolveScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaOrbitScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaWalkTopScenario;
@@ -175,6 +177,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctahedralScenario(),
             new MixedPicturesScenario(),
             new OctaFrontScenario(),
+            new DissolveScenario(),
+            new DissolveCostScenario(),
             OctaFrontScenario.hard(),
             new OctaOrbitScenario(),
             new OctaWalkScenario(),

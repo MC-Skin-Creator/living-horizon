@@ -28,6 +28,16 @@ float octaCutoutAlpha(float coverage) {
     return coverage < 0.5 ? 2.0 * coverage * OCTA_CUTOUT : OCTA_CUTOUT + (2.0 * coverage - 1.0) * (1.0 - OCTA_CUTOUT);
 }
 
+// Whether a figure coming in or going out (render/Dissolve) leaves this pixel out: shown of 254 of
+// them are drawn, all of them at 255, spread evenly by an 8x8 Bayer matrix on the target drawn into.
+// Asked last: a pixel leaving before its frames are read spoils the level its neighbours read theirs at.
+bool octaDissolved(int shown, vec2 pixel) {
+    if (shown == 255) return false;
+    int x = int(pixel.x) & 7, y = int(pixel.y) & 7, m = x ^ y;
+    int order = (m & 1) << 5 | (y & 1) << 4 | (m & 2) << 2 | (y & 2) << 1 | (m & 4) >> 1 | (y & 4) >> 2;
+    return float(order) + 0.5 >= float(shown) * (64.0 / 254.0);
+}
+
 // A direction from the figure, given by its angle round in the game's yaw (0 south, 90 west).
 vec3 octaYawDirection(float angle, float across, float up) {
     return vec3(-sin(angle) * across, up, cos(angle) * across);
