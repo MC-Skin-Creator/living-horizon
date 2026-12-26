@@ -229,68 +229,42 @@ public final class DistantHorizonsFog {
             why = "Distant Horizons not installed";
             return null;
         }
-        String api = DistantHorizonsLink.API, config = api + "interfaces.config.", client = config + "client.";
         try {
-            Object configs = Class.forName(api + "DhApi$Delayed").getField("configs").get(null);
-            if (configs == null) {
+            DistantHorizonsConfig.Page graphics = DistantHorizonsConfig.graphics();
+            if (graphics == null) {
                 why = "Distant Horizons not started yet";
                 return null;
             }
-            Object graphics = call(config + "IDhApiConfig", configs, "graphics");
-            String graphicsType = client + "IDhApiGraphicsConfig";
-            if (!(Boolean) value(call(graphicsType, graphics, "renderingEnabled"))) {
+            if (!graphics.on("renderingEnabled")) {
                 why = "its rendering is off";
                 return null;
             }
-            double radius = ((Number) value(call(graphicsType, graphics, "chunkRenderDistance"))).doubleValue() * 16;
-            Object fog = call(graphicsType, graphics, "fog");
-            String fogType = client + "IDhApiFogConfig";
-            if (!(Boolean) value(call(fogType, fog, "enableDhFog"))
-                    || "FOG_DISABLED".equals(String.valueOf(value(call(fogType, fog, "drawMode"))))) {
+            double radius = graphics.renderDistance();
+            DistantHorizonsConfig.Page fog = graphics.fog();
+            if (!fog.on("enableDhFog") || "FOG_DISABLED".equals(fog.name("drawMode"))) {
                 why = "its fog is off";
                 return null;
             }
-            Object far = call(fogType, fog, "farFog");
-            String farType = client + "IDhApiFarFogConfig";
-            Object falloff = value(call(farType, far, "farFogFalloff"));
+            DistantHorizonsConfig.Page far = fog.farFog();
             boolean spherical;
             try {
-                Object height = call(fogType, fog, "heightFog");
-                spherical = "SPHERICAL".equals(String.valueOf(value(call(client + "IDhApiHeightFogConfig", height, "heightFogMixMode"))));
+                spherical = "SPHERICAL".equals(fog.page("heightFog", "IDhApiHeightFogConfig").name("heightFogMixMode"));
             } catch (ReflectiveOperationException | RuntimeException e) {
                 spherical = false;
             }
-            return new Settings(radius,
-                    number(value(call(farType, far, "farFogStartDistance"))),
-                    number(value(call(farType, far, "farFogEndDistance"))),
-                    number(value(call(farType, far, "farFogMinThickness"))),
-                    number(value(call(farType, far, "farFogMaxThickness"))),
-                    switch (String.valueOf(falloff)) {
+            return new Settings(radius, (float) far.number("farFogStartDistance"), (float) far.number("farFogEndDistance"),
+                    (float) far.number("farFogMinThickness"), (float) far.number("farFogMaxThickness"),
+                    switch (far.name("farFogFalloff")) {
                         case "LINEAR" -> LINEAR;
                         case "EXPONENTIAL" -> EXPONENTIAL;
                         default -> EXPONENTIAL_SQUARED;
                     },
-                    number(value(call(farType, far, "farFogDensity"))),
-                    spherical);
+                    (float) far.number("farFogDensity"), spherical);
         } catch (ReflectiveOperationException | RuntimeException e) {
             broken = true;
             why = "its fog settings could not be read: " + e;
             LivingHorizonClient.LOGGER.warn("Distant Horizons found, but not its fog settings: distant mobs get no fog over its terrain", e);
             return null;
         }
-    }
-
-    private static float number(Object value) {
-        return ((Number) value).floatValue();
-    }
-
-    /** A method of no arguments of one of Distant Horizons' API interfaces. */
-    private static Object call(String type, Object on, String method) throws ReflectiveOperationException {
-        return Class.forName(type).getMethod(method).invoke(on);
-    }
-
-    /** What one of its settings is set to. */
-    private static Object value(Object setting) throws ReflectiveOperationException {
-        return call(DistantHorizonsLink.API + "interfaces.config.IDhApiConfigValue", setting, "getValue");
     }
 }
