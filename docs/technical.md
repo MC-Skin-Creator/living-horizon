@@ -1596,6 +1596,28 @@ has returned.
 - When its look changes, a player or a mob keeps its old picture until the new one is baked;
   a 3D bird is not drawn meanwhile.
 
+### Coming in and going out
+
+With `dissolveMobs` (*Gradual Appearance*, on), a mob that appears or vanishes by itself does so
+over a second (`render/Dissolve`): reaching *Mob Render Distance* or leaving it, given a place among
+*Max Mobs* or losing it, terrain found or lost under it, its first picture ready, forgotten.
+
+- Each mob has a `Presence`: whether it is coming or going, how much of it was there as it turned, and
+  when. Turned back half way, it goes on from there. A remembered mob holds its own; one the server
+  sends has one in `Dissolve.SENT`. The mob and its copy hand it to each other.
+- One out of view, behind terrain or drawn by the game is there all the same (`Presence.whole`): it
+  comes back whole. One not drawn for 250 ms goes at once.
+- A copy the memory lets go (`MobMemory.dissolve`) is drawn from `Dissolve.LEAVING` until it is gone,
+  standing where it was, 256 at most. One gone in the smoke of `vanishPuff` is not.
+- `ImpostorRenderer` puts the share shown (0 to 254, 255 whole) in the alpha of the octahedral quad's
+  colour, and `octaDissolved` leaves pixels out by an 8x8 Bayer matrix, on screen or in the live tile
+  a shader pack draws. It is asked after the frames are read, whose level needs the neighbours. No
+  blending: the depth written is the pixels'.
+- Only an octahedral picture is dithered. A classic one and a model come and go at once; a mob near
+  enough for its model is its picture meanwhile, when it has one.
+- A mob coming or going is read each frame, never drawn again from its `Glance` row: 380 at once cost
+  0.5 ms a frame, nothing once they are there (the `dissolvecost` scenario). `dissolve` checks the rest.
+
 ### Walking
 
 *Animated Pictures* (`impostorAnimation`, on by default) keeps whatever is pictured moving, rather
@@ -2645,6 +2667,7 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `maxDistantMobs` | Mobs: Max Mobs | `512` | 0 to 4000, more when typed, or no limit | How many are drawn at once, nearest first, the animals foreseen from the seed included (`0`: none; no limit is the slider's right end, which 1000 in an older settings file becomes). No limit here and in `mobMaxDistance` together can crash the game |
 | `mobMaxDistance` | Mobs: Mob Render Distance | `512` blocks | 1 to 4000, or no limit | Past this, distant mobs are not drawn (`0`: no limit, the right end of the slider) |
 | `rememberNamedMobs` | Mobs: Name-Tagged Mobs | `true` | | A mob with a name tag is shown whatever its type |
+| `dissolveMobs` | Mobs, Advanced: Gradual Appearance | `true` | | Distant mobs drawn as octahedral pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 | `vanishPuff` | Mobs, Advanced: Vanishing Puff | `false` | | A distant mob seen vanishing does so in the game's puff of smoke, an enderman in its teleport's specks (`MobMemory.poof`) |
 | `hideUndergroundMobs` | Mobs: Hide Underground Mobs | `false` | | Distant mobs and entities underground are not drawn, never in the Nether or the End. The *Toggle Underground Mobs* key flips it |
 | `seedMobs` | Mobs: Show Guessed Mobs | `true` | | The animals a server with the mod foresees in land nobody has explored, from the seed, are shown |
