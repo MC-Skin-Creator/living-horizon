@@ -1988,6 +1988,37 @@ installed or off and why, the fallbacks in use, and how often the mixins into Vo
 (`renderOpaque`) and Distant Horizons (its fades) ran. Those two may find nothing to hook
 (`require = 0`): a count that stays at 0 while the mod draws is a renamed method.
 
+Voxy changed its renderer more than any of them, and players keep each version with its game:
+
+| Voxy | Minecraft | What is particular to it |
+|---|---|---|
+| 0.1 | 1.20.4 | Its renderer is `VoxelCore`. Always writes its depth into the game's, so there is nothing to merge. Its sections' voxels are a field, its blocks' opacity is not kept, its world is closed without waiting for its readers |
+| 0.2.0 to 0.2.2 | 1.21.6, 1.21.7 | `VoxyRenderSystem`, without a pipeline: always writes its depth too; its world is a field of it |
+| 0.2.4 to 0.2.6 | 1.21.6 to 1.21.10 | The level renderer hands the renderer over (`getVoxyRenderSystem()`). 0.2.4 writes its depth whatever the pack says, and takes part in a shader pack only in a game started with `-Dvoxy.enableExperimentalIrisPipeline=true`: without it its terrain does not show under a pack |
+| 0.2.7 to 0.2.14 | 1.21.9 to 1.21.11, 26.1 | `IGetVoxyRenderSystem.getNullable()`; its own depth is OpenGL's usual one |
+| 0.2.15, 0.2.16 | 1.21.11, 26.1 | `RenderProperties` says how its depth is laid out |
+| 0.2.17 to 0.2.21 | 26.1.2 to 26.3 | The same method on `IVoxyRenderSystemHolder`; from 0.2.19, `getFogMode()` for its fog |
+
+Each part that changed has its table ([next section](#a-behaviour-per-range-of-versions)), chosen through
+`VoxyLink`; the versions were measured on every jar Voxy published:
+
+| Part | Class | Its lines |
+|---|---|---|
+| How its renderer and its world are handed over | `VoxyRenderer` | 0.2.17, 0.2.7, 0.2.4, 0.2.0, older |
+| The pipeline and viewport it draws with | `VoxyPipeline` | 0.2.4, 0.2.0 and older (none) |
+| What a shader pack asks of it, and the depth it keeps (with Iris only) | `VoxyShaderPipeline` | 0.2.5, 0.2.4 |
+| The layout of its own depth | `VoxyDepthLayout` | 0.2.15, older |
+| Its sections, voxels and opacity | `VoxySections` | 0.2.0, older |
+| Whether it draws, how far, its fog and where that stops | `VoxySettings` | 0.2.19, 0.2.7, 0.2.4, 0.2.0, 0.1.2, older |
+
+An old version is known by something it had (`IGetVoxelCore`, a holder without `getNullable`), never by what is
+missing: a newer one that renames a class would be read as 0.1, and its world as one that never closes.
+
+Voxy closes its world with the player still in theirs (`/voxy reload`, *Enable Voxy* turned off), and
+waits on the game's thread, with no time limit, until nobody holds a section of it. The mod's readers keep
+some between two reads, so `VoxyInstanceMixin` has them let go first (`FarWorld.closing`), and that world
+is not opened again. The `voxyreload` scenario checks it, `voxyhill` the rest.
+
 ### A behaviour per range of versions
 
 Players run versions of a mod years apart, and what one of them renamed or changed must not reach the
@@ -2015,9 +2046,11 @@ read that failed, and off for the session when its version is not known. Off, it
 the ground under a mob is unknown, never the void, so *Only Over Terrain* hides none.
 
 Two tests hold each table. One plays the generations with stand-in classes, in the CI. The other
-(`DistantHorizonsJarsTest`) links the real code to every published jar, once
-`.claude/skills/far-terrain-mod/jars.py distanthorizons <game versions>` has downloaded them into
-`build/mod-jars/`; without them it is skipped.
+(`DistantHorizonsJarsTest`, `VoxyJarsTest`) links the real code to every published jar, once
+`.claude/skills/far-terrain-mod/jars.py <distanthorizons or voxy> <game versions>` has downloaded them into
+`build/mod-jars/`; without them it is skipped. `ModJars.members` empties the methods of the jars it reads, for a
+link that runs nothing of its mod (Voxy's): Java would check their code against the empty classes that stand
+for the game's.
 
 ### Shader packs
 
@@ -2114,6 +2147,12 @@ The pack still finds the depth it expects.
 - **Render scale.** Under a pack's render scale (Photon's TAAU), the pack draws the world in
   the bottom left corner of the depth texture and says so to Voxy (`useViewportDims`). Voxy's
   depth, the depth view and the occlusion queries all go in that corner too.
+
+Some versions fail under a pack by themselves. Under Complementary (headless, software OpenGL), both
+of these fail the same way with this mod's rendering mixins taken out: on 26.2, Voxy 0.2.19 with
+Sodium 0.9.2 and Iris 1.11.4 draws no far terrain at all (with Sodium 0.9.1 and Iris 1.11.2 it does,
+and the merge hides the mobs behind it); on 1.21.11, Voxy 0.2.13 with Iris 1.10.7 stops the game in its
+own `DepthFramebuffer` ("Framebuffer incomplete", a viewport of no size).
 
 ### Distant Horizons
 
@@ -2359,7 +2398,7 @@ On 26.3's GPU device path the same rectangle holds Distant Horizons' merge and i
 (`FarDepth.gpuRegion`); the `dhregion` scenario checks that its picture and the mobs hidden are
 the same as over the whole screen.
 
-Voxy's depth blit (0.2.16 to 0.2.20) leaves the scissor alone; one that turned it off would be
+Voxy's depth blit (0.2.4 to 0.2.21) leaves the scissor alone; one that turned it off would be
 caught after the blit and the whole texture used from then on. The `depthregion` scenario
 checks the rectangle and that the occlusion queries answer the same with it as without.
 
@@ -2430,7 +2469,7 @@ From 1.21.6 the game fogs the world twice: a render distance fog at the edge of 
 chunks, and an environmental fog, linear from its start to its end (0 to 1024 blocks in a
 clear overworld, nearer in rain). Voxy removes the first while it draws, and fogs its own
 terrain with the second, which it stops growing past a limit: the render distance, at least
-320 blocks, times the square root of 3 (1.5 render distances before Voxy 0.2.6). The game's
+320 blocks, times the square root of 3 (1.5 render distances up to Voxy 0.2.6). The game's
 fog on entities has no such limit: past it, a far mob was paler than the land under it, down
 to a flat patch of fog colour near the fog's end.
 

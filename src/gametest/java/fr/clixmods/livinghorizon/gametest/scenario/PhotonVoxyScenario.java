@@ -17,7 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * the render distance cut to 5 chunks once Voxy has the wall. Models, then impostors, with
  * our figures written into Voxy's depth and without, at three times of the day.
  *
- * <p>Needs a graphics card (Voxy does not run on llvmpipe, nor Photon): run it on a real
+ * <p>Needs a graphics card (Photon does not load on llvmpipe): run it on a real
  * machine with Sodium, Iris, Voxy in {@code -Plh.mods} and Photon in {@code -Plh.shaderpack}.
  */
 public final class PhotonVoxyScenario implements Scenario {

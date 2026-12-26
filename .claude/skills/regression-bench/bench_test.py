@@ -40,6 +40,14 @@ class OlderVersions(unittest.TestCase):
         self.assertIsNone(self.version("distanthorizons@2.35"))
         self.assertIsNone(self.version("distanthorizons@3.4.10"))
 
+    def test_a_line_is_found_behind_the_game_version(self):
+        def sodium(path):
+            return [{**v, "version_number": n} for v, n in zip(modrinth(path), ["mc26.3-0.9.4-fabric", "mc26.3-0.9.2-fabric"])]
+
+        with mock.patch.object(bench, "modrinth", sodium):
+            self.assertEqual("mc26.3-0.9.2-fabric", self.version("sodium@0.9.2"))
+            self.assertIsNone(self.version("sodium@26.3"))
+
     def test_lines_are_pinned_apart(self):
         pins = {}
         self.version("distanthorizons@2.4", pins)
@@ -53,6 +61,49 @@ class OlderVersions(unittest.TestCase):
         self.assertFalse(bench.plays(old, "26.3.x", False))
         self.assertTrue(bench.plays(old, "26.3.x", True))
         self.assertTrue(bench.plays({}, "26.3.x", False))
+
+
+class ModsThatFit(unittest.TestCase):
+    """An old Voxy takes one or two versions of Sodium: its own profile gets one, the others keep theirs."""
+
+    WANTS = {"voxy-0.2.21.jar": ["=0.9.3", ">=0.9.4- <=0.9.4"], "voxy-0.2.13.jar": ["=0.8.6", "=0.8.7"]}
+    VERSIONS = {"voxy": ["0.2.21", "0.2.13"], "sodium": ["0.9.4", "0.8.7", "0.8.6"]}
+
+    def setUp(self):
+        def published(mod, game, loader):
+            project, line = bench.named(mod)
+            return [{"version_number": v, "version_type": "release", "files": [
+                {"primary": True, "filename": f"{project}-{v}.jar", "url": f"https://example.com/{project}-{v}.jar"}]}
+                for v in self.VERSIONS[project] if v.startswith(line)]
+
+        def meta(jar):
+            project, _, version = jar.stem.partition("-")
+            return {"id": project, "version": version, "depends": {"sodium": self.WANTS[jar.name]} if jar.name in self.WANTS else {}}
+
+        for name, stand_in in (("published", published), ("mod_meta", meta), ("fetched", lambda project, pin: Path(pin["file"]))):
+            patch = mock.patch.object(bench, name, stand_in)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def played(self, pins, *mods):
+        return [jar.name for jar in bench.fitting(list(mods), "1.21.11", "fabric", pins, False)]
+
+    def test_an_old_voxy_takes_the_sodium_it_asks_for(self):
+        self.assertEqual(["sodium-0.8.7.jar", "voxy-0.2.13.jar"], self.played({}, "sodium", "voxy@0.2.13"))
+
+    def test_a_beta_is_not_the_version_it_comes_before(self):
+        self.assertTrue(bench.satisfies("0.9.3+mc26.3", ["=0.9.3", ">=0.9.4- <=0.9.4"]))
+        self.assertFalse(bench.satisfies("0.9.3-beta.3+mc26.3", ["=0.9.3", ">=0.9.4- <=0.9.4"]))
+        self.assertTrue(bench.satisfies("0.9.4-beta.1+mc26.3", ["=0.9.3", ">=0.9.4- <=0.9.4"]))
+
+    def test_the_other_profiles_keep_their_sodium(self):
+        pins = {}
+        self.played(pins, "sodium", "voxy@0.2.13")
+        self.assertEqual(["sodium-0.9.4.jar"], self.played(pins, "sodium"))
+        self.assertEqual(["sodium-0.9.4.jar", "voxy-0.2.21.jar"], self.played(pins, "sodium", "voxy"))
+        # And the old one keeps its own from one run to the next.
+        self.assertEqual("0.8.7", pins["1.21.11"]["sodium@fabric with voxy@0.2.13"]["version"])
+        self.assertEqual(["sodium-0.8.7.jar", "voxy-0.2.13.jar"], self.played(pins, "sodium", "voxy@0.2.13"))
 
 
 class HangingGames(unittest.TestCase):
@@ -130,6 +181,14 @@ class Settings(unittest.TestCase):
         lines = {bench.named(m)[1] for p in plain for m in p["mods"] if m.startswith("distanthorizons")}
         self.assertLessEqual({"", "2.3", "2.4", "3.2", "3.4"}, lines)
         self.assertTrue(all("dhhill" in p["scenarios"] for p in plain))
+
+    def test_voxy_is_played_without_a_shader_pack_and_in_older_versions(self):
+        plain = [p for p in self.config["profiles"].values() if not bench.packs_of(p)
+                 and any(bench.named(m)[0] == "voxy" for m in p["mods"])]
+        lines = {bench.named(m)[1] for p in plain for m in p["mods"] if m.startswith("voxy")}
+        self.assertLessEqual({"", "0.1", "0.2.5", "0.2.13", "0.2.16", "0.2.18", "0.2.20"}, lines)
+        # No game test runs on 1.20.4, the only version of 0.1: `jars` takes its pictures.
+        self.assertTrue(all("voxyhill" in p["scenarios"] for p in plain if p.get("nodes") != ["1.20.4"]))
 
 
 if __name__ == "__main__":

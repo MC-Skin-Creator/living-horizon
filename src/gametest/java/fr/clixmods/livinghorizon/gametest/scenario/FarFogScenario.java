@@ -15,7 +15,7 @@ import java.nio.file.Path;
 
 /**
  * The fog on the world's entities follows Voxy's, which stops growing past a distance of its
- * own, and nothing else changes. Voxy cannot run here: a limit stands in for it, at the camera,
+ * own, and nothing else changes. A limit stands in for Voxy's, which needs Mesa told to say 4.6 here, at the camera,
  * so that the mobs 100 blocks away lose the little fog they had. Between the two screenshots
  * the mobs' pixels must come away from the fog colour, and every other pixel stay as it was:
  * the terrain and the sky keep the game's fog. With *Voxy Fog Fix* off, the mobs get the game's
