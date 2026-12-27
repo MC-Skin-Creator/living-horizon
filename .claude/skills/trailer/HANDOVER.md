@@ -13,6 +13,20 @@ endermen on the islands; in the Nether, the ghasts flying far away and all the p
 the mod works with the far terrain (LOD) mods. Shots and gameplay prepared in advance, everything measured,
 wanted and calculated.
 
+After a first draft, the author asked for this, and it is what the film follows now:
+
+- music free of any right, in the spirit of the game's own; the game's font for everything written;
+- the logos of Voxy, Distant Horizons and every mod the film names;
+- the game's settings shown at the start, a very short render distance and the simulation distance, to say
+  that the mod takes over and nobody has to touch them again;
+- the mobs coming with the light of the wave, none before it, and less abruptly;
+- a village much farther away; the pillagers, the horses, the cow and the offline players as they were;
+- the cow's distance alone, without where the game stops; three thousand is no limit, it is a setting;
+- the End in one shot without a cut: an island, one farther, one very far, each enderman with its distance;
+- three players in one wide picture (by the tents, on the mountain, in the sky), then each in turn;
+- the birds for longer; at the end the three players starting close and flying away over the herds;
+- a few easter eggs one has to look for (`Eggs`; not to be named anywhere).
+
 ## Setting a machine up
 
 1. **The machine**: Windows and an NVIDIA card for the filming (8 GB was enough), 32 GB of memory (15 GB
@@ -20,10 +34,11 @@ wanted and calculated.
    (`build/trailer/heavy.txt` may name a folder of another disk). The edit alone runs anywhere.
 2. **Programs**: JDK 25 (`LH_JDK` names its folder), Python 3.12 with
    `pip install numpy pillow opencv-python-headless scipy`, ffmpeg 7 on the path with `hevc_nvenc`.
-3. **The font and the logo**: Manrope, the variable one (`Manrope-VariableFont_wght.ttf`, Google Fonts),
-   installed in Windows; and `living-horizon_seul_ligne-3D_mix-couchant.png`, which is not in the repository:
-   put it in `store/titles/` of the main checkout, or name its folder in `LH_TITLES`. Without it the edit
-   writes the name in plain letters.
+3. **The logos**: the mod's, `living-horizon_seul_ligne-3D_mix-couchant.png`, is not in the repository: put it in
+   `store/titles/` of the main checkout, or name its folder in `LH_TITLES`; without it the edit writes the name in
+   plain letters. The other mods' are read from their own jars; the shader packs have none in theirs, so each is a
+   square of its own picture, unless `build/trailer/logos/` holds one of its name (`Photon.png`). The letters are
+   the game's, read from its jar.
 4. **The game**: the Modrinth app, with a profile named `Fabric 26.3` (Minecraft 26.3, Fabric Loader
    0.20.1), started once so that the app has installed it. It may hold no mod at all. `LH_PROFILE` names
    the folder of another one.
@@ -54,18 +69,18 @@ Nether and the camp by itself (`BUILT` in `scenes.py`).
 
 ## Where it stands
 
-Every take of `storyboard.py` is filmed in 1440p and looked at, and the film (105.6 s, 44 bars) is edited from
-end to end, in English and in French. The takes stay on the machine that filmed them, in the folder its
-`build/trailer/heavy.txt` names: elsewhere, all of it is filmed again with the table of `SKILL.md` ("All of
-it again"), about an hour.
+Every take of `storyboard.py` is filmed in 1440p, at a render distance of 2 chunks, and looked at, and the film
+(129.6 s, 54 bars) is edited from end to end, in English and in French. The takes stay on the machine that filmed
+them, in the folder its `build/trailer/heavy.txt` names: elsewhere, all of it is filmed again with the table of
+`SKILL.md` ("All of it again"), about an hour.
 
-Left: the author's opinion on the pictures, the words, the pace and the music, which nobody but a meter has
-listened to. After a change to the words or the cut, `python edit.py --language en` and `--language fr` cut
-again only what changed.
+Left: the author's opinion on this second version, and on the music, which nobody but a meter has listened to.
+After a change to the words or the cut, `python edit.py --language en` and `--language fr` cut again only what
+changed. The shader packs' own logos wait for a yes to be downloaded.
 
-To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk away.
-To film the End again: the endermen named in the scene's `marks` are the mod's guesses, which come from the
-seed; one is only there in the chunks this client does not hold.
+To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk away; the
+End, `stage the_end` likewise. The last two endermen named there are the mod's guesses, which come from the seed;
+one is only there in the chunks this client does not hold, and where it has met no real one.
 
 ## What was learnt the hard way
 
@@ -82,6 +97,9 @@ seed; one is only there in the chunks this client does not hold.
 - The far land was coarse in the first seconds of a take: cured by whole frames (`WholeFrames`), which also film faster.
 - The game sends ghasts, cows, horses and villagers to 160 blocks, endermen, piglins and pillagers to 128;
   past that the mod's copies are what is filmed. It remembers 2000 mobs: stage fewer.
-- Guessed mobs are never drawn in chunks the client holds: at a render distance of 12 they start 210 blocks away.
+- Guessed mobs are never drawn in chunks the client holds, nor where it knows a real one: placed endermen took the
+  place of the guess a label was to follow. Whoever must be somewhere is put there and does not walk (`STILL`).
+- The first pictures in a world, or of Distant Horizons in a game, come before the land does: look once, then film.
+- The music played beside a filming game took the last of the memory, and the game left.
 - After a crash the game's process may hang: end it by its own number, once its command line is seen to hold
   `lh.director.port`.

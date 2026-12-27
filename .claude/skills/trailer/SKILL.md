@@ -37,8 +37,9 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 | `shots/` | scripts loaded into the running game each time they are asked for: `Film`, `Look` (one picture), `Scout`, `Populate`, `Who`, `Survey`... No restart to change one |
 | `land.py`, `world.py`, `guesses.py`, `camera.py`, `animatic.py` | the world and the mod's guessed mobs read from their files, and the shots drawn without the game: frame a shot there first |
 | `look.py` | pictures to judge by: a scene in the open game, frames of a take, a moving mob close up over time |
-| `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic, and the game's own sounds over it |
-| `edit.py`, `words.py` | the cut: waves between two takes of one path, blur of the fast moves, titles, labels that follow a mob with its real distance |
+| `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic (no sample, no tune of anyone: nothing to license), and the game's own sounds over it |
+| `edit.py` | the cut: waves between two takes of one path, blur of the fast moves, the haze taken off a long zoom |
+| `words.py`, `logos.py` | everything written, in the game's own font, read from its jar at its own pixels: sentences, labels that follow a mob with its real distance, the game's sliders; and the logos of the other mods, each read from its own jar |
 
 ## Rules
 
@@ -52,25 +53,35 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
   picture is never painted over, and the "before" is the same path filmed with the mod off.
 - **Players have the game's default skins**: never the skin or the name of someone real, the mod's own
   test players included.
-- **No easter egg** (`easterEggs` stays off), and the words follow the project's: *mobs*, *guessed
-  mobs*, *offline players*, no promise the mod does not keep.
+- **The settings on the picture are those of the game that filmed it**: a render distance of 2 chunks and a
+  simulation distance of 5 (`RENDER`, `SIMULATION`), the lowest there are, in every take. Change them in one
+  place, and film everything again.
+- **No limit is said with what it is**: a setting, which each player suits to their machine.
+- **The easter eggs stay secret.** `easterEggs` is off in every take but those whose scene asks for one by its
+  number (`Eggs`), somewhere one has to look for it. The film never names one, and nothing here, in a commit or
+  in a pull request says more than its number.
+- The words follow the project's: *mobs*, *guessed mobs*, *offline players*, no promise the mod does not keep.
 - The last picture says it is not an official Minecraft product.
 
 ## All of it again
 
-One game per line, in any order: a shader pack loaded twice leaves 1 to 1.5 GB behind it, and a game has one
-far-terrain mod. `trailer.py game ... &`, its takes, `trailer.py stop`. The takes go one at a time, with
-nothing heavy beside them; `daisy` and the opening take minutes. About an hour in all.
+One pack and one far-terrain mod per game: a shader pack loaded twice leaves 1 to 1.5 GB behind it.
+`trailer.py game ... &`, its takes, `trailer.py stop`. The takes go one at a time, with nothing beside them,
+neither the edit nor the music; `daisy` and the opening take minutes. Every new place keeps memory too: from
+14 GB free a game films four takes or so, then start another. About an hour in all.
 
 | Game | First | Takes |
 |---|---|---|
 | `--pack photon` | `stage overworld` | `open_far` `open_far_depth` `open_life` `village` `pillagers` `lookout` `horses` `ride` `daisy` `players` `camp` `birds` `outro` `button` `compat_photon` |
 | `--pack photon --far none` | | `open_near` |
-| `--pack complementary` | `stage the_nether` | `ghasts` `piglins` `islands` `endermen` `compat_complementary` |
+| `--pack complementary` | `stage the_nether`; a game for each world | `ghasts` `piglins`; `endermen`; `compat_complementary` |
 | `--pack none`, `bsl`, `solas` | | `compat_voxy`, `compat_bsl`, `compat_solas` |
-| `--pack photon --far distanthorizons` | its land, ten minutes from the mountain: `run Scout "do=tick freeze" x=-1730 y=260 z=20` | `compat_dh`, after `tick unfreeze` |
+| `--pack photon --far distanthorizons` | its land, from the mountain: `run Scout "do=tick freeze" x=-2080 y=260 z=20`, ten minutes the first time, until no bare stone is left up there (`look.py scene x.jpg compat:0.5`) | `compat_dh`, after `tick unfreeze` |
 
 `setup.json` holds Distant Horizons 3.3.4: the later ones refuse this Iris.
+
+In `open_near`, `open_far` and `open_far_depth` nothing lives, not even the game's own mobs near the camera
+(`entities: 0`): `open_life` brings everybody at once, with the light of its wave (`WAVES`).
 
 ## A new shot
 
