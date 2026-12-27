@@ -109,7 +109,8 @@ public final class Profile {
     public interface Hook {
         void begin(Section section);
 
-        void end(Section section);
+        /** {@code started} is what {@link System#nanoTime()} said as it began. */
+        void end(Section section, long started);
 
         /** A frame is over: the GPU's answers are taken in. */
         void frame();
@@ -141,7 +142,7 @@ public final class Profile {
     public static void end(Section section, long started, long bytes) {
         long nanos = System.nanoTime() - started;
         Hook current = hook;
-        if (current != null) current.end(section);
+        if (current != null) current.end(section, started);
         section.cpuStat.record(nanos, bytes, System.nanoTime());
     }
 

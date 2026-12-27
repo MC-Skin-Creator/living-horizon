@@ -10,7 +10,8 @@ package fr.clixmods.livinghorizon.render.impostor;
  *
  * <p>Past the thresholds a figure is a picture however large it is on screen: a giant close by,
  * a Min. Size raised. The picture is then shown larger than its pixels, sharp, as the game
- * magnifies a texture.
+ * magnifies a texture. Through a spyglass too: the same distance and size count, and a crowd brought
+ * close by it is never made of models.
  *
  * <p>A model nearing its picture turns to the way the picture will show it ({@link #approach}),
  * so that the picture takes over from a figure already standing as it does.
@@ -18,21 +19,6 @@ package fr.clixmods.livinghorizon.render.impostor;
 public final class ImpostorThreshold {
     /** How far inside a threshold a pictured figure must come to get its model back. */
     public static final double RETURN = 0.95;
-    /** Pixels under which a figure seen through a spyglass is a picture, when no size is set. */
-    public static final int SCOPED_PIXELS = 10;
-
-    /**
-     * The distance past which a figure is a picture: none through a spyglass, which brings it
-     * close on screen, where only its size decides ({@link #belowPixels}).
-     */
-    public static int fromDistance(int distance, boolean scoping) {
-        return scoping ? 0 : distance;
-    }
-
-    /** The size under which a figure is a picture: through a spyglass, {@link #SCOPED_PIXELS} when none is set. */
-    public static int belowPixels(int pixels, boolean scoping) {
-        return scoping && pixels <= 0 ? SCOPED_PIXELS : pixels;
-    }
 
     private ImpostorThreshold() {
     }
@@ -48,6 +34,18 @@ public final class ImpostorThreshold {
         if (distance < 1e-3) return false;
         if (fromDistance > 0 && distance > (pictured ? fromDistance * RETURN : fromDistance)) return true;
         return belowPixels > 0 && pixels < (pictured ? belowPixels / RETURN : belowPixels);
+    }
+
+    /** How far past a threshold a figure still counts as just past it, a share of it. */
+    private static final double EDGE = 0.03;
+
+    /**
+     * Whether a figure to be a picture is only just past the threshold: it was its model a moment ago, and
+     * may be for the one frame its live tile takes, rather than blink. Any other waits unseen: a crowd come
+     * into view all at once, or a shader pack turned on, drew every one of them as its model.
+     */
+    public static boolean justPast(double distance, double pixels, int fromDistance, int belowPixels) {
+        return !pictured(distance * (1 - EDGE), pixels / (1 - EDGE), false, fromDistance, belowPixels);
     }
 
     /**

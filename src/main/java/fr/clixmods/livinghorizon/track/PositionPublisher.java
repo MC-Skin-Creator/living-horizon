@@ -249,7 +249,8 @@ public final class PositionPublisher {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
-                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList);
+                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList,
+                        config.offlineInLocatorBar && locatorBar(player));
                 byte[] around = PositionsMessage.mobs(
                         rules.mobs(viewer.dimension()) ? mobsAround(player, config) : noMobs(player));
                 sentBytes += everyone.length + around.length;
@@ -410,6 +411,16 @@ public final class PositionPublisher {
                 player.getZ(), teamOf(name));
     }
 
+    /** Whether the game shows this player the locator bar where they are: its game rule, from 1.21.6. */
+    private static boolean locatorBar(ServerPlayer player) {
+        //? if >=1.21.11 {
+        return player.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR);
+        //?} elif >=1.21.6 {
+        /*return player.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_LOCATOR_BAR);
+        *///?} else
+        /*return true;*/
+    }
+
     /** The name of a player's team, online or not; null when they have none. */
     private @Nullable String teamOf(String name) {
         PlayerTeam team = server.getScoreboard().getPlayersTeam(name);
@@ -539,15 +550,13 @@ public final class PositionPublisher {
         } catch (RuntimeException e) {
             return new Read(0, null, runs);
         }
-        String field = MobKinds.variantField(type);
-        int variant = field != null ? number(tag, field) & 2047 : 0;
         CompoundTag kept = new CompoundTag();
         for (String key : EXTRA_KEYS) {
             Tag value = tag.get(key);
             if (value != null) kept.put(key, value.copy());
         }
         String extra = kept.isEmpty() ? null : kept.toString();
-        return new Read(variant, extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
+        return new Read(MobKinds.variant(type, tag), extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
     }
 
     private PositionsMessage.Mobs mobsAround(ServerPlayer player, ServerConfig config) {
@@ -772,13 +781,5 @@ public final class PositionPublisher {
         *///?} else {
         return pos.toLong();
         //?}
-    }
-
-    private static int number(CompoundTag tag, String key) {
-        //? if >=1.21.5 {
-        return tag.getIntOr(key, 0);
-        //?} else {
-        /*return tag.getInt(key);
-        *///?}
     }
 }

@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.debug.DebugMarks;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.track.EntityNbt;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobKinds;
 import fr.clixmods.livinghorizon.track.MobMemory;
@@ -32,7 +33,7 @@ import java.util.UUID;
  * chunks it has not generated yet and shares them; the client draws them, and hides them once
  * its setting is off. Then a square of those chunks is generated: the animals the game put there
  * are compared with those foreseen (how many stand within 2 blocks of one of the same kind, the
- * world frozen so that none wandered off), and the server stops sharing the foreseen ones there.
+ * world frozen so that none wandered off, and in its biome's coat), and the server stops sharing the foreseen ones there.
  */
 public final class SeedMobsScenario implements Scenario {
     /** How far from the herd the square generated reaches, in chunks: 11 by 11. */
@@ -81,7 +82,8 @@ public final class SeedMobsScenario implements Scenario {
                     if (minecraft.level.getChunkSource().hasChunk((int) Math.floor(mob.x()) >> 4, (int) Math.floor(mob.z()) >> 4)) loaded.add(mob);
                 }
                 for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
-                    if (SeedDraws.foreseen(mob.id()) && minecraft.level.getChunkSource().hasChunk((int) Math.floor(mob.x()) >> 4,
+                    if (SeedDraws.foreseen(mob.id()) && !FarPlayerTracker.get().mobs().awaitsReal(mob)
+                            && !FarPlayerTracker.get().mobs().handingOver(mob) && minecraft.level.getChunkSource().hasChunk((int) Math.floor(mob.x()) >> 4,
                             (int) Math.floor(mob.z()) >> 4)) {
                         throw new AssertionError("a foreseen mob drawn in a chunk already there: " + mob.type());
                     }
@@ -283,22 +285,34 @@ public final class SeedMobsScenario implements Scenario {
             Scene.command(world, "tick freeze");
             Scene.command(world, "forceload add " + west * 16 + " " + north * 16 + " " + (east * 16 + 15) + " " + (south * 16 + 15));
             context.waitTicks(400);
-            int[] near = {0};
+            int[] near = {0}, coats = {0};
+            List<String> wrong = new ArrayList<>();
             List<String> missed = new ArrayList<>();
             context.runOnClient(minecraft -> {
                 ServerLevel level = minecraft.getSingleplayerServer().getLevel(Level.OVERWORLD);
                 for (SharedPositions.MobReport mob : inSquare) {
                     String type = MobKinds.type(mob.kind());
                     double best = Double.MAX_VALUE;
+                    Entity nearest = null;
                     for (Entity entity : level.getAllEntities()) {
                         if (!EntityType.getKey(entity.getType()).toString().equals(type)) continue;
-                        best = Math.min(best, Math.hypot(entity.getX() - mob.x(), entity.getZ() - mob.z()));
+                        double apart = Math.hypot(entity.getX() - mob.x(), entity.getZ() - mob.z());
+                        if (apart >= best) continue;
+                        best = apart;
+                        nearest = entity;
                     }
-                    if (best <= 2) near[0]++;
-                    else missed.add(type + " at " + (int) mob.x() + ", " + (int) mob.y() + ", " + (int) mob.z() + " (nearest " + (int) best + ")");
+                    if (best <= 2) {
+                        near[0]++;
+                        // A coat the biome alone decides: the game's own. The others have the game's odds only.
+                        if (!MobKinds.named(type)) continue;
+                        int real = MobKinds.variant(type, EntityNbt.save(nearest, level));
+                        coats[0]++;
+                        if (real != mob.variant()) wrong.add(type + " " + mob.variant() + ", the game's " + real);
+                    } else missed.add(type + " at " + (int) mob.x() + ", " + (int) mob.y() + ", " + (int) mob.z() + " (nearest " + (int) best + ")");
                 }
                 Scene.log("seedmobs square: " + near[0] + " of " + inSquare.size() + " foreseen stand within 2 blocks of the game's"
                         + (missed.isEmpty() ? "" : ", missed " + missed));
+                Scene.log("seedmobs coats: " + (coats[0] - wrong.size()) + " of " + coats[0] + " as the game's " + wrong);
             });
             Scene.command(world, "tick unfreeze");
             // Shared again after the next full share: the foreseen ones of those chunks are gone.
@@ -320,6 +334,12 @@ public final class SeedMobsScenario implements Scenario {
                 throw new AssertionError("fewer than a third of the foreseen mobs stand where the game put them: "
                         + near[0] + " of " + inSquare.size());
             }
+            //? if >=1.21.5 {
+            // On a biome's edge a block or two may be another one's.
+            if (coats[0] == 0 || wrong.size() * 5 > coats[0]) {
+                throw new AssertionError("foreseen animals in another coat than the game's: " + wrong + " of " + coats[0]);
+            }
+            //?}
             Scene.command(world, "forceload remove all");
         }
     }

@@ -7,6 +7,9 @@
 // LIVE: the figure's tile in the live texture (render/impostor/LiveTiles), for a shader pack to draw:
 // the corner goes to the tile, while the point of the quad stays where it is on screen, so that the
 // frames, their weights and the parallax are worked out as on screen.
+// CLASSIC: a classic picture coming in or going out (render/Dissolve), its quad drawn as the game's entity
+// shader draws it. Its vertices are any entity's, the alpha of their colour what there is of the figure;
+// worldPos holds where the page is read, middleSize the normal.
 
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
@@ -45,8 +48,25 @@ flat out ivec2 gridTall;
 flat out float yaw;
 // LIVE: where the shader pack's sun or moon is (ImpostorRenderer.liveLight), zero when not known.
 flat out vec3 packLight;
+// How much of the figure is there as it comes or goes (render/Dissolve): 255 for one drawn whole.
+flat out int shown;
 
 void main() {
+    shown = int(Color.a * 255.0 + 0.5);
+#ifdef CLASSIC
+    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    sphericalVertexDistance = fog_spherical_distance(Position);
+    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+    lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
+    worldPos = vec3(UV0, 0.0);
+    middleSize = vec4(Normal, 0.0);
+    frames = ivec3(0);
+    weights = vec3(0.0);
+    sheetV = vec2(0.0);
+    gridTall = ivec2(0);
+    yaw = 0.0;
+    packLight = vec3(0.0);
+#else
     vec3 middle = Position;
     float size = UV0.x;
     int code = int(UV0.y + 0.5);
@@ -88,5 +108,6 @@ void main() {
     sphericalVertexDistance = fog_spherical_distance(position);
     cylindricalVertexDistance = fog_cylindrical_distance(position);
     lightMapColor = texelFetch(Sampler2, UV2 / 16, 0);
+#endif
 #endif
 }

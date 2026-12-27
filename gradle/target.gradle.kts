@@ -196,6 +196,7 @@ run {
 extra["lhMixins"] = buildList {
     // The F3 screen's entries a mod can add came in 1.21.9.
     if (atLeast("1.21.9")) {
+        add("DebugOverlayMixin")
         add("DebugScreenEntriesMixin")
         add("DebugScreenEntryListMixin")
     }
@@ -218,6 +219,8 @@ extra["lhMixins"] = buildList {
     // The players who logged off in the player list (Tab), and the list open for them alone.
     add("GuiTabListMixin")
     add("PlayerTabOverlayMixin")
+    // The players who logged off on the locator bar, which came in 1.21.6.
+    if (atLeast("1.21.6")) add("ClientWaypointManagerMixin")
     // The feature renderers came in 1.21.9.
     if (atLeast("1.21.9")) {
         add("FeatureRenderDispatcherMixin")
@@ -228,6 +231,7 @@ extra["lhMixins"] = buildList {
     if (atLeast("1.21.6")) {
         // Voxy's fog on the entities: the overworld's own fog past the render distance came in 1.21.6.
         add("FogRendererMixin")
+        if (!atLeast("26.1")) add("GameRendererFogAccessor")
         add("GuiRendererMixin")
     } else {
         add("LevelRendererTargetMixin")
@@ -260,6 +264,7 @@ extra["lhMixins"] = buildList {
     // The end of a screen's set-up, shown again or resized too: the Options screen's button.
     add("ScreenInitMixin")
     add("TextureManagerMixin")
+    add("VoxyInstanceMixin")
     add("VoxyRenderSystemMixin")
 }.sorted().joinToString(",\n    ") { "\"$it\"" }
 

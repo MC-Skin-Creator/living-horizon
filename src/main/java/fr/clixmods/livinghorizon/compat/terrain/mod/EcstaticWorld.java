@@ -1,8 +1,7 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.ReflectiveFarWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Registry;
@@ -29,17 +28,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * it: a read after that would read freed memory. Its reads and its closing hold the file's
  * lock, so a read here holds it too, and reads nothing from a file whose channel is closed.
  */
-final class EcstaticWorld implements FarWorldSource {
+final class EcstaticWorld extends ReflectiveFarWorld {
     /** Ecstatic draws its water at this height wherever its ground is lower. */
     static final int WATER_TOP = 63;
     /** Its levels of detail, the finest first, then the placeholder (level 0). */
     private static final int FINEST = 1, COARSEST = 5;
-
-    private boolean ready;
-    private volatile boolean broken;
-    private volatile @Nullable String failure;
-    /** After a failed read, nothing is read until then. */
-    private volatile long pausedUntil;
 
     private MethodHandle coordinator, fileForLevel, bootstrapFile, readColumn, region, spacing, channel, height, biome;
     private int regionBlocks;
@@ -50,9 +43,8 @@ final class EcstaticWorld implements FarWorldSource {
     private record Opened(Object coordinator, Registry<Biome> biomes) {
     }
 
-    @Override
-    public String name() {
-        return "Ecstatic";
+    EcstaticWorld() {
+        super("Ecstatic");
     }
 
     @Override
@@ -61,38 +53,14 @@ final class EcstaticWorld implements FarWorldSource {
     }
 
     @Override
-    public @Nullable String failure() {
-        return failure;
-    }
-
-    @Override
     public String details() {
         return reads.get() + " columns read, " + found.get() + " sampled";
     }
 
     @Override
-    public synchronized boolean available() {
-        if (broken || System.nanoTime() < pausedUntil) return false;
-        if (!ready) {
-            ready = true;
-            if (!loaded()) {
-                broken = true;
-                return false;
-            }
-            try {
-                if (!EcstaticLink.linked()) throw new IllegalStateException("its classes are not the ones this mod knows");
-                link();
-            } catch (Throwable e) {
-                broken = true;
-                failure = "Ecstatic found, but not the version this mod knows: " + e;
-                LivingHorizonClient.LOGGER.warn("Ecstatic found, but not the version this mod knows: its world cannot be read", e);
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private void link() throws Throwable {
+    protected boolean link() throws Throwable {
+        // Its link says why in the log.
+        if (!EcstaticLink.linked()) return false;
         String p = EcstaticLink.PACKAGE;
         MethodHandles.Lookup lookup = MethodHandles.publicLookup();
         Class<?> mod = Class.forName(p + "Ecstatic");
@@ -118,18 +86,12 @@ final class EcstaticWorld implements FarWorldSource {
         height = lookup.findVirtual(column, "height", MethodType.methodType(int.class)).asType(MethodType.methodType(int.class, Object.class));
         biome = lookup.findVirtual(column, "biomeRawId", MethodType.methodType(int.class)).asType(MethodType.methodType(int.class, Object.class));
         if (regionBlocks <= 0) throw new IllegalStateException("regions of " + regionBlocks + " blocks");
+        return true;
     }
 
     @Override
     public void clear() {
         // Nothing kept between reads: each read asks Ecstatic for its coordinator again.
-    }
-
-    @Override
-    public void fail(Throwable e) {
-        pausedUntil = System.nanoTime() + 20_000_000_000L;
-        failure = "Ecstatic did not answer as expected: " + e;
-        LivingHorizonClient.LOGGER.warn("Reading Ecstatic's world paused for 20 seconds: it did not answer as expected", e);
     }
 
     /** Ecstatic's world while it draws one: single player, the overworld, its files open. */

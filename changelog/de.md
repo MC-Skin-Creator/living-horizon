@@ -2,6 +2,13 @@
 
 ## Nächste Version
 
+## 0.23.0 — 2026-12-25
+
+### Client
+
+#### Hinzugefügt
+- Hmm… ist da gerade etwas über den Nachthimmel gezogen? 😉
+
 ## 0.22.1 — 2026-12-23
 
 ### Client

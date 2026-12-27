@@ -26,7 +26,7 @@ class PositionsMessageTest {
     private static final String NETHER = "minecraft:the_nether";
 
     /** Steve, online in the nether, at (1.5, 64, -2), facing 90 degrees. */
-    private static final String STEVE = "00000006" + "00000003" + "00"
+    private static final String STEVE = "00000007" + "00000003" + "00"
             // The dimensions: one, by its id.
             + "01" + "0014" + hex(NETHER)
             // One player, 37 bytes: name, x, y, z, yaw, dimension 0, online.
@@ -34,7 +34,7 @@ class PositionsMessageTest {
             + "42b40000" + "00" + "01";
 
     /** A baby horse (kind 1, variant 513) in the overworld, sent around (0, 0), 2048 blocks. */
-    private static final String HORSE_AROUND = "00000006" + "00000003" + "01"
+    private static final String HORSE_AROUND = "00000007" + "00000003" + "01"
             + "01" + "0013" + hex(OVERWORLD)
             // The circle, 25 bytes: dimension 0, x, z, radius.
             + "19" + "00" + "0000000000000000" + "0000000000000000" + "40a0000000000000"
@@ -46,7 +46,7 @@ class PositionsMessageTest {
      * Alex gliding with an elytra in the overworld, at (0, 120, 0), facing 0 and looking 15 degrees
      * down: the flag version 3 leaves unread, and the pitch at the end of the record, which it skips.
      */
-    private static final String ALEX_GLIDING = "00000006" + "00000003" + "00"
+    private static final String ALEX_GLIDING = "00000007" + "00000003" + "00"
             + "01" + "0013" + hex(OVERWORLD)
             // One player, 40 bytes: name, x, y, z, yaw, dimension 0, online and gliding, pitch.
             + "01" + "28" + "0004" + hex("Alex") + "0000000000000000" + "405e000000000000" + "0000000000000000"
@@ -117,12 +117,12 @@ class PositionsMessageTest {
     @Test
     void readsALaterVersionThatOnlyAddsFields() {
         String record = STEVE.substring(STEVE.indexOf("0005" + hex("Steve")));
-        String later = "00000007" + "00000003" + "00" + "01" + "0014" + hex(NETHER)
+        String later = "00000008" + "00000003" + "00" + "01" + "0014" + hex(NETHER)
                 + "01" + "28" + record + "abcdef" + "0102030405";
         PositionsMessage.Decoded read = PositionsMessage.read(bytes(later));
         assertNotNull(read);
         assertEquals(List.of(STEVE_PLAYER), read.players());
-        assertTrue(new PositionsMessage.Format(7, 3).readableBy(PositionsMessage.VERSION));
+        assertTrue(new PositionsMessage.Format(8, 3).readableBy(PositionsMessage.VERSION));
     }
 
     /**
@@ -155,10 +155,10 @@ class PositionsMessageTest {
     @Test
     void refusesAVersionItCannotRead() {
         byte[] message = bytes(STEVE);
-        message[7] = 7;
+        message[7] = 8;
         assertNull(PositionsMessage.read(message));
         PositionsMessage.Format format = PositionsMessage.format(message);
-        assertEquals(new PositionsMessage.Format(6, 7), format);
+        assertEquals(new PositionsMessage.Format(7, 8), format);
         assertFalse(format.readableBy(PositionsMessage.VERSION));
         assertFalse(new PositionsMessage.Format(1, 1).readableBy(PositionsMessage.VERSION));
     }
@@ -249,30 +249,41 @@ class PositionsMessageTest {
     }
 
     /**
-     * Whether the server lets a client list the players who logged off in its player list (Tab):
-     * last in the head of their list, byte for byte; a version 5 head, without it, reads as listed.
+     * Whether the server lets a client list the players who logged off in its player list (Tab), and
+     * point at them on the locator bar: last in the head of their list, byte for byte. A version 5
+     * head, with neither, reads as listed; a version 6 one says nothing of the locator bar.
      */
     @Test
-    void saysWhetherOfflinePlayersAreListed() {
+    void saysWhereOfflinePlayersAreShown() {
         String steve = STEVE.substring(STEVE.indexOf("0005" + hex("Steve")) - 2);
-        String unlisted = "00000006" + "00000003" + "02" + "01" + "0014" + hex(NETHER)
-                // Which part: the first of one, then not listed.
-                + "03" + "00" + "01" + "00"
-                + "01" + steve;
-        byte[] written = PositionsMessage.offline(List.of(STEVE_PLAYER), false).get(0);
+        String head = "00000003" + "02" + "01" + "0014" + hex(NETHER);
+        // Which part: the first of one, then not listed, then on the locator bar.
+        String unlisted = "00000007" + head + "04" + "00" + "01" + "00" + "01" + "01" + steve;
+        byte[] written = PositionsMessage.offline(List.of(STEVE_PLAYER), false, true).get(0);
         assertEquals(unlisted, HexFormat.of().formatHex(written));
         PositionsMessage.Decoded read = PositionsMessage.read(written);
         assertNotNull(read);
         assertFalse(read.listed());
+        assertEquals(true, read.located());
         assertEquals(List.of(STEVE_PLAYER), read.players());
-        assertTrue(PositionsMessage.read(PositionsMessage.offline(List.of(STEVE_PLAYER), true).get(0)).listed());
+        PositionsMessage.Decoded other = PositionsMessage.read(
+                PositionsMessage.offline(List.of(STEVE_PLAYER), true, false).get(0));
+        assertTrue(other.listed());
+        assertEquals(false, other.located());
 
-        String older = "00000005" + "00000003" + "02" + "01" + "0014" + hex(NETHER) + "02" + "00" + "01"
-                + "01" + steve;
-        PositionsMessage.Decoded old = PositionsMessage.read(bytes(older));
-        assertNotNull(old);
-        assertTrue(old.listed());
-        assertEquals(List.of(STEVE_PLAYER), old.players());
+        PositionsMessage.Decoded six = PositionsMessage.read(
+                bytes("00000006" + head + "03" + "00" + "01" + "00" + "01" + steve));
+        assertNotNull(six);
+        assertFalse(six.listed());
+        assertNull(six.located());
+        assertEquals(List.of(STEVE_PLAYER), six.players());
+
+        PositionsMessage.Decoded five = PositionsMessage.read(
+                bytes("00000005" + head + "02" + "00" + "01" + "01" + steve));
+        assertNotNull(five);
+        assertTrue(five.listed());
+        assertNull(five.located());
+        assertEquals(List.of(STEVE_PLAYER), five.players());
     }
 
     /** Too many mobs: the nearest, and a circle that stops short of the first left out, which is not gone. */

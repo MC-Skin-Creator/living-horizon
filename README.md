@@ -22,8 +22,9 @@ other mods included. Choose which ones in *Mobs & Entities...*.
 
 Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
 mobs the game will put there, and where. A guessed mob may not be there when you arrive.
-This needs the mod on the server, and works in single player. Look through a spyglass to
-see them farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
+This works in single player and on servers with the mod. On other servers, the mod guesses
+from the biomes Voxy or Distant Horizons recorded. Look through a spyglass to see them
+farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
 
 ### Players at any distance
 
@@ -107,6 +108,7 @@ choose what it shares. Changes apply after a few seconds, without a restart.
 | `hiddenDimensions` | `[]` | Dimensions where nothing is shared, such as `["minecraft:the_nether"]` |
 | `shareOfflinePlayers` | `true` | Shares players who logged off where they left |
 | `offlineInTabList` | `true` | Lets players with the mod list those who logged off in their player list (Tab) |
+| `offlineInLocatorBar` | `true` | Lets players with the mod see those who logged off on their locator bar (from Minecraft 1.21.6), where the game rule for it is on |
 | `shareMobs` | `true` | Shares the remembered mobs past the view distance |
 | `seedMobs` | `true` | Shares the mobs of land nobody has explored yet, guessed from the seed |
 | `seedMobRange` | `512` | How far from a player those mobs are shared, in blocks, up to `2048` |

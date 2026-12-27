@@ -1,6 +1,8 @@
 package fr.clixmods.livinghorizon.gametest;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.ServerConfig;
+import fr.clixmods.livinghorizon.platform.Platform;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -15,6 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 
 /**
@@ -30,6 +35,20 @@ public final class Scene {
     public static final String LOG = "LHTEST ";
 
     private Scene() {
+    }
+
+    /**
+     * Runs what a scenario checks, and says how it went before its world closes: with Distant Horizons
+     * the game may hang there for good, and what follows (an error, "done") is never written.
+     */
+    public static void verdict(Scenario scenario, Runnable checks) {
+        try {
+            checks.run();
+        } catch (RuntimeException | Error e) {
+            log("scenario " + scenario.name() + " failed: " + e.getMessage());
+            throw e;
+        }
+        log("scenario " + scenario.name() + " passed");
     }
 
     public static void log(String line) {
@@ -200,7 +219,7 @@ public final class Scene {
     /**
      * Waits until the server ticks the chunks round the player, their mobs with them: a mob summoned
      * in a chunk whose mobs it has not loaded is never ticked nor sent to the client, and the scenario
-     * looking for it sees nothing. Fails when it never does ({@link ServerChunkTasks}).
+     * looking for it sees nothing. Fails when it never does ({@code ServerTaskTimeMixin}).
      */
     private static void waitForServerChunks(ClientGameTestContext context, TestSingleplayerContext world) {
         for (int waited = 0; ; waited += 5) {
@@ -281,9 +300,29 @@ public final class Scene {
     /** Takes a screenshot after letting a few frames settle; where it was saved. */
     public static java.nio.file.Path screenshot(ClientGameTestContext context, Scenario scenario, String name) {
         context.waitTicks(5);
+        context.runOnClient(minecraft -> readySodium());
         java.nio.file.Path path = context.takeScreenshot(scenario.name() + "-" + name);
         log("screenshot " + path);
         return path;
+    }
+
+    /**
+     * Has Sodium work out its terrain's uniforms again. From 0.9.4 it does so once a frame, told apart in a
+     * step of the game's loop that the frame drawn for a test screenshot goes without: on 26.1 it threw there
+     * ("Global terrain uniforms have not been updated"). Nothing to do with a Sodium that has no such step.
+     */
+    private static void readySodium() {
+        try {
+            Class<?> renderer = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer");
+            Object drawing = renderer.getMethod("instanceNullable").invoke(null);
+            if (drawing == null) return;
+            java.lang.reflect.Field field = renderer.getDeclaredField("uniformBufferManager");
+            field.setAccessible(true);
+            Object uniforms = field.get(drawing);
+            if (uniforms != null) uniforms.getClass().getMethod("prepareFrame").invoke(uniforms);
+        } catch (ReflectiveOperationException absent) {
+            // Without Sodium, or with one that needs none of it.
+        }
     }
 
     /**
@@ -458,5 +497,18 @@ public final class Scene {
 
     public static Minecraft minecraft() {
         return Minecraft.getInstance();
+    }
+
+    /** Replaces the server's settings, read again while it runs; what they were, null for no file, to put back. */
+    public static @Nullable String serverSettings(@Nullable String text) {
+        Path settings = Platform.configDir().resolve(ServerConfig.FILE);
+        try {
+            String before = Files.exists(settings) ? Files.readString(settings) : null;
+            if (text == null) Files.deleteIfExists(settings);
+            else Files.writeString(settings, text);
+            return before;
+        } catch (IOException e) {
+            throw new AssertionError("could not change " + settings, e);
+        }
     }
 }

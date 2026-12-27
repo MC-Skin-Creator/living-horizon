@@ -1,8 +1,7 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.ReflectiveFarWorld;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * ({@link #tick()}), the region's arrays and not their content, which Far View writes in place.
  * A column read as Far View writes it may come back old or new, never wrong.
  */
-final class FarViewWorld implements FarWorldSource {
+final class FarViewWorld extends ReflectiveFarWorld {
     static final int REGION = 128;
     /** A column Far View has not seen. */
     static final short EMPTY = Short.MIN_VALUE;
@@ -45,17 +44,11 @@ final class FarViewWorld implements FarWorldSource {
     private volatile double drawn, clear;
     private int clock;
 
-    private volatile boolean broken;
-    private volatile @Nullable String failure;
-    /** After a failed read, nothing is read until then. */
-    private volatile long pausedUntil;
-
     /** Columns asked for, and those with terrain. */
     private final AtomicInteger reads = new AtomicInteger(), found = new AtomicInteger();
 
-    @Override
-    public String name() {
-        return "Far View";
+    FarViewWorld() {
+        super("Far View");
     }
 
     @Override
@@ -64,19 +57,8 @@ final class FarViewWorld implements FarWorldSource {
     }
 
     @Override
-    public boolean available() {
-        if (broken || System.nanoTime() < pausedUntil) return false;
-        if (!FarViewLink.linked()) {
-            broken = true;
-            failure = "Far View found, but not the version this mod knows";
-            return false;
-        }
-        return true;
-    }
-
-    @Override
-    public @Nullable String failure() {
-        return failure;
+    protected boolean link() {
+        return FarViewLink.linked();
     }
 
     /**
@@ -144,13 +126,6 @@ final class FarViewWorld implements FarWorldSource {
         return regions.size() + " regions of its grid held, " + reads.get() + " columns read, " + found.get() + " with terrain";
     }
 
-    @Override
-    public void fail(Throwable e) {
-        pausedUntil = System.nanoTime() + 20_000_000_000L;
-        failure = "Far View did not answer as expected: " + e;
-        LivingHorizonClient.LOGGER.warn("Reading Far View's terrain paused for 20 seconds: it did not answer as expected", e);
-    }
-
     /** The region holding a column, and the column's place in it; null where Far View has none. */
     private static @Nullable Region region(Object world, int x, int z) {
         @SuppressWarnings("unchecked")
@@ -167,6 +142,11 @@ final class FarViewWorld implements FarWorldSource {
         if (ids == null) return null;
         Block block = BuiltInRegistries.BLOCK.byId(ids[i]);
         return block == null || block == Blocks.AIR ? null : block.defaultBlockState();
+    }
+
+    @Override
+    public boolean knowsBiomes() {
+        return false;
     }
 
     @Override

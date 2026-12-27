@@ -5,7 +5,8 @@
 // octahedral_impostor_legacy.vsh for VARIANT and CAMERA_RELATIVE. LIVE (Variant 32): into the figure's
 // tile of the live texture instead (render/impostor/LiveTiles), which a shader pack draws as a classic
 // picture: no fog nor light where it stands, the pack adds its own, and nothing cut out, the coverage
-// kept in the alpha on the pages' ramp, where the pack cuts it.
+// kept in the alpha on the pages' ramp, where the pack cuts it. CLASSIC (Variant 64): a classic picture
+// coming in or going out, drawn as the game's entity shader draws it, less the pixels octaDissolved leaves out.
 
 #ifdef VARIANT
 const int Variant = VARIANT;
@@ -46,6 +47,7 @@ flat in vec3 weights;
 flat in vec2 sheetV;
 flat in ivec2 gridTall;
 flat in float yaw;
+flat in int shown;
 
 out vec4 fragColor;
 
@@ -106,12 +108,34 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 }
 
 void main() {
+    if ((Variant & 64) != 0) {
+        vec4 picture = texture(Sampler0, worldPos.xy);
+        if (picture.a < OCTA_CUTOUT || octaDissolved(shown, gl_FragCoord.xy)) {
+            discard;
+        }
+        if ((Variant & 16) != 0) {
+            picture = vec4(picture.rgb * picture.a, 1.0) * ColorModulator;
+        } else {
+            picture = minecraft_mix_light(Light0_Direction, Light1_Direction, middleSize.xyz, picture) * ColorModulator;
+            picture *= lightMapColor;
+        }
+        fragColor = linear_fog(picture, vertexDistance, FogStart, FogEnd, FogColor);
+        return;
+    }
     vec4 colour = vec4(0.0), normal = vec4(0.0);
     float covered = 0.0;
     sampleFrame(frames.x, weights.x, colour, normal, covered);
     sampleFrame(frames.y, weights.y, colour, normal, covered);
     sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
+    bool live = (Variant & 32) != 0;
+    if (octaDissolved(shown, gl_FragCoord.xy)) {
+        if (live) {
+            fragColor = vec4(0.0);
+            return;
+        }
+        discard;
+    }
     if ((Variant & 16) != 0) {
         // What glows on the figure: at full light, dimmer where only part of a pixel does.
         float lit = colour.a / total;
@@ -122,7 +146,6 @@ void main() {
         fragColor = linear_fog(glow, vertexDistance, FogStart, FogEnd, FogColor);
         return;
     }
-    bool live = (Variant & 32) != 0;
     if (live) {
         // Every texel written, the empty ones clear: the pack cuts where the coverage is under half.
         if (colour.a <= 0.0 || total <= 0.0) {

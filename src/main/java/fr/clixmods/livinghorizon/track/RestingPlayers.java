@@ -15,6 +15,7 @@ import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -135,8 +136,13 @@ public final class RestingPlayers {
                     && Objects.equals(mount, other.mount) && Objects.equals(rest, other.rest);
         }
 
+        /** Their id, or the one the game gives their name where it is not known. */
+        public UUID uuid() {
+            return id != null ? id : UUIDUtil.createOfflinePlayerUUID(name);
+        }
+
         public GameProfile profile() {
-            UUID uuid = id != null ? id : UUIDUtil.createOfflinePlayerUUID(name);
+            UUID uuid = uuid();
             if (textures == null) return new GameProfile(uuid, name);
             return Profiles.withSkin(uuid, name, new Property("textures", textures, signature));
         }
@@ -331,15 +337,16 @@ public final class RestingPlayers {
     /** Chooses who is drawn ({@link #shown}); the puppets of the others are let go. */
     private void choose(ClientLevel level, FarConfig config) {
         Entity camera = Minecraft.getInstance().getCameraEntity();
+        int most = TargetFps.mostOffline(config);
         // The same as last tick unless something it depends on changed: sorting every spot
         // remembered, every tick, cost more than the puppets' own lives.
-        if (camera != null && !rechoose && chosenLevel == level && chosenMost == config.maxOfflinePlayers
+        if (camera != null && !rechoose && chosenLevel == level && chosenMost == most
                 && ++chosenAge < CHOOSE_AGAIN
                 && Math.abs(camera.getX() - chosenX) < CHOOSE_MOVED && Math.abs(camera.getZ() - chosenZ) < CHOOSE_MOVED) {
             return;
         }
         chosenLevel = camera == null ? null : level;
-        chosenMost = config.maxOfflinePlayers;
+        chosenMost = most;
         chosenAge = 0;
         rechoose = false;
         if (camera != null) {
@@ -347,7 +354,7 @@ public final class RestingPlayers {
             chosenZ = camera.getZ();
         }
         shown = camera == null ? List.of() : nearest(spots.values(), SharedPositions.dimensionId(level.dimension()),
-                camera.getX(), camera.getZ(), config.maxOfflinePlayers);
+                camera.getX(), camera.getZ(), most);
         shownStale = false;
         Set<Spot> kept = Collections.newSetFromMap(new IdentityHashMap<>());
         kept.addAll(shown);
@@ -740,6 +747,11 @@ public final class RestingPlayers {
         if (struck && config.offlineLife) puppets.get(aimed).strike(eye);
     }
 
+    /** While the game is paused: those drawn follow the settings, and nobody moves. */
+    void tickPaused(ClientLevel level, FarConfig config) {
+        if (config.offlinePlayers) choose(level, config);
+    }
+
     /** Every one of them lives a tick: idle animations, their life around their spot, the ground under them. */
     void tick(ClientLevel level, FarConfig config) {
         choose(level, config);
@@ -786,7 +798,7 @@ public final class RestingPlayers {
     private static final long EVENING = 11000;
 
     /** The time of day in this level, in ticks from dawn, counted from the first day. */
-    private static long dayTime(ClientLevel level) {
+    public static long dayTime(ClientLevel level) {
         //? if >=26.1 {
         /*return level.getDefaultClockTime();
         *///?} else {

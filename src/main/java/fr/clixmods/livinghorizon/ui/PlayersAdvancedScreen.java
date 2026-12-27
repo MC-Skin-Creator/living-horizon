@@ -29,7 +29,12 @@ public final class PlayersAdvancedScreen extends SideOptionsScreen {
         list.addSmall(
                 bool("offlineNames", c.offlineNames, v -> c.offlineNames = v),
                 bool("offlineTag", c.offlineTag, v -> c.offlineTag = v),
-                bool("offlineTabList", c.offlineTabList, v -> c.offlineTabList = v));
+                bool("offlineTabList", c.offlineTabList, v -> c.offlineTabList = v)
+                // The game has a locator bar from 1.21.6.
+                //? if >=1.21.6 {
+                , bool("offlineLocatorBar", c.offlineLocatorBar, v -> c.offlineLocatorBar = v)
+                //?}
+        );
         list.addSmall(forgets(this, "forgetSleepers", () -> FarPlayerTracker.get().resting().forgetAll()), null);
     }
 

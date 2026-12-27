@@ -108,6 +108,16 @@ public final class SodiumUi {
         return call(option(control), "getValidatedValue");
     }
 
+    /** A slider's value in the words of its row. */
+    public static String said(Object slider) {
+        Object option = option(slider);
+        try {
+            return ((Component) option.getClass().getMethod("formatValue", int.class).invoke(option, (Integer) value(slider))).getString();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Sodium's options changed: formatValue", e);
+        }
+    }
+
     public static boolean enabled(Object control) {
         return (Boolean) call(option(control), "isEnabled");
     }

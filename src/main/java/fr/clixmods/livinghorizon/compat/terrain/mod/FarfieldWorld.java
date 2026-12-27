@@ -1,8 +1,7 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.ReflectiveFarWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,18 +30,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>A column is read at the finest level that holds it, up to {@link #COARSEST}: far away Farfield
  * may only keep the coarse ones. Nothing of it is ever written; it has no biome to give here.
  */
-final class FarfieldWorld implements FarWorldSource {
+final class FarfieldWorld extends ReflectiveFarWorld {
     /** Its section side, in voxels, and the coarsest level read: voxels of 16 blocks. */
     private static final int SIZE = 32, COARSEST = 4;
     /** Its material classes: a fluid or glass, seen through. */
     private static final int TRANSLUCENT = 2;
 
-    private static boolean ready, linked;
-    private static Method current, read, exists, blockStates, key, air, materials, classOf, pack, material,
+    private Method current, read, exists, blockStates, key, air, materials, classOf, pack, material,
             preview, previewRead, height, top, water, seaLevel;
 
-    private volatile boolean broken;
-    private volatile @Nullable String failure;
     /** The world of the player's dimension, as last asked on the game's thread, and its heights. */
     private volatile @Nullable Object world;
     private volatile int minY = -64, maxY = 320;
@@ -51,9 +47,8 @@ final class FarfieldWorld implements FarWorldSource {
     private final AtomicInteger reads = new AtomicInteger(), found = new AtomicInteger(), previewed = new AtomicInteger();
     private int ticks;
 
-    @Override
-    public String name() {
-        return "Farfield";
+    FarfieldWorld() {
+        super("Farfield");
     }
 
     @Override
@@ -62,48 +57,27 @@ final class FarfieldWorld implements FarWorldSource {
     }
 
     @Override
-    public boolean available() {
-        if (broken) return false;
-        if (!link()) {
-            failure = "not the version this mod knows";
-            return false;
-        }
+    protected boolean link() throws ReflectiveOperationException {
+        String root = "io.lakio.farfield.";
+        current = Class.forName(root + "client.LodWorldProvider").getMethod("current", Minecraft.class, ClientLevel.class);
+        Class<?> lodWorld = Class.forName(root + "core.world.LodWorld");
+        read = lodWorld.getMethod("read", long.class);
+        exists = lodWorld.getMethod("exists", long.class);
+        blockStates = lodWorld.getMethod("blockStates");
+        air = lodWorld.getMethod("air");
+        materials = lodWorld.getMethod("materials");
+        preview = lodWorld.getMethod("preview");
+        key = Class.forName(root + "core.anvil.KeyRegistry").getMethod("key", int.class);
+        classOf = Class.forName(root + "core.world.MaterialTable").getMethod("classOf", int.class);
+        pack = Class.forName(root + "core.LodKey").getMethod("pack", int.class, int.class, int.class, int.class);
+        material = Class.forName(root + "core.lod.LodSection").getMethod("material", int.class, int.class, int.class);
+        previewRead = Class.forName(root + "core.preview.PreviewStore").getMethod("read", int.class, int.class);
+        Class<?> tile = Class.forName(root + "core.preview.PreviewTile");
+        height = tile.getMethod("height", int.class, int.class);
+        top = tile.getMethod("top", int.class, int.class);
+        water = tile.getMethod("water");
+        seaLevel = tile.getMethod("seaLevel");
         return true;
-    }
-
-    private static synchronized boolean link() {
-        if (ready) return linked;
-        ready = true;
-        try {
-            String root = "io.lakio.farfield.";
-            current = Class.forName(root + "client.LodWorldProvider").getMethod("current", Minecraft.class, ClientLevel.class);
-            Class<?> lodWorld = Class.forName(root + "core.world.LodWorld");
-            read = lodWorld.getMethod("read", long.class);
-            exists = lodWorld.getMethod("exists", long.class);
-            blockStates = lodWorld.getMethod("blockStates");
-            air = lodWorld.getMethod("air");
-            materials = lodWorld.getMethod("materials");
-            preview = lodWorld.getMethod("preview");
-            key = Class.forName(root + "core.anvil.KeyRegistry").getMethod("key", int.class);
-            classOf = Class.forName(root + "core.world.MaterialTable").getMethod("classOf", int.class);
-            pack = Class.forName(root + "core.LodKey").getMethod("pack", int.class, int.class, int.class, int.class);
-            material = Class.forName(root + "core.lod.LodSection").getMethod("material", int.class, int.class, int.class);
-            previewRead = Class.forName(root + "core.preview.PreviewStore").getMethod("read", int.class, int.class);
-            Class<?> tile = Class.forName(root + "core.preview.PreviewTile");
-            height = tile.getMethod("height", int.class, int.class);
-            top = tile.getMethod("top", int.class, int.class);
-            water = tile.getMethod("water");
-            seaLevel = tile.getMethod("seaLevel");
-            linked = true;
-        } catch (ReflectiveOperationException | LinkageError e) {
-            LivingHorizonClient.LOGGER.warn("Farfield found, but its world is not the version this mod knows", e);
-        }
-        return linked;
-    }
-
-    @Override
-    public @Nullable String failure() {
-        return failure;
     }
 
     @Override
@@ -115,7 +89,7 @@ final class FarfieldWorld implements FarWorldSource {
     /** Its world of the player's dimension, asked on the game's thread as its javadoc wants, twice a second. */
     @Override
     public void tick() {
-        if (broken || !link() || ticks++ % 10 != 0) return;
+        if (!available() || ticks++ % 10 != 0) return;
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null) {
@@ -137,12 +111,17 @@ final class FarfieldWorld implements FarWorldSource {
     }
 
     @Override
+    public boolean knowsBiomes() {
+        return false;
+    }
+
+    @Override
     public FarWorld.@Nullable Surface column(Object world, int x, int z) throws Throwable {
         return column(world, x, z, null);
     }
 
     /** A section of its world, read once per {@code sections} when one is given (along a ray). */
-    private static @Nullable Object section(Object world, long sectionKey, @Nullable Map<Long, Optional<Object>> sections)
+    private @Nullable Object section(Object world, long sectionKey, @Nullable Map<Long, Optional<Object>> sections)
             throws ReflectiveOperationException {
         if (sections != null) {
             Optional<Object> known = sections.get(sectionKey);
@@ -282,9 +261,6 @@ final class FarfieldWorld implements FarWorldSource {
 
     @Override
     public void fail(Throwable e) {
-        if (broken) return;
-        broken = true;
-        failure = String.valueOf(e);
-        LivingHorizonClient.LOGGER.warn("Reading Farfield's world failed, turned off for this session", e);
+        off(e);
     }
 }

@@ -1,8 +1,7 @@
 package fr.clixmods.livinghorizon.compat.terrain.mod;
 
-import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.terrain.world.FarWorldSource;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.ReflectiveFarWorld;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -24,18 +23,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  * column a moment old, which the next read puts right. Nothing of it is ever written. It has no
  * biomes, only colours: the biome is left empty.
  */
-final class LodistanceWorld implements FarWorldSource {
+final class LodistanceWorld extends ReflectiveFarWorld {
     private static final int REGION = 512, RUNS = 3;
 
-    private volatile boolean broken;
-    private volatile @Nullable String failure;
     /** Lodistance's block palette, id to state, until the next {@link #clear()}: its ids are its world's. */
     private volatile ConcurrentHashMap<Integer, BlockState> blocks = new ConcurrentHashMap<>();
     private final AtomicInteger reads = new AtomicInteger(), found = new AtomicInteger();
 
-    @Override
-    public String name() {
-        return "Lodistance";
+    LodistanceWorld() {
+        super("Lodistance");
     }
 
     @Override
@@ -44,18 +40,8 @@ final class LodistanceWorld implements FarWorldSource {
     }
 
     @Override
-    public boolean available() {
-        if (broken) return false;
-        if (!LodistanceLink.linked()) {
-            failure = "not the version this mod knows";
-            return false;
-        }
-        return true;
-    }
-
-    @Override
-    public @Nullable String failure() {
-        return failure;
+    protected boolean link() {
+        return LodistanceLink.linked();
     }
 
     @Override
@@ -116,6 +102,11 @@ final class LodistanceWorld implements FarWorldSource {
         }
         known.put(id, state);
         return state;
+    }
+
+    @Override
+    public boolean knowsBiomes() {
+        return false;
     }
 
     @Override
@@ -201,9 +192,6 @@ final class LodistanceWorld implements FarWorldSource {
 
     @Override
     public void fail(Throwable e) {
-        if (broken) return;
-        broken = true;
-        failure = String.valueOf(e);
-        LivingHorizonClient.LOGGER.warn("Reading Lodistance's world failed, turned off for this session", e);
+        off(e);
     }
 }

@@ -72,12 +72,137 @@ noise = 10
 tolerance = 16
 max_pixels = 12
 
+# Distant Horizons again, with no shader pack from start to end, its newest version then the older
+# ones players keep for years: what the mod does with one version must not break the others (CLAUDE.md,
+# "A newer version of a mod never breaks the older ones"). A shader pack hides some of it: it turns
+# Distant Horizons' fade off. `project@2.3` is the newest 2.3.x. One version per change in how the mod
+# reads Distant Horizons:
+#   2.3: the oldest supported, its database out of reach; 2.4: its database read, the oldest most played;
+#   3.2: before its rendering engines (3.3), no depth layout; 3.4: before coarse land fills holes (3.5)
+# `scenarios` are game tests `run` plays after the others, in the same game: one that fails marks the
+# game failed, with no reference needed. `nodes` are where the profile is played, unless `--nodes` says.
+[profiles.dh-plain]
+mods = ["sodium", "distanthorizons"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-2.3"]
+mods = ["sodium", "distanthorizons@2.3"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.20.1-forge", "1.21.1", "1.21.4", "1.21.8"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-2.4"]
+mods = ["sodium", "distanthorizons@2.4"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.20.1-forge", "1.21.1", "1.21.1-neoforge", "1.21.4", "1.21.11"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-3.2"]
+mods = ["sodium", "distanthorizons@3.2"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.21.1", "1.21.4", "1.21.11", "26.1.x", "26.2.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."dh-3.4"]
+mods = ["sodium", "distanthorizons@3.4"]
+optional = ["indium"]
+scenarios = ["dhhill", "guessedground"]
+nodes = ["1.20.1", "1.21.1", "1.21.4", "1.21.11", "26.1.x", "26.2.x", "26.3.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
 [profiles.voxy]
 mods = ["sodium", "iris", "voxy"]
 shaderpacks = ["photon-shader", "complementary-reimagined"]
 noise = 10
 tolerance = 16
 max_pixels = 12
+
+# Voxy again, with no shader pack: its newest version, then the older ones players keep, one per change
+# in how the mod reads Voxy. Each takes one or two versions of Sodium, which `run` and `jars` find.
+#   0.1: Minecraft 1.20.4, another renderer and another world (`jars` alone: no game test there);
+#   0.2.5: its renderer handed over by the game's level renderer; 0.2.13: before it says how its depth is
+#   laid out (0.2.15); 0.2.16: before it is handed textures to draw into (0.2.17); 0.2.18: before its fog
+#   modes (0.2.19); 0.2.20: the newest before 0.2.21
+[profiles.voxy-plain]
+mods = ["sodium", "voxy"]
+scenarios = ["voxyhill", "voxyreload"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.1"]
+mods = ["sodium", "voxy@0.1"]
+nodes = ["1.20.4"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.5"]
+mods = ["sodium", "voxy@0.2.5"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["1.21.8", "1.21.10"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.13"]
+mods = ["sodium", "voxy@0.2.13"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["1.21.11"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.16"]
+mods = ["sodium", "voxy@0.2.16"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["26.1.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+[profiles."voxy-0.2.18"]
+mods = ["sodium", "voxy@0.2.18"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["26.2.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
+
+# No Iris goes with 0.2.21 on 26.3 (it refuses 1.12, and the Sodium it takes refuses those before):
+# the shader packs are played with 0.2.20 there.
+[profiles."voxy-0.2.20-shaders"]
+mods = ["sodium@0.9.2", "iris@1.11", "voxy@0.2.20"]
+shaderpacks = ["photon-shader", "complementary-reimagined"]
+scenarios = ["voxyhill"]
+nodes = ["26.3.x"]
+noise = 10
+tolerance = 16
+max_pixels = 12
+
+[profiles."voxy-0.2.20"]
+# It says it takes Sodium 0.9.3, and crashes with it as a world opens.
+mods = ["sodium@0.9.2", "voxy@0.2.20"]
+scenarios = ["voxyhill", "voxyreload"]
+nodes = ["26.3.x"]
+noise = 2
+tolerance = 6
+max_pixels = 4
 
 # Thousands of mobs foreseen in a usual world, seen from one view (`jars` only, CROWD_VERSION in
 # jars.py): for what a crowd costs. Asked for by name, `--profiles crowd`.
