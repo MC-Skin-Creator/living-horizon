@@ -417,7 +417,7 @@ SCENES = {
         {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]}),
     "islands": Scene(islands, "the_end", "complementary", args={"clouds": 600, "settings": {"seedMobs": True}}),
     "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 610, "settings": {"seedMobs": True}, "marks": {
-        "first": {"group": "enders1", "rank": 13, "up": 3.1}, "second": {"copy": "9302a9f0-c699-34bf-bd6f-f471212d0000", "up": 3.1},
+        "first": {"group": "enders1", "rank": 13, "up": 3.1}, "second": {"copy": "b7970766-df58-3861-a1b5-0eb9cb2a0001", "up": 3.1},
         "third": {"copy": "445adcfb-4a60-3395-bd6b-92dc9ac40000", "up": 3.1}}}),
     "players": Scene(players, time=9200, args={"clouds": 640, "marks": {"player": {"online": 0, "up": 0.6}}, "online": [
         {"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}

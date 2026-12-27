@@ -64,6 +64,13 @@ public final class Film implements Script {
             return null;
         });
         Stage.go(track.at(start - lead), dimension);
+        int stops = 0;
+        for (int round = 0; round < 3; round++) {
+            Thread.sleep(1500);
+            if (Meeting.strangers(dimension).isEmpty()) break;
+            stops += Meeting.all(dimension);
+            Stage.go(track.at(start - lead), dimension);
+        }
         List<JsonObject> friends = objects(a, "online"), near = objects(a, "actors");
         List<Online> online = Online.join(friends, dimension);
         Director.server(server -> {
@@ -81,10 +88,13 @@ public final class Film implements Script {
             followed.find(Cast.level(server, dimension));
             return null;
         });
+        Director.whole(true);
         String settled = settle(a.has("settle") ? a.get("settle").getAsDouble() : 3, followed, dimension);
         List<Actor> actors = Director.client(minecraft -> Actor.enter(minecraft.level, near, start - lead));
         List<Actor.Mount> horses = !a.has("horses") ? List.of()
                 : Director.client(minecraft -> Actor.herd(minecraft.level, a.getAsJsonObject("horses"), start - lead));
+        // Asked for with the name of a kind: every figure of it, halfway through.
+        JsonArray doubles = new JsonArray();
         try {
             JsonObject report = Director.roll(new Take() {
                 @Override
@@ -152,14 +162,18 @@ public final class Film implements Script {
 
                 @Override
                 public Map<String, Vec3> marks(Minecraft minecraft, double t, float partialTick) {
+                    if (a.has("doubles") && doubles.isEmpty() && t > frames / (double) fps / 2) doubles.addAll(Doubles.list(minecraft, a.get("doubles").getAsString()));
                     return followed.at(minecraft, partialTick);
                 }
             });
-            report.addProperty("settled", settled + ", " + gone + " copies of nobody forgotten");
+            report.addProperty("settled", settled + ", " + gone + " copies of nobody forgotten, " + stops + " stops to meet the cast, "
+                    + Meeting.strangers(dimension).size() + " never met");
             String mobs = Director.client(minecraft -> FarPlayerTracker.get().mobs().stats().toString());
             report.addProperty("mobs", mobs);
+            if (!doubles.isEmpty()) report.add("doubles", doubles);
             return report;
         } finally {
+            Director.whole(false);
             Actor.leave(actors);
             Actor.gone(horses);
             Online.leave(online);

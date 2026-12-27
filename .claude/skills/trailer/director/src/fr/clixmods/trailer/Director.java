@@ -236,6 +236,7 @@ public final class Director implements ClientModInitializer {
         held = pose;
         rolling = null;
         Clock.cut();
+        WholeFrames.want(false);
         try {
             if (now.capture != null) now.capture.close();
             if (now.notes != null) now.notes.close();
@@ -254,15 +255,25 @@ public final class Director implements ClientModInitializer {
         report.addProperty("took", Math.round(took * 10) / 10.0);
         report.addProperty("fps", Math.round(10 * (now.frames + now.lead) / took) / 10.0);
         report.addProperty("drawnAgain", now.waitedInAll);
+        report.addProperty("wholeFrames", WholeFrames.renderers());
         now.done.complete(report);
     }
 
     // What the scripts do
 
+    /** Whether frames are drawn only once their terrain is all there: while filming, and just before. */
+    public static void whole(boolean on) throws Exception {
+        client(minecraft -> {
+            WholeFrames.want(on);
+            return null;
+        });
+    }
+
     /** Films a take; its report once done. Never on the game's thread. */
     public static JsonObject roll(Take take) throws Exception {
         size(take.width(), take.height());
         hold(take.pose(-take.lead()));
+        whole(true);
         // Drawn at its size once before the first frame, on every buffer of the pack's.
         frames(3);
         Rolling next = new Rolling(take);

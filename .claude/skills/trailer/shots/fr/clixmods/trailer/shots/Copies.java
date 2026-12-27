@@ -70,7 +70,7 @@ final class Copies {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<UUID, MobMemory.Remembered> remembered() {
+    static Map<UUID, MobMemory.Remembered> remembered() {
         try {
             Field field = MobMemory.class.getDeclaredField("mobs");
             field.setAccessible(true);

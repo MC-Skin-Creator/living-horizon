@@ -28,7 +28,7 @@ import storyboard as story
 import trailer
 from camera import Pose, Preview, look
 from land import Land
-from places import DRAFTS, WORK
+from places import DRAFTS, HEAVY, WORK
 from world import SEEN, seen
 
 W, H, STEP = 640, 360, 4  # one frame drawn in four: enough to feel a move
@@ -53,8 +53,8 @@ def survey(world: str) -> Land | None:
 def eye(world: str):
     """What draws a dimension: its own blocks, or its relief alone, kept beside the survey once its colours are worked out."""
     if world in SEEN:
-        return seen(world, trailer.RUN / "saves" / trailer.WORLD, WORK / f"seen-{world}.pickle").view
-    kept = WORK / f"animatic-{world}.pickle"
+        return seen(world, trailer.RUN / "saves" / trailer.WORLD, HEAVY / f"seen-{world}.pickle").view
+    kept = HEAVY / f"animatic-{world}.pickle"
     if kept.exists() and kept.stat().st_mtime > (WORK / "survey" / world / "index.json").stat().st_mtime:
         return pickle.loads(kept.read_bytes())
     land = survey(world)

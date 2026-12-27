@@ -59,9 +59,12 @@ MOST, START_ABOVE, LEAVE_BELOW = 13, 15, 3
 # The disk the game is on, in GB: what must be left to start it, and what it leaves.
 DISK_START, DISK_LEAVE = 2.5, 1
 
-# The mods of setup.json that take Voxy's place for a look at them, in a game of their own.
+# The mods of setup.json by the game they are for: Voxy films, and for a look at it Distant Horizons takes its
+# place. Voxygen only makes the land: it sends every mob as far as its land goes, and the game draws them there
+# itself, beside the mod's copies.
 FAR = ("distanthorizons",)
-VOXY = ("voxy", "voxyworldgenv3")
+VOXY, MAKER = "voxy", "voxyworldgenv3"
+GAMES = {"mods": (*FAR, MAKER), "mods-land": FAR, **{f"mods-{far}": (VOXY, MAKER, *(other for other in FAR if other != far)) for far in FAR}}
 # Where Voxygen makes the land the cameras see: x, y, z, and how far round, in chunks.
 LAND = {"overworld": [(-1500, 200, 200, 112), (1000, 200, 425, 112)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
 OPTIONS = {
@@ -209,12 +212,12 @@ def prepare(args: argparse.Namespace) -> None:
     missing = [wanted for folder in ("mods", "shaderpacks") for wanted in SETUP[folder] if not found[wanted["file"]]]
     if missing:
         raise SystemExit("not on this computer, `python trailer.py fetch` brings them:\n" + "\n".join(f"  {wanted['file']}  {wanted['page']}" for wanted in missing))
-    for kind in ("mods", *(f"mods-{far}" for far in FAR)):
+    for kind in GAMES:
         (RUN / kind).mkdir(exist_ok=True)
         for old in (RUN / kind).glob("*.jar"):
             old.unlink()
     for mod in SETUP["mods"]:
-        if mod["id"] not in FAR:
+        if mod["id"] not in GAMES["mods"]:
             shutil.copy2(found[mod["file"]], RUN / "mods" / mod["file"])
     shutil.copy2(mod_jar(), RUN / "mods")
     for pack in SETUP["shaderpacks"]:
@@ -229,15 +232,13 @@ def prepare(args: argparse.Namespace) -> None:
     (RUN / "options.txt").write_text("".join(f"{key}:{value}\n" for key, value in OPTIONS.items()), encoding="utf-8")
     copy_world(args.reset)
     say(f"director: {build_director()}")
-    for mod in SETUP["mods"]:
-        if mod["id"] in FAR:
-            folder = RUN / f"mods-{mod['id']}"
-            shutil.copy2(found[mod["file"]], folder / mod["file"])
-            for other in SETUP["mods"]:
-                if other["id"] not in (*FAR, *VOXY):
-                    os.link(RUN / "mods" / other["file"], folder / other["file"])
-            for name in ("lhdirector.jar", mod_jar().name):
-                os.link(RUN / "mods" / name, folder / name)
+    for kind, without in GAMES.items():
+        for mod in SETUP["mods"]:
+            here = RUN / "mods" / mod["file"]
+            if kind != "mods" and mod["id"] not in without:
+                os.link(here, RUN / kind / mod["file"]) if here.exists() else shutil.copy2(found[mod["file"]], RUN / kind / mod["file"])
+        for name in ("lhdirector.jar", mod_jar().name) if kind != "mods" else ():
+            os.link(RUN / "mods" / name, RUN / kind / name)
     say("mods: " + ", ".join(sorted(p.name for p in (RUN / "mods").glob("*.jar"))))
 
 
@@ -419,11 +420,16 @@ def make_land(args: argparse.Namespace) -> None:
 
 def shots() -> Path:
     """The scripts, compiled as they are now; the game loads them from there each time."""
-    into = CLASSES / f"shots-{os.getpid()}"
-    if not into.exists():
+    sources = sorted((HERE / "shots").rglob("*.java"))
+    known = hashlib.sha256(mod_jar().read_bytes())
+    for source in sources + sorted((HERE / "director" / "src").rglob("*.java")):
+        known.update(source.read_bytes())
+    into = CLASSES / f"shots-{known.hexdigest()[:12]}"
+    if not (into / "whole").exists():
         for old in CLASSES.glob("shots-*"):
             shutil.rmtree(old, ignore_errors=True) if old.is_dir() else old.unlink(missing_ok=True)
-        compile_java(sorted((HERE / "shots").rglob("*.java")), into, os.pathsep.join([str(CLASSES / "director"), class_path()]))
+        compile_java(sources, into, os.pathsep.join([str(CLASSES / "director"), class_path()]))
+        (into / "whole").touch()
     return into
 
 
@@ -564,7 +570,7 @@ def film(args: argparse.Namespace) -> None:
     for name in args.takes:
         take = story.TAKES[name]
         dress(scenes.PACKS[take.pack or scenes.SCENES[take.scene].pack], scenes.SCENES[take.scene])
-        wanted = filmed(name, args.height)
+        wanted = {**filmed(name, args.height), **({"doubles": args.doubles} if args.doubles else {})}
         for codec in (CODEC, CODEC, CODEC_CPU):
             try:
                 say(f"{name}: " + json.dumps(play("Film", {**wanted, "codec": codec}), ensure_ascii=False))
@@ -588,7 +594,7 @@ def main() -> int:
     one = commands.add_parser("game")
     one.add_argument("--memory", default="3g")
     one.add_argument("--world", default=WORLD)
-    one.add_argument("--far", default="", choices=["", *FAR], help="another mod than Voxy for the far terrain")
+    one.add_argument("--far", default="", choices=["", "land", *FAR], help="another mod than Voxy for the far terrain; land: with Voxygen, to make it")
     one.add_argument("--pack", default="", help="the shader pack to start with, by its short name in scenes.py")
     one.add_argument("--jvm", action="append", default=[])
     one.set_defaults(call=game)
@@ -616,6 +622,7 @@ def main() -> int:
     one = commands.add_parser("film")
     one.add_argument("takes", nargs="+")
     one.add_argument("--height", type=int, default=1440)
+    one.add_argument("--doubles", default="", help="a kind of mob: lists every figure of it halfway through")
     one.add_argument("--wait", type=float, default=100)
     one.set_defaults(call=film)
     one = commands.add_parser("stop")
