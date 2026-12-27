@@ -2,6 +2,69 @@
 
 ## Prochaine version
 
+## 0.24.0 — 2026-12-27
+
+### Serveur
+
+#### Ajouts
+- Ajout des joueurs déconnectés sur la barre de localisation des joueurs qui ont le mod. Les propriétaires de serveur peuvent le désactiver avec `offlineInLocatorBar` dans `config/livinghorizon-server.json`, et personne n'y est indiqué là où la règle du jeu de la barre de localisation est désactivée. (Minecraft 1.21.6 et suivants.) (#572)
+
+#### Corrections
+- Correction des joueurs qui viennent de mourir, affichés debout là où ils sont tombés jusqu'à leur réapparition. (#548)
+- Correction des renards, grenouilles, loups, vaches, cochons et poules lointains partagés par le serveur qui apparaissaient avec leur apparence habituelle au lieu de celle de leur biome. (#571)
+
+### Client
+
+#### Ajouts
+- Ajout d'*Apparition progressive* : les créatures lointaines apparaissent et disparaissent peu à peu, au lieu d'un seul coup, quand elles entrent dans la distance où elles sont affichées ou en sortent. Activé par défaut, dans *Général*, pour les créatures simplifiées ; à travers une longue-vue, elles apparaissent toujours d'un seul coup. (#573)
+- Ajout de la prise en charge de Minecraft 26.4.1, sur Fabric, NeoForge et Forge. (#555)
+- Ajout des joueurs déconnectés les plus proches sur la barre de localisation, par un anneau creux là où les joueurs en ligne sont un point plein, avec *Hors ligne sur la barre* pour les masquer. La barre s'affiche maintenant même sans personne d'autre en ligne. Sur un serveur sans le mod, ou avec une version plus ancienne, ils n'apparaissent que lorsque la barre est déjà affichée. (Minecraft 1.21.6 et suivants.) (#572)
+- Ajout de vos FPS dans le coin des réglages du mod, pour voir ce que coûte chacun. (#558)
+- Ajout de *FPS cible*, désactivé par défaut : choisissez un nombre de FPS, et le mod affiche plus de créatures, d'entités, de joueurs et d'oiseaux lointains, et plus loin, tant que le jeu suit, et moins quand il est plus lent. Les réglages le montrent en direct, et les vôtres reviennent dès que vous le désactivez. (#558)
+- Ajout de la mémoire vidéo restante de votre carte graphique, toujours visible au-dessus des options, avec ce que prennent environ les images simplifiées selon les réglages choisis, et une erreur quand elle est pleine ou quand ces réglages peuvent en prendre plus qu'il n'en reste. Certaines cartes graphiques n'indiquent pas combien de mémoire est libre. (#558)
+- Ajout d'un message d'accueil la première fois que vous ouvrez les réglages du mod, avec un lien vers le serveur Discord, pour poser une question, signaler un problème ou aider à améliorer le mod. (#537)
+
+#### Changements
+- Les grandes foules de créatures lointaines prennent bien moins de temps au jeu, qu'elles soient hors du champ de vision, cachées derrière les collines ou immobiles. Avec *Créatures devinées* activé et une grande *Distance d'affichage des créatures*, le jeu ne saccade plus non plus légèrement chaque seconde. (#531)
+- Les créatures devinées ont maintenant l'apparence du biome où elles se trouvent : renards, grenouilles, loups (Minecraft 1.20.6 et plus), vaches, cochons et poules (Minecraft 1.21.5 et plus). (#571)
+- Les créatures devinées marchent maintenant jusqu'aux vraies créatures quand vous approchez, au lieu de disparaître quand les vraies apparaissent. Quand elles sont plus nombreuses que les vraies, celles en trop rejoignent les vraies créatures de leur espèce toutes proches, ou disparaissent. (#571)
+- *Ignorer cachés* pèse moins sur vos FPS, surtout sans Voxy, Distant Horizons ni autre mod de terrain lointain. (Avec OpenGL.) (#549)
+- L'écran *Images simplifiées* change d'apparence : cherchez une figure, tournez-la à la souris pour la voir de tous les côtés et regardez chacune de ses images. Il s'ouvre aussi depuis *Paramètres de débogage*. (#558)
+- Regarder dans une longue-vue ne redonne plus aux créatures lointaines leur modèle 3D complet : *Distance de simplification* et *Taille de simplification* s'y appliquent désormais comme partout ailleurs. (#565)
+- La mémoire vidéo des images simplifiées suit désormais ce que votre carte graphique a de libre, et une partie est rendue quand elle vient à manquer. Désactivez *Mémoire des images automatique* pour la régler vous-même ; les valeurs que vous aviez déjà changées sont conservées. (#558)
+
+#### Corrections
+- Correction des bateaux lointains dessinés une fois par joueur à bord, ou qui tournaient quand un joueur à bord regardait autour de lui. (#548)
+- Correction d'une copie debout d'une créature qui apparaissait un instant près de l'endroit où elle venait de mourir. (#548)
+- Correction de *Deviner les créatures* qui ne se terminait jamais sur un serveur partageant sa seed, sans plus aucune créature devinée jusqu'à la reconnexion. (#571)
+- Correction des créatures lointaines qui flottaient dans le ciel là où le terrain n'est pas encore chargé, dans la distance de rendu. (#571)
+- Correction des créatures au-delà de *Distance d'affichage des créatures* encore dessinées en images simplifiées tant que le serveur les envoyait. (#573)
+- Correction des créatures lointaines qui apparaissaient en modèle 3D complet pendant la création de leurs images simplifiées, ce qui ralentissait le jeu quand elles étaient des milliers, avec ou sans shaders. Elles apparaissent désormais une fois leur image prête. (#565)
+- Correction des créatures qui marchent en images octaédriques et paraissaient étirées ou coupées à chaque pas vues d'en haut, avec *Images animées* activé. Leur marche prend un peu plus de mémoire vidéo. (#532)
+- Correction de *Distance d'affichage des créatures* et *Créatures max* qui n'affichaient pas plus de créatures avant la fermeture des réglages, en solo. (#558)
+- Correction des yeux des endermen qui paraissaient plus grands et plus lumineux sur les images octaédriques que sur leurs modèles 3D. (Sans shaders.) (#544)
+- Correction d'un bord sombre autour des slimes et des autres parties translucides des images simplifiées. (#544)
+- Correction des images simplifiées des villageois lointains qui perdaient parfois les habits de leur biome ou de leur métier. (Minecraft 1.21.9 et plus.) (#514)
+- Correction de la longue-vue qui faisait dessiner des milliers de créatures lointaines autour de ce qu'elle montre, ce qui ralentissait le jeu. (#565)
+- Autres corrections et améliorations.
+
+#### Compatibilité
+- **Packs de shaders**: Correction des créatures lointaines qui gardaient encore leur modèle 3D quand des milliers étaient en vue avec *Créatures simplifiées* sur *Octaédrique*. Leurs images peuvent désormais être un peu moins nettes dans de telles foules, et prendre jusqu'à 256 Mo de mémoire vidéo. (#565)
+- **Distant Horizons**: Ajout de la prise en charge de la version 3.5 et de sa distance d'affichage bien plus grande : avec *Sur terrain seulement* activé, les créatures lointaines ne restent plus cachées sur les terres lointaines qu'il affiche avec peu de détails. (#563)
+- **Distant Horizons**: Correction des créatures lointaines qui disparaissaient devant son relief, sans shaders et avec *Masquer par le relief* activé. (Minecraft 26.2 et antérieures.) (#563)
+- **Distant Horizons**: Correction des créatures lointaines parfois lentes à apparaître ou à se mettre à marcher. (Distant Horizons 2.4 à 3.2.) (#563)
+- **Distant Horizons**: Correction des créatures lointaines visibles à travers ses collines avec ses versions 3.0 à 3.2. (Minecraft 26.1.) (#563)
+- **Distant Horizons**: Correction des créatures lointaines sans son brouillard, nettes sur son relief embrumé. (Minecraft 1.21.3 à 1.21.11.) (#563)
+- **Distant Horizons**: Correction de la disparition de toutes les créatures lointaines, avec *Sur terrain seulement* activé, quand il passe à une version que Living Horizon ne sait pas encore lire. De même avec Voxy, Lodistance, Farfield, Far View et Ecstatic. (#563, #569)
+- **Voxy et Distant Horizons**: Ajout des créatures devinées sur les serveurs sans le mod, ou qui ne partagent pas leur seed, d'après les biomes du terrain lointain. Elles correspondent à l'endroit, mais ne sont pas les vraies créatures du serveur. (#571)
+- **Distant Horizons**: Correction des mouettes absentes des côtes lointaines. (#571)
+- **Forge**: Ajout de la prise en charge de Minecraft 26.4 également. (#555)
+- **Ixeris**: Correction des images simplifiées des créatures lointaines qui apparaissaient entièrement rouges. (Minecraft 26.3 et plus.) (#514)
+- **Packs de shaders**: Correction des images octaédriques des créatures lointaines qui paraissaient plus claires et plus plates que leurs modèles 3D, surtout de jour, et dont les yeux lumineux s'éteignaient la nuit. (Minecraft 1.21.6 et plus.) (#544)
+- **Small Ships**: Correction des navires lointains avec des joueurs à bord, dessinés plusieurs fois, décalés ou tournés dans le mauvais sens. (#548)
+- **Voxy**: Correction des créatures lointaines qui n'apparaissaient jamais au-delà de la distance d'affichage avec ses anciennes versions. (Voxy 0.2.6 et antérieures.) (#569)
+- **Voxy**: Correction du jeu qui se figeait définitivement quand vous désactivez Voxy dans ses paramètres, ou le rechargez avec `/voxy reload`, en étant dans un monde. (#569)
+
 ## 0.23.0 — 2026-12-25
 
 ### Client

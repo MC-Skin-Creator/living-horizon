@@ -2,6 +2,69 @@
 
 ## Prossima versione
 
+## 0.24.0 — 2026-12-27
+
+### Server
+
+#### Aggiunte
+- Aggiunti i giocatori disconnessi alla barra localizzatrice dei giocatori con la mod. I proprietari dei server possono disattivarlo con `offlineInLocatorBar` in `config/livinghorizon-server.json`, e nessuno viene indicato dove la regola di gioco della barra localizzatrice è disattivata. (Minecraft 1.21.6 e successivi.) (#572)
+
+#### Correzioni
+- Risolto un problema per cui i giocatori appena morti venivano mostrati in piedi dove erano caduti finché non rinascevano. (#548)
+- Risolto un problema per cui le volpi, le rane, i lupi, le mucche, i maiali e le galline lontani condivisi dal server apparivano con l'aspetto abituale invece di quello del loro bioma. (#571)
+
+### Client
+
+#### Aggiunte
+- Aggiunta l'opzione *Comparsa graduale*: le creature lontane compaiono e scompaiono a poco a poco, invece che di colpo, quando entrano nella distanza a cui sono mostrate o ne escono. Attiva di default, in *Generale*, per le creature semplificate; attraverso un cannocchiale compaiono comunque di colpo. (#573)
+- Aggiunto il supporto per Minecraft 26.4.1, su Fabric, NeoForge e Forge. (#555)
+- Aggiunti i giocatori disconnessi più vicini alla barra localizzatrice, con un anello vuoto dove quelli connessi sono un punto pieno, e *Disconnessi sulla barra* per toglierli. La barra appare ora anche senza nessun altro connesso. Su un server senza la mod, o con una versione precedente, compaiono solo quando la barra è già visibile. (Minecraft 1.21.6 e successivi.) (#572)
+- Aggiunti i tuoi FPS nell'angolo delle opzioni della mod, per vedere quanto costa ciascuna. (#558)
+- Aggiunta l'opzione *FPS obiettivo*, disattivata di default: scegli una frequenza e la mod disegna più creature, entità, giocatori e uccelli lontani, e più distanti, finché il gioco regge, e meno quando è più lento. Le opzioni lo mostrano in diretta, e le tue tornano appena la disattivi. (#558)
+- Aggiunta la memoria video rimasta sulla tua scheda grafica, sempre visibile sopra le impostazioni, con quanto occupano all'incirca le immagini semplificate con le impostazioni scelte, e un errore quando è piena o quando queste impostazioni possono occuparne più di quanta ne resta. Non tutte le schede grafiche dicono quanta è libera. (#558)
+- Aggiunto un messaggio di benvenuto la prima volta che apri le opzioni della mod, con un link al server Discord, per fare una domanda, segnalare un problema o aiutare a migliorare la mod. (#537)
+
+#### Modifiche
+- Le grandi folle di creature lontane occupano molto meno tempo del gioco, che siano fuori dalla vista, nascoste dietro le colline o ferme. Con *Creature indovinate* attivo e una *Visibilità creature* ampia, il gioco inoltre non ha più un piccolo scatto ogni secondo. (#531)
+- Le creature indovinate ora hanno l'aspetto del bioma in cui si trovano: volpi, rane, lupi (Minecraft 1.20.6 e successive), mucche, maiali e galline (Minecraft 1.21.5 e successive). (#571)
+- Le creature indovinate ora camminano fino alle creature vere quando ti avvicini, invece di sparire quando compaiono quelle vere. Se sono più di quelle vere, quelle in eccesso si uniscono alle creature vere della loro specie lì vicino, o spariscono. (#571)
+- *Salta creature nascoste* pesa meno sugli FPS, soprattutto senza Voxy, Distant Horizons o un'altra mod di terreno lontano. (Con OpenGL.) (#549)
+- La schermata *Immagini semplificate* ha un nuovo aspetto: cerca una figura, girala con il mouse per vederla da ogni lato e guarda ognuna delle sue immagini. Si apre anche da *Opzioni diagnostiche*. (#558)
+- Guardare attraverso un cannocchiale non riporta più le creature lontane al loro modello 3D completo: *Distanza di semplificazione* e *Dimensione di semplificazione* ora valgono lì come altrove. (#565)
+- La memoria video delle immagini semplificate segue ora quella libera sulla tua scheda grafica, e una parte viene restituita quando sta per finire. Disattiva *Memoria immagini automatica* per impostarla tu; i valori che avevi già cambiato restano. (#558)
+
+#### Correzioni
+- Risolto un problema per cui le barche lontane venivano disegnate una volta per ogni giocatore a bordo, o giravano quando un giocatore a bordo si guardava intorno. (#548)
+- Risolto un problema per cui una copia in piedi di una creatura appariva per un attimo vicino a dove era appena morta. (#548)
+- Risolto un problema per cui *Indovina creature* non finiva mai su un server che condivide il suo seme, senza più creature indovinate fino al rientro. (#571)
+- Corrette le creature lontane che fluttuavano nel cielo dove il terreno non è ancora stato caricato, entro la distanza di rendering. (#571)
+- Risolto un problema per cui le creature oltre *Visibilità creature* venivano ancora disegnate come immagini semplificate finché il server le inviava. (#573)
+- Risolto un problema per cui le creature lontane apparivano come modelli 3D completi mentre venivano create le loro immagini semplificate, rallentando il gioco quando erano migliaia, con o senza shader. Ora appaiono quando la loro immagine è pronta. (#565)
+- Risolto un problema per cui le creature che camminano nelle immagini ottaedriche apparivano allungate o tagliate a ogni passo viste dall'alto, con *Immagini animate* attivo. La loro camminata occupa un po' più di memoria video. (#532)
+- Corretto: *Visibilità creature* e *Limite creature* non mostravano più creature finché non si chiudevano le opzioni, in giocatore singolo. (#558)
+- Risolto un problema per cui gli occhi degli enderman sembravano più grandi e luminosi nelle immagini ottaedriche che nei loro modelli 3D. (Senza shader.) (#544)
+- Risolto un bordo scuro attorno alle gelatine e alle altre parti trasparenti delle immagini semplificate. (#544)
+- Risolto un problema per cui le immagini semplificate dei villici lontani perdevano a volte gli abiti del loro bioma o della loro professione. (Minecraft 1.21.9 e successive.) (#514)
+- Risolto un problema per cui guardare attraverso un cannocchiale faceva disegnare migliaia di creature lontane attorno a ciò che mostra, rallentando il gioco. (#565)
+- Altre correzioni e miglioramenti.
+
+#### Compatibilità
+- **Pacchetti di shader**: Risolto un problema per cui le creature lontane mantenevano ancora il loro modello 3D quando ce n'erano migliaia in vista con *Creature semplificate* su *Ottaedrico*. In folle simili le loro immagini possono ora essere un po' meno nitide e occupare fino a 256 MB di memoria video. (#565)
+- **Distant Horizons**: Aggiunto il supporto per la versione 3.5 e la sua distanza di visibilità molto più ampia: con *Solo sul terreno* attivo, le creature lontane non restano più nascoste sulle terre lontane che mostra con pochi dettagli. (#563)
+- **Distant Horizons**: Risolto un problema per cui le creature lontane sparivano davanti al suo terreno, senza shader e con *Nascondi dietro i rilievi* attivo. (Minecraft 26.2 e precedenti.) (#563)
+- **Distant Horizons**: Risolto un problema per cui le creature lontane a volte tardavano ad apparire o a mettersi a camminare. (Distant Horizons da 2.4 a 3.2.) (#563)
+- **Distant Horizons**: Risolto un problema per cui le creature lontane si vedevano attraverso le sue colline con le sue versioni da 3.0 a 3.2. (Minecraft 26.1.) (#563)
+- **Distant Horizons**: Risolto un problema per cui le creature lontane non avevano la sua nebbia e risultavano nitide sul suo terreno annebbiato. (Minecraft da 1.21.3 a 1.21.11.) (#563)
+- **Distant Horizons**: Risolto un problema per cui tutte le creature lontane sparivano, con *Solo sul terreno* attivo, quando passa a una versione che Living Horizon non sa ancora leggere. Lo stesso con Voxy, Lodistance, Farfield, Far View ed Ecstatic. (#563, #569)
+- **Voxy e Distant Horizons**: Aggiunte le creature indovinate sui server senza la mod, o che non condividono il loro seme, in base ai biomi del terreno lontano. Sono adatte al luogo, ma non sono le vere creature del server. (#571)
+- **Distant Horizons**: Risolto un problema per cui i gabbiani mancavano dalle coste lontane. (#571)
+- **Forge**: Aggiunto il supporto anche per Minecraft 26.4. (#555)
+- **Ixeris**: Risolto un problema per cui le immagini semplificate delle creature lontane apparivano completamente rosse. (Minecraft 26.3 e successive.) (#514)
+- **Pacchetti di shader**: Risolto un problema per cui le immagini ottaedriche delle creature lontane sembravano più chiare e piatte dei loro modelli 3D, soprattutto di giorno, e i loro occhi luminosi si spegnevano di notte. (Minecraft 1.21.6 e successive.) (#544)
+- **Small Ships**: Risolto un problema per cui le navi lontane con giocatori a bordo venivano disegnate più volte, fuori posto o girate nel verso sbagliato. (#548)
+- **Voxy**: Risolto un problema per cui le creature lontane non apparivano mai oltre la distanza di visibilità con le sue versioni più vecchie. (Voxy 0.2.6 e precedenti.) (#569)
+- **Voxy**: Risolto un problema per cui il gioco si bloccava definitivamente quando disattivi Voxy nelle sue impostazioni, o lo ricarichi con `/voxy reload`, mentre sei in un mondo. (#569)
+
 ## 0.23.0 — 2026-12-25
 
 ### Client

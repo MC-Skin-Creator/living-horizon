@@ -2,6 +2,69 @@
 
 ## Następna wersja
 
+## 0.24.0 — 2026-12-27
+
+### Serwer
+
+#### Dodano
+- Dodano graczy offline na pasku nawigacyjnym graczy z modem. Właściciele serwerów mogą to wyłączyć opcją `offlineInLocatorBar` w `config/livinghorizon-server.json`, a tam, gdzie zasada gry dla paska nawigacyjnego jest wyłączona, nikt nie jest wskazywany. (Minecraft 1.21.6 i nowsze.) (#572)
+
+#### Poprawki
+- Naprawiono graczy, którzy właśnie zginęli i aż do odrodzenia byli widoczni, jak stoją w miejscu śmierci. (#548)
+- Naprawiono odległe lisy, żaby, wilki, krowy, świnie i kurczaki udostępniane przez serwer, które miały zwykły wygląd zamiast wyglądu ze swojego biomu. (#571)
+
+### Klient
+
+#### Dodano
+- Dodano opcję *Stopniowe pojawianie*: odległe stworzenia pojawiają się i znikają stopniowo, a nie nagle, gdy wchodzą w zasięg, w którym są wyświetlane, lub go opuszczają. Domyślnie włączona, w sekcji *Ogólne*, dla uproszczonych stworzeń; przez lunetę nadal pojawiają się od razu. (#573)
+- Dodano obsługę Minecrafta 26.4.1 na Fabric, NeoForge i Forge. (#555)
+- Dodano najbliższych graczy offline na pasku nawigacyjnym jako pusty pierścień, tam gdzie gracze online są pełną kropką, z opcją *Offline na pasku*, aby ich ukryć. Pasek pojawia się teraz nawet bez nikogo innego online. Na serwerze bez moda lub ze starszą wersją widać ich tylko wtedy, gdy pasek jest już widoczny. (Minecraft 1.21.6 i nowsze.) (#572)
+- Dodano liczbę FPS w rogu opcji moda, by było widać, ile kosztuje każda z nich. (#558)
+- Dodano *Docelowe FPS*, domyślnie wyłączone: wybierz liczbę FPS, a mod rysuje więcej odległych stworzeń, bytów, graczy i ptaków oraz dalej, dopóki gra nadąża, a mniej, gdy działa wolniej. Opcje pokazują to na bieżąco, a twoje wracają, gdy tylko je wyłączysz. (#558)
+- Dodano wolną pamięć wideo karty graficznej, zawsze widoczną nad ustawieniami, z tym, ile mniej więcej zajmują uproszczone obrazy przy wybranych ustawieniach, oraz błędem, gdy jest pełna lub gdy te ustawienia mogą zająć więcej, niż zostało. Nie każda karta graficzna podaje, ile jest wolne. (#558)
+- Dodano wiadomość powitalną przy pierwszym otwarciu ustawień moda, z linkiem do serwera Discord, aby zadać pytanie, zgłosić problem lub pomóc ulepszyć moda. (#537)
+
+#### Zmiany
+- Duże tłumy odległych stworzeń zajmują grze znacznie mniej czasu, niezależnie od tego, czy są poza polem widzenia, ukryte za wzgórzami, czy stoją w miejscu. Przy włączonych *Zgadnięte stworzenia* i dużym *Zasięg render. stworzeń* gra nie przycina już też lekko co sekundę. (#531)
+- Zgadnięte stworzenia mają teraz wygląd odpowiadający biomowi, w którym stoją: lisy, żaby, wilki (Minecraft 1.20.6 i nowsze), krowy, świnie i kurczaki (Minecraft 1.21.5 i nowsze). (#571)
+- Zgadnięte stworzenia podchodzą teraz do prawdziwych, gdy się zbliżasz, zamiast znikać, gdy pojawiają się prawdziwe. Gdy jest ich więcej niż prawdziwych, nadmiarowe dołączają do pobliskich prawdziwych stworzeń swojego gatunku albo znikają. (#571)
+- *Pomijaj zasłonięte* mniej obciąża liczbę klatek, zwłaszcza bez Voxy, Distant Horizons lub innego moda dalekiego terenu. (Z OpenGL.) (#549)
+- Ekran *Uproszczone obrazy* ma nowy wygląd: wyszukaj postać, obróć ją myszą, aby zobaczyć ją z każdej strony, i obejrzyj każdy z jej obrazów. Otwiera się też z *Opcje debugowania*. (#558)
+- Patrzenie przez lunetę nie przywraca już odległym stworzeniom pełnych modeli 3D: *Odległość uproszczenia* i *Rozmiar uproszczenia* obowiązują tam teraz tak jak wszędzie indziej. (#565)
+- Pamięć wideo uproszczonych obrazów zależy teraz od tego, ile ma wolne karta graficzna, a część jest zwalniana, gdy zaczyna jej brakować. Wyłącz *Automatyczna pamięć obrazów*, aby ustawić ją samodzielnie; wartości zmienione wcześniej zostają zachowane. (#558)
+
+#### Poprawki
+- Naprawiono odległe łodzie rysowane osobno dla każdego gracza na pokładzie lub obracające się, gdy gracz na pokładzie się rozglądał. (#548)
+- Naprawiono stojącą kopię stworzenia, która pojawiała się na chwilę w pobliżu miejsca, gdzie właśnie zginęło. (#548)
+- Naprawiono *Zgadnij stworzenia*, które nigdy się nie kończyło na serwerze udostępniającym ziarno, przez co nie zgadywano już stworzeń aż do ponownego dołączenia. (#571)
+- Naprawiono odległe stworzenia unoszące się na niebie tam, gdzie teren nie został jeszcze wczytany, w zasięgu renderowania. (#571)
+- Naprawiono stworzenia poza ustawieniem *Zasięg render. stworzeń*, które nadal były rysowane jako uproszczone obrazy, dopóki serwer je wysyłał. (#573)
+- Naprawiono odległe stworzenia, które pojawiały się jako pełne modele 3D podczas tworzenia ich uproszczonych obrazów, co przy tysiącach stworzeń spowalniało grę, z shaderami i bez nich. Teraz pojawiają się, gdy ich obraz jest gotowy. (#565)
+- Naprawiono idące stworzenia na obrazach oktaedrycznych, które widziane z góry wyglądały na rozciągnięte lub ucięte przy każdym kroku, z włączonymi *Animowanymi obrazami*. Ich chód zajmuje nieco więcej pamięci wideo. (#532)
+- Naprawiono *Zasięg render. stworzeń* i *Maks. stworzeń*, które w grze jednoosobowej nie pokazywały większej liczby stworzeń przed zamknięciem opcji. (#558)
+- Naprawiono oczy endermanów, które na obrazach oktaedrycznych wyglądały na większe i jaśniejsze niż na ich modelach 3D. (Bez shaderów.) (#544)
+- Naprawiono ciemną krawędź wokół szlamów i innych przezroczystych części uproszczonych obrazów. (#544)
+- Naprawiono uproszczone obrazy odległych osadników, które czasem traciły ubrania ich biomu lub zawodu. (Minecraft 1.21.9 i nowsze.) (#514)
+- Naprawiono patrzenie przez lunetę, które powodowało rysowanie tysięcy odległych stworzeń wokół tego, co pokazuje, co spowalniało grę. (#565)
+- Więcej poprawek i ulepszeń.
+
+#### Zgodność
+- **Paczki shaderów**: Naprawiono odległe stworzenia, które nadal zachowywały model 3D, gdy tysiące z nich były w zasięgu wzroku przy opcji *Uproszczone stworzenia* ustawionej na *Oktaedryczny*. W takich tłumach ich obrazy mogą być teraz nieco mniej ostre i zajmować do 256 MB pamięci wideo. (#565)
+- **Distant Horizons**: Dodano obsługę wersji 3.5 i jej znacznie większego zasięgu renderowania: przy włączonej opcji *Tylko nad terenem* odległe stworzenia nie pozostają już ukryte na dalekim lądzie pokazywanym z małą ilością szczegółów. (#563)
+- **Distant Horizons**: Naprawiono znikanie odległych stworzeń przed jego terenem, bez shaderów i przy włączonej opcji *Ukrywaj za terenem*. (Minecraft 26.2 i starsze.) (#563)
+- **Distant Horizons**: Naprawiono odległe stworzenia, które czasem z opóźnieniem pojawiały się lub zaczynały chodzić. (Distant Horizons od 2.4 do 3.2.) (#563)
+- **Distant Horizons**: Naprawiono odległe stworzenia widoczne przez jego wzgórza w jego wersjach od 3.0 do 3.2. (Minecraft 26.1.) (#563)
+- **Distant Horizons**: Naprawiono odległe stworzenia bez jego mgły, wyraźne na tle zamglonego terenu. (Minecraft od 1.21.3 do 1.21.11.) (#563)
+- **Distant Horizons**: Naprawiono znikanie wszystkich odległych stworzeń, przy włączonej opcji *Tylko nad terenem*, po jego aktualizacji do wersji, której Living Horizon jeszcze nie potrafi odczytać. Tak samo z Voxy, Lodistance, Farfield, Far View i Ecstatic. (#563, #569)
+- **Voxy i Distant Horizons**: Dodano zgadnięte stworzenia na serwerach bez moda lub takich, które nie udostępniają ziarna, na podstawie biomów odległego terenu. Pasują do miejsca, ale nie są prawdziwymi stworzeniami z serwera. (#571)
+- **Distant Horizons**: Naprawiono brak mew na odległych wybrzeżach. (#571)
+- **Forge**: Dodano obsługę także Minecrafta 26.4. (#555)
+- **Ixeris**: Naprawiono uproszczone obrazy odległych stworzeń, które wyglądały na całkowicie czerwone. (Minecraft 26.3 i nowsze.) (#514)
+- **Paczki shaderów**: Naprawiono oktaedryczne obrazy odległych stworzeń, które wyglądały jaśniej i płaściej niż ich modele 3D, zwłaszcza w dzień, a ich świecące oczy gasły w nocy. (Minecraft 1.21.6 i nowsze.) (#544)
+- **Small Ships**: Naprawiono odległe statki z graczami na pokładzie rysowane kilka razy, przesunięte lub zwrócone w złą stronę. (#548)
+- **Voxy**: Naprawiono odległe stworzenia, które z jego starszymi wersjami nigdy nie pojawiały się poza zasięgiem renderowania. (Voxy 0.2.6 i starsze.) (#569)
+- **Voxy**: Naprawiono zawieszanie się gry na dobre, gdy będąc w świecie, wyłączasz Voxy w jego ustawieniach lub przeładowujesz go poleceniem `/voxy reload`. (#569)
+
 ## 0.23.0 — 2026-12-25
 
 ### Klient

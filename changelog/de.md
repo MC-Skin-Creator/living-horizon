@@ -2,6 +2,69 @@
 
 ## Nächste Version
 
+## 0.24.0 — 2026-12-27
+
+### Server
+
+#### Hinzugefügt
+- Offline-Spieler auf der Ortungsleiste von Spielern mit der Mod hinzugefügt. Serverbetreiber können das mit `offlineInLocatorBar` in `config/livinghorizon-server.json` abschalten, und niemand wird gezeigt, wo die Spielregel für die Ortungsleiste aus ist. (Minecraft 1.21.6 und neuer.) (#572)
+
+#### Behoben
+- Fehler behoben, bei dem gerade gestorbene Spieler bis zu ihrem Wiedereinstieg stehend dort angezeigt wurden, wo sie gefallen waren. (#548)
+- Fehler behoben, bei dem ferne Füchse, Frösche, Wölfe, Kühe, Schweine und Hühner, die der Server teilt, in ihrem üblichen Aussehen statt dem ihres Bioms erschienen. (#571)
+
+### Client
+
+#### Hinzugefügt
+- Neu: *Sanftes Erscheinen*: Ferne Kreaturen erscheinen und verschwinden nach und nach statt auf einen Schlag, wenn sie in ihre Sichtweite kommen oder sie verlassen. Standardmäßig an, unter *Allgemein*, für vereinfachte Kreaturen; durch ein Fernrohr erscheinen sie weiterhin auf einen Schlag. (#573)
+- Unterstützung für Minecraft 26.4.1 hinzugefügt, mit Fabric, NeoForge und Forge. (#555)
+- Die nächsten Offline-Spieler auf der Ortungsleiste hinzugefügt, als hohler Ring, wo Online-Spieler ein voller Punkt sind, mit *Offline in Ortungsleiste* zum Abschalten. Die Leiste erscheint jetzt auch, wenn sonst niemand online ist. Auf einem Server ohne die Mod oder mit einer älteren Version erscheinen sie nur, wenn die Leiste schon zu sehen ist. (Minecraft 1.21.6 und neuer.) (#572)
+- Ihre Bildrate steht jetzt in der Ecke der Mod-Einstellungen, damit Sie sehen, was jede kostet. (#558)
+- *Ziel-FPS* hinzugefügt, standardmäßig aus: Wählen Sie eine Bildrate, und die Mod zeichnet mehr ferne Kreaturen, Objekte, Spieler und Vögel, und weiter weg, solange das Spiel mitkommt, und weniger, wenn es langsamer läuft. Die Einstellungen zeigen es live, und Ihre gelten wieder, sobald Sie es ausschalten. (#558)
+- Neu: der freie Grafikspeicher Ihrer Grafikkarte, immer sichtbar über den Einstellungen, mit dem ungefähren Bedarf der vereinfachten Bilder bei den gewählten Einstellungen und einer Fehlermeldung, wenn er voll ist oder diese Einstellungen mehr belegen können, als übrig ist. Nicht jede Grafikkarte sagt, wie viel frei ist. (#558)
+- Eine Willkommensnachricht beim ersten Öffnen der Einstellungen der Mod hinzugefügt, mit einem Link zum Discord-Server, um eine Frage zu stellen, ein Problem zu melden oder die Mod zu verbessern. (#537)
+
+#### Geändert
+- Große Mengen entfernter Kreaturen beanspruchen deutlich weniger Zeit des Spiels, ob sie außerhalb des Sichtfelds, hinter Hügeln verborgen oder stillstehend sind. Mit *Erratene Kreaturen* und einer großen *Kreaturen‐Sichtweite* ruckelt das Spiel außerdem nicht mehr jede Sekunde leicht. (#531)
+- Erratene Kreaturen haben jetzt das Aussehen des Bioms, in dem sie stehen: Füchse, Frösche, Wölfe (Minecraft 1.20.6 und neuer), Kühe, Schweine und Hühner (Minecraft 1.21.5 und neuer). (#571)
+- Erratene Kreaturen laufen jetzt zu den echten Kreaturen, wenn du näher kommst, statt zu verschwinden, sobald die echten erscheinen. Gibt es mehr von ihnen als echte, schließen sich die überzähligen den echten Kreaturen ihrer Art in der Nähe an oder verschwinden. (#571)
+- *Verdeckte auslassen* belastet die Bildrate weniger, vor allem ohne Voxy, Distant Horizons oder eine andere Mod für fernes Gelände. (Mit OpenGL.) (#549)
+- Der Bildschirm *Vereinfachte Bilder* sieht neu aus: Suchen Sie eine Figur, drehen Sie sie mit der Maus, um sie von jeder Seite zu sehen, und sehen Sie sich jedes ihrer Bilder an. Er öffnet sich auch über *Debug‐Optionen*. (#558)
+- Der Blick durch ein Fernrohr verwandelt ferne Kreaturen nicht mehr zurück in vollständige 3D-Modelle: *Vereinfachungsweite* und *Vereinfachungsgröße* gelten dort nun wie überall sonst. (#565)
+- Der Grafikspeicher der vereinfachten Bilder richtet sich jetzt danach, wie viel auf Ihrer Grafikkarte frei ist, und ein Teil wird zurückgegeben, wenn er knapp wird. Schalten Sie *Bilderspeicher automatisch* aus, um ihn selbst festzulegen; bereits geänderte Werte bleiben erhalten. (#558)
+
+#### Behoben
+- Fehler behoben, bei dem ferne Boote für jeden Spieler an Bord einmal gezeichnet wurden oder sich drehten, wenn sich ein Spieler darin umsah. (#548)
+- Fehler behoben, bei dem kurz eine stehende Kopie einer Kreatur nahe der Stelle erschien, an der sie gerade gestorben war. (#548)
+- Fehler behoben, bei dem *Kreaturen erraten* auf einem Server, der seinen Startwert teilt, nie fertig wurde und bis zum erneuten Beitreten keine Kreaturen mehr erraten wurden. (#571)
+- Entfernte Kreaturen schwebten innerhalb der Sichtweite am Himmel, wo das Gelände noch nicht geladen ist. Das ist behoben. (#571)
+- Fehler behoben, bei dem Kreaturen jenseits der *Kreaturen‐Sichtweite* weiterhin als vereinfachte Bilder gezeichnet wurden, solange der Server sie sendete. (#573)
+- Fehler behoben, bei dem ferne Kreaturen als vollständige 3D-Modelle erschienen, während ihre vereinfachten Bilder erstellt wurden, was das Spiel bei Tausenden von ihnen verlangsamte, mit oder ohne Shader. Sie erscheinen nun, sobald ihr Bild fertig ist. (#565)
+- Fehler behoben, bei dem laufende Kreaturen in Oktaeder-Bildern von oben gesehen bei jedem Schritt gestreckt oder abgeschnitten wirkten, mit *Animierte Bilder* an. Ihr Gang braucht etwas mehr Videospeicher. (#532)
+- Behoben, dass *Kreaturen‐Sichtweite* und *Max. Kreaturen* im Einzelspieler erst nach dem Schließen der Einstellungen mehr Kreaturen zeigten. (#558)
+- Fehler behoben, bei dem die Augen von Endermen auf Oktaeder-Bildern größer und heller wirkten als auf ihren 3D-Modellen. (Ohne Shader.) (#544)
+- Dunkler Rand um Schleime und andere durchscheinende Teile vereinfachter Bilder behoben. (#544)
+- Fehler behoben, bei dem vereinfachte Bilder ferner Dorfbewohner manchmal die Kleidung ihres Bioms oder Berufs verloren. (Minecraft 1.21.9 und neuer.) (#514)
+- Fehler behoben, bei dem der Blick durch ein Fernrohr Tausende ferne Kreaturen rund um den gezeigten Ausschnitt zeichnen ließ, was das Spiel verlangsamte. (#565)
+- Weitere Fehlerbehebungen und Verbesserungen.
+
+#### Kompatibilität
+- **Shaderpakete**: Fehler behoben, bei dem ferne Kreaturen weiterhin ihr 3D-Modell behielten, wenn Tausende zu sehen waren und *Vereinfachte Kreaturen* auf *Oktaeder* stand. Ihre Bilder können in solchen Mengen nun etwas weniger scharf sein und bis zu 256 MB Grafikspeicher belegen. (#565)
+- **Distant Horizons**: Neu: Unterstützung für Version 3.5 und ihre viel größere Sichtweite: Mit *Nur über Gelände* bleiben ferne Kreaturen nicht mehr verborgen, wo fernes Land mit wenig Details gezeigt wird. (#563)
+- **Distant Horizons**: Ferne Kreaturen verschwinden nicht mehr vor seinem Gelände, ohne Shader und mit aktivierter *Geländeverdeckung*. (Minecraft 26.2 und älter.) (#563)
+- **Distant Horizons**: Ferne Kreaturen erscheinen oder laufen nicht mehr manchmal erst verspätet los. (Distant Horizons 2.4 bis 3.2.) (#563)
+- **Distant Horizons**: Ferne Kreaturen sind mit seinen Versionen 3.0 bis 3.2 nicht mehr durch seine Hügel zu sehen. (Minecraft 26.1.) (#563)
+- **Distant Horizons**: Ferne Kreaturen stehen nicht mehr ohne seinen Nebel scharf vor seinem vernebelten Gelände. (Minecraft 1.21.3 bis 1.21.11.) (#563)
+- **Distant Horizons**: Mit *Nur über Gelände* verschwinden nicht mehr alle fernen Kreaturen, wenn es auf eine Version aktualisiert wird, die Living Horizon noch nicht lesen kann. Ebenso mit Voxy, Lodistance, Farfield, Far View und Ecstatic. (#563, #569)
+- **Voxy und Distant Horizons**: Neu: erratene Kreaturen auf Servern ohne die Mod oder ohne geteilten Startwert, anhand der Biome des fernen Geländes. Sie passen zum Ort, sind aber nicht die echten Kreaturen des Servers. (#571)
+- **Distant Horizons**: Fehler behoben, bei dem Möwen an fernen Küsten fehlten. (#571)
+- **Forge**: Unterstützung auch für Minecraft 26.4 hinzugefügt. (#555)
+- **Ixeris**: Fehler behoben, bei dem vereinfachte Bilder ferner Kreaturen ganz rot erschienen. (Minecraft 26.3 und neuer.) (#514)
+- **Shaderpakete**: Fehler behoben, bei dem Oktaeder-Bilder ferner Kreaturen heller und flacher als ihre 3D-Modelle wirkten, vor allem am Tag, und ihre leuchtenden Augen nachts verblassten. (Minecraft 1.21.6 und neuer.) (#544)
+- **Small Ships**: Fehler behoben, bei dem ferne Schiffe mit Spielern an Bord mehrfach, versetzt oder falsch ausgerichtet gezeichnet wurden. (#548)
+- **Voxy**: Fehler behoben, bei dem mit seinen älteren Versionen jenseits der Sichtweite nie ferne Kreaturen zu sehen waren. (Voxy 0.2.6 und älter.) (#569)
+- **Voxy**: Fehler behoben, bei dem das Spiel dauerhaft einfror, wenn du Voxy in einer Welt in seinen Einstellungen ausschaltest oder mit `/voxy reload` neu lädst. (#569)
+
 ## 0.23.0 — 2026-12-25
 
 ### Client
