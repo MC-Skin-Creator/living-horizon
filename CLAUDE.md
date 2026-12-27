@@ -908,6 +908,13 @@ come back, add it here in the same pull request: this file is what the next sess
   server says it died (`ServerMobs`, `gone`), but the positions it shared before, every 7.5 s,
   were read again (`MobMemory.sync`) and made a new copy where they had it. A copy forgotten for
   something the server's last word does not know yet sets that word aside (`MobMemory.setAside`).
+- **A standing copy beside a mob that just died** (for half a second or so, a little to the side,
+  then a puff; issue #524; also with mods that turn the dead into ragdolls, which take the mob out of
+  the world at once): the server's last word on the mobs, up to 5 s old, still had it, and the next may
+  have been gathered a second before it was sent. `MobMemory.departed` believes only the second word after a mob
+  went. One taken away without dying past 32 blocks was remembered as if out of range: `goneInSight`
+  tells the two apart in single player, by how far the server sends that kind; on a server only the
+  nearest are sure, and a farther one's copy stays until `reconcile`. The `deadmobs` scenario checks it.
 - **Distant mobs flashing up in the air, then jumping to their place** (as they come into view far
   away, for a frame): a mob the server has just sent has not ticked, and its last position
   (`xOld`) is still 0, 0, 0; the game sets it to where it is before drawing one with `tickCount` 0.
@@ -1315,6 +1322,16 @@ come back, add it here in the same pull request: this file is what the next sess
   The server names what each player rides by its id, whatever it is (a plane, a modded mount):
   named only for the shared kinds, a plane taken out of this client's sight had no id, and its
   remembered copy was drawn on its own as well as under the rider (`FarPlayer.mountFrom`).
+- **A far boat or ship drawn once per player aboard, beside its place, or turning with their look** (Small
+  Ships' above all, whose seats are far from the middle): `FarPlayer.share` names the one rider who draws the
+  mount several ride, the others only sit (`aboard`). The server may stop sending a vehicle a few ticks before
+  its riders, and the game then has them get off: `observeLive` keeps their seat 20 ticks, or the copy came
+  right under their feet. Standing still, only a living mount turns with its rider's look. The `crew` scenario
+  checks it, with `--with small-ships` on 1.21.4 too.
+- **A dead player shown standing where they fell** (until they respawn; reported with ragdoll mods): the
+  server still lists them. `PositionPublisher.update` leaves them out while `gone`, as it does the invisible:
+  Sable: Ragdolls makes a living player in a ragdoll invisible, so with *hideInvisible* off on the server
+  their copy may show. The `deadplayers` scenario checks it.
 - **A plane left in the air hovering or on the ground, when its pilot logged off flying** (the
   debug command's test players circle; a real player's plane does not): what the client sees of
   a vehicle the server moves has no motion, its last positions stop before the player leaves, and
@@ -1508,6 +1525,11 @@ come back, add it here in the same pull request: this file is what the next sess
   The one-draw path itself costing frames on 26.x (10 % on an RTX 3050 Ti, 26.1, the regression
   bench's spot): a fence (`glFenceSync`, polled with `glGetSynci`) every frame. It waits on a
   timestamp query instead (`glQueryCounter`), polled like the per-box queries; never a fence there.
+  That draw costs the same for one box or a hundred (the state read and put back, a framebuffer, the
+  depth copied for it): the boxes all go in the same frame and the next one does nothing
+  (`OcclusionQueries.itsTurn`), and without a far-terrain mod nothing is copied, the game's own depth
+  is tested (`FarDepth.testOnGameDepth`). Half the mobs each frame, on a copy made every frame, took
+  almost twice the time. The `occlusion` scenario counts the frames that draw boxes.
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with
@@ -1575,6 +1597,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `glColorMask` for all buffers at once and puts back the first buffer's value desynchronises
   that cache for the pack's other buffers. `GlState` saves and restores both per draw
   buffer (`glEnablei`, `glColorMaski`); every raw GL draw of the mod goes through it.
+- **A unit test failing on every Forge node, fine on the others** (`ModList.get()` is null under
+  `Platform.isModLoaded`, then `NoClassDefFoundError`): the test loads a class that asks which mods are
+  installed as it is loaded (`FarWorld`, through `FarTerrainMods`), and Forge has no list outside the game.
+  Put the logic to test where nothing asks (`FarWorldSource.unreadable`). The default CI runs no Forge node.
 - **CI jobs running for hours, or failing on a Forge node with `IOException: closed`**
   (`Received RST_STREAM`, after a `Cache miss!` stack trace that is only information): Forge's
   Maven left the download of `forge-<version>-userdev.jar` hanging, and ForgeGradle's Mavenizer
@@ -1671,7 +1697,7 @@ come back, add it here in the same pull request: this file is what the next sess
   On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
-  boxes go to the GPU every other frame, by turns (`optOcclusionHalf`, `MAX_AGE` 8).
+  boxes go to the GPU every other frame (`optOcclusionHalf`, `MAX_AGE` 8).
   A player's log (3 700 copies chosen, 125 drawn: 2.7 ms a frame, and a 7 ms hitch a second) and a
   JFR profile of the same settings: nearly all of the extraction was the loop going to each copy
   to find it out of view (the remembered mob, its copy, its position, its kept box: memory, not

@@ -125,7 +125,7 @@ public final class FarWorld {
      */
     private static volatile ConcurrentHashMap<Long, Known> memory = new ConcurrentHashMap<>();
 
-    /** Each far-terrain mod's reader, in the order of {@link FarTerrainMods}. */
+    /** The reader of each far-terrain mod installed, in the order of {@link FarTerrainMods}. */
     private static final FarWorldSource[] SOURCES = FarTerrainMods.sources();
 
     private FarWorld() {
@@ -133,9 +133,7 @@ public final class FarWorld {
 
     /** Every client tick with a level, on the game's thread: each source installed does its part. */
     public static void tick() {
-        for (FarWorldSource source : SOURCES) {
-            if (source.loaded()) source.tick();
-        }
+        for (FarWorldSource source : SOURCES) source.tick();
     }
 
     /** Another world: every section held is let go, every column read forgotten. */
@@ -176,17 +174,7 @@ public final class FarWorld {
      * whose version is not known, and none other to read. Nothing can be said of the ground there.
      */
     public static boolean unreadable() {
-        return unreadable(SOURCES);
-    }
-
-    static boolean unreadable(FarWorldSource[] sources) {
-        boolean unreadable = false;
-        for (FarWorldSource source : sources) {
-            if (!source.loaded()) continue;
-            if (!source.unreadable()) return false;
-            unreadable = true;
-        }
-        return unreadable;
+        return FarWorldSource.unreadable(SOURCES);
     }
 
     private static void release() {
@@ -202,7 +190,7 @@ public final class FarWorld {
     /** The mod this read goes to: the first installed one that is not turned off; null if none. */
     private static @Nullable FarWorldSource source() {
         for (FarWorldSource source : SOURCES) {
-            if (source.loaded() && source.available()) return source;
+            if (source.available()) return source;
         }
         return null;
     }
@@ -218,10 +206,7 @@ public final class FarWorld {
 
     /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance, Farfield or Far View), answering or not. */
     public static boolean installed() {
-        for (FarWorldSource source : SOURCES) {
-            if (source.loaded()) return true;
-        }
-        return false;
+        return SOURCES.length > 0;
     }
 
     /** Whether a far-terrain mod is installed (Voxy, Distant Horizons, Lodistance, Farfield or Far View) and answering: there is a far world to read. */
@@ -258,10 +243,7 @@ public final class FarWorld {
     public static Status status() {
         FarWorldSource source = source();
         if (source != null) return new Status(true, source.name(), null);
-        for (FarWorldSource candidate : SOURCES) {
-            if (candidate.loaded()) return new Status(true, candidate.name(), candidate.failure());
-        }
-        return new Status(false, "", null);
+        return installed() ? new Status(true, SOURCES[0].name(), SOURCES[0].failure()) : new Status(false, "", null);
     }
 
     /**

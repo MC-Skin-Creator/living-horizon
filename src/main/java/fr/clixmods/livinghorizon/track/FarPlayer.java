@@ -15,7 +15,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -53,6 +56,8 @@ public final class FarPlayer {
     private float riderYaw;
     /** The way the mount faced when last placed. */
     private float mountYaw;
+    /** Ticks a player still sent stays on a vehicle this client lost: it left the server's range just before them. */
+    private static final int VEHICLE_GONE = 20;
     /** The mount's own id, so that the remembered mobs leave it to this player; null when not known. */
     private @Nullable UUID mountId;
     /** Ticks before looking again for a mount under a rider whose mount was never seen. */
@@ -61,6 +66,12 @@ public final class FarPlayer {
     private boolean mountGuessed;
     /** The mount drawn is the server's copy: its seat is the server's. */
     private boolean mountShared;
+    /** Their mount is drawn under another player on it: they sit where they are, with no copy of their own. */
+    private boolean aboard;
+    /** Others ride their mount too, whoever draws it. */
+    private boolean crewed;
+    /** Ticks since their vehicle was taken out of this client's world with them still sent. */
+    private int vehicleGone;
     private double knownY = Double.NaN;
     /** Where they look, when the server says it. */
     private float knownYaw = Float.NaN;
@@ -123,8 +134,39 @@ public final class FarPlayer {
 
     /** The mount to draw under the puppet, if any. */
     public @Nullable Entity mountPuppet() {
-        return riding ? mountPuppet : null;
+        return riding && !aboard ? mountPuppet : null;
     }
+
+    /** Whether they sit on a mount drawn under another player: a boat or a ship with several on it. */
+    public boolean aboard() {
+        return riding && aboard;
+    }
+
+    /**
+     * Who draws the mount several players ride, or each would draw one under them: a player the server
+     * still sends with it, whose mount is the real one, then one whose seat on it is known, then
+     * always the same of them.
+     */
+    static void share(Iterable<FarPlayer> players) {
+        Map<UUID, FarPlayer> carriers = new HashMap<>();
+        for (FarPlayer player : players) {
+            UUID mount = player.carriedMount();
+            player.crewed = false;
+            if (mount == null) continue;
+            FarPlayer other = carriers.get(mount);
+            if (other != null) other.crewed = player.crewed = true;
+            if (other == null || CARRIER.compare(player, other) < 0) carriers.put(mount, player);
+        }
+        for (FarPlayer player : players) {
+            UUID mount = player.carriedMount();
+            player.aboard = mount != null && carriers.get(mount) != player;
+        }
+    }
+
+    private static final Comparator<FarPlayer> CARRIER = Comparator
+            .comparingInt((FarPlayer player) -> player.source == Source.LIVE && player.vehicleGone == 0 ? 0
+                    : player.mountPuppet == null ? 3 : player.mountGuessed ? 2 : 1)
+            .thenComparing(FarPlayer::id);
 
     /** The mount itself, while the server sends it, or the last one seen; null when they ride nothing. */
     @Nullable Entity mount() {
@@ -140,7 +182,7 @@ public final class FarPlayer {
         Entity vehicle = mount();
         // Never seen up close: the copy drawn under them, from what the server said.
         if (vehicle == null) vehicle = mountPuppet();
-        if (vehicle == null) return null;
+        if (vehicle == null || crewed) return null;
         for (Entity passenger : vehicle.getIndirectPassengers()) {
             if (passenger instanceof Player other && !other.getUUID().equals(id)) return null;
         }
@@ -195,16 +237,19 @@ public final class FarPlayer {
         Entity root = player.getRootVehicle();
         if (root != player) {
             lastVehicle = root;
+            vehicleGone = 0;
             mountId = root.getUUID();
             riderOffset = player.position().subtract(root.position()).yRot((float) Math.toRadians(root.getYRot()));
             // The body, not the head: a rider looking aside still sits facing the way of their mount.
             riderYaw = player.yBodyRot - root.getYRot();
             mountYaw = root.getYRot();
-        } else {
+        } else if (lastVehicle == null || !lastVehicle.isRemoved() || ++vehicleGone > VEHICLE_GONE) {
+            // Not at once when it was taken out of this client's world: it left the server's range a little
+            // before them, the game has them get off, and the copy under them would lose their seat.
             lastVehicle = null;
             mountId = null;
         }
-        riding = root != player;
+        riding = lastVehicle != null;
 
         x = player.getX();
         y = player.getY();
@@ -245,6 +290,8 @@ public final class FarPlayer {
             aloftOf = sharedMount;
             String nbt = sharedMount == null ? "" : sharedMount.nbt();
             sharedAloft = nbt.contains("OnGround:0b") ? Boolean.TRUE : nbt.contains("OnGround:1b") ? Boolean.FALSE : null;
+            // Under way it faces where it goes, which is newer than the server's last word on it.
+            if (sharedMount != null && !moving()) mountYaw = sharedMount.yaw();
         }
         Source heard = shared == null ? null : share(shared, dimension);
         if (heard != null && riding) {
@@ -349,6 +396,7 @@ public final class FarPlayer {
         // On its back, as high above it as the two were last published.
         riderOffset = new Vec3(0, Math.min(Math.max(0, report.y() - under.y()), mount.getBbHeight() + 0.5), 0);
         riderYaw = 0;
+        mountYaw = mount.getYRot();
     }
 
     /** Their mount, from the copy the server saved: the rider sits where they sat on it. */
@@ -425,7 +473,7 @@ public final class FarPlayer {
     private void animate(FarConfig config) {
         if (puppet == null) return;
         double speed = Math.hypot(velX, velZ); // blocks per tick
-        boolean moving = speed > 0.03 && source != Source.LOST;
+        boolean moving = moving();
         if (moving) {
             yaw = (float) Math.toDegrees(Math.atan2(-velX, velZ));
         } else if (!Float.isNaN(knownYaw)) {
@@ -438,14 +486,21 @@ public final class FarPlayer {
 
         Entity mount = config.showVehicles ? mountPuppet() : null;
         if (mount != null) {
-            mountYaw = yaw;
-            place(mount, x, y, z, yaw, yaw, walk, 0f);
-            Vec3 seat = riderOffset.yRot((float) -Math.toRadians(yaw));
+            // A horse turns with its rider's look; a boat or a ship standing still does not.
+            if (moving || mount instanceof LivingEntity) mountYaw = yaw;
+            place(mount, x, y, z, mountYaw, mountYaw, walk, 0f);
+            Vec3 seat = riderOffset.yRot((float) -Math.toRadians(mountYaw));
             mount.setPos(x - seat.x, y - seat.y, z - seat.z);
-            place(puppet, x, y, z, yaw + riderYaw, head, 0f, 0f);
+            place(puppet, x, y, z, mountYaw + riderYaw, head, 0f, 0f);
+        } else if (aboard()) {
+            place(puppet, x, y, z, yaw, head, 0f, 0f);
         } else {
             place(puppet, x, y, z, yaw, head, walk, gliding ? pitch : 0f);
         }
+    }
+
+    private boolean moving() {
+        return Math.hypot(velX, velZ) > 0.03 && source != Source.LOST;
     }
 
     /**

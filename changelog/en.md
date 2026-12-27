@@ -2,6 +2,69 @@
 
 ## Unreleased
 
+## 0.24.0 — 2026-12-27
+
+### Server
+
+#### Added
+- Added offline players to the locator bar of players with the mod. Server owners can turn this off with `offlineInLocatorBar` in `config/livinghorizon-server.json`, and nobody is shown where the game rule for the locator bar is off. (Minecraft 1.21.6 and later.) (#572)
+
+#### Fixed
+- Fixed players who have just died shown standing where they fell until they respawn. (#548)
+- Fixed distant foxes, frogs, wolves, cows, pigs and chickens the server shares appearing in their usual look instead of their biome's. (#571)
+
+### Client
+
+#### Added
+- Added *Gradual Appearance*: distant mobs appear and disappear little by little, instead of all at once, when they come within the distance they are shown at or leave it. On by default, under *General*, for simplified mobs; through a spyglass, they still appear all at once. (#573)
+- Added Minecraft 26.4.1 support, on Fabric, NeoForge and Forge. (#555)
+- Added the nearest offline players to the locator bar, as a hollow ring where players online are a full dot, with *Offline in Locator Bar* to turn them off. The bar now shows even with nobody else online. On a server without the mod, or with an older version of it, they only appear while the bar already shows. (Minecraft 1.21.6 and later.) (#572)
+- Added your frame rate to the corner of the mod's settings, to see what each one costs. (#558)
+- Added *Target FPS*, off by default: choose a frame rate, and the mod draws more distant mobs, entities, players and birds, and farther, while the game keeps up, and fewer while it runs slower. The settings show it as it happens, and yours are back as soon as you turn it off. (#558)
+- Added the video memory your graphics card has left, always in view above the settings, with about how much the simplified images take with the settings you choose, and an error when it is full or when these settings may take more than is left. Not every graphics card says how much is free. (#558)
+- Added a welcome message the first time you open the mod's settings, with a link to the Discord server, to ask a question, report a problem or help improve the mod. (#537)
+
+#### Changed
+- Large crowds of distant mobs take much less of the game's time, whether they are out of view, hidden behind hills or standing still. With *Show Guessed Mobs* on and a large *Mob Render Distance*, the game also no longer hitches slightly every second. (#531)
+- Guessed mobs now look as they do in the biome they stand in: foxes, frogs, wolves (Minecraft 1.20.6 and later), cows, pigs and chickens (Minecraft 1.21.5 and later). (#571)
+- Guessed mobs now walk to the real mobs as you get close, instead of vanishing as the real ones appear. When there are more of them than real mobs, the extra ones join the real mobs of their kind close by, or disappear. (#571)
+- *Skip Hidden Mobs* weighs less on your frame rate, most of all without Voxy, Distant Horizons or another far-terrain mod. (With OpenGL.) (#549)
+- The *Simplified Images* screen has a new look: search a figure, turn it with the mouse to see it from any side, and look at each of its images. It also opens from *Debug Options*. (#558)
+- Looking through a spyglass no longer turns distant mobs back into full 3D models: *Simplification Distance* and *Simplification Size* now apply there as anywhere else. (#565)
+- The video memory of simplified images now follows what your graphics card has free, and some is given back when it runs low. Turn *Automatic Picture Memory* off to set it yourself; amounts you had already changed are kept. (#558)
+
+#### Fixed
+- Fixed distant boats drawn once for each player aboard, or turning as a player in them looks around. (#548)
+- Fixed a standing copy of a mob appearing for a moment near where it had just died. (#548)
+- Fixed *Guess Nearby Mobs* never ending on a server that shares its seed, with no more mobs guessed until you rejoin. (#571)
+- Fixed distant mobs floating in the sky where the terrain has not loaded yet, within the render distance. (#571)
+- Fixed mobs past *Mob Render Distance* still being drawn as simplified images while the server was sending them. (#573)
+- Fixed distant mobs appearing as full 3D models while their simplified images were being made, which slowed the game down with thousands of them, with or without shaders. They now appear once their image is ready. (#565)
+- Fixed walking mobs in octahedral images looking stretched or cut off at each step when seen from above, with *Animated Pictures* on. Their walk takes a little more video memory. (#532)
+- Fixed *Mob Render Distance* and *Max Mobs* showing no more mobs until you close the settings, in single player. (#558)
+- Fixed endermen's eyes looking larger and brighter on octahedral images than on their 3D models. (Without shaders.) (#544)
+- Fixed a dark edge round slimes and other see-through parts of simplified images. (#544)
+- Fixed simplified images of distant villagers sometimes losing the clothes of their biome or profession. (Minecraft 1.21.9 and later.) (#514)
+- Fixed looking through a spyglass drawing thousands of distant mobs around what it shows, which slowed the game down. (#565)
+- More bug fixes and improvements.
+
+#### Compatibility
+- **Shader packs**: Fixed far mobs still keeping their 3D model when thousands were in view with *Simplified Mobs* on *Octahedral*. Their images may now be a little less sharp in such crowds, and take up to 256 MB of video memory. (#565)
+- **Distant Horizons**: Added support for version 3.5 and its much larger render distance: with *Only Over Terrain* on, distant mobs no longer stay hidden on far land it shows at a low detail. (#563)
+- **Distant Horizons**: Fixed distant mobs vanishing in front of its terrain, without shaders and with *Hide Behind Far Terrain* on. (Minecraft 26.2 and earlier.) (#563)
+- **Distant Horizons**: Fixed distant mobs sometimes being slow to appear or to start walking. (Distant Horizons 2.4 to 3.2.) (#563)
+- **Distant Horizons**: Fixed distant mobs showing through its hills with its versions 3.0 to 3.2. (Minecraft 26.1.) (#563)
+- **Distant Horizons**: Fixed distant mobs without its fog, sharp against its fogged terrain. (Minecraft 1.21.3 to 1.21.11.) (#563)
+- **Distant Horizons**: Fixed every distant mob vanishing, with *Only Over Terrain* on, when it updates to a version Living Horizon cannot read yet. Same with Voxy, Lodistance, Farfield, Far View and Ecstatic. (#563, #569)
+- **Voxy and Distant Horizons**: Added guessed mobs on servers without the mod, or that do not share their seed, from the biomes of the distant terrain. They suit the place, but are not the server's real mobs. (#571)
+- **Distant Horizons**: Fixed seagulls missing from distant coasts. (#571)
+- **Forge**: Added support for Minecraft 26.4 too. (#555)
+- **Ixeris**: Fixed simplified images of distant mobs appearing entirely red. (Minecraft 26.3 and later.) (#514)
+- **Shader packs**: Fixed octahedral images of distant mobs looking brighter and flatter than their 3D models, by day most of all, and their glowing eyes fading at night. (Minecraft 1.21.6 and later.) (#544)
+- **Small Ships**: Fixed distant ships with players aboard drawn several times, out of place or facing the wrong way. (#548)
+- **Voxy**: Fixed distant mobs never showing past the render distance with its older versions. (Voxy 0.2.6 and earlier.) (#569)
+- **Voxy**: Fixed the game freezing for good when you turn Voxy off in its settings, or reload it with `/voxy reload`, while in a world. (#569)
+
 ## 0.23.0 — 2026-12-25
 
 ### Client

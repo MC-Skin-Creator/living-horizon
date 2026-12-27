@@ -81,7 +81,12 @@ client class.
   of it) is drawn closer along the same line of sight and smaller by the same ratio: the same
   picture, but in front of the terrain between.
 - **Mounts.** A player is drawn on the mob they ride (`FarPlayer.mountPuppet`), and the
-  remembered mobs leave that mob out (`MobMemory.carried`), so it is never drawn twice.
+  remembered mobs leave that mob out (`MobMemory.carried`), so it is never drawn twice. Several
+  players on one mount or ship: `FarPlayer.share` names the one who draws it, the others only sit.
+  A boat or a ship standing still keeps the way it faced, or the server's last word on it; a living
+  mount turns with its rider.
+- **The dead.** A player waiting to respawn is left out by the server (`PositionPublisher.gone`),
+  or their copy would stand where they fell.
 - **Elytras.** A player the server says is gliding flies: `FarPlayer.glide` sets the copy's
   gliding flag, counts its `fallFlyTicks` (the body lies along the flight after ten) and, from
   1.21.2, ticks its `ElytraAnimationState` (the wings spread), all of which the game does in
@@ -526,6 +531,9 @@ starts its loop at its own moment, drawn from its UUID. `track/MobMemory` keeps 
   the file, which never brings it back. A save waits for the read first.
   A mob that leaves joins the list drawn at once, all those that left in one go added together.
 - **Forgetting.** Coming back within range of a remembered mob that is not there forgets it.
+  One seen to die, or taken out of the world where the server would still send it
+  (`MobMemory.goneInSight`), is forgotten at once, and the server's words on the mobs gathered
+  before that are not believed of it (`MobMemory.departed`, `SharedPositions.mobWords`).
 - **Every kind of mob**, the game's and other mods', is shown from the start, walking, then left
   as the player sets it (`knownMobTypes`, offered once the game has registered them). Each client
   remembers other mods' mobs itself: the server only shares vanilla kinds.
@@ -2572,7 +2580,15 @@ the depth of the picture, where Voxy's or Distant Horizons' terrain already is (
    (`drawWords`): a dozen GL calls a frame, however many mobs. Without it, each box is drawn
    inside an occlusion query of its own (`GL_ANY_SAMPLES_PASSED_CONSERVATIVE`, or
    `GL_ANY_SAMPLES_PASSED` without `GL_ARB_ES3_compatibility`), five calls per box
-   (`drawQueries`); a failure of the one draw falls back to it for the session.
+   (`drawQueries`); a failure of the one draw falls back to it for the session. A mob whose answer
+   is recent is asked about every other frame (`OcclusionQueries.itsTurn`, `optOcclusionHalf`): with
+   the one draw, which costs the same for one box or a hundred, all of them in the same frame, the
+   next frame drawing nothing and asking OpenGL nothing; with a query per box, half of them each frame.
+   The depth is the merge's copy, or a copy of the game's where a far-terrain mod is installed but
+   nothing was merged. With no such mod installed it is the game's own depth, attached to the
+   test's framebuffer and never written: nothing is copied (`FarDepth.testOnGameDepth`). And no
+   copy is made for the test in a frame with no box to draw, or while the GPU is behind with its
+   answers (`OcclusionQueries.wantsDepth`).
 2. The answers are read once the GPU has them (the fence passed, or the last query of the
    batch done), up to 4 frames of them waiting, never waited for.
 3. A mob whose last answer is "no pixel passed" is not drawn, once it has not shown for 2 s

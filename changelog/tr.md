@@ -2,6 +2,69 @@
 
 ## Sonraki sürüm
 
+## 0.24.0 — 2026-12-27
+
+### Sunucu
+
+#### Eklenenler
+- Modu olan oyuncuların Konum Çubuğuna çevrim dışı oyuncular eklendi. Sunucu sahipleri bunu `config/livinghorizon-server.json` içindeki `offlineInLocatorBar` ile kapatabilir; Konum Çubuğunun oyun kuralı kapalıysa kimse gösterilmez. (Minecraft 1.21.6 ve sonrası.) (#572)
+
+#### Düzeltmeler
+- Az önce ölen oyuncuların yeniden doğana kadar öldükleri yerde ayakta gösterilmesi düzeltildi. (#548)
+- Sunucunun paylaştığı uzaktaki tilkilerin, kurbağaların, kurtların, ineklerin, domuzların ve tavukların biyomlarındaki görünüm yerine olağan görünümleriyle belirmesi düzeltildi. (#571)
+
+### İstemci
+
+#### Eklenenler
+- *Kademeli Belirme* eklendi: uzaktaki canlılar, gösterildikleri mesafeye girerken veya çıkarken bir anda değil, yavaş yavaş belirip kaybolur. *Genel* bölümündedir ve basitleştirilen canlılar için varsayılan olarak açıktır; dürbünle bakarken yine bir anda belirirler. (#573)
+- Fabric, NeoForge ve Forge için Minecraft 26.4.1 desteği eklendi. (#555)
+- En yakın çevrim dışı oyuncular Konum Çubuğuna eklendi: çevrim içi oyuncuların dolu nokta olduğu yerde içi boş bir halka; kapatmak için *Çubukta Çevrim Dışı*. Çubuk artık başka kimse çevrim içi değilken de görünür. Modun olmadığı veya eski bir sürümünün olduğu bir sunucuda yalnızca çubuk zaten görünürken belirirler. (Minecraft 1.21.6 ve sonrası.) (#572)
+- Her ayarın neye mal olduğunu görebilmeniz için modun ayarlarının köşesine FPS değeriniz eklendi. (#558)
+- Varsayılan olarak kapalı olan *Hedef FPS* eklendi: bir FPS seçin; oyun yetiştiği sürece mod daha fazla uzak canlı, varlık, oyuncu ve kuşu daha uzağa kadar, oyun yavaşladığında ise daha azını çizer. Ayarlar bunu canlı gösterir, kapattığınız anda sizin ayarlarınız geri gelir. (#558)
+- Ekran kartınızda kalan video belleği eklendi: her zaman ayarların üstünde görünür ve basit resimlerin seçtiğiniz ayarlarla yaklaşık ne kadar kullandığını söyler; bellek dolduğunda ya da bu ayarlar kalandan fazlasını kullanabilecekse bir hata gösterilir. Her ekran kartı ne kadar boş yer olduğunu söylemez. (#558)
+- Modun ayarlarını ilk kez açtığınızda bir hoş geldiniz mesajı eklendi; bir soru sormak, bir sorunu bildirmek veya modu geliştirmeye yardım etmek için Discord sunucusuna bir bağlantı içerir. (#537)
+
+#### Değişiklikler
+- Uzaktaki büyük canlı kalabalıkları, ister görüş dışında, ister tepelerin arkasında gizli, ister hareketsiz olsun, oyunun çok daha az zamanını alıyor. *Tahmini Canlılar* açıkken ve *Canlı Görüş Mesafesi* büyükken oyun artık her saniye hafifçe takılmıyor. (#531)
+- Tahmini canlılar artık bulundukları biyomdaki görünümlerini taşıyor: tilkiler, kurbağalar, kurtlar (Minecraft 1.20.6 ve sonrası), inekler, domuzlar ve tavuklar (Minecraft 1.21.5 ve sonrası). (#571)
+- Tahmini canlılar artık siz yaklaştıkça, gerçekleri belirdiğinde kaybolmak yerine gerçek canlılara doğru yürüyor. Gerçek canlılardan daha fazlaysalar, fazla olanlar yakındaki kendi türlerinden gerçek canlılara katılıyor ya da kayboluyor. (#571)
+- *Gizli Canlıları Atla* kare hızına daha az yük bindiriyor, özellikle Voxy, Distant Horizons veya başka bir uzak arazi modu yokken. (OpenGL ile.) (#549)
+- *Basit Resimler* ekranı yenilendi: bir figür arayın, her yönden görmek için fareyle döndürün ve resimlerinin her birine bakın. *Hata Ayıklama Seçenekleri* üzerinden de açılır. (#558)
+- Dürbünle bakmak artık uzaktaki canlıları tam 3B modellerine döndürmüyor: *Basitleştirme Mesafesi* ve *Basitleştirme Boyutu* artık orada da her yerdeki gibi geçerli. (#565)
+- Basit resimlerin video belleği artık ekran kartınızdaki boş belleğe göre belirleniyor ve bellek azaldığında bir kısmı geri veriliyor. Kendiniz ayarlamak için *Otomatik Resim Belleği* ayarını kapatın; daha önce değiştirdiğiniz değerler korunur. (#558)
+
+#### Düzeltmeler
+- Uzaktaki teknelerin içindeki her oyuncu için bir kez çizilmesi veya içindeki bir oyuncu etrafına baktığında dönmesi düzeltildi. (#548)
+- Bir canlının az önce öldüğü yerin yakınında kısa bir süre ayakta duran bir kopyasının belirmesi düzeltildi. (#548)
+- *Canlıları Tahmin Et*, tohumunu paylaşan bir sunucuda hiç bitmiyor ve yeniden katılana kadar başka canlı tahmin edilmiyordu; bu düzeltildi. (#571)
+- Görüş mesafesi içinde, arazinin henüz yüklenmediği yerlerde uzaktaki canlıların gökyüzünde süzülmesi düzeltildi. (#571)
+- *Canlı Görüş Mesafesi* ötesindeki canlıların, sunucu onları gönderdiği sürece basit resimler olarak çizilmeye devam etmesi düzeltildi. (#573)
+- Uzaktaki canlıların basit resimleri hazırlanırken tam 3B model olarak görünmesi ve binlercesi varken oyunu yavaşlatması düzeltildi; gölgelendiricilerle ya da onlar olmadan. Artık resimleri hazır olunca görünüyorlar. (#565)
+- *Hareketli Resimler* açıkken oktahedral resimlerde yürüyen canlıların yukarıdan bakıldığında her adımda uzamış ya da kesilmiş görünmesi düzeltildi. Yürüyüşleri biraz daha fazla video belleği kullanır. (#532)
+- Tek oyunculuda *Canlı Görüş Mesafesi* ve *En Fazla Canlı* ayarlarının, ayarlar kapatılana kadar daha fazla canlı göstermemesi düzeltildi. (#558)
+- Enderman gözlerinin oktahedral resimlerde 3D modellerinden daha büyük ve parlak görünmesi düzeltildi. (Gölgelendiriciler olmadan.) (#544)
+- Balçıkların ve basit resimlerin diğer yarı saydam kısımlarının çevresindeki koyu kenar düzeltildi. (#544)
+- Uzaktaki köylülerin basit resimlerinin bazen biyomlarının ya da mesleklerinin kıyafetlerini kaybetmesi düzeltildi. (Minecraft 1.21.9 ve sonrası.) (#514)
+- Dürbünle bakarken gösterdiği alanın çevresindeki binlerce uzak canlının da çizilmesi ve oyunu yavaşlatması düzeltildi. (#565)
+- Daha fazla hata düzeltmesi ve iyileştirme.
+
+#### Uyumluluk
+- **Gölgelendirici paketleri**: *Basit Canlılar* *Oktahedral* iken görüş alanında binlerce canlı olduğunda uzaktaki canlıların 3B modellerini hâlâ koruması düzeltildi. Böyle kalabalıklarda resimleri artık biraz daha az keskin olabilir ve 256 MB'a kadar görüntü belleği kullanabilir. (#565)
+- **Distant Horizons**: 3.5 sürümü ve çok daha büyük görüş mesafesi için destek eklendi: *Yalnızca Arazi Üstünde* açıkken, uzaktaki canlılar düşük ayrıntıyla gösterilen uzak arazilerde artık gizli kalmıyor. (#563)
+- **Distant Horizons**: Gölgelendirici yokken ve *Uzak Arazide Gizle* açıkken uzaktaki canlıların onun arazisinin önünde kaybolması düzeltildi. (Minecraft 26.2 ve öncesi.) (#563)
+- **Distant Horizons**: Uzaktaki canlıların bazen geç belirmesi veya geç yürümeye başlaması düzeltildi. (Distant Horizons 2.4 ile 3.2 arası.) (#563)
+- **Distant Horizons**: 3.0 ile 3.2 arasındaki sürümlerinde uzaktaki canlıların onun tepelerinin arkasından görünmesi düzeltildi. (Minecraft 26.1.) (#563)
+- **Distant Horizons**: Uzaktaki canlıların onun sisini almayıp sisli arazisinin önünde net görünmesi düzeltildi. (Minecraft 1.21.3 ile 1.21.11 arası.) (#563)
+- **Distant Horizons**: *Yalnızca Arazi Üstünde* açıkken, Living Horizon'un henüz okuyamadığı bir sürüme güncellendiğinde uzaktaki tüm canlıların kaybolması düzeltildi. Voxy, Lodistance, Farfield, Far View ve Ecstatic ile de aynı. (#563, #569)
+- **Voxy ve Distant Horizons**: Modu olmayan ya da tohumunu paylaşmayan sunuculara, uzaktaki arazinin biyomlarına göre tahmini canlılar eklendi. Bulundukları yere uygundurlar, ama sunucudaki gerçek canlılar değildirler. (#571)
+- **Distant Horizons**: Uzak kıyılarda martıların görünmemesi düzeltildi. (#571)
+- **Forge**: Minecraft 26.4 desteği de eklendi. (#555)
+- **Ixeris**: Uzaktaki canlıların basit resimlerinin tamamen kırmızı görünmesi düzeltildi. (Minecraft 26.3 ve sonrası.) (#514)
+- **Gölgelendirici paketleri**: Uzaktaki canlıların oktahedral resimlerinin, özellikle gündüz, 3D modellerinden daha açık ve düz görünmesi ve parlayan gözlerinin gece sönmesi düzeltildi. (Minecraft 1.21.6 ve sonrası.) (#544)
+- **Small Ships**: İçinde oyuncular olan uzaktaki gemilerin birkaç kez, yanlış yerde veya yanlış yöne dönük çizilmesi düzeltildi. (#548)
+- **Voxy**: Eski sürümlerinde uzaktaki canlıların görüş mesafesinin ötesinde hiç görünmemesi düzeltildi. (Voxy 0.2.6 ve öncesi.) (#569)
+- **Voxy**: Bir dünyadayken Voxy'yi ayarlarından kapattığınızda veya `/voxy reload` ile yeniden yüklediğinizde oyunun kalıcı olarak donması düzeltildi. (#569)
+
 ## 0.23.0 — 2026-12-25
 
 ### İstemci

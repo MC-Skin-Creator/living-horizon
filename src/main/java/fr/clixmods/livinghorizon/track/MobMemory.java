@@ -366,6 +366,11 @@ public final class MobMemory {
      * them: not taken back from the server until it says they moved.
      */
     private final Map<UUID, Double> dismissed = new HashMap<>();
+    /**
+     * Mobs this client saw go (killed, despawned, taken away), with the first of the server's words
+     * on the mobs ({@link SharedPositions#mobWords}) that is newer than that: the older ones still have them.
+     */
+    private final Map<UUID, Integer> departed = new HashMap<>();
     /** Mounts players took away as they logged off: never remembered when the server takes them out of the world. */
     private final Set<UUID> takenAway = new HashSet<>();
     /**
@@ -732,6 +737,7 @@ public final class MobMemory {
         reach.clear();
         dropped.clear();
         dismissed.clear();
+        departed.clear();
         takenAway.clear();
         stranded.clear();
         showNone();
@@ -789,6 +795,7 @@ public final class MobMemory {
         }
         // Back in the world with its rider: remembered again once it leaves.
         takenAway.remove(entity.getUUID());
+        departed.remove(entity.getUUID());
         Remembered mob = mobs.get(entity.getUUID());
         if (mob != null && joins(mob, entity)) {
             join(mob, entity);
@@ -1030,12 +1037,45 @@ public final class MobMemory {
 
     /**
      * What the server last shared of a mob is older than what this client knows of it now (it got
-     * off a mount, rode away, died): not taken back from it ({@link #sync}) until the server says
+     * off a mount, rode away): not taken back from it ({@link #sync}) until the server says
      * something new, or the copy would come back where that old word had it.
      */
     private void setAside(UUID id) {
         SharedPositions.MobReport report = lastPack == null ? null : lastPack.readMob(id);
         if (report != null) dismissed.put(id, report.x() + report.y() * 31 + report.z() * 961);
+    }
+
+    /**
+     * This client knows the mob is gone, and the server's word on the mobs, a few seconds old, still
+     * has it: read again, it brought back a copy standing where the mob was before (issue #524).
+     */
+    private void wentAway(UUID id) {
+        if (lastPack != null) departed.put(id, freshWord(lastPack.mobWords()));
+    }
+
+    /**
+     * The first word on the mobs surely newer than now, {@code heard} being the last one received:
+     * the next may come at once, with the mobs as they were up to a second before; the one after
+     * it comes seconds later.
+     */
+    static int freshWord(int heard) {
+        return heard + 2;
+    }
+
+    /**
+     * Taken out of the world by the server where it would still send it, so gone, not out of range:
+     * around the player as they stand now, not where they teleported from. In a single player world
+     * how far mobs are sent is known; on a server it is learnt, and only the nearest are sure.
+     */
+    private boolean goneInSight(Entity mob, ClientLevel level) {
+        Entity.RemovalReason reason = mob.getRemovalReason();
+        // Unloaded with its chunk or its level: not gone.
+        if (reason == null || !reason.shouldDestroy() || !held(level, mob)) return false;
+        LocalPlayer self = Minecraft.getInstance().player;
+        if (self == null || self.level() != level) return false;
+        double near = Minecraft.getInstance().getSingleplayerServer() != null ? nearRange(mob.getType())
+                : goneNear(sent(mob.getType()), renderBlocks);
+        return Math.hypot(mob.getX() - self.getX(), mob.getZ() - self.getZ()) < near;
     }
 
     /** No longer sent: remembered if it walked out of range, forgotten if it died. */
@@ -1058,9 +1098,16 @@ public final class MobMemory {
         Entity mob = entity;
         FarConfig config = FarConfig.get();
         if (!config.shows(MobKinds.creature(mob.getType())) || !worthRemembering(mob, config)) return;
-        if ((mob instanceof LivingEntity living && living.isDeadOrDying()) || carriesPlayer(mob)
-                || takenAway.contains(mob.getUUID())) {
+        boolean dead = dying(mob);
+        if (!dead && (carriesPlayer(mob) || takenAway.contains(mob.getUUID()))) {
             forget(mob.getUUID());
+            return;
+        }
+        if (dead || goneInSight(mob, level)) {
+            // Taken away alive: its picture goes little by little, as below.
+            if (!dead && GhostRenderer.pictured(mob)) Dissolve.leave(mob);
+            forget(mob.getUUID());
+            wentAway(mob.getUUID());
             return;
         }
         // Gone right next to us: killed, despawned, picked up - not out of range. Next to us is
@@ -1240,6 +1287,11 @@ public final class MobMemory {
 
     private static boolean worthRemembering(Entity mob, FarConfig config) {
         return config.showsMob(EntityType.getKey(mob.getType()).toString(), mob.hasCustomName());
+    }
+
+    /** Dead, its animation maybe still playing: it left by dying, not by walking out of range. */
+    private static boolean dying(Entity entity) {
+        return entity instanceof LivingEntity living && living.isDeadOrDying();
     }
 
     /** A mount under another player belongs to that player's copy. */
@@ -1784,6 +1836,7 @@ public final class MobMemory {
     private void sync(SharedPositions pack, boolean background) {
         FarConfig config = FarConfig.get();
         Set<UUID> published = new HashSet<>();
+        departed.values().removeIf(fresh -> pack.mobWords() >= fresh);
         List<Remembered> newcomers = new ArrayList<>();
         for (UUID id : pack.mobs()) {
             SharedPositions.MobReport report = pack.readMob(id);
@@ -1791,7 +1844,7 @@ public final class MobMemory {
             String dimension = report == null ? null : report.dimension();
             if (type == null || dimension == null) continue;
             published.add(id);
-            if (live.containsKey(id)) continue;
+            if (live.containsKey(id) || departed.containsKey(id)) continue;
             Double gone = dismissed.get(id);
             if (gone != null) {
                 if (gone == report.x() + report.y() * 31 + report.z() * 961) continue;
@@ -2070,7 +2123,7 @@ public final class MobMemory {
                 if (live.containsKey(id)) continue;
                 // Died there: the positions the server shared before, read again, would bring its copy back.
                 vanish(id);
-                setAside(id);
+                wentAway(id);
             }
         }
         if (clock % ServerMobs.EVERY != 0 || !serverMobs.idle()) return;
@@ -2173,7 +2226,7 @@ public final class MobMemory {
      */
     private void learnReach(Entity entity) {
         if (entity.isPassenger() || entity.isVehicle()) return;
-        if (entity instanceof LivingEntity living && living.isDeadOrDying()) return;
+        if (dying(entity)) return;
         LocalPlayer self = Minecraft.getInstance().player;
         if (self == null) return;
         double across = Math.hypot(entity.getX() - self.getX(), entity.getZ() - self.getZ());
@@ -2187,7 +2240,7 @@ public final class MobMemory {
      */
     private void unlearnReach(Entity entity) {
         if (entity.isPassenger() || entity.isVehicle()) return;
-        if (entity instanceof LivingEntity living && living.isDeadOrDying()) return;
+        if (dying(entity)) return;
         MobCategory category = entity.getType().getCategory();
         Double known = reach.get(category);
         LocalPlayer self = Minecraft.getInstance().player;
@@ -2781,6 +2834,7 @@ public final class MobMemory {
         joining.clear();
         guesses.clear();
         dismissed.clear();
+        departed.clear();
         takenAway.clear();
         showNone();
         dirty = true;

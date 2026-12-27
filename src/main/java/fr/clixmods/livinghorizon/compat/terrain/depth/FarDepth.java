@@ -305,13 +305,13 @@ public final class FarDepth {
                 return;
             }
             boolean merging = wanted && config.anyFar() && config.depthOcclusion;
-            boolean queries = wanted && config.anyDistant() && config.hideOccludedMobs && config.optOcclusionQueries;
+            boolean queries = wanted && config.anyDistant() && config.hideOccludedMobs && config.optOcclusionQueries
+                    && OcclusionQueries.wantsDepth();
             // The merge and the test both draw: the GL state is saved once around the two, as much
             // as the mod merged says its merge touches. Less than a step asks for throws, and turns
-            // the merge off.
+            // the merge off. With nothing to merge, the test saves the little it changes itself.
             FarTerrainMod chosen = merging && queries ? merging() : null;
-            GlState gl = !merging || !queries ? null
-                    : GlState.save(chosen != null ? depthOf(chosen).glSave() : GlState.needs(1, GlState.SCISSOR_BOX));
+            GlState gl = chosen == null ? null : GlState.save(depthOf(chosen).glSave());
             try {
                 if (!wanted) {
                     reason = "nothing far to hide this frame";
@@ -331,15 +331,18 @@ public final class FarDepth {
                 FarTerrainMod by = wanted && config.anyFar() && config.optVoxyShadows && DepthRegion.figureCount() > 0 ? merging() : null;
                 FigureDepth into = by == null ? null : depthOf(by).figures();
                 boolean figuresInto = into != null && into.wanted();
+                boolean onCopy = queries && (testOnCopy || FarTerrainMods.anyInstalled());
                 // The depth view shows the game's depth even when there was nothing to merge.
-                if (!FRAME.merged && (config.debugDepthView != 0 || fade || queries || figuresInto)) FRAME.captured = capture();
+                if (!FRAME.merged && (config.debugDepthView != 0 || fade || onCopy || figuresInto)) FRAME.captured = capture();
                 FRAME.intoMod = figuresInto && (FRAME.merged || FRAME.captured);
                 FRAME.figuresTo = FRAME.intoMod ? into : null;
                 FRAME.fadeMask = fade && (FRAME.merged || FRAME.captured) && target == ownTarget;
                 // The depth as it is now - far terrain in it, entities not yet - is what hides distant mobs.
                 // Tested on its copy: the game's own texture, which a far-terrain mod may read later in
-                // the frame, is never attached anywhere else in the middle of the frame.
+                // the frame, is never attached anywhere else in the middle of the frame. Without such a
+                // mod nothing needs the copy, and the game's own depth is tested against.
                 if (queries && (FRAME.merged || FRAME.captured)) OcclusionQueries.run(DepthCopies.written, DepthCopies.width, DepthCopies.height);
+                else if (queries && !onCopy) testOnGameDepth();
             } finally {
                 if (gl != null) gl.restore();
             }
@@ -524,9 +527,25 @@ public final class FarDepth {
         return mergedLastFrame;
     }
 
+    /** For the game tests only: the hidden-mob boxes are tested on a copy even without a far-terrain mod. */
+    public static boolean testOnCopy;
+
     /**
-     * The game's depth as it is, when there was nothing to merge (no far-terrain mod, or one
-     * writing into it already): one copy, {@code written}, for the occlusion boxes, a mod's fade
+     * Without a far-terrain mod, the hidden-mob boxes are tested against the game's own depth, which
+     * they never write: a copy would be made for them alone.
+     */
+    private static void testOnGameDepth() throws ReflectiveOperationException {
+        int depth = mainTexture(true);
+        if (depth == 0) return;
+        int w = GlCache.width(depth), h = GlCache.height(depth);
+        if (w <= 0 || h <= 0) return;
+        notePicture(w, h);
+        OcclusionQueries.run(depth, w, h);
+    }
+
+    /**
+     * The game's depth as it is, when there was nothing to merge (a far-terrain mod writing into
+     * it already, or not usable): one copy, {@code written}, for the occlusion boxes, a mod's fade
      * and our figures into a mod's own depth. The copy before anything, {@code saved}, only the debug view
      * reads here: a full-screen copy is not made for nobody. Keep it that way: with the one-draw
      * occlusion ({@code OcclusionQueries}) this is part of the frame-rate gain the author measured
