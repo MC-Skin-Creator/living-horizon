@@ -190,6 +190,7 @@ NO_LIFE = {"settings": {"enabled": False, "distantMobs": False, "distantEntities
 WAVE = 84  # frames a wave takes to reach the horizon
 
 TAKES = {
+    # In a game without Voxy (`game --far none`): Photon draws the fog of the render distance only there.
     "open_near": Film("opening", 0, 2 * BAR + WAVE, {**NO_LIFE, "voxy": False}),
     "open_far": Film("opening", 2 * BAR, 4 * BAR + WAVE, NO_LIFE),
     "open_far_depth": Film("opening", 2 * BAR, WAVE, {"depth": [[0, WAVE]]}),
@@ -217,10 +218,11 @@ LOOKS: dict[str, dict] = {
     "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
     # Half a kilometre of haze between the eye and the last island.
     "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},
-    # Three kilometres of it, once the lens goes there.
-    "daisy": {"then": (426, 459, {"gamma": 0.62, "contrast": 0.9, "colour": 1.25})},
+    # Three kilometres of it, once the lens goes there: most of the blue air is taken off, and the sand and the
+    # cow have the colours they had up close.
+    "daisy": {"then": (420, 448, {"air": (0.404, 0.492, 0.59), "gain": (1.226, 1.371, 2.03), "contrast": 0.3, "colour": 1.05})},
 }
-PLAIN = {"light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}
+PLAIN = {"air": (0, 0, 0), "gain": (1, 1, 1), "light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}
 
 
 def look(take: str, i: int) -> dict:
@@ -228,7 +230,10 @@ def look(take: str, i: int) -> dict:
     given = {**PLAIN, **LOOKS.get(take, {})}
     a, b, then = given.pop("then", (0, 1, {}))
     u = min(1, max(0, (i - a) / (b - a)))
-    return {name: value + (then.get(name, value) - value) * u for name, value in given.items()}
+
+    def at(old, new):
+        return tuple(map(at, old, new)) if isinstance(old, tuple) else old + (new - old) * u
+    return {name: at(value, then.get(name, value)) for name, value in given.items()}
 
 FRAMES = max(shot.first + shot.frames for shot in SHOTS)
 

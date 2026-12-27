@@ -249,15 +249,16 @@ def portal(frame: np.ndarray, u: float, t: float) -> np.ndarray:
 
 
 def graded(frame: np.ndarray, look: dict) -> np.ndarray:
-    """Light, contrast and colour of a take, a touch."""
+    """Haze, light, contrast and colour of a take, a touch."""
     if look == story.PLAIN:
         return frame
-    x = np.arange(256) / 255
+    x, air = np.arange(256)[:, None] / 255, np.array(look["air"])
+    x = np.clip((x - air) / (1 - air), 0, 1) * look["gain"]
     curve = np.clip(x * look["light"], 0, 1) ** (1 / look["gamma"])
     k = look["contrast"]
     curve = curve + k * (curve * curve * (3 - 2 * curve) - curve)
     warm = look["warm"]
-    table = np.stack([curve * (1 + warm), curve, curve * (1 - warm)], -1)
+    table = curve * (1 + warm, 1, 1 - warm)
     frame = cv2.LUT(frame, (table.clip(0, 1) * 255 + 0.5).astype(np.uint8)[:, None])
     colour = look["colour"]
     if colour != 1:

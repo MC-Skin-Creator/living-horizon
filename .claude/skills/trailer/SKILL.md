@@ -15,7 +15,7 @@ python trailer.py prepare                    the game's folder, copied from the 
 python trailer.py game                       the game, on a desktop nobody sees (leave it running)
 python trailer.py world                      only where there is no world to copy: makes it from its seed
 python trailer.py land                       then its land, and the survey of it: in `game --far land`
-python trailer.py stage overworld            the cast, once per world
+python trailer.py stage overworld            the cast, once per world (--only horses,villagers: those groups)
 python trailer.py film village daisy         takes, in 1440p and 60 frames a second
 python trailer.py stop
 python edit.py --language fr                 the film, from the takes there are
@@ -56,6 +56,22 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
   mobs*, *offline players*, no promise the mod does not keep.
 - The last picture says it is not an official Minecraft product.
 
+## All of it again
+
+One game per line, in any order: a shader pack loaded twice leaves 1 to 1.5 GB behind it, and a game has one
+far-terrain mod. `trailer.py game ... &`, its takes, `trailer.py stop`. The takes go one at a time, with
+nothing heavy beside them; `daisy` and the opening take minutes. About an hour in all.
+
+| Game | First | Takes |
+|---|---|---|
+| `--pack photon` | `stage overworld` | `open_far` `open_far_depth` `open_life` `village` `pillagers` `lookout` `horses` `ride` `daisy` `players` `camp` `birds` `outro` `button` `compat_photon` |
+| `--pack photon --far none` | | `open_near` |
+| `--pack complementary` | `stage the_nether` | `ghasts` `piglins` `islands` `endermen` `compat_complementary` |
+| `--pack none`, `bsl`, `solas` | | `compat_voxy`, `compat_bsl`, `compat_solas` |
+| `--pack photon --far distanthorizons` | its land, ten minutes from the mountain: `run Scout "do=tick freeze" x=-1730 y=260 z=20` | `compat_dh`, after `tick unfreeze` |
+
+`setup.json` holds Distant Horizons 3.3.4: the later ones refuse this Iris.
+
 ## A new shot
 
 1. **Find the place** on a map of the land (`run Survey`, then `land.py`), and check the lines of sight:
@@ -66,9 +82,18 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 4. **Look at it in the game**, a picture or a small take (`film name --height 360`), then film it.
 5. Look at the pictures of every take before cutting: a mob in a wall, a chunk not loaded, a label over a face.
 
-A mob that must be somewhere at a given moment is moved by the server along a path (`movers`), its copy
-follows as in any game. Before a take the cast is placed first and the copies are made again
-(`Copies.renew`), so that none walks to its place under the camera.
+A mob that must be somewhere at a given moment is moved by the server along a path (`movers`, left to
+itself before its `since`), its copy follows as in any game. Before a take the cast is placed first and the
+copies are made again (`Copies.renew`), so that none walks to its place under the camera. Villagers and
+piglins walk away: `stage` them right before their take.
+
+A label follows one of a group by its rank, or the nearest to a place among several (`marks`: `ranks`,
+`near`): a herd moves between two takes. The shot's `follows` turns the blur of the fast moves off from that
+beat on, for whoever the eye goes along with, and `LOOKS` in `storyboard.py` sets a take's light and colours,
+from one frame to another if need be (`then`: the blue air of three kilometres taken off as the lens gets there).
+
+Photon's sky goes by the day of the world, not by `clouds` (the shaders' clock: the water, the leaves): a
+scene's `time` picks it, `92 * 24000 + hour` for one clear to the horizon. Its clouds stand at a height of about 183.
 
 A server shares where the animals, the villagers and the golems are, never the monsters: the mod shows
 far away those the player has met. `Film` sends the player to each one this client does not know
@@ -89,11 +114,16 @@ for recorders): no chunk comes up late, no far hill is refined under the camera.
   guesses none in the chunks the client holds. `run Who type=enderman` lists those it draws.
 - **Mobs missing far away**: Voxy has no land there yet (*Only Over Terrain*), more than 2000 are staged,
   or their chunks are not loaded on the server (`Cast.load`).
+- **Something wrong in one take only, or "the server does not answer"**: nothing heavy beside a take, the
+  edit least of all: it takes memory too, and the game leaves when little is left. A take cut short leaves
+  a broken file.
 - **"the film could not be written"**: the graphics card has no memory left to encode with, most often
   after several shader packs in one game. One game per pack; `film` falls back on the processor.
 - **A pack too dark or foggy far away**: far copies have the full light of the sky and none of the blocks'.
   Set the pack's own options in `OPTIONS` or in the scene's `options`, never its files.
-- **The Distant Horizons shot** needs a game of its own: `game --far distanthorizons`.
+- **The Distant Horizons shot** needs a game of its own: `game --far distanthorizons`. So does the render
+  distance with its own fog, as without any of those mods: `game --far none`.
+- **Stripes on far walls at a long zoom** (Photon): its far shadows, on the sides the sun grazes. Another hour.
 - **A crash while land is generated**: hold voxygen (`run Scout do="voxygen pause"`) as a dimension opens.
 - **A wave over a take filmed without the mod**: the mod is what reads the far terrain's depth. The same
   moment is filmed once more with it (`open_far_depth`), and `DEPTHS` in `storyboard.py` says whose it is.

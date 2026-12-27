@@ -279,7 +279,7 @@ def camp(t: float) -> View:
 
 
 def compat(t: float) -> View:
-    return mix((-1684, 86, 566), (-1694, 81, 522), t / 7.2), mix((-1732, 92, 300), (-1738, 90, 290), t / 7.2), 56
+    return mix((-1684, 86, 566), (-1694, 81, 522), t / 7.2), mix((-1732, 88, 300), (-1738, 86, 290), t / 7.2), 47
 
 
 def outro(t: float) -> View:
@@ -289,7 +289,7 @@ def outro(t: float) -> View:
 
 def button(t: float) -> View:
     x, y, z = DAISY
-    return (x + 1.35, y + 1.42, z + 0.62 + 0.02 * t), (x + 0.2, y + 1.22, z + 0.08), 44
+    return (x + 1.35, y + 1.36, z + 0.62 + 0.02 * t), (x + 0.2, y + 1.12, z + 0.08), 54
 
 
 # Over the sea as the sun comes up, in the middle of a flight of geese that goes a little faster.
@@ -462,9 +462,10 @@ SCENES = {
     "camp": Scene(camp, time=12930, args={"clouds": 700, "names": True, "settings": {"offlineNames": True, "offlineTag": True, "offlineRoam": 9}, "live": 60, "resting": [
         {"name": name, "skin": skin, "at": place, "yaw": yaw} for name, skin, place, yaw in CAMPERS]}),
     "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS}),
-    "compat": Scene(compat, time=3000, args={"clouds": 800}),
+    # The light Complementary needs in the Nether and the End washes the day out.
+    "compat": Scene(compat, time=3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100"}),
     "outro": Scene(outro, time=12350, args={"clouds": 900}),
-    "button": Scene(button, time=2600, args={"clouds": 520}),
+    "button": Scene(button, time=CLEAR + 2600, args={"clouds": 520}),
 }
 
 

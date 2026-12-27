@@ -259,8 +259,9 @@ def copy_world(afresh: bool) -> None:
     if world.exists():
         return
     say(f"copying the world {WORLD}")
-    # robocopy: eight files at once; below 8 it says how it went, not that it failed.
-    code = subprocess.run(["robocopy", str(kept), str(world), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NP", "/XF", "session.lock"], stdout=subprocess.DEVNULL).returncode
+    # robocopy: eight files at once; below 8 it says how it went, not that it failed. Distant Horizons makes its
+    # own database again: one version does not read a later one's.
+    code = subprocess.run(["robocopy", str(kept), str(world), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NP", "/XF", "session.lock", "DistantHorizons.sqlite*"], stdout=subprocess.DEVNULL).returncode
     if code >= 8:
         raise SystemExit(f"robocopy failed: {code}")
     memory = PROFILE / "config" / "livinghorizon"
