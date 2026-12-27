@@ -938,6 +938,12 @@ come back, add it here in the same pull request: this file is what the next sess
   mob got no animation. A ground read whole is saved with the mob (`Remembered.ground`,
   `MobPaths.Ground.save`) and walked on at once in the next session; a choice read with
   columns missing is not `complete()` and is read again, later and later.
+  Every one past the chunks held, always: `ClientLevel.hasChunk` says yes to every chunk, so
+  their columns were taken as held, read as air, never asked of the far world, and saved as read
+  whole. Ask the chunk source (`level.getChunkSource().hasChunk`, `Footing.loaded`):
+  `ClientChunksTest` fails on any other call. At most `MobMemory.FAR_READS` far grounds per reader
+  are read at once, or thousands of copies queue in front of the birds' questions. The
+  `farground` scenario checks both.
 - **A mob riding something remembered standing, or strolling off** (a villager out of its minecart,
   a cow out of its boat): the game makes a vehicle's passengers get off before it reports the
   vehicle removed, so the rider is no longer a passenger when it unloads. `MobMemory.riders`

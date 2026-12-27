@@ -56,6 +56,7 @@ public final class DhWaterScenario implements Scenario {
             config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
+            Scene.still(config, "cow");
         });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             // The chunks of the whole lake loaded on the server, then the lake, then fewer chunks

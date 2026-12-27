@@ -57,7 +57,10 @@ public final class DhRegionScenario implements Scenario {
             minecraft.options.renderDistance().set(12);
             minecraft.options.cloudStatus().set(CloudStatus.OFF);
         });
-        Scene.configure(context, config -> config.onlyOverTerrain = false);
+        Scene.configure(context, config -> {
+            config.onlyOverTerrain = false;
+            Scene.still(config, MOBS);
+        });
         try (TestSingleplayerContext world = Scene.flatWorld(context)) {
             Scene.row(world, MOBS, 2, 40, 5.0);
             context.waitTicks(100);

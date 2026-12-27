@@ -1468,7 +1468,7 @@ public final class GhostRenderer {
      * flying, as chunks come in fast. Until then every block of it reads black.
      */
     private static boolean lit(@Nullable ClientLevel level, BlockPos at) {
-        if (level == null || !level.hasChunkAt(at)) return false;
+        if (level == null || !level.getChunkSource().hasChunk(at.getX() >> 4, at.getZ() >> 4)) return false;
         //? if >=1.21.3 {
         return level.getLightEngine().lightOnInColumn(
                 SectionPos.getZeroNode(SectionPos.blockToSectionCoord(at.getX()), SectionPos.blockToSectionCoord(at.getZ())));

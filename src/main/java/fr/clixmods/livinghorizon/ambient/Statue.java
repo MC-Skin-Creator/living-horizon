@@ -229,7 +229,7 @@ public final class Statue implements Egg {
         Vec3 head = new Vec3(x, y + HEAD, z);
         boolean now = onScreen(self, head);
         if (now) {
-            if (inSight(current, self, head)) seen++;
+            if (Ghosts.inSight(current, self, self.getEyePosition(), head.x, head.y, head.z)) seen++;
         } else if (shown && seen >= SEEN) {
             // Looked at, then away: near, it is gone for good; otherwise it moves while unseen.
             if (across < CLOSE) {
@@ -319,12 +319,6 @@ public final class Statue implements Egg {
 
     private void face(LocalPlayer self) {
         yaw = (float) Math.toDegrees(Math.atan2(-(self.getX() - x), self.getZ() - z));
-    }
-
-    /** Nothing loaded between the player's eye and its head; where it stands past them, as the far world said. */
-    private static boolean inSight(ClientLevel level, LocalPlayer self, Vec3 head) {
-        if (!level.hasChunk(Mth.floor(head.x) >> 4, Mth.floor(head.z) >> 4)) return true;
-        return Ghosts.inSight(level, self, self.getEyePosition(), head.x, head.y, head.z);
     }
 
     /** Inside the player's view, the field of view of the options and {@link #MARGIN} around it. */

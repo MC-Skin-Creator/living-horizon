@@ -94,6 +94,7 @@ final class RestingLoop {
             pending = null;
             readAgain = clock + READ_AGAIN;
             if (read != null) {
+                read = read.orKeep(choice);
                 if (choice == null || !read.same(choice)) started = clock;
                 choice = read;
             }

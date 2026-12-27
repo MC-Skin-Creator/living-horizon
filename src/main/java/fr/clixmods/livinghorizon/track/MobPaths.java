@@ -15,7 +15,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -67,10 +69,30 @@ public final class MobPaths {
             return ground.complete;
         }
 
+        /**
+         * This choice, or the one it was read again for: read with columns missing once more, and
+         * nothing found to walk on, it never stops a mob that walks on what was read before.
+         */
+        Choice orKeep(@Nullable Choice had) {
+            boolean worse = !complete() && animation == null && had != null && had.animation != null
+                    && had.ground.around(ground.x, ground.z);
+            return worse ? had : this;
+        }
+
         /** Plays the same as another: the same animation, turned and mirrored the same way. */
         public boolean same(Choice other) {
             return animation == other.animation && angle == other.angle && mirror == other.mirror;
         }
+    }
+
+    /**
+     * Whether the client holds every chunk the ground around a mob is read from ({@link #plan}): none
+     * of it is asked of the far world. The square read is as wide as a chunk and a block: its corners
+     * stand in every chunk it touches.
+     */
+    static boolean held(ClientLevel level, double x, double z) {
+        return Footing.loaded(level, x - RADIUS, z - RADIUS) && Footing.loaded(level, x + RADIUS, z - RADIUS)
+                && Footing.loaded(level, x - RADIUS, z + RADIUS) && Footing.loaded(level, x + RADIUS, z + RADIUS);
     }
 
     /**
@@ -86,7 +108,7 @@ public final class MobPaths {
         for (int i = 0; i < SIZE; i++) {
             for (int j = 0; j < SIZE; j++) {
                 int cx = bx + i - RADIUS, cz = bz + j - RADIUS;
-                if (level.hasChunk(cx >> 4, cz >> 4)) {
+                if (Footing.loaded(level, cx, cz)) {
                     near[i * SIZE + j] = true;
                 } else {
                     farX[far] = cx;
@@ -337,6 +359,11 @@ public final class MobPaths {
 
         /** Where nothing could stand, in a saved ground. */
         private static final byte NONE = Byte.MIN_VALUE;
+        /**
+         * Ends a ground saved since the chunks this client does not hold are read from the far world.
+         * Before, they were read as empty and the ground saved as if read whole ({@link #doubtful}).
+         */
+        private static final String LAYOUT = "2";
 
         /**
          * This ground in a few hundred characters, for the memory file: where it was read, then
@@ -351,14 +378,19 @@ public final class MobPaths {
                     heights[i * SIZE + j] = Double.isNaN(h) ? NONE : (byte) Mth.clamp(Math.round((h - base) * 16), -127, 127);
                 }
             }
-            return x + " " + y + " " + z + " " + Base64.getEncoder().encodeToString(heights);
+            return x + " " + y + " " + z + " " + Base64.getEncoder().encodeToString(heights) + " " + LAYOUT;
         }
 
-        /** A ground written by {@link #save()}; null if it cannot be read. */
+        /**
+         * A ground written by {@link #save()}; null if it cannot be read. One saved before
+         * {@link #LAYOUT} with a chunk perhaps never read is not {@link #complete}: walked on as it
+         * is, and read again.
+         */
         public static @Nullable Ground load(String saved) {
             try {
                 String[] parts = saved.split(" ");
-                if (parts.length != 4) return null;
+                boolean older = parts.length == 4;
+                if (!older && !(parts.length == 5 && parts[4].equals(LAYOUT))) return null;
                 double x = Double.parseDouble(parts[0]), y = Double.parseDouble(parts[1]), z = Double.parseDouble(parts[2]);
                 byte[] heights = Base64.getDecoder().decode(parts[3]);
                 if (heights.length != SIZE * SIZE) return null;
@@ -370,10 +402,27 @@ public final class MobPaths {
                         ground[i][j] = h == NONE ? Double.NaN : base + h / 16.0;
                     }
                 }
-                return new Ground(ground, x, y, z, true);
+                return new Ground(ground, x, y, z, !older || !doubtful(heights, Mth.floor(x), Mth.floor(z)));
             } catch (IllegalArgumentException e) {
                 return null;
             }
+        }
+
+        /**
+         * Whether one of the chunks these heights lie in has none at all, but for the mob's own
+         * column, which always has one: read as empty because this client did not hold it, or
+         * nothing but water and walls.
+         */
+        private static boolean doubtful(byte[] heights, int bx, int bz) {
+            Set<Long> chunks = new HashSet<>(), known = new HashSet<>();
+            for (int i = 0; i < SIZE; i++) {
+                for (int j = 0; j < SIZE; j++) {
+                    long chunk = (long) (bx + i - RADIUS >> 4) << 32 | (bz + j - RADIUS >> 4) & 0xFFFFFFFFL;
+                    chunks.add(chunk);
+                    if (heights[i * SIZE + j] != NONE && (i != RADIUS || j != RADIUS)) known.add(chunk);
+                }
+            }
+            return known.size() < chunks.size();
         }
 
         /** Read around this very spot. */

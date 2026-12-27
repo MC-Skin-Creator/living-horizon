@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -173,6 +174,14 @@ public final class Scene {
             config.skyBirds = false;
             config.easterEggs = false;
         });
+    }
+
+    /**
+     * The distant mobs of these kinds of the game stand still where they were left, for pictures taken one after the
+     * other to have them at the same place: past the chunks held, they walk on the far terrain's ground.
+     */
+    public static void still(FarConfig config, String... kinds) {
+        for (String kind : kinds) config.stillMobTypes.add("minecraft:" + kind);
     }
 
     /** Changes the mod's settings, on the render thread. Nothing is saved. */

@@ -63,7 +63,7 @@ final class Columns {
      */
     static boolean loaded(ClientLevel level, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        return level.hasChunk(bx >> 4, bz >> 4)
+        return Ambience.held(level, bx, bz)
                 && level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz) > level.getMinY();
     }
 

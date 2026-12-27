@@ -58,6 +58,7 @@ public final class DhFadeScenario implements Scenario {
             config.impostors = Simplification.OFF;
             config.hideOccludedMobs = false;
             config.onlyOverTerrain = false;
+            Scene.still(config, "cow", "slime");
             // Not among the mobs remembered by default.
             if (!config.mobTypes.contains("minecraft:slime")) config.mobTypes.add("minecraft:slime");
         });
