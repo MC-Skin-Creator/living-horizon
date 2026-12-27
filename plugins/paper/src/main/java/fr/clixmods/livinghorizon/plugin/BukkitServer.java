@@ -8,6 +8,7 @@ import fr.clixmods.livinghorizon.track.ShareRules;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.GameRule;
 import org.bukkit.World;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Entity;
@@ -140,6 +141,23 @@ final class BukkitServer implements PublisherCore.Server<Player, Entity> {
     public boolean invisible(Player player) {
         return player.isInvisible();
     }
+
+    @Override
+    public boolean dead(Player player) {
+        return player.isDead();
+    }
+
+    /** The world's {@code locatorBar} game rule, from 1.21.6 (its name from 1.21.11 too); on where there is none. */
+    @Override
+    public boolean locatorBar(Player player) {
+        for (String name : LOCATOR_BAR) {
+            GameRule<?> rule = GameRule.getByName(name);
+            if (rule != null) return !(player.getWorld().getGameRuleValue(rule) instanceof Boolean on) || on;
+        }
+        return true;
+    }
+
+    private static final List<String> LOCATOR_BAR = List.of("locatorBar", "locator_bar", "minecraft:locator_bar");
 
     @Override
     public PositionsMessage.Player position(Player player) {

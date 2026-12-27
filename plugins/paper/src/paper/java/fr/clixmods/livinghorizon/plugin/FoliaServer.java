@@ -50,7 +50,7 @@ final class FoliaServer implements PublisherCore.Server<FoliaServer.Gamer, Folia
     private volatile int now;
 
     /** A player as their own thread saw them. */
-    record Gamer(Player player, UUID id, String name, boolean spectator, boolean invisible,
+    record Gamer(Player player, UUID id, String name, boolean spectator, boolean invisible, boolean dead, boolean locatorBar,
                  PositionsMessage.Player position, PositionsMessage.Look look, PublisherCore.@Nullable Ride ride,
                  @Nullable String rideData, double radius, int at) {
     }
@@ -90,7 +90,7 @@ final class FoliaServer implements PublisherCore.Server<FoliaServer.Gamer, Folia
         }
         double radius = Math.min(MAX_RADIUS, player.getWorld().getSimulationDistance() * 16.0);
         gamers.put(player.getUniqueId(), new Gamer(player, player.getUniqueId(), player.getName(),
-                bukkit.spectator(player), bukkit.invisible(player), position, look, ride, rideData, radius, tick));
+                bukkit.spectator(player), bukkit.invisible(player), bukkit.dead(player), bukkit.locatorBar(player), position, look, ride, rideData, radius, tick));
         int budget = READS_PER_CAPTURE;
         for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
             int kind = bukkit.kind(entity);
@@ -174,6 +174,16 @@ final class FoliaServer implements PublisherCore.Server<FoliaServer.Gamer, Folia
     @Override
     public boolean invisible(Gamer player) {
         return player.invisible();
+    }
+
+    @Override
+    public boolean dead(Gamer player) {
+        return player.dead();
+    }
+
+    @Override
+    public boolean locatorBar(Gamer player) {
+        return player.locatorBar();
     }
 
     @Override

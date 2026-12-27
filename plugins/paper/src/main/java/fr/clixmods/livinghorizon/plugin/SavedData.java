@@ -69,7 +69,9 @@ public final class SavedData {
     /** A mob's variant and what it wears ({@link PublisherCore#EXTRA_KEYS}), from its saved data. */
     public static PublisherCore.Saved mob(String type, Map<String, Object> tag) {
         String field = MobKinds.variantField(type);
-        int variant = field != null ? Nbt.number(tag, field) : 0;
+        int variant = field == null ? 0
+                : MobKinds.named(type) ? MobKinds.variant(type, tag.get(field) instanceof String name ? name : "")
+                : Nbt.number(tag, field) & 2047;
         Map<String, Object> kept = new LinkedHashMap<>();
         for (String key : PublisherCore.EXTRA_KEYS) {
             Object value = tag.get(key);

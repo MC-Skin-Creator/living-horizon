@@ -45,6 +45,14 @@ class SavedDataTest {
         assertEquals(new PublisherCore.Saved(0, null), SavedData.mob("minecraft:cow", sheep));
     }
 
+    /** A cow, a pig or a fox saves its variant by name: the same number as the mod's server shares. */
+    @Test
+    void readsANamedVariantAsTheMod() {
+        assertEquals(new PublisherCore.Saved(2, null), SavedData.mob("minecraft:cow", Map.of("variant", "minecraft:cold")));
+        assertEquals(new PublisherCore.Saved(1, null), SavedData.mob("minecraft:fox", Map.of("Type", "snow")));
+        assertEquals(new PublisherCore.Saved(0, null), SavedData.mob("minecraft:pig", Map.of("variant", "somepack:golden")));
+    }
+
     /** An item without its data version; nothing for one too long or unreadable. */
     @Test
     void savesAnItemAsTheModsGear() throws IOException {
