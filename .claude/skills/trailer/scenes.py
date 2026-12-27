@@ -188,7 +188,8 @@ def ride(t: float) -> View:
     return mix((x + 1.2, 72.5, 514.2), (x + 4.5, 74.6, 522), u), mix((x + 2.2, 72.9, 508), (x + 2, 74.6, 506), u), 50 + 10 * u
 
 
-SEAWARD = np.array([1.0, 0.035, 0.02])
+# Over the wooded island that stands on the way, by ten blocks and more.
+SEAWARD = np.array([1.0, 0.055, 0.05])
 
 
 def daisy(t: float, far: float = 3000) -> View:
@@ -218,20 +219,24 @@ def _flight(t: float) -> float:
     return v * (s - soft / 2)
 
 
-GLIDE_FROM, GLIDE_TO, GLIDE_SPEED = np.array([-1751.0, 155.0, 224.0]), np.array([-1649.0, 105.0, 476.0]), 28.0
+# Down towards the camera, just over the snowy tops: before a slope nobody would see them, and the clouds begin at 230.
+GLIDE_FROM, GLIDE_TO, GLIDE_SPEED = np.array([-1948.0, 235.4, 393.9]), np.array([-1770.0, 207.0, 527.4]), 23.9
 GLIDE = [GLIDE_FROM.tolist(), GLIDE_TO.tolist()]
 GLIDE_AHEAD = 68.0
-GLIDER_SLOTS = [[0, 0, 0], [5, 3.4, 1.4], [7, -4, 0.6]]  # blocks behind the first, to its right, above it
+GLIDER_SLOTS = [[0, 0, 0], [4.5, 6.1, 1.3], [4.5, -3.9, 0.9]]  # blocks behind the first, to its right, above it
 
 
 def glider(t: float) -> Place:
     return along(GLIDE, GLIDE_AHEAD + GLIDE_SPEED * t)
 
 
+SHOWN_LATE = 0.286  # seconds the mod shows a flying player behind where the server has them, all along
+
+
 def players(t: float) -> View:
     u = ease(t, *SNAP)
-    x, y, z = glider(t)
-    return mix((-1430, 170, 622), (-1434, 168, 616), t / 4.8), mix(mix((-1690, 112, 380), (-1690, 112, 392), t / 2.4), (x - 1, y + 0.6, z - 3), u), lens(60 - t, 4.4, u)
+    x, y, z = glider(t - SHOWN_LATE)
+    return mix((-1430, 170, 622), (-1434, 168, 616), t / 4.8), mix(mix((-1676, 149, 450), (-1680, 149, 456), t / 2.4), (x - 1.6, y + 1.8, z - 1.2), u), lens(60 - t, 1.9, u)
 
 
 CAMP = (-1598.0, 69.0, 421.0)
@@ -269,7 +274,7 @@ def loaded(commands: list[str]) -> list[list[float]]:
 
 def camp(t: float) -> View:
     x, y, z = CAMP
-    return mix((x + 8.2, y + 3.1, z + 12.2), (x + 5.2, y + 2.2, z + 8.8), ease(t, -3, 7)), mix((x - 1.0, y + 1.9, z - 2), (x - 0.9, y + 1.3, z - 1), ease(t, -3, 7)), 52
+    return mix((x + 7.0, y + 2.8, z + 10.6), (x + 3.7, y + 1.95, z + 6.6), ease(t, -3, 7)), mix((x - 0.8, y + 1.8, z - 2), (x - 0.4, y + 1.25, z - 1), ease(t, -3, 7)), 52
 
 
 def compat(t: float) -> View:
@@ -301,8 +306,8 @@ def flight(kind: str, ahead: float, up: float, right: float, count: int, faster:
     return {"kind": kind, "at": at.tolist(), "when": 1.2, "yaw": -90 + turned, "speed": WITH + faster, "count": count, "seed": seed or count}
 
 
-FLOCKS = [flight("geese", 16, 5, 3, 11, 5), flight("geese", 70, 17, -44, 9, 4), flight("geese", 165, 30, 62, 13, 4, 3), flight("geese", 300, 44, -112, 7, 4, -4),
-          flight("birds", 46, -5, 25, 12, 3, 12), flight("birds", 95, 3, -14, 14, 2, -15), flight("birds", 130, -12, -70, 13, 3, 8)]
+FLOCKS = [flight("geese", 16, 5, 3, 11, 5), flight("geese", 70, 17, -44, 9, 4), flight("geese", 105, 24, 58, 13, 4, 3), flight("geese", 300, 44, -112, 7, 4, -4),
+          flight("birds", 27, -3, 13, 12, 3, 12), flight("birds", 95, 3, -14, 14, 2, -15), flight("birds", 130, -12, -70, 13, 3, 8)]
 
 
 # --- The Nether ---------------------------------------------------------------------------------

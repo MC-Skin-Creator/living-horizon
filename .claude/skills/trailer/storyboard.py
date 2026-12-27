@@ -136,7 +136,7 @@ SHOTS = [
     Shot("players", at(31), 2 * BAR, [(0, "players")], [
         Text(en_fr("Your friends, *at any distance.*", "Vos amis, *à n'importe quelle distance.*"), 0.4, 7.6)],
         [Label("player", {"en": "Alex", "fr": "Alex"}, 0.8, 7.6, stem=80)],
-        [Small(en_fr("with the mod on the server too", "avec le mod aussi sur le serveur"), 1.4, 7.6)]),
+        [Small(en_fr("with the mod on the server too", "avec le mod aussi sur le serveur"), 1.4, 7.6)], extras={"follows": 4}),
     Shot("camp", at(33), 2 * BAR, [(0, "camp")], [
         Text(en_fr("Logged off? *They live on.*", "Déconnectés ? *Leur vie continue.*"), 0.4, 7.6)]),
     Shot("birds", at(35), BAR, [(0, "birds")], [
@@ -214,6 +214,7 @@ DEPTHS = {"open_far": "open_far_depth"}
 LOOKS: dict[str, dict] = {
     "village": {"light": 1.05, "contrast": 0.5, "colour": 1.06},
     "islands": {"light": 1.2, "contrast": 0.35},
+    "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
     # Half a kilometre of haze between the eye and the last island.
     "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},
 }

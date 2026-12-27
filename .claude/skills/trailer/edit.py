@@ -283,7 +283,8 @@ class Cutter:
         reader = self.reader(take)
         i = f - story.TAKES[take].start
         frame = reader.frame(i)
-        if self.shot.extras.get("snap", True):
+        # From its beat on the eye goes along with whoever it found: they are the ones that stay sharp.
+        if f < self.shot.extras.get("follows", 1e9) * story.BEAT:
             frame = blurred(frame, reader.notes, i)
         return graded(frame, self.shot.extras.get("look") or story.LOOKS.get(take))
 
