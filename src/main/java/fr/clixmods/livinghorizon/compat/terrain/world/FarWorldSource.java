@@ -29,6 +29,17 @@ public interface FarWorldSource {
         return false;
     }
 
+    /** Whether every mod installed among these is {@link #unreadable()}, with one at least. */
+    static boolean unreadable(FarWorldSource... sources) {
+        boolean unreadable = false;
+        for (FarWorldSource source : sources) {
+            if (!source.loaded()) continue;
+            if (!source.unreadable()) return false;
+            unreadable = true;
+        }
+        return unreadable;
+    }
+
     /** Why this source turned itself off, or null. */
     @Nullable String failure();
 

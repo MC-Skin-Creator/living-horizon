@@ -48,7 +48,7 @@ class FarWorldUnreadableTest {
     }
 
     private static boolean unreadable(Source... sources) {
-        return FarWorld.unreadable(sources);
+        return FarWorldSource.unreadable(sources);
     }
 
     @Test
