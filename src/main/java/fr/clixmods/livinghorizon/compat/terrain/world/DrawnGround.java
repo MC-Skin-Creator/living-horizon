@@ -114,6 +114,8 @@ public final class DrawnGround {
      * Asks the far world when needed; {@link #ask()} sends the questions.
      */
     public static boolean shown(ClientLevel level, Vec3 eye, Object key, double x, double z) {
+        // Without a far-terrain mod every answer is known at once: there is no last one to keep.
+        if (!FarWorld.installed()) return answer(level, eye, x, z) == Answer.TERRAIN;
         long now = System.nanoTime();
         if (revisit && (revisitedAt == Long.MIN_VALUE || now - revisitedAt >= REVISIT_NANOS)) {
             revisit = false;
