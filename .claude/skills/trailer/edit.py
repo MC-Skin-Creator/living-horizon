@@ -400,7 +400,7 @@ def stamp(name: str, language: str) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--language", default="en", choices=("en", "fr"))
-    parser.add_argument("--shots", default="")
+    parser.add_argument("--shots", default="", help="those only, commas between them; with --out, a clip of them with their sound")
     parser.add_argument("--height", type=int, default=1440)
     parser.add_argument("--step", type=int, default=1)
     parser.add_argument("--quality", type=int, default=15)
@@ -408,7 +408,7 @@ def main() -> int:
     parser.add_argument("--bare", action="store_true", help="no words over the pictures")
     parser.add_argument("--again", action="store_true", help="makes the shots again even where nothing changed")
     parser.add_argument("--still", default="", help="seconds of the film, commas between them")
-    parser.add_argument("--out", type=Path)
+    parser.add_argument("--out", type=Path, help="where the film goes, or the stills")
     args = parser.parse_args()
     story.check()
     # Here, before the shots are cut side by side: where it is missing, one makes what stands for it.
@@ -427,20 +427,31 @@ def main() -> int:
     with concurrent.futures.ProcessPoolExecutor(args.jobs) as pool:
         for name, took in pool.map(cut, jobs):
             print(f"{name}: {took:.0f} s", flush=True)
-    if args.shots:
+    if args.shots and not args.out:
         return 0
     import mix
     sound = mix.write(WORK / "audio" / f"trailer-{args.language}.wav")
     out = args.out or WORK / f"living-horizon-trailer-{args.language}{'' if args.height == 1440 else f'-{args.height}p'}.mp4"
-    join([part(shot.name, args.language, args.height, args.bare) for shot in story.SHOTS], sound, out)
+    join([shot for shot in story.SHOTS if shot.name in wanted], args, sound, out)
     print(out)
     return 0
 
 
-def join(parts: list[Path], sound: Path, out: Path) -> None:
+def join(shots: list[story.Shot], args: argparse.Namespace, sound: Path, out: Path) -> None:
+    """The shots end to end, each with its own piece of the sound."""
     listed = PARTS / f"{out.stem}.txt"
-    listed.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
-    done = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listed), "-i", str(sound), "-map", "0:v", "-map", "1:a",
+    listed.write_text("".join(f"file '{part(shot.name, args.language, args.height, args.bare).as_posix()}'\n" for shot in shots), encoding="utf-8")
+    pieces = []
+    for shot in shots:
+        start, end = shot.first / FPS, (shot.first + shot.frames) / FPS
+        if pieces and abs(pieces[-1][1] - start) < 1e-6:
+            pieces[-1][1] = end
+        else:
+            pieces.append([start, end])
+    whole = pieces == [[0, story.FRAMES / FPS]]
+    cuts = "".join(f"[1:a]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.15,afade=t=out:st={b - a - 0.3}:d=0.3[a{k}];" for k, (a, b) in enumerate(pieces))
+    heard = ["-map", "1:a"] if whole else ["-filter_complex", cuts + "".join(f"[a{k}]" for k in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1[a]", "-map", "[a]"]
+    done = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listed), "-i", str(sound), "-map", "0:v", *heard,
                            "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", str(out)])
     if done.returncode:
         raise SystemExit("the parts could not be put together")

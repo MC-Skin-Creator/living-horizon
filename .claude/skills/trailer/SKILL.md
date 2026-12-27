@@ -19,6 +19,7 @@ python trailer.py stage overworld            the cast, once per world
 python trailer.py film village daisy         takes, in 1440p and 60 frames a second
 python trailer.py stop
 python edit.py --language fr                 the film, from the takes there are
+python edit.py --shots ghasts,piglins --height 720 --out clip.mp4   a clip of some shots, with their sound
 ```
 
 Python with numpy, Pillow, OpenCV and scipy; `ffmpeg` on the path; Windows and an NVIDIA card for the

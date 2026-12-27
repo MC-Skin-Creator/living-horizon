@@ -15,6 +15,7 @@ import sound as s
 import storyboard as story
 
 SR = s.SR
+THIRDS = 100 * 2 ** (np.arange(23) / 3)  # thirds of an octave, from 100 Hz to 16 kHz
 
 
 @lru_cache(None)
@@ -71,6 +72,36 @@ def played(cue: story.Cue) -> np.ndarray:
     return (data * np.array([left, right]) * np.sqrt(2) * 10 ** (cue.gain / 20)).astype(np.float32)
 
 
+def thirds(sound: np.ndarray, size: int = 4096) -> np.ndarray:
+    """How loud each third of an octave is, moment by moment, in decibels."""
+    sound = np.pad(sound, (0, max(0, size - len(sound))))
+    moments = sound[np.arange(0, len(sound) - size + 1, size // 2)[:, None] + np.arange(size)]
+    power = np.abs(np.fft.rfft(moments * np.hanning(size), axis=1)) ** 2
+    starts = np.searchsorted(np.fft.rfftfreq(size, 1 / SR), THIRDS)
+    return 10 * np.log10(np.add.reduceat(power, starts, axis=1)[:, :-1] + 1e-9)
+
+
+def stands_out(data: np.ndarray, tune: np.ndarray) -> float:
+    """How far a sound comes out of the music under it, in decibels, in the three thirds of an octave where it does best."""
+    a, b = thirds(data.mean(1)), thirds(tune.mean(1))
+    n = min(len(a), len(b))
+    loud = a[:n].max(1) > a[:n].max() - 20
+    return float(np.percentile(np.sort((a[:n] - b[:n])[loud], axis=1)[:, -3:].mean(1), 75))
+
+
+def lift(cue: story.Cue, data: np.ndarray, tune: np.ndarray) -> float:
+    """What a sound is raised by, in decibels, to be heard over the music: its gain says how much it stands
+    out, -17 barely, -12 clearly. One in a silence is left as it is, and none covers the music."""
+    data = data * (1 - 0.6 * cue.far)
+    under = 10 * np.log10(((tune ** 2).mean() + 1e-9) / ((data ** 2).mean() + 1e-9)) - 8
+    return min(18.0, max(0.0, min(8.0, (cue.gain + 17) * 1.2) - stands_out(data, tune)), max(0.0, under))
+
+
+def loudness(sound: np.ndarray) -> np.ndarray:
+    """Its level over a quarter of a second or so, as it goes."""
+    return np.sqrt(signal.sosfiltfilt(signal.butter(1, 4, fs=SR, output="sos"), (sound ** 2).mean(1)).clip(1e-12))
+
+
 def composed(file: Path) -> np.ndarray:
     """The music, played again only once its score or its instruments have changed."""
     if not file.exists() or file.stat().st_mtime < max(Path(module.__file__).stat().st_mtime for module in (score, s)):
@@ -80,22 +111,32 @@ def composed(file: Path) -> np.ndarray:
     return np.load(file)
 
 
-def write(out: Path, music: bool = True, cues: bool = True) -> Path:
+def write(out: Path, music: bool = True, cues: bool = True, told: bool = False) -> Path:
     length = round(story.FRAMES / story.FPS * SR)
     folder = Path(__file__).resolve().parents[3] / "build" / "trailer" / "audio"
     dry, far = np.zeros((length + 6 * SR, 2), np.float32), np.zeros((length + 6 * SR, 2), np.float32)
     starts = {shot.name: shot.first for shot in story.SHOTS}
-    for cue in story.SOUNDS if cues else ():
-        data = played(cue)
-        at = round((starts[cue.shot] + cue.beat * story.BEAT) / story.FPS * SR)
+    tune = np.zeros_like(dry)
+    if music:
+        whole = composed(folder / "music.npy")[:length]
+        tune[: len(whole)] = whole
+    heard = [(cue, played(cue), round((starts[cue.shot] + cue.beat * story.BEAT) / story.FPS * SR)) for cue in story.SOUNDS] if cues else []
+    more = [lift(cue, data[: len(tune) - at], tune[at : at + len(data)]) if music else 0.0 for cue, data, at in heard]
+    kinds = [(cue.shot, cue.sound.rstrip("0123456789")) for cue, _, _ in heard]
+    # The steps of a gallop, the cracks of a fire: raised together, or they would come and go.
+    more = [float(np.median([m for m, k in zip(more, kinds) if k == kind])) if kinds.count(kind) > 3 else own for own, kind in zip(more, kinds)]
+    for (cue, data, at), lifted in zip(heard, more):
+        if told:
+            print(f"{cue.shot:10} {cue.beat:5.2f}  {cue.sound:28} {cue.gain:5} raised by {lifted:4.1f} dB")
         end = min(len(dry), at + len(data))
+        data = data * 10 ** (lifted / 20)
         dry[at:end] += data[: end - at] * (1 - 0.6 * cue.far)
         far[at:end] += data[: end - at] * (0.1 + 0.55 * cue.far)
     total = dry + s.echo(far, s.hall(2.6, 2200.0, 0.02))[: len(dry)]
-    total = total[:length]
     if music:
-        tune = composed(folder / "music.npy")[:length]
-        total[: len(tune)] += tune
+        # It steps back a little, 2.5 dB at most, while something is heard over it.
+        total += tune * (1 - 0.25 * np.clip(2 * loudness(total) / (loudness(tune) + 1e-4), 0, 1))[:, None].astype(np.float32)
+    total = total[:length]
     fade = int(0.35 * SR)
     total[-fade:] *= np.cos(np.linspace(0, np.pi / 2, fade, dtype=np.float32))[:, None]
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -105,4 +146,4 @@ def write(out: Path, music: bool = True, cues: bool = True) -> Path:
 
 if __name__ == "__main__":
     import sys
-    print(write(Path(sys.argv[1]), "effects" not in sys.argv[2:], "music" not in sys.argv[2:]))
+    print(write(Path(sys.argv[1]), "effects" not in sys.argv[2:], "music" not in sys.argv[2:], True))
