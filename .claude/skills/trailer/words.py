@@ -96,7 +96,7 @@ def text(words: str, size: float, weight: int = 700, colour: tuple | str = (255,
     # Dark around the letters, close and wide: read over snow as over a night sky.
     near = cv2.GaussianBlur(a, (0, 0), size * 0.045 + 0.5)
     wide = cv2.GaussianBlur(a, (0, 0), size * 0.24 + 0.5)
-    dark = np.clip(near * 0.42 + wide * 0.62, 0, 0.8) * shadow
+    dark = np.clip((near * 0.42 + wide * 0.62) * shadow, 0, 0.8)
     alpha = a + dark * (1 - a)
     return Sprite(np.dstack([rgb * a[..., None], alpha]), pad, pad + ascent)
 
@@ -184,7 +184,8 @@ def label(frame: np.ndarray, words: str, u: float, v: float, distance: float | N
     top = v - stem * s * grow
     line(frame, (u, v), (u, top), 3.2 * s, leaving)
     dot(frame, u, v, 7.5 * s * grow, leaving)
-    name = text(words, 50 * s, 750)
+    # Smaller than a sentence, and often over a bright cloud: more dark round them.
+    name = text(words, 50 * s, 750, shadow=1.3)
     room, x = 20 * s, u
     long = width(words, 50 * s, 750)
     x = u + room if side > 0 else u - room - long
@@ -192,8 +193,8 @@ def label(frame: np.ndarray, words: str, u: float, v: float, distance: float | N
     name.onto(frame, x - slide, top + 34 * s, seen)
     if distance is not None:
         far = blocks(distance, language)
-        at = x if side > 0 else u - room - width(far, 38 * s, 600)
-        text(far, 38 * s, 600, (255, 226, 200)).onto(frame, at - slide, top + 82 * s, seen)
+        at = x if side > 0 else u - room - width(far, 38 * s, 650)
+        text(far, 38 * s, 650, (255, 230, 206), 1.6).onto(frame, at - slide, top + 82 * s, seen)
 
 
 def small(frame: np.ndarray, words: str, t: float, start: float, end: float, y: float, size: float = 1.0) -> None:

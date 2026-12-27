@@ -220,11 +220,12 @@ def _flight(t: float) -> float:
     return v * (s - soft / 2)
 
 
-# Down towards the camera, just over the snowy tops: before a slope nobody would see them, and the clouds begin at 230.
-GLIDE_FROM, GLIDE_TO, GLIDE_SPEED = np.array([-1948.0, 235.4, 393.9]), np.array([-1770.0, 207.0, 527.4]), 23.9
-GLIDE = [GLIDE_FROM.tolist(), GLIDE_TO.tolist()]
+# Past the snowy tops, a finger's width over them: before a slope nobody would see them. Half towards the
+# camera, half across, so that their wings and their faces show, coming down as fast as they come near: they
+# stay at one height over the skyline.
+GLIDE, GLIDE_SPEED = [[-1739.5, 258.8, 217.4], [-1552.7, 233.2, 285.4]], 23.9
 GLIDE_AHEAD = 68.0
-GLIDER_SLOTS = [[0, 0, 0], [4.5, 6.1, 1.3], [4.5, -3.9, 0.9]]  # blocks behind the first, to its right, above it
+GLIDER_SLOTS = [[0, 0, 0], [2.6, 4.2, 1.5], [7.2, 4.4, -0.7]]  # blocks behind the first, to its right, above it
 
 
 def glider(t: float) -> Place:
@@ -237,7 +238,7 @@ SHOWN_LATE = 0.286  # seconds the mod shows a flying player behind where the ser
 def players(t: float) -> View:
     u = ease(t, *SNAP)
     x, y, z = glider(t - SHOWN_LATE)
-    return mix((-1430, 170, 622), (-1434, 168, 616), t / 4.8), mix(mix((-1676, 149, 450), (-1680, 149, 456), t / 2.4), (x - 1.6, y + 1.8, z - 1.2), u), lens(60 - t, 1.9, u)
+    return mix((-1430, 170, 622), (-1434, 168, 616), t / 4.8), mix(mix((-1636, 158, 420), (-1640, 158, 424), t / 2.4), (x - 2.7, y - 0.9, z + 1.3), u), lens(60 - t, 1.95, u)
 
 
 CAMP = (-1598.0, 69.0, 421.0)
@@ -431,7 +432,7 @@ CAST: dict[str, list[Group]] = {"overworld": [*HERDS, PATROL, COW], "the_nether"
 CLEAR = 92 * 24000
 
 SCENES = {
-    "opening": Scene(opening, time=1700, args={"clouds": 140}),
+    "opening": Scene(opening, time=CLEAR + 1700, args={"clouds": 140}),
     "village": Scene(village, time=10400, args={"clouds": 300, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}),
     "pillagers": Scene(pillagers, time=600, args={"clouds": 60, "marks": {"pillagers": {"group": "patrol", "rank": 4, "up": 2.6}}, "movers": [
         {"group": "patrol", "path": CREST, "speed": 3.2, "from": 27, "slots": PATROL_SLOTS}]}),
@@ -456,15 +457,15 @@ SCENES = {
     "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 610, "settings": {"seedMobs": True}, "marks": {
         "first": {"group": "enders1", "rank": 13, "up": 3.1}, "second": {"copy": "b7970766-df58-3861-a1b5-0eb9cb2a0001", "up": 3.1},
         "third": {"copy": "445adcfb-4a60-3395-bd6b-92dc9ac40000", "up": 3.1}}}),
-    "players": Scene(players, time=9200, args={"clouds": 640, "marks": {"player": {"online": 0, "up": 0.6}}, "online": [
+    "players": Scene(players, time=CLEAR + 3000, args={"clouds": 640, "marks": {"player": {"online": 0, "up": 0.6}}, "online": [
         {"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}
         for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)]}),
     "camp": Scene(camp, time=12930, args={"clouds": 700, "names": True, "settings": {"offlineNames": True, "offlineTag": True, "offlineRoam": 9}, "live": 60, "resting": [
         {"name": name, "skin": skin, "at": place, "yaw": yaw} for name, skin, place, yaw in CAMPERS]}),
     "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS}),
     # The light Complementary needs in the Nether and the End washes the day out.
-    "compat": Scene(compat, time=3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100"}),
-    "outro": Scene(outro, time=12350, args={"clouds": 900}),
+    "compat": Scene(compat, time=CLEAR + 3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100"}),
+    "outro": Scene(outro, time=CLEAR + 12350, args={"clouds": 900}),
     "button": Scene(button, time=CLEAR + 2600, args={"clouds": 520}),
 }
 

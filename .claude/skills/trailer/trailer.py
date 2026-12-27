@@ -54,8 +54,9 @@ CLASSES = WORK / "classes"
 CODEC = "-c:v hevc_nvenc -preset p4 -rc constqp -qp 12"
 # The same by the processor, slower and larger, for when the game leaves the graphics card no memory to encode with.
 CODEC_CPU = "-c:v libx264 -preset superfast -qp 11"
-# Memory, in GB: the most this game may take, what must be left to start it, and what it leaves the others.
-MOST, START_ABOVE, LEAVE_BELOW = 13, 15, 3
+# Memory, in GB: the most this game may take, what must be left to start it beside its heap (it takes seven of
+# them, in 1440p under a shader pack), and what it always leaves the others.
+MOST, START_BESIDE, LEAVE_BELOW = 13, 11, 3
 # The disk the game is on, in GB: what must be left to start it, and what it leaves.
 DISK_START, DISK_LEAVE = 2.5, 1
 
@@ -66,7 +67,7 @@ FAR = ("distanthorizons",)
 VOXY, MAKER = "voxy", "voxyworldgenv3"
 GAMES = {"mods": (*FAR, MAKER), "mods-land": FAR, "mods-none": (VOXY, MAKER, *FAR), **{f"mods-{far}": (VOXY, MAKER, *(other for other in FAR if other != far)) for far in FAR}}
 # Where Voxygen makes the land the cameras see: x, y, z, and how far round, in chunks.
-LAND = {"overworld": [(-1500, 200, 200, 112), (1400, 200, 450, 85)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
+LAND = {"overworld": [(-1500, 200, 200, 112), (-2300, 220, 0, 80), (1400, 200, 450, 85)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
 OPTIONS = {
     "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "lang": "en_us", "maxFps": "260", "enableVsync": "false",
     "renderDistance": "12", "simulationDistance": "12", "entityDistanceScaling": "1.0", "bobView": "false", "narrator": "0",
@@ -279,8 +280,10 @@ def game(args: argparse.Namespace) -> int:
     if not desktop.inside():
         if user_games():
             raise SystemExit("a game is open: film once it is closed, there is not enough memory for both")
-        if free_memory() < START_ABOVE:
-            raise SystemExit(f"{free_memory():.1f} GB of memory left, {START_ABOVE} needed: close something first")
+        heap, needed = args.memory.lower(), START_BESIDE
+        needed += float(heap[:-1]) / (1024 if heap[-1] == "m" else 1)
+        if free_memory() < needed:
+            raise SystemExit(f"{free_memory():.1f} GB of memory left, {needed:.1f} needed: close something first")
         need(RUN, DISK_START)
         if args.pack:
             wear(args.pack)

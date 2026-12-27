@@ -54,37 +54,23 @@ Nether and the camp by itself (`BUILT` in `scenes.py`).
 
 ## Where it stands
 
-| Take | Pack | State |
-|---|---|---|
-| `ghasts`, `piglins` | Complementary | filmed in 1440p, good |
-| `islands`, `endermen` | Complementary | filmed in 1440p, good; their light is lifted in the edit (`LOOKS`) |
-| `open_near`, `open_far`, `open_far_depth`, `open_life` | Photon | framed without the game |
-| `village`, `pillagers`, `lookout`, `horses`, `ride`, `daisy`, `players`, `camp`, `outro`, `button` | Photon | the same |
-| `birds` | Photon | to frame in the game: flocks come by themselves (`Ambience.summon`) |
-| `compat_voxy`, `compat_photon`, `compat_bsl`, `compat_complementary`, `compat_solas` | each its own | framed without the game |
-| `compat_dh` | Photon | needs `game --far distanthorizons`, never tried; its land must first be made by Distant Horizons itself round (-1700, 450) |
+Every take of `storyboard.py` is filmed in 1440p and looked at, and the film (105.6 s, 44 bars) is edited from
+end to end, in English and in French. The takes stay on the machine that filmed them, in the folder its
+`build/trailer/heavy.txt` names: elsewhere, all of it is filmed again with the table of `SKILL.md` ("All of
+it again"), about an hour.
 
-The takes stay on the machine that filmed them. The storyboard (105.6 s, 44 bars), the music, the sounds, the
-titles, the labels and the edit are written; the edit ran from end to end on drafts, in English and French.
-Nobody has listened to the music yet.
+Left: the author's opinion on the pictures, the words, the pace and the music, which nobody but a meter has
+listened to. After a change to the words or the cut, `python edit.py --language en` and `--language fr` cut
+again only what changed.
 
-## What is left, in order
-
-1. One game per pack (each pack loaded again takes 1 to 1.5 GB that never comes back): Photon first, with
-   `stage overworld` and all its takes, then Complementary, none, BSL, Solas, then Distant Horizons.
-   The options written for Complementary in the Nether (`AMBIENT_MULT`) hold in the Overworld too: look at
-   `compat_complementary` small first, and give it options of its own if it is too bright.
-2. Look at pictures of every take, then `python edit.py --language en` and `--language fr`, and a 1080p one.
-3. To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk
-   away. To film the End again: the endermen named in the scene's `marks` are the mod's guesses, which come
-   from the seed; one is only there in the chunks this client does not hold.
-4. Bring in `develop` before the pull request (draft, into `develop`): it holds later fixes of far mobs, and
-   the jar filmed with should have them (last brought in on 27 December).
+To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk away.
+To film the End again: the endermen named in the scene's `marks` are the mod's guesses, which come from the
+seed; one is only there in the chunks this client does not hold.
 
 ## What was learnt the hard way
 
 - Two games at once took all the memory of the first machine, and the user's own crashed. The guard is in
-  `trailer.py` (`START_ABOVE`, `LEAVE_BELOW`, `user_games`): keep it.
+  `trailer.py` (`START_BESIDE`, `LEAVE_BELOW`, `user_games`): keep it.
 - The first pictures of a pack were black until its clock was the film's (`Clock.computerNanos`). If one is
   black at a fresh start with Photon: `run Shaders`.
 - Far copies follow the server's mob about five ticks late, and the server's word on the farthest comes every

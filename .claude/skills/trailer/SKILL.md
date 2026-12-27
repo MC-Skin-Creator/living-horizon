@@ -93,7 +93,9 @@ beat on, for whoever the eye goes along with, and `LOOKS` in `storyboard.py` set
 from one frame to another if need be (`then`: the blue air of three kilometres taken off as the lens gets there).
 
 Photon's sky goes by the day of the world, not by `clouds` (the shaders' clock: the water, the leaves): a
-scene's `time` picks it, `92 * 24000 + hour` for one clear to the horizon. Its clouds stand at a height of about 183.
+scene's `time` picks it, `CLEAR + hour` for one clear to the horizon. The low clouds of the other days stand at
+a height of 183: they hide the top of a higher mountain in one take and pass behind it in the next, and it
+popped up between the two. Wherever such a mountain matters, or two takes follow one path, film under `CLEAR`.
 
 A server shares where the animals, the villagers and the golems are, never the monsters: the mod shows
 far away those the player has met. `Film` sends the player to each one this client does not know
@@ -125,5 +127,9 @@ for recorders): no chunk comes up late, no far hill is refined under the camera.
   distance with its own fog, as without any of those mods: `game --far none`.
 - **Stripes on far walls at a long zoom** (Photon): its far shadows, on the sides the sun grazes. Another hour.
 - **A crash while land is generated**: hold voxygen (`run Scout do="voxygen pause"`) as a dimension opens.
+- **Land cut along a straight line far away**: never made there. Add the place to `LAND` in `trailer.py`, and
+  make it in `game --far land` as `land` does.
+- **The game leaving after many tries**: each change of the picture's size keeps some memory for good. Look at
+  things in the size they are filmed in, or start again.
 - **A wave over a take filmed without the mod**: the mod is what reads the far terrain's depth. The same
   moment is filmed once more with it (`open_far_depth`), and `DEPTHS` in `storyboard.py` says whose it is.

@@ -135,7 +135,7 @@ SHOTS = [
          Label("third", en_fr("Enderman", "Enderman"), 4.2, 7.7)]),
     Shot("players", at(31), 2 * BAR, [(0, "players")], [
         Text(en_fr("Your friends, *at any distance.*", "Vos amis, *à n'importe quelle distance.*"), 0.4, 7.6)],
-        [Label("player", {"en": "Alex", "fr": "Alex"}, 0.8, 7.6, stem=80)],
+        [Label("player", {"en": "Alex", "fr": "Alex"}, 0.8, 7.6, stem=180)],
         [Small(en_fr("with the mod on the server too", "avec le mod aussi sur le serveur"), 1.4, 7.6)], extras={"follows": 4}),
     Shot("camp", at(33), 2 * BAR, [(0, "camp")], [
         Text(en_fr("Logged off? *They live on.*", "Déconnectés ? *Leur vie continue.*"), 0.4, 7.6)]),
@@ -215,7 +215,13 @@ DEPTHS = {"open_far": "open_far_depth"}
 LOOKS: dict[str, dict] = {
     "village": {"light": 1.05, "contrast": 0.5, "colour": 1.06},
     "islands": {"light": 1.2, "contrast": 0.35},
+    # The lens goes through four hundred blocks of morning air.
+    "players": {"then": (108, 144, {"contrast": 0.55, "colour": 1.16})},
     "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
+    # The packs one after the other, each as clear as the next.
+    "compat_voxy": {"contrast": 0.4, "colour": 1.15},
+    "compat_complementary": {"contrast": 0.5, "colour": 1.1},
+    "compat_solas": {"contrast": 0.55, "colour": 1.05},
     # Half a kilometre of haze between the eye and the last island.
     "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},
     # Three kilometres of it, once the lens goes there: most of the blue air is taken off, and the sand and the
