@@ -212,6 +212,7 @@ DEPTHS = {"open_far": "open_far_depth"}
 
 # Light and colour given in the edit, by take.
 LOOKS: dict[str, dict] = {
+    "village": {"light": 1.05, "contrast": 0.5, "colour": 1.06},
     "islands": {"light": 1.2, "contrast": 0.35},
     # Half a kilometre of haze between the eye and the last island.
     "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},

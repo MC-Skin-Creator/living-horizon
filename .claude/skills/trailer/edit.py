@@ -210,12 +210,15 @@ def texture(name: str) -> np.ndarray:
 
 
 @lru_cache(4)
-def scope(size: int, width: int, height: int) -> np.ndarray:
-    """How much of the picture the spyglass lets through."""
-    mask = Image.fromarray(255 - texture("misc/spyglass_scope")[..., 3]).resize((size, size), Image.BICUBIC)
-    whole = Image.new("L", (width, height))
-    whole.paste(mask, ((width - size) // 2, (height - size) // 2))
-    return np.asarray(whole).astype(np.float32) / 255
+def scope(size: int, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
+    """How much of the picture the spyglass lets through, and the glints on its glass."""
+    glass = texture("misc/spyglass_scope").astype(np.float32) / 255
+    alpha, glint = glass[..., 3], (glass[..., :3] * glass[..., 3:] * 255).round().astype(np.uint8)
+    corner = ((width - size) // 2, (height - size) // 2)
+    lets, light = Image.new("L", (width, height)), Image.new("RGB", (width, height))
+    lets.paste(Image.fromarray(((1 - alpha) * 255).round().astype(np.uint8)).resize((size, size), Image.BICUBIC), corner)
+    light.paste(Image.fromarray(glint).resize((size, size), Image.BICUBIC), corner)
+    return np.asarray(lets).astype(np.float32)[..., None] / 255, np.asarray(light).astype(np.float32)
 
 
 def spyglass(frame: np.ndarray, t: float) -> np.ndarray:
@@ -223,7 +226,8 @@ def spyglass(frame: np.ndarray, t: float) -> np.ndarray:
     h, w = frame.shape[:2]
     size = 0.5 + 0.625 * (1 - 0.5 ** (max(0.0, t) * 20 * 0.62))
     size = 1.125 if size > 1.1235 else size
-    return (frame * scope(round(h * size), w, h)[..., None]).astype(np.uint8)
+    lets, light = scope(round(h * size), w, h)
+    return (frame * lets + light).clip(0, 255).astype(np.uint8)
 
 
 def portal(frame: np.ndarray, u: float, t: float) -> np.ndarray:

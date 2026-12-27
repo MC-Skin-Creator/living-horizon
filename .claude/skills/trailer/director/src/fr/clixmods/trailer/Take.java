@@ -63,8 +63,8 @@ public interface Take {
         return 6;
     }
 
-    /** The server's thread, before each of its ticks; {@code tick} from 0 at the start of the lead. */
-    default void serverTick(MinecraftServer server, int tick) {
+    /** The server's thread, before each of its ticks; {@code t} is when it was due, negative in the lead and before. */
+    default void serverTick(MinecraftServer server, double t) {
     }
 
     /** The game's thread, before each frame; {@code t} is negative in the lead. */

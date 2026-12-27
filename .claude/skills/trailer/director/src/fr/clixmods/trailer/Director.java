@@ -46,6 +46,8 @@ public final class Director implements ClientModInitializer {
     private static volatile Rolling rolling;
     private static volatile CompletableFuture<java.awt.image.BufferedImage> still;
 
+    private static final long TICK = TimeUnit.MILLISECONDS.toNanos(50);
+
     /** A take being filmed. */
     private static final class Rolling {
         final Take take;
@@ -54,7 +56,9 @@ public final class Director implements ClientModInitializer {
         final long step, started = System.nanoTime();
         Capture capture;
         BufferedWriter notes;
-        int frame = -1, serverTicks, waited, waitedInAll;
+        /** The clock as the take began: the lead's first moment. */
+        volatile long began;
+        int frame = -1, waited, waitedInAll;
         boolean again;
         double t;
 
@@ -107,6 +111,7 @@ public final class Director implements ClientModInitializer {
         try {
             if (now.frame < 0) {
                 Clock.roll();
+                now.began = Clock.nanos();
                 now.frame = 0;
                 now.capture = new Capture(now.take);
                 now.notes = Files.newBufferedWriter(now.take.file().resolveSibling(now.take.file().getFileName() + ".jsonl"));
@@ -163,7 +168,9 @@ public final class Director implements ClientModInitializer {
         Rolling now = rolling;
         if (now == null || now.frame < 0) return;
         try {
-            now.take.serverTick(server, now.serverTicks++);
+            // By when it was due, not by how many there were: a server that was late does several at once.
+            long due = server.getNextTickTime() - TICK;
+            now.take.serverTick(server, (due - now.began) / 1e9 / now.take.speed() - now.take.lead());
         } catch (Throwable e) {
             LOG.error("The shot failed on the server", e);
             now.done.completeExceptionally(e);

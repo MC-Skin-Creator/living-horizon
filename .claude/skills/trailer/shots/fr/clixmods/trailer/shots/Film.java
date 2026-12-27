@@ -18,6 +18,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,6 +95,7 @@ public final class Film implements Script {
         List<Actor> actors = Director.client(minecraft -> Actor.enter(minecraft.level, near, start - lead));
         List<Actor.Mount> horses = !a.has("horses") ? List.of()
                 : Director.client(minecraft -> Actor.herd(minecraft.level, a.getAsJsonObject("horses"), start - lead));
+        List<JsonObject> flocks = objects(a, "flocks");
         // Asked for with the name of a kind: every figure of it, halfway through.
         JsonArray doubles = new JsonArray();
         try {
@@ -153,11 +156,17 @@ public final class Film implements Script {
                 }
 
                 @Override
-                public void serverTick(MinecraftServer server, int tick) {
+                public void serverTick(MinecraftServer server, double t) {
                     ServerLevel level = Cast.level(server, dimension);
-                    double t = start - lead + tick / 20.0;
-                    movers.forEach(mover -> mover.at(level, t));
-                    online.forEach(player -> player.at(level, t));
+                    movers.forEach(mover -> mover.at(level, start + t));
+                    online.forEach(player -> player.at(level, start + t));
+                }
+
+                @Override
+                public void frame(Minecraft minecraft, double t) {
+                    // At the lead's first frame: they are on their way when the film begins.
+                    if (!flocks.isEmpty()) Flocks.send(minecraft, flocks, start + t);
+                    flocks.clear();
                 }
 
                 @Override
@@ -178,6 +187,7 @@ public final class Film implements Script {
             Actor.gone(horses);
             Online.leave(online);
             if (a.has("resting")) Resting.leave();
+            if (a.has("flocks")) Flocks.leave();
             Director.hideHud(true);
         }
     }
@@ -204,9 +214,9 @@ public final class Film implements Script {
         return String.format(java.util.Locale.ROOT, "in %.1f s, the copies %.1f blocks off at most", (System.nanoTime() - begun) / 1e9, off);
     }
 
-    /** The points followed on the picture: a place, one of a group, a player, or a copy the mod shows, by its id. */
+    /** The points followed on the picture: a place, one of a group (by its rank, or among several ranks the nearest to a place), a player, or a copy the mod shows, by its id. */
     private static final class Followed {
-        private record Point(Vec3 place, String group, int rank, UUID player, double up) {
+        private record Point(Vec3 place, String group, List<Integer> ranks, double[] near, UUID player, double up) {
         }
 
         private final Map<String, Point> points = new LinkedHashMap<>();
@@ -220,10 +230,12 @@ public final class Film implements Script {
                 JsonObject json = e.getValue().isJsonObject() ? e.getValue().getAsJsonObject() : null;
                 if (json == null) {
                     double[] p = Cast.numbers(e.getValue().getAsJsonArray());
-                    points.put(e.getKey(), new Point(new Vec3(p[0], p[1], p[2]), null, 0, null, 0));
+                    points.put(e.getKey(), new Point(new Vec3(p[0], p[1], p[2]), null, List.of(), null, null, 0));
                 } else {
                     points.put(e.getKey(), new Point(null, json.has("group") ? json.get("group").getAsString() : null,
-                            json.has("rank") ? json.get("rank").getAsInt() : 0,
+                            json.has("ranks") ? json.getAsJsonArray("ranks").asList().stream().map(JsonElement::getAsInt).toList()
+                                    : List.of(json.has("rank") ? json.get("rank").getAsInt() : 0),
+                            json.has("near") ? Cast.numbers(json.getAsJsonArray("near")) : new double[]{0, 0},
                             json.has("online") ? online.get(json.get("online").getAsInt()).uuid()
                                     : json.has("copy") ? UUID.fromString(json.get("copy").getAsString()) : null,
                             json.has("up") ? json.get("up").getAsDouble() : 0));
@@ -236,8 +248,9 @@ public final class Film implements Script {
             points.forEach((name, point) -> {
                 if (point.group == null) return;
                 List<Entity> mobs = Cast.find(level, point.group);
-                if (point.rank >= mobs.size()) throw new IllegalStateException("nobody at rank " + point.rank + " of " + point.group);
-                real.put(name, mobs.get(point.rank));
+                if (Collections.max(point.ranks) >= mobs.size()) throw new IllegalStateException("nobody at ranks " + point.ranks + " of " + point.group);
+                real.put(name, point.ranks.stream().map(mobs::get)
+                        .min(Comparator.comparingDouble(mob -> Math.hypot(mob.getX() - point.near[0], mob.getZ() - point.near[1]))).orElseThrow());
             });
         }
 
