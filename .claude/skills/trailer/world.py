@@ -123,16 +123,6 @@ class World:
         inside = 0 <= i < self.blocks.shape[0] and 0 <= k < self.blocks.shape[1] and 0 <= j < self.blocks.shape[2]
         return self.names[self.blocks[i, k, j]] if inside else "?"
 
-    def floors(self, low: int, high: int) -> np.ndarray:
-        """The highest ground to stand on between two heights, at every place: solid, not lava, three blocks of air over it. -1000: none."""
-        lava = np.array([name.endswith(("lava", "water", "magma_block")) for name in self.names])
-        part = self.blocks[low - self.low:high + 4 - self.low]
-        free = (~self.solid[part]) & (part > 0)
-        ground = self.solid[part] & ~lava[part]
-        stand = ground[:-3] & free[1:-2] & free[2:-1] & free[3:]
-        top = stand.shape[0] - 1 - stand[::-1].argmax(0)
-        return np.where(stand.any(0), top + low + 1, -1000).astype(np.int16)
-
     def map(self, colours: np.ndarray, under: int) -> tuple[np.ndarray, np.ndarray]:
         """What one sees from above looking down from a height, under the roof: colours, and heights."""
         part = self.solid[self.blocks[:under - self.low]]

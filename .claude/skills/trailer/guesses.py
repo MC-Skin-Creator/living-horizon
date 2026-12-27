@@ -3,9 +3,7 @@ them without the game. They come from the world's seed, and so are the same on e
 from __future__ import annotations
 
 import gzip
-import hashlib
 import struct
-import uuid
 from pathlib import Path
 
 
@@ -47,9 +45,3 @@ def read(file: Path) -> tuple[int, list[dict]]:
     if at != len(data):
         raise ValueError(f"{file} is not laid out as this reads it: see Foresight.write")
     return seed, mobs
-
-
-def identity(seed: int, mob: dict, dimension: str) -> str:
-    """The id the mod draws it under: what a scene's `marks` name one by (`copy`)."""
-    drawn = uuid.UUID(bytes=hashlib.md5(struct.pack(">qii", seed, *mob["chunk"]) + f"minecraft:{dimension}".encode()).digest(), version=3).int
-    return str(uuid.UUID(int=drawn & ~0xFFFF | mob["place"] & 0xFFFF))
