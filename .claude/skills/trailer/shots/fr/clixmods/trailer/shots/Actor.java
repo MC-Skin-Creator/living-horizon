@@ -61,10 +61,7 @@ final class Actor extends RemotePlayer {
         for (int i = 0; i < actors.size(); i++) {
             Actor actor = new Actor(level, actors.get(i), start, i);
             actor.setId(-770000 - i);
-            actor.place();
-            actor.setOldPosAndRot();
-            actor.yBodyRotO = actor.yBodyRot;
-            actor.yHeadRotO = actor.yHeadRot;
+            actor.begin();
             level.addEntity(actor);
             if (actor.mount != null) {
                 actor.mount.setId(-771000 - i);
@@ -74,6 +71,16 @@ final class Actor extends RemotePlayer {
             entered.add(actor);
         }
         return entered;
+    }
+
+    /** As the take begins: they have been there for however long its first picture took to come, on their way already. */
+    void begin() {
+        ticks = 0;
+        place();
+        setOldPosAndRot();
+        yBodyRotO = yBodyRot;
+        yHeadRotO = yHeadRot;
+        if (mount != null) mount.begin();
     }
 
     static void leave(List<Actor> actors) throws Exception {
@@ -151,13 +158,18 @@ final class Actor extends RemotePlayer {
             JsonArray coats = json.has("coats") ? json.getAsJsonArray("coats") : null;
             tag.putInt("Variant", coats == null ? 0 : coats.get(which % coats.size()).getAsInt());
             load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+            begin();
+            // Not all on the same foot.
+            tickCount = which * 7;
+            for (int i = 0; i < which * 3; i++) walkAnimation.update(1, 0.4f, 1);
+        }
+
+        void begin() {
+            ticks = 0;
             at();
             setOldPosAndRot();
             yBodyRotO = yBodyRot;
             yHeadRotO = yHeadRot;
-            // Not all on the same foot.
-            tickCount = which * 7;
-            for (int i = 0; i < which * 3; i++) walkAnimation.update(1, 0.4f, 1);
         }
 
         private void at() {

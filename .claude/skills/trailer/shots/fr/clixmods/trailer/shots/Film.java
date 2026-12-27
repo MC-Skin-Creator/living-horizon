@@ -90,7 +90,7 @@ public final class Film implements Script {
         List<Actor> actors = Director.client(minecraft -> Actor.enter(minecraft.level, asked.list("actors"), asked.before()));
         List<Actor.Mount> horses = !a.has("horses") ? List.of()
                 : Director.client(minecraft -> Actor.herd(minecraft.level, a.getAsJsonObject("horses"), asked.before()));
-        Rolling rolling = new Rolling(asked, movers, online, followed);
+        Rolling rolling = new Rolling(asked, movers, online, followed, actors, horses);
         try {
             JsonObject report = Director.roll(rolling);
             report.addProperty("settled", settled + ", " + gone + " copies of nobody forgotten, " + stops + " stops to meet the cast, "
@@ -158,20 +158,23 @@ public final class Film implements Script {
         return stops;
     }
 
-    /** Until the land is drawn and the copies followed stand where the server has their mobs. */
+    /** Until the land is drawn, in its light, and the copies followed stand where the server has their mobs. */
     private static String settle(double least, Followed followed, String dimension) throws Exception {
         long begun = System.nanoTime(), until = begun + 40_000_000_000L;
+        int dark = Director.client(Daylight::dark);
+        Daylight.again(dimension);
         Thread.sleep((long) (least * 1000));
         double off = 0;
         while (System.nanoTime() < until) {
             Copies.jump(dimension);
             off = Director.client(followed::off);
-            if (off < 1.5 && Copies.built() && Director.client(minecraft -> Stage.terrain()).startsWith("built")) break;
+            if (off < 1.5 && Copies.built() && Director.client(Daylight::dark) == 0 && Director.client(minecraft -> Stage.terrain()).startsWith("built")) break;
             Thread.sleep(200);
         }
         // Those that came up late, once more.
         Copies.jump(dimension);
-        return String.format(java.util.Locale.ROOT, "in %.1f s, the copies %.1f blocks off at most", (System.nanoTime() - begun) / 1e9, off);
+        return String.format(java.util.Locale.ROOT, "in %.1f s, %d chunks without light of the %d at first, the copies %.1f blocks off at most",
+                (System.nanoTime() - begun) / 1e9, Director.client(Daylight::dark), dark, off);
     }
 
     /** The take as the director plays it. */
@@ -181,17 +184,21 @@ public final class Film implements Script {
         private final List<Cast.Mover> movers;
         private final List<Online> online;
         private final Followed followed;
+        private final List<Actor> actors;
+        private final List<Actor.Mount> horses;
         private final List<JsonObject> flocks, eggs;
         /** Asked for with the name of a kind: every figure of it, halfway through. */
         final JsonArray doubles = new JsonArray();
         private boolean sent;
 
-        Rolling(Asked asked, List<Cast.Mover> movers, List<Online> online, Followed followed) {
+        Rolling(Asked asked, List<Cast.Mover> movers, List<Online> online, Followed followed, List<Actor> actors, List<Actor.Mount> horses) {
             this.asked = asked;
             this.a = asked.a;
             this.movers = movers;
             this.online = online;
             this.followed = followed;
+            this.actors = actors;
+            this.horses = horses;
             this.flocks = asked.list("flocks");
             this.eggs = asked.list("eggs");
         }
@@ -261,8 +268,12 @@ public final class Film implements Script {
         @Override
         public void frame(Minecraft minecraft, double t) {
             // At the lead's first frame: they are on their way when the film begins.
-            if (!sent && !flocks.isEmpty()) Flocks.send(minecraft, flocks, asked.start + t);
-            if (!sent) Eggs.send(minecraft, eggs, asked.start + t);
+            if (!sent) {
+                actors.forEach(Actor::begin);
+                horses.forEach(Actor.Mount::begin);
+                if (!flocks.isEmpty()) Flocks.send(minecraft, flocks, asked.start + t);
+                Eggs.send(minecraft, eggs, asked.start + t);
+            }
             sent = true;
             Eggs.keep(eggs);
         }
