@@ -144,9 +144,10 @@ def curve(keys) -> Callable[[float], View]:
     return path
 
 
-OPENING = curve([(0, (-1440, 148, 915), (-1600, 100, 700), 70), (4.8, (-1478, 140, 868), (-1640, 92, 640), 66),
-                 (9.6, (-1530, 122, 800), (-1680, 80, 560), 60), (14.4, (-1590, 100, 726), (-1700, 76, 500), 54),
-                 (19.2, (-1640, 87, 640), (-1720, 80, 400), 50), (24, (-1690, 82, 540), (-1740, 88, 300), 50)])
+# Down on the land at first, no horizon to see; the eye rises as the far land comes.
+OPENING = curve([(0, (-1440, 150, 915), (-1520, 56, 807.5), 60), (4.8, (-1478, 141, 868), (-1559, 70, 754), 62),
+                 (7.4, (-1507, 132, 833), (-1662, 84, 600), 64), (9.6, (-1530, 122, 800), (-1680, 80, 560), 60), (14.4, (-1590, 100, 726), (-1700, 76, 500), 54),
+                 (19.2, (-1640, 87, 640), (-1720, 80, 400), 50), (24, (-1692, 79.5, 520), (-1740, 86, 285), 48)])
 
 BELL = (-1436.0, 66.0, 688.0)
 SNAP = (1.75, 2.4)  # the eye goes there: from the fourth beat to the bar
@@ -200,7 +201,7 @@ def daisy(t: float, far: float = 3000) -> View:
     direction = side + (SEAWARD - np.array([1, 0, 0])) * min(1, away / 60)
     direction /= np.linalg.norm(direction)
     eye = (x + direction[0] * away, y + 1.25 + direction[1] * away, z + direction[2] * away)
-    return tuple(eye), (x, y + 0.85, z), lens(52, math.degrees(2 * math.atan(1.55 / far)), ease(t, 7.0, 7.65))
+    return tuple(eye), (x, y + 0.75, z), lens(52, math.degrees(2 * math.atan(2.2 / far)), ease(t, 7.0, 7.65))
 
 
 def _flight(t: float) -> float:
@@ -426,6 +427,9 @@ CAST: dict[str, list[Group]] = {"overworld": [*HERDS, PATROL, COW], "the_nether"
     *[Group(f"ghast{k}", "ghast", (0, 0), 0, 1, at=[list(place[:3])], ai=False) for k, place in enumerate(GHASTS)],
     Group("piglins", "piglin", (0, 0), 0, len(PIGLINS), GOLD, at=PIGLINS)], "the_end": ENDERMEN}
 
+# Photon's weather goes by the day of the world: that one is clear to the horizon, its clouds high above.
+CLEAR = 92 * 24000
+
 SCENES = {
     "opening": Scene(opening, time=1700, args={"clouds": 140}),
     "village": Scene(village, time=10400, args={"clouds": 300, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}),
@@ -438,7 +442,10 @@ SCENES = {
     "ride": Scene(ride, time=4200, args={"clouds": 420, "actors": [
         {"name": "Steve", "skin": 15, "path": RIDE, "speed": 9, "from": 46, "pitch": 4, "mount": {"coats": [COATS[0]]}}],
         "horses": {"path": RIDE, "speed": 9, "from": 46, "coats": COATS[1:], "slots": [[-4.6, -2.4], [3.4, -2.2], [-1.4, -4.6], [6.6, -4.4], [4.4, -7.2], [-6.4, -6.6], [10, -1.4], [9.2, -6.8], [1.4, -9.6]]}}),
-    "daisy": Scene(daisy, time=2600, args={"clouds": 500, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}}),
+    "daisy": Scene(daisy, time=CLEAR + 6000, args={
+        "clouds": 500, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}, "settings": {"stillMobTypes": ["minecraft:cow"]},
+        # She looks about as cows do, then after whoever leaves, and that is how she is remembered.
+        "movers": [{"group": "daisy", "path": [[*DAISY], [DAISY[0] + 1, DAISY[1], DAISY[2] + 0.5]], "speed": 0, "since": 1.9, "slots": [[0, 0, 0]]}]}),
     "ghasts": Scene(ghasts, "the_nether", "complementary", args={"clouds": 560, "movers": [{"group": f"ghast{k}", **drift(*place)} for k, place in enumerate(GHASTS)],
                                                                  "marks": {"ghast": {"group": "ghast10", "rank": 0, "up": 4.4}, "near": {"group": "ghast2", "rank": 0, "up": 4.4}}},
                     options={"NETHER_COLOR_MODE": "0", "BLOOM_FOG": "false", "BLOOM_STRENGTH": "0.18", "LIGHT_NETHER_G": "1.40"}),

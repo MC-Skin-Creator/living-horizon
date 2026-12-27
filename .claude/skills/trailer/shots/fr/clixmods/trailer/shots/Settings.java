@@ -32,6 +32,7 @@ final class Settings {
         JsonObject all = com.google.gson.JsonParser.parseString(FILMED).getAsJsonObject();
         if (wanted != null) wanted.entrySet().forEach(e -> all.add(e.getKey(), e.getValue()));
         Director.client(minecraft -> {
+            FarConfig.get().stillMobTypes = new FarConfig().stillMobTypes;
             all.entrySet().forEach(e -> set(FarConfig.get(), e.getKey(), e.getValue()));
             if (FabricLoader.getInstance().isModLoaded("voxy")) VoxyTerrain.draw(voxy);
             return null;
@@ -42,6 +43,10 @@ final class Settings {
         try {
             Field field = config.getClass().getField(name);
             Class<?> type = field.getType();
+            if (value.isJsonArray()) {
+                field.set(config, new java.util.ArrayList<>(value.getAsJsonArray().asList().stream().map(JsonElement::getAsString).toList()));
+                return;
+            }
             JsonPrimitive v = value.getAsJsonPrimitive();
             field.set(config, type == boolean.class ? (Object) v.getAsBoolean() : type == int.class ? (Object) v.getAsInt()
                     : type == double.class ? (Object) v.getAsDouble() : type == float.class ? (Object) v.getAsFloat()

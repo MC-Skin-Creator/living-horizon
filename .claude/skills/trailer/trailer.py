@@ -60,13 +60,13 @@ MOST, START_ABOVE, LEAVE_BELOW = 13, 15, 3
 DISK_START, DISK_LEAVE = 2.5, 1
 
 # The mods of setup.json by the game they are for: Voxy films, and for a look at it Distant Horizons takes its
-# place. Voxygen only makes the land: it sends every mob as far as its land goes, and the game draws them there
-# itself, beside the mod's copies.
+# place, or nothing does: the render distance as anyone has it, its fog too. Voxygen only makes the land: it
+# sends every mob as far as its land goes, and the game draws them there itself, beside the mod's copies.
 FAR = ("distanthorizons",)
 VOXY, MAKER = "voxy", "voxyworldgenv3"
-GAMES = {"mods": (*FAR, MAKER), "mods-land": FAR, **{f"mods-{far}": (VOXY, MAKER, *(other for other in FAR if other != far)) for far in FAR}}
+GAMES = {"mods": (*FAR, MAKER), "mods-land": FAR, "mods-none": (VOXY, MAKER, *FAR), **{f"mods-{far}": (VOXY, MAKER, *(other for other in FAR if other != far)) for far in FAR}}
 # Where Voxygen makes the land the cameras see: x, y, z, and how far round, in chunks.
-LAND = {"overworld": [(-1500, 200, 200, 112), (1000, 200, 425, 112)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
+LAND = {"overworld": [(-1500, 200, 200, 112), (1400, 200, 450, 85)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
 OPTIONS = {
     "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "lang": "en_us", "maxFps": "260", "enableVsync": "false",
     "renderDistance": "12", "simulationDistance": "12", "entityDistanceScaling": "1.0", "bobView": "false", "narrator": "0",
@@ -400,12 +400,12 @@ def new_world(args: argparse.Namespace) -> None:
 
 
 def make_land(args: argparse.Namespace) -> None:
-    """Sends Voxygen over the land the cameras see, then surveys it. A dimension is entered with Voxygen held."""
+    """Sends Voxygen over the land the cameras see, then surveys it. A dimension is entered with Voxygen held; nobody walks off meanwhile."""
     shots()
     wait_world(args.wait)
     for world in args.worlds or LAND:
         for x, y, z, radius in LAND[world]:
-            play("Scout", {"do": "gamemode spectator;gamerule advance_time false;weather clear 1000000;voxygen pause", "dim": world, "x": x, "y": y, "z": z, "wait": 5})
+            play("Scout", {"do": "gamemode spectator;gamerule advance_time false;weather clear 1000000;tick freeze;voxygen pause", "dim": world, "x": x, "y": y, "z": z, "wait": 5})
             play("Scout", {"do": f"voxygen radius {radius};voxygen resume", "wait": 10})
             calm = 0
             while calm < 3:
@@ -413,7 +413,7 @@ def make_land(args: argparse.Namespace) -> None:
                 calm = calm + 1 if re.search(r"\b0 in flight, 0 left", said) else 0
                 say(f"{world} {x} {z}: {said}")
                 time.sleep(5)
-        play("Scout", {"do": "voxygen pause"})
+        play("Scout", {"do": "voxygen pause;tick unfreeze"})
         if world != "the_nether":
             say(f"{world}: " + json.dumps(play("Survey", {"dim": world, "out": str(WORK / "survey" / world)})))
 
@@ -594,7 +594,7 @@ def main() -> int:
     one = commands.add_parser("game")
     one.add_argument("--memory", default="3g")
     one.add_argument("--world", default=WORLD)
-    one.add_argument("--far", default="", choices=["", "land", *FAR], help="another mod than Voxy for the far terrain; land: with Voxygen, to make it")
+    one.add_argument("--far", default="", choices=["", "land", "none", *FAR], help="another mod than Voxy for the far terrain, or none; land: with Voxygen, to make it")
     one.add_argument("--pack", default="", help="the shader pack to start with, by its short name in scenes.py")
     one.add_argument("--jvm", action="append", default=[])
     one.set_defaults(call=game)

@@ -248,18 +248,18 @@ def portal(frame: np.ndarray, u: float, t: float) -> np.ndarray:
     return (frame * (1 - alpha) + purple * alpha).clip(0, 255).astype(np.uint8)
 
 
-def graded(frame: np.ndarray, look: dict | None) -> np.ndarray:
+def graded(frame: np.ndarray, look: dict) -> np.ndarray:
     """Light, contrast and colour of a take, a touch."""
-    if not look:
+    if look == story.PLAIN:
         return frame
     x = np.arange(256) / 255
-    curve = np.clip(x * look.get("light", 1), 0, 1) ** (1 / look.get("gamma", 1))
-    k = look.get("contrast", 0)
+    curve = np.clip(x * look["light"], 0, 1) ** (1 / look["gamma"])
+    k = look["contrast"]
     curve = curve + k * (curve * curve * (3 - 2 * curve) - curve)
-    warm = look.get("warm", 0)
+    warm = look["warm"]
     table = np.stack([curve * (1 + warm), curve, curve * (1 - warm)], -1)
     frame = cv2.LUT(frame, (table.clip(0, 1) * 255 + 0.5).astype(np.uint8)[:, None])
-    colour = look.get("colour", 1)
+    colour = look["colour"]
     if colour != 1:
         grey = cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB)
         frame = cv2.addWeighted(frame, colour, grey, 1 - colour, 0)
@@ -286,7 +286,7 @@ class Cutter:
         # From its beat on the eye goes along with whoever it found: they are the ones that stay sharp.
         if f < self.shot.extras.get("follows", 1e9) * story.BEAT:
             frame = blurred(frame, reader.notes, i)
-        return graded(frame, self.shot.extras.get("look") or story.LOOKS.get(take))
+        return graded(frame, story.look(take, i))
 
     def frame(self, f: int) -> np.ndarray:
         shot, extras, t = self.shot, self.shot.extras, f / FPS

@@ -166,7 +166,7 @@ final class Cast {
     static final class Mover {
         private final String group;
         private final Path3 path;
-        private final double speed, from;
+        private final double speed, from, since;
         private final double[][] slots;
         private List<Entity> mobs;
 
@@ -175,11 +175,13 @@ final class Cast {
             path = new Path3(json.getAsJsonArray("path"));
             speed = json.get("speed").getAsDouble();
             from = json.has("from") ? json.get("from").getAsDouble() : 0;
+            since = json.has("since") ? json.get("since").getAsDouble() : Double.NEGATIVE_INFINITY;
             slots = json.getAsJsonArray("slots").asList().stream().map(s -> numbers(s.getAsJsonArray())).toArray(double[][]::new);
         }
 
-        /** The server's thread: all of them where they are at the shot's second {@code t}. */
+        /** The server's thread: all of them where they are at the shot's second {@code t}; left to themselves before {@code since}. */
         void at(ServerLevel level, double t) {
+            if (t < since) return;
             if (mobs == null) mobs = find(level, group);
             for (int i = 0; i < mobs.size(); i++) {
                 Entity mob = mobs.get(i);

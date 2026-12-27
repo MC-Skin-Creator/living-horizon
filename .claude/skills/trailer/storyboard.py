@@ -210,14 +210,25 @@ TAKES = {
 # terrain's depth, and that take was filmed without the mod.
 DEPTHS = {"open_far": "open_far_depth"}
 
-# Light and colour given in the edit, by take.
+# Light and colour given in the edit, by take; "then" is what they become between two frames of it.
 LOOKS: dict[str, dict] = {
     "village": {"light": 1.05, "contrast": 0.5, "colour": 1.06},
     "islands": {"light": 1.2, "contrast": 0.35},
     "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
     # Half a kilometre of haze between the eye and the last island.
     "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},
+    # Three kilometres of it, once the lens goes there.
+    "daisy": {"then": (426, 459, {"gamma": 0.62, "contrast": 0.9, "colour": 1.25})},
 }
+PLAIN = {"light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}
+
+
+def look(take: str, i: int) -> dict:
+    """Light and colour of one frame of a take."""
+    given = {**PLAIN, **LOOKS.get(take, {})}
+    a, b, then = given.pop("then", (0, 1, {}))
+    u = min(1, max(0, (i - a) / (b - a)))
+    return {name: value + (then.get(name, value) - value) * u for name, value in given.items()}
 
 FRAMES = max(shot.first + shot.frames for shot in SHOTS)
 
