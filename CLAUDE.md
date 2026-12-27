@@ -1597,6 +1597,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `glColorMask` for all buffers at once and puts back the first buffer's value desynchronises
   that cache for the pack's other buffers. `GlState` saves and restores both per draw
   buffer (`glEnablei`, `glColorMaski`); every raw GL draw of the mod goes through it.
+- **A unit test failing on every Forge node, fine on the others** (`ModList.get()` is null under
+  `Platform.isModLoaded`, then `NoClassDefFoundError`): the test loads a class that asks which mods are
+  installed as it is loaded (`FarWorld`, through `FarTerrainMods`), and Forge has no list outside the game.
+  Put the logic to test where nothing asks (`FarWorldSource.unreadable`). The default CI runs no Forge node.
 - **CI jobs running for hours, or failing on a Forge node with `IOException: closed`**
   (`Received RST_STREAM`, after a `Cache miss!` stack trace that is only information): Forge's
   Maven left the download of `forge-<version>-userdev.jar` hanging, and ForgeGradle's Mavenizer

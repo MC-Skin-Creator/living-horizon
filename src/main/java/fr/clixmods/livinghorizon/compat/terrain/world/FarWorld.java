@@ -174,17 +174,7 @@ public final class FarWorld {
      * whose version is not known, and none other to read. Nothing can be said of the ground there.
      */
     public static boolean unreadable() {
-        return unreadable(SOURCES);
-    }
-
-    static boolean unreadable(FarWorldSource[] sources) {
-        boolean unreadable = false;
-        for (FarWorldSource source : sources) {
-            if (!source.loaded()) continue;
-            if (!source.unreadable()) return false;
-            unreadable = true;
-        }
-        return unreadable;
+        return FarWorldSource.unreadable(SOURCES);
     }
 
     private static void release() {
