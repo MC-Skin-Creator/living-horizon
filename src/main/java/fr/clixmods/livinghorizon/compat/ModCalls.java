@@ -13,22 +13,22 @@ import java.util.Map;
  *
  * @param <W> what stands for one world, compared by identity
  */
-final class ModCalls<W> {
+public final class ModCalls<W> {
     private volatile W world;
     /** Guarded by this. */
     private final Map<Thread, W> inside = new HashMap<>();
 
-    ModCalls(W world) {
+    public ModCalls(W world) {
         this.world = world;
     }
 
     /** The world reads are for now. */
-    W world() {
+    public W world() {
         return world;
     }
 
     /** Another world: calls made for the last one may still be running. */
-    void moveOn(W next) {
+    public void moveOn(W next) {
         world = next;
     }
 
@@ -37,20 +37,20 @@ final class ModCalls<W> {
      * nothing is to be asked, once it was left. Checked under the lock {@link #callOff} takes,
      * so that no call begins for a world left without being called off.
      */
-    synchronized boolean enter(W opened) {
+    public synchronized boolean enter(W opened) {
         if (opened != world) return false;
         inside.put(Thread.currentThread(), opened);
         return true;
     }
 
     /** The call on this thread ended; an interrupt that came just as it ended goes no further. */
-    synchronized void leave() {
+    public synchronized void leave() {
         inside.remove(Thread.currentThread());
         Thread.interrupted();
     }
 
     /** Every call still running for a world left is interrupted. */
-    synchronized void callOff() {
+    public synchronized void callOff() {
         W now = world;
         inside.forEach((thread, opened) -> {
             if (opened != now) thread.interrupt();

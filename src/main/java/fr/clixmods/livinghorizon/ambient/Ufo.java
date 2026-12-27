@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.ambient;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.Puppets;
@@ -9,7 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -126,7 +127,7 @@ public final class Ufo {
         if (!FarConfig.get().easterEggs || level.dimension() != Level.OVERWORLD) return Call.NOTHING;
         if (active || searching) return Call.AROUND;
         MobMemory memory = FarPlayerTracker.get().mobs();
-        int limit = FarConfig.get().mobMaxDistance;
+        int limit = TargetFps.mobDistance(FarConfig.get());
         double close = called ? CALLED_MIN : CHANCE_MIN, far = called ? CALLED_MAX : CHANCE_MAX;
         if (limit > 0) far = Math.min(far, limit);
         // No farther than the terrain is drawn and clear of fog.
@@ -208,7 +209,7 @@ public final class Ufo {
             foundGround.set(new double[]{sx, wet ? Double.NaN : top, sz});
         } else {
             int bottom = level.getMinY();
-            LodWorld.surface(gx, gz).handle((surface, error) -> {
+            FarWorld.surface(gx, gz).handle((surface, error) -> {
                 boolean ground = surface != null && surface.isPresent() && !surface.get().water() && surface.get().y() > bottom;
                 foundGround.set(new double[]{sx, ground ? surface.get().y() + 1 : Double.NaN, sz});
                 return null;

@@ -4,7 +4,7 @@ package fr.clixmods.livinghorizon.mixin;
 //? if >=1.21.6 {
 //? if >=1.21.9 {
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 //?}
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
@@ -38,7 +38,7 @@ abstract class GuiRendererMixin {
         if (mode != 0) FarDepth.drawDebugView(mode);
         // With Vulkan, through the game's device.
         //? if >=26.3
-        /*if (mode != 0) fr.clixmods.livinghorizon.compat.FarDepthGpu.drawView(mode);*/
+        /*if (mode != 0) fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.drawView(mode);*/
     }
     //?}
 }

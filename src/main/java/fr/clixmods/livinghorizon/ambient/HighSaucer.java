@@ -1,7 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import fr.clixmods.livinghorizon.render.Sink;
@@ -43,8 +42,8 @@ public final class HighSaucer implements Egg {
     private static final int AWAY_LONGEST = 3000;
     /** Ticks between two looks for what stands between it and the player. */
     private static final int LOOK_EVERY = 20;
-    /** Pixels across its light stays at least, its core and its halo; blocks across them up close. */
-    private static final float CORE_PIXELS = 3.5f, HALO_PIXELS = 9f, CORE = 1.4f, HALO = 5f;
+    /** Blocks across its light, its core and its halo; pixels across under which the core fades instead of shrinking. */
+    private static final float CORE = 1.4f, HALO = 5f, CORE_PIXELS = 2f;
 
     private final RandomSource random = RandomSource.create();
     private @Nullable ClientLevel level;
@@ -245,20 +244,18 @@ public final class HighSaucer implements Egg {
         pose.translate((float) (px * pull), (float) (py * pull), (float) (pz * pull));
         pose.scale(pull, pull, pull);
         Ufo.saucer(pose, collector, heading, tiltNow, spinNow, (age / 12) % 3);
-        // Its light, under the hatch: never smaller than a few pixels, so that it is seen from afar.
-        float core = (float) Math.max(CORE, distance * CORE_PIXELS * perPixel);
-        float halo = (float) Math.max(HALO, distance * HALO_PIXELS * perPixel);
+        // Its light, under the hatch, held in front of the hull so that the saucer does not cut it.
+        LightSize core = LightSize.of(CORE, CORE_PIXELS, distance * perPixel);
+        float halo = Math.max(HALO, core.across() * 1.5f);
         float pulse = 0.75f + 0.25f * (float) Math.sin((age + partial) * 0.08);
-        pose.translate(0f, -2.4f, 0f);
+        Vec3 toCamera = new Vec3(-px, -py, -pz).normalize();
+        float ahead = (float) Math.min(halo / 2, distance / 2);
+        pose.translate((float) toCamera.x * ahead, -2.4f + (float) toCamera.y * ahead, (float) toCamera.z * ahead);
+        int alpha = Math.round(235 * pulse * core.strength());
         boolean plain = SkyGlow.plain();
-        collector.draw(pose, SkyGlow.type(plain), (at, out) -> light(at, out, core, halo, pulse, plain));
+        collector.draw(pose, SkyGlow.type(plain), (at, out) ->
+                SkyGlow.round(at, out, toCamera, core.across() / 2, halo / 2, 190, 255, 205, alpha, plain));
         pose.popPose();
         if (called) CalledBeam.submit(pose, camera, collector, px + camera.x, py + camera.y, pz + camera.z);
-    }
-
-    /** A pale green light: a bright core in a faint halo, both glowing. */
-    private static void light(PoseStack.Pose at, VertexConsumer out, float core, float halo, float pulse, boolean plain) {
-        SkyGlow.cube(at, out, 0, 0, 0, core / 2, 215, 255, 225, Math.round(235 * pulse), plain);
-        SkyGlow.cube(at, out, 0, 0, 0, halo / 2, 150, 255, 180, Math.round(55 * pulse), plain);
     }
 }

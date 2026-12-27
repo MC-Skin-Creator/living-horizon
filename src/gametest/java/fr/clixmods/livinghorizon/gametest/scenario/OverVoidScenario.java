@@ -6,6 +6,7 @@ import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * Distant mobs are drawn only over drawn terrain ({@code onlyOverTerrain}). Copies 200 blocks
@@ -13,7 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * out once it is lowered to 8, where nothing is drawn under them (no Voxy or Distant Horizons
  * here); and drawn again there with the setting off. Then with <i>Skip Hidden Mobs</i> on, the GPU
  * sees the ground under their feet within the render distance, and none past it, where they stay
- * left out.
+ * left out. Last, within it again but in chunks this client does not hold, they are left out too.
  */
 public final class OverVoidScenario implements Scenario {
     private static final String[] MOBS = {"cow", "sheep", "pig", "horse"};
@@ -83,6 +84,20 @@ public final class OverVoidScenario implements Scenario {
             if (past[1] - pastBefore[1] > 0) throw new AssertionError("the GPU sees ground under copies over the void");
             expect(context, "past the render distance, asked of the GPU", false);
             context.runOnClient(minecraft -> fr.clixmods.livinghorizon.render.Occlusion.lookWhereKnown = false);
+
+            Scene.configure(context, config -> config.hideOccludedMobs = false);
+            context.runOnClient(minecraft -> minecraft.options.renderDistance().set(16));
+            context.waitTicks(100);
+            expect(context, "within the render distance again", true);
+            // Within it too, but in chunks this client does not hold, as on land still being generated.
+            context.runOnClient(minecraft -> {
+                for (int cx = -4; cx <= 4; cx++) {
+                    for (int cz = -1; cz <= 6; cz++) minecraft.level.getChunkSource().drop(new ChunkPos(cx, cz));
+                }
+            });
+            context.waitTicks(20);
+            Scene.screenshot(context, this, "not-loaded");
+            expect(context, "within the render distance, their chunks not loaded", false);
         }
     }
 

@@ -12,9 +12,9 @@ import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.ambient.Egg;
 import fr.clixmods.livinghorizon.ambient.EggLog;
 import fr.clixmods.livinghorizon.ambient.Ufo;
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.debug.Benchmark;
 import fr.clixmods.livinghorizon.debug.BenchmarkWorld;
 import fr.clixmods.livinghorizon.debug.DebugHud;
@@ -108,7 +108,7 @@ public final class LivingHorizonCommand {
 
     /** The command tree, for a dispatcher whose sources {@code source} turns into a {@link Source}. */
     /** The easter eggs' numbers from 9 on: 14 and 20 are no more. */
-    private static final int[] MORE_EGGS = {9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+    private static final int[] MORE_EGGS = {9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32};
 
     public static <S> LiteralArgumentBuilder<S> tree(Function<S, Source> source) {
         // One word per kind of bird, so that the chat offers them all.
@@ -135,7 +135,7 @@ public final class LivingHorizonCommand {
                             boolean on = !(config.debugHud || config.debugBoxes);
                             config.debugHud = on;
                             config.debugBoxes = on;
-                            DebugHud.setEntry(on);
+                            DebugHud.setEntries(on);
                             FarConfig.save();
                             source.apply(c.getSource()).feedback(Component.translatable(
                                     on ? "livinghorizon.debug.on" : "livinghorizon.debug.off"));
@@ -191,7 +191,7 @@ public final class LivingHorizonCommand {
                         .then(LiteralArgumentBuilder.<S>literal("config").executes(c -> {
                             // After the chat screen, which closes once the command has run.
                             Minecraft client = source.apply(c.getSource()).client();
-                            client.execute(() -> client.setScreen(new FarConfigScreen(null)));
+                            client.execute(() -> client.setScreen(FarConfigScreen.open(null)));
                             return 1;
                         }))
                         // Only in a game started with -Dlh.benchmark=true: not a player's command.
@@ -542,7 +542,7 @@ public final class LivingHorizonCommand {
     }
 
     private static int lod(Source source) {
-        LodWorld.Status status = LodWorld.status();
+        FarWorld.Status status = FarWorld.status();
         if (!status.loaded()) {
             source.feedback(Component.translatable("livinghorizon.lod.missing"));
             return 0;
@@ -557,12 +557,12 @@ public final class LivingHorizonCommand {
             source.feedback(Component.translatable("livinghorizon.lod.link", link.mod(), link.status()));
         }
         // At once, before the probe, which reads hundreds of columns and may answer late.
-        source.feedback(Component.translatable("livinghorizon.lod.details", fr.clixmods.livinghorizon.compat.DrawnGround.status()));
+        source.feedback(Component.translatable("livinghorizon.lod.details", fr.clixmods.livinghorizon.compat.terrain.world.DrawnGround.status()));
         Player self = source.player();
         Minecraft client = source.client();
-        LodWorld.probe(self.getEyePosition(), self.getLookAngle(), 4096).whenComplete((hit, error) ->
+        FarWorld.probe(self.getEyePosition(), self.getLookAngle(), 4096).whenComplete((hit, error) ->
                 client.execute(() -> {
-                    String details = LodWorld.details();
+                    String details = FarWorld.details();
                     if (!details.isEmpty()) source.feedback(Component.translatable("livinghorizon.lod.details", details));
                     source.feedback(error != null
                         ? Component.translatable("livinghorizon.lod.probe.error", status.name(), String.valueOf(error.getMessage()))

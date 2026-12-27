@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.mixin;
 
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,13 +22,13 @@ abstract class DhClientApiMixin {
         FarDepth.beforeFade();
         // With Vulkan, through the game's device instead.
         //? if >=26.3
-        /*fr.clixmods.livinghorizon.compat.FarDepthGpu.beforeFade();*/
+        /*fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.beforeFade();*/
     }
 
     @Inject(method = {"renderFadeOpaque", "renderFadeTransparent"}, at = @At("RETURN"), require = 0)
     private void livinghorizon$fadeOut(CallbackInfo ci) {
         FarDepth.afterFade();
         //? if >=26.3
-        /*fr.clixmods.livinghorizon.compat.FarDepthGpu.afterFade();*/
+        /*fr.clixmods.livinghorizon.compat.terrain.depth.FarDepthGpu.afterFade();*/
     }
 }

@@ -15,6 +15,7 @@
 # LH_GRAPHICS=vulkan starts the game with Vulkan (26.2 and later; here Mesa's software lavapipe,
 # apt-get install mesa-vulkan-drivers), LH_VK_VALIDATION=1 with Vulkan's validation layers too
 # (apt-get install vulkan-validationlayers): their messages go to the game's log.
+# LH_LOADER=0.19.5 runs another Fabric Loader than the node's, for a mod that asks for a newer one.
 #
 # Exit code: the game's (0 when every scenario ran without an assertion failing).
 set -uo pipefail
@@ -128,7 +129,7 @@ status=1
 # a bare "429": the game's log has it in names (net/minecraft/class_429), and a failed scenario ran three times.
 for attempt in 1 2 3; do
     xvfb-run -a -s "-screen 0 ${LH_XVFB_SCREEN:-1280x720x24}" \
-        ./gradlew "${LH_NODE:+:$LH_NODE:}runClientGameTest" --no-daemon ${LH_NODE:+--configure-on-demand} "-Plh.scenario=$SCENARIO" ${LH_GRAPHICS:+-Plh.graphics=$LH_GRAPHICS} ${LH_VK_VALIDATION:+-Plh.vulkanValidation=true} "${MOD_ARGS[@]}" >"$LOG" 2>&1
+        ./gradlew "${LH_NODE:+:$LH_NODE:}runClientGameTest" --no-daemon ${LH_NODE:+--configure-on-demand} "-Plh.scenario=$SCENARIO" ${LH_GRAPHICS:+-Plh.graphics=$LH_GRAPHICS} ${LH_VK_VALIDATION:+-Plh.vulkanValidation=true} ${LH_LOADER:+-Plh.loader=$LH_LOADER} "${MOD_ARGS[@]}" >"$LOG" 2>&1
     status=$?
     if [ $status -eq 0 ] || ! grep -q -E "Could not (resolve|GET|HEAD|download)|status code 429|Too Many Requests" "$LOG"; then break; fi
     echo "game-test: dependency download failed, trying again ($attempt)"

@@ -61,6 +61,8 @@ public final class OptionsScreenScenario implements Scenario {
     public void run(ClientGameTestContext context) {
         // The widest numbers the sliders show: their text must fit then too.
         Scene.configure(context, config -> {
+            // On, for the slider it shows.
+            config.targetFpsOn = true;
             config.scanRadius = fr.clixmods.livinghorizon.track.MobScan.MAX_RADIUS;
             config.foreseeRadius = fr.clixmods.livinghorizon.track.Foresight.MAX_RADIUS;
             config.maxDistantMobs = config.maxDistantEntities = fr.clixmods.livinghorizon.FarConfig.MAX_MOBS;
@@ -202,7 +204,7 @@ public final class OptionsScreenScenario implements Scenario {
     }
 
     /** The languages the mod has a file for, English first. */
-    private static List<String> languages(Minecraft minecraft) {
+    static List<String> languages(Minecraft minecraft) {
         List<String> codes = new ArrayList<>(minecraft.getResourceManager()
                 .listResources("lang", id -> id.getNamespace().equals("livinghorizon") && id.getPath().endsWith(".json"))
                 .keySet().stream()
@@ -214,7 +216,7 @@ public final class OptionsScreenScenario implements Scenario {
     }
 
     /** Switches the game's language and waits for it to be read. */
-    private static void setLanguage(ClientGameTestContext context, String code) {
+    static void setLanguage(ClientGameTestContext context, String code) {
         boolean changed = context.computeOnClient(minecraft -> {
             if (minecraft.getLanguageManager().getSelected().equals(code)) return false;
             minecraft.getLanguageManager().setSelected(code);

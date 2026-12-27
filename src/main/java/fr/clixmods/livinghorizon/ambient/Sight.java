@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.ambient;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,14 +32,21 @@ final class Sight {
         return Math.max(minecraft.options.getEffectiveRenderDistance() * 16 - 16, farClear());
     }
 
+    /**
+     * Blocks past which nothing is looked for, however far the terrain is drawn: 4096 chunks. From
+     * 3.5.0 Distant Horizons draws up to two million, and a line of sight that long, walked block
+     * by block on the game's thread, froze the game.
+     */
+    static final double FARTHEST = 4096 * 16;
+
     private static double farClear;
     private static long farClearAt = Long.MIN_VALUE;
 
-    /** {@link LodWorld#clearDistance}, read again once a second: the settings it reads seldom change. */
+    /** {@link FarWorld#clearDistance}, {@link #FARTHEST} at most, read again once a second: the settings it reads seldom change. */
     static double farClear() {
         long now = System.nanoTime();
         if (farClearAt == Long.MIN_VALUE || now - farClearAt > 1_000_000_000L) {
-            farClear = LodWorld.clearDistance();
+            farClear = Math.min(FARTHEST, FarWorld.clearDistance());
             farClearAt = now;
         }
         return farClear;
@@ -72,7 +79,7 @@ final class Sight {
             fy[k] = ys[far.get(k)];
             fz[k] = zs[far.get(k)];
         }
-        return LodWorld.blocked(eye, fx, fy, fz, 1.0).handle((blocked, error) -> {
+        return FarWorld.blocked(eye, fx, fy, fz, 1.0).handle((blocked, error) -> {
             if (blocked != null) {
                 for (int k = 0; k < far.size() && k < blocked.length; k++) seen[far.get(k)] = !blocked[k];
             }

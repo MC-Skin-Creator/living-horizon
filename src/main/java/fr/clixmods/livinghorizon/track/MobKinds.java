@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
@@ -93,12 +94,47 @@ public final class MobKinds {
         return TYPES.indexOf(type) + 1;
     }
 
+    /** The three climates a cow, a pig, a chicken or a frog is dressed for, the game's default first. */
+    private static final List<String> CLIMATES = List.of("minecraft:temperate", "minecraft:warm", "minecraft:cold");
+
+    /**
+     * The variants a kind saves by name, numbered by their place: 0 is the game's default, which
+     * needs no saying. The numbers travel in {@link PositionsMessage}: only ever added at the end.
+     */
+    private static final Map<String, List<String>> NAMED = Map.of(
+            "minecraft:cow", CLIMATES, "minecraft:pig", CLIMATES, "minecraft:chicken", CLIMATES, "minecraft:frog", CLIMATES,
+            "minecraft:fox", List.of("red", "snow"),
+            "minecraft:wolf", List.of("minecraft:pale", "minecraft:spotted", "minecraft:snowy", "minecraft:black",
+                    "minecraft:ashen", "minecraft:rusty", "minecraft:woods", "minecraft:chestnut", "minecraft:striped"));
+
+    /** Whether a kind saves its variant by name, not as a number. */
+    public static boolean named(String type) {
+        return NAMED.containsKey(type);
+    }
+
+    /** The number of a mob's variant, from its saved data, as {@link #nbt} writes it back; 0 for a kind with none. */
+    public static int variant(String type, CompoundTag saved) {
+        String field = variantField(type);
+        if (field == null) return 0;
+        //? if >=1.21.5 {
+        return named(type) ? variant(type, saved.getStringOr(field, "")) : saved.getIntOr(field, 0) & 2047;
+        //?} else
+        /*return named(type) ? variant(type, saved.getString(field)) : saved.getInt(field) & 2047;*/
+    }
+
+    /** The number of a variant a kind saves by name; 0, the game's default, for one it does not know (a data pack's). */
+    public static int variant(String type, String name) {
+        return Math.max(0, NAMED.getOrDefault(type, List.of()).indexOf(name));
+    }
+
     /**
      * The saved field the server reads the variant from, written back the same way so
      * the game itself turns the number into a coat, a fleece, a colour.
      */
     static @Nullable String variantField(String type) {
         return switch (type) {
+            case "minecraft:cow", "minecraft:pig", "minecraft:chicken", "minecraft:frog", "minecraft:wolf" -> "variant";
+            case "minecraft:fox" -> "Type";
             case "minecraft:horse", "minecraft:llama", "minecraft:axolotl", "minecraft:parrot" -> "Variant";
             case "minecraft:sheep" -> "Color";
             case "minecraft:rabbit" -> "RabbitType";
@@ -110,7 +146,10 @@ public final class MobKinds {
     static String nbt(String type, int variant, boolean baby) {
         StringBuilder nbt = new StringBuilder("{");
         String field = variantField(type);
-        if (field != null) {
+        List<String> names = NAMED.get(type);
+        if (names != null) {
+            if (variant > 0 && variant < names.size()) nbt.append(field).append(":\"").append(names.get(variant)).append('"');
+        } else if (field != null) {
             nbt.append(field).append(':').append(variant);
             if (field.equals("Color")) nbt.append('b');
         }

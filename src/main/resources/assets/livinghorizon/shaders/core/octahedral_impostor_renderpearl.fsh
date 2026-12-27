@@ -8,6 +8,8 @@
 // LIVE: into the figure's tile of the live texture instead (render/impostor/LiveTiles), which a
 // shader pack draws as a classic picture: no fog nor light where it stands, the pack adds its own,
 // and nothing cut out, the coverage kept in the alpha on the pages' ramp, where the pack cuts it.
+// CLASSIC: a classic picture coming in or going out, drawn as the game's entity shader draws it, less
+// the pixels octaDissolved leaves out.
 
 #include <minecraft:light.glsl>
 #include <minecraft:fog.glsl>
@@ -34,11 +36,14 @@ layout(location = 6) flat in vec3 weights;
 layout(location = 7) flat in vec2 sheetV;
 layout(location = 8) flat in ivec2 gridTall;
 layout(location = 9) flat in float yaw;
+layout(location = 10) flat in vec3 packLight;
+layout(location = 11) flat in int shown;
 
 layout(location = 0) out vec4 fragColor;
 
-// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel.
-const float GLOW_CUTOUT = 0.2;
+// GLOW: the page's glow layer is drawn over the figure, whose eyes are often less than a pixel:
+// a pixel only part of which glows is as bright as that part, as the model's eyes are on average.
+const float GLOW_CUTOUT = 0.1;
 
 // One frame's colour, and its normal in the world, both weighted by how opaque it is.
 void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, inout float covered) {
@@ -98,19 +103,39 @@ void sampleFrame(int frame, float weight, inout vec4 colour, inout vec4 normal, 
 }
 
 void main() {
+#ifdef CLASSIC
+    vec4 color = texture(Sampler0, worldPos.xy);
+    if (color.a < OCTA_CUTOUT || octaDissolved(shown, gl_FragCoord.xy)) {
+        discard;
+    }
+#ifdef GLOW
+    color = vec4(color.rgb * color.a, 1.0) * ColorModulator;
+#else
+    color = minecraft_mix_light(Light0_Direction, Light1_Direction, middleSize.xyz, color) * ColorModulator;
+    color *= lightMapColor;
+#endif
+#else
     vec4 colour = vec4(0.0), normal = vec4(0.0);
     float covered = 0.0;
     sampleFrame(frames.x, weights.x, colour, normal, covered);
     sampleFrame(frames.y, weights.y, colour, normal, covered);
     sampleFrame(frames.z, weights.z, colour, normal, covered);
     float total = weights.x + weights.y + weights.z;
+    if (octaDissolved(shown, gl_FragCoord.xy)) {
+#ifdef LIVE
+        fragColor = vec4(0.0);
+        return;
+#else
+        discard;
+#endif
+    }
 #ifdef GLOW
     // What glows on the figure: at full light, dimmer where only part of a pixel does.
     float lit = colour.a / total;
     if (lit < GLOW_CUTOUT) {
         discard;
     }
-    vec4 color = vec4(colour.rgb / colour.a * min(1.0, 2.0 * lit), 1.0) * ColorModulator;
+    vec4 color = vec4(colour.rgb / colour.a * lit, 1.0) * ColorModulator;
 #else
 #ifdef LIVE
     // Every texel written, the empty ones clear: the pack cuts where the coverage is under half.
@@ -127,7 +152,17 @@ void main() {
 #ifdef NORMALS
     vec3 n = length(normal.xyz) < 1e-4 ? vec3(0.0, 1.0, 0.0) : normalize(normal.xyz);
     // Baked lit evenly: shaded here as a model is, from its own normals.
+#ifdef LIVE
+    // Under a shader pack: as the pack lights each side of the model, not as the game would, since the
+    // pack lights the tile again. The game's light added to the pack's made the pictures too bright.
+    if (dot(packLight, packLight) > 0.25) {
+        color.rgb *= octaPackShade(n, normalize(packLight), middleSize.xyz);
+    } else {
+        color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+    }
+#else
     color = minecraft_mix_light(Light0_Direction, Light1_Direction, n, color);
+#endif
 #endif
     // Without normal maps the frames carry the game's shading already.
 #ifdef LIVE
@@ -136,6 +171,7 @@ void main() {
 #endif
     color *= ColorModulator;
     color *= lightMapColor;
+#endif
 #endif
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

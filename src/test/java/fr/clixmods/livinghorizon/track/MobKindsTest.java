@@ -51,4 +51,19 @@ class MobKindsTest {
         for (int kind = 1; kind <= MobKinds.TYPES.size(); kind++) assertEquals(kind, MobKinds.kind(MobKinds.type(kind)));
         assertEquals(0, MobKinds.kind("minecraft:zombie"));
     }
+
+    @Test
+    void namesAVariantAndReadsItBack() {
+        // The numbers travel between a server and its players: moved, every cold cow would come out warm.
+        assertEquals("{variant:\"minecraft:warm\"}", MobKinds.nbt("minecraft:cow", 1, false));
+        assertEquals("{variant:\"minecraft:cold\",Age:-24000}", MobKinds.nbt("minecraft:pig", 2, true));
+        assertEquals("{variant:\"minecraft:striped\"}", MobKinds.nbt("minecraft:wolf", 8, false));
+        assertEquals("{Type:\"snow\"}", MobKinds.nbt("minecraft:fox", 1, false));
+        assertEquals(2, MobKinds.variant("minecraft:frog", "minecraft:cold"));
+        // The game's default is left to the game, and so is a variant this mod does not know.
+        assertEquals("{}", MobKinds.nbt("minecraft:chicken", 0, false));
+        assertEquals("{}", MobKinds.nbt("minecraft:chicken", 77, false));
+        assertEquals(0, MobKinds.variant("minecraft:cow", "somepack:golden"));
+        assertEquals("{Color:12b}", MobKinds.nbt("minecraft:sheep", 12, false));
+    }
 }

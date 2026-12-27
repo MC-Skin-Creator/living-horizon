@@ -2,11 +2,12 @@ package fr.clixmods.livinghorizon.render.impostor;
 
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.ShaderPacks;
+import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.render.GhostRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.clixmods.livinghorizon.render.Sink;
+import fr.clixmods.livinghorizon.render.Dissolve;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
@@ -57,6 +58,8 @@ public final class ImpostorRenderer {
         float tileScale = 1f;
         /** Where its tile is drawn in the GUI pass: its corner (x, y << 16) and pixels along a side. */
         int tileOrigin, tilePixels;
+        /** How much of it is there as it comes or goes ({@code Dissolve.code}), for the mod's shader. */
+        int part = Dissolve.WHOLE;
         /** The pictures' generation its sheet was looked up in ({@link ImpostorAtlas#generation()}). */
         int generation;
     }
@@ -103,12 +106,12 @@ public final class ImpostorRenderer {
                 if (board.live >= 0) {
                     // Drawn from its live tile: its glow layer alone is drawn from the page, the frame nearest
                     // the camera, as a shader pack draws it without live tiles.
-                    if (glow) quad(at, out, board, true);
+                    if (glow && board.part == Dissolve.WHOLE) quad(at, out, board, true, Dissolve.WHOLE);
                     continue;
                 }
                 if (board.sheet.octahedral() && board.sheet.forShader() != ImpostorAtlas.octahedralShader()) continue;
                 if (shaded(board.sheet)) octahedral(at, out, board, glow);
-                else quad(at, out, board, glow);
+                else quad(at, out, board, glow, board.part);
             }
         }
 
@@ -248,6 +251,7 @@ public final class ImpostorRenderer {
         board.yaw = yaw;
         board.lit = lit;
         board.live = live;
+        board.part = Dissolve.WHOLE;
         board.generation = ImpostorAtlas.generation();
         // Where the tile it is drawn from is read, worked out now: the slots change only as figures claim them.
         board.fromTile = live >= 0 && from >= 0;
@@ -255,6 +259,11 @@ public final class ImpostorRenderer {
             LiveTiles.tileUv(from, board.tileUv);
             board.tileScale = LiveTiles.drawnScale(from, sheet.worldSize());
         }
+    }
+
+    /** How much of the figure just added is there ({@code Dissolve.code}). */
+    public static void dissolve(int part) {
+        FRAME.get(count - 1).part = part;
     }
 
     /** From the entity submission, with the pose at the camera. */
@@ -297,8 +306,7 @@ public final class ImpostorRenderer {
             board.rightX = (float) (-board.z / across);
             board.rightZ = (float) (board.x / across);
             up(board, board.up);
-            // An octahedral sheet is drawn by a render type of its own, its page's number doubled.
-            int page = board.sheet.page() * 2 + (shaded(board.sheet) ? 1 : 0);
+            int page = slot(board);
             PageBatch batch;
             if (board.lit != null && !fromLive) {
                 // A kind that gives itself light, in a batch of its own: a page holds several kinds.
@@ -333,20 +341,38 @@ public final class ImpostorRenderer {
             }
             ImpostorAtlas.Sheet sheet = batch.boards.get(0).sheet;
             int page = sheet.page();
-            byPage[page * 2 + (shaded(sheet) ? 1 : 0)] = null;
-            boolean shaded = shaded(sheet);
+            int look = look(batch.boards.get(0));
+            // A batch of one kind that gives itself light was never in byPage, which may be too short for its slot.
+            if (batch.slot < 0) byPage[page * LOOKS + look] = null;
             if (batch.pictures) {
                 int before = batch.lit == null ? ShaderPacks.NO_ENTITY : ShaderPacks.beginEntity(batch.lit);
-                collector.draw(pose, shaded ? OctahedralImpostors.type(page, sheet.layout()) : ImpostorAtlas.type(page), batch);
+                collector.draw(pose, look == SHADED ? OctahedralImpostors.type(page, sheet.layout())
+                        : look == FADING ? OctahedralImpostors.classicType(page) : ImpostorAtlas.type(page), batch);
                 ShaderPacks.endEntity(before);
             }
             if (batch.glows) {
-                collector.drawOver(pose, shaded ? OctahedralImpostors.glowType(page, sheet.layout()) : ImpostorAtlas.glowType(page),
-                        batch.glow);
+                collector.drawOver(pose, look == SHADED ? OctahedralImpostors.glowType(page, sheet.layout())
+                        : look == FADING ? OctahedralImpostors.classicGlowType(page) : ImpostorAtlas.glowType(page), batch.glow);
             }
         }
         LIVE_BY_KIND.clear();
         LIT_BY_PAGE.clear();
+    }
+
+    /**
+     * What draws a page's figures, each in batches of its own: the game's shader the classic pictures, the
+     * mod's the octahedral ones ({@link #shaded}) and the classic ones coming in or going out.
+     */
+    private static final int PLAIN = 0, SHADED = 1, FADING = 2, LOOKS = 3;
+
+    private static int look(Billboard board) {
+        if (shaded(board.sheet)) return SHADED;
+        return board.part != Dissolve.WHOLE && !board.sheet.octahedral() && ImpostorAtlas.classicShader() ? FADING : PLAIN;
+    }
+
+    /** Where the batch of a figure is in {@link #byPage}. */
+    private static int slot(Billboard board) {
+        return board.sheet.page() * LOOKS + look(board);
     }
 
     /** The batch of the figures of kind {@code lit}, which gives itself light, on the page of {@link #byPage} slot {@code slot}. */
@@ -388,7 +414,7 @@ public final class ImpostorRenderer {
             buffers.setColor(board.outline);
             // Under a shader pack, through the cutout of the live tile it is drawn from.
             if (board.live >= 0) liveQuad(outlined.at, buffers.getBuffer(LiveTiles.type()), board);
-            else quad(outlined.at, buffers.getBuffer(ImpostorAtlas.type(board.sheet.page())), board, false);
+            else quad(outlined.at, buffers.getBuffer(ImpostorAtlas.type(board.sheet.page())), board, false, Dissolve.WHOLE);
         }
         OUTLINED.clear();
         //?}
@@ -417,8 +443,11 @@ public final class ImpostorRenderer {
     /** The corners of the quad being written, x, y, z each: one quad at a time, on the render thread. */
     private static final float[] CORNERS = new float[12];
 
-    /** The quad of one billboard, at {@code at}, the camera's pose: the billboard is placed from it. */
-    private static void quad(PoseStack.Pose at, VertexConsumer out, Billboard board, boolean glow) {
+    /**
+     * The quad of one billboard, at {@code at}, the camera's pose: the billboard is placed from it.
+     * {@code part}: how much of the figure is there, left to the mod's shader, or cut out of the quad here.
+     */
+    private static void quad(PoseStack.Pose at, VertexConsumer out, Billboard board, boolean glow, int part) {
         float rightX = board.rightX, rightZ = board.rightZ;
         float[] up = board.up;
         ImpostorAtlas.Sheet sheet = board.sheet;
@@ -484,15 +513,58 @@ public final class ImpostorRenderer {
         // Leant back round the middle of the figure, so that shader packs light it from above too:
         // half way up from the feet, or the middle of the picture for one facing the camera.
         float middle = board.facing ? (top + bottom) / 2 : top / 2;
-        ImpostorLean.lean(board.x, board.y, board.z, board.x + up[0] * middle, board.y + up[1] * middle,
+        // The glow layer of a figure drawn from its live tile stays upright, in front of the tile's quad.
+        if (!(glow && board.live >= 0)) ImpostorLean.lean(board.x, board.y, board.z, board.x + up[0] * middle, board.y + up[1] * middle,
                 board.z + up[2] * middle, corners);
         float ox = (float) board.x, oy = (float) board.y, oz = (float) board.z, pull = glow ? GLOW_PULL : 1f;
         int light = glow ? FULL_LIGHT : board.light;
+        if (part != Dissolve.WHOLE && look(board) != FADING) {
+            for (int i = 0; i < 12; i += 3) {
+                corners[i] = (ox + corners[i]) * pull;
+                corners[i + 1] = (oy + corners[i + 1]) * pull;
+                corners[i + 2] = (oz + corners[i + 2]) * pull;
+            }
+            squares(at, out, light, corners, u0, u1, vTop, vBottom, part);
+            return;
+        }
+        alpha = part;
         vertex(at, out, light, (ox + corners[0]) * pull, (oy + corners[1]) * pull, (oz + corners[2]) * pull, u0, vBottom);
         vertex(at, out, light, (ox + corners[3]) * pull, (oy + corners[4]) * pull, (oz + corners[5]) * pull, u1, vBottom);
         vertex(at, out, light, (ox + corners[6]) * pull, (oy + corners[7]) * pull, (oz + corners[8]) * pull, u1, vTop);
         vertex(at, out, light, (ox + corners[9]) * pull, (oy + corners[10]) * pull, (oz + corners[11]) * pull, u0, vTop);
+        alpha = Dissolve.WHOLE;
     }
+
+    /**
+     * A picture coming in or going out that the mod's shader does not draw (a shader pack's does): its quad
+     * cut into squares of two pixels of the screen or more, drawn or left out by the same matrix.
+     */
+    private static void squares(PoseStack.Pose at, VertexConsumer out, int light, float[] corners,
+                                float u0, float u1, float vTop, float vBottom, int part) {
+        float x = corners[0], y = corners[1], z = corners[2];
+        // Along the bottom, and up the left side: the quad is a parallelogram.
+        float ax = corners[3] - x, ay = corners[4] - y, az = corners[5] - z;
+        float bx = corners[9] - x, by = corners[10] - y, bz = corners[11] - z;
+        double perBlock = GhostRenderer.pixelsPerRadian() / Math.max(1e-3, Math.sqrt(x * x + y * y + z * z));
+        int across = Squares.along(Math.sqrt(ax * ax + ay * ay + az * az) * perBlock);
+        int up = Squares.along(Math.sqrt(bx * bx + by * by + bz * bz) * perBlock);
+        for (int j = 0; j < up; j++) {
+            float b0 = j / (float) up, b1 = (j + 1) / (float) up;
+            float low = vBottom + (vTop - vBottom) * b0, high = vBottom + (vTop - vBottom) * b1;
+            for (int i = 0; i < across; i++) {
+                if (!Squares.drawn(part, i, j)) continue;
+                float a0 = i / (float) across, a1 = (i + 1) / (float) across;
+                float left = u0 + (u1 - u0) * a0, right = u0 + (u1 - u0) * a1;
+                vertex(at, out, light, x + ax * a0 + bx * b0, y + ay * a0 + by * b0, z + az * a0 + bz * b0, left, low);
+                vertex(at, out, light, x + ax * a1 + bx * b0, y + ay * a1 + by * b0, z + az * a1 + bz * b0, right, low);
+                vertex(at, out, light, x + ax * a1 + bx * b1, y + ay * a1 + by * b1, z + az * a1 + bz * b1, right, high);
+                vertex(at, out, light, x + ax * a0 + bx * b1, y + ay * a0 + by * b1, z + az * a0 + bz * b1, left, high);
+            }
+        }
+    }
+
+    /** The alpha of the quad being written: what there is of the figure, for the mod's shader alone. */
+    private static int alpha = Dissolve.WHOLE;
 
     /** Whether a sheet is drawn by the octahedral shader on screen: an octahedral one, without a shader pack. */
     private static boolean shaded(ImpostorAtlas.Sheet sheet) {
@@ -505,6 +577,17 @@ public final class ImpostorRenderer {
             if (FRAME.get(i).live >= 0) return true;
         }
         return false;
+    }
+
+    /**
+     * This frame's figures follow their tiles to where they went ({@link LiveSlots#settle}), by the slot
+     * they had; -1 for one let go. Once the world is drawn: only the tiles themselves are drawn after.
+     */
+    static void moveLive(int[] went) {
+        for (int i = 0; i < count; i++) {
+            Billboard board = FRAME.get(i);
+            if (board.live >= 0) board.live = went[board.live];
+        }
     }
 
     /**
@@ -524,6 +607,9 @@ public final class ImpostorRenderer {
      */
     static int submitLive(Sink sink) {
         int drawn = 0, used = 0;
+        float[] light = ShaderPacks.shadowLight();
+        if (light == null) light = NO_LIGHT;
+        liveLight = light;
         PoseStack pose = new PoseStack();
         for (int i = 0; i < count; i++) {
             Billboard board = FRAME.get(i);
@@ -567,21 +653,21 @@ public final class ImpostorRenderer {
         int yaw = (int) Math.round(Math.floorMod(Math.round(board.yaw * 1000.0), 360_000L) / 360_000.0 * 65536.0) & 0xFFFF;
         float code = sheet.row() + 256 * (sheet.tiles() - 1) + 65536 * sheet.tall();
         float x = (float) board.x, y = (float) board.y, z = (float) board.z;
+        float[] light = liveLight;
         for (int corner = 0; corner < 4; corner++) {
             out.addVertex(at, x, y, z)
-                    .setColor(yaw >> 8, yaw & 0xFF, sheet.grid(), 255)
+                    .setColor(yaw >> 8, yaw & 0xFF, sheet.grid(), board.part)
                     .setUv((float) board.size, code)
                     .setOverlay(corner | board.tilePixels << 16)
                     .setLight(board.tileOrigin)
-                    .setNormal(at, 0f, 1f, 0f);
+                    .setNormal(at, light[0], light[1], light[2]);
         }
     }
 
     /**
      * An octahedral figure under a shader pack, drawn from its live tile as a classic picture: the
      * octahedral shader's quad, square to the line of sight through the figure's middle and as large
-     * as the frames the tile was drawn from ({@code octaCorner}), which it shows whole, leant back as
-     * classic pictures are.
+     * as the frames the tile was drawn from ({@code octaCorner}), which it shows whole.
      */
     private static void liveQuad(PoseStack.Pose at, VertexConsumer out, Billboard board) {
         double mx = board.x, my = board.y, mz = board.z;
@@ -606,7 +692,8 @@ public final class ImpostorRenderer {
             corners[corner * 3 + 1] = (float) (uy * up);
             corners[corner * 3 + 2] = (float) (sz * across + uz * up);
         }
-        ImpostorLean.lean(mx, my, mz, mx, my, mz, corners);
+        // Not leant back as the classic pictures are: square to the line of sight, the quad faces as the
+        // visible sides of the model do on average, and the tile's shading (octaPackShade) makes up each side.
         float[] uv = board.tileUv;
         float ox = (float) mx, oy = (float) my, oz = (float) mz;
         vertex(at, out, board.light, ox + corners[0], oy + corners[1], oz + corners[2], uv[0], uv[3]);
@@ -614,6 +701,16 @@ public final class ImpostorRenderer {
         vertex(at, out, board.light, ox + corners[6], oy + corners[7], oz + corners[8], uv[1], uv[2]);
         vertex(at, out, board.light, ox + corners[9], oy + corners[10], oz + corners[11], uv[0], uv[2]);
     }
+
+    /** No light known: a zero normal, which the shader reads as such. */
+    private static final float[] NO_LIGHT = {0f, 0f, 0f};
+    /**
+     * Where the shader pack's sun or moon is this frame ({@link ShaderPacks#shadowLight}), handed to the
+     * live tiles' shader in their normal: it shades each pixel of a figure as the pack will light that
+     * side of its model, against the light the pack gives the tile's quad. {@link #NO_LIGHT} when the
+     * pack's light is not known: the figure is shaded by the game's light instead.
+     */
+    private static float[] liveLight = NO_LIGHT;
 
     /** The weights {@link ImpostorViews#pick} writes: one frame at a time, on the render thread. */
     private static final double[] WEIGHTS = new double[3];
@@ -675,7 +772,7 @@ public final class ImpostorRenderer {
         int band = left | right << 4 | strips << 8;
         for (int corner = 0; corner < 4; corner++) {
             out.addVertex(at, x, y, z)
-                    .setColor(yaw >> 8, yaw & 0xFF, board.sheet.grid(), 255)
+                    .setColor(yaw >> 8, yaw & 0xFF, board.sheet.grid(), board.part)
                     .setUv((float) board.size * pull, code)
                     .setOverlay(corner + 4 * first | band << 16)
                     .setLight(board.light)
@@ -690,7 +787,7 @@ public final class ImpostorRenderer {
         // figure stands (sky, torches, night) is applied on top. Shader packs never see this
         // normal: Iris takes the quad's own, which ImpostorLean turns up.
         out.addVertex(at, x, y, z)
-                .setColor(255, 255, 255, 255)
+                .setColor(255, 255, 255, alpha)
                 .setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light)

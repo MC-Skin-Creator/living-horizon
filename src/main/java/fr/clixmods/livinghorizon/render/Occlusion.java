@@ -1,10 +1,10 @@
 package fr.clixmods.livinghorizon.render;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.FarDepth;
-import fr.clixmods.livinghorizon.compat.FarViewLink;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.mod.FarViewLink;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -95,6 +95,32 @@ public final class Occlusion {
         return HIDDEN.getOrDefault(key, false);
     }
 
+    /**
+     * Whether a mob can be tested from what was kept of it ({@link #hiddenAtAGlance}) this frame:
+     * while the depth answers, the only way that keeps anything worth handing back.
+     */
+    static boolean atAGlance() {
+        return !byPixels() && byDepth();
+    }
+
+    /**
+     * {@link #hidden} for a mob that was hidden before, from what was kept of it then: its box as
+     * numbers, and what {@link OcclusionQueries#sight} gave. The mob itself is not read. Only
+     * while {@link #atAGlance}.
+     *
+     * @param x     the middle of its culling box from the eye, with {@code z}
+     * @param y     the bottom of that box from the eye
+     * @param width the wider of the box's two sides across, {@code tall} its height
+     */
+    static boolean hiddenAtAGlance(Object key, Object sight, double x, double y, double z, double width, double tall,
+                                   double scale) {
+        FarDepth.needed();
+        double half = Math.max(width * 0.5, tall * 0.35) * scale;
+        double height = tall * scale;
+        FarDepth.around(x, y + height * 0.5, z, Math.max(half, height * 0.5) + 0.5);
+        return OcclusionQueries.hidden(key, sight, x, y, z, half, height);
+    }
+
     /** Mobs asked about under their feet, and those the GPU saw terrain under, since the game started: for the game tests. */
     public static long groundAsked, groundSeen;
     /** For the game tests only: look under the feet even where the terrain is known already (the game's own chunks). */
@@ -122,7 +148,7 @@ public final class Occlusion {
             return false;
         }
         // Without a far-terrain mod nothing is drawn past the game's chunks, which answer already.
-        if (!lookWhereKnown && !LodWorld.present()) return false;
+        if (!lookWhereKnown && !FarWorld.present()) return false;
         FarDepth.needed();
         double distance = Math.sqrt(x * x + y * y + z * z);
         if (distance < 1) return false;
@@ -165,7 +191,7 @@ public final class Occlusion {
             ys[2 * i + 1] = at[1] + at[3] * 0.95;
         }
         busy = true;
-        LodWorld.blocked(eye, xs, ys, zs, 1.0).whenComplete((blocked, error) -> {
+        FarWorld.blocked(eye, xs, ys, zs, 1.0).whenComplete((blocked, error) -> {
             try {
                 if (blocked != null) {
                     for (int i = 0; i < n; i++) HIDDEN.put(keys.get(i), blocked[2 * i] && blocked[2 * i + 1]);

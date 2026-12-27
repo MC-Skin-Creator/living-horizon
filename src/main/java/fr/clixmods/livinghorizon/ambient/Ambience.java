@@ -1,8 +1,9 @@
 package fr.clixmods.livinghorizon.ambient;
 
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.Puppets;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -318,10 +319,11 @@ public final class Ambience {
     private final GatePass dragonPass = new GatePass(calendar, GatePass.Kind.END);
     private final GatePass ghastPass = new GatePass(calendar, GatePass.Kind.NETHER);
     private final FarMeteor farMeteor = new FarMeteor(calendar);
+    private final Sleigh sleigh = new Sleigh();
     /** The easter eggs from 9 on, in their order: 14 and 20 are no more. */
     private final List<Egg> more = List.of(sect, statue, watcher, glider, skyLanterns, herd, lostPet,
             seaCreature, birdShape, campfire, fireworks, highSaucer, titan, giantPhantom, phantomFlock, boatWatcher,
-            meteor, kraken, dragonPass, ghastPass, farMeteor);
+            meteor, kraken, dragonPass, ghastPass, farMeteor, sleigh);
 
     /** When the easter eggs may come, per world. */
     public EggCalendar calendar() {
@@ -473,6 +475,11 @@ public final class Ambience {
         return farMeteor;
     }
 
+    /** Easter egg 32. */
+    public Sleigh sleigh() {
+        return sleigh;
+    }
+
     /** The easter eggs from 9 on. */
     public List<Egg> more() {
         return more;
@@ -486,12 +493,12 @@ public final class Ambience {
 
     /**
      * Blocks past which no bird can be seen. Without a far-terrain mod (Voxy, Distant Horizons
-     * and the others {@link LodWorld} reads), the game's fog ends at the render distance and
+     * and the others {@link FarWorld} reads), the game's fog ends at the render distance and
      * paints a bird past it the colour of the fog: only a pale ghost against the sky, which
      * cost as much as a bird in sight. With one, there is no limit but the birds' own distance.
      */
     public static double seenWithin() {
-        if (LodWorld.installed()) return Double.POSITIVE_INFINITY;
+        if (FarWorld.installed()) return Double.POSITIVE_INFINITY;
         return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;
     }
 
@@ -526,8 +533,8 @@ public final class Ambience {
             return;
         }
         // Never farther than they can be seen: without a far terrain, the fog ends at the render distance.
-        double reach = Math.min(Math.max(100, config.birdMaxDistance), Math.max(100, seenWithin()));
-        double density = Math.max(0, config.birdDensity) / 100.0;
+        double reach = Math.min(Math.max(100, TargetFps.birdDistance(config)), Math.max(100, seenWithin()));
+        double density = Math.max(0, TargetFps.birdDensity(config)) / 100.0;
         boolean day = current.isBrightOutside();
         boolean rain = current.isRaining();
 
@@ -720,7 +727,7 @@ public final class Ambience {
                 Spot read = read(level, x, z);
                 if (read != null) keep(read);
             } else {
-                LodWorld.surface(x, z).thenAccept(surface -> surface.ifPresent(s -> {
+                FarWorld.surface(x, z).thenAccept(surface -> surface.ifPresent(s -> {
                     Place place = classify(s.block(), s.biome(), false);
                     if (place != null) found.add(new Spot(place, x + 0.5, s.y() + 1, z + 0.5));
                 }));

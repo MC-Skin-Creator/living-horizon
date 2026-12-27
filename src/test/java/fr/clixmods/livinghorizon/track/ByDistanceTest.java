@@ -49,4 +49,37 @@ class ByDistanceTest {
         ByDistance.sort(mobs, mob -> mob[0]);
         assertEquals(4.0, mobs.get(2)[0]);
     }
+
+    @Test
+    void keepsTheNearestWithoutSortingThemAll() {
+        Random random = new Random(11);
+        for (int round = 0; round < 200; round++) {
+            int count = 1 + random.nextInt(3000), most = random.nextInt(count + 20);
+            double[] distance = new double[count + 5];
+            // Many at the same distance now and then, as mobs of one chunk are.
+            for (int i = 0; i < count; i++) distance[i] = round % 3 == 0 ? random.nextInt(40) : random.nextDouble() * 4000;
+            int[] kept = ByDistance.nearest(distance, count, most);
+            assertEquals(Math.min(most, count), kept.length);
+            double[] sorted = java.util.Arrays.copyOf(distance, count);
+            java.util.Arrays.sort(sorted);
+            boolean[] taken = new boolean[count];
+            double farthest = 0;
+            for (int place : kept) {
+                assertTrue(!taken[place], "kept twice");
+                taken[place] = true;
+                farthest = Math.max(farthest, distance[place]);
+            }
+            // None left out is nearer than one kept.
+            if (kept.length > 0) assertEquals(sorted[kept.length - 1], farthest);
+        }
+    }
+
+    @Test
+    void keepsNoneOrAll() {
+        double[] distance = {3, 1, 2};
+        assertEquals(0, ByDistance.nearest(distance, 3, 0).length);
+        assertEquals(3, ByDistance.nearest(distance, 3, 3).length);
+        assertEquals(0, ByDistance.nearest(distance, 0, 5).length);
+        assertEquals(1, ByDistance.nearest(distance, 3, 1)[0]);
+    }
 }

@@ -63,30 +63,32 @@ shows the problem (the `game-test` skill; a jar from outside Modrinth goes in
 
 ## 3. The work, in order
 
-Everything the mod does with one far-terrain mod is one adapter, `compat/<Mod>Terrain`
+Everything the mod does with one far-terrain mod is one adapter, `compat/terrain/mod/<Mod>Terrain`
 implementing `FarTerrainMod`, added on one line of `FarTerrainMods.All.LIST` (its place in the
 list is its priority when several are installed). The interface is small; what the mod can do
 is a capability it returns or not (`depth()`, `fade()`, `fog()`), and an adapter implements only
 the interfaces of the capabilities it has. `FarDepth` and `FarFog` run them; nothing else names
 the mod.
 
-1. **Link** (`compat/<Mod>Link`): finds its classes and fields once, by reflection, never
+1. **Link** (`compat/terrain/mod/<Mod>Link`): finds its classes and fields once, by reflection, never
    writes one of them, turns itself off for the session with one log line when something is
    missing ("<Mod> found, but not the version this mod knows"), and gives its line in
-   `/livinghorizon lod` through the adapter's `status()`. A newer or older version's missing
-   piece is a fallback, noted once. `whyNot()` says why its depth is of no use.
+   `/livinghorizon lod` through the adapter's `status()`. `whyNot()` says why its depth is of no use.
+   Its versions are told apart as in part 4 below, from the first pull request on: `InstalledMod`
+   and a `VersionTable` per part read differently, a noted fallback for a single missing piece.
 2. **Depth** (a `DepthMerge` from `depth()`; `GpuDepth` from its `gpu()` for 26.3's GPU device
    path): the far terrain in the game's depth around the entities only, put back after by
    `FarDepth` (`restore`), so that its own rendering is untouched (CLAUDE.md, "Never change
    another mod's rendering"). `merge(frame, late)` works only through the `MergeFrame` it is
    handed (`useTarget`, `begin`, `written`; `ForeignDepth` for a depth texture of its own), and
    `glSave()` declares the GL state it touches. A mod that draws into the game's depth itself has
-   no `depth()`. A fade over the picture is a `TerrainFade`; our figures written into its own
+   no `depth()`. A fade over the picture is a `FarTerrainFade`; our figures written into its own
    depth, a `FigureDepth`. Its arithmetic in `render/DepthMath` with a `DepthMathTest` case,
    mirrored in `shaders/include/far_depth.glsl`.
-3. **World** (`compat/<Mod>Source`, the `LodSource` the adapter's `source()` returns, read by
-   `LodWorld` in the list's order): columns, slices, rays, its distances.
-4. **Fog** (a `TerrainFog` from `fog()`, asked by `FarFog.ask`): distant mobs fogged like its terrain.
+3. **World** (`compat/terrain/mod/<Mod>World extends ReflectiveFarWorld`, the `FarWorldSource` the adapter's
+   `source()` returns, read by `FarWorld` in the list's order): columns, slices, rays, its distances.
+   The base links it once, pauses it 20 s after a failed read, and turns it off for a version not known.
+4. **Fog** (a `FarTerrainFog` from `fog()`, asked by `FarFog.ask`): distant mobs fogged like its terrain.
 5. **Shader packs and Vulkan**: each checked, or left alone with the reason in `FarDepth.state()`.
 6. **Everything around it**: the items of part 7 of the checklist.
 7. **Tell the players** (part 8 of the checklist), once the mod is well supported: its terrain
@@ -94,28 +96,64 @@ the mod.
    out of the README and the store, and an issue under the `mod compatibility` label says
    where it stands.
 
+## 4. Its versions: one behaviour per range, never scattered conditions
+
+This part is mandatory for **any** change to a far-terrain mod's code: a new version, a fix, a new
+part. Players run versions years apart, and a fix for one must not reach the others.
+
+1. **Get every version**: `python3 .claude/skills/far-terrain-mod/jars.py <Modrinth project> <game version>...`
+   downloads them into `build/mod-jars/<project>/` (git-ignored). A mod that is not on Modrinth: its jars
+   by hand, named `<version>__<game version>.jar`. Never run them outside a game test.
+2. **Find where the part changes**, with `javap` on each jar: the first version with a method, a
+   field, a constant's value; and in the code (decompiled, never copied) whether what it does changed
+   under the same name. Write the measured version, never one remembered.
+3. **One `VersionTable` per part read differently** (`compat/VersionTable`; `DistantHorizonsTexture` is the
+   model): an abstract class or interface of what the part answers, one subclass per range, newest first.
+   Each looks up in its constructor or factory everything it needs from the `InstalledMod`, and throws
+   when something is missing: that is what makes the table go on to the next line. A change under
+   the same names needs a test of what differs (a constant: `DistantHorizonsSections`), returned as null.
+   - A new way of the newest version: a new `.from("<version>", …)` line **on top**. The older
+     lines are not edited.
+   - A line is removed only when its versions stop being supported, said in the pull request.
+   - A single value the mod can do without (a setting, a counter) stays a fallback
+     (`Links.optional…`, `Status.fallback`), not a table.
+4. **What still mixes versions in the code you touch becomes a table** in the same pull request, in a
+   `refactor` commit of its own: an `if` on a null handle, a `try` with another way in its `catch`, a
+   version number compared in the middle of a method, two methods named `older…` and `newer…`.
+5. **Never choose by the number alone**: the table links, and the number only names the lines and warns
+   of a newer version that no longer has what the newest line reads.
+6. **Two tests**: `<Mod>VersionsTest`, each generation played by stand-ins (`InstalledMod` over a map of
+   classes), says which line each version takes and what it answers, and runs in the CI; `<Mod>JarsTest`
+   (`ModJars`) does it with the real jars.
+7. **Play the edges of each range** in the game (its hill scenario, with the first and last version of
+   each line that runs on a node: its jar in `build/game-test-mods/<version>-with/<name>/<name>.jar`), and read "version …, read as: …" in the log or in
+   `/livinghorizon lod`: the line expected, no warning.
+
 ## Checklist
 
 ### 1. Link
 
 | Item | Where | How to check |
 |---|---|---|
-| Found by reflection, never crashes, off for the session when a class is missing | `compat/<Mod>Link` | Remove or rename a field it reads: one warning, the game runs on |
+| Found by reflection, never crashes, off for the session when a class is missing | `compat/terrain/mod/<Mod>Link` | Remove or rename a field it reads: one warning, the game runs on |
 | Its line in `/livinghorizon lod`: linked, not installed, or off and why | its adapter's `status()`, `whyNot()` | Run the command with and without the mod |
-| Fallbacks for its older and newer versions, each noted once | `Links.optional…`, `Status.fallback` | `javap` on the classes it reaches, across the versions players run |
-| Counters on our mixins into it, which stay at 0 when a method was renamed | `VoxyLink.targetHooked`, `DhLink.fadeHooked` | The counters in `/livinghorizon lod` while it draws |
+| One behaviour per range of its versions (part 4), the line in use said in `/livinghorizon lod` | a `VersionTable` per part, `<Mod>VersionsTest` | `<Mod>JarsTest` on every published jar, the edges of each range played |
+| Fallbacks for a single missing piece, each noted once | `Links.optional…`, `Status.fallback` | `javap` on the classes it reaches, across the versions players run |
+| Counters on our mixins into it, which stay at 0 when a method was renamed | `VoxyLink.targetHooked`, `DistantHorizonsLink.fadeHooked` | The counters in `/livinghorizon lod` while it draws |
 | Loaders and game versions covered, said in the docs | its section in `docs/technical.md` | Build each node it ships for |
 
-### 2. Its world (`LodSource`)
+### 2. Its world (`FarWorldSource`)
 
 | Item | Where | How to check |
 |---|---|---|
-| Height, block and water of a column: ground for the mobs | `column` | `LodWorld.surface` in a game test, `/livinghorizon lod` details |
+| Height, block and water of a column: ground for the mobs | `column` | `FarWorld.surface` in a game test, `/livinghorizon lod` details |
 | Biome of a column: the birds look for coasts, fields, forests by it | `Surface.biome` | Birds over its terrain; an empty biome is a partial ✅ |
 | The blocks of a column: where mobs walk (`MobPaths`) | `slice` | Distant mobs walking, not turning on the spot |
-| First block along a ray: lines of sight, *Skip Hidden Mobs* with the queries off, `/livinghorizon lod` | `firstHit` | `LodWorld.probe` at a known hill |
+| First block along a ray: lines of sight, *Skip Hidden Mobs* with the queries off, `/livinghorizon lod` | `firstHit` | `FarWorld.probe` at a known hill |
 | How far it draws, and how far its fog leaves it clear | `drawnDistance`, `clearDistance` | Compare with its settings |
-| An area not built yet is read again later, never kept empty | `DhSource.cache`, `VoxySource.fail` (20 s pause), `MobPaths.Ground.complete` | Open a new world and wait: mobs start walking |
+| Its world closed with the player still in theirs (the mod reloaded or turned off): what readers hold is let go first, or it may wait for ever | `closing`, `FarWorld.closing` (`voxyreload`) | Its reload command, its on and off switch |
+| A version not known hides no mob | `ReflectiveFarWorld.unreadable`, `FarWorld.unreadable` | Rename a class it reads: mobs still drawn far away |
+| An area not built yet is read again later, never kept empty | `DistantHorizonsWorld.cache`, `VoxyWorld.fail` (20 s pause), `MobPaths.Ground.complete` | Open a new world and wait: mobs start walking |
 | A world or dimension left: nothing held, no read waiting on it (issue #248) | `clear`, `cancel`, `keepsBetweenReads` | Change dimension and leave the world many times while mobs are far |
 | The player's dimension, in single player too | `open` | Two dimensions with terrain, mobs in each |
 | Reads on several threads (`optParallelRead`) do not break it | its locks, or none | The `perf` scenario |
@@ -128,9 +166,9 @@ the mod.
 | The translucent step from 26.1 (a slime's outer layer, players) | `beforeTranslucent`, its adapter's `merge(true)` | A slime behind its hill |
 | Iris's shadow pass from 26.2 left out | `ShaderPacks.shadowPass` | Under a pack, the depth view |
 | Under a shader pack (Iris, Oculus on Forge, Photon, Complementary) | `ShaderPacks`, its `merge…` | `--shaders`, the depth view |
-| A pack's render scale (Photon's TAAU) | its adapter's `picture`, `ShaderPacks.renderScale` (`PackProfiles`) | Photon with TAAU on: no gap in the depth view |
+| A pack's render scale (Photon's TAAU) | its adapter's `picture`, `ShaderPacks.renderScale` (`ShaderPackProfiles`) | Photon with TAAU on: no gap in the depth view |
 | Vulkan, and 26.3's GPU device path | `FarDepthGpu`, its `GpuDepth` | The game in Vulkan |
-| View bobbing: no blinking mobs as the player walks | the exact projection (`DhFrame.inverse`) | Walk with bobbing on, watch the depth view |
+| View bobbing: no blinking mobs as the player walks | the exact projection (`DistantHorizonsFrame.inverse`) | Walk with bobbing on, watch the depth view |
 | Its far plane and ours: a figure near our far plane, its terrain beyond | `DepthFar`, `DepthMath` | A `DepthMathTest` case over the whole range |
 | *Skip Hidden Mobs* (the occlusion queries read the merged depth) | `OcclusionQueries` | `culled()` behind its wall |
 | The debug depth view shows its terrain at its real distance | `drawDebugView` | `depthview`, a screenshot |
@@ -149,7 +187,7 @@ the mod.
 
 | Item | Where | How to check |
 |---|---|---|
-| Distant mobs the same tone as its terrain at the same distance, in its fog | `FarFog` (Voxy), `DhFog` (Distant Horizons) | Its fog made thick close by: mobs fade like the land (the `dhfog` scenario) |
+| Distant mobs the same tone as its terrain at the same distance, in its fog | `FarFog` (Voxy), `DistantHorizonsFog` (Distant Horizons) | Its fog made thick close by: mobs fade like the land (the `dhfog` scenario) |
 
 ### 6. What the player sees
 
@@ -193,4 +231,4 @@ versions, OpenGL or Vulkan, shader packs), and nothing more.
 Answer with the checklist filled in for it (the marks above, a few words where a mark needs
 one), then what is left, most visible first: figures through its terrain, then mobs that do
 not walk or float, then fog, then shader packs and Vulkan, then the rest. Say which checks
-could not run here and why (llvmpipe has no GLSL 4.60 for Voxy; a jar the session may not run).
+could not run here and why (Photon does not load on llvmpipe; a jar the session may not run).

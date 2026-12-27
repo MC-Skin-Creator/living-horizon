@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.ambient;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.render.Sink;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
 import fr.clixmods.livinghorizon.track.Puppets;
@@ -112,6 +113,11 @@ public final class Herd implements Egg {
         return now;
     }
 
+    /** Whether any copy is held now. */
+    public static boolean holding() {
+        return !HELD.isEmpty();
+    }
+
     /** Held by this easter egg: drawn as a model, never as a picture. */
     public static boolean holds(Entity puppet) {
         return !HELD.isEmpty() && HELD.contains(puppet);
@@ -158,7 +164,7 @@ public final class Herd implements Egg {
         clear();
         // No farther than the terrain is drawn and clear of fog, nor than mobs are drawn.
         double far = Math.min(MAX, Sight.reach());
-        int limit = FarConfig.get().mobMaxDistance;
+        int limit = TargetFps.mobDistance(FarConfig.get());
         if (limit > 0) far = Math.min(far, limit);
         MobMemory memory = FarPlayerTracker.get().mobs();
         List<MobMemory.Remembered> candidates = new ArrayList<>();

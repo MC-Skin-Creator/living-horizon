@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.ambient;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.render.Sink;
 import fr.clixmods.livinghorizon.track.Puppets;
 import net.minecraft.client.Minecraft;
@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>Where it walks is read in the loaded chunks or the far world ({@link Columns}); a place on
  * land is taken only where something stands between the player and its lower half while its
- * head shows over it - the loaded blocks or the far terrain ({@link LodWorld#blocked}). It is
+ * head shows over it - the loaded blocks or the far terrain ({@link FarWorld#blocked}). It is
  * the game's own creeper, drawn by its renderer, {@link #size} times as big.
  *
  * <p>Secret: nothing a player reads (settings, README, changelog) says what it is.
@@ -205,7 +205,7 @@ public final class Titan implements Egg {
         Vec3 eye = self.getEyePosition();
         boolean[] seen = new boolean[xs.length];
         for (int i = 0; i < xs.length; i++) seen[i] = Ghosts.inSight(current, self, eye, xs[i], ys[i], zs[i]);
-        return LodWorld.blocked(eye, xs, ys, zs, 2.0).handle((blocked, error) -> {
+        return FarWorld.blocked(eye, xs, ys, zs, 2.0).handle((blocked, error) -> {
             if (blocked != null) {
                 for (int i = 0; i < seen.length && i < blocked.length; i++) seen[i] &= !blocked[i];
             }

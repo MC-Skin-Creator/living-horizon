@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,6 +32,21 @@ class ImpostorPixelsTest {
         assertEquals(1, half.length);
         assertEquals(255, red(half[0]));
         assertEquals(64, alpha(half[0]));
+    }
+
+    @Test
+    void whatWasBlendedOverTheEmptyPictureKeepsItsOwnColour() {
+        // A slime's outer layer, green at 60 % over nothing: drawn as green times 0.6 beside an alpha
+        // of 0.6, which read as a dark green edge. Straightened, it is its own green again; a solid
+        // pixel and an empty one are left as they are.
+        int green = 200, a = 153;
+        int blended = a << 24 | (green * a / 255) << 8;
+        int[][] views = {{blended, RED, CLEAR}};
+        ImpostorPixels.straighten(views);
+        assertEquals(green, views[0][0] >> 8 & 0xFF, 1);
+        assertEquals(a, alpha(views[0][0]));
+        assertEquals(RED, views[0][1]);
+        assertEquals(CLEAR, views[0][2]);
     }
 
     @Test
@@ -69,6 +85,35 @@ class ImpostorPixelsTest {
             assertEquals(255, alpha(level[side / 2 * side + side / 2]));
             assertEquals(0, alpha(level[0]));
         }
+    }
+
+    @Test
+    void theEdgesOfAFigureAreThoseOfEveryPixelRead() {
+        Random random = new Random(7);
+        for (int round = 0; round < 500; round++) {
+            int size = 1 + random.nextInt(24);
+            int[] picture = new int[size * size];
+            // From nothing at all to a crowded picture, with pixels too faint to count.
+            for (int i = random.nextInt(size * 2); i > 0; i--) {
+                picture[random.nextInt(picture.length)] = random.nextInt(256) << 24 | 0xFF;
+            }
+            assertArrayEquals(everyPixel(picture, size), ImpostorPixels.bounds(picture, size), "round " + round);
+        }
+    }
+
+    /** Left, right, bottom and top of what shows, every pixel looked at; null for nothing. */
+    private static int[] everyPixel(int[] picture, int size) {
+        int left = size, right = -1, bottom = size, top = -1;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                if (alpha(picture[y * size + x]) < 128) continue;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+                bottom = Math.min(bottom, y);
+                top = Math.max(top, y);
+            }
+        }
+        return right < 0 ? null : new int[]{left, right, bottom, top};
     }
 
     @Test

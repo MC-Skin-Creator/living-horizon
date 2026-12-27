@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.track;
 
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,7 +102,7 @@ public final class MobPaths {
         }
         CompletableFuture<double[][]> loaded = GroundWork.run(() -> read(blocks, near, bx, bz, bottom, height, y));
         int[] columnsX = Arrays.copyOf(farX, far), columnsZ = Arrays.copyOf(farZ, far);
-        return loaded.thenCombineAsync(LodWorld.columns(columnsX, columnsZ, bottom, height), (ground, read) -> {
+        return loaded.thenCombineAsync(FarWorld.columns(columnsX, columnsZ, bottom, height), (ground, read) -> {
             boolean complete = true;
             for (int k = 0; k < read.length; k++) {
                 if (read[k] != null) ground[columnsX[k] - bx + RADIUS][columnsZ[k] - bz + RADIUS] = floor(read[k], bottom, y);
