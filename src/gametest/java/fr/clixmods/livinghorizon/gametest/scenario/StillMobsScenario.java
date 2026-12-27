@@ -17,7 +17,8 @@ import java.util.Map;
  * their animation with their legs at rest, gliding to and fro, and tremble: their tick count
  * stopped, so the game replayed a tick of their idle movements twenty times a second. Cows are left 140 blocks behind,
  * out of the chunks the server moves, so that their copies play their own animation; how far
- * they go is measured animated, still, and animated again, where they must go on without a jump.
+ * they go is measured animated, still, and animated again, where they must go on without a jump;
+ * then with the player turned away, where nobody draws them and they stay put, and looked at again.
  */
 public final class StillMobsScenario implements Scenario {
     @Override
@@ -58,7 +59,33 @@ public final class StillMobsScenario implements Scenario {
             if (again[0] < 20) throw new AssertionError("The cows did not walk again: " + again[0] + " blocks");
             if (again[1] > 0.3) throw new AssertionError("A cow jumped " + again[1] + " blocks in a tick as it walked again");
             if (still[2] > 0) throw new AssertionError("A still cow's tick count stood still " + still[2] + " times: it trembles");
+
+            // The player turns away: nobody draws the cows, which stay where they are (Freeze Undrawn
+            // Mobs), and walk on from there, without a jump, once the player looks at them again.
+            face(context, 180);
+            context.waitTicks(40);
+            double[] unseen = measure(context, "unseen");
+            face(context, 0);
+            context.waitTicks(5);
+            double[] seen = measure(context, "seen again");
+            // Left to walk unseen, as they did before the switch was on for everyone.
+            Scene.configure(context, config -> config.optFreezeHidden = false);
+            face(context, 180);
+            context.waitTicks(40);
+            double[] unfrozen = measure(context, "unseen, not frozen");
+            Scene.configure(context, config -> config.optFreezeHidden = true);
+            if (unseen[0] > 0.5) throw new AssertionError("Cows nobody drew moved " + unseen[0] + " blocks");
+            if (seen[0] < 20) throw new AssertionError("The cows did not walk again once looked at: " + seen[0] + " blocks");
+            if (seen[1] > 0.3) throw new AssertionError("A cow jumped " + seen[1] + " blocks in a tick as it was looked at again");
+            if (unfrozen[0] < 20) throw new AssertionError("With Freeze Undrawn Mobs off the cows hardly moved unseen: " + unfrozen[0] + " blocks");
         }
+    }
+
+    /** Turned on the client: the server need not be asked, and the cows are drawn or not from the next frame. */
+    private static void face(ClientGameTestContext context, float yaw) {
+        context.runOnClient(minecraft -> {
+            if (minecraft.player != null) minecraft.player.setYRot(yaw);
+        });
     }
 
     /**

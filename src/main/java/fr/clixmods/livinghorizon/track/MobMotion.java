@@ -1,7 +1,7 @@
 package fr.clixmods.livinghorizon.track;
 
 import fr.clixmods.livinghorizon.FarConfig;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -63,6 +63,8 @@ final class MobMotion {
     /** Still and nothing of it changed this tick: until something moves it, {@link #rest} may stand for a tick. */
     private boolean settled;
     private int following;
+    /** Started where another copy stood ({@link #takeOver}): it walks to its own place, at its kind's pace. */
+    private boolean arriving;
     /** The copy stood on its real mob at the end of the last tick of {@link #follow}. */
     private boolean joined;
     /** How many times its pace it goes to its real mob this tick: 1 but in {@link #follow}. */
@@ -127,6 +129,14 @@ final class MobMotion {
         return restedScale;
     }
 
+    /**
+     * How far two points are apart across the ground. Not {@code Math.hypot}, whose care for
+     * overflow no distance in a world needs: it was a tenth of the copies' tick.
+     */
+    private static double flat(double dx, double dz) {
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
     void rest(LivingEntity puppet, int ticks) {
         if (ticks <= 0) return;
         held += ticks;
@@ -135,10 +145,12 @@ final class MobMotion {
         puppet.yBodyRotO = puppet.yBodyRot;
         puppet.yHeadRotO = puppet.yHeadRot;
         float scale = legScale(puppet);
-        // The legs slow down by 0.6 a tick: past a few dozen ticks they stand still for good.
-        for (int i = Math.min(ticks, 64); i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
+        // The legs slow down by 0.6 a tick: past a few dozen ticks they stand still for good, and
+        // one step says all the others would (their last speed is then 0 too).
+        int steps = puppet.walkAnimation.speed() == 0f ? 1 : Math.min(ticks, 64);
+        for (int i = steps; i > 0; i--) Puppets.walk(puppet, 0f, 0.4f, scale);
         puppet.tickCount += ticks;
-        CreatureCompats.animate(puppet, false);
+        MobCompats.animate(puppet, false);
     }
 
     double x() {
@@ -162,6 +174,11 @@ final class MobMotion {
         settle(mob, false);
         fit(puppet);
         place(mob.x, mob.y, mob.z, mob.yaw, Float.isNaN(mob.head) ? mob.yaw : mob.head);
+        stand(puppet);
+    }
+
+    /** Drawn where it was just put, as if it had stood there: no step from where it was before. */
+    private void stand(LivingEntity puppet) {
         air = -1;
         lift = 0;
         apply(puppet, 0);
@@ -170,6 +187,19 @@ final class MobMotion {
         puppet.yBodyRotO = body + backwards;
         puppet.yHeadRotO = head + backwards;
         MobGait.moved(puppet);
+    }
+
+    /**
+     * A copy put where another one of its kind stands, turned as it is, to walk from there to its
+     * own place: a guessed mob that turns out to be this one ({@link GuessMeeting}).
+     */
+    void takeOver(LivingEntity puppet, MobMemory.Remembered mob, MobMotion other, LivingEntity from) {
+        settle(mob, false);
+        fit(puppet);
+        start(from);
+        pitch = other.pitch;
+        arriving = true;
+        stand(puppet);
     }
 
     /**
@@ -304,18 +334,20 @@ final class MobMotion {
         }
 
         // On it, or on the way to it in a straight line when it is not one tick away.
-        double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
+        double dx = tx - x, dz = tz - z, d = flat(dx, dz);
         double reach;
         if (followed) {
             if (tx != aimX || tz != aimZ) {
-                pace = followPace(d, Double.isNaN(aimX) ? 0 : Math.hypot(tx - aimX, tz - aimZ), walkPace(puppet));
+                pace = followPace(d, Double.isNaN(aimX) ? 0 : flat(tx - aimX, tz - aimZ), walkPace(puppet));
                 aimX = tx;
                 aimZ = tz;
             }
             reach = pace;
         } else {
             aimX = Double.NaN;
-            reach = Math.max(0.2, Math.min(0.5, d / 40));
+            // Close to its place after a walk from another one's: as any copy, from there.
+            if (d < 1) arriving = false;
+            reach = arriving ? walkPace(puppet) : Math.max(0.2, Math.min(0.5, d / 40));
         }
         double step = gait.hops() ? hop(d, reach) : Math.min(d, reach);
         double fromX = x, fromZ = z;
@@ -326,7 +358,8 @@ final class MobMotion {
             z += dz / d * step;
         }
         double ground = choice == null || followed ? Double.NaN : choice.ground().height(x, z);
-        if (Double.isNaN(ground) || catching) ground = d > 1e-6 ? y + (mob.y - y) * Math.min(1, step / d) : mob.y;
+        if (arriving && d - step > 1) ground = standAt(puppet.level(), x, y, z);
+        if (Double.isNaN(ground) || catching && !arriving) ground = d > 1e-6 ? y + (mob.y - y) * Math.min(1, step / d) : mob.y;
         climbing = Math.abs(ground - y) > 0.05;
         // Up a step in a few ticks, like a hop; down the same.
         y += (ground - y) * 0.4;
@@ -338,7 +371,7 @@ final class MobMotion {
         // on the server: facing the way the real one faces, which turns where it walks, unless it
         // has a way to walk before it is there.
         boolean going = followed ? d > FAR_BEHIND
-                : catching || air >= 0 || (home > 0 && Math.hypot(x - fromX, z - fromZ) > 0.02);
+                : catching || air >= 0 || (home > 0 && flat(x - fromX, z - fromZ) > 0.02);
         float turnTo = going ? (float) (Mth.atan2(z - fromZ, x - fromX) * Mth.RAD_TO_DEG) - 90f : facing;
         body = Mth.approachDegrees(body, turnTo, walking || going || followed ? TURN : 4f);
         if (followed) {
@@ -348,7 +381,7 @@ final class MobMotion {
             head = Mth.approachDegrees(head, body + look, 8f);
         }
         pitch = Mth.lerp(0.15f, pitch, grazing ? 40f : 0f);
-        apply(puppet, Math.hypot(x - fromX, z - fromZ));
+        apply(puppet, flat(x - fromX, z - fromZ));
         settle(mob, tiny && !followed && air < 0 && x == wasX && y + lift == wasY && z == wasZ
                 && body == wasBody && head == wasHead && Math.abs(pitch - wasPitch) < 0.01f);
     }
@@ -380,7 +413,7 @@ final class MobMotion {
             y += dy / d * step;
             z += dz / d * step;
         }
-        double mx = x - fromX, my = y - fromY, mz = z - fromZ, across = Math.hypot(mx, mz);
+        double mx = x - fromX, my = y - fromY, mz = z - fromZ, across = flat(mx, mz);
         float turnTo, tiltTo;
         if (across > 1e-3) {
             turnTo = (float) (Mth.atan2(mz, mx) * Mth.RAD_TO_DEG) - 90f;
@@ -392,7 +425,7 @@ final class MobMotion {
         } else {
             // Hanging where its flight has it: the way its flight goes on.
             double nx = flyNext[0] - flyNow[0], nz = flyNext[2] - flyNow[2];
-            turnTo = Math.hypot(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
+            turnTo = flat(nx, nz) > 1e-6 ? (float) (Mth.atan2(nz, nx) * Mth.RAD_TO_DEG) - 90f : body;
             tiltTo = 0f;
         }
         body = Mth.approachDegrees(body, turnTo, TURN);
@@ -419,8 +452,8 @@ final class MobMotion {
         if (!placed) start(puppet);
         hurrying = hurry;
         double tx = real.getX(), ty = real.getY(), tz = real.getZ();
-        double dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
-        double pace = Math.hypot(real.getX() - real.xo, real.getZ() - real.zo);
+        double dx = tx - x, dz = tz - z, d = flat(dx, dz);
+        double pace = flat(real.getX() - real.xo, real.getZ() - real.zo);
         double reach = Math.max(walkPace(puppet) * config.joinPace / 100.0 * hurry, pace + 0.01);
         double step = gait.hops() ? hop(d, reach) : Math.min(d, reach);
         double fromX = x, fromZ = z;
@@ -444,8 +477,8 @@ final class MobMotion {
         float headTo = real instanceof LivingEntity living ? faces(living.yHeadRot) : yaw;
         head = Mth.approachDegrees(head, d > FAR_BEHIND ? body : headTo, 10f);
         pitch = Mth.lerp(0.3f, pitch, real.getXRot());
-        apply(puppet, Math.hypot(x - fromX, z - fromZ));
-        boolean there = air < 0 && Math.hypot(tx - x, tz - z) < 0.1 && Math.abs(ty - y) < 0.15
+        apply(puppet, flat(x - fromX, z - fromZ));
+        boolean there = air < 0 && flat(tx - x, tz - z) < 0.1 && Math.abs(ty - y) < 0.15
                 && Math.abs(Mth.wrapDegrees(body - yaw)) < 15;
         boolean stood = joined;
         joined = there;
@@ -507,7 +540,7 @@ final class MobMotion {
         // mob's walk only when it moves, read there, and a copy walking with none slid in its idle.
         puppet.setDeltaMovement(puppet.getX() - puppet.xo, puppet.getY() - puppet.yo, puppet.getZ() - puppet.zo);
         // A mod that chooses its animations in the tick, which a copy never runs.
-        CreatureCompats.animate(puppet, moved > 0.01);
+        MobCompats.animate(puppet, moved > 0.01);
         puppet.setYRot(body + backwards);
         puppet.setXRot(pitch);
         puppet.yBodyRot = body + backwards;

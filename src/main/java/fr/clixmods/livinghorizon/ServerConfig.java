@@ -56,6 +56,11 @@ public final class ServerConfig {
     public boolean shareOfflinePlayers = true;
     /** Players who logged off listed in the player list (Tab) of the players with the mod. */
     public boolean offlineInTabList = true;
+    /**
+     * Players who logged off pointed at on the locator bar of the players with the mod, in the
+     * dimensions whose {@code locatorBar} game rule is on.
+     */
+    public boolean offlineInLocatorBar = true;
     /** Remembered mobs shared past the server's view distance. */
     public boolean shareMobs = true;
     /**

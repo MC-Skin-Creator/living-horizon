@@ -1,6 +1,6 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;

@@ -2,7 +2,7 @@ package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.Stats;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;

@@ -22,8 +22,9 @@ other mods included. Choose which ones in *Mobs & Entities...*.
 
 Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
 mobs the game will put there, and where. A guessed mob may not be there when you arrive.
-This needs the mod on the server, and works in single player. Look through a spyglass to
-see them farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
+This works in single player and on servers with the mod. On other servers, the mod guesses
+from the biomes Voxy or Distant Horizons recorded. Look through a spyglass to see them
+farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
 
 ### Players at any distance
 
@@ -107,6 +108,7 @@ choose what it shares. Changes apply after a few seconds, without a restart.
 | `hiddenDimensions` | `[]` | Dimensions where nothing is shared, such as `["minecraft:the_nether"]` |
 | `shareOfflinePlayers` | `true` | Shares players who logged off where they left |
 | `offlineInTabList` | `true` | Lets players with the mod list those who logged off in their player list (Tab) |
+| `offlineInLocatorBar` | `true` | Lets players with the mod see those who logged off on their locator bar (from Minecraft 1.21.6), where the game rule for it is on |
 | `shareMobs` | `true` | Shares the remembered mobs past the view distance |
 | `seedMobs` | `true` | Shares the mobs of land nobody has explored yet, guessed from the seed |
 | `seedMobRange` | `512` | How far from a player those mobs are shared, in blocks, up to `2048` |
@@ -133,8 +135,8 @@ and later) or `/livinghorizon config`.
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.
-- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, Fabric and NeoForge only for now.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.1.
+- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, not on Quilt yet.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
 
@@ -155,7 +157,7 @@ page, one file per game version and loader:
 | 1.21.11 | ✓ | ✓ | ✓ |
 | 26.1 to 26.1.2 | ✓ | ✓ | 26.1.2 |
 | 26.2, 26.3 | ✓ | ✓ | ✓ |
-| 26.4 | Fabric | ✓ | |
+| 26.4, 26.4.1 | Fabric | ✓ | ✓ |
 
 ## Compatibility
 
@@ -172,6 +174,7 @@ page, one file per game version and loader:
 | [Sodium](https://modrinth.com/mod/sodium) | From 0.8, the settings are also in Sodium's *Video Settings*. |
 | [GeckoLib](https://modrinth.com/mod/geckolib) | Its mobs are shown far away, animated, and as simplified pictures. |
 | [Immersive Aircraft](https://modrinth.com/mod/immersive-aircraft) | Its aircraft stay visible far away, where you left them. |
+| [Small Ships](https://modrinth.com/mod/small-ships) | Its ships stay visible far away, where you left them or with their crew aboard. |
 | [Ambient Birds](https://modrinth.com/mod/ambient-birds) | Its birds keep flying far away. |
 | [The Graveyard](https://modrinth.com/mod/the-graveyard-fabric) | Its crows, ravens and magpies keep flying far away. |
 | [Useless Reptile](https://modrinth.com/mod/useless-reptile) | Its dragons stay animated far away. |

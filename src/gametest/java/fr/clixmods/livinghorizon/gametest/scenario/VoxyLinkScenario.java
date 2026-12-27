@@ -1,9 +1,9 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.Simplification;
-import fr.clixmods.livinghorizon.compat.FarDepth;
+import fr.clixmods.livinghorizon.compat.terrain.depth.FarDepth;
 import fr.clixmods.livinghorizon.compat.Links;
-import fr.clixmods.livinghorizon.compat.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -56,7 +56,7 @@ public final class VoxyLinkScenario implements Scenario {
                 Scene.log("voxylink link " + link.mod() + ": " + link.status());
                 if (link.mod().equals("Voxy")) voxy = link.status();
             }
-            if (!voxy.startsWith("linked")) throw new AssertionError("Voxy's link is off: " + voxy);
+            if (!voxy.startsWith("linked") || voxy.contains("its depth not used")) throw new AssertionError("Voxy's link is off: " + voxy);
             boolean iris = Platform.isModLoaded("iris");
             if (iris == voxy.contains("no Iris")) {
                 throw new AssertionError("Voxy's link " + (iris ? "says Iris is missing" : "does not say Iris is missing") + ": " + voxy);

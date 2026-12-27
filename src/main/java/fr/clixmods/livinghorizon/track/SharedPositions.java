@@ -44,6 +44,8 @@ public final class SharedPositions {
     /** The last word on each player that came with their look and mount, which come every few seconds only. */
     private final Map<String, PositionsMessage.Player> dressed = new HashMap<>();
     private PositionsMessage.@Nullable Mobs lastMobs;
+    /** How many times the server said where the mobs are, never set back: tells a newer word from an older one. */
+    private int mobWords;
     /** The world's seed, when the server shares it, for this client to foresee the first animals itself. */
     private PositionsMessage.@Nullable Seed seed;
     private int ticksSinceNews = STALE_TICKS;
@@ -55,6 +57,8 @@ public final class SharedPositions {
     private int expectedPart;
     /** Whether the server lets this client list the players who logged off in its player list (Tab). */
     private boolean offlineListed = true;
+    /** Whether it lets this client point at them on the locator bar; null when it has not said. */
+    private @Nullable Boolean offlineLocated;
 
     /** A message from the server, on the game's thread. */
     void receive(byte[] data) {
@@ -74,7 +78,7 @@ public final class SharedPositions {
             active = true;
         }
         if (message.kind() == PositionsMessage.OFFLINE && message.players() != null && message.part() != null) {
-            offlinePart(message.players(), message.part(), message.listed());
+            offlinePart(message.players(), message.part(), message.listed(), message.located());
         }
         if (message.seed() != null) seed = message.seed().dimensions().isEmpty() ? null : message.seed();
         if (message.mobs() != null) {
@@ -84,6 +88,7 @@ public final class SharedPositions {
                         mob.baby(), mob.variant(), mob.extra()));
             }
             lastMobs = message.mobs();
+            mobWords++;
         }
     }
 
@@ -91,7 +96,8 @@ public final class SharedPositions {
      * One part of the list of players who logged off: the list is taken once whole, so that
      * nobody seems to have left between two of its parts. A part out of order drops the list.
      */
-    private void offlinePart(List<PositionsMessage.Player> part, PositionsMessage.Part which, boolean listed) {
+    private void offlinePart(List<PositionsMessage.Player> part, PositionsMessage.Part which, boolean listed,
+                             @Nullable Boolean located) {
         if (which.index() == 0) {
             comingOffline = new ArrayList<>();
         } else if (comingOffline == null || which.index() != expectedPart) {
@@ -102,6 +108,7 @@ public final class SharedPositions {
         expectedPart = which.index() + 1;
         if (!which.last()) return;
         offlineListed = listed;
+        offlineLocated = located;
         offline.clear();
         for (PositionsMessage.Player player : comingOffline) {
             offline.put(player.name(), player);
@@ -127,6 +134,7 @@ public final class SharedPositions {
         seed = null;
         comingOffline = null;
         offlineListed = true;
+        offlineLocated = null;
         ticksSinceNews = STALE_TICKS;
         active = false;
         unreadable = null;
@@ -146,6 +154,15 @@ public final class SharedPositions {
      */
     public boolean offlineListed() {
         return offlineListed;
+    }
+
+    /**
+     * Whether the players who logged off may be pointed at on the locator bar: what the server
+     * with the mod last said, its {@code locatorBar} game rule included. Null from a server
+     * without the mod, or with one too old to say.
+     */
+    public @Nullable Boolean offlineLocated() {
+        return offlineLocated;
     }
 
     public boolean active() {
@@ -200,6 +217,11 @@ public final class SharedPositions {
         return new ArrayList<>(mobs.keySet());
     }
 
+    /** How many times the server said where the mobs are: {@link #mobs} is the last. */
+    int mobWords() {
+        return mobWords;
+    }
+
     public @Nullable MobReport readMob(UUID id) {
         return active ? mobs.get(id) : null;
     }
@@ -210,6 +232,11 @@ public final class SharedPositions {
      */
     boolean covers(String dimension, double x, double z) {
         return lastMobs != null && lastMobs.covers(dimension, x, z);
+    }
+
+    /** The last mobs the server told, and the circle it told all of them in; null before any. */
+    PositionsMessage.@Nullable Mobs told() {
+        return lastMobs;
     }
 
     /** A dimension as the messages name it: its id, {@code minecraft:overworld}, {@code aether:the_aether}. */

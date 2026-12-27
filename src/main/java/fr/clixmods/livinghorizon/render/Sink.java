@@ -53,6 +53,15 @@ public final class Sink {
     public void drawOver(PoseStack pose, RenderType type, Geometry geometry) {
         collector.order(1).submitCustomGeometry(pose, type, geometry);
     }
+
+    /**
+     * The same, drawn after everything handed with a lower {@code order}: within one order the game
+     * groups the pieces by render type, in no order of their own, and of two layers at the same
+     * depth (a villager's skin and its clothes) the one drawn last shows.
+     */
+    public void drawInOrder(int order, PoseStack pose, RenderType type, Geometry geometry) {
+        collector.order(order).submitCustomGeometry(pose, type, geometry);
+    }
     //?} else {
     /*private final MultiBufferSource buffers;
 
@@ -66,6 +75,11 @@ public final class Sink {
 
     /^* The same, over what was drawn before: these versions draw in the order they are handed. ^/
     public void drawOver(PoseStack pose, RenderType type, Geometry geometry) {
+        draw(pose, type, geometry);
+    }
+
+    /^* The same, in the order handed: these versions draw in that order already. ^/
+    public void drawInOrder(int order, PoseStack pose, RenderType type, Geometry geometry) {
         draw(pose, type, geometry);
     }
     *///?}

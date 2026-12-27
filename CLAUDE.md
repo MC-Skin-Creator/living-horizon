@@ -72,7 +72,7 @@ client class.
 |---|---|
 | Mod id / package | `livinghorizon` / `fr.clixmods.livinghorizon` |
 | Loaders | Fabric, Quilt (on the Fabric API), NeoForge (from 1.20.6), Forge: one node per game version and loader |
-| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x`, `26.3.x` and `26.4.x` (Fabric and NeoForge only: Forge has no build yet, and Quilt Loader stands in for a Fabric Loader older than 26.4's Fabric API asks for), through Stonecutter; a node covers the releases its table names |
+| Minecraft | `1.20.1`, `1.20.2`, `1.20.4`, `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` (the active one), `26.1.x`, `26.2.x`, `26.3.x` and `26.4.x` (not on Quilt: Quilt Loader stands in for a Fabric Loader older than 26.4's Fabric API asks for), through Stonecutter; a node covers the releases its table names |
 | Mappings | Official Mojang mappings on every target |
 | Java | 17 up to 1.20.4, 21 from 1.20.5, 25 on 26.x |
 | Command | `/livinghorizon` |
@@ -153,12 +153,52 @@ must look exactly the same with Living Horizon installed as without it:
 Writing the mobs into Voxy's depth over the whole screen, for Photon's shadows, broke Voxy's
 water under Photon. Check any change to `compat/` against this section.
 
+`compat/` has one package per family: `shader/` (shader packs), `terrain/` (far terrain: `depth/`,
+`world/`, and `mod/` for the adapters), `mob/` (other mods' creatures, adapters in `mod/`) and `gl/`.
+An adapter is named after its mod and its family: `IrisShaderPipeline`, `VoxyTerrain`,
+`CobblemonMobCompat`. A new class goes into its family, never into `compat/` itself.
+
 Supporting a new far-terrain mod, or saying how well one is supported: the `far-terrain-mod`
 skill (a new mod is one `FarTerrainMod` adapter, with the capabilities it has, and one line in
 `FarTerrainMods`) (`.claude/skills/far-terrain-mod/`), whose `support.md` is updated by any pull request
 that changes the support of Voxy, Distant Horizons or another such mod. A mod whose mobs,
 entities or player looks are drawn far away: the `creature-mod` skill
 (`.claude/skills/creature-mod/`), its `support.md` updated the same way.
+
+## A newer version of a mod never breaks the older ones
+
+Supporting a newer version of another mod (Distant Horizons, Voxy, Iris, a creature mod) must
+**never** change or break what already works with the versions before it: players keep old ones for
+years. Before such a pull request is opened:
+
+- for each behaviour the new code relies on, check that the older versions have it too, in their
+  code (decompiled, never copied), not only that the classes and methods still exist. What only the
+  new version does goes behind a test of what that version has, and the older ones keep the code
+  path they had;
+- **one behaviour per range of the mod's versions, never conditions scattered in the code**: a part
+  read otherwise from a version on is a `VersionTable` (`compat/`), one class per way of reading it,
+  newest first (`.from("3.3", ByItsApi::new).from("3.0", ByItsRenderer::new).older(…)`). A new way
+  is a new line on top; the lines under it, which are the older versions', stay as they are. The mod
+  takes the first line the installed version has what it needs for, so a fork or a backport is read
+  right, and says which in `/livinghorizon lod` ("version 3.2.0, read as: …"); a newer version that
+  lost what the newest line reads is a warning in the log. A code path that still tells versions
+  apart with an `if`, a null handle or a caught exception becomes a table in the same pull request;
+- compare what the change reaches (names, types, constants) with `javap` across every version
+  supported, not only the one just before; `.claude/skills/far-terrain-mod/jars.py` downloads every
+  version published, and a test links the mod's own code to each (`DistantHorizonsJarsTest`);
+- add a unit test of the older versions' behaviour, which fails if the new one's applies to them,
+  with stand-ins for what each generation has (`DistantHorizonsVersionsTest`): the CI has no jars;
+- run the game tests with the new version, the one before it, and the oldest that runs there. The
+  pull request says which versions were run, and which were only compared;
+- add the version that was the newest until then to the regression bench, as a profile of its own
+  (`distanthorizons@3.4`; `bench.toml`, *Older versions of a mod* in its `SKILL.md`), and run those
+  profiles there: each plays the scenarios of its mod (`dhhill` and `guessedground`, `voxyhill` and
+  `voxyreload`) with no shader pack.
+
+What this comes from: Distant Horizons 3.5.0 draws coarse terrain in the holes of the finer one. Read
+that way for every version, *Only Over Terrain* would have left mobs floating over the holes that
+3.4.1 and older show; every test passed, since only 3.5.0 had been run. And with Voxy up to 0.2.6 every
+distant mob was hidden, which no test showed: only newer ones were ever played.
 
 ## Easter eggs are secret
 
@@ -386,6 +426,14 @@ locally) is sent as a `.zip` holding the `.jar`, never the `.jar` alone: a `.jar
 through the Claude app's conversations. Name it after what it holds and the node
 (`livinghorizon-<what>-mc26.3-fabric.zip`), and never push the local branch it was built from.
 
+## Tests come first
+
+Tests are essential to every change, never an extra. A fix or a feature has a test that fails without
+it, unit tests for the logic and a game test for what the player sees, and covers what must **not**
+change (the older versions of a mod, the other loaders and Minecraft versions) as much as what does.
+Nothing is said to work before it was run: the pull request and the answer to the user say what was
+tested, on which versions, and what was not. A test that fails is explained, never set aside.
+
 ## Testing in the game
 
 Unit tests (`./gradlew build`) do not show what the game draws. A change to rendering,
@@ -393,11 +441,20 @@ distant mobs or players, birds, impostors or a screen is checked in the real cli
 `.claude/skills/game-test/` runs it headless (Xvfb, software OpenGL), drives it with the
 scenarios in `src/gametest/java` and takes screenshots to look at. Run
 `.claude/skills/game-test/run.sh [scenario]`, read `SKILL.md` there first, add a scenario
-for what the change touches, and show the user the screenshots. Voxy cannot run there: say so
-when a check depends on it. Across versions and with Voxy, Distant Horizons and shader packs,
+for what the change touches, and show the user the screenshots. Voxy runs there with Mesa told to say
+OpenGL 4.6 and the Sodium it asks for (see the skill). Across versions and with Voxy, Distant Horizons and shader packs,
 on the machine with a graphics card: `.claude/skills/regression-bench/` plays one frozen scene
-on every Fabric node and compares its pictures with the last approved run. Distant Horizons runs there on 26.3 (`--with distanthorizons`,
-Fabric Loader 0.19.5 for the run: see the skill).
+on every Fabric node and compares its pictures with the reference the user validated. Distant Horizons runs there on 26.3 (`--with distanthorizons`,
+Fabric Loader 0.19.5 for the run: see the skill). That reference is kept on the bench machine
+(`~/living-horizon-bench/baselines/`, `bench.cmd status` says which release): every bench run
+is compared with it, never with the newest run in `results/`, and only the user decides that a run
+becomes the new reference (`approve <run>`). Today: v0.19.0-dev.842, every profile (vanilla, Sodium,
+Distant Horizons, Voxy, with shader packs); it and v0.16.0 before it are backed up in
+`~/living-horizon-bench/references/`.
+
+Under the best known shader packs (Sodium and Iris, one game, the packs turned on one after the
+other): `.claude/skills/shader-bench/` compares the distant mobs with the game's own drawing of the
+same mobs, pack by pack, on a hidden desktop the user's mouse never reaches.
 
 ## Debugging checklist
 
@@ -417,18 +474,27 @@ come back, add it here in the same pull request: this file is what the next sess
   Something drawn past the render distance must hand its place over (`FarDepth.figure` or
   `around`) or say it has none (`neededAnywhere`), before `FarDepth.before`. Turn
   `optDepthRegion` off to tell.
-- **Distant Horizons version.** Players run old ones: `DhDepth` and `DhSource` work from
-  2.3 on and fall back where its API is missing. Before 3.3.2 there is no depth layout
-  (`getDepthRange`, `getDepthDirection`: OpenGL's usual one), before 3.3 the depth texture is
-  `getDhDepthTextureId`, before 3.2 no `RENDER_PARAMS` (the projection is rebuilt from its
-  near and far planes), before 3.0 no `getOpacity` (`isSolid` instead), before 2.4 no
-  `createSoftCache` (a null cache). Compare its API across versions by downloading the jars
-  from Modrinth and running `javap` on the classes these two reach; a new requirement on
-  its API gets a fallback, never a dead end.
+- **Distant Horizons version.** Players run old ones: it is read from 2.3 on, each part by a
+  `VersionTable` whose line in use is in `/livinghorizon lod`. Its layout (`DistantHorizonsLayout`): before 3.3.2 there is no depth layout
+  (`getDepthRange`, `getDepthDirection`): which end is far is asked of its renderer's definition from 3.1
+  (it differs between its OpenGL and Blaze3D renderers), and the range is the one the game
+  sets OpenGL to, 0..1 from 26.2 (read as -1..1, its hills came out nearer than the mobs before them, all
+  hidden). Its texture (`DistantHorizonsTexture`): before 3.3 it is
+  `getDhDepthTextureId`, which says nothing where it draws through Blaze3D (3.0 to 3.2 on 26.1 and 26.2,
+  "waiting: no depth texture", every mob through its hills): it is read from its renderer's own fields.
+  Before 3.1 no `RENDER_PARAMS` (`DistantHorizonsProjection` rebuilds it from its near and far planes),
+  before 3.0.2 no `getOpacity` (`isSolid` instead), before 2.4 no `createSoftCache` (a null cache) and
+  no database read. Compare its versions with `jars.py distanthorizons <game versions>` (the
+  `far-terrain-mod` skill), then `DistantHorizonsJarsTest`; a new requirement on its API is a new
+  line of a table, never a dead end.
   Its database keeps sections at several detail levels (`DetailLevel`, 64 blocks and coarser), and
-  far off often the coarser ones alone (generated there at a lower detail): `DhSource.holds` reads
-  the finest, then the coarser sections over it (`DhSource.coarser`, up to 4096 blocks). Read at the
+  far off often the coarser ones alone (generated there at a lower detail): `DistantHorizonsSections` reads
+  the finest, then the coarser sections over it (`withCoarser`), up to the coarsest that
+  version keeps (`ROOT_SECTION_DETAIL_LEVEL`: 15 up to 3.2, 14 up to 3.4.1, 26 from 3.5.0). Read at the
   finest alone, its far terrain answered void, and every mob past 1300 m in the End was hidden.
+  From 3.5.0 it draws a coarser section in the holes of a finer one: a finer one half generated is not
+  the last word there (`Holes.FILLED`), and is before (`Holes.LEFT`: a mob over its hole would float over the void). Its render distance goes up to two million chunks there: nothing may walk a line, a
+  ring or a grid that long on the game's thread (`Sight.FARTHEST`).
 - **Which call draws the world's entities** changes between versions, and `FarDepth.before` /
   `after` must bracket that one: `renderAllFeatures` up to 1.21.11, `renderSolidFeatures` on
   26.1 (where `renderAllFeatures` draws the hand, after a depth clear: an empty depth view),
@@ -448,6 +514,14 @@ come back, add it here in the same pull request: this file is what the next sess
   core hidden; missing from the depth view): from 26.1 they are drawn in the translucent step,
   after the solid bracket. The late bracket covers it, for the dispatcher (26.1) or prepared frame
   (26.2) whose solid step was bracketed only: Iris draws the hand with one of its own in between.
+- **Every distant mob gone in front of Distant Horizons' terrain** (there with *Hide Behind Far
+  Terrain* off; in the entities' depth, not on screen; OpenGL, without a shader pack): its fade painted over
+  them. The fade's mask knows a figure by its exact depth, and `FarDepth`'s restore wrote each figure's own
+  depth back: kept as an integer (24 bits before 1.21.5, 32 after), it came out another one. Measured with every
+  Distant Horizons version, on 1.21.4 to 26.1. A pass leaves alone (`discard`) what it does not change, never
+  writes it back as read. The `dhhill` scenario checks it. With 3.3.0 and 3.3.1 on OpenGL up to 26.1 alone:
+  their fade reads the game's depth as if it were reversed like theirs, so the 1 a figure was given to pass
+  for sky read as ground. What each version takes for sky is `DistantHorizonsLayout.sky`.
 - **Players or slimes painted over by Distant Horizons' terrain** (other mobs fine, Voxy fine;
   without a shader pack): its fade runs after the translucent step, where players and a slime's
   outer layer are drawn. `FarDepth.beforeFade` unmasks that step's copies too (`lateFade`); a
@@ -465,16 +539,26 @@ come back, add it here in the same pull request: this file is what the next sess
   projection times the bobbing, which from 26.1 only the GPU gets (`GameRendererProjectionMixin`
   reads it for `FarDepth.noteView`). Distant Horizons takes that bobbed projection and replaces
   its two depth terms only, so its depth is converted through its whole matrix
-  (`DhFrame.inverse`), never through the two terms alone.
-- **Voxy version.** `VoxyLink` reaches Voxy's renderer by reflection, `VoxySource` its world;
-  a renamed class turns them off ("Voxy found, but not the version this mod knows"). 0.2.18
-  renamed `IGetVoxyRenderSystem` to `IVoxyRenderSystemHolder` (`VoxyLink.renderSystemGetter`
-  tries both). Check a new version with `javap` on its jar from Modrinth, as for Distant
+  (`DistantHorizonsFrame.inverse`), never through the two terms alone.
+- **Voxy version.** What changed from version to version is a `VersionTable` per part (`VoxyRenderer`, `VoxyPipeline`,
+  `VoxyShaderPipeline`, `VoxyDepthLayout`, `VoxySections`, `VoxySettings`), chosen through `VoxyLink`; a renamed class
+  turns its part off ("Voxy found, but not the version this mod knows", "its depth cannot be used").
+  `docs/technical.md` ("Links to Voxy") says what is particular to each version. A new one: `jars.py voxy <game versions>`, then
+  `VoxyJarsTest`, and a line on top of the table it changed; `javap` on its jar, as for Distant
   Horizons, and read the links' lines in `/livinghorizon lod`: each says what it runs without,
   and how often the mixins into Voxy and Distant Horizons ran (0 while they draw: renamed).
+  **Every distant mob gone past the render distance with an old Voxy** (0.1 to 0.2.6; fine with *Only
+  Over Terrain* off): its world was not read, so no mob ever had an answer about its ground, and one
+  without an answer stays hidden. A world this session never reads (`FarWorld.unreadable`) hides nobody now.
+  Run `voxyhill` with the version the player has: each Voxy takes one or two versions of Sodium.
+  **The game frozen for good as Voxy is reloaded or turned off** (`/voxy reload`, its *Enable Voxy*; a
+  thread dump with the render thread asleep in `VoxyInstance.shutdown`): it waits for every section of its
+  world to be let go, and the mod's readers keep some between two reads. `VoxyInstanceMixin` lets them go
+  first (`FarWorld.closing`); Voxy 0.1 does not wait, and a read of its closed files would end the game.
+  Whatever else holds something of Voxy's needs the same. The `voxyreload` scenario checks it.
   Voxy's link off with `NoClassDefFoundError: net/irisshaders/...` (no Iris; issue #467): Voxy's
   shader pipeline data passes its own classes as Iris's, and the class fails to load without Iris.
-  `VoxyLink` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.
+  `VoxyDepth` looks its shader pipeline up only when `ShaderPipelines.iris().installed()`; the lod line says so.
 - **Distant mobs through Lodistance's terrain** (Fabric 26.3; hidden only far behind its hills):
   with Sodium, Lodistance writes its terrain into the game's depth at half the depth of its
   distance, so that the game's terrain always wins. `LodistanceTerrain.merge` moves the pixels
@@ -494,7 +578,7 @@ come back, add it here in the same pull request: this file is what the next sess
   write into the game's depth for every mod. Under a shader pack its API shares none (`lodFrame()`
   inactive): `FarfieldLink.packFrame` reads the depth texture it fills for the pack instead
   (`IrisLod.opaqueDepthTexture`, `dhProjection`); a rename there turns it off, said in the lod line.
-  Headless with a pack it is too slow to check (Farfield's server ingests a few chunks). Its world has no API: `FarfieldSource` reads its internal classes
+  Headless with a pack it is too slow to check (Farfield's server ingests a few chunks). Its world has no API: `FarfieldWorld` reads its internal classes
   by reflection (`LodWorldProvider.current`, `LodWorld.read`, `LodKey.pack`, its preview tiles);
   "its world is not the version this mod knows" in the log is one renamed. Its source is public
   (LGPL-3: read it, never copy it). Its fog needs nothing: it moves the game's, the entities' too.
@@ -503,7 +587,7 @@ come back, add it here in the same pull request: this file is what the next sess
   of its own; the game's projection must take the same one (`EcstaticLink.farPlane`, read from
   its private `LodRenderer.extendedFarPlaneBlocks`). `/livinghorizon lod` says whether it is
   matched; the depth view shows its terrain on its *Whole World* picture only, copied at the end
-  of `renderLevel` (`FarDepth.worldDrawn`): the others are taken before it draws. Its source is public (CC BY-NC-SA: read it, never copy it); `EcstaticSource` reads its
+  of `renderLevel` (`FarDepth.worldDrawn`): the others are taken before it draws. Its source is public (CC BY-NC-SA: read it, never copy it); `EcstaticWorld` reads its
   files only under their lock and while open, since Ecstatic frees them as its server stops.
   Distant mobs sharp on its fogged hills: it pushes the game's fog (the entities' too) a hundred
   far distances out and fogs its terrain with the game's ramp in its own shaders;
@@ -514,23 +598,26 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant mobs hidden or standing still over Distant Horizons' terrain in single player**
   (*Only Over Terrain* hiding them on its hills; depth view fine): in single player Distant
   Horizons' levels wrap the server's, one per dimension in no order, never the client's level.
-  `DhSource.open` takes the one of the player's dimension; taking the first read another
+  `DistantHorizonsWorld.open` takes the one of the player's dimension; taking the first read another
   dimension's ground. And Distant Horizons' read cache keeps an area as first read, empty if it
-  was not built yet: `DhSource.cache` empties it every 30 s, and 2 s after a column came back empty.
+  was not built yet: `DistantHorizonsWorld.cache` empties it every 30 s, and 2 s after a column came back empty.
+  From 2.4 to 3.2 emptying it throws now and then inside Distant Horizons (a `NullPointerException` under
+  `DhApiTerrainDataCache.clear`), which paused every read of its world for 20 s ("it did not answer as
+  expected"): such a cache is let go for a new one.
 - **The game frozen for good as the player changes dimension or leaves** (a thread dump with the
-  render thread in `LodWorld.release`, on a write lock; issue #248): a reader held the lock inside a
+  render thread in `FarWorld.release`, on a write lock; issue #248): a reader held the lock inside a
   Distant Horizons read, which waits with no time limit for Distant Horizons' threads, while those
   waited for the render thread (to upload their terrain) or had been shut down with the world,
   dropping the read. Only a source that keeps what it reads between reads takes the lock
-  (`LodSource.keepsBetweenReads`, Voxy); a Distant Horizons read of a world left keeps nothing
-  (`DhSource.Opened`), and `LodWorld.suspend` interrupts those still waiting (`ModCalls`), which
+  (`FarWorldSource.keepsBetweenReads`, Voxy); a Distant Horizons read of a world left keeps nothing
+  (`DistantHorizonsWorld.Opened`), and `FarWorld.suspend` interrupts those still waiting (`ModCalls`), which
   Distant Horizons answers as cancelled. The game's thread never waits for a read of another mod.
 - **Depth view lighter or darker as far mobs show or hide**: the game's far plane follows the
   farthest figure drawn (`GhostRenderer.farPlane`); the view shades against `DepthView.VIEW_FAR`.
 - **Far View** (Forge and NeoForge, 1.20.1 to 1.21.4; no API, no source): it draws its height
   grid into the game's own depth, before the entities, with the game's projection pushed out, so
   nothing merges it. Every distant mob hidden past the render distance with it: its grid not read
-  (`FarViewSource`, *Only Over Terrain* sees void; `/livinghorizon lod` says why). A mob drawn
+  (`FarViewWorld`, *Only Over Terrain* sees void; `/livinghorizon lod` says why). A mob drawn
   twice, a box and a figure: its far mobs cancel the game's model past 128 blocks and draw a box,
   which `FarViewLink.drawsMob` leaves to it. Mobs through its hills with its *Seamless* option
   only: its terrain is squeezed into the back of the depth with a projection of its own, so hidden
@@ -541,20 +628,20 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant Horizons' rendering engine** (from 3.3: Blaze3D or OpenGL). With Iris installed,
   pack on or off, it switches itself to OpenGL and fills only `getDhDepthTextureGlId`; the
   Blaze3D wrapper the game's GPU device path reads stays empty ("has no depth texture").
-  `FarDepth.gpuPath` falls back to the OpenGL path when `DhDepth.drawsWithOpenGl`.
+  `FarDepth.gpuPath` falls back to the OpenGL path when `DistantHorizonsDepth.drawsWithOpenGl`.
 - **Distant mobs hidden by Distant Horizons' terrain under a shader pack on Forge** (worse as the
   render distance grows, depth view wrong; Oculus): Oculus is Iris under the mod id `oculus`, with
   Iris's classes. Missed, a pack read as none, and Distant Horizons' depth, which Oculus draws with
   Iris's near plane (it follows the render distance), was converted with Distant Horizons' own.
-  Anything that asks Iris goes through `IrisPipeline`, which looks for its classes, never a mod id.
+  Anything that asks Iris goes through `IrisShaderPipeline`, which looks for its classes, never a mod id.
   The rest of the mod asks `ShaderPacks` by intent (`fogsEntities`, `drawsFarTerrain`,
   `packPrograms`, `shadowPass`, `renderScale`), never `packOn()` to work the rest out itself: the
   facts come from the `ShaderPipeline` in use (`ShaderPipelines`, Iris or none), what one pack does
-  that another does not from its `PackProfile` (`PackProfiles`: Photon, a default), chosen once per pack.
+  that another does not from its `ShaderPackProfile` (`ShaderPackProfiles`: Photon, a default), chosen once per pack.
 - **Distant Horizons under a shader pack from 26.2** (depth view flat grey, or a grey veil, under
   shaders only): Iris draws its terrain with Iris's near and far planes, but in the depth layout
   Distant Horizons reports (`getDepthRange`, `getDepthDirection`: reversed and 0..1 on 26.2,
-  empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DhDepth.frame`
+  empty at 0). Measured: sky 0, ground at 53 blocks 0.067, horizon 0.005. `DistantHorizonsDepth.frame`
   combines the two from 26.2 only; older versions keep OpenGL's -1..1.
 - **Octahedral pictures jumping from one frame to the next under a shader pack** (they turn smoothly
   without one): a pack draws them as classic pictures. On every version our shader blends them into
@@ -583,10 +670,25 @@ come back, add it here in the same pull request: this file is what the next sess
   with Vulkan from 26.3 (Iris for 26.2 has no Vulkan); the client game tests start at 1.21.4, so check
   an older version by hand (`runClient`, Iris and Sodium in `-Dfabric.addMods`, a villager to walk round).
 - **Far mobs as 3D models under a shader pack, with a crowd in view** (pictures again with the pack off,
-  *Always Simplify* or not; issue #551): the live texture was full, and a figure without a tile is its
-  model (`LiveTrace`: `model/full`). It was 1024 square for good, about 600 mobs; it grows up to 4096
-  (`LiveSlots.side`). In a player's `-Dlh.perfLog=true` log, "drawn last frame" gives models against
+  *Always Simplify* or not; issue #551): the live texture was full, and a figure without a tile was its
+  model (`LiveTrace`: `nothing/full` now). It was 1024 square for good, about 600 mobs, then 4096 at most, about
+  5 000. A larger limit only moves the bug: past the largest texture (8192, `LiveTiles.largest`) every tile
+  is drawn with fewer pixels until all fit (`LiveSlots.settle`, `detail`). In a player's `-Dlh.perfLog=true` log, "drawn last frame" gives models against
   pictures, pack on and off. The `livecrowd` scenario checks it (`--shaders`).
+- **Far mobs as 3D models while their pictures are made** (thousands at once as a world opens, a shader
+  pack is turned on or the spyglass is raised, the game at a few frames a second; pack or not): a figure
+  past the thresholds is never its model for want of a picture, it is not drawn until it has one
+  (`ImpostorAtlas.awaited`, no time limit; `GhostRenderer.picture`). Never add a "meanwhile, its model", nor
+  thresholds of the moment (the spyglass had its own): *Simplification Distance* and *Size* alone decide.
+  The `nomodels` scenario checks it every tick, with and without `--shaders`.
+- **Ten times more mobs drawn through a spyglass than without** (the panel's *outside the view* the same
+  with and without it; the frame rate gone, mobs behind hills drawn though nothing shows): the view was
+  taken from the field of view in the options, and the zoom made every mob in it large enough to draw.
+  One out of the picture is never answered hidden by the GPU either. `GhostRenderer.view` reads the zoom of this
+  frame (`DepthFar.tanHalfFov`), never `options.fov()` alone. The `spyglassview` scenario checks it.
+- **The game frozen, then gone with nothing in the log, with *Boxes on Mobs* on** (thousands of mobs):
+  a box and a label were drawn for each mob remembered, 37 000 of them, those behind the player included.
+  `DebugMarks` draws the nearest in view, `MOST_BOXES` and `MOST_LABELS`; anything drawn once per mob needs a limit.
 - **The game crashing at startup with Iris and without Distant Horizons** (`NoClassDefFoundError:
   com/seibel/distanthorizons/...` under `IrisPipeline.find`; Iris 1.12): looking up one method of a class
   reads all its methods, and Iris's `DHCompatInternal` names Distant Horizons' classes in some.
@@ -595,7 +697,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **The game aborts on a Mac, no crash report** (macOS writes one with `jni_FatalError` on the
   render thread, from LWJGL; the log says "a function that is not available in the current
   context was called"): an OpenGL call past 4.1, which macOS never goes past. Every such call
-  goes through `compat/GlCalls`, which goes another way where the context lacks it;
+  goes through `compat/gl/GlCalls`, which goes another way where the context lacks it;
   `OpenGlVersionTest` finds one made anywhere else. Reproduce with Mesa held at 4.1 (see
   `docs/technical.md`, "OpenGL 4.1 and older"): the game aborts the same way.
 - **Before 1.21.5** the game's depth texture has an unsized format (`GL_DEPTH_COMPONENT`):
@@ -608,7 +710,7 @@ come back, add it here in the same pull request: this file is what the next sess
   in its `voxy.json`; Voxy's viewport `width`/`height` is that corner. `VoxyTerrain.picture`
   reads it, and anything drawn into or read from the game's depth must stay inside it.
   Distant Horizons is not told: `ShaderPacks.renderScale` reads Photon's own options
-  (`TAAU`, `TAAU_RENDER_SCALE`, `PackProfiles.PHOTON`) from Iris, the value its `voxy.json` gives Voxy.
+  (`TAAU`, `TAAU_RENDER_SCALE`, `ShaderPackProfiles.PHOTON`) from Iris, the value its `voxy.json` gives Voxy.
 - **Terrain shadows across distant mobs** (Photon with Voxy, the edge of a ledge's shadow on a
   mob standing in front of it): the pack shades fragments past the render distance plus 64
   blocks with shadows marched through Voxy's own depth. `VoxyTerrain.write` (its `FigureDepth`) writes our figures
@@ -620,7 +722,7 @@ come back, add it here in the same pull request: this file is what the next sess
   sight so that its own plane faces where the light should come from.
 - **Impostors without their normal maps under a pack that reads them** (*Shader Lighting* on,
   Photon's *Normal Mapping* on, the pictures flat): Iris looks a texture's normal map up by its
-  class, through the loader `compat/IrisNormals` registers, and only for textures it is told
+  class, through the loader `compat/shader/IrisNormalMaps` registers, and only for textures it is told
   are drawn. Check it with the `impostorshading` scenario (Sodium, Iris and Photon in
   `-Plh.mods` / `-Plh.shaderpack`, a real graphics card): its mobs stand past the game's
   entity distance, since a mob the game draws itself is never an impostor; closer, the counts
@@ -651,7 +753,7 @@ come back, add it here in the same pull request: this file is what the next sess
   with OpenGL follows `DepthFar.reversed()`, read from the projection, never `REVERSED`.
 - **Voxy's terrain missing from the depth on 26.3** (merge "on", depth view without it): Voxy's
   `transformBlitDepth` keeps the depth comparison it finds, and from 26.3 the world's pass is
-  already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DhTerrain.merge` does.
+  already open when `VoxyTerrain.merge` runs. The merge sets it itself there, as `DistantHorizonsTerrain.merge` does.
 - **Distant Horizons wrong only with Vulkan** (its terrain gone from the screen as distant mobs come
   into view, mobs through its terrain near the player or once flying high, a line of sky in the
   depth view; all fine with OpenGL): on the game's GPU device the sky, terrain, entities and
@@ -678,7 +780,7 @@ come back, add it here in the same pull request: this file is what the next sess
   takes `ShaderPacks.renderScale`, or *Skip Hidden Mobs* tests the wrong place. The merge is once a frame,
   for the world's entities: the hand goes through the same `executeSolid`, in a pass that is not
   split. The guesses (`lhGameChunk`, Sodium's distances,
-  `DhComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
+  `DistantHorizonsComposite`) stay only for a pass that could not be split; Distant Horizons' build for 26.3 has
   that composite's class too, emptied. The `dhwater`, `dhheight`, `dhclimb`
   and `dhhill` scenarios check it (`LH_GRAPHICS=vulkan`, `--sodium --with distanthorizons`, and
   `dhhill` with `--shaders` too). On 26.3 the game may hang as a test world closes, with Distant
@@ -687,7 +789,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Mobs through Distant Horizons' terrain under a shader pack with OpenGL, fine with Vulkan**
   (26.3 and 26.4, Iris 1.12; `/livinghorizon lod` waits for "no depth texture"; issue #487): Iris draws that
   terrain into a depth of its own on OpenGL too, and Distant Horizons' own is gone.
-  `DhDepth.read` takes `ShaderPacks.farTerrainDepthView` first, as the GPU path does. A change to one path is
+  `DistantHorizonsDepth.read` takes `ShaderPacks.farTerrainDepthView` first, as the GPU path does. A change to one path is
   run on both: `dhhill` with `--shaders`, with and without `LH_GRAPHICS=vulkan`.
 - **Black screenshots on 26.3 with OpenGL and Distant Horizons, no Iris** (F2 and the game tests; the
   screen is fine; "No color buffer" in the log): Distant Horizons 3.4.1 reads the depth under the
@@ -806,6 +908,13 @@ come back, add it here in the same pull request: this file is what the next sess
   server says it died (`ServerMobs`, `gone`), but the positions it shared before, every 7.5 s,
   were read again (`MobMemory.sync`) and made a new copy where they had it. A copy forgotten for
   something the server's last word does not know yet sets that word aside (`MobMemory.setAside`).
+- **A standing copy beside a mob that just died** (for half a second or so, a little to the side,
+  then a puff; issue #524; also with mods that turn the dead into ragdolls, which take the mob out of
+  the world at once): the server's last word on the mobs, up to 5 s old, still had it, and the next may
+  have been gathered a second before it was sent. `MobMemory.departed` believes only the second word after a mob
+  went. One taken away without dying past 32 blocks was remembered as if out of range: `goneInSight`
+  tells the two apart in single player, by how far the server sends that kind; on a server only the
+  nearest are sure, and a farther one's copy stays until `reconcile`. The `deadmobs` scenario checks it.
 - **Distant mobs flashing up in the air, then jumping to their place** (as they come into view far
   away, for a frame): a mob the server has just sent has not ticked, and its last position
   (`xOld`) is still 0, 0, 0; the game sets it to where it is before drawing one with `tickCount` 0.
@@ -832,7 +941,7 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Distant mobs only turning on the spot**, never walking, after the world was opened, while
   those met since walk: their ground was read (`MobPaths.plan`) where the far world had nothing
   (Voxy or Distant Horizons not open yet, or Voxy turned off for the session by one failed
-  read as its world opened: `VoxySource.fail` now pauses 20 s, as `DhSource` does), and the
+  read as its world opened: `VoxyWorld.fail` now pauses 20 s, as `DistantHorizonsWorld` does), and the
   mob got no animation. A ground read whole is saved with the mob (`Remembered.ground`,
   `MobPaths.Ground.save`) and walked on at once in the next session; a choice read with
   columns missing is not `complete()` and is read again, later and later.
@@ -846,17 +955,17 @@ come back, add it here in the same pull request: this file is what the next sess
   them go where this client holds no chunk, and the game stops moving an entity there.
   `MobMemory.strand` hands such a mob to its copy until its chunk is back. Another mod's mob
   drawn perched, invisible or walking far away when it should fly: its mod has no adapter yet
-  (`CopyCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
+  (`MobCopyCompat.flight`, `prepareCopy`), or what `compat/` reaches in its mod by reflection
   was renamed (the log says "found, but not the version this mod knows").
 - **Supporting another mod's creatures**, or one broken far away: the `creature-mod` skill
   (`.claude/skills/creature-mod/`), whose table of causes covers most cases (a copy never ticks,
   data the client never saves, drawn outside the game's draw, two looks no value tells apart). One
-  adapter class in `compat/` (`extends ReflectiveCompat`, taking the roles it needs: `CopyCompat`,
-  `DrawCompat`, `LookCompat`, `TextureCompat`, `OfflineLookCompat`, `PuppetTickCompat`) and one
-  line in `CreatureCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter
+  adapter class in `compat/mob/mod/` (`extends ReflectiveMobCompat`, taking the roles it needs: `MobCopyCompat`,
+  `MobDrawCompat`, `MobLookCompat`, `MobTextureCompat`, `OfflinePlayerLookCompat`, `OfflinePlayerTickCompat`) and one
+  line in `MobCompats.KNOWN`; nothing else names a creature mod, and an absent mod's adapter
   is never made. A hook that takes an entity is resolved once per entity class (`covers`, kept in
-  a `ClassValue` by `CreatureRegistry`): never a loop over every adapter, a map lookup or an
-  allocation per figure. `CreatureRegistryTest` and `ReflectiveCompatTest` check both with fakes;
+  a `ClassValue` by `MobCompatRegistry`): never a loop over every adapter, a map lookup or an
+  allocation per figure. `MobCompatRegistryTest` and `ReflectiveMobCompatTest` check both with fakes;
   the skill's `support.md` is updated by any pull request that changes a creature mod's support.
 - **Every resource pack turned off at startup, no picture made** (1.21.2 to 1.21.5; the log says
   "Caught error loading resourcepacks, removing all selected resourcepacks", a
@@ -926,6 +1035,18 @@ come back, add it here in the same pull request: this file is what the next sess
   game's thread ("drawn on the game's thread"). With Vulkan (from 26.2) the thread is `VulkanBake`:
   reproduce with `LH_GRAPHICS=vulkan LH_VK_VALIDATION=1` (lavapipe and Vulkan's validation layers),
   whose messages in the log name what went wrong; only those after "Destroy" are the game closing.
+  Every simplified image red alone, shading kept (26.3 and later, with Ixeris; issue #466): the thread's
+  context shared nothing with the game's and read its own depth texture. Ixeris runs
+  `SDL_GL_CreateContext` on the main thread, where the game's context is not current, so
+  `BakeThread.start` calls SDL's function itself, past the Java method (not on macOS), and the first job
+  checks that the game's textures are textures there (`shares`), or the thread turns off ("does not
+  share the game's textures"). The `picturethread` scenario checks it (`run.sh picturethread --with ixeris`).
+  Villagers' simplified images without their biome's clothes, in bare skin, some of them only (from
+  1.21.9, baked on the game's thread: *Picture Thread* off, or a figure the thread does not take): the
+  views after the first replay the kept meshes (`BakeReplay.replay`), and handed all at one order the
+  game groups them by render type in no order of its own, so the skin was drawn over the clothes at the
+  same depth. Each mesh goes at an order of its own, as drawn (`Sink.drawInOrder`); the `villagervariants`
+  scenario compares both threads' pictures.
 - **Simplified images never made again after a resource pack or a skin changed, or the game crashing in
   the driver** (`nvoglv64.dll` under `vkUpdateDescriptorSets`, from `VulkanBake.draw`, thread "Living
   Horizon picture drawing (Vulkan)"; issue #487): a texture the game closed, its image view destroyed two
@@ -948,8 +1069,12 @@ come back, add it here in the same pull request: this file is what the next sess
 - **Octahedral pictures gliding, legs still** (mobs moving as pictures in the *Octahedral* mode,
   their walk never played): an octahedral sheet is centred on the figure's middle like a flier's
   (`aloft` in `GhostRenderer.impostor`), but only a figure pictured from heights (`fromHeights`) stops
-  walking. The steps of a walk wait behind every resting picture, octahedral too, at most 4×4 frames
-  (`ImpostorAtlas.WALK_GRID`).
+  walking. The steps of a walk wait behind every resting picture, octahedral too.
+- **Walking octahedral pictures stretched or cut off at each step, seen from above** (fine
+  standing, or with *Animated Pictures* off): a step's sheet is not on its resting picture's grid.
+  4×4 has frames on the horizon and at 63 degrees only, and the step blended them where the resting
+  picture had a frame. The steps take the resting grid, whatever it is (`ImpostorAtlas.shown`); the
+  `octawalktop` scenario looks down on walking mobs from three heights.
 - **Octahedral pictures thinner than their models** (most of all from the front: a horse or a chicken
   far away a sliver, every mob a tenth smaller up close; classic pictures fine): the pages store alpha
   as a ramp for the game's cut-out at 0.1 (`ImpostorPixels.CUT`), and the octahedral shaders cut at 0.5,
@@ -994,8 +1119,8 @@ come back, add it here in the same pull request: this file is what the next sess
   screen's previews (`ImpostorPreview.bytes`), and what drawing views keeps (`BakeBackend.memory`: the
   targets, kept by size, and the read-back buffers in `LiveBuffers`; `BakeThread.memory`), and the live
   tiles' texture under a shader pack (`LiveTiles.memory`). Anything new
-  the impostors allocate on the GPU counts itself there. The budget (*Mob Picture Memory*,
-  `ImpostorAtlas.memory`) counts pages alone. The `videomemory` scenario compares the count with
+  the impostors allocate on the GPU counts itself there. The budget (`GraphicsMemory.budget`,
+  `ImpostorAtlas.memory`) counts the pages and their glow layers. The `videomemory` scenario compares the count with
   OpenGL's own sizes, level by level.
 - **Players online turning all at once into their picture** (mobs turning smoothly): the game
   draws them itself until they are pictures, so the mod's own turn never touched them.
@@ -1011,14 +1136,14 @@ come back, add it here in the same pull request: this file is what the next sess
   Chloride or anything that makes the game stop drawing mobs sooner): Entity Culling holds every
   entity out of view until the game's own `renderEntity` draws it, and gives it a shorter tick
   that turns the head without `yHeadRotO`. A mob the mod draws in the game's place is told seen
-  (`compat/EntityCulling.drawn`, from `GhostRenderer`); the `headturn` scenario checks it with
+  (`compat/mob/mod/EntityCullingMobCompat.drawn`, from `GhostRenderer`); the `headturn` scenario checks it with
   Entity Culling in `-Plh.mods`.
 - **Distant mobs wrong with Entity Texture Features, Entity Model Features or Fresh Animations**
   (every far cow of a pack of random textures in one texture as an impostor; Fresh Animations'
   fish lying on their side far away; before 1.21.9, far mobs in the game's textures, or all in
   the texture and pose of one other mob):
   ETF picks a texture from the mob's UUID, which no synched value shows, so `ImpostorKey` asks
-  `EtfLink.wornTexture`; a pack's model variants (a ram with horns or not) likewise, `EmfLink.modelVariant`:
+  `EntityTextureFeaturesMobCompat.wornTexture`; a pack's model variants (a ram with horns or not) likewise, `EntityModelFeaturesMobCompat.modelVariant`:
   left out, a far sheep changed models as it walked, its walk baked from another sheep. Even
   with every variant in the key, two mobs of one look differ in what no key reads (Fresh
   Animations' `random(id)`, a pack's random parts): a look's resting picture and every step of
@@ -1031,7 +1156,7 @@ come back, add it here in the same pull request: this file is what the next sess
   stand upright without their animations). EMF asks the entity, not the render state, whether it is in water, and a copy
   never ticks: `Puppets.inWater` puts a fish's copy in water when it is made. Before 1.21.9 ETF
   and EMF act only inside the game's draw of an entity, which tells ETF which one; the mod draws
-  through the renderer and tells it itself (`EtfLink.drawing`); an EMF pack that walks the legs
+  through the renderer and tells it itself (`EntityTextureFeaturesMobCompat.drawing`); an EMF pack that walks the legs
   reads its limb speed from there too (legs still, arms swinging, before 1.21.2). The `entityfeatures` scenario
   checks it: `run.sh entityfeatures --with entitytexturefeatures,entity-model-features --pack fresh-animations`.
 - **Every far mob of a kind in one texture as a simplified image, without Entity Texture Features**
@@ -1051,52 +1176,52 @@ come back, add it here in the same pull request: this file is what the next sess
   was last handed, never the state. `ReusedStates` gives each figure a state of its own and hands
   the renderer its entity again in `drawState`, with what the mod changed in the state given to
   the entity. GeckoLib 5 ("Attempted to retrieve data from GeoRenderState that does not exist")
-  wants the light in its state, added only by its hook on the game's draw: `compat/GeckoLib.drawing`.
+  wants the light in its state, added only by its hook on the game's draw: `compat/mob/mod/GeckoLibMobCompat.drawing`.
   A renderer that throws while extracting or drawing is left out, logged once.
   GeckoLib copies sliding in their idle pose (up to 1.21.4): GeckoLib 4 plays a walk only from
   the entity's motion, which `MobMotion.apply` sets. The `geckolib` scenario checks it.
 - **Distant Pokémon turning into random other Pokémon** (Cobblemon, issue #97): on the client a
   `PokemonEntity` loaded from a save throws its saved Pokémon away and makes a blank one, of a
-  random species, which it is then drawn as. The `Cobblemon` adapter keeps the live one's synched
-  species and aspects in its copy's data (`CopyCompat.saved`, from `MobMemory.snapshot` and a
+  random species, which it is then drawn as. The `CobblemonMobCompat` adapter keeps the live one's synched
+  species and aspects in its copy's data (`MobCopyCompat.saved`, from `MobMemory.snapshot` and a
   resting player's mount) and sets them back once loaded (`loaded`); data kept without them gives
   the saved species and shiny state. Cobblemon does not start in a dev client (its Kotlin
   reflection asks for intermediary names): check it in a production Fabric 1.21.1 client.
 - **Useless Reptile's dragons in a T-pose far away** (copies drawn as models, wings and legs spread;
   from 1.21.11): it animates with Biscuit Roll, whose controllers play what the dragon's
   `tickAnimations` chose, on the client up to 0.14 and on the server only from 0.15, sent to the
-  client in an attachment a copy never gets. A copy never ticks: `compat/UselessReptile.animate`
+  client in an attachment a copy never gets. A copy never ticks: `compat/mob/mod/UselessReptileMobCompat.animate`
   chooses for it from `MobMotion` (`apply` and `rest`), and Biscuit Roll knows an animation's file
   only once the copy was drawn. The `uselessreptile` scenario checks it
   (`run.sh uselessreptile --with useless-reptile,yacl`). Another mod that picks its animations in
-  the tick needs an adapter with the same hook (`CopyCompat.animate`).
+  the tick needs an adapter with the same hook (`MobCopyCompat.animate`).
 - **Lycanites Mobs blank or through the far terrain** (Forge 1.20.1: its pictures empty in the
   impostor screen, its far models seen through Voxy's or Distant Horizons' hills): Lycanites queues
   the opaque parts of its OBJ models (`VBOBatcher.queueDeferred`) and draws them at Forge's
-  `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/LycaniteMobs.drawDeferred`
+  `AFTER_ENTITIES` stage, after the bake and after `FarDepth.after`. `compat/mob/mod/LycanitesMobCompat.drawDeferred`
   draws the queue after each baked view and before the bracket closes. Another mod that defers its
-  draws that way needs an adapter with the same hook (`DrawCompat.drawDeferred`).
+  draws that way needs an adapter with the same hook (`MobDrawCompat.drawDeferred`).
 - **Book of Dragons' far dragons through the far terrain** (Forge 1.20.1, NeoForge 1.21.1; models
   only, its pictures fine): FAUNA Engine queues its creatures between the loader's `AFTER_SKY` and
   `AFTER_ENTITIES` stages (`SpeciesBatches.entityPass`) and draws them at the second, after
-  `FarDepth.after`. Its adapter (`compat/FaunaEngine`, `DrawCompat.drawing`) turns that flag off
+  `FarDepth.after`. Its adapter (`compat/mob/mod/FaunaEngineMobCompat`, `MobDrawCompat.drawing`) turns that flag off
   around each figure the mod draws, so only the mod's figures are drawn at once. In a headless
   test, the server's `entity-broadcast-range-percentage` (20) brings the copies inside the fog; at
   10 the dragons stop being sent inside `goneNear`'s 32 blocks and are forgotten as if killed.
 - **Entities on a Valkyrien Skies ship drawn in the wrong place far away** (a seat, a vehicle or its
   rider floating, or nowhere): Valkyrien Skies keeps them in its shipyard, far from the world, and its
   renderer moves them onto the ship from the camera, whatever place it is handed.
-  `compat/ValkyrienSkies.leftToGame` leaves them to the game (`GhostRenderer.drawable`).
+  `compat/mob/mod/ValkyrienSkiesMobCompat.leftToGame` leaves them to the game (`GhostRenderer.drawable`).
 - **Birds seen through the far terrain's hills** (a flock showing through a Voxy or Distant
   Horizons mountain): birds in open sky leave the far depth alone (`ambient/OpenSky`), from an
   answer of the far world asked once a second for a line 8 blocks under each, kept 3 s and while
   the camera stays within 6 blocks. A bird wrongly found clear is drawn over the terrain: check
-  `LodWorld.blocked` for that source (`firstHit`).
+  `FarWorld.blocked` for that source (`firstHit`).
 - **Simplified mobs dark at night where their models glow** (a blaze, a spider's eyes): the picture is
   lit by where the mob stands. Light a renderer gives its mob comes through `render/OwnLight`, glowing
   textures through the page's glow layer (`ImpostorAtlas.glows`), which only the picture thread draws:
   none with *Picture Thread* off, nor for a render type whose adapter does not say it `glows`
-  (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/IrisEntity`) not read,
+  (`BakeThread.adapter`). Under a shader pack alone: the kind's number (`compat/shader/IrisEntityId`) not read,
   the log says so; or a kind drawn under another's number: a batch is told one kind, and a page holds
   several, so each kind that gives itself light has a batch of its own (`ImpostorRenderer.litBatch`).
   The `nightglow` scenario checks it.
@@ -1104,9 +1229,20 @@ come back, add it here in the same pull request: this file is what the next sess
   looks pictured): a kind that gives itself light has a batch of its own, never in `byPage`, which only
   the other batches grow; emptying its slot there threw from the ninth page on. Only a batch without a
   `slot` of its own empties one. `ImpostorRendererTest` checks it.
+- **Simplified mobs lighter or flatter than their models under a shader pack** (by day most of all;
+  MakeUp's golem white where the game draws it dark): the pack lights a live tile's quad as one side
+  facing the camera, and the tile is shaded for it (`octaPackShade`, from `ShaderPacks.shadowLight`),
+  never with the game's light, which the pack added its own to. A quad leant up towards the sun got
+  more of it than the model's sides. "no shadow light" in `/livinghorizon lod`: Iris's
+  `CelestialUniforms` not found, the game's light is used. A dark rim round a slime or other
+  translucent part: the views not straightened (`ImpostorPixels.straighten`). A slime still dull
+  under Photon alone: Photon draws it as stained glass (`entity.10064`), which a picture drawn as any
+  entity does not get. Drawn under every kind's number of the pack, Photon's slime, cows and sheep
+  came out brighter still on the flat quad: only kinds that light themselves are (`OwnLight`). Check
+  with the `shader-bench` skill, `light` of `simplified` against `models`.
 - **Pictures costing frames under a shader pack** (impostors or birds, Iris on): whatever is asked
   for every picture drawn must not look Iris up by reflection each time. `ImpostorAtlas.wantsRelief`
-  reads the pack's normal maps a few times a second, `IrisPipeline` keeps its methods and takes no lock
+  reads the pack's normal maps a few times a second, `IrisShaderPipeline` keeps its methods and takes no lock
   once linked, and `ShaderPacks` reads a pack's options again only when Iris hands over another pack.
 - **Perched birds darting to and fro, standing in the air or inside a block** (tits, robins,
   ducks): a move's progress is `timer / length`, so the rest after landing is `rest`, never
@@ -1186,6 +1322,16 @@ come back, add it here in the same pull request: this file is what the next sess
   The server names what each player rides by its id, whatever it is (a plane, a modded mount):
   named only for the shared kinds, a plane taken out of this client's sight had no id, and its
   remembered copy was drawn on its own as well as under the rider (`FarPlayer.mountFrom`).
+- **A far boat or ship drawn once per player aboard, beside its place, or turning with their look** (Small
+  Ships' above all, whose seats are far from the middle): `FarPlayer.share` names the one rider who draws the
+  mount several ride, the others only sit (`aboard`). The server may stop sending a vehicle a few ticks before
+  its riders, and the game then has them get off: `observeLive` keeps their seat 20 ticks, or the copy came
+  right under their feet. Standing still, only a living mount turns with its rider's look. The `crew` scenario
+  checks it, with `--with small-ships` on 1.21.4 too.
+- **A dead player shown standing where they fell** (until they respawn; reported with ragdoll mods): the
+  server still lists them. `PositionPublisher.update` leaves them out while `gone`, as it does the invisible:
+  Sable: Ragdolls makes a living player in a ragdoll invisible, so with *hideInvisible* off on the server
+  their copy may show. The `deadplayers` scenario checks it.
 - **A plane left in the air hovering or on the ground, when its pilot logged off flying** (the
   debug command's test players circle; a real player's plane does not): what the client sees of
   a vehicle the server moves has no motion, its last positions stop before the player leaves, and
@@ -1244,9 +1390,9 @@ come back, add it here in the same pull request: this file is what the next sess
   close while they played, Steve or their skin once they left): MCA gives a client a player's look
   only while that player is online, and draws a player by their id from `MCAClient.playerData`.
   The look goes with the spot (`PositionsMessage.Look.mca`, `RestingPlayers.Spot.mca`) and
-  `Mca.dressOffline` hands it to MCA as the puppet is made. Nothing happens: the log says "Minecraft
+  `MinecraftComesAliveMobCompat.dressOffline` hands it to MCA as the puppet is made. Nothing happens: the log says "Minecraft
   Comes Alive found, but not the version this mod knows" (a class or method of MCA renamed:
-  `McaLook.find`, `Mca.find`), or the server has no Living Horizon and this client never saw them.
+  `MinecraftComesAliveLook.find`, `MinecraftComesAliveMobCompat.find`), or the server has no Living Horizon and this client never saw them.
   Drawn as two eyes alone, no body: MCA had a look with no gender, clothes or hair (an MCA
   villager summoned with data skips its set-up; the `mca` scenario summons one without).
 - **Players who logged off jumping back a few blocks, near the camera** (as their skin arrives,
@@ -1260,6 +1406,12 @@ come back, add it here in the same pull request: this file is what the next sess
 - **A rider turned sideways** (a player resting in a boat facing left or right of it): the seat's
   yaw is the rider's body (`yBodyRot`), which the boat keeps in line with itself, never the head
   (`getYRot`), which looks wherever the player looked as they left.
+- **Players who logged off missing from the locator bar** (drawn in the world, the setting on;
+  from 1.21.6): the server's word (`SharedPositions.offlineLocated`: its `offlineInLocatorBar` and
+  the `locatorBar` game rule, every 5 s). Null, from a server without the mod or before message
+  version 7, they show only while the game has waypoints of its own (`OfflineLocator.allowed`):
+  never open the bar there, its owner may have turned it off. Never put them into the game's own
+  map of waypoints either, which the server's messages change. The `locatorbar` scenario checks it.
 - **A mount walking back from where it was first ridden** (a happy ghast, after its far rider got
   off): its remembered copy is left out while carried and kept the old spot. `FarPlayerTracker`
   hands `MobMemory.released` where the copy under the rider was, and the server's older word on it
@@ -1280,13 +1432,16 @@ come back, add it here in the same pull request: this file is what the next sess
   the player. Fabric's client game tests hold the server after each tick until the client's frame is
   drawn, which eats the time the game leaves for chunk work (`waitUntilNextTick`): under a pack a frame
   takes longer than a tick, that work never runs, and the player's chunk tickets, which it adds a few
-  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerChunkTasks`
-  does that work at the end of each tick of a single player world's server, and `Scene.flatWorld`
+  at a time, never are. A mob summoned there is never ticked nor sent. Not the mod: `ServerTaskTimeMixin`
+  (`src/gametest`) gives a single player world's server that time back after the hold, and `Scene.flatWorld`
   fails when the server ticks no chunk round the player. It came and went with how fast the first
   frames were (a run remapping Sodium and Iris into `build/run/clientGameTest/.fabric` passed, the
   same commit's next run failed): a bisect of it says nothing. Every version is starved: without
-  `ServerChunkTasks` that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
+  it that check fails on 1.21.8 and 1.21.11 too, whose scenarios passed while the
   villager's chunk was loaded all the same (1.21.8 still keeps the spawn chunks, which 1.21.9 removed).
+  "Timeout loading world" now and then ("Preparing spawn area: 16%" for two minutes, Distant Horizons
+  installed) was the same: from 1.21.9 the server is paused until its player is in, and a paused server
+  runs no overdue task either.
 - **A dedicated server crashes on load with the mod** ("Attempted to load class
   net/minecraft/client/... for invalid dist DEDICATED_SERVER"): something the server loads
   reaches a client class. Forge's `@Mod` has no side, so it sits on `LivingHorizonCommon`,
@@ -1344,6 +1499,9 @@ come back, add it here in the same pull request: this file is what the next sess
   respawn, now and then): the server took its chunk for unexplored, generated since its last save
   or while nobody was in the dimension. `MobMemory.pick` never draws a guess in a chunk where a real
   mob is remembered or shared; the `endreturn` scenario checks it, several runs (it comes and goes).
+  One already drawn there is the exception: `GuessMeeting` keeps it a moment, to walk to its real mob
+  or into the nearest one. It must always end (`missing`, `PATIENCE`), or it is a mob drawn twice again;
+  `/livinghorizon debug copies` says which are waiting or walking, and `guessmeeting` checks it.
 - **Mobs of the Overworld drawn in the Nether** (issue #343: squids in the Nether's air, at their
   Overworld coordinates): Forge and NeoForge never unload the old level's entities as the dimension
   changes, so they stayed among the live mobs `GhostRenderer` draws past the entity distance; and
@@ -1367,6 +1525,11 @@ come back, add it here in the same pull request: this file is what the next sess
   The one-draw path itself costing frames on 26.x (10 % on an RTX 3050 Ti, 26.1, the regression
   bench's spot): a fence (`glFenceSync`, polled with `glGetSynci`) every frame. It waits on a
   timestamp query instead (`glQueryCounter`), polled like the per-box queries; never a fence there.
+  That draw costs the same for one box or a hundred (the state read and put back, a framebuffer, the
+  depth copied for it): the boxes all go in the same frame and the next one does nothing
+  (`OcclusionQueries.itsTurn`), and without a far-terrain mod nothing is copied, the game's own depth
+  is tested (`FarDepth.testOnGameDepth`). Half the mobs each frame, on a copy made every frame, took
+  almost twice the time. The `occlusion` scenario counts the frames that draw boxes.
 - **Frame rate lost to the mod** (with Voxy or not): measure before guessing. On the player's
   machine, ask for the report of `/livinghorizon benchmark` (`debug/Benchmark`; the game must be
   started with `-Dlh.benchmark=true`, without it the command is not there): frame times with
@@ -1377,6 +1540,15 @@ come back, add it here in the same pull request: this file is what the next sess
   (`debug/PerfLog`): every 5 s, lines starting `[LH-PERF]` with the frame rate and frame time
   percentiles, each section's CPU and GPU milliseconds per frame (costliest first), what was drawn,
   the garbage collector and the debug panel; the settings and graphics card once at the start.
+  A section's worst of 15 to 40 ms in such a log, a few times a minute (*Frame: extraction* most
+  often, the longest section): a pause of the garbage collector that fell inside it, not the
+  section's work. In a player's three logs, 37 of the 39 windows with such a spike had a
+  collection, each about as long as the spike, and the 584 windows without one had the other 2. The
+  `allocated by this thread` line says what the game's thread allocates in all and how much of it
+  is the mod's ticks and extraction: the extraction made a box for each copy it read
+  (`CullBox.of`) and a key and a record for each picture it looked up (`ImpostorKey.octahedral`),
+  250 to 490 KB a frame with thousands in view. How long a pause lasts is the game's Java and
+  its settings (`-XX:+UseZGC` has none to speak of), not the mod.
 - **Distant Horizons costing more frames than Voxy** (issue #380's kind of report, with it):
   measure the mod's code, not the frame time, in the `perf` scenario with `--with
   distanthorizons` on 26.3 (its own work makes the frame time swing by 20 ms there), and profile
@@ -1385,7 +1557,7 @@ come back, add it here in the same pull request: this file is what the next sess
   they are held to the figures' rectangle (`FarDepth.gpuRegion`, whole with Vulkan), and the
   merge runs only inside the world's bracket (`gpuMerge` with `armed`), never in an impostor
   bake's pass. Anything read from Distant Horizons every frame goes through handles linked once
-  (`DhDepth.handles`), never `Method.invoke`, `Field.getFloat` or a `getMethod` per frame. And a
+  (`DistantHorizonsDepth.handles`), never `Method.invoke`, `Field.getFloat` or a `getMethod` per frame. And a
   map keyed by a chunk packed as `cx << 32 | cz` hashes it with `ChunkKey.hashed`: as a `Long` it
   hashes to `cx ^ cz`, the bins of a `ConcurrentHashMap` become trees, and each lookup reflects
   on the key's class (`Class.getGenericInterfaces` under `comparableClassFor` in a profile).
@@ -1408,12 +1580,16 @@ come back, add it here in the same pull request: this file is what the next sess
   pack, with Voxy's fog on): Voxy stops its terrain's fog growing past a limit of its own, which
   the game's fog on entities does not know. `FarFog` gives the world's entities Voxy's curve, from
   a second fog `FogRendererMixin` writes next to the game's; a new Voxy that computes its limit
-  otherwise (`NormalRenderPipeline.finish`, `javap`) needs `VoxyTerrain`'s `voxyLimit` to follow.
+  otherwise (`NormalRenderPipeline.finish`, `javap`) needs a line of its own in `VoxySettings`, with its `FogLimit`.
 - **Distant mobs sharp against Distant Horizons' fogged terrain** (no fog on them at all, without a
   shader pack): Distant Horizons pushes both of the game's fog ramps out to 4×10¹⁴ blocks and fogs
-  its terrain in a pass of its own. `DhFog` gives the entities its far fog through the game's two
-  ramps (one a floor at its thinnest, one the slope), fitted to its formula (`DhFogTest`); a new
+  its terrain in a pass of its own. `DistantHorizonsFog` gives the entities its far fog through the game's two
+  ramps (one a floor at its thinnest, one the slope), fitted to its formula (`DistantHorizonsFogTest`); a new
   Distant Horizons that fogs otherwise (`shaders/fog`, `GlDhFogShader.onApplyUniforms`) needs it to follow.
+  From 1.21.3 to 1.21.5, with every version of it: it gives the game `NO_FOG`, whose colour is black and clear,
+  and a ramp of that colour is no fog (`GameFog.colour`). From 1.21.6 to 1.21.11 ("another fog bound than the
+  game's" in `/livinghorizon lod`): it reads the fog's colour every frame through a `FogRenderer` of its own, whose
+  buffer was taken for the world's; `FogRendererMixin` listens to the game's alone. The `dhfog` scenario checks both.
 - **Water gone under a shader pack whenever a distant figure is in view** (Photon with Distant
   Horizons on 26.3: the lake shows its bare, shadowed bed, with *Hide Behind Far Terrain* on; the
   depth view looks right): from 26.3 the game caches blending and the colour mask per draw
@@ -1421,6 +1597,10 @@ come back, add it here in the same pull request: this file is what the next sess
   `glColorMask` for all buffers at once and puts back the first buffer's value desynchronises
   that cache for the pack's other buffers. `GlState` saves and restores both per draw
   buffer (`glEnablei`, `glColorMaski`); every raw GL draw of the mod goes through it.
+- **A unit test failing on every Forge node, fine on the others** (`ModList.get()` is null under
+  `Platform.isModLoaded`, then `NoClassDefFoundError`): the test loads a class that asks which mods are
+  installed as it is loaded (`FarWorld`, through `FarTerrainMods`), and Forge has no list outside the game.
+  Put the logic to test where nothing asks (`FarWorldSource.unreadable`). The default CI runs no Forge node.
 - **CI jobs running for hours, or failing on a Forge node with `IOException: closed`**
   (`Received RST_STREAM`, after a `Cache miss!` stack trace that is only information): Forge's
   Maven left the download of `forge-<version>-userdev.jar` hanging, and ForgeGradle's Mavenizer
@@ -1483,6 +1663,13 @@ come back, add it here in the same pull request: this file is what the next sess
   the chunks generated since (`SeedMobs.unexplored`); *Forget All* deletes it.
   The `seedmobs` scenario checks it all, the generator built from the seed against the server's,
   and how many stand where the game puts them; the boxes and outlines show them in pink.
+- **Mobs guessed on a server that shares no seed** (`RecordedLand`: from the biomes Voxy or Distant
+  Horizons recorded): none at all: for the first ten seconds (`SEED_WAIT`), under a ceiling, in a mod's
+  biome, with a far-terrain mod that keeps no biome (`FarWorldSource.knowsBiomes`), or inside the circle
+  a server with the mod tells its mobs in. Some on roofs or trees: `RecordedLand.stand`. *Guess Nearby
+  Mobs* never ending: a scan waits for its parts, so it runs on a thread of its own (`SCANS`), never on the
+  one that draws them. A test in single player must stop the server's own guesses (`shareMobs` off), or
+  it counts those. The `noseed` scenario checks it.
 - **Copies waiting to be built for minutes, or *Tick: choosing mobs* long** (thousands of mobs, guessed
   ones with Mob Render Distance at 4000): a short saved text is read at once, never queued on the
   game's background executor, which world generation keeps busy (a few copies a second); the
@@ -1496,7 +1683,8 @@ come back, add it here in the same pull request: this file is what the next sess
   `seedcrowd` scenario measures it all, `spyglassbuild` with that executor kept busy; the
   *Statistics...* screen counts what is kept.
 - **The debug panel's costs compared** (*Tick: choosing mobs* and *Frame: extraction* the
-  largest): each time is per call. Choosing runs once a second, the guessed mobs nested in it;
+  largest): each time is per call. Choosing runs once a second and when a mob comes or goes, the
+  guessed mobs once a second (what they cost the game's thread: the rest is on another);
   the tick's other parts every tick, the frame's every frame. Compare them per second, or
   profile the `seedcrowd` and `perf` scenarios with JFR (`-XX:StartFlightRecording` in
   `JAVA_TOOL_OPTIONS`, then `jfr print --events jdk.ExecutionSample`). *Frame: extraction*
@@ -1509,7 +1697,66 @@ come back, add it here in the same pull request: this file is what the next sess
   On 26.3 the renderer's culling box (`CullBox.of`) reads the head item of each mob, two thirds of
   the extraction with thousands of copies (a player's 3 000: 3.2 ms a frame): `CullBox` keeps it as
   offsets from the entity, asked again once in 32 to 64 frames (`optCullBoxCache`). The hidden-mob
-  boxes go to the GPU every other frame, by turns (`optOcclusionHalf`, `MAX_AGE` 8).
+  boxes go to the GPU every other frame (`optOcclusionHalf`, `MAX_AGE` 8).
+  A player's log (3 700 copies chosen, 125 drawn: 2.7 ms a frame, and a 7 ms hitch a second) and a
+  JFR profile of the same settings: nearly all of the extraction was the loop going to each copy
+  to find it out of view (the remembered mob, its copy, its position, its kept box: memory, not
+  arithmetic). `track/Glance` keeps what that test reads in rows side by side, filled as a copy is
+  left out and forgotten once the tick moved it; the copy itself is read only once it may be in
+  view (`optGlance`, *Quick View Check*; off while boxes are drawn or through the spyglass). A
+  copy in view but behind terrain cost three times one out of view (the same reads, then a map
+  of ids for the ground under it and another for the GPU's answers): its row also keeps what the
+  hidden-mob test holds of its mob (`OcclusionQueries.sight`, let go with `Sighting.gone`) and
+  whether terrain is known under it (`DrawnGround.known`), and it is asked about from the row
+  (`Occlusion.hiddenAtAGlance`) until it shows. A copy drawn as a picture cost seven times one
+  out of view, each frame going to its entity for what had not changed (what it rides, whether
+  it glides, its picture's key, its sheet, its light): standing still and facing the same way,
+  it is drawn again from what its row kept (`GhostRenderer.Pictured`, `again`) for two to four
+  ticks, each row at a moment of its own, then read again; never a figure with a step of its
+  walk, a rider, a live tile or light of its own. The tick passes a resting copy over without
+  reading it until its next look (`Glance.rest`), the ticks passed over owed to its clocks
+  (`MobMemory.catchUp`); anything that ends a rest outside the tick's loop must `wake` it, or
+  it is read up to fifteen ticks late (never while easter egg 15 holds a copy). *Tick: moving
+  mobs* at 4 to 8 ms with *Min. Animated Size* at 0 and *Animation Distance* unlimited (another log
+  of that player: 3 700 copies all walking, 60 to 300 drawn): a walking copy costs about 2 µs a
+  tick, moved as a game entity, drawn or not. A copy nobody drew for half a second is left where
+  it is and passed over the same way (`optFreezeHidden`, *Freeze Undrawn Mobs*, on for everyone
+  since settings 18), until the frame that draws it again ends that (`MobMemory.thaw`); the
+  `stillmobs` scenario turns away from walking cows and back. `Math.hypot`
+  was a tenth of the copies' tick: `MobMotion.flat`. The
+  guessed mobs unpacked and sorted every candidate within reach to keep a few thousand, each
+  second: `Foresight.wanted` now selects the nearest (`ByDistance.nearest`) from the packed
+  numbers, on the mob choice thread, from a copy of the index (`Foresight.Wanting`), asked at
+  tick 18 of each second so that the choice of tick 0 has them. And `Foresight.around`, timed by
+  no line of the panel, went round every ring twice, four times a second, for good once every
+  chunk was asked for: `Foresight.Frontier` remembers how far out everything is asked for. A
+  choice after a mob is forgotten waits five ticks for the others (`MobMemory.chooseIn`), and
+  the chunks the client holds are asked for once a second. The `seedtravel` scenario measures
+  all of it with those settings, `glance` checks that the same copies are drawn either way.
+- **The debug panel only there with the interface hidden (F1)**: from 1.21.9 the game's
+  `showDebugScreen()` says yes as soon as one F3 line is kept on without F3 (F3 + F6), and the panel
+  gave its place to an F3 screen that was not open. `DebugHud.f3Open` asks whether F3 itself is open;
+  the panel goes with F1, as F3 does, and starts under those lines (`DebugOverlayMixin`). The
+  `debugpanel` scenario checks it.
+- **A debug line in F3 but not on the panel, or the other way round**: anything the mod says of itself
+  belongs to a `DebugTopic` (`blocks`), which every view goes through (the panel's pages, the F3
+  entries, the performance log). Never write a line into one view alone. An entry's id is kept in the
+  player's file of F3 lines: never rename one.
+- **The graphics card's memory unknown or wrong** (the bar above the settings missing, an error with
+  room left): `GraphicsMemory` has only what the driver says; without `GL_NVX_gpu_memory_info`,
+  `GL_ATI_meminfo` or Vulkan's memory budget the free part is unknown and nothing is an error. The
+  system's total comes from OSHI, which tops out at 4 GB on some Windows drivers and is then left
+  out. llvmpipe answers random numbers: a renderer of the processor's is unknown
+  (`CardMemory.drawsOnProcessor`). A setting off (*Simplified Mobs* and the rest) counts for nothing (`PictureNeed.Settings.limit`).
+  What the images would take with other settings is an estimate (`PictureNeed`, from the looks met): a
+  setting that changes how large or how many sheets are goes into it, or the bar above the settings
+  does not move with it; the `videomemoryleft` scenario compares it with what they then take.
+  How much they may take is `GraphicsMemory.budget()`, never `impostorMobMemory` read alone: with *Automatic
+  Picture Memory* on (the default) it follows what is free (`CardMemory.automatic`), and a test that needs a
+  given limit turns it off.
+  "129 of 96 MB" in red with it on (591 MB free of 4 GB): a quarter of so little was less than the images in
+  use, and a new look without room is not drawn at all. It has a floor and grows while the card has room
+  (`GraphicsMemory.grow`); the `automaticmemory` scenario checks it. The budgets count the glow layers too.
 - **The debug panel past the screen's edge, or a spike gone before it is read**: the panel is laid
   out by `debug/panel/PanelLayout` (columns as tall as the screen, a page too wide on several
   screens), from pages `DebugPages` builds without the game; `DebugPanelLayoutTest` lays them out in
@@ -1541,10 +1788,14 @@ come back, add it here in the same pull request: this file is what the next sess
   mouse release only to the widget under the cursor, and a slider dragged past its end is
   released beside it. `SideOptionsScreen.mouseReleased` hands every release to
   `NumberSlider.afterRelease`; a screen of numbers that is not a `SideOptionsScreen` needs the same.
+- **Distant mobs in the sky where the terrain has not loaded yet** (within the render distance, on land
+  being generated, *Only Over Terrain* on): `DrawnGround` asked `ClientLevel.hasChunk`, which says yes for
+  every chunk, so all of them passed for terrain. It asks the chunk source (`held`), as anything that
+  wants to know what the client holds. The `void` scenario drops the chunks under the mobs to check it.
 - **Distant mobs over the far terrain marked "over the void"** (dark purple boxes on terrain that
   is drawn, *Only Over Terrain* hiding them): `DrawnGround` reads the far world with
-  `LodWorld.ground`, where only a column read as empty is void. A read that failed, no world open
-  yet, or Distant Horizons answering "failed" (`LodWorld.Unanswered`) is unknown, keeps the mob as
+  `FarWorld.ground`, where only a column read as empty is void. A read that failed, no world open
+  yet, or Distant Horizons answering "failed" (`FarWorld.Unanswered`) is unknown, keeps the mob as
   it was and is asked again a second later. As a world opens Distant Horizons answers "nothing"
   for a while: a chunk read as empty waits 1 to 10 s, and the first one found with terrain after
   that has every empty chunk asked again at once (`DrawnGround.revisit`). A mob with no answer
@@ -1553,14 +1804,14 @@ come back, add it here in the same pull request: this file is what the next sess
   `/livinghorizon lod` answered late too, its probe reading hundreds of columns. Now any read of
   the far world that finds blocks (a mob's ground above all, `MobPaths`) notes its chunk as
   terrain (`DrawnGround.noted`), and the chunks still unknown are read a column a task on four
-  threads of their own (`LodWorld.ground`, `URGENT`, never the probe), 256 at most at a time, each
+  threads of their own (`FarWorld.ground`, `URGENT`, never the probe), 256 at most at a time, each
   answered as it is read. `/livinghorizon lod` prints at once how many chunks have terrain, are
   empty, wait or were never asked, how fast the far world reads, and where a column read for a
   second or more waits. Never interrupt a Distant Horizons read to free a thread: it reads its
-  database, which an interrupt can close. An unanswered column (`LodWorld.Unanswered`) is never a
-  failure (`LodSource.fail` pauses every read 20 s). Even so a Distant Horizons column read through
+  database, which an interrupt can close. An unanswered column (`FarWorld.Unanswered`) is never a
+  failure (`FarWorldSource.fail` pauses every read 20 s). Even so a Distant Horizons column read through
   its API took 278 ms (it loads or builds its whole 64-block section), and thousands of chunks took
-  minutes: `DhSource.holds` asks its database instead (`FullDataSourceV2Repo`, the generation step
+  minutes: `DistantHorizonsSections` asks its database instead (`FullDataSourceV2Repo`, the generation step
   of each column of a section, one query for 16 chunks). "its database not read" in the lod line
   means a version whose classes differ: check them with `javap`, as for its API.
   Thousands of guessed mobs (the End's endermen, a large *Mob Render Distance*) kept those in view
@@ -1586,8 +1837,10 @@ come back, add it here in the same pull request: this file is what the next sess
   access transformer, and a protected method made public there breaks every subclass that
   overrides it as protected. Fabric's access widener does not mind. Such a method is reached
   through a mixin `@Invoker` instead (`EntityRendererCullingInvoker`, `TextureStateAccessor`).
-- **26.4** (Fabric and NeoForge; no Forge build yet, and no Quilt node: Quilt Loader 0.30 and
-  0.31 say they are Fabric Loader 0.19.5, and 26.4's Fabric API wants 0.20, set for the node).
+- **26.4** (no Quilt node: Quilt Loader 0.30 and 0.31 say they are Fabric Loader 0.19.5, and
+  26.4's Fabric API wants 0.20, set for the node; those up to 0.163.0 take 0.19.3 but were made
+  for the snapshots, and the release crashes on them before any mod of ours. One Forge jar serves
+  26.4 and 26.4.1, whose Forge are 67 and 68).
   Loom 1.17 reads the game's LWJGL version as numbers and 26.4's is `3.4.3-mojang`: the node sets
   `fabric.loom.runtimeJavaCompatibilityVersion` below 19, which skips that check (Loom 1.18 and
   later fix it but need Gradle on Java 25). A pre-release is built the same way: the node and
@@ -1605,6 +1858,21 @@ come back, add it here in the same pull request: this file is what the next sess
   `RenderSystem.queueFencedTask` instead of a callback. On NeoForge, any loading warning (such as
   the deprecated `logoFile`, `iconFile` from 26.4) opens its warnings screen, which its first
   26.4 betas crash on at once: check `runClient` reaches the title screen.
+- **An easter egg's far light a square that never changes size** (larger than its figure, white under
+  Photon): it was held at so many pixels at least, and a pack draws anything that glows far brighter,
+  a faint halo as solid as its core. `LightSize` gives a light its own size and fades it once too small,
+  and `SkyGlow.round` has no edge. The `skylight` scenario checks it, with `--shaders` too.
+- **More or fewer distant mobs, players or birds than the settings say, or coming and going by the minute** (*Target
+  FPS* on): it moves how many and how far, both ways, to hold the frame rate, and nothing else (`AdjustedSettings`: never
+  Simplification Distance); the debug panel's *Mobs* page and the row's tooltip say how far. Whatever is drawn far away reads those settings through `render/TargetFps`, never
+  `FarConfig`'s fields, or the target does nothing there; a screen or a preset reads the fields. `FrameTargetTest`
+  plays made-up games: add one there for a frame rate it handles badly, and the `targetfps` scenario checks the herd. The horizon left empty
+  though the frame rate gained nothing: two looks compared without what the frames waver by (`Look.unsure`; 14 to 16 frames
+  a second in the game test read as a gain). The tooltip's milliseconds are the mod's on the game's thread only, never the graphics card's.
+- **A setting changed in the menu doing nothing until it is closed** (single player; *Max Mobs* or *Mob Render Distance* up
+  and no mob more, fewer at once when down): the settings pause the game, and the mod's tick stopped with it.
+  `MobMemory.tickPaused` chooses, guesses and builds meanwhile; a new setting that acts in the tick needs its part
+  there. The `pausedsettings` scenario checks it.
 - **Reproduce first.** `LH_NODE=<node> .claude/skills/game-test/run.sh <scenario>` on the
   player's game version, OpenGL errors are in `build/game-test.log`; the `depthview`
   scenario shows the depth view.
@@ -1652,7 +1920,7 @@ the vocabulary and examples. In short:
 - one plain sentence, two at most, verb first, in the style of Zen Browser's release notes:
   "Added ...", "Fixed ..." naming the problem as the player saw it, a present sentence for
   what changed; no bold title. Everything about another mod is a Compatibility line, its name
-  first: `**Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon.` Where it
+  first: `**CobblemonMobCompat**: Fixed distant Pokémon turning into a random other Pokémon.` Where it
   applies goes last, then the refs: `Fixed mobs showing through Voxy's hills. (Minecraft
   26.1.) (#512)`. Shorten the wording, never the facts: every condition and caveat stays.
 - the refs are typed into `refs:`, never into the text: the scripts write `(#512)` after the

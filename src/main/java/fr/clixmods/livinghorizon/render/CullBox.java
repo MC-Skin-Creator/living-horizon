@@ -30,6 +30,21 @@ public final class CullBox {
      */
     public static @Nullable AABB of(Entity entity, float partialTick, @Nullable Kept holder) {
         if (!fr.clixmods.livinghorizon.FarConfig.get().optCullBoxCache) return asked(entity, partialTick);
+        Kept kept = kept(entity, partialTick, holder);
+        double x = entity.getX(), y = entity.getY(), z = entity.getZ();
+        return kept.none ? null : new AABB(x + kept.minX, y + kept.minY, z + kept.minZ, x + kept.maxX, y + kept.maxY, z + kept.maxZ);
+    }
+
+    /**
+     * The box of {@link #of} as it is kept, offsets from where the entity stands, asked again when
+     * due: for a test made of thousands of copies a frame, which needs its numbers and no box made
+     * for each. Null when boxes are not kept ({@code optCullBoxCache} off).
+     */
+    static @Nullable Kept keptOrNull(Entity entity, float partialTick, Kept holder) {
+        return fr.clixmods.livinghorizon.FarConfig.get().optCullBoxCache ? kept(entity, partialTick, holder) : null;
+    }
+
+    private static Kept kept(Entity entity, float partialTick, @Nullable Kept holder) {
         Kept kept = holder != null ? (holder.known ? holder : null) : KEPT.get(entity);
         double x = entity.getX(), y = entity.getY(), z = entity.getZ();
         // Asked again now and then, each at a moment of its own: a box changes as the mob grows or
@@ -54,7 +69,7 @@ public final class CullBox {
             }
         }
         kept.used = frame;
-        return kept.none ? null : new AABB(x + kept.minX, y + kept.minY, z + kept.minZ, x + kept.maxX, y + kept.maxY, z + kept.maxZ);
+        return kept;
     }
 
     /** Frames a kept box is used before it is asked again, and the spread round that. */

@@ -72,7 +72,7 @@ Minecraft 26.4 support, and lighter, sharper simplified images.      <- kind: su
   "More bug fixes and improvements.", which the release adds.
 - **Compatibility** (`compat`): anything about another mod, a loader, shader packs or a
   graphics card, one line per mod, the mod named first in bold:
-  `**Cobblemon**: Fixed distant Pokémon turning into a random other Pokémon.` /
+  `**CobblemonMobCompat**: Fixed distant Pokémon turning into a random other Pokémon.` /
   `**Farfield**: Added support for it. ...`. Several mods: `**Voxy and Distant Horizons**:`.
   A new Minecraft version is *Added*, not *Compatibility*.
 - **Summary** (`summary`): one sentence under a minor release's title saying what it is

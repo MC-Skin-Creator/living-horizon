@@ -3,7 +3,7 @@ package fr.clixmods.livinghorizon.track;
 import com.mojang.authlib.properties.Property;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ServerConfig;
-import fr.clixmods.livinghorizon.compat.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.platform.Network;
 import fr.clixmods.livinghorizon.platform.Platform;
 import net.minecraft.nbt.CompoundTag;
@@ -149,7 +149,7 @@ public final class PositionPublisher {
     private volatile @Nullable List<PositionsMessage.Player> offered;
     /** The owner's settings, read again when their file changes. */
     private final ServerConfig.Watched settings;
-    /** The players online left out right now, by name: in spectator mode or invisible. */
+    /** The players online left out right now, by name: dead, in spectator mode or invisible. */
     private final Set<String> hidden = new HashSet<>();
     /** The players already sent everything: one who is not gets it all at once. */
     private Set<UUID> greeted = new HashSet<>();
@@ -249,7 +249,8 @@ public final class PositionPublisher {
                 // Every few seconds, and at once to a player who just joined: everything.
                 byte[] everyone = PositionsMessage.players(withLooks(rules.online(shown, viewer), player));
                 List<byte[]> offline = PositionsMessage.offline(
-                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList);
+                        withLooks(rules.offline(offlinePlayers(), viewer), player), config.offlineInTabList,
+                        config.offlineInLocatorBar && locatorBar(player));
                 byte[] around = PositionsMessage.mobs(
                         rules.mobs(viewer.dimension()) ? mobsAround(player, config) : noMobs(player));
                 sentBytes += everyone.length + around.length;
@@ -311,8 +312,10 @@ public final class PositionPublisher {
             String name = player.getScoreboardName();
             names.add(name);
             ids.put(name, player.getUUID());
-            // Left as they were last seen, online or not: they log off from there.
-            if (config.hideSpectators && player.isSpectator() || config.hideInvisible && player.isInvisible()) {
+            // Left as they were last seen, online or not: they log off from there. Dead, they are still
+            // online until they respawn, and a client drew them standing where they fell.
+            if (gone(player) || config.hideSpectators && player.isSpectator()
+                    || config.hideInvisible && player.isInvisible()) {
                 hidden.add(name);
                 continue;
             }
@@ -352,7 +355,7 @@ public final class PositionPublisher {
         PositionsMessage.Look look = looks.remove(player.name());
         // How MCA draws them, which it tells the clients while they are online only.
         UUID id = ids.get(player.name());
-        if (look != null && id != null && McaLook.present()) look = look.withMca(McaLook.of(server, id));
+        if (look != null && id != null && MinecraftComesAliveLook.present()) look = look.withMca(MinecraftComesAliveLook.of(server, id));
         return new PositionsMessage.Player(player.name(), player.x(), player.y(), player.z(), player.yaw(),
                 player.dimension(), false, mount != null, null, mount, look, System.currentTimeMillis(), false);
     }
@@ -410,6 +413,16 @@ public final class PositionPublisher {
                 player.getZ(), teamOf(name));
     }
 
+    /** Whether the game shows this player the locator bar where they are: its game rule, from 1.21.6. */
+    private static boolean locatorBar(ServerPlayer player) {
+        //? if >=1.21.11 {
+        return player.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR);
+        //?} elif >=1.21.6 {
+        /*return player.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_LOCATOR_BAR);
+        *///?} else
+        /*return true;*/
+    }
+
     /** The name of a player's team, online or not; null when they have none. */
     private @Nullable String teamOf(String name) {
         PlayerTeam team = server.getScoreboard().getPlayersTeam(name);
@@ -460,7 +473,7 @@ public final class PositionPublisher {
         for (ServerLevel level : server.getAllLevels()) {
             String dimension = SharedPositions.dimensionId(level.dimension());
             for (Entity entity : level.getAllEntities()) {
-                if (entity.isRemoved()) continue;
+                if (gone(entity)) continue;
                 int kind = kindOf(entity.getType());
                 if (kind == 0) continue;
                 UUID id = entity.getUUID();
@@ -488,6 +501,11 @@ public final class PositionPublisher {
         due.keySet().retainAll(mobs.keySet());
     }
 
+    /** Out of the world, or dying, a player included: a client that saw it die would draw it standing again. */
+    static boolean gone(Entity entity) {
+        return entity.isRemoved() || entity instanceof LivingEntity living && living.isDeadOrDying();
+    }
+
     /** Reads the saved data of a few mobs, at every publication: those never read first, then those due again. */
     private void readSome() {
         int left = readFrom(unread, READS_PER_RUN, true);
@@ -503,7 +521,7 @@ public final class PositionPublisher {
             waiting.remove();
             UUID id = entity.getUUID();
             // Gone since, or forgotten since (a mount taken away by a player who logged off).
-            if (entity.isRemoved() || !(entity.level() instanceof ServerLevel level) || (!fresh && !mobs.containsKey(id))) continue;
+            if (gone(entity) || !(entity.level() instanceof ServerLevel level) || (!fresh && !mobs.containsKey(id))) continue;
             budget--;
             Read read = read(entity, level, EntityType.getKey(entity.getType()).toString());
             reads.put(id, read);
@@ -539,15 +557,13 @@ public final class PositionPublisher {
         } catch (RuntimeException e) {
             return new Read(0, null, runs);
         }
-        String field = MobKinds.variantField(type);
-        int variant = field != null ? number(tag, field) & 2047 : 0;
         CompoundTag kept = new CompoundTag();
         for (String key : EXTRA_KEYS) {
             Tag value = tag.get(key);
             if (value != null) kept.put(key, value.copy());
         }
         String extra = kept.isEmpty() ? null : kept.toString();
-        return new Read(variant, extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
+        return new Read(MobKinds.variant(type, tag), extra != null && extra.length() <= MAX_EXTRA ? extra : null, runs);
     }
 
     private PositionsMessage.Mobs mobsAround(ServerPlayer player, ServerConfig config) {
@@ -646,7 +662,7 @@ public final class PositionPublisher {
             greeted = new HashSet<>();
             LOGGER.info("Living Horizon: {} players of this world shown where they logged off", found);
         }
-        if (McaLook.present()) dressWithMca();
+        if (MinecraftComesAliveLook.present()) dressWithMca();
     }
 
     /**
@@ -662,7 +678,7 @@ public final class PositionPublisher {
             PositionsMessage.Player player = entry.getValue();
             UUID id = byName.get(player.name());
             if (player.online() || id == null || player.look() != null && player.look().mca() != null) continue;
-            String mca = McaLook.of(server, id);
+            String mca = MinecraftComesAliveLook.of(server, id);
             if (mca == null) continue;
             PositionsMessage.Look look = player.look() != null ? player.look() : new PositionsMessage.Look(null, null, List.of());
             entry.setValue(player.full(player.mount(), look.withMca(mca)));
@@ -772,13 +788,5 @@ public final class PositionPublisher {
         *///?} else {
         return pos.toLong();
         //?}
-    }
-
-    private static int number(CompoundTag tag, String key) {
-        //? if >=1.21.5 {
-        return tag.getIntOr(key, 0);
-        //?} else {
-        /*return tag.getInt(key);
-        *///?}
     }
 }

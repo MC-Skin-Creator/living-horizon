@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 //import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 
-/** The pictures the mod's screens draw: 16 by 16, drawn at their own size. */
+/** The pictures the mod's screens draw: icons of 16 by 16 at their own size, and the mod's logo. */
 final class Icons {
     static final int SIZE = 16;
 
@@ -15,15 +15,20 @@ final class Icons {
 
     /** A 16 by 16 picture, its top left corner at {@code x}, {@code y}. */
     static void draw(GuiGraphics graphics, Identifier icon, int x, int y) {
+        draw(graphics, icon, x, y, SIZE, SIZE);
+    }
+
+    /** A square picture {@code texture} pixels wide, drawn {@code size} wide from {@code x}, {@code y}. */
+    static void draw(GuiGraphics graphics, Identifier icon, int x, int y, int size, int texture) {
         //? if >=1.21.6 {
-        graphics.blit(icon, x, y, x + SIZE, y + SIZE, 0f, 1f, 0f, 1f);
+        graphics.blit(icon, x, y, x + size, y + size, 0f, 1f, 0f, 1f);
         //?} elif >=1.21.2 {
-        /*graphics.blit(RenderTypes::guiTextured, icon, x, y, 0f, 0f, SIZE, SIZE, SIZE, SIZE, SIZE, SIZE);
+        /*graphics.blit(RenderTypes::guiTextured, icon, x, y, 0f, 0f, size, size, texture, texture, texture, texture);
         *///?} else {
         /*// Blended, as the newer versions draw it: the icons' edges may be see-through.
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        graphics.blit(icon, x, y, SIZE, SIZE, 0f, 0f, SIZE, SIZE, SIZE, SIZE);
+        graphics.blit(icon, x, y, size, size, 0f, 0f, texture, texture, texture, texture);
         RenderSystem.disableBlend();
         *///?}
     }

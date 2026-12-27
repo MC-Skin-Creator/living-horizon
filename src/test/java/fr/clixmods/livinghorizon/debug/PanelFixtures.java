@@ -4,6 +4,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.debug.panel.Panel;
+import fr.clixmods.livinghorizon.render.CardMemory;
+import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -85,7 +87,23 @@ final class PanelFixtures {
                 "on (Voxy, lazy, region of 14 figures, merged in 0.31 ms)", true, 4, 1234, 456_789, true, 321,
                 "12345 asked, 234 hidden, 3 frames in flight, one query each (one draw failed: see the log)",
                 "creature 128 m, monster 128 m, ambient 64 m, water_creature 80 m, misc 96 m", 2, options, costs, 123.4,
-                4096, 12_345);
+                pictures(), new DebugPages.Target(144, 97, 12, false, 1234, 1234, 100, 2.34, 10.31));
+    }
+
+    /** Thousands of simplified images on a card they have filled: every line there is, the error too. */
+    private static DebugPages.Pictures pictures() {
+        ImpostorAtlas.VideoMemory memory = new ImpostorAtlas.VideoMemory(1000L << 20, 120L << 20, 64L << 20, 24L << 20);
+        CardMemory card = CardMemory.of(12_288L << 20, 1234L << 20);
+        long mobs = 4096L << 20, players = 1024L << 20;
+        return new DebugPages.Pictures(1_234_567, 2_469_134, 1234, 456_789, 6789, true, 456, 123, 333, true, false, 2345, 678,
+                memory, mobs, players, 4096, 12_345, card, card.forecast(memory, mobs, players, 0));
+    }
+
+    /** All a subject may show. */
+    static DebugPages.Facts facts() {
+        long now = 1000 * SECOND;
+        return new DebugPages.Facts(readings(), new FrameHistory.Summary(118, 8_470_000L, 21_000_000L, 90_000_000L, 8_300_000L),
+                spikes(now), now);
     }
 
     static List<FrameHistory.Spike> spikes(long now) {
@@ -117,10 +135,8 @@ final class PanelFixtures {
         return new FrameHistory.Graph(frames, top, spike);
     }
 
-    /** The panel with page {@code page} shown, the only one whose blocks are built. */
-    static Panel panel(DebugPages.Lang lang, boolean frozen, int page) {
-        long now = 1000 * SECOND;
-        return DebugPages.panel(lang, readings(), new FrameHistory.Summary(118, 8_470_000L, 21_000_000L, 90_000_000L, 8_300_000L),
-                spikes(now), graph(), new String[]{"Page Up", "Page Down", "End", "Home"}, now, frozen, page);
+    /** The panel with the page of {@code topic} shown, the only one whose blocks are built. */
+    static Panel panel(DebugPages.Lang lang, boolean frozen, DebugTopic topic) {
+        return DebugPages.panel(lang, facts(), graph(), new String[]{"Page Up", "Page Down", "End", "Home"}, frozen, topic);
     }
 }

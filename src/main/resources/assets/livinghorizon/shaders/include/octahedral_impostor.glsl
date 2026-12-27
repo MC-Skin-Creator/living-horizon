@@ -28,6 +28,16 @@ float octaCutoutAlpha(float coverage) {
     return coverage < 0.5 ? 2.0 * coverage * OCTA_CUTOUT : OCTA_CUTOUT + (2.0 * coverage - 1.0) * (1.0 - OCTA_CUTOUT);
 }
 
+// Whether a figure coming in or going out (render/Dissolve) leaves this pixel out: shown of 254 of
+// them are drawn, all of them at 255, spread evenly by an 8x8 Bayer matrix on the target drawn into.
+// Asked last: a pixel leaving before its frames are read spoils the level its neighbours read theirs at.
+bool octaDissolved(int shown, vec2 pixel) {
+    if (shown == 255) return false;
+    int x = int(pixel.x) & 7, y = int(pixel.y) & 7, m = x ^ y;
+    int order = (m & 1) << 5 | (y & 1) << 4 | (m & 2) << 2 | (y & 2) << 1 | (m & 4) >> 1 | (y & 4) >> 2;
+    return float(order) + 0.5 >= float(shown) * (64.0 / 254.0);
+}
+
 // A direction from the figure, given by its angle round in the game's yaw (0 south, 90 west).
 vec3 octaYawDirection(float angle, float across, float up) {
     return vec3(-sin(angle) * across, up, cos(angle) * across);
@@ -257,4 +267,23 @@ float octaTrimmedDepth(sampler2D page, vec4 channel, vec2 p, float lod, ivec4 re
     float depth = octaTrimmedDepthLinear(page, channel, p, level, rect, at, top);
     if (level < OCTA_LEVELS - 1) depth = mix(depth, octaTrimmedDepthLinear(page, channel, p, level + 1, rect, at, top), l - float(level));
     return depth;
+}
+
+// How much of a shader pack's light on a figure is ambient (its sky), the rest coming from its sun or
+// moon along the normal: the ratio octaPackShade works with.
+const float OCTA_PACK_AMBIENT = 0.45;
+
+// About what a shader pack lights a side facing n with (a normal in the world), its shadow light at
+// light: the sky's part, a little more for a side facing up, and the sun's or moon's.
+float octaPackLight(vec3 n, vec3 light) {
+    return OCTA_PACK_AMBIENT * (0.75 + 0.25 * n.y) + (1.0 - OCTA_PACK_AMBIENT) * max(dot(n, light), 0.0);
+}
+
+// What a live tile's pixel facing n is multiplied by for a shader pack: the pack lights the tile's quad,
+// square to the line of sight through the figure's middle (ImpostorRenderer.liveQuad), as one side
+// facing the camera, and the figure's sides as the light falls on each. The pack's light on the quad,
+// times this, is about what it gives the model's side there. A side facing the camera, as most of what
+// shows of a model does, gets exactly the quad's light, whatever the pack's share of ambient light.
+float octaPackShade(vec3 n, vec3 light, vec3 middle) {
+    return octaPackLight(n, light) / max(octaPackLight(-normalize(middle), light), 0.05);
 }

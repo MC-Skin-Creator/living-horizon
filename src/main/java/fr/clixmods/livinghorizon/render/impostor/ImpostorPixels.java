@@ -189,6 +189,26 @@ public final class ImpostorPixels {
     }
 
     /**
+     * Turns the views as drawn into straight colours, in place: what was drawn translucent over the
+     * empty picture (a slime's outer layer round its core) was blended with its black, its colour
+     * multiplied by its alpha, and every reader of a picture takes the colour as it is beside its
+     * alpha. Left so, the edge of a slime came out dark. A pixel of a solid part drawn over nothing
+     * keeps its alpha of 255, and is left as it is.
+     */
+    public static void straighten(int[][] views) {
+        for (int[] view : views) {
+            for (int i = 0; i < view.length; i++) {
+                int pixel = view[i], a = pixel >>> 24;
+                if (a == 0 || a == 255) continue;
+                int r = Math.min(255, ((pixel & 0xFF) * 255 + a / 2) / a);
+                int g = Math.min(255, ((pixel >> 8 & 0xFF) * 255 + a / 2) / a);
+                int b = Math.min(255, ((pixel >> 16 & 0xFF) * 255 + a / 2) / a);
+                view[i] = a << 24 | b << 16 | g << 8 | r;
+            }
+        }
+    }
+
+    /**
      * The views read back from the graphics card, one after the other in {@code data}, each
      * {@code render * render} pixels packed as {@code 0xAABBGGRR}.
      */
@@ -477,18 +497,24 @@ public final class ImpostorPixels {
     }
 
     /** Left, right, bottom and top of the figure in a picture, in pixels; null when it shows nowhere. */
-    private static int @Nullable [] bounds(int[] picture, int size) {
-        int left = size, right = -1, bottom = size, top = -1;
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                if (picture[y * size + x] >>> 24 < 128) continue;
-                left = Math.min(left, x);
-                right = Math.max(right, x);
-                bottom = Math.min(bottom, y);
-                top = Math.max(top, y);
-            }
+    static int @Nullable [] bounds(int[] picture, int size) {
+        // From each edge inwards, up to the figure: its inside is never read.
+        int bottom = 0, top = size - 1, left = 0, right = size - 1;
+        while (bottom < size && !shows(picture, bottom * size, 1, size)) bottom++;
+        if (bottom == size) return null;
+        while (!shows(picture, top * size, 1, size)) top--;
+        int rows = top - bottom + 1, from = bottom * size;
+        while (!shows(picture, from + left, size, rows)) left++;
+        while (!shows(picture, from + right, size, rows)) right--;
+        return new int[]{left, right, bottom, top};
+    }
+
+    /** Whether one of {@code count} pixels, {@code step} apart from {@code from}, belongs to the figure. */
+    private static boolean shows(int[] picture, int from, int step, int count) {
+        for (int i = 0, at = from; i < count; i++, at += step) {
+            if (picture[at] >>> 24 >= 128) return true;
         }
-        return right < 0 ? null : new int[]{left, right, bottom, top};
+        return false;
     }
 
     /**

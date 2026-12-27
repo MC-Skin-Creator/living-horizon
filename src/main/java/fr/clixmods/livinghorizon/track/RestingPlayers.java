@@ -12,9 +12,10 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.JsonStore;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
-import fr.clixmods.livinghorizon.compat.CreatureCompats;
-import fr.clixmods.livinghorizon.compat.McaLook;
+import fr.clixmods.livinghorizon.compat.mob.MobCompats;
+import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
 import fr.clixmods.livinghorizon.platform.Platform;
+import fr.clixmods.livinghorizon.render.TargetFps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -78,7 +79,7 @@ public final class RestingPlayers {
      * @param gear     what they wore and held ({@link Gear}), or null when not known
      * @param rest     where they really rest when it is not their spot (in the air, in water), or
      *                 null when it is, or not known yet
-     * @param mca      how they look with Minecraft Comes Alive ({@link McaLook}), or null
+     * @param mca      how they look with Minecraft Comes Alive ({@link MinecraftComesAliveLook}), or null
      */
     public record Spot(String name, @Nullable UUID id, @Nullable String textures, @Nullable String signature,
                        String dimension, double x, double y, double z, float yaw, long lastSeen,
@@ -135,8 +136,13 @@ public final class RestingPlayers {
                     && Objects.equals(mount, other.mount) && Objects.equals(rest, other.rest);
         }
 
+        /** Their id, or the one the game gives their name where it is not known. */
+        public UUID uuid() {
+            return id != null ? id : UUIDUtil.createOfflinePlayerUUID(name);
+        }
+
         public GameProfile profile() {
-            UUID uuid = id != null ? id : UUIDUtil.createOfflinePlayerUUID(name);
+            UUID uuid = uuid();
             if (textures == null) return new GameProfile(uuid, name);
             return Profiles.withSkin(uuid, name, new Property("textures", textures, signature));
         }
@@ -175,7 +181,7 @@ public final class RestingPlayers {
                                   @Nullable Boolean aloft) {
             try {
                 CompoundTag saved = EntityNbt.save(vehicle, vehicle.level());
-                CreatureCompats.saved(vehicle, saved);
+                MobCompats.saved(vehicle, saved);
                 RestingMount.keepMotion(vehicle, saved, going);
                 if (aloft != null) saved.putBoolean("OnGround", !aloft);
                 return new Mount(EntityType.getKey(vehicle.getType()).toString(), saved.toString(),
@@ -331,15 +337,16 @@ public final class RestingPlayers {
     /** Chooses who is drawn ({@link #shown}); the puppets of the others are let go. */
     private void choose(ClientLevel level, FarConfig config) {
         Entity camera = Minecraft.getInstance().getCameraEntity();
+        int most = TargetFps.mostOffline(config);
         // The same as last tick unless something it depends on changed: sorting every spot
         // remembered, every tick, cost more than the puppets' own lives.
-        if (camera != null && !rechoose && chosenLevel == level && chosenMost == config.maxOfflinePlayers
+        if (camera != null && !rechoose && chosenLevel == level && chosenMost == most
                 && ++chosenAge < CHOOSE_AGAIN
                 && Math.abs(camera.getX() - chosenX) < CHOOSE_MOVED && Math.abs(camera.getZ() - chosenZ) < CHOOSE_MOVED) {
             return;
         }
         chosenLevel = camera == null ? null : level;
-        chosenMost = config.maxOfflinePlayers;
+        chosenMost = most;
         chosenAge = 0;
         rechoose = false;
         if (camera != null) {
@@ -347,7 +354,7 @@ public final class RestingPlayers {
             chosenZ = camera.getZ();
         }
         shown = camera == null ? List.of() : nearest(spots.values(), SharedPositions.dimensionId(level.dimension()),
-                camera.getX(), camera.getZ(), config.maxOfflinePlayers);
+                camera.getX(), camera.getZ(), most);
         shownStale = false;
         Set<Spot> kept = Collections.newSetFromMap(new IdentityHashMap<>());
         kept.addAll(shown);
@@ -373,7 +380,7 @@ public final class RestingPlayers {
         for (String name : queued) lookups.remove(key(name));
         queued.clear();
         spots.clear();
-        CreatureCompats.leftServer();
+        MobCompats.leftServer();
         fakes.clear();
         fromHost.clear();
         puppets.clear();
@@ -399,7 +406,7 @@ public final class RestingPlayers {
         UUID id = Profiles.id(profile);
         // How MCA draws them, for a server that shares nothing of them: it forgets it as this game leaves.
         Spot known = spots.get(key(Profiles.name(profile)));
-        String mca = id != null ? CreatureCompats.seenLook(id) : null;
+        String mca = id != null ? MobCompats.seenLook(id) : null;
         Spot spot = new Spot(Profiles.name(profile), id, null, null, dimension, x, y, z, yaw,
                 System.currentTimeMillis(), mount, gear, null, mca != null ? mca : known != null ? known.mca() : null)
                 .dressed(profile);
@@ -512,7 +519,7 @@ public final class RestingPlayers {
         if (puppet != null && old.restsLike(spot)) {
             // Only how they look changed: the same puppet goes on where it is, dressed again.
             puppet.dress(spot);
-            CreatureCompats.dressOffline(puppet.level(), puppet.getUUID(), spot.mca());
+            MobCompats.dressOffline(puppet.level(), puppet.getUUID(), spot.mca());
             puppets.put(spot, puppet);
             if (lookedAt == old) lookedAt = spot;
         }
@@ -678,7 +685,7 @@ public final class RestingPlayers {
         RestingPuppet puppet = puppets.get(spot);
         if (puppet != null) return puppet;
         puppet = Puppets.numbered(new RestingPuppet(level, spot, spot.profile()));
-        CreatureCompats.dressOffline(level, puppet.getUUID(), spot.mca());
+        MobCompats.dressOffline(level, puppet.getUUID(), spot.mca());
         // A spot no longer listed (moved, back online) gets one that is not kept: nothing would take it away.
         if (spots.get(key(spot.name())) == spot) puppets.put(spot, puppet);
         return puppet;
@@ -738,6 +745,11 @@ public final class RestingPlayers {
         if (config.offlineNames) lookedAt = aimed;
         // Hit: it raises its shield. Nothing reaches the server: the hit lands on whatever is behind.
         if (struck && config.offlineLife) puppets.get(aimed).strike(eye);
+    }
+
+    /** While the game is paused: those drawn follow the settings, and nobody moves. */
+    void tickPaused(ClientLevel level, FarConfig config) {
+        if (config.offlinePlayers) choose(level, config);
     }
 
     /** Every one of them lives a tick: idle animations, their life around their spot, the ground under them. */

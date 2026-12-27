@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.debug;
 
 import fr.clixmods.livinghorizon.Profile;
+import fr.clixmods.livinghorizon.render.FrameCost;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.profiling.ProfilerFiller;
 
@@ -52,9 +53,10 @@ public final class ProfileHook implements Profile.Hook {
     }
 
     @Override
-    public void end(Profile.Section section) {
+    public void end(Profile.Section section, long started) {
         if (!onGameThread()) return;
         if (section.gpu()) GpuTimer.end(section);
+        if (section != Profile.Section.DEBUG_PANEL) FrameCost.spent(started, System.nanoTime());
         profiler().pop();
     }
 

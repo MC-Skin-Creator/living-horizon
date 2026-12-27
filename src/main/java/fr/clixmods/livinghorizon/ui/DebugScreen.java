@@ -12,6 +12,7 @@ import java.util.List;
 
 import static fr.clixmods.livinghorizon.ui.FarConfigScreen.bool;
 import static fr.clixmods.livinghorizon.ui.FarConfigScreen.choice;
+import static fr.clixmods.livinghorizon.ui.FarConfigScreen.opens;
 import static fr.clixmods.livinghorizon.ui.FarConfigScreen.unit;
 
 /**
@@ -45,7 +46,8 @@ public final class DebugScreen extends SideOptionsScreen {
                         .tooltip(Tooltip.create(Component.translatable(KEY + "outlines.open.tooltip"))).build());
         list.addSmall(
                 Button.builder(Component.translatable(KEY + "stats.open"), b -> minecraft.setScreen(new StatsScreen(this)))
-                        .tooltip(Tooltip.create(Component.translatable(KEY + "stats.open.tooltip"))).build(), null);
+                        .tooltip(Tooltip.create(Component.translatable(KEY + "stats.open.tooltip"))).build(),
+                opens(this, "impostorPreview", ImpostorScreen::new));
 
         header(Component.translatable(KEY + "debug.rendering"));
         list.addSmall(
@@ -62,6 +64,7 @@ public final class DebugScreen extends SideOptionsScreen {
                 bool("optDepthRegion", c.optDepthRegion, v -> c.optDepthRegion = v),
                 bool("optChoiceThread", c.optChoiceThread, v -> c.optChoiceThread = v),
                 bool("optCullBoxCache", c.optCullBoxCache, v -> c.optCullBoxCache = v),
+                bool("optGlance", c.optGlance, v -> c.optGlance = v),
                 bool("optOcclusionHalf", c.optOcclusionHalf, v -> c.optOcclusionHalf = v),
                 bool("optParallelRead", c.optParallelRead, v -> c.optParallelRead = v),
                 bool("optColumnCache", c.optColumnCache, v -> c.optColumnCache = v),

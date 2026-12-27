@@ -4,7 +4,7 @@ import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Ambience;
-import fr.clixmods.livinghorizon.compat.LodWorld;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -118,7 +118,7 @@ public final class FarPlayerTracker {
             shared.clear();
             level = null;
             if (server != null) {
-                LodWorld.suspend();
+                FarWorld.suspend();
                 resting.close();
                 mobs.close();
                 ambience.calendar().close();
@@ -132,7 +132,7 @@ public final class FarPlayerTracker {
             lastCarried = Map.of();
             resting.forgetPuppets();
             mobs.forgetPuppets(current);
-            LodWorld.clear();
+            FarWorld.clear();
             Underground.clear();
             level = current;
             String joined = serverKey(minecraft);
@@ -152,9 +152,14 @@ public final class FarPlayerTracker {
             }
         }
         resting.maintain();
-        // Paused in single player: the world is frozen, and so is everything drawn on its horizon.
-        if (minecraft.isPaused()) return;
         FarConfig config = FarConfig.get();
+        // Paused in single player: the world is frozen, and so is everything drawn on its horizon. Who is
+        // drawn there still follows the settings, which are changed from a screen that pauses the game.
+        if (minecraft.isPaused()) {
+            resting.tickPaused(current, config);
+            mobs.tickPaused(current, self, ServerView.chunks(minecraft.options) * 16, config, shared.active() ? shared : null);
+            return;
+        }
         // A world the mod has never been in: read its mobs at once, the way a scan would later.
         if (mobs.takeFirstVisit() && (config.distantMobs || config.distantEntities) && MobScan.available(minecraft)) {
             MobScan.start(minecraft, config.scanRadius);
@@ -265,11 +270,12 @@ public final class FarPlayerTracker {
             Profile.end(Profile.Section.TICK_AMBIENCE, ambient);
         }
         // A mount drawn under its far rider is not drawn again on its own.
+        FarPlayer.share(players.values());
         Map<UUID, Vec3> carried = new HashMap<>();
         Map<UUID, Float> carriedYaw = new HashMap<>();
         for (FarPlayer player : players.values()) {
             UUID mount = player.carriedMount();
-            if (mount == null) continue;
+            if (mount == null || player.aboard()) continue;
             Entity copy = player.mountCopy();
             carried.put(mount, copy != null ? copy.position() : new Vec3(player.x(), player.y(), player.z()));
             carriedYaw.put(mount, copy != null ? copy.getYRot() : player.yaw());

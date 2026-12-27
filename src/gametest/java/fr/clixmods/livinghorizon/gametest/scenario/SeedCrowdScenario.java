@@ -47,7 +47,7 @@ public final class SeedCrowdScenario implements Scenario {
                     return at + " s: index " + memory.foresight().size() + ", remembered " + memory.size() + ", chosen "
                             + memory.shown().size() + ", built " + built + ", waiting " + waiting + " (reading " + stats.reading() + ", last tick built " + stats.builtLastTick() + " of " + stats.candidatesLastTick() + "); choosing "
                             + Profile.millis(choose.average()) + " ms (worst " + Profile.millis(choose.worst(System.nanoTime()))
-                            + "), of which guessed " + Profile.millis(foresee.average()) + " ms (worst "
+                            + "), guessed mobs " + Profile.millis(foresee.average()) + " ms (worst "
                             + Profile.millis(foresee.worst(System.nanoTime())) + "), building " + Profile.millis(build.average())
                             + " ms, moving " + Profile.millis(tick.average()) + " ms";
                 }));

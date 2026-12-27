@@ -42,7 +42,7 @@ public final class OptionsButton {
             AbstractWidget telemetry = find(widgets, TELEMETRY);
             if (telemetry == null) return;
             Minecraft client = Minecraft.getInstance();
-            Button open = Button.builder(Component.translatable(OPEN), b -> client.setScreen(new FarConfigScreen(screen)))
+            Button open = Button.builder(Component.translatable(OPEN), b -> client.setScreen(FarConfigScreen.open(screen)))
                     .bounds(0, 0, telemetry.getWidth(), telemetry.getHeight()).build();
             place(screen, open, telemetry, buttons.list());
             buttons.add(open);
@@ -120,7 +120,7 @@ public final class OptionsButton {
         return widget.visible;
     }
 
-    private static void show(AbstractWidget widget, boolean shown) {
+    static void show(AbstractWidget widget, boolean shown) {
         //? if >=26.4 {
         /*widget.setVisible(shown);
         *///?} else

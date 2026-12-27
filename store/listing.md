@@ -45,7 +45,7 @@ the id. What each version gets:
 | Version title | `Living Horizon 0.1.0 (1.21.11)` on Fabric, `(Quilt 1.21.11)`, `(NeoForge 1.21.11)`, `(Forge 1.21.11)` on the others |
 | Release channel | **Beta** below 1.0.0, for every target (`mod.release_type` in a table overrides it) |
 | Loaders | the jar's own: Fabric, Quilt, NeoForge or Forge |
-| Game versions | the `mod.mc_releases` of its table (1.20 to 1.21.11, 26.1 to 26.4) |
+| Game versions | the `mod.mc_releases` of its table (1.20 to 1.21.11, 26.1 to 26.4.1) |
 | Dependencies | Fabric and Quilt: Fabric API **Required**, Voxy **Optional**. NeoForge: Ecstatic **Optional**. Every loader: Distant Horizons **Optional** |
 | Changelog | a link to the GitHub release |
 
@@ -126,8 +126,9 @@ other mods included. Choose which ones in *Mobs & Entities...*.
 
 Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
 mobs the game will put there, and where. A guessed mob may not be there when you arrive.
-This needs the mod on the server, and works in single player. Look through a spyglass to
-see them farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
+This works in single player and on servers with the mod. On other servers, the mod guesses
+from the biomes Voxy or Distant Horizons recorded. Look through a spyglass to see them
+farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
 
 ### Players at any distance
 
@@ -187,8 +188,8 @@ Open the settings from the Options screen, Mod Menu, Sodium's *Video Settings* o
 
 ## Requirements
 
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.
-- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, Fabric and NeoForge only for now.
+- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.1.
+- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, not on Quilt yet.
 - [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
 - [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
 

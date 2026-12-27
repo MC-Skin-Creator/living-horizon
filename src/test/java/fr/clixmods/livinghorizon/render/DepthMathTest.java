@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -281,6 +282,48 @@ class DepthMathTest {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Distant Horizons 3.5.0 draws up to two million chunks: a far plane 64 million blocks away,
+     * in either layout, its two terms and its whole matrix still giving distances back.
+     */
+    @Test
+    void distantHorizonsDepthWithTheWholeWorldDrawn() {
+        float far = (2_000_000 * 16 + 512) * 2f;
+        for (boolean reversed : BOTH) {
+            float[] terms = DepthMath.terms(7.5f, far, reversed, reversed);
+            Matrix4f dh = new Matrix4f(perspective(NEAR, FAR, reversed, reversed)).mul(bobbing()).m22(terms[0]).m32(terms[1]);
+            Matrix4f inverse = new Matrix4f();
+            assertTrue(DepthMath.invert(dh.get(new float[16]), false, inverse), "reversed " + reversed);
+            for (float distance : new float[]{40f, 400f, 4000f}) {
+                float depth = DepthMath.depth(terms[0], terms[1], reversed, distance);
+                assertEquals(distance, DepthMath.distance(terms[0], terms[1], reversed, depth), distance * 1e-2f, "terms, reversed " + reversed);
+                Vector4f clip = dh.transform(new Vector4f(0f, 0f, -distance, 1f));
+                float stored = stored(dh, 0f, 0f, -distance, reversed);
+                float z = DepthMath.dhViewZ(stored, terms[0], terms[1], !reversed, inverse,
+                        (clip.x / clip.w) * 0.5f + 0.5f, (clip.y / clip.w) * 0.5f + 0.5f);
+                assertEquals(new Matrix4f(bobbing()).transform(new Vector4f(0f, 0f, -distance, 1f)).z, z, distance * 1e-2f,
+                        "matrix, reversed " + reversed + ", " + distance);
+            }
+        }
+    }
+
+    /**
+     * Distant Horizons 3.1 to 3.2 on 26.2, with its OpenGL renderer: a projection made for OpenGL's
+     * -1..1, not reversed, but the game set OpenGL to 0..1, so the depth stored is the projection's own.
+     */
+    @Test
+    void olderDistantHorizonsWithOpenGlOn262() {
+        for (float far : new float[]{2048f, 8192f, 65536f}) {
+            float[] t = DepthMath.terms(7.5f, far, false, false);
+            for (float distance : new float[]{60f, 104f, 1000f}) {
+                float stored = t[1] / distance - t[0];
+                assertEquals(distance, -DepthMath.dhViewZ(stored, t[0], t[1], false, null, 0.5f, 0.5f), distance * 1e-2f);
+                // Read as OpenGL's usual -1..1, the hill came out nearer than the mobs before it.
+                assertNotEquals(distance, -DepthMath.dhViewZ(stored, t[0], t[1], true, null, 0.5f, 0.5f), distance * 0.2f);
             }
         }
     }

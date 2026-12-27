@@ -2,11 +2,17 @@ package fr.clixmods.livinghorizon.debug;
 
 import java.lang.management.ManagementFactory;
 
-/** Bytes the game's thread allocates in the mod's part of a tick, smoothed, while the numbers are watched. */
+/**
+ * Bytes the game's thread allocates in the mod's part of a tick, smoothed, while the numbers are
+ * watched; and, for the performance log, what the mod's ticks and its frames' extraction
+ * allocated since they were last taken, beside all that thread allocated: whether the mod is
+ * what keeps the garbage collector busy, whose pauses are a frame's worst spikes.
+ */
 public final class Allocation {
     private static com.sun.management.ThreadMXBean bean;
     private static boolean checked;
     private static double perTick = -1;
+    private static long tickBytes, frameBytes;
 
     private Allocation() {
     }
@@ -34,9 +40,33 @@ public final class Allocation {
         try {
             long used = bean.getCurrentThreadAllocatedBytes() - before;
             perTick = perTick < 0 ? used : perTick * 0.95 + used * 0.05;
+            tickBytes += used;
         } catch (Throwable e) {
             bean = null;
         }
+    }
+
+    /** The same around a frame's extraction of the mod's figures ({@code GhostRenderer.extract}). */
+    public static void endFrame(long before) {
+        if (before < 0 || bean == null) return;
+        try {
+            frameBytes += bean.getCurrentThreadAllocatedBytes() - before;
+        } catch (Throwable e) {
+            bean = null;
+        }
+    }
+
+    /** Bytes allocated by the mod's ticks, then by its extractions, since this was last called. */
+    public static long[] taken() {
+        long[] taken = {tickBytes, frameBytes};
+        tickBytes = 0;
+        frameBytes = 0;
+        return taken;
+    }
+
+    /** What the calling thread has allocated so far, -1 where unknown. */
+    public static long thread() {
+        return begin();
     }
 
     /** Kilobytes per tick, -1 where unknown. */

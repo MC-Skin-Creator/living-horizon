@@ -52,7 +52,7 @@ stonecutter {
             "26.1.x" to "26.1.2",
             "26.2.x" to "26.2",
             "26.3.x" to "26.3",
-            "26.4.x" to "26.4",
+            "26.4.x" to "26.4.1",
         )
 
         // Fabric targets: named after the game version alone.
@@ -61,7 +61,8 @@ stonecutter {
         // Quilt targets: the same game versions, the same sources, another build script.
         // The -quilt suffix is what stonecutter.gradle.kts reads the loader from.
         // None yet where the Fabric API asks for a Fabric Loader newer than the one Quilt
-        // Loader stands in for: 26.4's wants 0.20, Quilt Loader 0.30 and 0.31 say 0.19.5.
+        // Loader stands in for: 26.4's wants 0.20, Quilt Loader 0.30 and 0.31 say 0.19.5. Those
+        // for 26.4 up to 0.163.0 take 0.19.3, but were made for its snapshots and crash the release.
         val noQuiltYet = setOf("26.4.x")
         for ((name, minecraft) in targets.filter { it.first !in noQuiltYet }) {
             version("$name-quilt", minecraft).buildscript("build.quilt.gradle.kts")
@@ -76,10 +77,8 @@ stonecutter {
         }
 
         // Forge targets, built by ForgeGradle. "-neoforge" does not end in "-forge", so the
-        // two suffixes never answer to each other's name. None on a game version Forge has
-        // no build for yet.
-        val noForgeYet = setOf("26.4.x")
-        for ((name, minecraft) in targets.filter { it.first !in noForgeYet }) {
+        // two suffixes never answer to each other's name.
+        for ((name, minecraft) in targets) {
             version("$name-forge", minecraft).buildscript("build.forge.gradle.kts")
         }
 
