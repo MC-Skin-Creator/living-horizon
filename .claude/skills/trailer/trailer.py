@@ -516,7 +516,7 @@ def filmed(name: str, height: int) -> dict:
             for t in (start + step * k for k in range(-round(lead / step) - 1, take.frames + 1)) for view in (scene.path(t),)]
     settings = {**scene.args.get("settings", {}), **take.args.get("settings", {})}
     return {"dimension": scene.world, **({"time": scene.time} if scene.time is not None else {}), **scene.args, **take.args, "settings": settings,
-            "file": str(TAKES / f"{name}.mp4"), "width": height * 16 // 9, "height": height, "fps": story.FPS, "codec": CODEC, "start": start, "frames": take.frames,
+            "file": str(TAKES / "filming" / f"{name}.mp4"), "width": height * 16 // 9, "height": height, "fps": story.FPS, "codec": CODEC, "start": start, "frames": take.frames,
             "lead": lead, "track": {"keys": keys, "in": True, "out": True}}
 
 
@@ -568,7 +568,7 @@ def film(args: argparse.Namespace) -> None:
     import scenes
     import storyboard as story
     need(TAKES, 3)
-    TAKES.mkdir(parents=True, exist_ok=True)
+    (TAKES / "filming").mkdir(parents=True, exist_ok=True)
     shots()
     wait_world(args.wait)
     for name in args.takes:
@@ -577,7 +577,11 @@ def film(args: argparse.Namespace) -> None:
         wanted = {**filmed(name, args.height), **({"doubles": args.doubles} if args.doubles else {})}
         for codec in (CODEC, CODEC, CODEC_CPU):
             try:
-                say(f"{name}: " + json.dumps(play("Film", {**wanted, "codec": codec}), ensure_ascii=False))
+                report = play("Film", {**wanted, "codec": codec})
+                # Only now: a take cut short, its game closed, never takes the place of a good one.
+                for made in (TAKES / "filming").glob(f"{name}.mp4*"):
+                    made.replace(TAKES / made.name)
+                say(f"{name}: " + json.dumps({**report, "file": str(TAKES / f"{name}.mp4")}, ensure_ascii=False))
                 break
             except SystemExit as failed:
                 if "could not be written" not in str(failed) or codec == CODEC_CPU:
