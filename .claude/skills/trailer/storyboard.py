@@ -271,7 +271,7 @@ LOOKS: dict[str, dict] = {
     "players": {"then": [(165, 219, {"clear": 0.6, "lift": 1.3, "contrast": 0.15, "colour": 1.0}), (330, 390, {"contrast": 0.55, "colour": 1.12})]},
     "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
     # Some of the gold of the evening taken off the herds.
-    "outro": {"clear": 0.35, "lift": 1.1, "contrast": 0.1},
+    "outro": {"clear": 0.5, "lift": 1.25, "contrast": 0.1, "colour": 0.8},
     # The packs one after the other, each as clear as the next.
     "compat_voxy": {"contrast": 0.4, "colour": 1.15},
     "compat_complementary": {"contrast": 0.5, "colour": 1.1},
