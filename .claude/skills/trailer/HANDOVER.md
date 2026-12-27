@@ -75,8 +75,9 @@ them, in the folder its `build/trailer/heavy.txt` names: elsewhere, all of it is
 `SKILL.md` ("All of it again"), about an hour.
 
 Left: the author's opinion on this second version, and on the music, which nobody but a meter has listened to.
-After a change to the words or the cut, `python edit.py --language en` and `--language fr` cut again only what
-changed. The shader packs' own logos wait for a yes to be downloaded.
+After a change to the words or the cut, `python edit.py --language en,fr --height 1080` cuts again only the shots
+that changed (all of them: a quarter of an hour), and gives way to the player's game as the filming does. The
+shader packs' own logos wait for a yes to be downloaded.
 
 To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk away; the
 End, `stage the_end` likewise. The last two endermen named there are the mod's guesses, which come from the seed;
@@ -100,6 +101,10 @@ one is only there in the chunks this client does not hold, and where it has met 
 - Guessed mobs are never drawn in chunks the client holds, nor where it knows a real one: placed endermen took the
   place of the guess a label was to follow. Whoever must be somewhere is put there and does not walk (`STILL`).
 - The first pictures in a world, or of Distant Horizons in a game, come before the land does: look once, then film.
+- The chunks round the camera were drawn before their light came in one take, black for all of it, and it was only
+  seen in the edit. Each take sends their light again and waits for it (`Daylight`); its report counts them.
+- A rider filmed again was five blocks ahead, half out of the picture: actors ran on while the first frame was made
+  ready, longer in 1440p. They start over with the film (`Actor.begin`). Look at a take filmed again beside the old.
 - The music played beside a filming game took the last of the memory, and the game left.
 - After a crash the game's process may hang: end it by its own number, once its command line is seen to hold
   `lh.director.port`.

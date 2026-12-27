@@ -18,7 +18,7 @@ python trailer.py land                       then its land, and the survey of it
 python trailer.py stage overworld            the cast, once per world (--only horses,villagers: those groups)
 python trailer.py film village daisy         takes, in 1440p and 60 frames a second
 python trailer.py stop
-python edit.py --language fr                 the film, from the takes there are
+python edit.py --language en,fr              the film, from the takes there are; each picture is made once for both
 python edit.py --shots ghasts,piglins --height 720 --out clip.mp4   a clip of some shots, with their sound
 ```
 

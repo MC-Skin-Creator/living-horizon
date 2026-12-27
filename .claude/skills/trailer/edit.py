@@ -1,7 +1,7 @@
 """Cuts the trailer: the takes, the words, the labels, the waves between two worlds, the sound.
 
     python edit.py                         the whole film, in English
-    python edit.py --language fr           in French
+    python edit.py --language en,fr        in both languages: their pictures are made once
     python edit.py --shots village,ride    some shots only, one file each
     python edit.py --height 360 --step 2   small and quick, to look at the rhythm
     python edit.py --still 12.4            one frame of the film, as a picture
@@ -15,10 +15,11 @@ import argparse
 import concurrent.futures
 import json
 import math
+import multiprocessing
 import os
-import shutil
 import subprocess
 import sys
+import threading
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -34,8 +35,12 @@ import words
 from logos import logo_of
 from camera import Pose, rays
 from places import DRAFTS, PARTS, ROOT, STILLS, TAKES, WORK, need
+from trailer import LEAVE_BELOW, free_memory, user_games
 
 FPS = story.FPS
+# Of ffmpeg, for each take read and each shot written: left to itself it takes one a core, and nearly a GB with them.
+THREADS = ["-threads", "3"]
+HANDS = concurrent.futures.ThreadPoolExecutor(3)
 
 
 @lru_cache(None)
@@ -75,7 +80,7 @@ class Reader:
             seek = ["-ss", f"{max(0, i - 0.5) / FPS:.6f}"] if i else []
             rate = f"select='not(mod(n,{self.step}))'," if self.step > 1 else ""
             self.process = subprocess.Popen(
-                ["ffmpeg", "-v", "error", *seek, "-i", str(self.file), "-vf",
+                ["ffmpeg", "-v", "error", *THREADS, *seek, "-i", str(self.file), "-vf",
                  f"{rate}scale={self.width}:{self.height}:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24",
                  "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=self.width * self.height * 3)
             self.at = i
@@ -155,11 +160,11 @@ def blurred(frame: np.ndarray, noted: list[dict], i: int, shutter: float = 0.9) 
         return frame
     # Close enough that a point of light leaves a line, not dots.
     count = int(min(90, 3 + moved / 4))
-    total = np.zeros((h, w, 3), np.uint16)
+    total = np.zeros((h, w, 3), np.float32)
     for k in range(count):
         there = pose(noted, i + ((k + 0.5) / count - 0.5) * shutter)
-        total += cv2.warpPerspective(frame, turn(here, there, w, h), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    return (total / count + 0.5).astype(np.uint8)
+        cv2.accumulate(cv2.warpPerspective(frame, turn(here, there, w, h), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE), total)
+    return cv2.convertScaleAbs(total, alpha=1 / count)
 
 
 def distances(take: str, i: int, width: int, height: int, at: Pose | None) -> np.ndarray:
@@ -267,12 +272,27 @@ def cleared(frame: np.ndarray, much: float, light: float) -> np.ndarray:
     k = max(3, round(h / 8 * 0.12) | 1)
     low = cv2.erode(low, np.ones((k, k), np.uint8), borderType=cv2.BORDER_REPLICATE).astype(np.float32)
     low = cv2.GaussianBlur(low, (0, 0), k * 0.9, borderType=cv2.BORDER_REPLICATE)
-    air = cv2.resize(low, (w, h), interpolation=cv2.INTER_LINEAR) * (much / 255)
-    x = (frame.astype(np.float32) / 255 - air) / (1 - air) * light
-    # The brightest are held back rather than cut.
-    x = np.clip(x, 0, None)
-    x = x / (1 + np.maximum(x - 0.75, 0) * 0.9)
-    return cv2.convertScaleAbs(np.minimum(x, 1), alpha=255)
+    air = cv2.resize(low, (w, h), interpolation=cv2.INTER_LINEAR)
+    out = np.empty_like(frame)
+
+    def band(y: int) -> None:
+        thin = air[y:y + 32]
+        thin *= much / 255
+        x = frame[y:y + 32] * np.float32(1 / 255)
+        x -= thin
+        x /= np.subtract(1, thin, out=thin)
+        x *= light
+        np.maximum(x, 0, out=x)
+        # The brightest are held back rather than cut: x / (1 + (x - 0.75) * 0.9), past 0.75.
+        np.maximum(np.subtract(x, 0.75, out=thin), 0, out=thin)
+        thin *= 0.9
+        thin += 1
+        x /= thin
+        out[y:y + 32] = cv2.convertScaleAbs(np.minimum(x, 1, out=x), alpha=255)
+
+    # In bands a core keeps at hand: five times quicker than the whole picture at once.
+    list(HANDS.map(band, range(0, h, 32)))
+    return out
 
 
 def graded(frame: np.ndarray, look: dict) -> np.ndarray:
@@ -297,10 +317,10 @@ def graded(frame: np.ndarray, look: dict) -> np.ndarray:
 
 
 class Cutter:
-    """Makes the frames of one shot."""
+    """Makes the frames of one shot, in one language or several: only the words differ."""
 
-    def __init__(self, shot: story.Shot, language: str, height: int, step: int, bare: bool = False):
-        self.shot, self.language, self.step, self.bare = shot, language, step, bare
+    def __init__(self, shot: story.Shot, languages: tuple[str, ...], height: int, step: int, bare: bool = False):
+        self.shot, self.languages, self.step, self.bare = shot, languages, step, bare
         self.h, self.w = height, height * 16 // 9
         self.readers: dict[str, Reader] = {}
 
@@ -318,7 +338,19 @@ class Cutter:
             frame = blurred(frame, reader.notes, i)
         return graded(frame, story.look(take, i))
 
-    def frame(self, f: int) -> np.ndarray:
+    def frames(self, f: int) -> list[np.ndarray]:
+        """Frame f of the shot, once a language."""
+        take, drawn = self.drawn(f)
+        out = []
+        for language in self.languages:
+            frame = drawn.copy()
+            if not self.bare:
+                self.written(frame, language, take, f)
+            out.append(darkened(frame, self.shot.extras.get("dark", ()), f / story.BEAT))
+        return out
+
+    def drawn(self, f: int) -> tuple[str, np.ndarray]:
+        """The picture before the words, and the take it comes from."""
         shot, extras, t = self.shot, self.shot.extras, f / FPS
         n = max(k for k, (start, _) in enumerate(shot.takes) if start <= f)
         start, take = shot.takes[n]
@@ -336,19 +368,10 @@ class Cutter:
                 a, b = (beat * story.BEAT / FPS for beat in extras[name])
                 u = min(1, max(0, (t - a) / (b - a)))
                 frame = portal(frame, u if effect > 0 else 1 - u, t if effect < 0 else t - b)
-        self.written(frame, take, f, t, n)
-        if "dark" in extras:  # from black, or to it: (beat all dark, beat all light)
-            for a, b in extras["dark"]:
-                u = (t * FPS / story.BEAT - a) / (b - a)
-                if (0 <= u <= 1) or (u < 0 and b > a and f / story.BEAT < a) or (u < 0 and b < a and f / story.BEAT > a):
-                    k = min(1, max(0, u))
-                    frame = (frame * (k * k * (3 - 2 * k))).astype(np.uint8)
-        return frame
+        return take, frame
 
-    def written(self, frame: np.ndarray, take: str, f: int, t: float, n: int) -> None:
-        if self.bare:
-            return
-        shot, extras, beat = self.shot, self.shot.extras, story.BEAT / FPS
+    def written(self, frame: np.ndarray, language: str, take: str, f: int) -> None:
+        shot, extras, beat, t = self.shot, self.shot.extras, story.BEAT / FPS, f / FPS
         noted = self.reader(take).notes
         i = f - story.TAKES[take].start
         for one in shot.texts:
@@ -365,32 +388,41 @@ class Cutter:
                 u, v, ahead = at.project(marks[one.mark], self.w, self.h)
                 if ahead > 0:
                     away = float(np.linalg.norm(np.array(marks[one.mark]) - at.place)) if one.distance else None
-                    words.label(frame, one.words[self.language], u, v, away, t, one.start * beat, one.end * beat, self.language, one.side, one.stem)
+                    words.label(frame, one.words[language], u, v, away, t, one.start * beat, one.end * beat, language, one.side, one.stem)
             if "counter" in extras and (g := extras["counter"])["mark"] in marks:
                 away = float(np.linalg.norm(np.array(marks[g["mark"]]) - at.place))
-                words.counter(frame, away, t, g["start"] * beat, g["end"] * beat, self.language)
+                words.counter(frame, away, t, g["start"] * beat, g["end"] * beat, language)
         for one in shot.texts:
-            words.sentence(frame, one.words[self.language], t, one.start * beat, one.end * beat, one.where, one.size)
+            words.sentence(frame, one.words[language], t, one.start * beat, one.end * beat, one.where, one.size)
         for one in shot.small:
-            words.small(frame, one.words[self.language], t, one.start * beat, one.end * beat, one.y, one.size)
+            words.small(frame, one.words[language], t, one.start * beat, one.end * beat, one.y, one.size)
         for one in shot.sliders:
-            words.sliders(frame, [slid(slider, beat, self.language) for slider in one.list], one.y, t, one.start * beat, one.end * beat, self.language)
+            words.sliders(frame, [slid(slider, beat, language) for slider in one.list], one.y, t, one.start * beat, one.end * beat, language)
         if "badges" in extras:
             for g in extras["badges"]:
                 words.badges(frame, [(name, logo_of(name)) for name in g.list], g.y, t, g.start * beat, g.end * beat, g.tall, g.step, g.middle)
         if shot.name in story.SETTINGS:
-            words.small(frame, "  \u00b7  ".join(w[self.language] for w in (story.RENDER, story.SIMULATION)), t, 0.2, shot.frames / FPS + 9, 0.045, 1, 0.022)
+            words.small(frame, "  \u00b7  ".join(w[language] for w in (story.RENDER, story.SIMULATION)), t, 0.2, shot.frames / FPS + 9, 0.045, 1, 0.022)
         if "names" in extras:
             g = extras["names"]
             now = max(k for k, (start, _) in enumerate(g["list"]) if start * beat <= t + 1e-6)
-            words.names(frame, g["heading"][self.language], [(w, logo_of(w)) for _, w in g["list"]], now, t - g["list"][now][0] * beat, t, g["start"] * beat, g["end"] * beat)
+            words.names(frame, g["heading"][language], [(w, logo_of(w)) for _, w in g["list"]], now, t - g["list"][now][0] * beat, t, g["start"] * beat, g["end"] * beat)
         if "logo" in extras:
             g = extras["logo"]
-            words.title(frame, logo(), t, g["start"] * beat, g["end"] * beat, g.get("y", 0.37), g.get("wide", 0.62), g["under"][self.language])
+            words.title(frame, logo(), t, g["start"] * beat, g["end"] * beat, g.get("y", 0.37), g.get("wide", 0.62), g["under"][language])
 
     def close(self) -> None:
         for reader in self.readers.values():
             reader.close()
+
+
+def darkened(frame: np.ndarray, spans: list, beat: float) -> np.ndarray:
+    """From black, or to it: (beat all dark, beat all light)."""
+    for dark, light in spans:
+        k = max(0, (beat - dark) / (light - dark))
+        if k < 1:
+            frame = (frame * (k * k * (3 - 2 * k))).astype(np.uint8)
+    return frame
 
 
 def slid(one: story.Slider, beat: float, language: str) -> dict:
@@ -412,7 +444,7 @@ def slid(one: story.Slider, beat: float, language: str) -> dict:
 def encoder(file: Path, width: int, height: int, fps: float, quality: int) -> subprocess.Popen:
     # Closed groups: the parts are put end to end as they are.
     return subprocess.Popen(
-        ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-an",
+        ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-an", *THREADS,
          "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "medium",
          "-crf", str(quality), "-g", "120", "-bf", "2", "-x264-params", "open-gop=0:aq-mode=3", "-profile:v", "high",
          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-video_track_timescale", "15360", str(file)],
@@ -420,39 +452,54 @@ def encoder(file: Path, width: int, height: int, fps: float, quality: int) -> su
 
 
 def cut(job: tuple) -> tuple[str, float]:
-    name, language, height, step, quality, bare = job
-    os.nice(5) if hasattr(os, "nice") else None
+    name, languages, height, step, quality, bare = job
     cv2.setNumThreads(3)
     began = time.time()
     shot = next(s for s in story.SHOTS if s.name == name)
-    file = part(name, language, height, bare)
-    cutter = Cutter(shot, language, height, step, bare)
-    out = encoder(file, cutter.w, cutter.h, FPS / step, quality)
+    files = [part(name, language, height, bare) for language in languages]
+    # Under another name until it is whole: one cut short would be taken for good the next time.
+    halves = [file.with_name("half-" + file.name) for file in files]
+    cutter = Cutter(shot, languages, height, step, bare)
+    outs = [encoder(half, cutter.w, cutter.h, FPS / step, quality) for half in halves]
     try:
         for f in range(0, shot.frames, step):
-            out.stdin.write(cutter.frame(f).tobytes())
+            for out, frame in zip(outs, cutter.frames(f)):
+                out.stdin.write(frame.tobytes())
     finally:
         cutter.close()
-        out.stdin.close()
-    if out.wait():
+        for out in outs:
+            out.stdin.close()
+    if any([out.wait() for out in outs]):
         raise SystemExit(f"{name} could not be written")
+    for half, file in zip(halves, files):
+        half.replace(file)
     return name, time.time() - began
+
+
+def give_way() -> None:
+    """Ends the edit when the player opens a game or the memory runs short: theirs would be refused some, and crash."""
+    while not (theirs := user_games()) and free_memory() > LEAVE_BELOW:
+        time.sleep(1)
+    print(f"{'a game was opened' if theirs else 'the memory runs short'}: stopped; the shots already cut are kept", flush=True)
+    for one in multiprocessing.active_children():
+        one.kill()
+    os._exit(1)
 
 
 def part(name: str, language: str, height: int, bare: bool) -> Path:
     return PARTS / f"{height}{'-bare' if bare else ''}" / f"{name}-{language}.mp4"
 
 
-def stamp(name: str, language: str) -> float:
-    """When what a shot is made of last changed."""
+def fresh(name: str, cut: Path) -> bool:
+    """Whether a shot was cut since what it is made of last changed."""
     shot = next(s for s in story.SHOTS if s.name == name)
     files = [HERE / f for f in ("edit.py", "words.py", "storyboard.py", "camera.py", "logos.py")] + [film(take) for _, take in shot.takes]
-    return max(f.stat().st_mtime for f in files if f.exists())
+    return cut.exists() and cut.stat().st_mtime >= max(f.stat().st_mtime for f in files if f.exists())
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--language", default="en", choices=("en", "fr"))
+    parser.add_argument("--language", default="en", help="en, fr, or en,fr")
     parser.add_argument("--shots", default="", help="those only, commas between them; with --out, a clip of them with their sound")
     parser.add_argument("--height", type=int, default=1440)
     parser.add_argument("--step", type=int, default=1)
@@ -463,37 +510,46 @@ def main() -> int:
     parser.add_argument("--still", default="", help="seconds of the film, commas between them")
     parser.add_argument("--out", type=Path, help="where the film goes, or the stills")
     args = parser.parse_args()
+    args.languages = tuple(args.language.split(","))
+    if not set(args.languages) <= {"en", "fr"}:
+        parser.error("--language takes en, fr or en,fr")
+    if args.out and len(args.languages) > 1 and not args.still:
+        parser.error("--out names one film: ask for one language")
     story.check()
     # Here, before the shots are cut side by side: where it is missing, one makes what stands for it.
     logo()
     if args.still:
         return stills(args)
     wanted = args.shots.split(",") if args.shots else [shot.name for shot in story.SHOTS]
-    folder = part("x", args.language, args.height, args.bare).parent
-    folder.mkdir(parents=True, exist_ok=True)
-    need(PARTS, 3 * args.height / 1440)
-    need(WORK, 1.5)
-    jobs = [(name, args.language, args.height, args.step, args.quality, args.bare) for name in wanted
-            if args.again or args.step > 1 or not (file := part(name, args.language, args.height, args.bare)).exists() or file.stat().st_mtime < stamp(name, args.language)]
+    part("x", "en", args.height, args.bare).parent.mkdir(parents=True, exist_ok=True)
+    need(PARTS, 3 * args.height / 1440 * len(args.languages))
+    need(WORK, 1.5 * len(args.languages))
+    jobs = []
+    for name in wanted:
+        late = tuple(language for language in args.languages if args.again or args.step > 1 or not fresh(name, part(name, language, args.height, args.bare)))
+        if late:
+            jobs.append((name, late, args.height, args.step, args.quality, args.bare))
     # The longest first: none is left alone at the end.
     jobs.sort(key=lambda job: -next(s.frames for s in story.SHOTS if s.name == job[0]))
+    threading.Thread(target=give_way, daemon=True).start()
     with concurrent.futures.ProcessPoolExecutor(args.jobs) as pool:
         for name, took in pool.map(cut, jobs):
             print(f"{name}: {took:.0f} s", flush=True)
     if args.shots and not args.out:
         return 0
     import mix
-    sound = mix.write(WORK / "audio" / f"trailer-{args.language}.wav")
-    out = args.out or WORK / f"living-horizon-trailer-{args.language}{'' if args.height == 1440 else f'-{args.height}p'}.mp4"
-    join([shot for shot in story.SHOTS if shot.name in wanted], args, sound, out)
-    print(out)
+    sound = mix.write(WORK / "audio" / "trailer.wav")
+    for language in args.languages:
+        out = args.out or WORK / f"living-horizon-trailer-{language}{'' if args.height == 1440 else f'-{args.height}p'}.mp4"
+        join([shot for shot in story.SHOTS if shot.name in wanted], language, args, sound, out)
+        print(out)
     return 0
 
 
-def join(shots: list[story.Shot], args: argparse.Namespace, sound: Path, out: Path) -> None:
+def join(shots: list[story.Shot], language: str, args: argparse.Namespace, sound: Path, out: Path) -> None:
     """The shots end to end, each with its own piece of the sound."""
     listed = PARTS / f"{out.stem}.txt"
-    listed.write_text("".join(f"file '{part(shot.name, args.language, args.height, args.bare).as_posix()}'\n" for shot in shots), encoding="utf-8")
+    listed.write_text("".join(f"file '{part(shot.name, language, args.height, args.bare).as_posix()}'\n" for shot in shots), encoding="utf-8")
     pieces = []
     for shot in shots:
         start, end = shot.first / FPS, (shot.first + shot.frames) / FPS
@@ -515,8 +571,8 @@ def stills(args) -> int:
     for second in map(float, args.still.split(",")):
         f = round(second * FPS)
         shot = next(s for s in story.SHOTS if s.first <= f < s.first + s.frames)
-        cutter = Cutter(shot, args.language, args.height, 1, args.bare)
-        frames.append(cutter.frame(f - shot.first))
+        cutter = Cutter(shot, args.languages, args.height, 1, args.bare)
+        frames += cutter.frames(f - shot.first)
         cutter.close()
     columns = min(len(frames), 3 if len(frames) > 4 else 2)
     rows = -(-len(frames) // columns)
