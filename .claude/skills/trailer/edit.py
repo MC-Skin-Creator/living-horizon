@@ -163,7 +163,7 @@ def blurred(frame: np.ndarray, noted: list[dict], i: int, shutter: float = 0.9) 
 
 def distances(take: str, i: int, width: int, height: int, at: Pose | None) -> np.ndarray:
     """How far each point of the picture is, in blocks: as the director noted it, or over flat land."""
-    file = TAKES / f"{take}.mp4.depth" / f"{i:05d}.f16"
+    file = TAKES / f"{story.DEPTHS.get(take, take)}.mp4.depth" / f"{i:05d}.f16"
     if at is None:
         d = np.geomspace(4000, 20, height, dtype=np.float32)[:, None].repeat(width, 1)
     else:

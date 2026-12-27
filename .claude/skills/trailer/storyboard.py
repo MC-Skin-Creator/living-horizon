@@ -191,7 +191,8 @@ WAVE = 84  # frames a wave takes to reach the horizon
 
 TAKES = {
     "open_near": Film("opening", 0, 2 * BAR + WAVE, {**NO_LIFE, "voxy": False}),
-    "open_far": Film("opening", 2 * BAR, 4 * BAR + WAVE, {**NO_LIFE, "depth": [[0, WAVE]]}),
+    "open_far": Film("opening", 2 * BAR, 4 * BAR + WAVE, NO_LIFE),
+    "open_far_depth": Film("opening", 2 * BAR, WAVE, {"depth": [[0, WAVE]]}),
     "open_life": Film("opening", 6 * BAR, 4 * BAR, {"depth": [[0, WAVE]]}),
     **{name: Film(name, 0, frames) for name, frames in (
         ("village", 2 * BAR), ("pillagers", 2 * BAR), ("lookout", BAR), ("horses", BAR), ("ride", 2 * BAR), ("daisy", 4 * BAR), ("ghasts", 2 * BAR),
@@ -205,8 +206,16 @@ TAKES = {
     "compat_solas": Film("compat", 360, 72, pack="solas"),
 }
 
+# How far away the land of a take is comes from another one of the same moment: the mod reads the far
+# terrain's depth, and that take was filmed without the mod.
+DEPTHS = {"open_far": "open_far_depth"}
+
 # Light and colour given in the edit, by take.
-LOOKS: dict[str, dict] = {}
+LOOKS: dict[str, dict] = {
+    "islands": {"light": 1.2, "contrast": 0.35},
+    # Half a kilometre of haze between the eye and the last island.
+    "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},
+}
 
 FRAMES = max(shot.first + shot.frames for shot in SHOTS)
 

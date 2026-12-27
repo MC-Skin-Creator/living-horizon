@@ -14,7 +14,7 @@ python trailer.py fetch                      the mods and shader packs of setup.
 python trailer.py prepare                    the game's folder, copied from the launcher's profile
 python trailer.py game                       the game, on a desktop nobody sees (leave it running)
 python trailer.py world                      only where there is no world to copy: makes it from its seed
-python trailer.py land                       then its land, and the survey of it
+python trailer.py land                       then its land, and the survey of it: in `game --far land`
 python trailer.py stage overworld            the cast, once per world
 python trailer.py film village daisy         takes, in 1440p and 60 frames a second
 python trailer.py stop
@@ -69,8 +69,23 @@ A mob that must be somewhere at a given moment is moved by the server along a pa
 follows as in any game. Before a take the cast is placed first and the copies are made again
 (`Copies.renew`), so that none walks to its place under the camera.
 
+A server shares where the animals, the villagers and the golems are, never the monsters: the mod shows
+far away those the player has met. `Film` sends the player to each one this client does not know
+(`Meeting`) before it takes its place; the take's report says how many stops it took, and `never met`
+must be 0.
+
+While a take is filmed Sodium and Voxy draw whole frames (`WholeFrames`, their "flawless frames" mode
+for recorders): no chunk comes up late, no far hill is refined under the camera. The report's
+`wholeFrames` says how many of them listen: two with Voxy, one with Distant Horizons.
+
 ## When something is off
 
+- **A mob drawn twice, one that stays behind**: something sends it past where the game does. Voxygen did,
+  as far as its land, so it only runs to make the land (`game --far land`). `film <take> --height 360
+  --doubles ghast` lists every figure of a kind halfway through; `run Shared dimension=... group=...` says
+  what the client knows of a group.
+- **A label that follows nobody**: the mob it names by its id (`copy`) is not drawn from there; the mod
+  guesses none in the chunks the client holds. `run Who type=enderman` lists those it draws.
 - **Mobs missing far away**: Voxy has no land there yet (*Only Over Terrain*), more than 2000 are staged,
   or their chunks are not loaded on the server (`Cast.load`).
 - **"the film could not be written"**: the graphics card has no memory left to encode with, most often
@@ -79,3 +94,5 @@ follows as in any game. Before a take the cast is placed first and the copies ar
   Set the pack's own options in `OPTIONS` or in the scene's `options`, never its files.
 - **The Distant Horizons shot** needs a game of its own: `game --far distanthorizons`.
 - **A crash while land is generated**: hold voxygen (`run Scout do="voxygen pause"`) as a dimension opens.
+- **A wave over a take filmed without the mod**: the mod is what reads the far terrain's depth. The same
+  moment is filmed once more with it (`open_far_depth`), and `DEPTHS` in `storyboard.py` says whose it is.

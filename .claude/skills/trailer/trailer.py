@@ -4,7 +4,7 @@
     python trailer.py prepare              the game's folder: mods, settings, a copy of the world
     python trailer.py game                 starts the game on a desktop of its own and stays with it
     python trailer.py world                makes the film's world from its seed, where there was none to copy
-    python trailer.py land [dimension]     makes the land the cameras see, and surveys it
+    python trailer.py land [dimension]     makes the land the cameras see, and surveys it (in `game --far land`)
     python trailer.py stage [dimension]    puts the cast in the world, once for all its shots (scenes.py)
     python trailer.py film <take> ...      films takes of the storyboard (places.py says where they go)
     python trailer.py run <Script> [k=v]   compiles the shots and runs one of them in that game

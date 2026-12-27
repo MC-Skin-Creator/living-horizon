@@ -1,6 +1,6 @@
 # The trailer on another machine
 
-Where the film stands on 25 December 2026, how to go on with it anywhere from this repository alone, and
+Where the film stands on 27 December 2026, how to go on with it anywhere from this repository alone, and
 what is left. `SKILL.md` says how the tool works; read it first. Keep this page true as shots are filmed,
 and delete it once the film is out.
 
@@ -33,7 +33,8 @@ wanted and calculated.
    every camera is placed on this one.
 6. **The mod**: `./gradlew :26.3.x:jar --configure-on-demand` at the root of the repository.
 7. `python trailer.py prepare`, then `python trailer.py game --memory 3500m`, left running.
-8. **The world**: `python trailer.py world` makes it from its seed, then `python trailer.py land` has Voxygen
+8. **The world**: in `game --far land`, the game with Voxygen, `python trailer.py world` makes it from its
+   seed, then `python trailer.py land` has Voxygen
    make the land the cameras see (100 to 400 chunks a second) and surveys it. Or bring the first machine's,
    1 GB, from its `build/trailer/game/saves/Trailer` to the same folder before `prepare`: only the survey is
    then to make, with `run Survey dim=overworld out=<this checkout>/build/trailer/survey/overworld`, and the
@@ -45,7 +46,8 @@ network), `prepare`, `check`, the music and pictures of the edit. **Never tried*
 `land`, and staging from `cast.json`. If `land` fails, do by hand what it does, from the places of `LAND` in
 `trailer.py`: `run Scout do="voxygen pause" dim=the_end x=1100 y=160 z=0 wait=5`, then
 `run Scout do="voxygen radius 56;voxygen resume"`, and `run Scout do="voxygen status"` until it says `0 left`.
-A dimension is entered with Voxygen paused, or the game may crash as it makes its first chunks.
+A dimension is entered with Voxygen paused, or the game may crash as it makes its first chunks. Never film in
+that game: Voxygen sends every mob as far as its land, and the far ones are drawn twice.
 
 Nothing built by hand was seen in the first machine's world. The tool puts the gold and the lights of the
 Nether and the camp by itself (`BUILT` in `scenes.py`).
@@ -54,35 +56,30 @@ Nether and the camp by itself (`BUILT` in `scenes.py`).
 
 | Take | Pack | State |
 |---|---|---|
-| `piglins` | Complementary | filmed, good; stays on the first machine, film it again |
-| `ghasts` | Complementary | light and moves are right, but the ghasts past 230 blocks were on the picture twice: `Film` now places the cast before the camera and has the copies made again (`Copies.renew`), **not tried yet** |
-| `islands`, `endermen` | Complementary | framed without the game, never seen in it |
-| `open_near`, `open_far`, `open_life` | Photon | framed without the game; the cast is not staged yet |
+| `ghasts`, `piglins` | Complementary | filmed in 1440p, good |
+| `islands`, `endermen` | Complementary | filmed in 1440p, good; their light is lifted in the edit (`LOOKS`) |
+| `open_near`, `open_far`, `open_far_depth`, `open_life` | Photon | framed without the game |
 | `village`, `pillagers`, `lookout`, `horses`, `ride`, `daisy`, `players`, `camp`, `outro`, `button` | Photon | the same |
 | `birds` | Photon | to frame in the game: flocks come by themselves (`Ambience.summon`) |
 | `compat_voxy`, `compat_photon`, `compat_bsl`, `compat_complementary`, `compat_solas` | each its own | framed without the game |
 | `compat_dh` | Photon | needs `game --far distanthorizons`, never tried; its land must first be made by Distant Horizons itself round (-1700, 450) |
 
-The storyboard (105.6 s, 44 bars), the music, the sounds, the titles, the labels and the edit are written; the
-edit ran from end to end on drafts, in English and French. Nobody has listened to the music yet.
+The takes stay on the machine that filmed them. The storyboard (105.6 s, 44 bars), the music, the sounds, the
+titles, the labels and the edit are written; the edit ran from end to end on drafts, in English and French.
+Nobody has listened to the music yet.
 
 ## What is left, in order
 
-1. In one game with Complementary: `stage the_nether`, `film ghasts --height 360`, and look at the far ghasts
-   over time (`look.py follow out.jpg ghasts ghast13,ghast10 5,100,280`; `run Doubles type=ghast` lists every
-   figure of a kind); then film it, and `piglins` right after
-   `stage the_nether --only piglins`, since they walk away.
-2. In the same game: `stage the_end`, look at `islands` and `endermen`. Voxy may draw its islands without the
-   pack there ("undefined variable inIceCaves" in the log): `SULFUR_CAVE_FOG=false` is meant to cure it.
-   The names of two endermen the mod guesses are in the scene's `marks`: they come from the seed.
-3. One game per pack (each pack loaded again takes 1 to 1.5 GB that never comes back): Photon first, with
+1. One game per pack (each pack loaded again takes 1 to 1.5 GB that never comes back): Photon first, with
    `stage overworld` and all its takes, then Complementary, none, BSL, Solas, then Distant Horizons.
-4. `open_far` has the mod off, so no far terrain depth for the wave that uncovers it: film its first 84 frames
-   once more with the mod on and put the depth files in `<takes>/open_far.mp4.depth/`. Without them the wave
-   goes over a flat land.
-5. Look at pictures of every take, then `python edit.py --language en` and `--language fr`, and a 1080p one.
-6. Bring in `develop` before the pull request (draft, into `develop`): it holds later fixes of far mobs, and
-   the jar filmed with should have them.
+   The options written for Complementary in the Nether (`AMBIENT_MULT`) hold in the Overworld too: look at
+   `compat_complementary` small first, and give it options of its own if it is too bright.
+2. Look at pictures of every take, then `python edit.py --language en` and `--language fr`, and a 1080p one.
+3. To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk
+   away. To film the End again: the endermen named in the scene's `marks` are the mod's guesses, which come
+   from the seed; one is only there in the chunks this client does not hold.
+4. Bring in `develop` before the pull request (draft, into `develop`): it holds later fixes of far mobs, and
+   the jar filmed with should have them (last brought in on 27 December).
 
 ## What was learnt the hard way
 
@@ -92,6 +89,11 @@ edit ran from end to end on drafts, in English and French. Nobody has listened t
   black at a fresh start with Photon: `run Shaders`.
 - Far copies follow the server's mob about five ticks late, and the server's word on the farthest comes every
   7.5 s: hence `Copies.jump` as a take starts.
+- Far mobs drawn twice were Voxygen's doing: it has the server send every mob as far as its land, 900 blocks,
+  and the game draws them beside the mod's copies. The filming game runs without it.
+- Monsters are never shared by the server: filmed from their places, the far ghasts were not there at all until
+  the player had been sent to meet them (`Meeting`), from 45 blocks and no closer than 32, or they are forgotten.
+- The far land was coarse in the first seconds of a take: cured by whole frames (`WholeFrames`), which also film faster.
 - The game sends ghasts, cows, horses and villagers to 160 blocks, endermen, piglins and pillagers to 128;
   past that the mod's copies are what is filmed. It remembers 2000 mobs: stage fewer.
 - Guessed mobs are never drawn in chunks the client holds: at a render distance of 12 they start 210 blocks away.
