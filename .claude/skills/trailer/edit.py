@@ -153,7 +153,8 @@ def blurred(frame: np.ndarray, noted: list[dict], i: int, shutter: float = 0.9) 
     moved = np.abs(cv2.perspectiveTransform(corners, turn(before, after, w, h)) - corners).max() * 1440 / h
     if moved < 9:
         return frame
-    count = int(min(24, 3 + moved / 7))
+    # Close enough that a point of light leaves a line, not dots.
+    count = int(min(90, 3 + moved / 4))
     total = np.zeros((h, w, 3), np.uint16)
     for k in range(count):
         there = pose(noted, i + ((k + 0.5) / count - 0.5) * shutter)
