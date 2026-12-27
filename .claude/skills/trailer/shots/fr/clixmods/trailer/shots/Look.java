@@ -27,7 +27,7 @@ public final class Look implements Script {
         if (a.has("time")) Director.command("time set " + a.get("time").getAsInt());
         Settings.apply(a.getAsJsonObject("settings"), !a.has("voxy") || a.get("voxy").getAsBoolean());
         Director.client(minecraft -> {
-            minecraft.options.renderDistance().set(a.has("chunks") ? a.get("chunks").getAsInt() : 12);
+            Stage.distances(minecraft, a.has("chunks") ? a.get("chunks").getAsInt() : Stage.CHUNKS, a.has("entities") ? a.get("entities").getAsDouble() : 1);
             minecraft.options.particles().set(ParticleStatus.MINIMAL);
             return null;
         });

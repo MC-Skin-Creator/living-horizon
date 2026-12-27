@@ -27,6 +27,8 @@ import java.util.UUID;
 public final class Meeting implements Script {
     /** Blocks: how near a mob is met, and how far from everyone the player stands for it. */
     private static final double NEAR = 105, CLEAR = 45;
+    /** The film's render distance has the server send mobs up to 32 blocks only. */
+    private static final int CHUNKS = 12;
 
     @Override
     public Object run(JsonObject a) throws Exception {
@@ -35,6 +37,11 @@ public final class Meeting implements Script {
 
     /** Meets every one of a dimension's cast this client does not know; how many stops it took. */
     static int all(String dimension) throws Exception {
+        int chunks = Director.client(minecraft -> minecraft.options.renderDistance().get());
+        Director.client(minecraft -> {
+            Stage.distances(minecraft, CHUNKS, 1);
+            return null;
+        });
         int stops = 0;
         for (Map<UUID, Vec3> unknown = strangers(dimension); !unknown.isEmpty() && stops < 30; unknown = strangers(dimension)) {
             Vec3 stand = clear(unknown.values().iterator().next(), cast(dimension));
@@ -47,6 +54,10 @@ public final class Meeting implements Script {
             while (System.nanoTime() < until && !Director.client(minecraft -> live().containsAll(expected))) Thread.sleep(100);
             stops++;
         }
+        Director.client(minecraft -> {
+            Stage.distances(minecraft, chunks, 1);
+            return null;
+        });
         return stops;
     }
 

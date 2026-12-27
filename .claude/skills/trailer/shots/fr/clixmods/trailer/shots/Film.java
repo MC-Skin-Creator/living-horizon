@@ -42,10 +42,10 @@ public final class Film implements Script {
         if (a.has("time")) Director.command("time set " + a.get("time").getAsInt());
         if (a.has("commands")) for (JsonElement command : a.getAsJsonArray("commands")) Director.command(command.getAsString());
         Settings.apply(a.getAsJsonObject("settings"), !a.has("voxy") || a.get("voxy").getAsBoolean());
-        int distance = a.has("chunks") ? a.get("chunks").getAsInt() : 12;
+        int distance = a.has("chunks") ? a.get("chunks").getAsInt() : Stage.CHUNKS;
         boolean names = a.has("names") && a.get("names").getAsBoolean();
         Director.client(minecraft -> {
-            minecraft.options.renderDistance().set(distance);
+            Stage.distances(minecraft, distance, a.has("entities") ? a.get("entities").getAsDouble() : 1);
             // Spores and ash an arm's length from the lens are blots as wide as a house a mile away.
             minecraft.options.particles().set(a.has("particles") ? ParticleStatus.ALL : ParticleStatus.MINIMAL);
             return null;
@@ -95,7 +95,7 @@ public final class Film implements Script {
         List<Actor> actors = Director.client(minecraft -> Actor.enter(minecraft.level, near, start - lead));
         List<Actor.Mount> horses = !a.has("horses") ? List.of()
                 : Director.client(minecraft -> Actor.herd(minecraft.level, a.getAsJsonObject("horses"), start - lead));
-        List<JsonObject> flocks = objects(a, "flocks");
+        List<JsonObject> flocks = objects(a, "flocks"), eggs = objects(a, "eggs");
         // Asked for with the name of a kind: every figure of it, halfway through.
         JsonArray doubles = new JsonArray();
         try {
@@ -162,11 +162,15 @@ public final class Film implements Script {
                     online.forEach(player -> player.at(level, start + t));
                 }
 
+                private boolean sent;
+
                 @Override
                 public void frame(Minecraft minecraft, double t) {
                     // At the lead's first frame: they are on their way when the film begins.
-                    if (!flocks.isEmpty()) Flocks.send(minecraft, flocks, start + t);
-                    flocks.clear();
+                    if (!sent && !flocks.isEmpty()) Flocks.send(minecraft, flocks, start + t);
+                    if (!sent) Eggs.send(minecraft, eggs, start + t);
+                    sent = true;
+                    Eggs.keep(eggs);
                 }
 
                 @Override
@@ -188,7 +192,12 @@ public final class Film implements Script {
             Online.leave(online);
             if (a.has("resting")) Resting.leave();
             if (a.has("flocks")) Flocks.leave();
+            Eggs.leave();
             Director.hideHud(true);
+            Director.client(minecraft -> {
+                Stage.distances(minecraft, distance, 1);
+                return null;
+            });
         }
     }
 

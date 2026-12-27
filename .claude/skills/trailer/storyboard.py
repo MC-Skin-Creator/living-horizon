@@ -21,9 +21,8 @@ class Text:
     words: dict[str, str]
     start: float
     end: float
-    where: str = "low"  # low, middle, high
+    where: str | float = "low"  # low, middle, high, or how far down the picture
     size: float = 1.0
-    weight: int = 700
 
 
 @dataclass
@@ -49,6 +48,37 @@ class Label:
 
 
 @dataclass
+class Slider:
+    """One of the game's sliders, with its words: where its handle is, 0 to 1, or how it goes there."""
+    words: dict[str, str]
+    at: float = 0
+    wide: int = 150
+    # Dragged to: (beat it starts, beat it is there, where, what it then says).
+    drag: tuple[float, float, float, dict[str, str]] | None = None
+
+
+@dataclass
+class Sliders:
+    """The game's sliders over the picture, side by side."""
+    list: list[Slider]
+    start: float
+    end: float
+    y: float = 0.86
+
+
+@dataclass
+class Badges:
+    """Mods by their logos, in a row, their names under them."""
+    list: list[str]
+    start: float
+    end: float
+    y: float = 0.5
+    tall: int = 190
+    step: int = 620  # from one to the next
+    middle: float = 0.5
+
+
+@dataclass
 class Shot:
     name: str
     first: int
@@ -58,6 +88,7 @@ class Shot:
     texts: list[Text] = field(default_factory=list)
     labels: list[Label] = field(default_factory=list)
     small: list[Small] = field(default_factory=list)
+    sliders: list["Sliders"] = field(default_factory=list)
     extras: dict = field(default_factory=dict)
 
 
@@ -92,115 +123,135 @@ def en_fr(en: str, fr: str) -> dict[str, str]:
 
 TAGLINE = en_fr("Life, as far as you can see.", "La vie, à perte de vue.")
 
+# What the game itself is set to, all along: what it has least of. It is said in its own words, on its own sliders.
+RENDER, SIMULATION = en_fr("Render Distance: 2 Chunks", "Distance d'affichage : 2 chunks"), en_fr("Simulation Distance: 5 Chunks", "Distance de simulation : 5 chunks")
+GAME = [Slider(RENDER, 0.0), Slider(SIMULATION, 0.0)]
+# The mods whose logos are shown: each from its own file (logos.py).
+FAR = ["Voxy", "Distant Horizons"]
+
 SHOTS = [
     # One flight, never cut, over one valley. The world comes to it in three times: the game's own
     # render distance, the far terrain of Voxy, then life.
-    Shot("opening", at(1), 10 * BAR, [(0, "open_near"), (2 * BAR, "open_far"), (6 * BAR, "open_life")], [
-        Text(en_fr("This is your render distance.", "Voici votre distance d'affichage."), 2, 7.6),
-        Text(en_fr("Voxy and Distant Horizons go *further.*", "Voxy et Distant Horizons vont *plus loin.*"), 9.6, 15.6),
-        Text(en_fr("But out there, *nothing lives.*", "Mais là-bas, *rien ne vit.*"), 17.4, 23),
-    ], extras={"logo": {"start": 27.4, "end": 39.4, "y": 0.3, "wide": 0.6, "under": TAGLINE}, "dark": [(0, 1.5)]}),
+    Shot("opening", at(1), 11 * BAR, [(0, "open_near"), (3 * BAR, "open_far"), (6 * BAR, "open_life")], [
+        Text(en_fr("This is your render distance.", "Voici votre distance d'affichage."), 1.2, 10.9, 0.735),
+        Text(en_fr("Voxy and Distant Horizons go *further.*", "Voxy et Distant Horizons vont *plus loin.*"), 13.6, 19),
+        Text(en_fr("But out there, *nothing lives.*", "Mais là-bas, *rien ne vit.*"), 19.6, 23.7),
+        Text(en_fr("Same settings. *Living Horizon takes over.*", "Mêmes réglages. *Living Horizon prend le relais.*"), 37.4, 43.7, 0.735),
+    ], sliders=[Sliders(GAME, 2.2, 10.9), Sliders(GAME, 38.2, 43.7)],
+        extras={"logo": {"start": 27.6, "end": 36.8, "y": 0.29, "wide": 0.6, "under": TAGLINE}, "badges": [Badges(FAR, 13.8, 19, 0.62)], "dark": [(0, 1.5)]}),
     # Things to look for, each found where it is: far away. A wide view, then the eye goes there.
-    Shot("village", at(11), 2 * BAR, [(0, "village")], [
-        Text(en_fr("A village *on the horizon.*", "Un village *à l'horizon.*"), 0.4, 7.6)],
-        [Label("village", en_fr("Village", "Village"), 0.8, 3.2, stem=150)]),
-    Shot("pillagers", at(13), 2 * BAR, [(0, "pillagers")], [
-        Text(en_fr("See pillagers *before they see you.*", "Voyez les pillards *avant qu'ils ne vous voient.*"), 0.4, 7.6)],
-        [Label("pillagers", en_fr("Pillagers", "Pillards"), 0.8, 7.4, stem=130)]),
-    Shot("spyglass", at(15), BAR, [(0, "lookout")], [
+    Shot("village", at(12), 3 * BAR, [(0, "village")], [
+        Text(en_fr("A village, *1,500 blocks away.*", "Un village, *à 1 500 blocs.*"), 5.6, 11.7)],
+        [Label("village", en_fr("Village", "Village"), 0.8, 3.6, stem=150)]),
+    Shot("pillagers", at(15), 2 * BAR, [(0, "pillagers")], [
+        Text(en_fr("See pillagers *before they see you.*", "Voyez les pillards *avant qu'ils ne vous voient.*"), 0.4, 7.7)],
+        [Label("pillagers", en_fr("Pillagers", "Pillards"), 0.8, 7.5, stem=130)]),
+    Shot("spyglass", at(17), BAR, [(0, "lookout")], [
         Text(en_fr("Looking for a horse?", "Vous cherchez un cheval ?"), 0.4, 3.9)]),
-    Shot("horses", at(16), BAR, [(0, "horses")], [],
+    Shot("horses", at(18), BAR, [(0, "horses")], [],
          [Label("horse", en_fr("Horse", "Cheval"), 1.7, 3.95, stem=110)], extras={"spyglass": 0.0}),
-    Shot("ride", at(17), 2 * BAR, [(0, "ride")]),
+    Shot("ride", at(19), 2 * BAR, [(0, "ride")]),
     # One cow, one shot, no cut: as far as one likes.
-    Shot("daisy", at(19), 4 * BAR, [(0, "daisy")], [
+    Shot("daisy", at(21), 5 * BAR, [(0, "daisy")], [
         Text(en_fr("How far can you see?", "Jusqu'où voyez-vous ?"), 0.4, 5, "high"),
-        Text(en_fr("*No limit.*", "*Sans limite.*"), 12.9, 15.4, "high", 1.75, 800)],
-        [Label("daisy", en_fr("Daisy the cow", "Marguerite la vache"), 0.4, 12.0, distance=False, stem=120)],
-        extras={"gauge": {"mark": "daisy", "start": 0.8, "end": 15.4, "most": 3000, "stops": [
-            (68, en_fr("vanilla stops drawing her", "le jeu cesse de l'afficher"), -1), (192, en_fr("render distance", "distance d'affichage"), 1)]},
-            "into": (14.8, 16)}),
-    Shot("ghasts", at(23), 2 * BAR, [(0, "ghasts")], [
-        Text(en_fr("The Nether", "Le Nether"), 0.5, 4.6, "middle", 2.2, 800)],
+        Text(en_fr("*No limit.*", "*Sans limite.*"), 12.9, 18.9, "high", 1.75),
+        Text(en_fr("You set the distance to suit your PC.", "Vous réglez la distance, selon votre PC."), 14.2, 18.9, 0.755, 0.8)],
+        [Label("daisy", en_fr("Daisy the cow", "Marguerite la vache"), 0.4, 11.7, distance=False, stem=120)],
+        sliders=[Sliders([Slider(en_fr("Mob Render Distance: 3000 Blocks", "Distance d'affichage des créatures : 3000 blocs"), 0.75, 310,
+                                 (15.8, 17.2, 1.0, en_fr("Mob Render Distance: Unlimited", "Distance d'affichage des créatures : Illimitée")))], 14.4, 18.9)],
+        extras={"counter": {"mark": "daisy", "start": 0.8, "end": 14}, "into": (18.8, 20)}),
+    Shot("ghasts", at(26), 2 * BAR, [(0, "ghasts")], [
+        Text(en_fr("The Nether", "Le Nether"), 0.5, 4.6, "middle", 2.4)],
         [Label("ghast", en_fr("Ghast", "Ghast"), 4.4, 7.9)], extras={"from": (0, 1.6)}),
-    Shot("piglins", at(25), 2 * BAR, [(0, "piglins")], [
+    Shot("piglins", at(28), 2 * BAR, [(0, "piglins")], [
         Text(en_fr("Every piglin, *across the lava.*", "Chaque piglin, *par-delà la lave.*"), 0.4, 7.6)],
          [Label("piglins", en_fr("Piglins", "Piglins"), 0.8, 7.6)]),
-    Shot("islands", at(27), 2 * BAR, [(0, "islands")], [
-        Text(en_fr("The End", "L'End"), 0.5, 5.4, "middle", 2.2, 800)], extras={"dark": [(0, 0.8)]}),
-    Shot("endermen", at(29), 2 * BAR, [(0, "endermen")], [
-        Text(en_fr("Endermen *on every island,*", "Des Endermen *sur chaque île,*"), 0.2, 3.9),
-        Text(en_fr("even where *no one has ever been.*", "même là où *personne n'est jamais allé.*"), 4.0, 7.7)],
-        [Label("first", en_fr("Enderman", "Enderman"), 0.2, 1.5), Label("second", en_fr("Enderman", "Enderman"), 2.1, 3.5),
-         Label("third", en_fr("Enderman", "Enderman"), 4.2, 7.7)]),
-    Shot("players", at(31), 2 * BAR, [(0, "players")], [
-        Text(en_fr("Your friends, *at any distance.*", "Vos amis, *à n'importe quelle distance.*"), 0.4, 7.6)],
-        [Label("player", {"en": "Alex", "fr": "Alex"}, 0.8, 7.6, stem=180)],
-        [Small(en_fr("with the mod on the server too", "avec le mod aussi sur le serveur"), 1.4, 7.6)], extras={"follows": 4}),
-    Shot("camp", at(33), 2 * BAR, [(0, "camp")], [
+    # One island, the next, one on the horizon: one take, never cut.
+    Shot("endermen", at(30), 5 * BAR, [(0, "endermen")], [
+        Text(en_fr("The End", "L'End"), 0.5, 6.4, "middle", 2.4),
+        Text(en_fr("Endermen *on every island,*", "Des Endermen *sur chaque île,*"), 8.9, 13.7),
+        Text(en_fr("even where *no one has ever been.*", "même là où *personne n'est jamais allé.*"), 14.9, 19.7)],
+        [Label("first", en_fr("Enderman", "Enderman"), 8.8, 10.9), Label("second", en_fr("Enderman", "Enderman"), 11.8, 13.9),
+         Label("third", en_fr("Enderman", "Enderman"), 14.8, 19.7)], extras={"dark": [(0, 0.8)]}),
+    # Three of them in one picture, then each.
+    Shot("players", at(35), 5 * BAR, [(0, "players")], [
+        Text(en_fr("Your friends, *at any distance.*", "Vos amis, *à n'importe quelle distance.*"), 0.4, 19.7)],
+        [Label("camp", {"en": "Kai", "fr": "Kai"}, 1, 9.1, stem=150), Label("summit", {"en": "Ari", "fr": "Ari"}, 2, 5.0, stem=150),
+         Label("summit", {"en": "Ari", "fr": "Ari"}, 10.6, 14.1, stem=150), Label("sky", {"en": "Alex", "fr": "Alex"}, 3, 5.0, stem=150),
+         Label("sky", {"en": "Alex", "fr": "Alex"}, 15.6, 19.7, stem=180)],
+        [Small(en_fr("with the mod on the server too", "avec le mod aussi sur le serveur"), 1.4, 19.7)], extras={"follows": 16}),
+    Shot("camp", at(40), 2 * BAR, [(0, "camp")], [
         Text(en_fr("Logged off? *They live on.*", "Déconnectés ? *Leur vie continue.*"), 0.4, 7.6)]),
-    Shot("birds", at(35), BAR, [(0, "birds")], [
-        Text(en_fr("Birds *fill the sky.*", "Des oiseaux *plein le ciel.*"), 0.2, 3.9)]),
-    # One view, whatever draws it.
-    Shot("compat", at(36), 3 * BAR, [(k * 2 * BEAT, f"compat_{name}") for k, name in enumerate(("voxy", "dh", "photon", "bsl", "complementary", "solas"))],
+    Shot("birds", at(42), 3 * BAR, [(0, "birds")], [
+        Text(en_fr("Birds *fill the sky.*", "Des oiseaux *plein le ciel.*"), 0.6, 11.6)]),
+    # One view, whatever draws it; and the mods whose mobs, looks or menus it goes along with.
+    Shot("compat", at(45), 3 * BAR, [(k * 2 * BEAT, f"compat_{name}") for k, name in enumerate(("voxy", "dh", "photon", "bsl", "complementary", "solas"))],
          extras={"cuts": True, "names": {"heading": en_fr("Works with", "Compatible avec"), "start": 0, "end": 12.2, "list": [
-             (0, "Voxy"), (2, "Distant Horizons"), (4, "Photon"), (6, "BSL"), (8, "Complementary"), (10, "Solas")]}}),
-    Shot("outro", at(39), 5 * BAR, [(0, "outro")], small=[
-        Small(en_fr("Fabric  ·  Quilt  ·  NeoForge  ·  Forge", "Fabric  ·  Quilt  ·  NeoForge  ·  Forge"), 6, 18.4, 0.8, 1.5),
-        Small(en_fr("Minecraft 1.20 to 26.4", "Minecraft 1.20 à 26.4"), 6.5, 18.4, 0.848, 1.5),
-        Small(en_fr("Modrinth  ·  CurseForge  ·  Nexus Mods", "Modrinth  ·  CurseForge  ·  Nexus Mods"), 7, 18.4, 0.896, 1.5),
+             (0, "Voxy"), (2, "Distant Horizons"), (4, "Photon"), (6, "BSL"), (8, "Complementary"), (10, "Solas")]},
+             "badges": [Badges(["Iris", "Sodium", "GeckoLib", "Useless Reptile", "Entity Model Features", "Entity Texture Features"], 1, 12.2, 0.84, 96, 264, 0.67)]}),
+    Shot("outro", at(48), 6 * BAR, [(0, "outro")], labels=[Label("first", {"en": "Alex", "fr": "Alex"}, 1.4, 8.4, stem=130)], small=[
+        Small(en_fr("Fabric  ·  Quilt  ·  NeoForge  ·  Forge", "Fabric  ·  Quilt  ·  NeoForge  ·  Forge"), 11, 22.4, 0.79, 1.5),
+        Small(en_fr("Minecraft 1.20 to 26.4", "Minecraft 1.20 à 26.4"), 11.5, 22.4, 0.842, 1.5),
+        Small(en_fr("Modrinth  ·  CurseForge  ·  Nexus Mods", "Modrinth  ·  CurseForge  ·  Nexus Mods"), 12, 22.4, 0.894, 1.5),
         Small(en_fr("Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
-                    "Produit non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux."), 8, 18.4, 0.965, 0.62)],
-        extras={"logo": {"start": 2, "end": 18.8, "y": 0.27, "wide": 0.66, "under": TAGLINE}, "dark": [(20, 17.6)]}),
-    Shot("button", at(44), BAR, [(0, "button")], [], [], extras={"dark": [(0, 0.35), (4, 3.2)]}),
+                    "Produit non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux."), 13, 22.4, 0.965, 0.75)],
+        extras={"logo": {"start": 6.4, "end": 22.8, "y": 0.2, "wide": 0.62, "under": TAGLINE}, "dark": [(24, 21.6)]}),
+    Shot("button", at(54), BAR, [(0, "button")], [], [], extras={"dark": [(0, 0.35), (4, 3.2)]}),
 ]
+# The shots filmed at the game's least, which say so in a corner.
+SETTINGS = [name for name in ("village", "pillagers", "horses", "ride", "daisy", "ghasts", "piglins", "endermen", "players", "birds")]
 
 SNAP = 1.75 / 0.6  # the beat an eye starts to go far away; it is there on the fourth
 RUSH = "rush:0.65"
 
 SOUNDS = [
-    Cue("opening", 8, "wave:1.5", -11), Cue("opening", 24, "wave:1.5", -7),
+    Cue("opening", 12, "wave:1.5", -11), Cue("opening", 24, "wave:2.2", -6),
     Cue("opening", 25.3, "mob/sheep/say1", -13, -0.4, 0.45), Cue("opening", 26.5, "mob/cow/say2", -13, 0.35, 0.45), Cue("opening", 28.9, "mob/sheep/say3", -15, 0.5, 0.5),
     Cue("opening", 31.1, "mob/horse/idle2", -16, -0.3, 0.5), Cue("opening", 33.6, "mob/cow/say4", -15, -0.5, 0.45), Cue("opening", 36.3, "mob/sheep/say2", -14, 0.2, 0.4),
-    Cue("village", SNAP, RUSH, -13), Cue("village", 4, "block/bell/bell_use01", -10, 0, 0.35), Cue("village", 5.3, "mob/villager/idle1", -13, -0.3, 0.3),
-    Cue("village", 6.7, "mob/villager/yes2", -14, 0.35, 0.3),
+    Cue("opening", 38.9, "mob/horse/idle1", -15, 0.4, 0.4), Cue("opening", 41.4, "mob/sheep/say1", -15, -0.3, 0.4), Cue("opening", 2.2, "random/click", -24), Cue("opening", 38.2, "random/click", -24),
+    Cue("village", 2.1 / 0.6, "rush:1.3", -13), Cue("village", 5.9, "block/bell/bell_use01", -10, 0, 0.35), Cue("village", 7.4, "mob/villager/idle1", -13, -0.3, 0.3),
+    Cue("village", 9.3, "mob/villager/yes2", -14, 0.35, 0.3), Cue("village", 10.8, "mob/villager/idle2", -15, -0.1, 0.35),
     Cue("pillagers", 0.1, "event/raid/raidhorn_02", -14, 0.2, 0.5), Cue("pillagers", SNAP, RUSH, -13), Cue("pillagers", 5, "mob/pillager/idle2", -13, 0.1, 0.35),
     Cue("spyglass", 1.75, "item/spyglass/use", -7),
     Cue("horses", 0.2, "mob/sheep/say2", -17, -0.3, 0.5), Cue("horses", 2.0, "mob/horse/idle1", -12, 0.1, 0.35),
     *[Cue("ride", 0.25 * k, f"mob/horse/gallop{1 + k * 3 % 4}", -17 + 2.5 * (k % 4 == 0), (-0.5, 0.3, -0.1, 0.55)[k % 4], 0.1, 0.94 + 0.04 * (k * 5 % 4)) for k in range(32)],
     Cue("ride", 2.1, "mob/horse/breathe2", -13, 0.3, 0.1), Cue("ride", 5.2, "mob/horse/idle3", -13, -0.4, 0.2),
-    Cue("daisy", 0.4, "mob/cow/say1", -8), Cue("daisy", 11.67, RUSH, -10), Cue("daisy", 13.2, "mob/cow/say3", -10, 0, 0.35),
-    Cue("daisy", 12.9, "portal/trigger", -13, length=2.6, rises=0.8, falls=0.6),
+    Cue("daisy", 0.4, "mob/cow/say1", -8), Cue("daisy", 11.67, RUSH, -10), Cue("daisy", 13.2, "mob/cow/say3", -10, 0, 0.35), Cue("daisy", 17.2, "random/click", -20),
+    Cue("daisy", 16.9, "portal/trigger", -13, length=2.6, rises=0.8, falls=0.6),
     Cue("ghasts", 0, "portal/travel", -17, length=2.2, falls=1.6), Cue("ghasts", 1.3, "mob/ghast/moan3", -11, -0.35, 0.5), Cue("ghasts", 4.6, "mob/ghast/moan5", -9, 0.2, 0.35),
     Cue("ghasts", 0, "liquid/lava", -20, length=9.4, rises=0.5, falls=0.6),
     Cue("piglins", 0.6, "mob/piglin/idle1", -14, -0.4, 0.3), Cue("piglins", 1.9, "mob/piglin/idle3", -14, 0.3, 0.3), Cue("piglins", 3.4, "mob/piglin/jealous2", -14, -0.1, 0.3),
     Cue("piglins", 5.0, "mob/piglin/celebrate1", -13, 0.4, 0.3), Cue("piglins", 6.6, "mob/piglin/idle5", -15, -0.3, 0.3),
-    Cue("islands", 0.1, "ambient/weather/end_flash1", -13, 0, 0.3),
-    # The eye goes from one island to the next in the wink of their own teleport.
-    Cue("endermen", 0.5, "mob/endermen/idle2", -13, -0.3, 0.35), Cue("endermen", 1.7, "mob/endermen/portal", -12, 0.3, 0.3), Cue("endermen", 3.7, "mob/endermen/portal2", -12, -0.3, 0.3),
-    Cue("endermen", 4.9, "mob/endermen/idle4", -13, 0.2, 0.4),
-    Cue("players", 0, "item/elytra/elytra_loop", -17, length=4.7, rises=0.4, falls=0.5), Cue("players", SNAP, RUSH, -13),
+    Cue("endermen", 0.1, "ambient/weather/end_flash1", -13, 0, 0.3), Cue("endermen", 4.6 / 0.6, "rush:0.75", -13), Cue("endermen", 6.5 / 0.6, "rush:0.65", -13), Cue("endermen", 8.3 / 0.6, "rush:0.65", -13),
+    Cue("endermen", 9.4, "mob/endermen/idle2", -13, -0.3, 0.3), Cue("endermen", 12.4, "mob/endermen/idle4", -14, 0.2, 0.4), Cue("endermen", 16.2, "mob/endermen/idle1", -15, 0, 0.5),
+    Cue("players", 0, "item/elytra/elytra_loop", -21, 0.2, 0.4, length=12, rises=0.8, falls=0.8), Cue("players", 2.75 / 0.6, "rush:0.8", -13), Cue("players", 5.5 / 0.6, "rush:1", -13),
+    Cue("players", 8.5 / 0.6, "rush:1", -13), Cue("players", 6.6, "block/campfire/crackle2", -15, 0, 0.2), Cue("players", 7.9, "block/campfire/crackle4", -15, 0.1, 0.2),
     *[Cue("camp", beat, f"block/campfire/crackle{1 + k % 6}", -12, 0.15, 0.05) for k, beat in enumerate((0.1, 1.2, 2.5, 3.5, 4.8, 5.9, 7.0))],
-    Cue("birds", 0.1, "mob/parrot/fly2", -14, -0.4, 0.2), Cue("birds", 1.3, "mob/parrot/fly5", -14, 0.3, 0.2), Cue("birds", 2.6, "mob/parrot/fly7", -15, 0.6, 0.3),
+    *[Cue("birds", beat, f"mob/parrot/fly{n}", gain, pan, 0.2) for beat, n, gain, pan in ((0.1, 2, -14, -0.4), (1.3, 5, -14, 0.3), (2.6, 7, -15, 0.6), (4.6, 3, -14, 0.5), (5.5, 6, -14, 0.1),
+                                                                                       (6.6, 2, -15, 0.4), (7.7, 5, -13, -0.5), (8.8, 7, -14, -0.2), (10.1, 4, -15, 0.2))],
     *[Cue("compat", 2 * k, "item/spyglass/stop", -14) for k in range(6)],
+    Cue("outro", 0, "item/elytra/elytra_loop", -13, 0, 0.1, length=7, rises=0.05, falls=5.5),
     Cue("button", 1.0, "mob/cow/say1", -5),
 ]
 
 NO_LIFE = {"settings": {"enabled": False, "distantMobs": False, "distantEntities": False, "offlinePlayers": False, "skyBirds": False}}
 WAVE = 84  # frames a wave takes to reach the horizon
+WAVES = {"open_life": 132}  # the one that brings life takes its time
+# None of the game's own mobs near the camera: what lives comes with the light.
+EMPTY = {**NO_LIFE, "entities": 0}
 
 TAKES = {
     # In a game without Voxy (`game --far none`): Photon draws the fog of the render distance only there.
-    "open_near": Film("opening", 0, 2 * BAR + WAVE, {**NO_LIFE, "voxy": False}),
-    "open_far": Film("opening", 2 * BAR, 4 * BAR + WAVE, NO_LIFE),
-    "open_far_depth": Film("opening", 2 * BAR, WAVE, {"depth": [[0, WAVE]]}),
-    "open_life": Film("opening", 6 * BAR, 4 * BAR, {"depth": [[0, WAVE]]}),
+    "open_near": Film("opening", 0, 3 * BAR + WAVE, {**EMPTY, "voxy": False}),
+    "open_far": Film("opening", 3 * BAR, 3 * BAR + WAVES["open_life"], EMPTY),
+    "open_far_depth": Film("opening", 3 * BAR, WAVE, {"depth": [[0, WAVE]]}),
+    "open_life": Film("opening", 6 * BAR, 5 * BAR, {"depth": [[0, WAVES["open_life"]]]}),
     **{name: Film(name, 0, frames) for name, frames in (
-        ("village", 2 * BAR), ("pillagers", 2 * BAR), ("lookout", BAR), ("horses", BAR), ("ride", 2 * BAR), ("daisy", 4 * BAR), ("ghasts", 2 * BAR),
-        ("piglins", 2 * BAR), ("islands", 2 * BAR), ("endermen", 2 * BAR), ("players", 2 * BAR), ("camp", 2 * BAR), ("birds", BAR), ("outro", 5 * BAR),
-        ("button", BAR))},
+        ("village", 3 * BAR), ("pillagers", 2 * BAR), ("lookout", BAR), ("horses", BAR), ("ride", 2 * BAR), ("daisy", 5 * BAR), ("ghasts", 2 * BAR),
+        ("piglins", 2 * BAR), ("endermen", 5 * BAR), ("players", 5 * BAR), ("camp", 2 * BAR), ("birds", 3 * BAR), ("outro", 6 * BAR), ("button", BAR))},
     "compat_voxy": Film("compat", 0, 72, pack="none"),
-    "compat_dh": Film("compat", 72, 72, pack="distanthorizons"),
+    # Its land comes up a little at a time.
+    "compat_dh": Film("compat", 72, 72, {"settle": 45}, pack="distanthorizons"),
     "compat_photon": Film("compat", 144, 72, pack="photon"),
     "compat_bsl": Film("compat", 216, 72, pack="bsl"),
     "compat_complementary": Film("compat", 288, 72, pack="complementary"),
@@ -211,35 +262,43 @@ TAKES = {
 # terrain's depth, and that take was filmed without the mod.
 DEPTHS = {"open_far": "open_far_depth"}
 
-# Light and colour given in the edit, by take; "then" is what they become between two frames of it.
+# Light and colour given in the edit, by take; "then" says what they become, each time between two frames of it.
 LOOKS: dict[str, dict] = {
-    "village": {"light": 1.05, "contrast": 0.5, "colour": 1.06},
-    "islands": {"light": 1.2, "contrast": 0.35},
-    # The lens goes through four hundred blocks of morning air.
-    "players": {"then": (108, 144, {"contrast": 0.55, "colour": 1.16})},
+    # Fifteen hundred blocks of morning air, once the lens goes through them.
+    "village": {"light": 1.05, "contrast": 0.4, "colour": 1.06, "then": [(126, 216, {"clear": 0.78, "lift": 1.5, "contrast": 0.12, "colour": 0.98})]},
+    "horses": {"clear": 0.5, "lift": 1.2, "contrast": 0.2},
+    # The haze over the camp; against the sky, where there is no ground to find it on, a plain hand.
+    "players": {"then": [(165, 219, {"clear": 0.6, "lift": 1.3, "contrast": 0.15, "colour": 1.0}), (330, 390, {"contrast": 0.55, "colour": 1.12})]},
     "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
+    # Some of the gold of the evening taken off the herds.
+    "outro": {"clear": 0.35, "lift": 1.1, "contrast": 0.1},
     # The packs one after the other, each as clear as the next.
     "compat_voxy": {"contrast": 0.4, "colour": 1.15},
     "compat_complementary": {"contrast": 0.5, "colour": 1.1},
     "compat_solas": {"contrast": 0.55, "colour": 1.05},
-    # Half a kilometre of haze between the eye and the last island.
-    "endermen": {"light": 1.55, "contrast": 0.9, "colour": 0.82},
+    # Out of the dark for the first island, then a mile of haze between the eye and the last one.
+    "endermen": {"light": 1.2, "contrast": 0.3, "then": [
+        (276, 318, {"clear": 0.4, "lift": 1.4, "light": 1.3, "contrast": 0.3}), (392, 430, {"clear": 0.7, "lift": 1.5, "light": 1.2, "contrast": 0.4, "colour": 0.9})]},
+    "piglins": {"clear": 0.4, "lift": 1.5, "contrast": 0.2},
     # Three kilometres of it, once the lens goes there: most of the blue air is taken off, and the sand and the
     # cow have the colours they had up close.
-    "daisy": {"then": (420, 448, {"air": (0.404, 0.492, 0.59), "gain": (1.226, 1.371, 2.03), "contrast": 0.3, "colour": 1.05})},
+    "daisy": {"then": [(420, 448, {"air": (0.404, 0.492, 0.59), "gain": (1.226, 1.371, 2.03), "contrast": 0.3, "colour": 1.05})]},
 }
-PLAIN = {"air": (0, 0, 0), "gain": (1, 1, 1), "light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}
+# "clear" takes the haze off where it is, as thick as it is there, and "lift" gives the light it took.
+PLAIN = {"clear": 0, "lift": 1, "air": (0, 0, 0), "gain": (1, 1, 1), "light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}
 
 
 def look(take: str, i: int) -> dict:
     """Light and colour of one frame of a take."""
+    def between(old, new, u: float):
+        return tuple(between(a, b, u) for a, b in zip(old, new)) if isinstance(old, tuple) else old + (new - old) * u
     given = {**PLAIN, **LOOKS.get(take, {})}
-    a, b, then = given.pop("then", (0, 1, {}))
-    u = min(1, max(0, (i - a) / (b - a)))
+    for a, b, then in given.pop("then", ()):
+        # What is not named again goes back to plain.
+        u = min(1, max(0, (i - a) / (b - a)))
+        given = {name: between(value, then.get(name, PLAIN[name]), u) for name, value in given.items()}
+    return given
 
-    def at(old, new):
-        return tuple(map(at, old, new)) if isinstance(old, tuple) else old + (new - old) * u
-    return {name: at(value, then.get(name, value)) for name, value in given.items()}
 
 FRAMES = max(shot.first + shot.frames for shot in SHOTS)
 
@@ -255,7 +314,7 @@ def check() -> None:
             film = TAKES[take]
             end = shot.takes[i + 1][0] if i + 1 < len(shot.takes) else shot.frames
             if i + 1 < len(shot.takes) and not shot.extras.get("cuts"):
-                end += WAVE  # still under the wave
+                end += WAVES.get(shot.takes[i + 1][1], WAVE)  # still under the wave
             assert film.start <= start and film.start + film.frames >= end, f"{take} is too short"
 
 

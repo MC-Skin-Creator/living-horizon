@@ -87,6 +87,12 @@ final class Actor extends RemotePlayer {
         });
     }
 
+    /** Whatever the entity distance: a take without the game's own mobs still has them. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return true;
+    }
+
     private double[] now() {
         double[] p = path.at(from + speed * (start + ticks / 20.0));
         if (Double.isNaN(p[1])) p[1] = height(level(), p[0], p[2], Math.toRadians(p[3]), speed);

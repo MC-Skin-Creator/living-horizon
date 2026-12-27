@@ -32,6 +32,28 @@ def lens(a: float, b: float, u: float) -> float:
     return math.degrees(2 * math.atan(math.exp(la + (lb - la) * u)))
 
 
+def glances(eye: Place, t: float, stops) -> View:
+    """From one place to several, never cut: each stop (when the eye leaves for it, when it is there, the place
+    looked at and the lens, both functions of the second). Where the way is long the lens opens first, as wide
+    as the way, then turns, then closes: one sees where it goes."""
+    def towards(place) -> np.ndarray:
+        d = np.asarray(place, float) - np.asarray(eye, float)
+        return d / np.linalg.norm(d)
+
+    way, fov = towards(stops[0][2](t)), stops[0][3](t)
+    for leaves, there, place, wide in stops[1:]:
+        if t <= leaves:
+            break
+        to, lasts = towards(place(t)), there - leaves
+        turn = math.degrees(math.acos(min(1.0, float(way @ to))))
+        open_to = max(fov, wide(t), min(56.0, 1.3 * turn))
+        fov = lens(lens(fov, open_to, ease(t, leaves, leaves + 0.55 * lasts)), wide(t), ease(t, leaves + 0.4 * lasts, there))
+        u = ease(t, leaves + 0.08 * lasts, leaves + 0.86 * lasts)
+        way = way * (1 - u) + to * u
+        way /= np.linalg.norm(way)
+    return tuple(eye), tuple(np.asarray(eye, float) + way * 100), fov
+
+
 def smooth(points, rounds: int = 3) -> list[list[float]]:
     """A way without corners, through about the same places."""
     p = np.array(points, float)
@@ -85,15 +107,17 @@ HORSES = [f'{{Variant:{coat}}}' for coat in COATS]
 WHITE = [6, 18]  # their ranks in a group of 24: the ones the eye finds first
 STILL = '{attributes:[{id:"minecraft:movement_speed",base:0.0d}]}'
 
-# In sight, head to foot, all along the village's close view; two or three together.
-SQUARE = [[-1453.5, 65, 699.5], [-1455.5, 65, 699.5], [-1444.5, 63, 704.5], [-1446.5, 63, 704.5], [-1444.5, 63, 706.5], [-1411.5, 63, 677.5], [-1411.5, 63, 675.5],
-          [-1434.5, 64, 676.5], [-1434.5, 64, 674.5], [-1436.5, 64, 675.5], [-1463.5, 64, 690.5], [-1463.5, 64, 692.5], [-1437.5, 69, 668.5], [-1435.5, 70, 668.5],
-          [-1449.5, 65, 691.5], [-1448.5, 65, 690.5], [-1450.5, 65, 692.5], [-1449.5, 65, 702.5], [-1451.5, 65, 702.5], [-1443.5, 64, 675.5], [-1445.5, 64, 676.5],
-          [-1445.5, 63, 711.5]]
+# In sight, head to foot, from the hill of cherry trees a mile away: on the terrace before the houses, behind
+# the market's stalls, up the street.
+SQUARE = [[-1476.5, 64, 675.5], [-1478.5, 63, 678.5], [-1478.5, 63, 680.5], [-1480.5, 63, 682.5], [-1485.5, 63, 684.5], [-1484.5, 64, 685.5], [-1484.5, 64, 687.5],
+          [-1478.5, 65, 693.5], [-1480.5, 65, 695.5], [-1480.5, 64, 696.5], [-1477.5, 65, 696.5], [-1452.5, 65, 695.5], [-1452.5, 65, 693.5], [-1478.5, 64, 700.5],
+          [-1479.5, 64, 702.5], [-1476.5, 64, 703.5], [-1477.5, 64, 705.5], [-1486.5, 63, 706.5], [-1486.5, 64, 707.5], [-1490.5, 63, 708.5], [-1477.5, 64, 707.5],
+          [-1486.5, 64, 709.5], [-1482.5, 64, 710.5], [-1485.5, 64, 712.5], [-1476.5, 64, 712.5], [-1474.5, 64, 714.5], [-1442.5, 63, 713.5], [-1415.5, 64, 704.5],
+          [-1414.5, 65, 702.5], [-1436.5, 68, 670.5], [-1436.5, 69, 667.5]]
 
 # Two in three stay where they are, look round and talk; the others walk about.
 VILLAGERS = [f'{{VillagerData:{{type:"minecraft:plains",profession:"minecraft:{profession}",level:{2 + i % 4}}}{"" if i % 3 == 2 else "," + STILL[1:-1]}}}'
-             for i, profession in enumerate(("librarian", "farmer", "fletcher", "cleric", "armorer", "cartographer", "shepherd", "butcher") * 3)]
+             for i, profession in enumerate(("librarian", "farmer", "fletcher", "cleric", "armorer", "cartographer", "shepherd", "butcher") * 4)]
 
 HERDS = [
     # The plain between the two rivers, as the opening flies over it and the lookout sees it.
@@ -108,8 +132,10 @@ HERDS = [
     Group("horses3", "horse", (-1890, 630), 22, 18, HORSES, gap=3.4),
     # The meadow below the snows, and the cliffs over it.
     Group("sheep7", "sheep", (-1420, 50), 24, 26, FLEECE), Group("goats", "goat", (-1640, 120), 40, 22, gap=4),
+    # Under the three who fly off, at the end.
+    Group("sheep8", "sheep", (-1668, 548), 24, 40, FLEECE), Group("pigs3", "pig", (-1656, 592), 15, 18),
     # The village's own people, and some more, where the shot sees them: it is meeting time.
-    Group("villagers", "villager", (-1437, 690), 26, 22, VILLAGERS, at=SQUARE),
+    Group("villagers", "villager", (-1437, 690), 26, len(SQUARE), VILLAGERS, at=SQUARE),
     Group("golem", "iron_golem", (-1440, 700), 8, 2, at=[[-1449.5, 64, 678.5], [-1440.5, 64, 707.5]]),
 ]
 
@@ -144,19 +170,22 @@ def curve(keys) -> Callable[[float], View]:
     return path
 
 
-# Down on the land at first, no horizon to see; the eye rises as the far land comes.
-OPENING = curve([(0, (-1440, 150, 915), (-1520, 56, 807.5), 60), (4.8, (-1478, 141, 868), (-1559, 70, 754), 62),
-                 (7.4, (-1507, 132, 833), (-1662, 84, 600), 64), (9.6, (-1530, 122, 800), (-1680, 80, 560), 60), (14.4, (-1590, 100, 726), (-1700, 76, 500), 54),
-                 (19.2, (-1640, 87, 640), (-1720, 80, 400), 50), (24, (-1692, 79.5, 520), (-1740, 86, 285), 48)])
+# Behind a player on the bank of a river, where the world ends two chunks away; the eye rises over them as
+# the far land comes, crosses the river, and goes down among the herds.
+BANK = (-1558.5, 68.0, 801.0)
+OPENING = curve([(0, (-1553.6, 69.7, 811.6), (-1562.4, 68.9, 793), 58), (4.2, (-1554.1, 69.8, 810.5), (-1563, 69.1, 791.5), 58), (7.2, (-1554.8, 70.5, 808.6), (-1567.5, 70.6, 780), 58),
+                 (9.6, (-1560.4, 79, 794.5), (-1622, 78, 684), 60), (12, (-1572.5, 91, 765), (-1665, 78, 590), 59), (14.4, (-1590, 100, 729), (-1695, 77, 510), 56),
+                 (19.2, (-1636, 90, 645), (-1718, 79, 410), 51), (24, (-1686, 80.5, 540), (-1738, 85, 290), 48), (26.4, (-1703, 78.5, 492), (-1748, 88, 235), 48)])
 
 BELL = (-1436.0, 66.0, 688.0)
 SNAP = (1.75, 2.4)  # the eye goes there: from the fourth beat to the bar
 
 
 def village(t: float) -> View:
-    u = ease(t, *SNAP)
-    return (mix((-1652, 124, 836), (-1628, 118.5, 815), t / 4.8), mix(mix((-1510, 82, 735), (-1478, 74, 712), t / 2.4), mix(BELL, (-1433, 66, 685), t / 4.8), u),
-            lens(62 - 2 * t, 5.6 - 0.15 * t, u))
+    """From a hill of cherry trees, over a lake and a plain: a yellow speck under the cliffs, and then its people."""
+    u = ease(t, 2.1, 3.6)
+    return (mix((-2953, 190.5, 851), (-2946, 189.5, 850), t / 7.2), mix((-1700, 80, 750), mix((-1441, 68, 690), (-1441, 67.6, 688), t / 7.2), u),
+            lens(55 - t, 1.24 - 0.02 * t, u))
 
 
 def pillagers(t: float) -> View:
@@ -223,7 +252,7 @@ def _flight(t: float) -> float:
 # Past the snowy tops, a finger's width over them: before a slope nobody would see them. Half towards the
 # camera, half across, so that their wings and their faces show, coming down as fast as they come near: they
 # stay at one height over the skyline.
-GLIDE, GLIDE_SPEED = [[-1739.5, 258.8, 217.4], [-1552.7, 233.2, 285.4]], 23.9
+GLIDE, GLIDE_SPEED = [[-1908.6, 282.0, 155.9], [-1552.7, 233.2, 285.4]], 23.9
 GLIDE_AHEAD = 68.0
 GLIDER_SLOTS = [[0, 0, 0], [2.6, 4.2, 1.5], [7.2, 4.4, -0.7]]  # blocks behind the first, to its right, above it
 
@@ -233,12 +262,18 @@ def glider(t: float) -> Place:
 
 
 SHOWN_LATE = 0.286  # seconds the mod shows a flying player behind where the server has them, all along
+SUMMIT = (-1575.5, 308.13, -192.5)
+BY_THE_FIRE = (-1596.6, 69.0, 423.4)
 
 
 def players(t: float) -> View:
-    u = ease(t, *SNAP)
+    """Three of them in one picture, then each: at the tents, on the mountain, in the sky."""
     x, y, z = glider(t - SHOWN_LATE)
-    return mix((-1430, 170, 622), (-1434, 168, 616), t / 4.8), mix(mix((-1636, 158, 420), (-1640, 158, 424), t / 2.4), (x - 2.7, y - 0.9, z + 1.3), u), lens(60 - t, 1.95, u)
+    return glances(mix((-1430, 170, 622), (-1435, 168, 614), t / 12), t, [
+        (0, 0, lambda t: mix((-1612, 158, 420), (-1616, 158, 424), t / 3), lambda t: 60 - t),
+        (2.75, 3.65, lambda t: mix((-1598, 70.6, 421), (-1597.6, 70.4, 421.6), t / 6), lambda t: 4.6 - 0.12 * (t - 3.6)),
+        (5.5, 6.65, lambda t: (SUMMIT[0], SUMMIT[1] + 0.6, SUMMIT[2]), lambda t: 1.5 - 0.05 * (t - 6.6)),
+        (8.5, 9.65, lambda t: (x - 2.7, y - 0.9, z + 1.3), lambda t: 1.95)])
 
 
 CAMP = (-1598.0, 69.0, 421.0)
@@ -283,9 +318,17 @@ def compat(t: float) -> View:
     return mix((-1684, 86, 566), (-1694, 81, 522), t / 7.2), mix((-1732, 88, 300), (-1738, 86, 290), t / 7.2), 47
 
 
+# The last sunset: the three of them, close enough to touch, fly off over the herds and into the sun. The eye
+# goes with them for a second, then lets them go.
+AWAY, AWAY_FROM, AWAY_SPEED = [[-1540.0, 88.6, 527.0], [-1700.0, 93.0, 520.0], [-2160.0, 128.0, 512.0]], 6.0, 13.5
+AWAY_SLOTS = [[0, -0.5, 0], [2.4, 3.3, 0.9], [3.4, -3.6, 1.5]]
+
+
 def outro(t: float) -> View:
-    u = ease(t, -4, 12.6)
-    return mix((-1448, 128, 548), (-1392, 190, 655), u), mix((-1800, 70, 520), (-1800, 118, 500), ease(t, -1, 7)), 66
+    gone = AWAY_SPEED * 1.5 * (1 - math.exp(-t / 1.5)) + 1.1 * t
+    x, y, z = along(AWAY, AWAY_FROM + gone)
+    up = ease(t, 0.6, 9)
+    return (x + 7.5, y + 2.0 + 7.5 * up, z + 0.6 + 1.5 * up), (x - 100, y + 2.0 + 7.5 * up + mix((-9,), (3,), ease(t, 1.6, 6.4))[0], z - 2.6), 58
 
 
 def button(t: float) -> View:
@@ -293,23 +336,25 @@ def button(t: float) -> View:
     return (x + 1.35, y + 1.36, z + 0.62 + 0.02 * t), (x + 0.2, y + 1.12, z + 0.08), 54
 
 
-# Over the sea as the sun comes up, in the middle of a flight of geese that goes a little faster.
+# Over the sea as the sun comes up, among flights that come from behind and go on ahead.
 ABOVE, WITH = np.array([-640.0, 104.0, 330.0]), 9.0
 
 
 def birds(t: float) -> View:
     eye = ABOVE + np.array([WITH * t, 0.5 * t, 0])
-    return tuple(eye), tuple(eye + np.array([100, 1.5 * t - 2, 5 - 2 * t])), 66
+    return tuple(eye), tuple(eye + np.array([100, 1.1 * t - 2, 5 - 1.4 * t])), 66
 
 
-def flight(kind: str, ahead: float, up: float, right: float, count: int, faster: float, turned: float = 0, seed: int = 0) -> dict:
-    """A flock by where its leader is from the camera halfway through, and how much faster it goes."""
-    at = ABOVE + np.array([WITH * 1.2 + ahead, 0.6 + up, right])
-    return {"kind": kind, "at": at.tolist(), "when": 1.2, "yaw": -90 + turned, "speed": WITH + faster, "count": count, "seed": seed or count}
+def flight(kind: str, when: float, ahead: float, up: float, right: float, count: int, faster: float, turned: float = 0, seed: int = 0) -> dict:
+    """A flock by where its leader is from the camera at a second of the shot, and how much faster it goes."""
+    at = ABOVE + np.array([WITH * when + ahead, 0.5 * when + up, right])
+    return {"kind": kind, "at": at.tolist(), "when": when, "yaw": -90 + turned, "speed": WITH + faster, "count": count, "seed": seed or count}
 
 
-FLOCKS = [flight("geese", 16, 5, 3, 11, 5), flight("geese", 70, 17, -44, 9, 4), flight("geese", 105, 24, 58, 13, 4, 3), flight("geese", 300, 44, -112, 7, 4, -4),
-          flight("birds", 27, -3, 13, 12, 3, 12), flight("birds", 95, 3, -14, 14, 2, -15), flight("birds", 130, -12, -70, 13, 3, 8)]
+FLOCKS = [flight("geese", 1.2, 16, 5, 3, 11, 5), flight("geese", 1.2, 70, 17, -44, 9, 4), flight("geese", 1.2, 105, 24, 58, 13, 4, 3), flight("geese", 1.2, 300, 44, -112, 7, 4, -4),
+          flight("birds", 1.2, 95, 3, -14, 14, 2, -15), flight("birds", 1.2, 130, -12, -70, 13, 3, 8),
+          # Then a cloud of small ones from the right, close by, and a second V over the left shoulder.
+          flight("birds", 3.4, 15, -1.5, 7, 14, 6, -9, 3), flight("birds", 3.9, 30, 2, 17, 12, 5, -6, 5), flight("geese", 5.0, 14, 6.5, -8, 9, 5, 2, 2)]
 
 
 # --- The Nether ---------------------------------------------------------------------------------
@@ -379,33 +424,27 @@ def piglins(t: float) -> View:
 # Out of the chorus plants of one island, in free air all along, over the void to the next ones.
 ISLANDS = curve([(0, (1222, 70, 110), (1206, 64, -40), 66), (1.6, (1212, 80, 82), (1206, 61, -90), 65),
                  (3.2, (1213, 92, 46), (1206, 55, -150), 63), (4.8, (1224, 106, 8), (1204, 48, -210), 60)])
-# Real ones where this client holds the land; past it are those the mod guesses, on every island.
-ENDERMEN = [Group("enders0", "enderman", (1214, 86), 24, 18, gap=5), Group("enders1", "enderman", (1150, -70), 95, 64, gap=6), Group("enders2", "enderman", (1330, -60), 90, 48, gap=6)]
-
-
-def islands(t: float) -> View:
-    return ISLANDS(t)
-
-
-# From one place over the void, three islands: which way (yaw, pitch) and through what lens. The mobs of
-# the last two are the mod's own guesses, on land no one has walked: where they stand comes from the seed.
-EYRIE = (1260.5, 138.5, -19.5)
-STOPS = [(0, (122.2, 25.4), 16.6, 15.2), (1.2, (242.2, 18.0), 12.8, 12.0), (2.4, (163.4, 11.6), 5.7, 9.4)]
+# One line of sight from the end of that flight: the next island, one far behind it, one on the horizon. The last
+# two Endermen are the mod's own guesses, on land no one has walked: where they stand comes from the seed.
+EYRIE = (1238.0, 104.0, -10.0)
+FIRST, SECOND, THIRD = (1206.5, 59.0, -124.5), (1078.5, 61.0, -537.5), (810.5, 60.0, -1443.5)
+# Real ones on the islands nearby, the first of the three among them, who does not walk off; past those are the
+# ones the mod guesses, on every island.
+ENDERMEN = [Group("enders0", "enderman", (1214, 86), 24, 18, gap=5), Group("enders1", "enderman", (1150, -70), 95, 64, gap=6), Group("enders2", "enderman", (1330, -60), 90, 48, gap=6),
+            Group("first", "enderman", (0, 0), 0, 8, [STILL], at=[[FIRST[0], FIRST[2]], [1194.5, -130.5], [1210.5, -143.5], [1191.5, -115.5], [1223.5, -130.5],
+                                                                  [1213.5, -128.5], [1201.5, -139.5], [1199.5, -117.5]])]
 
 
 def endermen(t: float) -> View:
-    """The eye is on the next island as the beat falls, and rests there."""
-    (yaw, pitch), fov = STOPS[0][1], lens(STOPS[0][2], STOPS[0][3], min(1, t / 1.2))
-    for start, way, near, wide in STOPS[1:]:
-        u = ease(t, start - 0.38, start + 0.04)
-        yaw, pitch = mix((yaw, pitch), way, u)
-        # Wider as it turns, as an eye that looks for its way.
-        fov = lens(fov, lens(near, wide, ease(t, start, 5.4) if start > 2 else min(1, max(0, t - start) / 1.2)), u)
-        fov = math.degrees(2 * math.atan(math.tan(math.radians(fov / 2)) * (1 + 1.5 * math.sin(math.pi * u) ** 2)))
-    yaw += 0.35 * (t - 2.4)
-    a, b = math.radians(yaw), math.radians(pitch)
-    x, y, z = EYRIE
-    return EYRIE, (x - 100 * math.sin(a) * math.cos(b), y - 100 * math.sin(b), z + 100 * math.cos(a) * math.cos(b)), fov
+    """Rising out of the chorus plants, then nearer and nearer, without a cut."""
+    rise = ISLANDS(min(t, 4.8))
+    eye = mix(rise[0], EYRIE, ease(t, 3.6, 6.2)) if t < 4.8 else mix((1224, 106, 8), EYRIE, ease(t, 3.6, 6.2))
+    ahead = np.asarray(rise[1], float) - np.asarray(rise[0], float)
+    return glances(eye, t, [
+        (0, 0, lambda t: tuple(np.asarray(eye) + ahead), lambda t: rise[2]),
+        (4.6, 5.45, lambda t: (FIRST[0], FIRST[1] + 1.6, FIRST[2]), lambda t: 12.5 - 0.4 * (t - 5.4)),
+        (6.5, 7.25, lambda t: (SECOND[0], SECOND[1] + 1.0, SECOND[2]), lambda t: 2.9 - 0.08 * (t - 7.2)),
+        (8.3, 9.05, lambda t: (THIRD[0], THIRD[1] + 0.8, THIRD[2]), lambda t: 1.24 - 0.02 * (t - 9))])
 
 
 OFF = {"distantMobs": False, "distantEntities": False, "offlinePlayers": False, "skyBirds": False, "enabled": False}
@@ -432,15 +471,16 @@ CAST: dict[str, list[Group]] = {"overworld": [*HERDS, PATROL, COW], "the_nether"
 CLEAR = 92 * 24000
 
 SCENES = {
-    "opening": Scene(opening, time=CLEAR + 1700, args={"clouds": 140}),
-    "village": Scene(village, time=10400, args={"clouds": 300, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}),
+    "opening": Scene(opening, time=CLEAR + 1700, args={"clouds": 140, "actors": [
+        {"name": "Steve", "skin": 15, "path": [[BANK[0], BANK[2]], [BANK[0] - 0.45, BANK[2] - 1]], "speed": 0, "pitch": 1}]}),
+    "village": Scene(village, time=CLEAR + 10400, args={"clouds": 300, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}),
     "pillagers": Scene(pillagers, time=600, args={"clouds": 60, "marks": {"pillagers": {"group": "patrol", "rank": 4, "up": 2.6}}, "movers": [
         {"group": "patrol", "path": CREST, "speed": 3.2, "from": 27, "slots": PATROL_SLOTS}]}),
     "lookout": Scene(lookout, time=3600, args={"clouds": 400, "actors": [
         {"name": "Steve", "skin": 15, "path": [[LOOKOUT[0], LOOKOUT[2]], [LOOKOUT[0], LOOKOUT[2] + 1]], "speed": 0, "pitch": 9, "raise": 1.05,
          "gear": {"mainhand": "minecraft:spyglass"}}]}),
-    "horses": Scene(horses, time=3600, args={"clouds": 403, "marks": {"horse": {"group": "horses", "ranks": WHITE, "near": [WILD[0], WILD[2]], "up": 1.9}}}),
-    "ride": Scene(ride, time=4200, args={"clouds": 420, "actors": [
+    "horses": Scene(horses, time=3600, args={"clouds": 403, "eggs": [{"egg": 4, "at": [-1720.5, 71, 492.5]}], "marks": {"horse": {"group": "horses", "ranks": WHITE, "near": [WILD[0], WILD[2]], "up": 1.9}}}),
+    "ride": Scene(ride, time=4200, args={"clouds": 420, "eggs": [{"egg": 1, "at": [-1654, 71, 248], "yaw": 70, "age": 320, "when": 0}], "actors": [
         {"name": "Steve", "skin": 15, "path": RIDE, "speed": 9, "from": 46, "pitch": 4, "mount": {"coats": [COATS[0]]}}],
         "horses": {"path": RIDE, "speed": 9, "from": 46, "coats": COATS[1:], "slots": [[-4.6, -2.4], [3.4, -2.2], [-1.4, -4.6], [6.6, -4.4], [4.4, -7.2], [-6.4, -6.6], [10, -1.4], [9.2, -6.8], [1.4, -9.6]]}}),
     "daisy": Scene(daisy, time=CLEAR + 6000, args={
@@ -453,19 +493,23 @@ SCENES = {
     # Two of the ghasts would hang before the slope: they are over the lava for this one.
     "piglins": Scene(piglins, "the_nether", "complementary", args={"clouds": 580, "marks": {"piglins": [104, 58.5, 51]}, "movers": [
         {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]}),
-    "islands": Scene(islands, "the_end", "complementary", args={"clouds": 600, "settings": {"seedMobs": True}}),
-    "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 610, "settings": {"seedMobs": True}, "marks": {
-        "first": {"group": "enders1", "rank": 13, "up": 3.1}, "second": {"copy": "b7970766-df58-3861-a1b5-0eb9cb2a0001", "up": 3.1},
-        "third": {"copy": "445adcfb-4a60-3395-bd6b-92dc9ac40000", "up": 3.1}}}),
-    "players": Scene(players, time=CLEAR + 3000, args={"clouds": 640, "marks": {"player": {"online": 0, "up": 0.6}}, "online": [
-        {"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}
-        for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)]}),
+    "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 600, "settings": {"seedMobs": True, "maxDistantMobs": 9000}, "marks": {
+        "first": {"group": "first", "up": 3.1}, "second": {"copy": "81ba41d3-d253-3019-81ba-2b467b470001", "up": 3.1},
+        "third": {"copy": "d9b87cb8-fa13-3fed-80fe-fe1ec4fe0000", "up": 3.1}}}),
+    "players": Scene(players, time=CLEAR + 3000, args={
+        "clouds": 640, "marks": {"camp": {"online": 3, "up": 2.3}, "summit": {"online": 4, "up": 2.3}, "sky": {"online": 0, "up": 0.6}}, "online": [
+            *[{"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}
+              for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)],
+            {"name": "Kai", "skin": 3, "path": [[*BY_THE_FIRE], [BY_THE_FIRE[0] + 1, BY_THE_FIRE[1], BY_THE_FIRE[2] + 1.15]], "speed": 0},
+            {"name": "Ari", "skin": 10, "path": [[*SUMMIT], [SUMMIT[0] + 0.18, SUMMIT[1], SUMMIT[2] + 1]], "speed": 0, "pitch": 6, "gear": {"mainhand": "minecraft:iron_pickaxe"}}]}),
     "camp": Scene(camp, time=12930, args={"clouds": 700, "names": True, "settings": {"offlineNames": True, "offlineTag": True, "offlineRoam": 9}, "live": 60, "resting": [
         {"name": name, "skin": skin, "at": place, "yaw": yaw} for name, skin, place, yaw in CAMPERS]}),
-    "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS}),
+    "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS, "eggs": [{"egg": 17, "at": [-439, 63, 235], "yaw": -120, "age": 260, "when": 1.2}]}),
     # The light Complementary needs in the Nether and the End washes the day out.
     "compat": Scene(compat, time=CLEAR + 3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100"}),
-    "outro": Scene(outro, time=CLEAR + 12350, args={"clouds": 900}),
+    "outro": Scene(outro, time=CLEAR + 12350, args={"clouds": 900, "eggs": [{"egg": 23, "at": [-2969, 145, 890], "yaw": 180, "age": 300, "when": 0, "size": 45}], "marks": {"first": {"online": 0, "up": 0.6}}, "online": [
+        {"name": name, "skin": skin, "path": AWAY, "speed": AWAY_SPEED, "from": AWAY_FROM + AWAY_SPEED * SHOWN_LATE, "slot": slot, "pitch": 2, "glides": True, "gear": {"chest": "minecraft:elytra"}}
+        for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), AWAY_SLOTS)]}),
     "button": Scene(button, time=CLEAR + 2600, args={"clouds": 520}),
 }
 

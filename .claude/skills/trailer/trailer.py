@@ -70,7 +70,7 @@ GAMES = {"mods": (*FAR, MAKER), "mods-land": FAR, "mods-none": (VOXY, MAKER, *FA
 LAND = {"overworld": [(-1500, 200, 200, 112), (-2300, 220, 0, 80), (1400, 200, 450, 85)], "the_nether": [(0, 100, 100, 30)], "the_end": [(1100, 160, 0, 56), (0, 160, 0, 30)]}
 OPTIONS = {
     "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "lang": "en_us", "maxFps": "260", "enableVsync": "false",
-    "renderDistance": "12", "simulationDistance": "12", "entityDistanceScaling": "1.0", "bobView": "false", "narrator": "0",
+    "renderDistance": "2", "simulationDistance": "5", "entityDistanceScaling": "1.0", "bobView": "false", "narrator": "0",
     "tutorialStep": "none", "skipMultiplayerWarning": "true", "fullscreen": "false", "particles": "0", "mipmapLevels": "4",
     "inactivityFpsLimit": "\"minimized\"", "musicToast": "\"never\"", "entityShadows": "true", "chunkSectionFadeInTime": "0.0",
     "preferredGraphicsBackend": "\"opengl\"",
