@@ -30,9 +30,9 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seams
 import storyboard as story
 import words
-from logos import logo_of
 from camera import Pose, rays
 from places import DRAFTS, PARTS, ROOT, STILLS, TAKES, WORK, need
 from trailer import LEAVE_BELOW, free_memory, user_games
@@ -66,11 +66,13 @@ def logo() -> str:
 class Reader:
     """The frames of a take, one after the other, at the size asked for."""
 
-    def __init__(self, take: str, width: int, height: int, first: int, step: int):
+    def __init__(self, take: str, width: int, height: int, first: int, step: int, still: bool = False):
         self.name, self.width, self.height, self.first, self.step = take, width, height, first, step
         self.file = film(take)
         self.notes = notes(take)
         self.process, self.at, self.last = None, None, None
+        # A still, or a draft that skips frames, goes without: the light of a seam comes over many.
+        self.eased = seams.Eased(take) if step == 1 and not still else None
 
     def frame(self, i: int) -> np.ndarray:
         """Frame i of the take; asked for in order."""
@@ -92,6 +94,8 @@ class Reader:
                 print(f"{self.name}: shorter than asked, frame {i}", flush=True)
                 break
             self.last = np.frombuffer(data, np.uint8).reshape(self.height, self.width, 3)
+            if self.eased:
+                self.last = self.eased.frame(self.at, self.last)
             self.at += self.step
         return self.last.copy()
 
@@ -117,7 +121,7 @@ def notes(take: str) -> list[dict]:
 def card(name: str, width: int, height: int, i: int) -> np.ndarray:
     frame = np.full((height, width, 3), 70, np.uint8)
     frame[:, : max(1, width * (i % 60) // 60)] = 80
-    words.text(name, 8, s=height / 1440).onto(frame, round(width * 0.04), round(height * 0.1))
+    words.text(name, words.dots(words.SAID, height)).onto(frame, round(width * 0.04), round(height * 0.1))
     return frame
 
 
@@ -192,8 +196,10 @@ def distances(take: str, i: int, width: int, height: int, at: Pose | None) -> np
 
 
 def wave(before: np.ndarray, after: np.ndarray, away: np.ndarray, u: float, lasts: float = 1.4, brings: bool = False) -> np.ndarray:
-    """One world over the other: from the camera to the horizon, a front of light over the relief, in as many
-    seconds as it lasts. Those it brings are made of that light at first, then have their own colours."""
+    """One world over the other: a line of light runs over the land from the camera to the horizon, in as many
+    seconds as it lasts, and what it has just passed is lit by it. Those it brings are made of that light at
+    first, then have their own colours."""
+    h = before.shape[0]
     # Where it is first seen: the ground is some forty blocks away under the eye that sees life come.
     start = math.log(38 if brings else 26)
     way = math.log(14000) - start
@@ -201,29 +207,27 @@ def wave(before: np.ndarray, after: np.ndarray, away: np.ndarray, u: float, last
     times = np.linspace(0, 1, 257)
     ways = 0.55 * times + 0.45 * times ** 4 if brings else times
     front = start + way * float(np.interp(u, times, ways))
-    passed = front - np.log(np.maximum(away, 1))
-    done = np.clip(passed / 0.045, 0, 1)[..., None]
-    picture = before * (1 - done) + after * done
+    far = np.log(np.maximum(away, 1))
+    done = cv2.GaussianBlur((far < front).astype(np.float32), (0, 0), h / 1080)
+    since = np.maximum(u - np.interp((far - start) / way, ways, times), 0).astype(np.float32) * lasts
+    strength = min(1, u * 9) * min(1, (1 - u) * 3)
+    lit = (np.exp(-since / 0.2) * done * strength)[..., None]
+    picture = (before * (1 - done[..., None]) + after * done[..., None]) * (1 + lit * np.array((0.42, 0.3, 0.12), np.float32))
     if brings:
-        h = before.shape[0]
-        reached = np.interp((np.log(np.maximum(away, 1)) - start) / way, ways, times)
-        since = (np.maximum(u - reached, 0) * lasts).astype(np.float32)
         # Who was not there: whatever differs between the two pictures, their shadows less.
         new = np.abs(after.astype(np.int16) - before).max(-1).astype(np.float32)
-        new = np.clip((new - 26) / 44, 0, 1) * done[..., 0]
-        young = new * np.exp(-since / 0.42)
-        round_them = cv2.GaussianBlur(young, (0, 0), h / 420) * 0.9 + cv2.GaussianBlur(young, (0, 0), h / 90) * 1.5
-        gold = np.array((255, 214, 138), np.float32)
-        picture += (gold - picture) * np.clip(young * 0.92, 0, 1)[..., None]
-        picture += gold * (np.clip(round_them, 0, 0.85) * (1 - young))[..., None] * (1 - picture / 300)
-    trail = 0.5 if not brings else 0.7
-    strength = min(1, (1 - u) * 3.2)
-    light = np.where(passed > 0, np.exp(-passed / trail * 2.6) * (0.62 if not brings else 0.7), 0) + np.exp(-((passed - 0.012) / 0.028) ** 2) * 0.9
-    # Orange at the front, blue where it dies away.
-    ramp = words.dawn(1 - np.linspace(0, 1, 256))
-    colour = ramp[(np.clip(passed / trail, 0, 1) * 255).astype(np.uint8)]
-    light = (light * strength)[..., None]
-    return (picture + colour * light * (1 - picture / 330)).clip(0, 255).astype(np.uint8)
+        new = np.clip((new - 26) / 44, 0, 1) * done
+        young = new * np.exp(-since / 0.4)
+        halo = cv2.GaussianBlur(young, (0, 0), h / 240) * 0.55 + cv2.GaussianBlur(young, (0, 0), h / 70) * 0.8
+        picture += (np.array((255, 206, 112), np.float32) - picture) * (young * 0.78)[..., None]
+        picture += np.array((255, 178, 84), np.float32) * (np.clip(halo, 0, 0.6) * (1 - young))[..., None] * (1 - np.minimum(picture, 255) / 255)
+    # The line itself, as wide near as far: over the land as a whole, not over each blade of grass.
+    land = cv2.GaussianBlur(far.astype(np.float32), (0, 0), h / 200)
+    line = cv2.GaussianBlur((land < front).astype(np.float32), (0, 0), h / 400)
+    line = 4 * line * (1 - line)
+    glow = np.array((255, 214, 140), np.float32) * (line * 0.8)[..., None] + np.array((255, 150, 70), np.float32) * (cv2.GaussianBlur(line, (0, 0), h / 80) * 0.75)[..., None]
+    picture += glow * strength * (1 - np.minimum(picture, 255) / 270)
+    return picture.clip(0, 255).astype(np.uint8)
 
 
 @lru_cache(4)
@@ -233,8 +237,8 @@ def scope(size: int, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
     alpha, glint = glass[..., 3], (glass[..., :3] * glass[..., 3:] * 255).round().astype(np.uint8)
     corner = ((width - size) // 2, (height - size) // 2)
     lets, light = Image.new("L", (width, height)), Image.new("RGB", (width, height))
-    lets.paste(Image.fromarray(((1 - alpha) * 255).round().astype(np.uint8)).resize((size, size), Image.BICUBIC), corner)
-    light.paste(Image.fromarray(glint).resize((size, size), Image.BICUBIC), corner)
+    lets.paste(Image.fromarray(((1 - alpha) * 255).round().astype(np.uint8)).resize((size, size), Image.NEAREST), corner)
+    light.paste(Image.fromarray(glint).resize((size, size), Image.NEAREST), corner)
     return np.asarray(lets).astype(np.float32)[..., None] / 255, np.asarray(light).astype(np.float32)
 
 
@@ -247,21 +251,35 @@ def spyglass(frame: np.ndarray, t: float) -> np.ndarray:
     return (frame * lets + light).clip(0, 255).astype(np.uint8)
 
 
-def portal(frame: np.ndarray, u: float, t: float) -> np.ndarray:
-    """Standing in a nether portal: the world sways, then all is purple."""
+@lru_cache(None)
+def patches(size: int = 256) -> np.ndarray:
+    """0 to 1, a few neighbours alike and a little of each one's own: the order in which squares come, by patches."""
+    rng = np.random.default_rng(7)
+    noise = cv2.GaussianBlur(np.tile(rng.random((size, size)).astype(np.float32), (3, 3)), (0, 0), 1.7)[size:2 * size, size:2 * size]
+    noise = noise / noise.std() + 0.45 * rng.standard_normal((size, size)).astype(np.float32)
+    return (np.argsort(np.argsort(noise, None)) / size ** 2).reshape(size, size).astype(np.float32)
+
+
+def portal(frame: np.ndarray, u: float, t: float, zoom: float) -> np.ndarray:
+    """Through a nether portal: the world sways, and the portal's own pixels close over it from the edges to the
+    middle, where they open first on the other side."""
     if u <= 0:
         return frame
     h, w = frame.shape[:2]
     sway = u * u * 0.09
     m = cv2.getRotationMatrix2D((w / 2, h / 2), math.degrees(math.sin(t * 5.2) * sway * 0.6), 1 + sway * (1.1 + 0.5 * math.sin(t * 7.1)))
     frame = cv2.warpAffine(frame, m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-    strip = words.texture("block/nether_portal")
-    count = strip.shape[0] // strip.shape[1]
-    k = t * 20 % count
-    a, b = (strip[int(j) % count * strip.shape[1]:][: strip.shape[1], :, :3].astype(np.float32) for j in (k, k + 1))
-    tile = cv2.resize(a + (b - a) * (k % 1), (w // 8, h // 8), interpolation=cv2.INTER_NEAREST)
-    purple = cv2.resize(cv2.GaussianBlur(tile, (0, 0), h / 700), (w, h), interpolation=cv2.INTER_LINEAR) * 1.12
-    alpha = min(1.0, u ** 1.6)
+    strip = words.texture("block/nether_portal")[..., :3]
+    n = strip.shape[1]
+    tile = strip[int(t * 20) % (strip.shape[0] // n) * n:][:n].astype(np.float32)
+    # Block after block of it, each of its pixels a sharp square.
+    size = 13 * h / 1080 * zoom
+    row, column = (np.floor((np.arange(long) + 0.5 - long / 2) / size).astype(int) for long in (h, w))
+    y, x = row[:, None], column[None]
+    away = np.hypot((x + 0.5) * size / w * 2, (y + 0.5) * size / h * 2) / math.sqrt(2)
+    order = 0.7 * (1 - away) + 0.3 * patches()[row % 256][:, column % 256]
+    alpha = np.clip((u * 1.12 - order) / 0.12, 0, 1)[..., None]
+    purple = tile[row % n][:, column % n] * (1.25 - 0.5 * away)[..., None]
     return (frame * (1 - alpha) + purple * alpha).clip(0, 255).astype(np.uint8)
 
 
@@ -319,14 +337,14 @@ def graded(frame: np.ndarray, look: dict) -> np.ndarray:
 class Cutter:
     """Makes the frames of one shot, in one language or several: only the words differ."""
 
-    def __init__(self, shot: story.Shot, languages: tuple[str, ...], height: int, step: int, bare: bool = False):
-        self.shot, self.languages, self.step, self.bare = shot, languages, step, bare
+    def __init__(self, shot: story.Shot, languages: tuple[str, ...], height: int, step: int, bare: bool = False, still: bool = False):
+        self.shot, self.languages, self.step, self.bare, self.still = shot, languages, step, bare, still
         self.h, self.w = height, height * 16 // 9
         self.readers: dict[str, Reader] = {}
 
     def reader(self, take: str) -> Reader:
         if take not in self.readers:
-            self.readers[take] = Reader(take, self.w, self.h, 0, self.step)
+            self.readers[take] = Reader(take, self.w, self.h, 0, self.step, self.still)
         return self.readers[take]
 
     def picture(self, take: str, f: int) -> np.ndarray:
@@ -367,19 +385,16 @@ class Cutter:
             if name in extras:
                 a, b = (beat * story.BEAT / FPS for beat in extras[name])
                 u = min(1, max(0, (t - a) / (b - a)))
-                frame = portal(frame, u if effect > 0 else 1 - u, t if effect < 0 else t - b)
+                # It comes nearer all along, from one side to the other.
+                frame = portal(frame, u if effect > 0 else 1 - u, t if effect < 0 else t - b, 1.5 ** (u - (effect > 0)))
         return take, frame
 
     def written(self, frame: np.ndarray, language: str, take: str, f: int) -> None:
         shot, extras, beat, t = self.shot, self.shot.extras, story.BEAT / FPS, f / FPS
         noted = self.reader(take).notes
         i = f - story.TAKES[take].start
-        for one in shot.texts:
-            start, end = one.start * beat, one.end * beat
-            if one.where != "middle":
-                words.scrim(frame, 0.4 * words.shown(t, start - 0.1, end, 0.5, 0.3), "high" if one.where == "high" else "low")
-        if shot.small and shot.small[-1].y > 0.9:
-            words.scrim(frame, 0.5 * words.shown(t, shot.small[0].start * beat, shot.small[0].end * beat, 1.2, 0.3))
+        if shot.name in story.SETTINGS:
+            words.corner(frame, [w[language] for w in (story.RENDER, story.SIMULATION)], t, -1, shot.frames / FPS + 9)
         if noted and i < len(noted):
             at, marks = pose(noted, i), noted[i].get("marks", {})
             for one in shot.labels:
@@ -388,7 +403,7 @@ class Cutter:
                 u, v, ahead = at.project(marks[one.mark], self.w, self.h)
                 if ahead > 0:
                     away = float(np.linalg.norm(np.array(marks[one.mark]) - at.place)) if one.distance else None
-                    words.label(frame, one.words[language], u, v, away, t, one.start * beat, one.end * beat, language, one.side, one.stem)
+                    words.tag(frame, one.words[language], u, v, away, t, one.start * beat, one.end * beat, language, one.stem, one.more.get(language, ""), one.within)
             if "counter" in extras and (g := extras["counter"])["mark"] in marks:
                 away = float(np.linalg.norm(np.array(marks[g["mark"]]) - at.place))
                 words.counter(frame, away, t, g["start"] * beat, g["end"] * beat, language)
@@ -398,15 +413,13 @@ class Cutter:
             words.small(frame, one.words[language], t, one.start * beat, one.end * beat, one.y, one.size)
         for one in shot.sliders:
             words.sliders(frame, [slid(slider, beat, language) for slider in one.list], one.y, t, one.start * beat, one.end * beat, language)
-        if "badges" in extras:
-            for g in extras["badges"]:
-                words.badges(frame, [(name, logo_of(name)) for name in g.list], g.y, t, g.start * beat, g.end * beat, g.tall, g.step, g.middle)
-        if shot.name in story.SETTINGS:
-            words.small(frame, "  \u00b7  ".join(w[language] for w in (story.RENDER, story.SIMULATION)), t, 0.2, shot.frames / FPS + 9, 0.045, 1, 0.022)
+        if "chips" in extras:
+            g = extras["chips"]
+            words.chips(frame, g["rows"], t, g["start"] * beat, g["end"] * beat)
         if "names" in extras:
             g = extras["names"]
             now = max(k for k, (start, _) in enumerate(g["list"]) if start * beat <= t + 1e-6)
-            words.names(frame, g["heading"][language], [(w, logo_of(w)) for _, w in g["list"]], now, t - g["list"][now][0] * beat, t, g["start"] * beat, g["end"] * beat)
+            words.names(frame, g["heading"][language], [w for _, w in g["list"]], now, t, g["start"] * beat, g["end"] * beat)
         if "logo" in extras:
             g = extras["logo"]
             words.title(frame, logo(), t, g["start"] * beat, g["end"] * beat, g.get("y", 0.37), g.get("wide", 0.62), g["under"][language])
@@ -435,7 +448,7 @@ def slid(one: story.Slider, beat: float, language: str) -> dict:
         u = u * u * (3 - 2 * u)
         return (then if u >= 1 else one.words)[language], one.at + (there - one.at) * u, t / beat > start - 0.6
     said = [one.words, one.drag[3]] if one.drag else [one.words]
-    return {"wide": max(one.wide, *(words.long(w[language]) // 2 * 2 + 26 for w in said)), "shows": shows}
+    return {"wide": max(one.wide, *(words.long(w[language]) // 2 * 2 + 26 for w in said)), "shows": shows, "name": one.name.get(language)}
 
 
 # --- Putting it together ------------------------------------------------------------------------
@@ -493,7 +506,7 @@ def part(name: str, language: str, height: int, bare: bool) -> Path:
 def fresh(name: str, cut: Path) -> bool:
     """Whether a shot was cut since what it is made of last changed."""
     shot = next(s for s in story.SHOTS if s.name == name)
-    files = [HERE / f for f in ("edit.py", "words.py", "storyboard.py", "camera.py", "logos.py")] + [film(take) for _, take in shot.takes]
+    files = [HERE / f for f in ("edit.py", "words.py", "storyboard.py", "camera.py", "logos.py", "seams.py")] + [film(take) for _, take in shot.takes]
     return cut.exists() and cut.stat().st_mtime >= max(f.stat().st_mtime for f in files if f.exists())
 
 
@@ -571,7 +584,7 @@ def stills(args) -> int:
     for second in map(float, args.still.split(",")):
         f = round(second * FPS)
         shot = next(s for s in story.SHOTS if s.first <= f < s.first + s.frames)
-        cutter = Cutter(shot, args.languages, args.height, 1, args.bare)
+        cutter = Cutter(shot, args.languages, args.height, 1, args.bare, still=True)
         frames += cutter.frames(f - shot.first)
         cutter.close()
     columns = min(len(frames), 3 if len(frames) > 4 else 2)

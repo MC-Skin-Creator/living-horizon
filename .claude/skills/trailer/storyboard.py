@@ -17,12 +17,12 @@ def at(bar: float, beat: float = 1) -> int:
 
 @dataclass
 class Text:
-    """Words on the picture, by language; *these* in the logo's colours. {start}, {end}: beats from the shot's start."""
+    """Words on the picture, by language; *these* in gold, {Voxy} that mod's logo. {start}, {end}: beats from the shot's start."""
     words: dict[str, str]
     start: float
     end: float
     where: str | float = "low"  # low, middle, high, or how far down the picture
-    size: float = 1.0
+    size: float = 6  # how wide a letter's pixel is, in pixels of a picture 1080 high
 
 
 @dataclass
@@ -31,20 +31,21 @@ class Small:
     words: dict[str, str]
     start: float
     end: float
-    y: float = 0.925
-    size: float = 1.0
+    y: float = 0.93
+    size: float = 3
 
 
 @dataclass
 class Label:
-    """What follows a mob on the picture: its name, and how far it really is from the camera."""
+    """What follows a mob on the picture: its name over it, and how far it really is from the camera."""
     mark: str
     words: dict[str, str]
     start: float
     end: float
-    side: int = 1  # the words to the right of the stem, or -1 to its left
     distance: bool = True
-    stem: float = 92
+    stem: float = 0  # how high over it the name stands, on a line
+    more: dict[str, str] = field(default_factory=dict)  # after the name, in grey
+    within: tuple[float, float] = (0, 1)  # the part of the picture's width it stays in
 
 
 @dataclass
@@ -55,6 +56,7 @@ class Slider:
     wide: int = 150
     # Dragged to: (beat it starts, beat it is there, where, what it then says).
     drag: tuple[float, float, float, dict[str, str]] | None = None
+    name: dict[str, str] = field(default_factory=dict)  # the setting's, over it
 
 
 @dataclass
@@ -64,18 +66,6 @@ class Sliders:
     start: float
     end: float
     y: float = 0.86
-
-
-@dataclass
-class Badges:
-    """Mods by their logos, in a row, their names under them."""
-    list: list[str]
-    start: float
-    end: float
-    y: float = 0.5
-    tall: int = 190
-    step: int = 620  # from one to the next
-    middle: float = 0.5
 
 
 @dataclass
@@ -125,50 +115,50 @@ TAGLINE = en_fr("Life, as far as you can see.", "La vie, à perte de vue.")
 
 # What the game itself is set to, all along: what it has least of. It is said in its own words, on its own sliders.
 RENDER, SIMULATION = en_fr("Render Distance: 2 Chunks", "Distance d'affichage : 2 chunks"), en_fr("Simulation Distance: 5 Chunks", "Distance de simulation : 5 chunks")
+OFFLINE = en_fr("(offline)", "(hors ligne)")  # as the mod writes it after their names
 GAME = [Slider(RENDER, 0.0), Slider(SIMULATION, 0.0)]
-# The mods whose logos are shown: each from its own file (logos.py).
-FAR = ["Voxy", "Distant Horizons"]
 
 SHOTS = [
     # One flight, never cut, over one valley. The world comes to it in three times: the game's own
     # render distance, the far terrain of Voxy, then life.
     Shot("opening", at(1), 11 * BAR, [(0, "open_near"), (3 * BAR, "open_far"), (6 * BAR, "open_life")], [
         Text(en_fr("This is your render distance.", "Voici votre distance d'affichage."), 1.2, 10.9, 0.735),
-        Text(en_fr("Voxy and Distant Horizons go *further.*", "Voxy et Distant Horizons vont *plus loin.*"), 13.6, 19),
+        Text(en_fr("{Voxy} Voxy and {Distant Horizons} Distant Horizons go *further.*", "{Voxy} Voxy et {Distant Horizons} Distant Horizons vont *plus loin.*"), 13.6, 19),
         Text(en_fr("But out there, *nothing lives.*", "Mais là-bas, *rien ne vit.*"), 19.6, 23.7),
-        Text(en_fr("Same settings. *Living Horizon takes over.*", "Mêmes réglages. *Living Horizon prend le relais.*"), 37.4, 43.7, 0.735),
-    ], sliders=[Sliders(GAME, 2.2, 10.9), Sliders(GAME, 38.2, 43.7)],
-        extras={"logo": {"start": 27.6, "end": 36.8, "y": 0.29, "wide": 0.6, "under": TAGLINE}, "badges": [Badges(FAR, 13.8, 19, 0.62)], "dark": [(0, 1.5)]}),
+        Text(en_fr("Same settings. *Living Horizon takes over.*", "Mêmes réglages. *Living Horizon prend le relais.*"), 37.4, 43.7, 0.8),
+    ], sliders=[Sliders(GAME, 2.2, 10.9), Sliders(GAME, 38.2, 43.7, 0.9)],
+        extras={"logo": {"start": 27.6, "end": 36.8, "y": 0.29, "wide": 0.6, "under": TAGLINE}, "dark": [(0, 1.5)]}),
     # Things to look for, each found where it is: far away. A wide view, then the eye goes there.
     Shot("village", at(12), 3 * BAR, [(0, "village")], [
         Text(en_fr("A village, *1,500 blocks away.*", "Un village, *à 1 500 blocs.*"), 5.6, 11.7)],
-        [Label("village", en_fr("Village", "Village"), 0.8, 3.6, stem=150)]),
+        [Label("village", en_fr("Village", "Village"), 0.8, 3.6, stem=60)]),
     Shot("pillagers", at(15), 2 * BAR, [(0, "pillagers")], [
         Text(en_fr("See pillagers *before they see you.*", "Voyez les pillards *avant qu'ils ne vous voient.*"), 0.4, 7.7)],
-        [Label("pillagers", en_fr("Pillagers", "Pillards"), 0.8, 7.5, stem=130)]),
+        [Label("pillagers", en_fr("Pillagers", "Pillards"), 0.8, 7.5, stem=40)]),
     Shot("spyglass", at(17), BAR, [(0, "lookout")], [
-        Text(en_fr("Looking for a horse?", "Vous cherchez un cheval ?"), 0.4, 3.9)]),
+        Text(en_fr("Looking for a horse?", "Vous cherchez un cheval ?"), 0.4, 3.9, "high")]),
     Shot("horses", at(18), BAR, [(0, "horses")], [],
-         [Label("horse", en_fr("Horse", "Cheval"), 1.7, 3.95, stem=110)], extras={"spyglass": 0.0}),
+         [Label("horse", en_fr("Horse", "Cheval"), 1.7, 3.95, within=(0.3, 0.7))], extras={"spyglass": 0.0}),
     Shot("ride", at(19), 2 * BAR, [(0, "ride")]),
     # One cow, one shot, no cut: as far as one likes.
     Shot("daisy", at(21), 5 * BAR, [(0, "daisy")], [
         Text(en_fr("How far can you see?", "Jusqu'où voyez-vous ?"), 0.4, 5, "high"),
-        Text(en_fr("*No limit.*", "*Sans limite.*"), 12.9, 18.9, "high", 1.75),
-        Text(en_fr("You set the distance to suit your PC.", "Vous réglez la distance, selon votre PC."), 14.2, 18.9, 0.755, 0.8)],
-        [Label("daisy", en_fr("Daisy the cow", "Marguerite la vache"), 0.4, 11.7, distance=False, stem=120)],
-        sliders=[Sliders([Slider(en_fr("Mob Render Distance: 3000 Blocks", "Distance d'affichage des créatures : 3000 blocs"), 0.75, 310,
-                                 (15.8, 17.2, 1.0, en_fr("Mob Render Distance: Unlimited", "Distance d'affichage des créatures : Illimitée")))], 14.4, 18.9)],
+        Text(en_fr("*No limit.*", "*Sans limite.*"), 12.9, 18.9, "high", 10),
+        Text(en_fr("You set the distance to suit your PC.", "Vous réglez la distance, selon votre PC."), 14.2, 18.9, 0.745, 5)],
+        [Label("daisy", en_fr("Daisy the cow", "Marguerite la vache"), 0.4, 11.7, distance=False)],
+        sliders=[Sliders([Slider(en_fr("3,000 blocks", "3\u00a0000 blocs"), 0.75, 200, (15.8, 17.2, 1.0, en_fr("Unlimited", "Illimitée")),
+                                 en_fr("Mob Render Distance", "Distance d'affichage des créatures"))], 14.4, 18.9, 0.885)],
         extras={"counter": {"mark": "daisy", "start": 0.8, "end": 14}, "into": (18.8, 20)}),
     Shot("ghasts", at(26), 2 * BAR, [(0, "ghasts")], [
-        Text(en_fr("The Nether", "Le Nether"), 0.5, 4.6, "middle", 2.4)],
+        Text(en_fr("The Nether", "Le Nether"), 1.4, 4.9, "high", 13)],
         [Label("ghast", en_fr("Ghast", "Ghast"), 4.4, 7.9)], extras={"from": (0, 1.6)}),
     Shot("piglins", at(28), 2 * BAR, [(0, "piglins")], [
-        Text(en_fr("Every piglin, *across the lava.*", "Chaque piglin, *par-delà la lave.*"), 0.4, 7.6)],
+        # All in white: the yellow of the others is the lava's.
+        Text(en_fr("Every piglin, across the lava.", "Chaque piglin, par-delà la lave."), 0.4, 7.6)],
          [Label("piglins", en_fr("Piglins", "Piglins"), 0.8, 7.6)]),
     # One island, the next, one on the horizon: one take, never cut.
     Shot("endermen", at(30), 5 * BAR, [(0, "endermen")], [
-        Text(en_fr("The End", "L'End"), 0.5, 6.4, "middle", 2.4),
+        Text(en_fr("The End", "L'End"), 0.5, 6.4, "high", 13),
         Text(en_fr("Endermen *on every island,*", "Des Endermen *sur chaque île,*"), 8.9, 13.7),
         Text(en_fr("even where *no one has ever been.*", "même là où *personne n'est jamais allé.*"), 14.9, 19.7)],
         [Label("first", en_fr("Enderman", "Enderman"), 8.8, 10.9), Label("second", en_fr("Enderman", "Enderman"), 11.8, 13.9),
@@ -176,30 +166,32 @@ SHOTS = [
     # Three of them in one picture, then each.
     Shot("players", at(35), 5 * BAR, [(0, "players")], [
         Text(en_fr("Your friends, *at any distance.*", "Vos amis, *à n'importe quelle distance.*"), 0.4, 19.7)],
-        [Label("camp", {"en": "Kai", "fr": "Kai"}, 1, 9.1, stem=150), Label("summit", {"en": "Ari", "fr": "Ari"}, 2, 5.0, stem=150),
-         Label("summit", {"en": "Ari", "fr": "Ari"}, 10.6, 14.1, stem=150), Label("sky", {"en": "Alex", "fr": "Alex"}, 3, 5.0, stem=150),
-         Label("sky", {"en": "Alex", "fr": "Alex"}, 15.6, 19.7, stem=180)],
+        [Label("camp", en_fr("Kai", "Kai"), 1, 9.1, stem=50), Label("summit", en_fr("Ari", "Ari"), 2, 5.0, stem=50),
+         Label("summit", en_fr("Ari", "Ari"), 10.6, 14.1, stem=50), Label("sky", en_fr("Alex", "Alex"), 3, 5.0, stem=50),
+         Label("sky", en_fr("Alex", "Alex"), 15.6, 19.7)],
         [Small(en_fr("with the mod on the server too", "avec le mod aussi sur le serveur"), 1.4, 19.7)], extras={"follows": 16}),
     Shot("camp", at(40), 2 * BAR, [(0, "camp")], [
-        Text(en_fr("Logged off? *They live on.*", "Déconnectés ? *Leur vie continue.*"), 0.4, 7.6)]),
+        Text(en_fr("Logged off? *They live on.*", "Déconnectés ? *Leur vie continue.*"), 0.4, 7.6)],
+        [Label(name.lower(), en_fr(name, name), start, 7.6, distance=False, stem=stem, more=OFFLINE)
+         for name, start, stem in (("Makena", 0.6, 0), ("Noor", 1.0, 20), ("Sunny", 1.4, 90), ("Zuri", 1.8, 0))]),
     Shot("birds", at(42), 3 * BAR, [(0, "birds")], [
         Text(en_fr("Birds *fill the sky.*", "Des oiseaux *plein le ciel.*"), 0.6, 11.6)]),
     # One view, whatever draws it; and the mods whose mobs, looks or menus it goes along with.
     Shot("compat", at(45), 3 * BAR, [(k * 2 * BEAT, f"compat_{name}") for k, name in enumerate(("voxy", "dh", "photon", "bsl", "complementary", "solas"))],
          extras={"cuts": True, "names": {"heading": en_fr("Works with", "Compatible avec"), "start": 0, "end": 12.2, "list": [
              (0, "Voxy"), (2, "Distant Horizons"), (4, "Photon"), (6, "BSL"), (8, "Complementary"), (10, "Solas")]},
-             "badges": [Badges(["Iris", "Sodium", "GeckoLib", "Useless Reptile", "Entity Model Features", "Entity Texture Features"], 1, 12.2, 0.84, 96, 264, 0.67)]}),
-    Shot("outro", at(48), 6 * BAR, [(0, "outro")], labels=[Label("first", {"en": "Alex", "fr": "Alex"}, 1.4, 8.4, stem=130)], small=[
-        Small(en_fr("Fabric  ·  Quilt  ·  NeoForge  ·  Forge", "Fabric  ·  Quilt  ·  NeoForge  ·  Forge"), 11, 22.4, 0.79, 1.5),
-        Small(en_fr("Minecraft 1.20 to 26.4", "Minecraft 1.20 à 26.4"), 11.5, 22.4, 0.842, 1.5),
-        Small(en_fr("Modrinth  ·  CurseForge  ·  Nexus Mods", "Modrinth  ·  CurseForge  ·  Nexus Mods"), 12, 22.4, 0.894, 1.5),
+             "chips": {"start": 1, "end": 12.2, "rows": [["Iris", "Sodium", "GeckoLib", "Useless Reptile"], ["Entity Model Features", "Entity Texture Features"]]}}),
+    Shot("outro", at(48), 6 * BAR, [(0, "outro")], labels=[Label("first", en_fr("Alex", "Alex"), 1.4, 7.4, stem=30)], small=[
+        Small(en_fr("Fabric  ·  Quilt  ·  NeoForge  ·  Forge", "Fabric  ·  Quilt  ·  NeoForge  ·  Forge"), 11, 22.4, 0.79, 4),
+        Small(en_fr("Minecraft 1.20 to 26.4", "Minecraft 1.20 à 26.4"), 11.5, 22.4, 0.842, 4),
+        Small(en_fr("Modrinth  ·  CurseForge  ·  Nexus Mods", "Modrinth  ·  CurseForge  ·  Nexus Mods"), 12, 22.4, 0.894, 4),
         Small(en_fr("Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
-                    "Produit non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux."), 13, 22.4, 0.965, 0.75)],
+                    "Produit non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux."), 13, 22.4, 0.965)],
         extras={"logo": {"start": 6.4, "end": 22.8, "y": 0.2, "wide": 0.62, "under": TAGLINE}, "dark": [(24, 21.6)]}),
     Shot("button", at(54), BAR, [(0, "button")], [], [], extras={"dark": [(0, 0.35), (4, 3.2)]}),
 ]
 # The shots filmed at the game's least, which say so in a corner.
-SETTINGS = [name for name in ("village", "pillagers", "horses", "ride", "daisy", "ghasts", "piglins", "endermen", "players", "birds")]
+SETTINGS = ("village", "pillagers", "ride", "daisy", "ghasts", "piglins", "endermen", "players", "birds")
 
 SNAP = 1.75 / 0.6  # the beat an eye starts to go far away; it is there on the fourth
 RUSH = "rush:0.65"
@@ -245,11 +237,12 @@ TAKES = {
     "open_near": Film("opening", 0, 3 * BAR + WAVE, {**EMPTY, "voxy": False}),
     "open_far": Film("opening", 3 * BAR, 3 * BAR + WAVES["open_life"], EMPTY),
     "open_far_depth": Film("opening", 3 * BAR, WAVE, {"depth": [[0, WAVE]]}),
-    "open_life": Film("opening", 6 * BAR, 5 * BAR, {"depth": [[0, WAVES["open_life"]]]}),
+    "open_life": Film("opening", 6 * BAR, 5 * BAR, {"depth": [[0, WAVES["open_life"]]], "entities": 0}),
     **{name: Film(name, 0, frames) for name, frames in (
         ("village", 3 * BAR), ("pillagers", 2 * BAR), ("lookout", BAR), ("horses", BAR), ("ride", 2 * BAR), ("daisy", 5 * BAR), ("ghasts", 2 * BAR),
         ("piglins", 2 * BAR), ("endermen", 5 * BAR), ("players", 5 * BAR), ("camp", 2 * BAR), ("birds", 3 * BAR), ("outro", 6 * BAR), ("button", BAR))},
-    "compat_voxy": Film("compat", 0, 72, pack="none"),
+    # No pack at all, so the game's own clouds, over the mountains, and Voxy's fog off in its settings: it hides them.
+    "compat_voxy": Film("compat", 0, 72, {"cloudsAt": 400, "voxyFog": False}, pack="none"),
     # Its land comes up a little at a time.
     "compat_dh": Film("compat", 72, 72, {"settle": 45}, pack="distanthorizons"),
     "compat_photon": Film("compat", 144, 72, pack="photon"),
@@ -264,25 +257,35 @@ DEPTHS = {"open_far": "open_far_depth"}
 
 # Light and colour given in the edit, by take; "then" says what they become, each time between two frames of it.
 LOOKS: dict[str, dict] = {
+    # One hand for the three: each is seen through the next.
+    **dict.fromkeys(("open_near", "open_far", "open_life"), {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12}),
     # Fifteen hundred blocks of morning air, once the lens goes through them.
-    "village": {"light": 1.05, "contrast": 0.4, "colour": 1.06, "then": [(126, 216, {"clear": 0.78, "lift": 1.5, "contrast": 0.12, "colour": 0.98})]},
+    "village": {"light": 1.05, "contrast": 0.3, "colour": 1.05, "then": [(126, 216, {"air": (0.12, 0.12, 0.13), "gain": (1.06, 1.05, 1.05), "contrast": 0.4, "colour": 1.08})]},
     "horses": {"clear": 0.5, "lift": 1.2, "contrast": 0.2},
+    "pillagers": {"contrast": 0.15, "colour": 1.06},
+    "lookout": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
+    "ride": {"contrast": 0.25, "colour": 1.08},
     # The haze over the camp; against the sky, where there is no ground to find it on, a plain hand.
-    "players": {"then": [(165, 219, {"clear": 0.6, "lift": 1.3, "contrast": 0.15, "colour": 1.0}), (330, 390, {"contrast": 0.55, "colour": 1.12})]},
-    "camp": {"light": 1.3, "contrast": 0.35, "colour": 1.04},
-    # Some of the gold of the evening taken off the herds.
-    "outro": {"clear": 0.5, "lift": 1.25, "contrast": 0.1, "colour": 0.8},
+    "players": {"clear": 0.35, "lift": 1.1, "contrast": 0.35, "colour": 1.12, "then": [
+        (165, 219, {"clear": 0.3, "lift": 1.15, "contrast": 0.25, "colour": 1.05}), (330, 390, {"contrast": 0.55, "colour": 1.12})]},
+    "camp": {"light": 1.15, "gamma": 1.08, "contrast": 0.2},
+    # A little of the gold of the evening taken off the herds.
+    "outro": {"light": 1.04, "contrast": 0.2, "colour": 0.95},
     # The packs one after the other, each as clear as the next.
-    "compat_voxy": {"contrast": 0.4, "colour": 1.15},
-    "compat_complementary": {"contrast": 0.5, "colour": 1.1},
-    "compat_solas": {"contrast": 0.55, "colour": 1.05},
+    "compat_voxy": {"light": 0.95, "gamma": 1.12, "contrast": 0.35, "colour": 1.35},
+    "compat_dh": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
+    "compat_photon": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
+    "compat_bsl": {"clear": 0.35, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
+    "compat_complementary": {"clear": 0.4, "lift": 1.12, "contrast": 0.4, "colour": 1.1},
+    "compat_solas": {"clear": 0.5, "lift": 1.1, "contrast": 0.45, "colour": 1.12},
     # Out of the dark for the first island, then a mile of haze between the eye and the last one.
-    "endermen": {"light": 1.2, "contrast": 0.3, "then": [
-        (276, 318, {"clear": 0.4, "lift": 1.4, "light": 1.3, "contrast": 0.3}), (392, 430, {"clear": 0.7, "lift": 1.5, "light": 1.2, "contrast": 0.4, "colour": 0.9})]},
-    "piglins": {"clear": 0.4, "lift": 1.5, "contrast": 0.2},
-    # Three kilometres of it, once the lens goes there: most of the blue air is taken off, and the sand and the
-    # cow have the colours they had up close.
-    "daisy": {"then": [(420, 448, {"air": (0.404, 0.492, 0.59), "gain": (1.226, 1.371, 2.03), "contrast": 0.3, "colour": 1.05})]},
+    "endermen": {"light": 1.1, "contrast": 0.35, "colour": 1.08, "then": [(498, 543, {"clear": 0.3, "lift": 1.15, "contrast": 0.3, "colour": 1.1})]},
+    # One lava for both.
+    "ghasts": {"light": 0.84, "gain": (1.11, 0.87, 1.24), "gamma": 1.35, "contrast": 0.5},
+    "piglins": {"light": 0.84, "gain": (1.11, 0.87, 1.24), "gamma": 1.35, "contrast": 0.5, "then": [
+        (108, 144, {"light": 1.18, "gain": (1.05, 0.97, 1.22), "gamma": 1.27, "contrast": 0.36})]},
+    # Three kilometres of it, once the lens goes there: the sand and the cow have the colours they had up close.
+    "daisy": {"then": [(420, 448, {"air": (0.13, 0.15, 0.19), "gain": (1.08, 1.07, 1.05), "contrast": 0.3, "colour": 1.1})]},
 }
 # "clear" takes the haze off where it is, as thick as it is there, and "lift" gives the light it took.
 PLAIN = {"clear": 0, "lift": 1, "air": (0, 0, 0), "gain": (1, 1, 1), "light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}

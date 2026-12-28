@@ -1,13 +1,13 @@
 """The logos of the mods the film names, each from the mod's own file on this computer: none is in the
-repository. A picture put in build/trailer/logos under a mod's name (Photon.png) goes before."""
+repository. A picture put in build/trailer/logos under a mod's name (Photon.png) goes before: a shader pack
+holds none, and has a little sun without one (words.py)."""
 from __future__ import annotations
 
 import os
-import subprocess
 from functools import lru_cache
 from pathlib import Path
 
-from places import TAKES, WORK
+from places import WORK
 
 GIVEN = WORK / "logos"
 # How each file's name starts, and the picture inside it.
@@ -17,8 +17,6 @@ INSIDE = {
     "Useless Reptile": ("useless-reptile-", "assets/uselessreptile/icon.png"), "Entity Model Features": ("entity_model_features-", "icon.png"),
     "Entity Texture Features": ("entity_texture_features-", "icon.png"),
 }
-# A shader pack holds none: what it draws stands for it.
-DRAWN = {"Photon": "compat_photon", "BSL": "compat_bsl", "Complementary": "compat_complementary", "Solas": "compat_solas"}
 
 
 @lru_cache(None)
@@ -38,17 +36,4 @@ def logo_of(name: str) -> tuple[str, str]:
     if name in INSIDE:
         start, inside = INSIDE[name]
         return next(((str(jar), inside) for jar in jars() if jar.name.lower().startswith(start)), ("", ""))
-    return drawn(DRAWN[name]) if name in DRAWN else ("", "")
-
-
-def drawn(take: str) -> tuple[str, str]:
-    """A square of a take, as large as a pack's picture is in the game's menus."""
-    film, made = TAKES / f"{take}.mp4", GIVEN / "made" / f"{take}.png"
-    if not film.exists():
-        return "", ""
-    if not made.exists() or made.stat().st_mtime < film.stat().st_mtime:
-        made.parent.mkdir(parents=True, exist_ok=True)
-        # Not the first pictures of a pack, which are still coming to themselves.
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "0.6", "-i", str(film), "-frames:v", "1", "-vf",
-                        "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24,crop=ih*0.62:ih*0.62:iw*0.34:ih*0.1,scale=256:256:flags=area", str(made)], check=True)
-    return str(made), ""
+    return "", ""
