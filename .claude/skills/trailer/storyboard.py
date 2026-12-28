@@ -251,11 +251,11 @@ TAKES = {
     "compat_solas": Film("compat", 360, 72, pack="solas"),
 }
 # For the pages of the mod (pages.py), never in the film: the same four seconds twice, with the mod and without, from a
-# camera held where the scene has it at that second.
+# camera held where the scene has it at that second. Without it is the game as it is: its own mobs near the camera stay.
 HELD = {"opening": 19.0, "village": 5.6, "pillagers": 3.4, "ghasts": 4.2, "endermen": 5.9, "camp": 2.6, "birds": 2.4}
 for _name, _at in HELD.items():
     TAKES |= {f"{_name}_with": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at}),
-              f"{_name}_without": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at, **EMPTY})}
+              f"{_name}_without": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at, **NO_LIFE, "resting": [], "flocks": [], "marks": {}})}
 
 # How far away the land of a take is comes from another one of the same moment: the mod reads the far
 # terrain's depth, and that take was filmed without the mod.
