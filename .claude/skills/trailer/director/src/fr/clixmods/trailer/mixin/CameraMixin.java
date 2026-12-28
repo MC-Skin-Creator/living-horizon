@@ -10,7 +10,9 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -48,6 +50,11 @@ abstract class CameraMixin {
         forwards.set(0, 0, -1).rotate(rotation);
         up.set(0, 1, 0).rotate(rotation);
         left.set(-1, 0, 0).rotate(rotation);
+    }
+
+    @ModifyConstant(method = "update", constant = @Constant(floatValue = Camera.PROJECTION_Z_NEAR))
+    private float lhdirector$near(float near) {
+        return Director.near(near);
     }
 
     @Inject(method = "calculateFov", at = @At("HEAD"), cancellable = true)

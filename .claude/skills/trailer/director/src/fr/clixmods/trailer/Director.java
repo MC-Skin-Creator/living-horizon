@@ -47,6 +47,10 @@ public final class Director implements ClientModInitializer {
     private static volatile CompletableFuture<java.awt.image.BufferedImage> still;
 
     private static final long TICK = TimeUnit.MILLISECONDS.toNanos(50);
+    /** How often a frame is drawn again after the last thing in it that changed at once. */
+    private static final int SETTLING = 3;
+    /** The game's thread. */
+    private static int settling;
 
     /** A take being filmed. */
     private static final class Rolling {
@@ -126,10 +130,16 @@ public final class Director implements ClientModInitializer {
             now.t = (now.frame - now.lead) / (double) now.take.fps();
             now.take.frame(minecraft, now.t);
             pose = now.take.pose(now.t);
-            follow(minecraft.player, pose);
+            follow(minecraft.player, now.take.player(now.t));
         } catch (Throwable e) {
             cut(now, e);
         }
+    }
+
+    /** How near the camera starts to draw this frame: {@code game}, its own distance, unless the take says otherwise. */
+    public static float near(float game) {
+        Rolling now = rolling;
+        return now == null || now.frame < 0 || Float.isNaN(now.take.near()) ? game : now.take.near();
     }
 
     /** The shaders' clock for the frame being drawn, or NaN where nothing sets it. */
@@ -138,13 +148,23 @@ public final class Director implements ClientModInitializer {
         return now == null || now.frame < 0 ? Double.NaN : now.take.shaderTime() + now.lead / (double) now.take.fps() + now.t;
     }
 
-    /** Whether the game's own terrain in view is all built. */
-    private static boolean terrainWhole() {
-        SodiumWorldRenderer renderer = SodiumWorldRenderer.instanceNullable();
-        return renderer == null || renderer.isTerrainRenderComplete();
+    /**
+     * The game's thread: a piece of the game's own terrain came in or went, or someone before the camera
+     * changed their pose at once. The pack mixes a frame with those before it: it is drawn until it is itself.
+     */
+    public static void unsettled() {
+        settling = SETTLING;
     }
 
-    /** The player goes with the camera: the game loads the chunks round them, and the mod looks from them. */
+    /** Whether the game's own terrain in view is all built, and drawn as it is. */
+    private static boolean terrainWhole() {
+        boolean settled = settling == 0;
+        if (!settled) settling--;
+        SodiumWorldRenderer renderer = SodiumWorldRenderer.instanceNullable();
+        return settled && (renderer == null || renderer.isTerrainRenderComplete());
+    }
+
+    /** The player there: the game loads the chunks round them, and the mod looks from the camera. */
     private static void follow(LocalPlayer player, Pose at) {
         double feet = at.y() - player.getEyeHeight();
         player.snapTo(at.x(), feet, at.z(), (float) at.yaw(), (float) at.pitch());

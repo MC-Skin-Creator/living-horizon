@@ -15,6 +15,14 @@ public interface Take {
     /** Where the camera is, {@code t} seconds into the film. */
     Pose pose(double t);
 
+    /**
+     * Where the player is: with the camera, unless told. The game's own land goes with them, and at a
+     * thousand blocks a second its water leaves gaps at the edge of the far terrain's: they go ahead then.
+     */
+    default Pose player(double t) {
+        return pose(t);
+    }
+
     /** Where the film is written. */
     Path file();
 
@@ -56,6 +64,16 @@ public interface Take {
      */
     default boolean depth(int frame) {
         return false;
+    }
+
+    /**
+     * How near the camera starts to draw, in blocks; NaN for the game's own twentieth of one. Under a shader
+     * pack a mob's depth is rounded, the more the farther it is: at 1,500 blocks by almost three of them, and
+     * from one frame to the next a whole village steps behind a bank. With nothing before the lens, starting
+     * farther away makes it as many times finer.
+     */
+    default float near() {
+        return Float.NaN;
     }
 
     /** How many times a frame may be drawn again, the clock stopped, while the game's terrain is not whole. */
