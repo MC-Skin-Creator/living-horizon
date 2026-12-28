@@ -24,8 +24,8 @@ public final class Look implements Script {
         double t = a.get("t").getAsDouble();
         double[] p = Cast.numbers(a.getAsJsonArray("pose"));
         Pose pose = new Pose(p[0], p[1], p[2], p[3], p[4], 0, p[5]);
-        if (a.has("time")) Director.command("time set " + a.get("time").getAsInt());
-        Settings.apply(a.getAsJsonObject("settings"), !a.has("voxy") || a.get("voxy").getAsBoolean());
+        if (a.has("time")) Stage.hour(dimension, a.get("time").getAsInt());
+        Settings.apply(a.getAsJsonObject("settings"), !a.has("voxy") || a.get("voxy").getAsBoolean(), true);
         Director.client(minecraft -> {
             Stage.distances(minecraft, a.has("chunks") ? a.get("chunks").getAsInt() : Stage.CHUNKS, a.has("entities") ? a.get("entities").getAsDouble() : 1);
             minecraft.options.particles().set(ParticleStatus.MINIMAL);

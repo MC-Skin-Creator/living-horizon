@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.track.MobMemory;
+import fr.clixmods.livinghorizon.track.RestingPlayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -17,9 +18,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The points followed on the picture: a place, one of a group (by its rank, or among several ranks the nearest to a place), a player, or a copy the mod shows, by its id. */
+/** The points followed on the picture: a place, one of a group (by its rank, or among several ranks the nearest to a place), a player, one who logged off, by name, or a copy the mod shows, by its id. */
 final class Followed {
-    private record Point(Vec3 place, String group, List<Integer> ranks, double[] near, UUID player, double up) {
+    private record Point(Vec3 place, String group, List<Integer> ranks, double[] near, UUID player, String resting, double up) {
     }
 
     private final Map<String, Point> points = new LinkedHashMap<>();
@@ -33,7 +34,7 @@ final class Followed {
             JsonObject json = e.getValue().isJsonObject() ? e.getValue().getAsJsonObject() : null;
             if (json == null) {
                 double[] p = Cast.numbers(e.getValue().getAsJsonArray());
-                points.put(e.getKey(), new Point(new Vec3(p[0], p[1], p[2]), null, List.of(), null, null, 0));
+                points.put(e.getKey(), new Point(new Vec3(p[0], p[1], p[2]), null, List.of(), null, null, null, 0));
             } else {
                 points.put(e.getKey(), new Point(null, json.has("group") ? json.get("group").getAsString() : null,
                         json.has("ranks") ? json.getAsJsonArray("ranks").asList().stream().map(JsonElement::getAsInt).toList()
@@ -41,6 +42,7 @@ final class Followed {
                         json.has("near") ? Cast.numbers(json.getAsJsonArray("near")) : new double[]{0, 0},
                         json.has("online") ? online.get(json.get("online").getAsInt()).uuid()
                                 : json.has("copy") ? UUID.fromString(json.get("copy").getAsString()) : null,
+                        json.has("resting") ? json.get("resting").getAsString() : null,
                         json.has("up") ? json.get("up").getAsDouble() : 0));
             }
         });
@@ -57,6 +59,12 @@ final class Followed {
         });
     }
 
+    /** Whose point it is: a player's, a copy's, or that of the mob found in its group. */
+    UUID id(String name) {
+        UUID player = points.get(name).player;
+        return player != null ? player : real.get(name).getUUID();
+    }
+
     /** What this client draws there: the mod's copy, or the mob itself where the game has it. */
     private static Entity drawn(Minecraft minecraft, UUID id) {
         for (MobMemory.Remembered mob : FarPlayerTracker.get().mobs().shown()) {
@@ -69,6 +77,12 @@ final class Followed {
         return null;
     }
 
+    /** One who logged off, as the mod shows them. */
+    private static Entity resting(String name) {
+        RestingPlayers players = FarPlayerTracker.get().resting();
+        return players.shown().stream().filter(spot -> spot.name().equals(name)).findFirst().map(players::made).orElse(null);
+    }
+
     Map<String, Vec3> at(Minecraft minecraft, float partial) {
         Map<String, Vec3> out = new LinkedHashMap<>();
         points.forEach((name, point) -> {
@@ -76,7 +90,7 @@ final class Followed {
                 out.put(name, point.place);
                 return;
             }
-            Entity drawn = drawn(minecraft, point.player != null ? point.player : real.get(name).getUUID());
+            Entity drawn = point.resting != null ? resting(point.resting) : drawn(minecraft, point.player != null ? point.player : real.get(name).getUUID());
             Vec3 at = drawn != null ? drawn.getPosition(partial) : real.containsKey(name) ? real.get(name).position() : null;
             if (at != null) out.put(name, at.add(0, point.up, 0));
         });

@@ -132,6 +132,8 @@ final class Actor extends RemotePlayer {
         if (start + ticks / 20.0 >= raise && !isUsingItem()) {
             setLivingEntityFlag(1, true);
             startUsingItem(InteractionHand.MAIN_HAND);
+            // The arm is up from one frame to the next: the pack would leave the spyglass where it was for one.
+            Director.unsettled();
         }
         super.tick();
         place();

@@ -20,9 +20,9 @@ import java.util.UUID;
 
 /**
  * The player goes and sees the cast before it is filmed from afar. A server shares where the animals and
- * the villagers are, but not the monsters: the mod shows those this client has met, and follows them from
- * there on. Here each one unknown is met, from a place where nobody is close: a mob that vanishes at the
- * player's feet is one that died, not one left behind.
+ * the villagers are, but not the monsters, nor what a villager does for a living: the mod shows those this
+ * client has met, dressed as they were, and follows them from there on. Here each one unknown is met, from a
+ * place where nobody is close: a mob that vanishes at the player's feet is one that died, not one left behind.
  */
 public final class Meeting implements Script {
     /** Blocks: how near a mob is met, and how far from everyone the player stands for it. */
@@ -61,12 +61,12 @@ public final class Meeting implements Script {
         return stops;
     }
 
-    /** Those the server has and this client neither has nor remembers. */
+    /** Those the server has and this client neither has nor has ever seen. */
     static Map<UUID, Vec3> strangers(String dimension) throws Exception {
         Map<UUID, Vec3> cast = cast(dimension);
         return Director.client(minecraft -> {
             Set<UUID> live = live();
-            cast.keySet().removeIf(id -> live.contains(id) || Copies.remembered().containsKey(id));
+            cast.keySet().removeIf(id -> live.contains(id) || Copies.seen(id));
             return cast;
         });
     }
@@ -77,13 +77,14 @@ public final class Meeting implements Script {
         return out;
     }
 
-    /** The monsters among the cast, and where they are. */
+    /** Those among the cast of whom the server tells nothing, the monsters, or not all, a villager's trade; and where they are. */
     private static Map<UUID, Vec3> cast(String dimension) throws Exception {
         return Director.server(server -> {
             ServerLevel level = Cast.level(server, dimension);
             Map<UUID, Vec3> out = new LinkedHashMap<>();
             for (Entity e : level.getEntities(EntityTypeTest.forClass(Entity.class), e -> !e.isRemoved() && e.entityTags().contains("lh"))) {
-                if (!MobKinds.shared(EntityType.getKey(e.getType()).toString())) out.put(e.getUUID(), e.position());
+                String type = EntityType.getKey(e.getType()).toString();
+                if (type.equals("minecraft:villager") || !MobKinds.shared(type)) out.put(e.getUUID(), e.position());
             }
             return out;
         });

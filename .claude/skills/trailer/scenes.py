@@ -97,6 +97,7 @@ class Scene:
     time: int | None = None
     args: dict = field(default_factory=dict)  # the rest of what Film.java reads
     options: dict = field(default_factory=dict)  # the shader pack's, for this scene alone: it is loaded again
+    player: Callable[[float], View] | None = None  # where the player is, when not with the camera
 
 
 # --- The Overworld ------------------------------------------------------------------------------
@@ -104,7 +105,6 @@ class Scene:
 FLEECE = ['{Color:0b}'] * 11 + ['{Color:8b}', '{Color:0b}', '{Color:15b}', '{Color:0b}', '{Color:12b}', '{Color:7b}']
 COATS = [2, 3 | 1 << 8, 1, 6, 4 | 1 << 8, 2 | 2 << 8, 0, 5 | 3 << 8, 3, 6 | 1 << 8, 1 | 2 << 8, 4]
 HORSES = [f'{{Variant:{coat}}}' for coat in COATS]
-WHITE = [6, 18]  # their ranks in a group of 24: the ones the eye finds first
 STILL = '{attributes:[{id:"minecraft:movement_speed",base:0.0d}]}'
 
 # In sight, head to foot, from the hill of cherry trees a mile away: on the terrace before the houses, behind
@@ -150,7 +150,7 @@ PATROL = Group("patrol", "pillager", (0, 0), 0, 9, [BANNER] + ['{equipment:{main
                at=[list(along(CREST, 27 - slot[0])) for slot in PATROL_SLOTS], ai=False)
 
 DAISY = (-690.0, 64.0, 425.0)
-COW = Group("daisy", "cow", (0, 0), 0, 1, nbt=STILL, at=[[*DAISY]], yaw=-62)
+COW = Group("daisy", "cow", (0, 0), 0, 1, nbt=STILL, at=[[*DAISY]], ai=False, yaw=-62)
 
 
 def opening(t: float) -> View:
@@ -184,7 +184,7 @@ SNAP = (1.75, 2.4)  # the eye goes there: from the fourth beat to the bar
 def village(t: float) -> View:
     """From a hill of cherry trees, over a lake and a plain: a yellow speck under the cliffs, and then its people."""
     u = ease(t, 2.1, 3.6)
-    return (mix((-2953, 190.5, 851), (-2946, 189.5, 850), t / 7.2), mix((-1700, 80, 750), mix((-1441, 68, 690), (-1441, 67.6, 688), t / 7.2), u),
+    return (mix((-2908, 200.5, 851), (-2901, 199.5, 850), t / 7.2), mix((-1700, 80, 750), mix((-1441, 68, 690), (-1441, 67.6, 688), t / 7.2), u),
             lens(55 - t, 1.24 - 0.02 * t, u))
 
 
@@ -194,7 +194,7 @@ def pillagers(t: float) -> View:
 
 
 LOOKOUT = (-1735.5, 152.0, 134.5)  # the brow of a cliff, nothing between it and the whole plain
-WILD = (-1700.0, 72.0, 470.0)
+WILD = (-1692.0, 71.7, 466.5)  # a horse in the open, nothing in front of it
 
 
 def lookout(t: float) -> View:
@@ -204,9 +204,9 @@ def lookout(t: float) -> View:
 
 def horses(t: float) -> View:
     x, y, z = LOOKOUT
-    # Sheep, cows... there they are. Then a little nearer.
-    at = mix(mix((-1775, 72, 545), (-1735, 72, 520), ease(t, -0.6, 0.7)), WILD, ease(t, 0.35, 1.25))
-    return (x, y + 1.62, z), at, lens(7, 4.6, ease(t, 1.35, 2.1))
+    # Sheep, cows... there it is. Then a little nearer.
+    at = mix(mix((-1775, 72, 545), (-1735, 72, 520), ease(t, -0.6, 0.6)), WILD, ease(t, 0.2, 1.0))
+    return (x, y + 1.62, z), at, lens(7, 3.0, ease(t, 0.9, 1.55))
 
 
 RIDE = [[-1760, 508], [-1600, 508]]
@@ -231,6 +231,16 @@ def daisy(t: float, far: float = 3000) -> View:
     direction /= np.linalg.norm(direction)
     eye = (x + direction[0] * away, y + 1.25 + direction[1] * away, z + direction[2] * away)
     return tuple(eye), (x, y + 0.75, z), lens(52, math.degrees(2 * math.atan(2.2 / far)), ease(t, 7.0, 7.65))
+
+
+def daisy_player(t: float) -> View:
+    """Ahead of the camera on its way back, out of what it sees: the game's own land goes with them, and at a
+    thousand blocks a second its water stands apart from the far terrain's. Never nearer to her than the camera."""
+    ahead = ease(t, 2.3, 3.7)
+    eye, at, _ = daisy(t + 0.45 * ahead)
+    way = np.asarray(eye) - np.asarray(at)
+    way = way / np.linalg.norm(way) * 75 * ahead
+    return tuple(np.asarray(eye) + way), at, 70
 
 
 def _flight(t: float) -> float:
@@ -295,8 +305,20 @@ BUILT = {"overworld": [
     "setblock -1591 69 416 crafting_table", "setblock -1590 69 416 chest[facing=south]", "setblock -1590 69 418 barrel[facing=up]",
     "fill -1600 69 414 -1600 70 414 spruce_fence", "setblock -1600 71 414 lantern", "fill -1591 69 422 -1591 70 422 spruce_fence", "setblock -1591 71 422 lantern",
     "setblock -1602 69 424 short_grass", "setblock -1594 69 425 short_grass", "setblock -1605 69 421 fern", "setblock -1589 69 426 short_grass", "setblock -1597 69 427 poppy",
+    # A needle of stone that stood in front of the village's houses, seen from the hill.
+    "fill -1593 66 707 -1583 80 713 air", "fill -1593 65 707 -1583 65 713 grass_block replace stone",
+    # The tall grass in front of the horse the spyglass finds.
+    *[f"fill -1694 67 454 -1683 77 467 air replace {plant}" for plant in ("short_grass", "tall_grass", "fern", "large_fern")],
+    # Dead leaves on Daisy's beach: seen from three kilometres, dark strokes round her. And one green block.
+    "fill -732 60 405 -668 72 436 air replace leaf_litter", "fill -720 60 405 -700 66 436 sand replace grass_block",
 ]}
-CAMPERS = [("Kai", 3, (-1596.5, 422.5), 150), ("Makena", 4, (-1600.0, 423.5), -140), ("Noor", 5, (-1595.0, 419.5), 70), ("Efe", 11, (-1592.5, 418.5), 20), ("Zuri", 17, (-1602.5, 418.5), -60)]
+# Round the fire: two sit against the logs, one warms up, the last one comes back.
+CAMPERS = [
+    {"name": "Makena", "skin": 4, "at": [-1599.4, 421.6], "yaw": -90, "does": "SIT"},
+    {"name": "Noor", "skin": 5, "at": [-1597.4, 419.5], "yaw": 0, "does": "SIT"},
+    {"name": "Sunny", "skin": 16, "at": [-1595.6, 421.4], "yaw": 90, "does": "WARM", "by": [-1598, 69, 421]},
+    {"name": "Zuri", "skin": 17, "at": [-1606.0, 425.0], "yaw": -100, "does": "WALK", "way": [[-1600.5, 423.5]]},
+]
 
 
 def loaded(commands: list[str]) -> list[list[float]]:
@@ -320,15 +342,57 @@ def compat(t: float) -> View:
 
 # The last sunset: the three of them, close enough to touch, fly off over the herds and into the sun. The eye
 # goes with them for a second, then lets them go.
-AWAY, AWAY_FROM, AWAY_SPEED = [[-1540.0, 88.6, 527.0], [-1700.0, 93.0, 520.0], [-2160.0, 128.0, 512.0]], 6.0, 13.5
-AWAY_SLOTS = [[0, -0.5, 0], [2.4, 3.3, 0.9], [3.4, -3.6, 1.5]]
+LEAVE, LEFT_AT, AWAY_SPEED = [[-1540.0, 88.6, 527.0], [-1600.0, 90.4, 527.6]], 6.0, 12.0
+AWAY_SLOTS = [[0, -0.5, 0], [2.4, 3.6, 1.0], [3.4, -4.0, 1.7]]
 
 
 def outro(t: float) -> View:
     gone = AWAY_SPEED * 1.5 * (1 - math.exp(-t / 1.5)) + 1.1 * t
-    x, y, z = along(AWAY, AWAY_FROM + gone)
+    x, y, z = along(LEAVE, LEFT_AT + gone)
     up = ease(t, 0.6, 9)
     return (x + 7.5, y + 2.0 + 7.5 * up, z + 0.6 + 1.5 * up), (x - 100, y + 2.0 + 7.5 * up + mix((-9,), (3,), ease(t, 1.6, 6.4))[0], z - 2.6), 58
+
+
+def glass(view: View) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Where the eye is, and what a step ahead, the picture's half width to the right and its half height up are there."""
+    eye, at, lens_ = view
+    ahead = np.array(at, float) - np.array(eye)
+    ahead /= np.linalg.norm(ahead)
+    right = np.cross(ahead, (0, 1, 0))
+    right /= np.linalg.norm(right)
+    tall = math.tan(math.radians(lens_) / 2)
+    return np.array(eye, float), ahead, right * tall * 16 / 9, np.cross(right, ahead) * tall
+
+
+def flown(view: Callable[[float], View], start: Place, speed: float, places: list[tuple[float, float, float]], every: float = 0.2) -> list[list[float]]:
+    """
+    The way through the air of somebody who leaves `start` at that speed and, seen by that camera, goes by these
+    places of the picture: (second, across, down), across and down from 0 to 1.
+    """
+    eye, ahead, right, up = glass(view(0))
+    off = np.array(start) - eye
+    places = [(0, *(0.5 + sign * (off @ side) / (side @ side) / (off @ ahead) / 2 for side, sign in ((right, 1), (up, -1)))), *places]
+    seconds = np.arange(0, places[-1][0] + every / 2, every)
+    across, down = (np.interp(seconds, [p[0] for p in places], [p[k] for p in places]) for k in (1, 2))
+    for line in (across, down):  # no corner in it
+        line[:] = np.convolve(np.pad(line, 4, mode="reflect", reflect_type="odd"), np.ones(9) / 9, mode="valid")
+    way = [np.array(start, float)]
+    for t, u, v in zip(seconds[1:], across[1:], down[1:]):
+        eye, ahead, right, up = glass(view(t))
+        ray = ahead + right * (2 * u - 1) + up * (1 - 2 * v)
+        # As far along that line of sight as they are after one more step.
+        flat, gap = ray[[0, 2]], (eye - way[-1])[[0, 2]]
+        b, c = flat @ gap, gap @ gap - (speed * every) ** 2
+        way.append(eye + ray * (-b + math.sqrt(max(0.0, b * b - flat @ flat * c))) / (flat @ flat))
+    first, second = way[0], way[1]
+    return [[round(float(q), 3) for q in p] for p in [first - (second - first) * 10, *way]]
+
+
+# Up from the plain, across the sun, then small and dark on the bright sky beside it, for as long as one looks.
+AWAY = flown(outro, along(LEAVE, LEFT_AT), AWAY_SPEED, [
+    (1, 0.470, 0.590), (2, 0.468, 0.535), (3, 0.463, 0.490), (4, 0.455, 0.454), (5, 0.445, 0.427), (6, 0.434, 0.408), (7, 0.421, 0.396),
+    (8, 0.408, 0.389), (10, 0.388, 0.383), (12, 0.375, 0.380), (15, 0.362, 0.379)])
+AWAY_FROM = 10 * 0.2 * AWAY_SPEED
 
 
 def button(t: float) -> View:
@@ -455,6 +519,8 @@ PACKS = {"photon": "photon_v1.4.zip", "complementary": "ComplementaryReimagined_
 # What a pack is set to for the film: how far one sees, before anything. Its own settings screen has them all.
 OPTIONS = {
     "ComplementaryReimagined_r5.10.zip": {
+        # The clouds over the mountains, not through them.
+        "CLOUD_ALT1": "400", "CLOUD_ALT2": "500",
         "NETHER_VIEW_LIMIT": "99999.0", "NETHER_STORM": "false", "LIGHT_COLOR_MULTS": "true", "LIGHT_NETHER_I": "2.00",
         "LIGHT_NETHER_G": "1.60", "LIGHT_NETHER_B": "2.00", "AMBIENT_MULT": "200",
         # On 26.3 it asks for the ice caves of 26.4 there, and Voxy draws its islands without the pack.
@@ -470,47 +536,76 @@ CAST: dict[str, list[Group]] = {"overworld": [*HERDS, PATROL, COW], "the_nether"
 # Photon's weather goes by the day of the world: that one is clear to the horizon, its clouds high above.
 CLEAR = 92 * 24000
 
+
+def air(haze: float) -> dict[str, str]:
+    """How much of Photon's own haze is left, for a shot of what is far away; and no dark corners."""
+    return {"OVERWORLD_FOG_INTENSITY": f"{haze:.2f}", "VIGNETTE": "false"}
+
+
+def pale(red: str, green: str, exposure: str) -> dict[str, str]:
+    """The Nether in a paler light than Complementary's orange, in which a ghast is white and the rock crimson."""
+    return {"NETHER_COLOR_MODE": "0", "BLOOM_FOG": "false", "BLOOM_STRENGTH": "0.18", "AMBIENT_MULT": "300", "TM_CONTRAST": "1.00",
+            "LIGHT_NETHER_R": red, "LIGHT_NETHER_G": green, "TM_EXPOSURE": exposure}
+
+
 SCENES = {
     "opening": Scene(opening, time=CLEAR + 1700, args={"clouds": 140, "actors": [
         {"name": "Steve", "skin": 15, "path": [[BANK[0], BANK[2]], [BANK[0] - 0.45, BANK[2] - 1]], "speed": 0, "pitch": 1}]}),
-    "village": Scene(village, time=CLEAR + 10400, args={"clouds": 300, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}),
+    # Nothing before the lens: its villagers are 1,500 blocks away, where depth is short of digits.
+    "village": Scene(village, time=CLEAR + 10400, args={"clouds": 300, "near": 4, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}, options=air(0.2)),
     "pillagers": Scene(pillagers, time=600, args={"clouds": 60, "marks": {"pillagers": {"group": "patrol", "rank": 4, "up": 2.6}}, "movers": [
         {"group": "patrol", "path": CREST, "speed": 3.2, "from": 27, "slots": PATROL_SLOTS}]}),
     "lookout": Scene(lookout, time=3600, args={"clouds": 400, "actors": [
         {"name": "Steve", "skin": 15, "path": [[LOOKOUT[0], LOOKOUT[2]], [LOOKOUT[0], LOOKOUT[2] + 1]], "speed": 0, "pitch": 9, "raise": 1.05,
          "gear": {"mainhand": "minecraft:spyglass"}}]}),
-    "horses": Scene(horses, time=3600, args={"clouds": 403, "eggs": [{"egg": 4, "at": [-1720.5, 71, 492.5]}], "marks": {"horse": {"group": "horses", "ranks": WHITE, "near": [WILD[0], WILD[2]], "up": 1.9}}}),
-    "ride": Scene(ride, time=4200, args={"clouds": 420, "eggs": [{"egg": 1, "at": [-1654, 71, 248], "yaw": 70, "age": 320, "when": 0}], "actors": [
+    "horses": Scene(horses, time=3600, args={"clouds": 403, "eggs": [{"egg": 4, "at": [-1720.5, 71, 492.5]}], "marks": {"horse": {"group": "horses", "ranks": list(range(24)), "near": [WILD[0], WILD[2]], "up": 1.9}}}, options=air(0.2)),
+    # Low among the herds, here as in the opening: the game draws none of its own, or each would turn or
+    # nod at once as it took over from the mod's copy.
+    "ride": Scene(ride, time=4200, args={"clouds": 420, "entities": 0, "eggs": [{"egg": 1, "at": [-1654, 71, 248], "yaw": 70, "age": 320, "when": 0}], "actors": [
         {"name": "Steve", "skin": 15, "path": RIDE, "speed": 9, "from": 46, "pitch": 4, "mount": {"coats": [COATS[0]]}}],
         "horses": {"path": RIDE, "speed": 9, "from": 46, "coats": COATS[1:], "slots": [[-4.6, -2.4], [3.4, -2.2], [-1.4, -4.6], [6.6, -4.4], [4.4, -7.2], [-6.4, -6.6], [10, -1.4], [9.2, -6.8], [1.4, -9.6]]}}),
     "daisy": Scene(daisy, time=CLEAR + 6000, args={
         "clouds": 500, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}, "settings": {"stillMobTypes": ["minecraft:cow"]},
-        # She looks about as cows do, then after whoever leaves, and that is how she is remembered.
-        "movers": [{"group": "daisy", "path": [[*DAISY], [DAISY[0] + 1, DAISY[1], DAISY[2] + 0.5]], "speed": 0, "since": 1.9, "slots": [[0, 0, 0]]}]}),
+        # She shows her face, then looks after whoever leaves. While she is too far to be seen turning she
+        # takes the pose she is found in: still, her flank and her face to us.
+        "poses": {"daisy": [5.2, -42, -79]},
+        "movers": [{"group": "daisy", "path": [[*DAISY], [DAISY[0] + 0.35, DAISY[1], DAISY[2] + 1]], "speed": 0, "slots": [[0, 0, 0]]},
+                   {"group": "daisy", "path": [[*DAISY], [DAISY[0] + 1, DAISY[1], DAISY[2] + 0.5]], "speed": 0, "since": 1.9, "slots": [[0, 0, 0]]}]}, player=daisy_player, options=air(0)),
     "ghasts": Scene(ghasts, "the_nether", "complementary", args={"clouds": 560, "movers": [{"group": f"ghast{k}", **drift(*place)} for k, place in enumerate(GHASTS)],
                                                                  "marks": {"ghast": {"group": "ghast10", "rank": 0, "up": 4.4}, "near": {"group": "ghast2", "rank": 0, "up": 4.4}}},
-                    options={"NETHER_COLOR_MODE": "0", "BLOOM_FOG": "false", "BLOOM_STRENGTH": "0.18", "LIGHT_NETHER_G": "1.40"}),
+                    options=pale("0.60", "1.10", "1.60")),
     # Two of the ghasts would hang before the slope: they are over the lava for this one.
     "piglins": Scene(piglins, "the_nether", "complementary", args={"clouds": 580, "marks": {"piglins": [104, 58.5, 51]}, "movers": [
-        {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]}),
-    "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 600, "settings": {"seedMobs": True, "maxDistantMobs": 9000}, "marks": {
-        "first": {"group": "first", "up": 3.1}, "second": {"copy": "81ba41d3-d253-3019-81ba-2b467b470001", "up": 3.1},
-        "third": {"copy": "d9b87cb8-fa13-3fed-80fe-fe1ec4fe0000", "up": 3.1}}}),
+        {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]},
+                     options={**pale("0.70", "1.20", "1.30"), "XLIGHT_I": "2.00"}),
+    # The chorus plants go by close to the lens, and Complementary leaves the edges of each on the land behind for
+    # a dozen frames: every frame drawn seven times is rid of them, and sharper.
+    "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 600, "again": 6, "settings": {"seedMobs": True, "maxDistantMobs": 9000}, "marks": {
+        "first": {"group": "first", "up": 3.1}, "second": {"copy": "81ba41d3-d253-3019-81ba-2b467b470002", "up": 3.1},
+        "third": {"copy": "d9b87cb8-fa13-3fed-80fe-fe1ec4fe0000", "up": 3.1}}},
+                      # Its violet beams add up with distance, to a veil over the last island; and its light hides the yellow of the stone.
+                      options={"END_BEAM_INTENSITY": "0.10", "BORDER_FOG": "false", "ATM_FOG_MULT": "0.50", "AMBIENT_MULT": "300",
+                               "LIGHT_END_I": "2.00", "LIGHT_END_R": "1.20", "LIGHT_END_G": "1.40", "LIGHT_END_B": "0.80"}),
     "players": Scene(players, time=CLEAR + 3000, args={
         "clouds": 640, "marks": {"camp": {"online": 3, "up": 2.3}, "summit": {"online": 4, "up": 2.3}, "sky": {"online": 0, "up": 0.6}}, "online": [
             *[{"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}
               for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)],
             {"name": "Kai", "skin": 3, "path": [[*BY_THE_FIRE], [BY_THE_FIRE[0] + 1, BY_THE_FIRE[1], BY_THE_FIRE[2] + 1.15]], "speed": 0},
             {"name": "Ari", "skin": 10, "path": [[*SUMMIT], [SUMMIT[0] + 0.18, SUMMIT[1], SUMMIT[2] + 1]], "speed": 0, "pitch": 6, "gear": {"mainhand": "minecraft:iron_pickaxe"}}]}),
-    "camp": Scene(camp, time=12930, args={"clouds": 700, "names": True, "settings": {"offlineNames": True, "offlineTag": True, "offlineRoam": 9}, "live": 60, "resting": [
-        {"name": name, "skin": skin, "at": place, "yaw": yaw} for name, skin, place, yaw in CAMPERS]}),
+    "camp": Scene(camp, time=12200, args={"clouds": 700, "settings": {"offlineNames": False, "offlineRoam": 9}, "live": 6, "resting": CAMPERS,
+        # Their names are written in the edit, in each language.
+        "marks": {one["name"].lower(): {"resting": one["name"], "up": 1.55 if one["does"] == "SIT" else 2.05} for one in CAMPERS}}, options=air(0.2)),
     "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS, "eggs": [{"egg": 17, "at": [-439, 63, 235], "yaw": -120, "age": 260, "when": 1.2}]}),
     # The light Complementary needs in the Nether and the End washes the day out.
-    "compat": Scene(compat, time=CLEAR + 3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100"}),
-    "outro": Scene(outro, time=CLEAR + 12350, args={"clouds": 900, "eggs": [{"egg": 23, "at": [-2969, 145, 890], "yaw": 180, "age": 300, "when": 0, "size": 45}], "marks": {"first": {"online": 0, "up": 0.6}}, "online": [
-        {"name": name, "skin": skin, "path": AWAY, "speed": AWAY_SPEED, "from": AWAY_FROM + AWAY_SPEED * SHOWN_LATE, "slot": slot, "pitch": 2, "glides": True, "gear": {"chest": "minecraft:elytra"}}
-        for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), AWAY_SLOTS)]}),
-    "button": Scene(button, time=CLEAR + 2600, args={"clouds": 520}),
+    "compat": Scene(compat, time=CLEAR + 3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100", "ATM_FOG_MULT": "0.50"}),
+    "outro": Scene(outro, time=CLEAR + 12200, args={"clouds": 900, "eggs": [{"egg": 23, "at": [-2969, 145, 890], "yaw": 180, "age": 300, "when": 0, "size": 45}], "marks": {"first": {"online": 0, "up": 0.6}}, "online": [
+        {"name": name, "skin": skin, "path": AWAY, "speed": AWAY_SPEED, "from": AWAY_FROM + AWAY_SPEED * SHOWN_LATE, "slot": slot, "glides": True, "gear": {"chest": "minecraft:elytra"}}
+        for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), AWAY_SLOTS)]}, options=air(0.2)),
+    # So close that the pack's shadows would show their steps on her muzzle: finer ones, over less ground.
+    # Her body takes a second to follow her head.
+    "button": Scene(button, time=CLEAR + 2600, args={"clouds": 520, "lead": 2.5, "movers": [
+        {"group": "daisy", "path": [[*DAISY], [DAISY[0] + 1, DAISY[1], DAISY[2] + 1]], "speed": 0, "slots": [[0, 0, 0]]}]},
+                    options={"shadowMapResolution": "4096", "shadowDistance": "64.0"}),
 }
 
 

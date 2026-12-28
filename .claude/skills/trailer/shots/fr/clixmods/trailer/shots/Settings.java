@@ -28,13 +28,16 @@ final class Settings {
     private Settings() {
     }
 
-    static void apply(JsonObject wanted, boolean voxy) throws Exception {
+    static void apply(JsonObject wanted, boolean voxy, boolean fog) throws Exception {
         JsonObject all = com.google.gson.JsonParser.parseString(FILMED).getAsJsonObject();
         if (wanted != null) wanted.entrySet().forEach(e -> all.add(e.getKey(), e.getValue()));
         Director.client(minecraft -> {
             FarConfig.get().stillMobTypes = new FarConfig().stillMobTypes;
             all.entrySet().forEach(e -> set(FarConfig.get(), e.getKey(), e.getValue()));
-            if (FabricLoader.getInstance().isModLoaded("voxy")) VoxyTerrain.draw(voxy);
+            if (FabricLoader.getInstance().isModLoaded("voxy")) {
+                VoxyTerrain.fog(fog);
+                VoxyTerrain.draw(voxy);
+            }
             return null;
         });
     }

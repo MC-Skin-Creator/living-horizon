@@ -3,10 +3,14 @@ package fr.clixmods.trailer.shots;
 import fr.clixmods.trailer.Director;
 import fr.clixmods.trailer.Pose;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
+import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
+import net.minecraft.world.attribute.EnvironmentAttributeSystem;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 
 import java.lang.reflect.Field;
+import java.util.Map;
 
 /** What every shot needs: getting there, and knowing when everything is drawn. */
 final class Stage {
@@ -27,6 +31,11 @@ final class Stage {
         Director.hold(pose);
     }
 
+    /** The hour of a dimension: each has a clock of its own, and the player may still stand in another. */
+    static void hour(String dimension, int time) throws Exception {
+        Director.command("execute in minecraft:" + dimension + " run time set " + time);
+    }
+
     /**
      * The game's thread: its video settings for a take. {@code entities}, the entity distance: 0 has the
      * game draw none of its own, however near.
@@ -41,6 +50,25 @@ final class Stage {
             value.set(minecraft.options.entityDistanceScaling(), entities);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("the game's options changed", e);
+        }
+        // The server sends a player's mobs no farther than their client last said it draws.
+        minecraft.options.broadcastOptions();
+    }
+
+    /** The game's thread: its own clouds, that high; NaN, none. A shader pack draws its own, whatever this says. */
+    static void clouds(Minecraft minecraft, float height) {
+        minecraft.options.cloudStatus().set(Float.isNaN(height) ? CloudStatus.OFF : CloudStatus.FANCY);
+        if (Float.isNaN(height)) return;
+        try {
+            Field samplers = EnvironmentAttributeSystem.class.getDeclaredField("attributeSamplers");
+            samplers.setAccessible(true);
+            Object sampler = ((Map<?, ?>) samplers.get(minecraft.level.environmentAttributes())).get(EnvironmentAttributes.CLOUD_HEIGHT);
+            Field base = sampler.getClass().getDeclaredField("baseValue");
+            base.setAccessible(true);
+            base.set(sampler, height);
+            minecraft.level.environmentAttributes().invalidateTickCache();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the game's clouds changed", e);
         }
     }
 

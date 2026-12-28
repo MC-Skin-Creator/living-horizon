@@ -26,7 +26,8 @@ import java.util.UUID;
  * follow their mobs as they do in any game.
  */
 final class Copies {
-    private static final Field X = field("x"), Y = field("y"), Z = field("z"), YAW = field("yaw"), HEAD = field("head"), MOTION = field("motion");
+    private static final Field X = field("x"), Y = field("y"), Z = field("z"), YAW = field("yaw"), HEAD = field("head"), MOTION = field("motion"),
+            TOLD = field("packLook");
 
     private Copies() {
     }
@@ -80,6 +81,16 @@ final class Copies {
         }
     }
 
+    /** The game's thread: whether this client saw it itself, and has more of it than what the server tells. */
+    static boolean seen(UUID id) {
+        MobMemory.Remembered mob = remembered().get(id);
+        try {
+            return mob != null && TOLD.get(mob) == null;
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("the mod's copies changed", e);
+        }
+    }
+
     private static void call(Object of, String name, Class<?>[] types, Object... values) {
         try {
             Method method = of.getClass().getDeclaredMethod(name, types);
@@ -87,6 +98,18 @@ final class Copies {
             method.invoke(of, values);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("the mod's memory changed: " + name, e);
+        }
+    }
+
+    /** The game's thread: a copy that follows its mob stands with its body and its head turned that way, whatever the server has. */
+    static void turn(UUID id, float body, float head) {
+        MobMemory.Remembered mob = remembered().get(id);
+        if (mob == null) return;
+        try {
+            YAW.setFloat(mob, body);
+            HEAD.setFloat(mob, head);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("the mod's copies changed", e);
         }
     }
 

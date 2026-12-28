@@ -515,20 +515,22 @@ def filmed(name: str, height: int) -> dict:
     keys = [[t, *map(float, view[0]), *map(float, view[1]), float(view[2]), 0.0]
             for t in (start + step * k for k in range(-round(lead / step) - 1, take.frames + 1)) for view in (scene.path(t),)]
     settings = {**scene.args.get("settings", {}), **take.args.get("settings", {})}
+    # The player apart from the camera, where the scene has them so.
+    player = {"player": {"keys": [[k[0], *map(float, view[0]), *map(float, view[1]), 70.0, 0.0] for k in keys for view in (scene.player(k[0]),)], "in": True, "out": True}} if scene.player else {}
     return {"dimension": scene.world, **({"time": scene.time} if scene.time is not None else {}), **scene.args, **take.args, "settings": settings,
             "file": str(TAKES / "filming" / f"{name}.mp4"), "width": height * 16 // 9, "height": height, "fps": story.FPS, "codec": CODEC, "start": start, "frames": take.frames,
-            "lead": lead, "track": {"keys": keys, "in": True, "out": True}}
+            "lead": lead, "track": {"keys": keys, "in": True, "out": True}, **player}
 
 
 def tune(pack: str, scene=None) -> bool:
     """Writes the pack's options for the film beside it, as its own screen would; true when they changed."""
     import scenes
-    if pack not in scenes.OPTIONS:
+    if pack == "none":
         return False
     file = RUN / "shaderpacks" / (pack + ".txt")
     # Iris writes the file again, with the date on top, as it loads the pack.
     old = dict(line.split("=", 1) for line in file.read_text(encoding="utf-8").splitlines() if "=" in line and line[0] != "#") if file.exists() else {}
-    new = {**scenes.OPTIONS[pack], **(scene.options if scene else {})}
+    new = {**scenes.OPTIONS.get(pack, {}), **(scene.options if scene else {})}
     file.write_text("".join(f"{key}={value}\n" for key, value in new.items()), encoding="utf-8")
     return old != new
 
@@ -580,7 +582,10 @@ def film(args: argparse.Namespace) -> None:
                 report = play("Film", {**wanted, "codec": codec})
                 # Only now: a take cut short, its game closed, never takes the place of a good one.
                 for made in (TAKES / "filming").glob(f"{name}.mp4*"):
-                    made.replace(TAKES / made.name)
+                    kept = TAKES / made.name
+                    if kept.is_dir():  # its distances: a folder never takes a full one's place
+                        shutil.rmtree(kept)
+                    made.replace(kept)
                 say(f"{name}: " + json.dumps({**report, "file": str(TAKES / f"{name}.mp4")}, ensure_ascii=False))
                 break
             except SystemExit as failed:

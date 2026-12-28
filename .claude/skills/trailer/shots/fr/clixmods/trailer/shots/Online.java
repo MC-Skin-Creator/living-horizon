@@ -39,8 +39,9 @@ final class Online {
         path = new Path3(json.getAsJsonArray("path"));
         speed = json.get("speed").getAsDouble();
         from = json.has("from") ? json.get("from").getAsDouble() : 0;
-        pitch = json.has("pitch") ? json.get("pitch").getAsDouble() : 0;
         glides = json.has("glides") && json.get("glides").getAsBoolean();
+        // A glider without one leans along the way.
+        pitch = json.has("pitch") ? json.get("pitch").getAsDouble() : glides ? Double.NaN : 0;
         mount = json.has("mount") ? json.get("mount").getAsString() : null;
         slot = json.has("slot") ? Cast.numbers(json.getAsJsonArray("slot")) : new double[3];
     }
@@ -114,8 +115,13 @@ final class Online {
         player.setYRot((float) p[3]);
         player.setYHeadRot((float) p[3]);
         player.setYBodyRot((float) p[3]);
-        player.setXRot((float) pitch);
+        player.setXRot((float) (Double.isNaN(pitch) ? leans(from + speed * t - slot[0]) : pitch));
         if (glides && !player.isFallFlying()) player.startFallFlying();
+    }
+
+    /** How far down the way goes there, in degrees. */
+    private double leans(double s) {
+        return -Math.toDegrees(Math.atan2(path.at(s + 1)[1] - path.at(s - 1)[1], 2));
     }
 
     static void clear(MinecraftServer server) {

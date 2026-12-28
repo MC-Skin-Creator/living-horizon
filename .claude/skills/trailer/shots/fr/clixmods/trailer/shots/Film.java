@@ -26,10 +26,10 @@ import java.util.Map;
  */
 public final class Film implements Script {
     /** What the storyboard asks for. */
-    private record Asked(JsonObject a, String dimension, Track track, double start, double lead, int frames, int fps) {
+    private record Asked(JsonObject a, String dimension, Track track, Track player, double start, double lead, int frames, int fps) {
         static Asked of(JsonObject a) {
             return new Asked(a, a.has("dimension") ? a.get("dimension").getAsString() : "overworld", Track.from(a.getAsJsonObject("track")),
-                    a.get("start").getAsDouble(), number(a, "lead", 1), a.get("frames").getAsInt(), a.get("fps").getAsInt());
+                    a.has("player") ? Track.from(a.getAsJsonObject("player")) : null, a.get("start").getAsDouble(), number(a, "lead", 1), a.get("frames").getAsInt(), a.get("fps").getAsInt());
         }
 
         /** When it begins to play: some way before the first frame that is kept. */
@@ -65,10 +65,15 @@ public final class Film implements Script {
         Asked asked = Asked.of(a);
         String dimension = asked.dimension;
         set(asked);
+        Resting.nobody();
         // The cast first, then the camera: nobody is moved out of this client's sight under its eyes.
         List<Cast.Mover> movers = movers(asked);
         Stage.go(asked.track.at(asked.before()), dimension);
         int stops = meet(asked);
+        Director.client(minecraft -> {
+            Stage.distances(minecraft, asked.chunks(), asked.number("entities", 1));
+            return null;
+        });
         List<Online> online = Online.join(asked.list("online"), dimension);
         Director.server(server -> {
             online.forEach(player -> player.at(Cast.level(server, dimension), asked.before()));
@@ -86,10 +91,16 @@ public final class Film implements Script {
             return null;
         });
         Director.whole(true);
-        String settled = settle(asked.number("settle", 3), followed, dimension);
+        String settled = settle(asked, movers, followed);
         List<Actor> actors = Director.client(minecraft -> Actor.enter(minecraft.level, asked.list("actors"), asked.before()));
         List<Actor.Mount> horses = !a.has("horses") ? List.of()
                 : Director.client(minecraft -> Actor.herd(minecraft.level, a.getAsJsonObject("horses"), asked.before()));
+        if (a.has("resting")) {
+            Director.client(minecraft -> {
+                Resting.direct(asked.list("resting"));
+                return null;
+            });
+        }
         Rolling rolling = new Rolling(asked, movers, online, followed, actors, horses);
         try {
             JsonObject report = Director.roll(rolling);
@@ -119,11 +130,13 @@ public final class Film implements Script {
     private static void set(Asked asked) throws Exception {
         JsonObject a = asked.a;
         if (a.has("codec")) System.setProperty("lh.director.codec", a.get("codec").getAsString());
-        if (a.has("time")) Director.command("time set " + a.get("time").getAsInt());
+        if (a.has("time")) Stage.hour(asked.dimension, a.get("time").getAsInt());
         if (a.has("commands")) for (JsonElement command : a.getAsJsonArray("commands")) Director.command(command.getAsString());
-        Settings.apply(a.getAsJsonObject("settings"), !a.has("voxy") || a.get("voxy").getAsBoolean());
+        Settings.apply(a.getAsJsonObject("settings"), !a.has("voxy") || a.get("voxy").getAsBoolean(), !a.has("voxyFog") || a.get("voxyFog").getAsBoolean());
         Director.client(minecraft -> {
-            Stage.distances(minecraft, asked.chunks(), asked.number("entities", 1));
+            // Everybody is met before the take's own entity distance: nearer than it the server sends nobody.
+            Stage.distances(minecraft, asked.chunks(), 1);
+            Stage.clouds(minecraft, a.has("cloudsAt") ? a.get("cloudsAt").getAsFloat() : Float.NaN);
             // Spores and ash an arm's length from the lens are blots as wide as a house a mile away.
             minecraft.options.particles().set(a.has("particles") ? ParticleStatus.ALL : ParticleStatus.MINIMAL);
             return null;
@@ -139,11 +152,15 @@ public final class Film implements Script {
             Cast.load(mover.getAsJsonArray("path"), asked.dimension);
             movers.add(new Cast.Mover(mover));
         }
+        place(asked, movers);
+        return movers;
+    }
+
+    private static void place(Asked asked, List<Cast.Mover> movers) throws Exception {
         Director.server(server -> {
             movers.forEach(mover -> mover.at(Cast.level(server, asked.dimension), asked.before()));
             return null;
         });
-        return movers;
     }
 
     /** Goes to see those this client never met, then back; how many stops it took. */
@@ -159,7 +176,9 @@ public final class Film implements Script {
     }
 
     /** Until the land is drawn, in its light, and the copies followed stand where the server has their mobs. */
-    private static String settle(double least, Followed followed, String dimension) throws Exception {
+    private static String settle(Asked asked, List<Cast.Mover> movers, Followed followed) throws Exception {
+        String dimension = asked.dimension;
+        double least = asked.number("settle", 3);
         long begun = System.nanoTime(), until = begun + 40_000_000_000L;
         int dark = Director.client(Daylight::dark);
         Daylight.again(dimension);
@@ -169,6 +188,11 @@ public final class Film implements Script {
             Copies.jump(dimension);
             off = Director.client(followed::off);
             if (off < 1.5 && Copies.built() && Director.client(Daylight::dark) == 0 && Director.client(minecraft -> Stage.terrain()).startsWith("built")) break;
+            Thread.sleep(200);
+        }
+        // They looked about them meanwhile: in their pose again, for as long as a body takes to follow its head.
+        for (int k = 0; k < 6 && !movers.isEmpty(); k++) {
+            place(asked, movers);
             Thread.sleep(200);
         }
         // Those that came up late, once more.
@@ -190,6 +214,9 @@ public final class Film implements Script {
         /** Asked for with the name of a kind: every figure of it, halfway through. */
         final JsonArray doubles = new JsonArray();
         private boolean sent;
+        /** The moment being drawn, and how often it was. */
+        private double drawn = Double.NaN;
+        private int times;
 
         Rolling(Asked asked, List<Cast.Mover> movers, List<Online> online, Followed followed, List<Actor> actors, List<Actor.Mount> horses) {
             this.asked = asked;
@@ -211,6 +238,11 @@ public final class Film implements Script {
         @Override
         public Pose pose(double t) {
             return asked.track.at(asked.start + t);
+        }
+
+        @Override
+        public Pose player(double t) {
+            return asked.player == null ? pose(t) : asked.player.at(asked.start + t);
         }
 
         @Override
@@ -241,6 +273,11 @@ public final class Film implements Script {
         @Override
         public double shaderTime() {
             return a.has("clouds") ? a.get("clouds").getAsDouble() + asked.before() : Double.NaN;
+        }
+
+        @Override
+        public float near() {
+            return (float) asked.number("near", Double.NaN);
         }
 
         @Override
@@ -276,6 +313,17 @@ public final class Film implements Script {
             }
             sent = true;
             Eggs.keep(eggs);
+            // The pack mixes a frame with those before it: what goes by the lens leaves its edges on the land behind,
+            // a ladder of them. Drawn this many times more, the clock stopped, a frame is itself.
+            times = t == drawn ? times + 1 : 1;
+            drawn = t;
+            if (times <= asked.number("again", 0) - 2) Director.unsettled();
+            // By the names of their marks: from when, the body and the head.
+            if (!a.has("poses")) return;
+            a.getAsJsonObject("poses").entrySet().forEach(e -> {
+                double[] pose = Cast.numbers(e.getValue().getAsJsonArray());
+                if (asked.start + t >= pose[0]) Copies.turn(followed.id(e.getKey()), (float) pose[1], (float) pose[2]);
+            });
         }
 
         @Override
