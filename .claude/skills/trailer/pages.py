@@ -308,26 +308,27 @@ def ready(one: Clip | Versus) -> bool:
 
 
 def archives(most: float = 29 * MIB) -> None:
-    """In as many archives as it takes for each to be light enough to be sent; the words to put beside them in each."""
-    listed = "\n".join(f"{one.name}: {one.says}" for one in (*CLIPS, *VERSUS))
-    for kind, endings in (("gifs", (".gif",)), ("videos", (".mp4",)), ("images", (".jpg",))):
-        files = [file for one in (*CLIPS, *VERSUS) for file in sorted(OUT.glob(f"{one.name}*")) if file.suffix in endings]
-        parts, weight = [[]], 0
-        for file in files:
-            if weight + file.stat().st_size > most and parts[-1]:
-                parts.append([])
-                weight = 0
-            parts[-1].append(file)
-            weight += file.stat().st_size
-        for n, part in enumerate(parts, 1):
-            if not part:
-                continue
-            out = OUT / f"living-horizon-{kind}{f'-{n}' if len(parts) > 1 else ''}.zip"
-            with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as archive:
-                for file in part:
-                    archive.write(file, file.name)
-                archive.writestr("captions.txt", listed + "\n")
-            print(f"{out}: {out.stat().st_size / MIB:.1f} MB, {len(part)} files")
+    """The features, and the comparisons: in as many archives as it takes for each to be light enough to be sent, with
+    the words to put beside what it holds."""
+    for old in OUT.glob("living-horizon-*.zip"):
+        old.unlink()
+    for of, ones in (("features", CLIPS), ("comparisons", VERSUS)):
+        for kind, ending in (("gifs", ".gif"), ("videos", ".mp4"), ("images", ".jpg")):
+            parts = [[]]
+            for one in ones:
+                for file in sorted(OUT.glob(f"{one.name}*{ending}")):
+                    if parts[-1] and sum(f.stat().st_size for _, f in parts[-1]) + file.stat().st_size > most:
+                        parts.append([])
+                    parts[-1].append((one, file))
+            for n, part in enumerate(parts, 1):
+                if not part:
+                    continue
+                out = OUT / f"living-horizon-{of}-{kind}{f'-{n}' if len(parts) > 1 else ''}.zip"
+                with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as archive:
+                    for _, file in part:
+                        archive.write(file, file.name)
+                    archive.writestr("captions.txt", "".join(f"{file.name}: {one.says}\n" for one, file in part))
+                print(f"{out.name}: {out.stat().st_size / MIB:.1f} MB, {', '.join(file.stem for _, file in part)}")
 
 
 def main() -> int:

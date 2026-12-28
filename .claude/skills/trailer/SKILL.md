@@ -21,7 +21,7 @@ python trailer.py stop
 python edit.py --language en,fr              the film, from the takes there are; each picture is made once for both
 python edit.py --shots ghasts,piglins --height 720 --out clip.mp4   a clip of some shots, with their sound
 python trailer.py film village --no-eggs     a take for the mod's pages, without any easter egg
-python pages.py                              the pages' GIFs, small videos and stills, a feature each (--list, --zip)
+python pages.py                              the pages' GIFs, small videos and stills, a feature each (--list, --gifs or --videos alone, --zip)
 ```
 
 Python with numpy, Pillow, OpenCV and scipy; `ffmpeg` on the path; Windows and an NVIDIA card for the
