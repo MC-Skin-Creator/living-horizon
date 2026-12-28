@@ -152,6 +152,11 @@ PATROL = Group("patrol", "pillager", (0, 0), 0, 9, [BANNER] + ['{equipment:{main
 DAISY = (-690.0, 64.0, 425.0)
 COW = Group("daisy", "cow", (0, 0), 0, 1, nbt=STILL, at=[[*DAISY]], ai=False, yaw=-62)
 
+# The one the spyglass finds: the herds round it walk away in an hour. Its copy would look round, so the scene
+# holds its flank to the camera.
+WILD = (-1689.4, 71.7, 466.5)
+WILD_HORSE = Group("wild", "horse", (0, 0), 0, 1, ["{Variant:2}"], at=[[WILD[0], WILD[2]]], ai=False, yaw=112)
+
 
 def opening(t: float) -> View:
     """One flight over the river and down among the herds, to the foot of the mountains."""
@@ -194,7 +199,6 @@ def pillagers(t: float) -> View:
 
 
 LOOKOUT = (-1735.5, 152.0, 134.5)  # the brow of a cliff, nothing between it and the whole plain
-WILD = (-1692.0, 71.7, 466.5)  # a horse in the open, nothing in front of it
 
 
 def lookout(t: float) -> View:
@@ -557,7 +561,7 @@ OPTIONS = {
 }
 
 # Who is put in each world once, before anything is filmed there.
-CAST: dict[str, list[Group]] = {"overworld": [*HERDS, PATROL, COW], "the_nether": [
+CAST: dict[str, list[Group]] = {"overworld": [*HERDS, PATROL, COW, WILD_HORSE], "the_nether": [
     *[Group(f"ghast{k}", "ghast", (0, 0), 0, 1, at=[list(place[:3])], ai=False) for k, place in enumerate(GHASTS)],
     Group("piglins", "piglin", (0, 0), 0, len(PIGLINS), GOLD, at=PIGLINS)], "the_end": ENDERMEN}
 
@@ -593,7 +597,8 @@ SCENES = {
     "lookout": Scene(lookout, time=3600, args={"clouds": 400, "again": 2, "actors": [
         {"name": "Steve", "skin": 15, "path": [[LOOKOUT[0], LOOKOUT[2]], [LOOKOUT[0], LOOKOUT[2] + 1]], "speed": 0, "pitch": 9, "raise": 1.05,
          "gear": {"mainhand": "minecraft:spyglass"}}]}),
-    "horses": Scene(horses, time=3600, args={"clouds": 403, "eggs": [{"egg": 4, "at": [-1720.5, 71, 492.5]}], "marks": {"horse": {"group": "horses", "ranks": list(range(24)), "near": [WILD[0], WILD[2]], "up": 1.9}}}, options=air(0.2)),
+    "horses": Scene(horses, time=3600, args={"clouds": 403, "eggs": [{"egg": 4, "at": [-1720.5, 71, 492.5]}], "marks": {"horse": {"group": "wild", "rank": 0, "up": 1.9}},
+        "poses": {"horse": [0, 112, 128]}}, options=air(0.2)),
     # Low among the herds, here as in the opening: the game draws none of its own, or each would turn or
     # nod at once as it took over from the mod's copy.
     "ride": Scene(ride, time=4200, args={"clouds": 420, "again": 2, "entities": 0, "eggs": [{"egg": 1, "at": [-1654, 71, 248], "yaw": 70, "age": 320, "when": 0}], "actors": [
