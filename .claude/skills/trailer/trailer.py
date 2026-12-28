@@ -27,6 +27,7 @@ import socket
 import subprocess
 import sys
 import time
+import zipfile
 from ctypes import wintypes
 from pathlib import Path
 
@@ -64,6 +65,7 @@ DISK_START, DISK_LEAVE = 2.5, 1
 # place, or nothing does: the render distance as anyone has it, its fog too. Voxygen only makes the land: it
 # sends every mob as far as its land goes, and the game draws them there itself, beside the mod's copies.
 FAR = ("distanthorizons",)
+FOLDERS = ("mods", "shaderpacks", "resourcepacks")
 VOXY, MAKER = "voxy", "voxyworldgenv3"
 GAMES = {"mods": (*FAR, MAKER), "mods-land": FAR, "mods-none": (VOXY, MAKER, *FAR), **{f"mods-{far}": (VOXY, MAKER, *(other for other in FAR if other != far)) for far in FAR}}
 # Where Voxygen makes the land the cameras see: x, y, z, and how far round, in chunks.
@@ -78,7 +80,7 @@ OPTIONS = {
     "version": "5023", "onboardAccessibility": "false", "joinedFirstServer": "true", "graphicsPreset": "\"custom\"", "ao": "true", "biomeBlendRadius": "2",
     "cutoutLeaves": "true", "improvedTransparency": "false", "textureFiltering": "0", "maxAnisotropyBit": "2", "renderClouds": "\"false\"", "cloudRange": "128",
     "weatherRadius": "10", "vignette": "true", "gamma": "0.5", "fov": "0.0", "fovEffectScale": "1.0", "screenEffectScale": "1.0", "darknessEffectScale": "1.0",
-    "glintSpeed": "0.5", "glintStrength": "0.75", "guiScale": "2", "resourcePacks": "[]", "showAutosaveIndicator": "false",
+    "glintSpeed": "0.5", "glintStrength": "0.75", "guiScale": "2", "showAutosaveIndicator": "false",
 }
 
 
@@ -180,19 +182,37 @@ def build_director() -> Path:
 
 
 def brought(wanted: dict, folder: str) -> Path | None:
-    """A file of setup.json, the very same: from the user's profile, turned off there or not, or from what fetch brought."""
-    for file in (PROFILE / folder / wanted["file"], PROFILE / folder / (wanted["file"] + ".disabled"), FETCHED / wanted["file"]):
+    """A file of setup.json, the very same: from the user's profile, turned off there or not, from the game's own launcher, or from what fetch brought."""
+    for file in (PROFILE / folder / wanted["file"], PROFILE / folder / (wanted["file"] + ".disabled"), APPDATA / ".minecraft" / folder / wanted["file"], FETCHED / wanted["file"]):
         if file.exists() and hashlib.sha512(file.read_bytes()).hexdigest() == wanted["sha512"]:
             return file
     return None
 
 
+def worn(pack: dict) -> str:
+    """The name of a resource pack once fitted to the film's game."""
+    return f"{Path(pack['file']).stem} on {MINECRAFT}.zip"
+
+
+def retouch(pack: Path, out: Path, changes: list[dict]) -> None:
+    """The film's own copy of a shader pack, a few words of it changed: setup.json says which, and why. Its licence allows it for
+    oneself: the copy stays on this computer, and a shot that names the pack is filmed with the pack itself."""
+    with zipfile.ZipFile(pack) as source, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as made:
+        for entry in source.infolist():
+            data = source.read(entry)
+            for change in (c for c in changes if c["in"] == entry.filename):
+                if data.count(change["from"].encode()) != 1:
+                    raise SystemExit(f"{pack.name} is not the version this was written for: {change['from']!r} in {entry.filename}")
+                data = data.replace(change["from"].encode(), change["to"].encode())
+            made.writestr(entry, data)
+
+
 def fetch(args: argparse.Namespace) -> None:
-    """The mods and shader packs that are not on this computer yet, from their authors' own pages."""
+    """The mods and packs that are not on this computer yet, from their authors' own pages."""
     import urllib.request
     FETCHED.mkdir(parents=True, exist_ok=True)
-    for folder, files in (("mods", SETUP["mods"]), ("shaderpacks", SETUP["shaderpacks"])):
-        for wanted in files:
+    for folder in FOLDERS:
+        for wanted in SETUP[folder]:
             if brought(wanted, folder):
                 continue
             say(f"{wanted['file']}  {wanted['page']}")
@@ -207,10 +227,10 @@ def fetch(args: argparse.Namespace) -> None:
 
 def prepare(args: argparse.Namespace) -> None:
     """The game's folder. What it takes from the user's profile is copied, never written there."""
-    for folder in ("mods", "config", "saves", "shaderpacks"):
+    for folder in (*FOLDERS, "config", "saves"):
         (RUN / folder).mkdir(parents=True, exist_ok=True)
-    found = {wanted["file"]: brought(wanted, folder) for folder in ("mods", "shaderpacks") for wanted in SETUP[folder]}
-    missing = [wanted for folder in ("mods", "shaderpacks") for wanted in SETUP[folder] if not found[wanted["file"]]]
+    found = {wanted["file"]: brought(wanted, folder) for folder in FOLDERS for wanted in SETUP[folder]}
+    missing = [wanted for folder in FOLDERS for wanted in SETUP[folder] if not found[wanted["file"]]]
     if missing:
         raise SystemExit("not on this computer, `python trailer.py fetch` brings them:\n" + "\n".join(f"  {wanted['file']}  {wanted['page']}" for wanted in missing))
     for kind in GAMES:
@@ -223,6 +243,8 @@ def prepare(args: argparse.Namespace) -> None:
     shutil.copy2(mod_jar(), RUN / "mods")
     for pack in SETUP["shaderpacks"]:
         shutil.copy2(found[pack["file"]], RUN / "shaderpacks" / pack["file"])
+        if "retouched" in pack:
+            retouch(found[pack["file"]], RUN / "shaderpacks" / pack["retouched"]["file"], pack["retouched"]["changes"])
     for name, values in SETUP["config"].items():
         file = RUN / "config" / name
         if args.reset or not file.exists():
@@ -230,7 +252,11 @@ def prepare(args: argparse.Namespace) -> None:
     import scenes
     for pack in scenes.OPTIONS:
         tune(pack)
-    (RUN / "options.txt").write_text("".join(f"{key}:{value}\n" for key, value in OPTIONS.items()), encoding="utf-8")
+    import textures
+    for pack in SETUP["resourcepacks"]:
+        textures.fit(found[pack["file"]], RUN / "resourcepacks" / worn(pack), pack["minecraft"], MINECRAFT)
+    options = {**OPTIONS, "resourcePacks": json.dumps(["vanilla", *(f"file/{worn(pack)}" for pack in SETUP["resourcepacks"])], separators=(",", ":"))}
+    (RUN / "options.txt").write_text("".join(f"{key}:{value}\n" for key, value in options.items()), encoding="utf-8")
     copy_world(args.reset)
     say(f"director: {build_director()}")
     for kind, without in GAMES.items():
@@ -504,20 +530,27 @@ def keep_cast(args: argparse.Namespace) -> None:
     (HERE / "cast.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")
 
 
-def filmed(name: str, height: int) -> dict:
-    """What the film script is asked for a take: the camera at every frame, and the scene as it was thought out."""
+def filmed(name: str, height: int, eggs: bool = True) -> dict:
+    """What the film script is asked for a take: the camera at every frame, and the scene as it was thought out; without
+    {eggs}, none of the mod's easter eggs, for the pictures of its pages."""
     import scenes
     import storyboard as story
     take = story.TAKES[name]
     scene = scenes.SCENES[take.scene]
     lead, step = take.args.get("lead", scene.args.get("lead", 1)), 1 / story.FPS
     start = take.start / story.FPS
+    asked = {**scene.args, **take.args}
+    # A camera held where it is at a second of the scene, while the rest goes on.
+    held = asked.pop("held", None)
     keys = [[t, *map(float, view[0]), *map(float, view[1]), float(view[2]), 0.0]
-            for t in (start + step * k for k in range(-round(lead / step) - 1, take.frames + 1)) for view in (scene.path(t),)]
+            for t in (start + step * k for k in range(-round(lead / step) - 1, take.frames + 1)) for view in (scene.path(t if held is None else held),)]
     settings = {**scene.args.get("settings", {}), **take.args.get("settings", {})}
     # The player apart from the camera, where the scene has them so.
     player = {"player": {"keys": [[k[0], *map(float, view[0]), *map(float, view[1]), 70.0, 0.0] for k in keys for view in (scene.player(k[0]),)], "in": True, "out": True}} if scene.player else {}
-    return {"dimension": scene.world, **({"time": scene.time} if scene.time is not None else {}), **scene.args, **take.args, "settings": settings,
+    asked["again"] = max(scenes.AGAIN, asked.get("again", 0))
+    if not eggs:
+        asked.pop("eggs", None)
+    return {"dimension": scene.world, **({"time": scene.time} if scene.time is not None else {}), **asked, "settings": settings,
             "file": str(TAKES / "filming" / f"{name}.mp4"), "width": height * 16 // 9, "height": height, "fps": story.FPS, "codec": CODEC, "start": start, "frames": take.frames,
             "lead": lead, "track": {"keys": keys, "in": True, "out": True}, **player}
 
@@ -576,7 +609,7 @@ def film(args: argparse.Namespace) -> None:
     for name in args.takes:
         take = story.TAKES[name]
         dress(scenes.PACKS[take.pack or scenes.SCENES[take.scene].pack], scenes.SCENES[take.scene])
-        wanted = {**filmed(name, args.height), **({"doubles": args.doubles} if args.doubles else {})}
+        wanted = {**filmed(name, args.height, not args.no_eggs), **({"doubles": args.doubles} if args.doubles else {})}
         for codec in (CODEC, CODEC, CODEC_CPU):
             try:
                 report = play("Film", {**wanted, "codec": codec})
@@ -637,6 +670,7 @@ def main() -> int:
     one.add_argument("--height", type=int, default=1440)
     one.add_argument("--doubles", default="", help="a kind of mob: lists every figure of it halfway through")
     one.add_argument("--wait", type=float, default=100)
+    one.add_argument("--no-eggs", action="store_true", help="without the easter eggs, for the pictures of the mod's pages")
     one.set_defaults(call=film)
     one = commands.add_parser("stop")
     one.set_defaults(call=lambda args: say(str(ask({"stop": True}, 10))))

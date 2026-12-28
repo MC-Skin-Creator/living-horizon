@@ -514,12 +514,38 @@ def endermen(t: float) -> View:
 OFF = {"distantMobs": False, "distantEntities": False, "offlinePlayers": False, "skyBirds": False, "enabled": False}
 
 # The shader packs, by the short name a scene gives.
-PACKS = {"photon": "photon_v1.4.zip", "complementary": "ComplementaryReimagined_r5.10.zip", "unbound": "ComplementaryUnbound_r5.10.zip", "bsl": "BSL_v10.1.8.zip",
-         "solas": "Solas Shader V3.9.zip", "none": "none", "distanthorizons": "photon_v1.4.zip"}
+PACKS = {"photon": "photon_v1.4 for the film.zip", "photon itself": "photon_v1.4.zip", "complementary": "ComplementaryReimagined_r5.10.zip", "unbound": "ComplementaryUnbound_r5.10.zip", "bsl": "BSL_v10.1.8.zip",
+         "solas": "Solas Shader V3.9.zip", "none": "none", "distanthorizons": "photon_v1.4 for the film.zip"}
+# As in the game's own trailers: light everywhere, in the shade too, plain colours, square white clouds and nothing else
+# in the sky, turquoise water, and far land a little paler than near. Measured on theirs: by day the darkest tenth of a
+# picture is at 50 to 128 of 255, its middle at 115 to 185, its lightest tenth at 200 to 230.
+TRAILER_LOOK = {
+    # The tones: a curve that leaves the shade its light, what the ground gives back, and no black under the trees.
+    "tonemap": "tonemap_reinhard_jodie", "GRADE_BRIGHTNESS": "2.30", "GRADE_SATURATION": "1.20", "GRADE_GREEN_SAT_BOOST": "-0.15", "GRADE_GREEN_HUE_SHIFT": "6.0",
+    "BOUNCED_LIGHT_I": "3.00", "CAVE_LIGHTING_I": "4.00", "VIGNETTE": "false",
+    # The shadows: drawn on the pixels of the blocks, sharp near and far, and tried often enough to have no grain.
+    "PIXELATED_SHADOWS": "true", "PIXELATED_SHADOWS_RESOLUTION": "16", "SHADOW_PENUMBRA_SCALE": "0.4", "SHADOW_PCF_STEPS_MIN": "32", "SHADOW_PCF_STEPS_MAX": "32",
+    "SHADOW_SSRT_STEPS": "64", "shadowMapResolution": "4096", "shadowDistance": "64.0", "CLOUD_SHADOWS": "false",
+    # The sharpness: nothing that blurs, a glow round what shines and no veil over the rest.
+    "FXAA": "false", "BLOOM_INTENSITY": "0.35",
+    # A light line along the edges of the blocks and the mobs, one of their pixels wide.
+    "EDGE_HIGHLIGHT": "true", "EDGE_HIGHLIGHT_SCALE": "16.0",
+    # The sky: over the summits, square, white under too. Drawn whole at every frame, or a pattern of dots shows.
+    "VANILLA_SUN": "true", "BLOCKY_CLOUDS": "true", "BLOCKY_CLOUDS_ALTITUDE": "340.0", "BLOCKY_CLOUDS_THICKNESS": "8.0", "BLOCKY_CLOUDS_ROUNDNESS": "0.10",
+    "BLOCKY_CLOUDS_SHARPNESS": "0.50", "BLOCKY_CLOUDS_PRIMARY_STEPS": "40", "BLOCKY_CLOUDS_LIGHTING_STEPS": "8", "BLOCKY_CLOUDS_BRIGHTNESS": "2.00",
+    "BLOCKY_CLOUDS_BOTTOMLIGHT": "0.30", "BLOCKY_CLOUDS_ATMOSPHERIC_SCATTERING": "false", "CLOUDS_TEMPORAL_UPSCALING": "1", "CLOUDS_CUMULUS": "false",
+    "CLOUDS_CUMULUS_CONGESTUS": "false", "CLOUDS_ALTOCUMULUS": "false", "CLOUDS_CIRRUS": "false", "CLOUDS_NOCTILUCENT": "false",
+    # The air and the water.
+    "OVERWORLD_FOG_INTENSITY": "0.50", "AIR_FOG_MIE_DENSITY_NOON": "0.0003",
+    "WATER_SCATTERING": "0.05", "WATER_ABSORPTION_R": "0.25", "WATER_ABSORPTION_G": "0.08", "WATER_ABSORPTION_B": "0.04",
+}
+# How many times a frame is drawn, the clock stopped: it is the plain mean of them, each a little beside the last, which
+# leaves its edges smooth, its shadows without a grain and nothing of the frame before.
+AGAIN = 6
 # What a pack is set to for the film: how far one sees, before anything. Its own settings screen has them all.
 OPTIONS = {
-    # All of its clouds in every frame, not a sixteenth: at the edges of a shot that moves they were specks and stripes.
-    "photon_v1.4.zip": {"CLOUDS_TEMPORAL_UPSCALING": "1"},
+    "photon_v1.4 for the film.zip": TRAILER_LOOK,
+    "photon_v1.4.zip": TRAILER_LOOK,
     "ComplementaryReimagined_r5.10.zip": {
         # The clouds over the mountains, not through them.
         "CLOUD_ALT1": "400", "CLOUD_ALT2": "500",
@@ -544,19 +570,26 @@ def air(haze: float) -> dict[str, str]:
     return {"OVERWORLD_FOG_INTENSITY": f"{haze:.2f}", "VIGNETTE": "false"}
 
 
-def pale(red: str, green: str, exposure: str) -> dict[str, str]:
-    """The Nether in a paler light than Complementary's orange, in which a ghast is white and the rock crimson."""
-    return {"NETHER_COLOR_MODE": "0", "BLOOM_FOG": "false", "BLOOM_STRENGTH": "0.18", "AMBIENT_MULT": "300", "TM_CONTRAST": "1.00",
-            "LIGHT_NETHER_R": red, "LIGHT_NETHER_G": green, "TM_EXPOSURE": exposure}
+# The Nether in a paler light than its own red, in which a ghast is white and the rock crimson; and lava that is orange, not burnt to yellow.
+NETHER = {"NETHER_S": "0.25", "NETHER_I": "2.80", "NETHER_FOG_INTENSITY": "0.08", "EMISSION_STRENGTH": "0.20", "GRADE_BRIGHTNESS": "2.00", "GRADE_CONTRAST": "1.10", "GRADE_SATURATION": "1.05"}
+
+# The End: pale yellow stone in a white light, violet in the shade alone, and nothing glowing in the air before mobs that are black.
+THE_END = {"END_LIGHT_R": "1.00", "END_LIGHT_G": "0.90", "END_LIGHT_B": "0.74", "END_LIGHT_I": "1.30", "END_AMBIENT_R": "0.72", "END_AMBIENT_G": "0.50", "END_AMBIENT_B": "1.00",
+           "END_AMBIENT_I": "0.70", "END_GLOW": "false", "GRADE_CONTRAST": "1.15"}
+
+# The clear air of a morning and an evening, the haze of both far thinner than the pack's.
+CLEAR_AIR = {"AIR_FOG_MIE_DENSITY_MORNING": "0.0012", "AIR_FOG_MIE_DENSITY_EVENING": "0.0006"}
 
 
 SCENES = {
     "opening": Scene(opening, time=CLEAR + 1700, args={"clouds": 140, "actors": [
         {"name": "Steve", "skin": 15, "path": [[BANK[0], BANK[2]], [BANK[0] - 0.45, BANK[2] - 1]], "speed": 0, "pitch": 1}]}),
     # Nothing before the lens: its villagers are 1,500 blocks away, where depth is short of digits.
-    "village": Scene(village, time=CLEAR + 10400, args={"clouds": 300, "near": 4, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}, options=air(0.2)),
+    "village": Scene(village, time=CLEAR + 10400, args={"clouds": 300, "near": 4, "marks": {"village": [*BELL[:1], 74, BELL[2]]}},
+                     # Nothing but land in the picture, no sky to be the light of it: more contrast, and its depth kept finer still.
+                     options={**air(0.1), "FILM_NEAR": "4.0", "GRADE_BRIGHTNESS": "1.60", "GRADE_CONTRAST": "1.50", "GRADE_SATURATION": "1.00"}),
     "pillagers": Scene(pillagers, time=600, args={"clouds": 60, "again": 2, "marks": {"pillagers": {"group": "patrol", "rank": 4, "up": 2.6}}, "movers": [
-        {"group": "patrol", "path": CREST, "speed": 3.2, "from": 27, "slots": PATROL_SLOTS}]}),
+        {"group": "patrol", "path": CREST, "speed": 3.2, "from": 27, "slots": PATROL_SLOTS}]}, options=CLEAR_AIR),
     "lookout": Scene(lookout, time=3600, args={"clouds": 400, "again": 2, "actors": [
         {"name": "Steve", "skin": 15, "path": [[LOOKOUT[0], LOOKOUT[2]], [LOOKOUT[0], LOOKOUT[2] + 1]], "speed": 0, "pitch": 9, "raise": 1.05,
          "gear": {"mainhand": "minecraft:spyglass"}}]}),
@@ -575,21 +608,15 @@ SCENES = {
         "poses": {"daisy": [5.2, -42, -79]},
         "movers": [{"group": "daisy", "path": [[*DAISY], [DAISY[0] + 0.35, DAISY[1], DAISY[2] + 1]], "speed": 0, "slots": [[0, 0, 0]]},
                    {"group": "daisy", "path": [[*DAISY], [DAISY[0] + 1, DAISY[1], DAISY[2] + 0.5]], "speed": 0, "since": 1.9, "slots": [[0, 0, 0]]}]}, player=daisy_player, options=air(0)),
-    "ghasts": Scene(ghasts, "the_nether", "complementary", args={"clouds": 560, "movers": [{"group": f"ghast{k}", **drift(*place)} for k, place in enumerate(GHASTS)],
-                                                                 "marks": {"ghast": {"group": "ghast10", "rank": 0, "up": 4.4}, "near": {"group": "ghast2", "rank": 0, "up": 4.4}}},
-                    options=pale("0.60", "1.10", "1.60")),
+    "ghasts": Scene(ghasts, "the_nether", args={"clouds": 560, "movers": [{"group": f"ghast{k}", **drift(*place)} for k, place in enumerate(GHASTS)],
+                                                "marks": {"ghast": {"group": "ghast10", "rank": 0, "up": 4.4}, "near": {"group": "ghast2", "rank": 0, "up": 4.4}}}, options=NETHER),
     # Two of the ghasts would hang before the slope: they are over the lava for this one.
-    "piglins": Scene(piglins, "the_nether", "complementary", args={"clouds": 580, "marks": {"piglins": [104, 58.5, 51]}, "movers": [
+    "piglins": Scene(piglins, "the_nether", args={"clouds": 580, "marks": {"piglins": [104, 58.5, 51]}, "movers": [
         {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]},
-                     options={**pale("0.70", "1.20", "1.30"), "XLIGHT_I": "2.00"}),
-    # The chorus plants go by close to the lens, and Complementary leaves the edges of each on the land behind for
-    # a dozen frames: every frame drawn seven times is rid of them, and sharper.
-    "endermen": Scene(endermen, "the_end", "complementary", args={"clouds": 600, "again": 6, "settings": {"seedMobs": True, "maxDistantMobs": 9000}, "marks": {
+                     options=NETHER),
+    "endermen": Scene(endermen, "the_end", args={"clouds": 600, "settings": {"seedMobs": True, "maxDistantMobs": 9000}, "marks": {
         "first": {"group": "first", "up": 3.1}, "second": {"copy": "81ba41d3-d253-3019-81ba-2b467b470002", "up": 3.1},
-        "third": {"copy": "d9b87cb8-fa13-3fed-80fe-fe1ec4fe0000", "up": 3.1}}},
-                      # Its violet beams add up with distance, to a veil over the last island; and its light hides the yellow of the stone.
-                      options={"END_BEAM_INTENSITY": "0.10", "BORDER_FOG": "false", "ATM_FOG_MULT": "0.50", "AMBIENT_MULT": "300",
-                               "LIGHT_END_I": "2.00", "LIGHT_END_R": "1.20", "LIGHT_END_G": "1.40", "LIGHT_END_B": "0.80"}),
+        "third": {"copy": "d9b87cb8-fa13-3fed-80fe-fe1ec4fe0000", "up": 3.1}}}, options=THE_END),
     # Drawn four times, a frame keeps nothing of where the gliders were in the one before.
     "players": Scene(players, time=CLEAR + 3000, args={
         "clouds": 640, "again": 3, "marks": {"camp": {"online": 3, "up": 2.3}, "summit": {"online": 4, "up": 2.3}, "sky": {"online": 0, "up": 0.6}}, "online": [
@@ -597,10 +624,11 @@ SCENES = {
               for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)],
             {"name": "Kai", "skin": 3, "path": [[*BY_THE_FIRE], [BY_THE_FIRE[0] + 1, BY_THE_FIRE[1], BY_THE_FIRE[2] + 1.15]], "speed": 0},
             {"name": "Ari", "skin": 10, "path": [[*SUMMIT], [SUMMIT[0] + 0.18, SUMMIT[1], SUMMIT[2] + 1]], "speed": 0, "pitch": 6, "gear": {"mainhand": "minecraft:iron_pickaxe"}}]}),
-    "camp": Scene(camp, time=12200, args={"clouds": 700, "settings": {"offlineNames": False, "offlineRoam": 9}, "live": 6, "resting": CAMPERS,
+    "camp": Scene(camp, time=11900, args={"clouds": 700, "settings": {"offlineNames": False, "offlineRoam": 9}, "live": 6, "resting": CAMPERS,
         # Their names are written in the edit, in each language.
-        "marks": {one["name"].lower(): {"resting": one["name"], "up": 1.55 if one["does"] == "SIT" else 2.05} for one in CAMPERS}}, options=air(0.2)),
-    "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS, "eggs": [{"egg": 17, "at": [-439, 63, 235], "yaw": -120, "age": 260, "when": 1.2}]}),
+        "marks": {one["name"].lower(): {"resting": one["name"], "up": 1.55 if one["does"] == "SIT" else 2.05} for one in CAMPERS}},
+                  options={**air(0.1), **CLEAR_AIR, "GRADE_BRIGHTNESS": "3.00", "GRADE_CONTRAST": "1.10", "GRADE_SATURATION": "0.98"}),
+    "birds": Scene(birds, time=500, args={"clouds": 760, "settings": {"birdDensity": 0}, "flocks": FLOCKS, "eggs": [{"egg": 17, "at": [-439, 63, 235], "yaw": -120, "age": 260, "when": 1.2}]}, options=CLEAR_AIR),
     # The light Complementary needs in the Nether and the End washes the day out.
     "compat": Scene(compat, time=CLEAR + 3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100", "ATM_FOG_MULT": "0.50"}),
     "outro": Scene(outro, time=CLEAR + 12200, args={"clouds": 900, "eggs": [{"egg": 23, "at": [-2969, 145, 890], "yaw": 180, "age": 300, "when": 0, "size": 45}], "marks": {"first": {"online": 0, "up": 0.6}}, "online": [

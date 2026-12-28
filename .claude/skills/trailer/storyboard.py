@@ -245,47 +245,34 @@ TAKES = {
     "compat_voxy": Film("compat", 0, 72, {"cloudsAt": 400, "voxyFog": False}, pack="none"),
     # Its land comes up a little at a time.
     "compat_dh": Film("compat", 72, 72, {"settle": 45}, pack="distanthorizons"),
-    "compat_photon": Film("compat", 144, 72, pack="photon"),
+    "compat_photon": Film("compat", 144, 72, pack="photon itself"),
     "compat_bsl": Film("compat", 216, 72, pack="bsl"),
     "compat_complementary": Film("compat", 288, 72, pack="complementary"),
     "compat_solas": Film("compat", 360, 72, pack="solas"),
 }
+# For the pages of the mod (pages.py), never in the film: the same four seconds twice, with the mod and without, from a
+# camera held where the scene has it at that second.
+HELD = {"opening": 19.0, "village": 5.6, "pillagers": 3.4, "ghasts": 4.2, "endermen": 5.9, "camp": 2.6, "birds": 2.4}
+for _name, _at in HELD.items():
+    TAKES |= {f"{_name}_with": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at}),
+              f"{_name}_without": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at, **EMPTY})}
 
 # How far away the land of a take is comes from another one of the same moment: the mod reads the far
 # terrain's depth, and that take was filmed without the mod.
 DEPTHS = {"open_far": "open_far_depth"}
 
 # Light and colour given in the edit, by take; "then" says what they become, each time between two frames of it.
+# Under a high sun, from high up, the air is pale all over: a darker dark, a lighter light.
+NOON = {"air": (0.13, 0.13, 0.13), "light": 1.12, "gamma": 0.97}
 LOOKS: dict[str, dict] = {
-    # One hand for the three: each is seen through the next.
-    **dict.fromkeys(("open_near", "open_far", "open_life"), {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12, "green": 32}),
-    # Fifteen hundred blocks of morning air, once the lens goes through them.
-    "village": {"light": 1.05, "contrast": 0.3, "colour": 1.05, "then": [(126, 216, {"air": (0.12, 0.12, 0.13), "gain": (1.06, 1.05, 1.05), "contrast": 0.4, "colour": 1.08})]},
-    "horses": {"clear": 0.5, "lift": 1.2, "contrast": 0.2},
-    "pillagers": {"contrast": 0.15, "colour": 1.06},
-    "lookout": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
-    "ride": {"contrast": 0.25, "colour": 1.08},
-    # The haze over the camp; against the sky, where there is no ground to find it on, a plain hand.
-    "players": {"clear": 0.35, "lift": 1.1, "contrast": 0.35, "colour": 1.12, "then": [
-        (165, 219, {"clear": 0.3, "lift": 1.15, "contrast": 0.25, "colour": 1.05}), (330, 390, {"contrast": 0.55, "colour": 1.12})]},
-    "camp": {"light": 1.15, "gamma": 1.08, "contrast": 0.2},
-    # A little of the gold of the evening taken off the herds.
-    "outro": {"light": 1.04, "contrast": 0.2, "colour": 0.95},
-    # The packs one after the other, each as clear as the next.
+    # The film's light and colours are its shader pack's (TRAILER_LOOK, scenes.py): little is added to them here.
+    **{take: NOON for take in ("open_near", "open_far", "open_life", "opening_with", "opening_without", "players")},
+    "lookout": {"air": (0.10, 0.10, 0.10), "light": 1.08},
+    # The other packs, each as its author drew it, only as clear as the next.
     "compat_voxy": {"light": 0.95, "gamma": 1.12, "contrast": 0.35, "colour": 1.35},
-    "compat_dh": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12, "green": 22},
-    "compat_photon": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
     "compat_bsl": {"clear": 0.35, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
     "compat_complementary": {"clear": 0.4, "lift": 1.12, "contrast": 0.4, "colour": 1.1},
     "compat_solas": {"clear": 0.5, "lift": 1.1, "contrast": 0.45, "colour": 1.12},
-    # Out of the dark for the first island, then a mile of haze between the eye and the last one.
-    "endermen": {"light": 1.1, "contrast": 0.35, "colour": 1.08, "then": [(498, 543, {"clear": 0.3, "lift": 1.15, "contrast": 0.3, "colour": 1.1})]},
-    # One lava for both.
-    "ghasts": {"light": 0.84, "gain": (1.11, 0.87, 1.24), "gamma": 1.35, "contrast": 0.5},
-    "piglins": {"light": 0.84, "gain": (1.11, 0.87, 1.24), "gamma": 1.35, "contrast": 0.5, "then": [
-        (108, 144, {"light": 1.18, "gain": (1.05, 0.97, 1.22), "gamma": 1.27, "contrast": 0.36})]},
-    # Three kilometres of it, once the lens goes there: the sand and the cow have the colours they had up close.
-    "daisy": {"then": [(420, 448, {"air": (0.13, 0.15, 0.19), "gain": (1.08, 1.07, 1.05), "contrast": 0.3, "colour": 1.1})]},
 }
 # "clear" takes the haze off where it is, as thick as it is there, and "lift" gives the light it took. "green" is
 # how far a green may stand out from the two other colours before it is held back: Voxy and Distant Horizons

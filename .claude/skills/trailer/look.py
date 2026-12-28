@@ -4,6 +4,11 @@
     python look.py spot out.jpg the_end "1260,138,-19>1214,70,86@15" ...    from anywhere in the open game: from, at, field of view
     python look.py frames out.jpg ghasts 5,100,200,280                      frames of a take, side by side
     python look.py follow out.jpg ghasts ghast13,ghast10 5,100,200,280      its movers that fly, close up, over time
+    python look.py try out.jpg village:330,camp:170 '{"BLOOM_INTENSITY":"0.1"}' ...   the same moments under other settings of the pack
+    python look.py tones picture.png ...                                    how light and how plain a picture is
+
+{try} films each moment as its take would be, a few frames of it, so it is the picture the film will have; the scene's
+own options are kept under those given, and the pictures too, whole, in build/trailer/stills.
 """
 from __future__ import annotations
 
@@ -11,6 +16,7 @@ import argparse
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -103,6 +109,53 @@ def of_movers(args: argparse.Namespace) -> None:
     page(out, args.out, len(frames), 480)
 
 
+def tones(picture: Image.Image) -> str:
+    """How light its darkest and lightest parts are, 0 to 255, and how much colour it has. The game's own trailers, by
+    day: 30 to 100, 50 to 128, 115 to 185, 200 to 230, 210 to 245, and 35 to 55 %."""
+    seen = np.asarray(picture.convert("RGB").resize((320, 180), Image.BILINEAR), float)
+    colour = (seen.max(-1) - seen.min(-1)) / np.maximum(seen.max(-1), 1)
+    return " ".join(f"{v:.0f}" for v in np.percentile(seen @ [0.2126, 0.7152, 0.0722], [2, 10, 50, 90, 98])) + f"  {100 * colour.mean():.0f} %"
+
+
+def of_tones(args: argparse.Namespace) -> None:
+    for file in args.wanted:
+        print(f"{Path(file).stem}: {tones(Image.open(file))}")
+
+
+def tried(name: str, take: str, frame: int, options: dict, height: int, frames: int = 6) -> tuple[str, Image.Image]:
+    """One frame of a take as it would be filmed with these options over the scene's own."""
+    import trailer
+    asked = story.TAKES[take]
+    scene = scenes.SCENES[asked.scene]
+    first = max(0, frame - frames + 1)
+    wanted = trailer.filmed(take, height)
+    start = wanted["start"] + first / story.FPS
+    # The camera from a second before: the pack and the mobs need the time to settle.
+    for track in ("track", "player"):
+        if track in wanted:
+            wanted[track]["keys"] = [k for k in wanted[track]["keys"] if start - 1.05 <= k[0] <= start + (frames + 1) / story.FPS]
+    wanted.pop("depth", None)
+    STILLS.mkdir(parents=True, exist_ok=True)
+    film = STILLS / f"{name}-{take}-{frame}.mp4"
+    trailer.dress(scenes.PACKS[asked.pack or scene.pack], replace(scene, options={**scene.options, **options}))
+    trailer.play("Film", {**wanted, "start": start, "frames": frames, "lead": 1, "file": str(film)})
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(film), "-vf", f"select='eq(n\\,{frames - 1})',scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24",
+                    "-frames:v", "1", "-fps_mode", "passthrough", str(film.with_suffix(".png"))], check=True)
+    for left in STILLS.glob(f"{film.name}*"):
+        left.unlink()
+    picture = Image.open(film.with_suffix(".png"))
+    print(f"{film.stem}: {tones(picture)}", flush=True)
+    return f"{name} {take} {frame}", picture
+
+
+def of_tries(args: argparse.Namespace) -> None:
+    import trailer
+    trailer.shots()
+    trailer.wait_world(100)
+    moments = [(take, int(frame)) for one in args.moments.split(",") for take, _, frame in [one.partition(":")]]
+    page([tried(f"try{k}", take, frame, json.loads(options), args.height) for k, options in enumerate(args.wanted) for take, frame in moments], args.out, len(moments))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -132,6 +185,15 @@ def main() -> int:
     one.add_argument("who")
     one.add_argument("frames")
     one.set_defaults(call=of_movers)
+    one = commands.add_parser("try")
+    one.add_argument("out")
+    one.add_argument("moments", help="take:frame,take:frame")
+    one.add_argument("wanted", nargs="+", help="options of the pack, as JSON; {} for the scene's own")
+    one.add_argument("--height", type=int, default=1440)
+    one.set_defaults(call=of_tries)
+    one = commands.add_parser("tones")
+    one.add_argument("wanted", nargs="+")
+    one.set_defaults(call=of_tones)
     args = parser.parse_args()
     args.call(args)
     return 0
