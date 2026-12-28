@@ -271,7 +271,7 @@ def glider(t: float) -> Place:
     return along(GLIDE, GLIDE_AHEAD + GLIDE_SPEED * t)
 
 
-SHOWN_LATE = 0.286  # seconds the mod shows a flying player behind where the server has them, all along
+SHOWN_LATE = 0.204  # seconds the mod shows a flying player behind where the server has them, told at every tick
 SUMMIT = (-1575.5, 308.13, -192.5)
 BY_THE_FIRE = (-1596.6, 69.0, 423.4)
 
@@ -283,7 +283,7 @@ def players(t: float) -> View:
         (0, 0, lambda t: mix((-1612, 158, 420), (-1616, 158, 424), t / 3), lambda t: 60 - t),
         (2.75, 3.65, lambda t: mix((-1598, 70.6, 421), (-1597.6, 70.4, 421.6), t / 6), lambda t: 4.6 - 0.12 * (t - 3.6)),
         (5.5, 6.65, lambda t: (SUMMIT[0], SUMMIT[1] + 0.6, SUMMIT[2]), lambda t: 1.5 - 0.05 * (t - 6.6)),
-        (8.5, 9.65, lambda t: (x - 2.7, y - 0.9, z + 1.3), lambda t: 1.95)])
+        (8.5, 9.65, lambda t: (x - 1.8, y - 1.0, z + 1.6), lambda t: 1.95)])
 
 
 CAMP = (-1598.0, 69.0, 421.0)
@@ -518,6 +518,8 @@ PACKS = {"photon": "photon_v1.4.zip", "complementary": "ComplementaryReimagined_
          "solas": "Solas Shader V3.9.zip", "none": "none", "distanthorizons": "photon_v1.4.zip"}
 # What a pack is set to for the film: how far one sees, before anything. Its own settings screen has them all.
 OPTIONS = {
+    # All of its clouds in every frame, not a sixteenth: at the edges of a shot that moves they were specks and stripes.
+    "photon_v1.4.zip": {"CLOUDS_TEMPORAL_UPSCALING": "1"},
     "ComplementaryReimagined_r5.10.zip": {
         # The clouds over the mountains, not through them.
         "CLOUD_ALT1": "400", "CLOUD_ALT2": "500",
@@ -553,19 +555,21 @@ SCENES = {
         {"name": "Steve", "skin": 15, "path": [[BANK[0], BANK[2]], [BANK[0] - 0.45, BANK[2] - 1]], "speed": 0, "pitch": 1}]}),
     # Nothing before the lens: its villagers are 1,500 blocks away, where depth is short of digits.
     "village": Scene(village, time=CLEAR + 10400, args={"clouds": 300, "near": 4, "marks": {"village": [*BELL[:1], 74, BELL[2]]}}, options=air(0.2)),
-    "pillagers": Scene(pillagers, time=600, args={"clouds": 60, "marks": {"pillagers": {"group": "patrol", "rank": 4, "up": 2.6}}, "movers": [
+    "pillagers": Scene(pillagers, time=600, args={"clouds": 60, "again": 2, "marks": {"pillagers": {"group": "patrol", "rank": 4, "up": 2.6}}, "movers": [
         {"group": "patrol", "path": CREST, "speed": 3.2, "from": 27, "slots": PATROL_SLOTS}]}),
-    "lookout": Scene(lookout, time=3600, args={"clouds": 400, "actors": [
+    "lookout": Scene(lookout, time=3600, args={"clouds": 400, "again": 2, "actors": [
         {"name": "Steve", "skin": 15, "path": [[LOOKOUT[0], LOOKOUT[2]], [LOOKOUT[0], LOOKOUT[2] + 1]], "speed": 0, "pitch": 9, "raise": 1.05,
          "gear": {"mainhand": "minecraft:spyglass"}}]}),
     "horses": Scene(horses, time=3600, args={"clouds": 403, "eggs": [{"egg": 4, "at": [-1720.5, 71, 492.5]}], "marks": {"horse": {"group": "horses", "ranks": list(range(24)), "near": [WILD[0], WILD[2]], "up": 1.9}}}, options=air(0.2)),
     # Low among the herds, here as in the opening: the game draws none of its own, or each would turn or
     # nod at once as it took over from the mod's copy.
-    "ride": Scene(ride, time=4200, args={"clouds": 420, "entities": 0, "eggs": [{"egg": 1, "at": [-1654, 71, 248], "yaw": 70, "age": 320, "when": 0}], "actors": [
+    "ride": Scene(ride, time=4200, args={"clouds": 420, "again": 2, "entities": 0, "eggs": [{"egg": 1, "at": [-1654, 71, 248], "yaw": 70, "age": 320, "when": 0}], "actors": [
         {"name": "Steve", "skin": 15, "path": RIDE, "speed": 9, "from": 46, "pitch": 4, "mount": {"coats": [COATS[0]]}}],
         "horses": {"path": RIDE, "speed": 9, "from": 46, "coats": COATS[1:], "slots": [[-4.6, -2.4], [3.4, -2.2], [-1.4, -4.6], [6.6, -4.4], [4.4, -7.2], [-6.4, -6.6], [10, -1.4], [9.2, -6.8], [1.4, -9.6]]}}),
+    # The camera leaves so fast that Voxy is a moment late with the water that comes in at the sides: it shows the
+    # edges of its pieces, black strokes. Every frame drawn five times has all of it.
     "daisy": Scene(daisy, time=CLEAR + 6000, args={
-        "clouds": 500, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}, "settings": {"stillMobTypes": ["minecraft:cow"]},
+        "clouds": 500, "again": 4, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}, "settings": {"stillMobTypes": ["minecraft:cow"]},
         # She shows her face, then looks after whoever leaves. While she is too far to be seen turning she
         # takes the pose she is found in: still, her flank and her face to us.
         "poses": {"daisy": [5.2, -42, -79]},
@@ -586,8 +590,9 @@ SCENES = {
                       # Its violet beams add up with distance, to a veil over the last island; and its light hides the yellow of the stone.
                       options={"END_BEAM_INTENSITY": "0.10", "BORDER_FOG": "false", "ATM_FOG_MULT": "0.50", "AMBIENT_MULT": "300",
                                "LIGHT_END_I": "2.00", "LIGHT_END_R": "1.20", "LIGHT_END_G": "1.40", "LIGHT_END_B": "0.80"}),
+    # Drawn four times, a frame keeps nothing of where the gliders were in the one before.
     "players": Scene(players, time=CLEAR + 3000, args={
-        "clouds": 640, "marks": {"camp": {"online": 3, "up": 2.3}, "summit": {"online": 4, "up": 2.3}, "sky": {"online": 0, "up": 0.6}}, "online": [
+        "clouds": 640, "again": 3, "marks": {"camp": {"online": 3, "up": 2.3}, "summit": {"online": 4, "up": 2.3}, "sky": {"online": 0, "up": 0.6}}, "online": [
             *[{"name": name, "skin": skin, "path": GLIDE, "speed": GLIDE_SPEED, "from": GLIDE_AHEAD, "slot": slot, "pitch": 8, "glides": True, "gear": {"chest": "minecraft:elytra"}}
               for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), GLIDER_SLOTS)],
             {"name": "Kai", "skin": 3, "path": [[*BY_THE_FIRE], [BY_THE_FIRE[0] + 1, BY_THE_FIRE[1], BY_THE_FIRE[2] + 1.15]], "speed": 0},

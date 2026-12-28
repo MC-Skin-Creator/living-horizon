@@ -2,6 +2,7 @@ package fr.clixmods.trailer.shots;
 
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
+import fr.clixmods.livinghorizon.track.PositionPublisher;
 import fr.clixmods.trailer.Director;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -89,6 +90,14 @@ final class Online {
 
     UUID uuid() {
         return player.getUUID();
+    }
+
+    /**
+     * The server's thread, at every tick: shared five times a second, they go forward in as many jerks, which a
+     * camera a few blocks behind them, or a telescope at four hundred, shows.
+     */
+    static void share(MinecraftServer server) {
+        PositionPublisher.of(server).run();
     }
 
     /** The server's thread: where they are at the shot's second {@code t}. */

@@ -300,6 +300,7 @@ public final class Film implements Script {
             ServerLevel level = Cast.level(server, asked.dimension);
             movers.forEach(mover -> mover.at(level, asked.start + t));
             online.forEach(player -> player.at(level, asked.start + t));
+            if (!online.isEmpty()) Online.share(server);
         }
 
         @Override
