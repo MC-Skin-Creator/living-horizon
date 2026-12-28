@@ -99,8 +99,9 @@ asks to be written to before a commercial use, which the author of the mod is to
 
 - **The third version**, in the look it was liked in, is edited from end to end in English and in French (129.6 s,
   54 bars). It is commit `b7c184b2`: its `scenes.py` and `storyboard.py` film and cut it again.
-- **The new look** is set (`TRAILER_LOOK`, `NETHER`, `THE_END` and `AGAIN` in `scenes.py`), and every feature is
-  filmed in it once, without the easter eggs, for the pages. The author has yet to say yes to it for the film.
+- **The new look** is set (`TRAILER_LOOK`, `NETHER`, `THE_END` and `AGAIN` in `scenes.py`), and every feature, every
+  comparison and every compatible pack is filmed in it, without the easter eggs, for the pages: all of `pages.py` was
+  made and sent on 28 December 2026. The author has yet to say yes to this look for the film.
 - **Left for the film in this look**: `open_near` (in a game `--far none`), `ride`, `horses`, `birds` and `outro` with
   their easter eggs, `button`; look at all of it moving (`seams.py`, `jerks.py`); cut it in both languages. Give the
   horses of `ride` that stand near its path plain coats first (`COATS`): white markings speckle under Photon (#585).
