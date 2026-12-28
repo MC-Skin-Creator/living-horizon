@@ -2,13 +2,15 @@
 and a still, then the same view without the mod and with it.
 
     python pages.py                    all of them, into build/trailer/pages
-    python pages.py village camp       those
+    python pages.py birds versus-birds those
+    python pages.py --gifs birds       its GIF alone, after a change to what it keeps or how fast it goes
+    python pages.py --videos birds     its video alone
     python pages.py --list             what there is, and the words to put beside each
     python pages.py --zip              puts them in archives light enough to be sent
 
 They come from the film's takes, filmed without the mod's easter eggs (trailer.py film ... --no-eggs): its pages give
-none away. A GIF weighs less than 5 MB, which is what Modrinth's gallery takes, a video less than 10, as GitHub and
-Discord, and a still less than one, for a description.
+none away. A GIF weighs less than 5 MB, which is what Modrinth's gallery takes, and a still less than one, for a
+description. A video keeps its sharpness first: one of five seconds stays under 10 MB, as GitHub and Discord ask.
 """
 from __future__ import annotations
 
@@ -31,7 +33,8 @@ from trailer import JDK
 
 OUT = WORK / "pages"
 MIB = 1 << 20
-HEAVIEST = {"gif": 4.7 * MIB, "mp4": 7.5 * MIB, "jpg": 0.98 * MIB}
+HEAVIEST = {"gif": 4.7 * MIB, "mp4": 19 * MIB, "jpg": 0.98 * MIB}
+SHARP = 14500  # kbit/s: at half of that, the grass of a flight over the plain goes soft
 WIDEST, STEPS = 800, (3, 4, 5)  # a GIF at its best, and one frame in how many of the film's: 20 a second, 15, 12
 
 
@@ -64,7 +67,7 @@ def low(en: str, start: float, end: float) -> Text:
 
 CLIPS = [
     Clip("distance-comes-alive", "Mobs live on past your render distance, on the terrain of Voxy or Distant Horizons.",
-         [("opening", 760, 1340)], ("opening", 1290), (60, 400), 1.0,
+         [("opening", 760, 1340)], ("opening", 1290), (90, 430), 1.8,
          [low("Out there, *nothing lives.*", 20.6, 23.9), low("*Living Horizon takes over.*", 28, 37.1)]),
     Clip("village-1500-blocks", "A village and its villagers, 1,500 blocks away.",
          [("village", 24, 420)], ("village", 330), (0, 340), 1.25),
@@ -201,20 +204,24 @@ def gif(frames: list[np.ndarray], fps: float, file) -> tuple[bool, str]:
     return made.returncode == 0, made.stdout.decode().split()[0]
 
 
+def packed(shot: str, f: int, take: str, frame: np.ndarray) -> tuple:
+    """A frame to be used again: whole, those of one clip would take over a GB."""
+    return shot, f, take, cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 99, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])[1]
+
+
 def video(film, file, sampled: set[int], quality: int = 18) -> dict[int, tuple]:
     """At the best quality that weighs no more than it may. Gives back the frames sampled, before their words."""
-    rate = HEAVIEST["mp4"] * 8 / 1000 / (len(film.frames) / FPS) * 0.94
+    rate = min(SHARP, HEAVIEST["mp4"] * 8 / 1000 / (len(film.frames) / FPS) * 0.94)
     out = subprocess.Popen(
         ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{film.height * 16 // 9}x{film.height}", "-r", str(FPS), "-i", "-", "-an", "-threads", "6",
          "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", str(quality),
-         "-maxrate", f"{rate:.0f}k", "-bufsize", f"{rate * 2:.0f}k", "-aq-mode", "3", "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+         "-maxrate", f"{rate:.0f}k", "-bufsize", f"{rate:.0f}k", "-aq-mode", "3", "-profile:v", "high", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
          "-color_range", "tv", "-movflags", "+faststart", str(file)], stdin=subprocess.PIPE)
     kept = {}
     for i in range(len(film.frames)):
         shot, f, take, frame = film.picture(i)
         if i in sampled:
-            # Packed: whole, those of one clip would take over a GB.
-            kept[i] = shot, f, take, cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 99, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])[1]
+            kept[i] = packed(shot, f, take, frame)
         out.stdin.write(film.write(frame, shot, f, take).tobytes())
     out.stdin.close()
     if out.wait():
@@ -230,6 +237,16 @@ def still(frame: np.ndarray, file) -> None:
     file.write_bytes(data.tobytes())
 
 
+def compared(one: Versus) -> None:
+    """Its stills: each side whole, and the two halves."""
+    film = Comparison(one, 1080)
+    for side in ("without", "with"):
+        still(film.side(side, 90), OUT / f"{one.name}-{side}.jpg")
+    both = np.concatenate([film.side("without", 91)[:, :960], film.side("with", 91)[:, 960:]], 1)
+    still(divided(np.ascontiguousarray(both), 0.5), OUT / f"{one.name}-split.jpg")
+    film.close()
+
+
 def asked(first: int, last: int, fast: float, step: int) -> list[int]:
     return [first + round(k * step * fast) for k in range(int((last - first) / (step * fast)))]
 
@@ -240,8 +257,8 @@ def moving(film, kept: dict[int, tuple], first: int, last: int, fast: float, fil
     for _ in range(4):
         frames = []
         for i in asked(first, last, fast, step):
-            shot, f, take, packed = kept[i]
-            frame = cv2.resize(cv2.imdecode(packed, cv2.IMREAD_COLOR), (wide, wide * 9 // 16), interpolation=cv2.INTER_AREA)
+            shot, f, take, data = kept[i]
+            frame = cv2.resize(cv2.imdecode(data, cv2.IMREAD_COLOR), (wide, wide * 9 // 16), interpolation=cv2.INTER_AREA)
             frames.append(film.write(frame, shot, f, take))
         light, far = gif(frames, FPS / step, file)
         if light:
@@ -255,31 +272,29 @@ def moving(film, kept: dict[int, tuple], first: int, last: int, fast: float, fil
     return f"{wide}x{wide * 9 // 16}, {FPS / step:.0f} fps, {len(frames)} frames, colours {far} off, {file.stat().st_size / MIB:.1f} MB"
 
 
-def make(name: str) -> str:
+def make(name: str, alone: str = "") -> str:
     began = time.time()
     cv2.setNumThreads(2)
     one = next(c for c in (*CLIPS, *VERSUS) if c.name == name)
     OUT.mkdir(parents=True, exist_ok=True)
     if isinstance(one, Versus):
-        film = Comparison(one, 1080)
-        for side in ("without", "with"):
-            still(film.side(side, 90), OUT / f"{name}-{side}.jpg")
-        both = np.concatenate([film.side("without", 91)[:, :960], film.side("with", 91)[:, 960:]], 1)
-        still(divided(np.ascontiguousarray(both), 0.5), OUT / f"{name}-split.jpg")
-        film.close()
+        if not alone:
+            compared(one)
         film = Comparison(one, 1080)
         first, last, fast = 0, len(film.frames), 1.0
     else:
-        shot, f = one.still
-        film = Film(replace(one, pieces=[(shot, f, f + 1)]), 1440)
-        still(cv2.resize(film.picture(0)[3], (1920, 1080), interpolation=cv2.INTER_AREA), OUT / f"{name}.jpg")
-        film.close()
+        if not alone:
+            shot, f = one.still
+            film = Film(replace(one, pieces=[(shot, f, f + 1)]), 1440)
+            still(cv2.resize(film.picture(0)[3], (1920, 1080), interpolation=cv2.INTER_AREA), OUT / f"{name}.jpg")
+            film.close()
         film = Film(one, 1080)
         (first, last), fast = one.gif or (0, len(film.frames)), one.fast
-    kept = video(film, OUT / f"{name}.mp4", {i for step in STEPS for i in asked(first, last, fast, step)})
-    told = moving(film, kept, first, last, fast, OUT / f"{name}.gif")
+    sampled = {i for step in STEPS for i in asked(first, last, fast, step)} if alone != "mp4" else set()
+    kept = {i: packed(*film.picture(i)) for i in sorted(sampled)} if alone == "gif" else video(film, OUT / f"{name}.mp4", sampled)
+    told = f"gif {moving(film, kept, first, last, fast, OUT / f'{name}.gif')}; " if kept else ""
     film.close()
-    return f"{name}: gif {told}; mp4 {(OUT / f'{name}.mp4').stat().st_size / MIB:.1f} MB, {len(film.frames) / FPS:.1f} s; {time.time() - began:.0f} s"
+    return f"{name}: {told}mp4 {(OUT / f'{name}.mp4').stat().st_size / MIB:.1f} MB, {len(film.frames) / FPS:.1f} s; {time.time() - began:.0f} s"
 
 
 def ready(one: Clip | Versus) -> bool:
@@ -319,6 +334,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="*")
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--gifs", dest="alone", action="store_const", const="gif", default="", help="the GIFs alone")
+    parser.add_argument("--videos", dest="alone", action="store_const", const="mp4", help="the videos alone")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--zip", action="store_true")
     args = parser.parse_args()
@@ -333,7 +350,7 @@ def main() -> int:
         return 0
     wanted = args.names or [name for name, one in every.items() if ready(one)]
     with concurrent.futures.ProcessPoolExecutor(args.jobs) as pool:
-        for told in pool.map(make, wanted):
+        for told in pool.map(make, wanted, [args.alone] * len(wanted)):
             print(told, flush=True)
     return 0
 
