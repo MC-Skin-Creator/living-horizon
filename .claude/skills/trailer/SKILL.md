@@ -40,6 +40,7 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 | `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic (no sample, no tune of anyone: nothing to license), and the game's own sounds over it |
 | `edit.py` | the cut: waves between two takes of one path, blur of the fast moves, the haze taken off a long zoom |
 | `seams.py` | what jumps in a take from a frame to the next: land whose light changes as it passes from Voxy to the game, which the edit brings over gently; land or a mob missing for a frame (`--holes`); a mob that turns at once (`--turns`) |
+| `jerks.py` | what goes forward in jerks in a take, or in the finished film (`--film`): points of the picture followed over 41 frames, the camera's movement taken off |
 | `words.py`, `logos.py` | everything written, in the game's own font, read from its jar at its own pixels: sentences, labels that follow a mob with its real distance, the game's sliders; and the logos of the other mods, each read from its own jar |
 
 ## Rules
@@ -95,6 +96,7 @@ In `open_near`, `open_far` and `open_far_depth` nothing lives, not even the game
 5. Look at the pictures of every take before cutting: a mob in a wall, a chunk not loaded, a label over a face.
 6. **Look at it moving**: stills say nothing of what lasts a frame. `python seams.py --holes --turns name` names the
    frames; look at each with its neighbours, at full size (`python look.py`). The same with `--film` on the cut.
+   `python jerks.py name` says what moves in jerks: legs and wings do by two or three pixels, the rest should not.
 
 A mob that must be somewhere at a given moment is moved by the server along a path (`movers`, left to
 itself before its `since`), its copy follows as in any game. Before a take the cast is placed first and the
@@ -143,6 +145,15 @@ for recorders): no chunk comes up late, no far hill is refined under the camera.
 - **A ladder of thin dark lines behind whatever goes by close to the lens** (Complementary, over the far
   land): the pack mixes a frame with those before it. `"again": 6` in the scene's `args` draws every frame six
   times more, the clock stopped: they are gone and all is sharper, at a third of the speed.
+- **Black strokes on the water, at the sides of a shot that goes fast**: Voxy is a frame late with the pieces of
+  its land that come into view. `again` as well: 4 was enough at a thousand blocks a second.
+- **Clouds in specks or stripes at the edges of a shot that moves** (Photon): it draws a sixteenth of them in a
+  frame and takes the rest from those before. `OPTIONS` in `scenes.py` has it draw them all in each.
+- **A far player who flies in jerks**: the server shares the players five times a second, and the mod's copy
+  speeds up and slows down as often: nothing from where one plays, twenty pixels through a telescope. A take
+  shares them at every tick (`Online.share`); `SHOWN_LATE` in `scenes.py` is how late they are drawn then.
+- **Plants that glow far away** (sugar cane, bamboo): Voxy and Distant Horizons draw them in a plain green. A
+  take's `green` in `LOOKS` holds back what is greener than the grass.
 - **Another hour, another sky in the first take after the Nether or the End**: each dimension has a clock of its
   own, and `time set` turns that of the one the player stands in. `Stage.hour` names the one it means.
 - **A whole village behind a bank from one frame to the next** (a shader pack, mobs a thousand blocks away):

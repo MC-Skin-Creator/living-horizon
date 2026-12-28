@@ -31,8 +31,10 @@ The second version had "display problems" and "was not beautiful", without a wor
 mended: the texts, labels and logos drawn again on whole pixels; land missing for a frame; ground whose light
 jumped; mobs that turned at once, near the camera and at the end of the longest zoom; a village stepping behind
 a bank; the haze over what is far; the light of the Nether and the End; clouds through mountains; the offline
-players, who now sit and warm up by the fire; the three gliders, now in sight to the last; the trails chorus plants left
-over the End.
+players, who now sit and warm up by the fire; the three gliders, who flew in jerks and are now in sight to the
+last; the trails chorus plants left over the End; black strokes at the sides of the cow's water; a hole in the L of
+the logo (in the author's own picture too); sugar cane and bamboo that glowed; clouds in specks and stripes at the
+edges of the shots that move.
 
 ## Setting a machine up
 
@@ -118,6 +120,8 @@ one is only there in the chunks this client does not hold, and where it has met 
 - A take in the End or the Nether waited ten minutes for its mobs: the server sends them no farther than what the
   client last said it draws, and nothing told it that had changed (`broadcastOptions`, in `Stage.distances`).
 - A film is judged moving, at full size: everything wrong in the second version was fine in its stills.
+- What is followed on the picture says how it moves: a take's `.jsonl` holds its place at every frame, and one that is
+  off a smooth way by pixels jerks. The gliders were by twenty, unseen in any still.
 - After a `prepare`, the far villagers had lost the clothes of their trades: the mod's memory was in the folder it
   empties. Whatever was filmed before is not proof that it will be so again: look at each new take beside the old.
 - A file over 30 MiB does not reach the author's phone: send the film in parts, or small.
