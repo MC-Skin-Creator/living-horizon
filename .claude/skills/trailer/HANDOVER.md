@@ -145,6 +145,11 @@ one is only there in the chunks this client does not hold, and where it has met 
 - A film is judged moving, at full size: everything wrong in the second version was fine in its stills.
 - What is followed on the picture says how it moves: a take's `.jsonl` holds its place at every frame, and one that is
   off a smooth way by pixels jerks. The gliders were by twenty, unseen in any still.
+- The lava of the Nether was orange without the mod and yellow with it: Voxy keeps a picture of each block, taken as it
+  starts, at whatever moment of the lava's animation that is. Two views to be compared are filmed one right after the
+  other, in one `film`: the pack is not loaded again between them (`tune`), so neither is Voxy.
+- Iris 1.11.7 crashed the game as a pack changed (`XHFPTerrainVertex.write`), half an hour and five packs in: start it
+  again with the next pack (`--pack solas`).
 - After a `prepare`, the far villagers had lost the clothes of their trades: the mod's memory was in the folder it
   empties. Whatever was filmed before is not proof that it will be so again: look at each new take beside the old.
 - A file over 30 MiB does not reach the author's phone: send the film in parts, or small.

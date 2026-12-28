@@ -561,11 +561,17 @@ def tune(pack: str, scene=None) -> bool:
     if pack == "none":
         return False
     file = RUN / "shaderpacks" / (pack + ".txt")
-    # Iris writes the file again, with the date on top, as it loads the pack.
+    asked = file.with_suffix(".asked.json")
+    # Iris writes the file again as it loads the pack, with the date on top and without what is as the pack has it:
+    # hence what was asked for last, kept beside it.
     old = dict(line.split("=", 1) for line in file.read_text(encoding="utf-8").splitlines() if "=" in line and line[0] != "#") if file.exists() else {}
+    last = json.loads(asked.read_text(encoding="utf-8")) if asked.exists() else {}
     new = {**scenes.OPTIONS.get(pack, {}), **(scene.options if scene else {})}
+    if last == new and old.items() <= new.items():
+        return False
     file.write_text("".join(f"{key}={value}\n" for key, value in new.items()), encoding="utf-8")
-    return old != new
+    asked.write_text(json.dumps(new), encoding="utf-8")
+    return True
 
 
 def wear(name: str) -> None:
