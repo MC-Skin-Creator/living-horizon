@@ -71,7 +71,7 @@ CLIPS = [
          [low("Out there, *nothing lives.*", 20.6, 23.9), low("*Living Horizon takes over.*", 28, 37.1)]),
     Clip("village-1500-blocks", "A village and its villagers, 1,500 blocks away.",
          [("village", 24, 420)], ("village", 330), (0, 340), 1.25),
-    Clip("pillager-patrol", "See a pillager patrol before it sees you.", [("pillagers", 10, 284)], ("pillagers", 36)),
+    Clip("pillager-patrol", "See a pillager patrol before it sees you.", [("pillagers", 10, 284)], ("pillagers", 170)),
     Clip("wild-horses-spyglass", "Find a wild horse with a spyglass, hundreds of blocks away.", [("spyglass", 36, 144), ("horses", 0, 142)], ("spyglass", 120)),
     Clip("distance-is-yours", "You choose how far mobs are drawn: 3,000 blocks, more, or no limit at all.",
          [("daisy", 0, 676)], ("daisy", 12), None, 2.2, keeps=("texts", "sliders", "counter")),
