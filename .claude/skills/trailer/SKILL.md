@@ -39,6 +39,7 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 | `look.py` | pictures to judge by: a scene in the open game, frames of a take, a moving mob close up over time |
 | `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic (no sample, no tune of anyone: nothing to license), and the game's own sounds over it |
 | `edit.py` | the cut: waves between two takes of one path, blur of the fast moves, the haze taken off a long zoom |
+| `seams.py` | what jumps in a take from a frame to the next: land whose light changes as it passes from Voxy to the game, which the edit brings over gently; land or a mob missing for a frame (`--holes`); a mob that turns at once (`--turns`) |
 | `words.py`, `logos.py` | everything written, in the game's own font, read from its jar at its own pixels: sentences, labels that follow a mob with its real distance, the game's sliders; and the logos of the other mods, each read from its own jar |
 
 ## Rules
@@ -92,11 +93,21 @@ In `open_near`, `open_far` and `open_far_depth` nothing lives, not even the game
 3. **Look at it without the game**: `python animatic.py --sheet out.jpg name:0,2,4`.
 4. **Look at it in the game**, a picture or a small take (`film name --height 360`), then film it.
 5. Look at the pictures of every take before cutting: a mob in a wall, a chunk not loaded, a label over a face.
+6. **Look at it moving**: stills say nothing of what lasts a frame. `python seams.py --holes --turns name` names the
+   frames; look at each with its neighbours, at full size (`python look.py`). The same with `--film` on the cut.
 
 A mob that must be somewhere at a given moment is moved by the server along a path (`movers`, left to
 itself before its `since`), its copy follows as in any game. Before a take the cast is placed first and the
 copies are made again (`Copies.renew`), so that none walks to its place under the camera. Villagers and
 piglins walk away: `stage` them right before their take.
+
+Whoever is found by a long zoom keeps still (`ai=False` in its `Group`), and takes the pose it is found in
+while it is too far to be seen turning: `poses`, by the name of its mark: from when, its body, its head.
+Low among a herd, `"entities": 0`: the game draws none of its own, only the mod's copies, or each mob near
+the camera turns or nods at once as the game's takes over. A camera high up that looks at mobs a thousand
+blocks away starts to draw farther than the game does (`near`, in blocks, with nothing nearer than that).
+At a hundred blocks a second and more the player goes ahead of the camera (the scene's `player`), or the
+edge of the game's own land shows on the water.
 
 A label follows one of a group by its rank, or the nearest to a place among several (`marks`: `ranks`,
 `near`): a herd moves between two takes. The shot's `follows` turns the blur of the fast moves off from that
@@ -109,9 +120,10 @@ a height of 183: they hide the top of a higher mountain in one take and pass beh
 popped up between the two. Wherever such a mountain matters, or two takes follow one path, film under `CLEAR`.
 
 A server shares where the animals, the villagers and the golems are, never the monsters: the mod shows
-far away those the player has met. `Film` sends the player to each one this client does not know
-(`Meeting`) before it takes its place; the take's report says how many stops it took, and `never met`
-must be 0.
+far away those the player has met. Nor does it share a villager's trade: one never seen here is in plain
+clothes. `Film` sends the player to each of these this client does not know (`Meeting`) before it takes its
+place; the take's report says how many stops it took, and `never met` must be 0. `prepare` empties the
+game's `config`, and with it all those met.
 
 While a take is filmed Sodium and Voxy draw whole frames (`WholeFrames`, their "flawless frames" mode
 for recorders): no chunk comes up late, no far hill is refined under the camera. The report's
@@ -123,6 +135,20 @@ for recorders): no chunk comes up late, no far hill is refined under the camera.
   as far as its land, so it only runs to make the land (`game --far land`). `film <take> --height 360
   --doubles ghast` lists every figure of a kind halfway through; `run Shared dimension=... group=...` says
   what the client knows of a group.
+- **Land missing for one frame, near the camera**: a shader pack mixes a frame with the last ones, and a piece
+  of Sodium's terrain came in between. The director draws the frame again until it is whole (`SectionsMixin`,
+  `terrainWhole`), the clock stopped; whatever else changes at once before the camera calls `Director.unsettled`.
+- **Ground that turns darker or lighter at once**: Voxy drew it, the game does now, piece by piece. The edit
+  eases it (`seams.py`), except on water, whose waves change with it.
+- **A ladder of thin dark lines behind whatever goes by close to the lens** (Complementary, over the far
+  land): the pack mixes a frame with those before it. `"again": 6` in the scene's `args` draws every frame six
+  times more, the clock stopped: they are gone and all is sharper, at a third of the speed.
+- **Another hour, another sky in the first take after the Nether or the End**: each dimension has a clock of its
+  own, and `time set` turns that of the one the player stands in. `Stage.hour` names the one it means.
+- **A whole village behind a bank from one frame to the next** (a shader pack, mobs a thousand blocks away):
+  their depth is rounded, by 0.4 block at 800 blocks and nearly 3 at 1,500. `near`, above.
+- **Somebody of another take standing about, in a stranger's skin**: they were online there and are offline
+  players since. `Resting.nobody` has them forgotten as a take starts.
 - **A label that follows nobody**: the mob it names by its id (`copy`) is not drawn from there; the mod
   guesses none in the chunks the client holds. `run Who type=enderman` lists those it draws.
 - **Mobs missing far away**: Voxy has no land there yet (*Only Over Terrain*), more than 2000 are staged,
