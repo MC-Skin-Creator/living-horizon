@@ -331,6 +331,13 @@ def graded(frame: np.ndarray, look: dict) -> np.ndarray:
     if colour != 1:
         grey = cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB)
         frame = cv2.addWeighted(frame, colour, grey, 1 - colour, 0)
+    if look["green"] < 255:
+        # To the green of the grass round it, and to its light: these plants have no shade of their own.
+        red, green, blue = cv2.split(frame)
+        over = cv2.subtract(cv2.subtract(green, cv2.max(red, blue)), round(look["green"]))
+        shade = cv2.subtract(255, cv2.multiply(cv2.min(over, 40), 1.4))
+        green, blue = cv2.subtract(green, cv2.multiply(over, 0.9)), cv2.add(blue, cv2.multiply(over, 0.6))
+        frame = cv2.merge([cv2.multiply(colour, shade, scale=1 / 255) for colour in (red, green, blue)])
     return frame
 
 

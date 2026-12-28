@@ -474,9 +474,31 @@ def chips(frame: np.ndarray, rows: list[list[str]], t: float, start: float, end:
 # --- The film's own logo ------------------------------------------------------------------------
 
 
+def sealed(image: Image.Image) -> Image.Image:
+    """The logo with its outline whole. The black round its first letter is cracked: a letter's edge touches the
+    clear ground there, which it does nowhere else, and the land showed through the L."""
+    rgba = np.asarray(image).copy()
+    solid = rgba[..., 3] > 127
+    letters = solid & (rgba[..., :3].max(-1) > 40)
+    rows, faces = np.flatnonzero(solid.any(1)), np.flatnonzero(letters.any(1))
+    thick = int(faces[0] - rows[0]) if len(faces) else 0
+    if thick < 2:
+        return image
+    square = lambda reach: np.ones((2 * reach + 1,) * 2, np.uint8)
+    hull = cv2.fillConvexPoly(np.zeros(solid.shape, np.uint8), cv2.convexHull(cv2.findNonZero(solid.astype(np.uint8))), 1) > 0
+    near = cv2.dilate(letters.astype(np.uint8), square(thick)) > 0
+    _, gaps = cv2.connectedComponents((near & ~solid & hull).astype(np.uint8), connectivity=4)
+    cracks = np.isin(gaps, np.setdiff1d(gaps[cv2.dilate(letters.astype(np.uint8), square(1)) > 0], 0))
+    # Black, and so is what the edges of the cracks let through.
+    mended = (cv2.dilate(cracks.astype(np.uint8), square(2)) > 0) & hull
+    rgba[mended, :3] = (rgba[mended, :3] * (rgba[mended, 3:] / 255)).astype(np.uint8)
+    rgba[mended, 3] = 255
+    return Image.fromarray(rgba, "RGBA")
+
+
 @lru_cache(None)
 def logo(path: str, wide: int) -> Sprite:
-    image = Image.open(path).convert("RGBA")
+    image = sealed(Image.open(path).convert("RGBA"))
     image = Image.fromarray((premultiplied(image) * np.array([1, 1, 1, 255], np.float32)).clip(0, 255).astype(np.uint8), "RGBA")
     image = image.resize((wide, round(image.height * wide / image.width)), Image.LANCZOS)
     a = np.asarray(image).astype(np.float32)

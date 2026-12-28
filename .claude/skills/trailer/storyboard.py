@@ -258,7 +258,7 @@ DEPTHS = {"open_far": "open_far_depth"}
 # Light and colour given in the edit, by take; "then" says what they become, each time between two frames of it.
 LOOKS: dict[str, dict] = {
     # One hand for the three: each is seen through the next.
-    **dict.fromkeys(("open_near", "open_far", "open_life"), {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12}),
+    **dict.fromkeys(("open_near", "open_far", "open_life"), {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12, "green": 32}),
     # Fifteen hundred blocks of morning air, once the lens goes through them.
     "village": {"light": 1.05, "contrast": 0.3, "colour": 1.05, "then": [(126, 216, {"air": (0.12, 0.12, 0.13), "gain": (1.06, 1.05, 1.05), "contrast": 0.4, "colour": 1.08})]},
     "horses": {"clear": 0.5, "lift": 1.2, "contrast": 0.2},
@@ -273,7 +273,7 @@ LOOKS: dict[str, dict] = {
     "outro": {"light": 1.04, "contrast": 0.2, "colour": 0.95},
     # The packs one after the other, each as clear as the next.
     "compat_voxy": {"light": 0.95, "gamma": 1.12, "contrast": 0.35, "colour": 1.35},
-    "compat_dh": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
+    "compat_dh": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12, "green": 22},
     "compat_photon": {"clear": 0.4, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
     "compat_bsl": {"clear": 0.35, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
     "compat_complementary": {"clear": 0.4, "lift": 1.12, "contrast": 0.4, "colour": 1.1},
@@ -287,8 +287,10 @@ LOOKS: dict[str, dict] = {
     # Three kilometres of it, once the lens goes there: the sand and the cow have the colours they had up close.
     "daisy": {"then": [(420, 448, {"air": (0.13, 0.15, 0.19), "gain": (1.08, 1.07, 1.05), "contrast": 0.3, "colour": 1.1})]},
 }
-# "clear" takes the haze off where it is, as thick as it is there, and "lift" gives the light it took.
-PLAIN = {"clear": 0, "lift": 1, "air": (0, 0, 0), "gain": (1, 1, 1), "light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1}
+# "clear" takes the haze off where it is, as thick as it is there, and "lift" gives the light it took. "green" is
+# how far a green may stand out from the two other colours before it is held back: Voxy and Distant Horizons
+# draw sugar cane and bamboo in one that glows.
+PLAIN = {"clear": 0, "lift": 1, "air": (0, 0, 0), "gain": (1, 1, 1), "light": 1, "gamma": 1, "contrast": 0, "warm": 0, "colour": 1, "green": 255}
 
 
 def look(take: str, i: int) -> dict:
