@@ -10,7 +10,7 @@ commands give the same film, so a shot is changed by changing its lines, and a n
 is filmed again without anyone playing. `HANDOVER.md` sets a new machine up and says what is left to film.
 
 ```
-python trailer.py fetch                      the mods and shader packs of setup.json that are missing here
+python trailer.py fetch                      the mods and packs of setup.json that are missing here
 python trailer.py prepare                    the game's folder, copied from the launcher's profile
 python trailer.py game                       the game, on a desktop nobody sees (leave it running)
 python trailer.py world                      only where there is no world to copy: makes it from its seed
@@ -20,6 +20,8 @@ python trailer.py film village daisy         takes, in 1440p and 60 frames a sec
 python trailer.py stop
 python edit.py --language en,fr              the film, from the takes there are; each picture is made once for both
 python edit.py --shots ghasts,piglins --height 720 --out clip.mp4   a clip of some shots, with their sound
+python trailer.py film village --no-eggs     a take for the mod's pages, without any easter egg
+python pages.py                              the pages' GIFs, small videos and stills, a feature each (--list, --zip)
 ```
 
 Python with numpy, Pillow, OpenCV and scipy; `ffmpeg` on the path; Windows and an NVIDIA card for the
@@ -36,12 +38,29 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 | `director/` | the mod that films: a clock of its own (each frame is 1/60 s of the game, however long it takes to draw), the camera, the picture sent to ffmpeg. Never shipped |
 | `shots/` | scripts loaded into the running game each time they are asked for: `Film`, `Look` (one picture), `Scout`, `Populate`, `Who`, `Survey`... No restart to change one |
 | `land.py`, `world.py`, `guesses.py`, `camera.py`, `animatic.py` | the world and the mod's guessed mobs read from their files, and the shots drawn without the game: frame a shot there first |
-| `look.py` | pictures to judge by: a scene in the open game, frames of a take, a moving mob close up over time |
+| `look.py` | pictures to judge by: a scene in the open game, frames of a take, a moving mob close up over time; the same moments under other settings of the shader pack (`try`), how light a picture is (`tones`) |
+| `textures.py` | the resource pack, fitted to the film's game: its overlays folded in, each picture where 26.3 looks for it |
+| `pages.py`, `Gif.java` | what the mod's pages show: a GIF, a small video and a still of each feature, and the same view without the mod and with it; the GIFs come from an encoder of its own, sharp under the 5 MB of Modrinth's gallery |
 | `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic (no sample, no tune of anyone: nothing to license), and the game's own sounds over it |
 | `edit.py` | the cut: waves between two takes of one path, blur of the fast moves, the haze taken off a long zoom |
 | `seams.py` | what jumps in a take from a frame to the next: land whose light changes as it passes from Voxy to the game, which the edit brings over gently; land or a mob missing for a frame (`--holes`); a mob that turns at once (`--turns`) |
 | `jerks.py` | what goes forward in jerks in a take, or in the finished film (`--film`): points of the picture followed over 41 frames, the camera's movement taken off |
 | `words.py`, `logos.py` | everything written, in the game's own font, read from its jar at its own pixels: sentences, labels that follow a mob with its real distance, the game's sliders; and the logos of the other mods, each read from its own jar |
+
+## The look
+
+The game's own trailers: square white clouds, light everywhere, plain textures, a light line along the blocks, sharp
+to the horizon. Photon and Bare Bones, set and changed for it:
+
+- `TRAILER_LOOK`, `NETHER` and `THE_END` in `scenes.py` hold the options of the pack, each with its reason;
+  `CLEAR_AIR` and `air` take the haze off. `LOOKS` in `storyboard.py` only adds a little contrast at noon.
+- `setup.json` lists, one by one, the words changed in the film's own copy of Photon and why: grain and width of the
+  far shadows, the outline on the mobs too, no stripes far off, no trace of the frame before. `prepare` makes that
+  copy; a shot that names the pack is filmed with the pack itself (`photon itself`).
+- Each frame is drawn six times with the clock stopped (`AGAIN`), a little beside each other, and is their plain mean:
+  that is what takes the grain and the jagged edges away without a blur.
+- `look.py tones` gives the light of a picture next to that of the game's trailers; `look.py try` films a moment under
+  other options. Judge at full size: a picture made smaller hides the grain, one made larger makes a blur of its own.
 
 ## Rules
 
@@ -61,7 +80,9 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 - **No limit is said with what it is**: a setting, which each player suits to their machine.
 - **The easter eggs stay secret.** `easterEggs` is off in every take but those whose scene asks for one by its
   number (`Eggs`), somewhere one has to look for it. The film never names one, and nothing here, in a commit or
-  in a pull request says more than its number.
+  in a pull request says more than its number. The mod's pages show none at all: `pages.py` takes what was filmed
+  with `--no-eggs`; film `horses`, `ride`, `birds` and `outro` again without it for the film.
+- **The packs stay on this computer**, those made here included, and so do the films: never committed, never sent.
 - The words follow the project's: *mobs*, *guessed mobs*, *offline players*, no promise the mod does not keep.
 - The last picture says it is not an official Minecraft product.
 
@@ -76,11 +97,15 @@ neither the edit nor the music; `daisy` and the opening take minutes. Every new 
 |---|---|---|
 | `--pack photon` | `stage overworld` | `open_far` `open_far_depth` `open_life` `village` `pillagers` `lookout` `horses` `ride` `daisy` `players` `camp` `birds` `outro` `button` `compat_photon` |
 | `--pack photon --far none` | | `open_near` |
-| `--pack complementary` | `stage the_nether`; a game for each world | `ghasts` `piglins`; `endermen`; `compat_complementary` |
-| `--pack none`, `bsl`, `solas` | | `compat_voxy`, `compat_bsl`, `compat_solas` |
+| `--pack photon` | `stage the_nether`; `stage the_end` | `ghasts` `piglins`; `endermen` |
+| `--pack none`, `complementary`, `bsl`, `solas` | | `compat_voxy`, `compat_complementary`, `compat_bsl`, `compat_solas` |
 | `--pack photon --far distanthorizons` | its land, from the mountain: `run Scout "do=tick freeze" x=-2080 y=260 z=20`, ten minutes the first time, until no bare stone is left up there (`look.py scene x.jpg compat:0.5`) | `compat_dh`, after `tick unfreeze` |
 
 `setup.json` holds Distant Horizons 3.3.4: the later ones refuse this Iris.
+
+For the pages, with `--no-eggs`: every take but `open_near`, `ride`, `outro` and `button`, then the views held still, one
+without the mod and one with it: `opening`, `village`, `pillagers`, `ghasts`, `endermen`, `camp` and `birds`, each with
+`_without` and `_with` after its name (`HELD` in `storyboard.py`: the second of the path at which the camera stays).
 
 In `open_near`, `open_far` and `open_far_depth` nothing lives, not even the game's own mobs near the camera
 (`entities: 0`): `open_life` brings everybody at once, with the light of its wave (`WAVES`).

@@ -36,6 +36,12 @@ last; the trails chorus plants left over the End; black strokes at the sides of 
 the logo (in the author's own picture too); sugar cane and bamboo that glowed; clouds in specks and stripes at the
 edges of the shots that move.
 
+The third version was liked. The author then asked for the film once more, in the look of the game's own trailers:
+Photon with square clouds, the Bare Bones resource pack, pixelated shadows, a light outline round the blocks and
+the mobs, a picture sharp to the horizon, far shadows included, no noise, little bloom. Test pictures first; the
+version before is kept. And, from the same shots in the same look, a GIF and a small video of each feature, and the
+same view without the mod and with it, for the mod's pages on Modrinth, CurseForge and its site (`pages.py`).
+
 ## Setting a machine up
 
 1. **The machine**: Windows and an NVIDIA card for the filming (8 GB was enough), 32 GB of memory (15 GB
@@ -51,12 +57,15 @@ edges of the shots that move.
 4. **The game**: the Modrinth app, with a profile named `Fabric 26.3` (Minecraft 26.3, Fabric Loader
    0.20.1), started once so that the app has installed it. It may hold no mod at all. `LH_PROFILE` names
    the folder of another one.
-5. **The mods and shader packs**: `python trailer.py fetch` brings those of `setup.json` the profile has not,
-   in those very versions, from the addresses written there, and checks each (`--list` only names them).
+5. **The mods and packs**: `python trailer.py fetch` brings those of `setup.json` the profile and `.minecraft` have
+   not, in those very versions, from the addresses written there, and checks each (`--list` only names them).
    Another version of Terralith, Tectonic, Towns and Towers or Dungeons and Taverns makes another land, and
    every camera is placed on this one.
 6. **The mod**: `./gradlew :26.3.x:jar --configure-on-demand` at the root of the repository.
-7. `python trailer.py prepare`, then `python trailer.py game --memory 3500m`, left running.
+7. `python trailer.py prepare`, then `python trailer.py game --memory 3500m`, left running. `prepare` also makes
+   the two packs of the film's look, which are nowhere else: Photon with the changes that `setup.json` lists, and
+   Bare Bones fitted to 26.3 (`textures.py`). That one compares the pictures of Minecraft 1.21.11 and 26.3: a
+   launcher must have installed both, or Gradle have built the mod for 1.21.11.
 8. **The world**: in `game --far land`, the game with Voxygen, `python trailer.py world` makes it from its
    seed, then `python trailer.py land` has Voxygen
    make the land the cameras see (100 to 400 chunks a second) and surveys it. Or bring the first machine's,
@@ -76,17 +85,31 @@ that game: Voxygen sends every mob as far as its land, and the far ones are draw
 Nothing built by hand was seen in the first machine's world. The tool puts the gold and the lights of the
 Nether and the camp by itself (`BUILT` in `scenes.py`).
 
+**What only the first machine has**, and what stands for it elsewhere: the takes, the films and the files of the
+pages (filmed and cut again by the commands of `SKILL.md`); the world and its far land (step 8); the mod's logo
+(step 3); Bare Bones, the changed Photon and the other packs (steps 5 and 7). Nothing else: the scenes, the cast,
+the music, the words and the settings are all in this folder.
+
+**The packs are their authors'**: neither they nor the copies made here go into the repository or to anyone.
+Photon's licence allows pictures and videos, sold or not, and changes for oneself; the shot that names Photon is
+filmed with the pack itself (`photon itself` in `scenes.py`). Bare Bones is "All Rights Reserved": its author
+asks to be written to before a commercial use, which the author of the mod is to do before the pages show it.
+
 ## Where it stands
 
-Every take of `storyboard.py` is filmed in 1440p, at a render distance of 2 chunks, and looked at, still and
-moving, and the film (129.6 s, 54 bars) is edited from end to end, in English and in French. The takes stay on the machine that filmed
-them, in the folder its `build/trailer/heavy.txt` names: elsewhere, all of it is filmed again with the table of
-`SKILL.md` ("All of it again"), about an hour.
+- **The third version**, in the look it was liked in, is edited from end to end in English and in French (129.6 s,
+  54 bars). It is commit `b7c184b2`: its `scenes.py` and `storyboard.py` film and cut it again.
+- **The new look** is set (`TRAILER_LOOK`, `NETHER`, `THE_END` and `AGAIN` in `scenes.py`), and every feature is
+  filmed in it once, without the easter eggs, for the pages. The author has yet to say yes to it for the film.
+- **Left for the film in this look**: `open_near` (in a game `--far none`), `ride`, `horses`, `birds` and `outro` with
+  their easter eggs, `button`; look at all of it moving (`seams.py`, `jerks.py`); cut it in both languages. Give the
+  horses of `ride` that stand near its path plain coats first (`COATS`): white markings speckle under Photon (#585).
+- The takes stay on the machine that filmed them, in the folder its `build/trailer/heavy.txt` names, one folder per
+  look. Elsewhere all of it is filmed again with the table of `SKILL.md` ("All of it again").
+- The music, which nobody but a meter has listened to. The shader packs' own logos wait for a yes to be downloaded.
 
-Left: the author's opinion on this third version, and on the music, which nobody but a meter has listened to.
 After a change to the words or the cut, `python edit.py --language en,fr --height 1080` cuts again only the shots
-that changed (all of them: a quarter of an hour), and gives way to the player's game as the filming does. The
-shader packs' own logos wait for a yes to be downloaded.
+that changed (all of them: a quarter of an hour), and gives way to the player's game as the filming does.
 
 To film the Nether again: `stage the_nether --only piglins` right before `film piglins`, since they walk away; the
 End, `stage the_end` likewise. The last two endermen named there are the mod's guesses, which come from the seed;

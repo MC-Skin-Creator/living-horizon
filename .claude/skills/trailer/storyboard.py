@@ -268,6 +268,7 @@ LOOKS: dict[str, dict] = {
     # The film's light and colours are its shader pack's (TRAILER_LOOK, scenes.py): little is added to them here.
     **{take: NOON for take in ("open_near", "open_far", "open_life", "opening_with", "opening_without", "players")},
     "lookout": {"air": (0.10, 0.10, 0.10), "light": 1.08},
+    "horses": {"air": (0.10, 0.10, 0.10), "light": 1.16},
     # The other packs, each as its author drew it, only as clear as the next.
     "compat_voxy": {"light": 0.95, "gamma": 1.12, "contrast": 0.35, "colour": 1.35},
     "compat_bsl": {"clear": 0.35, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
