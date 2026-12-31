@@ -16,14 +16,16 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * *3D Models in Spyglass*: the nearest mobs in the spyglass are their models past *Simplification
- * Distance*, *Max Spyglass Models* at most, and none beside what it shows, which the game would draw
+ * *3D Models in Spyglass*: the largest mobs in the spyglass are their models past
+ * *Simplification Distance*, *Max Spyglass Models* at most, a giant behind the others before them, and none beside what it shows, which the game would draw
  * as well. None with the setting off, nor without the spyglass. Then the same for the copies the mod
  * draws, a world of guessed mobs far past what the game draws.
  */
 public final class ScopedModelsScenario implements Scenario {
     /** In the spyglass, one behind the other; beside it, in the view without it. */
     private static final int IN_VIEW = 10, BESIDE = 6, MOST = 4;
+    /** Where a giant stands, behind all of them. */
+    private static final int GIANT = 60;
 
     @Override
     public String name() {
@@ -63,6 +65,7 @@ public final class ScopedModelsScenario implements Scenario {
                 summon(world, i % 2 == 0 ? "husk" : "villager", (i % 5 - 2) * 1.1, 28 + i * 2);
             }
             for (int i = 0; i < BESIDE; i++) summon(world, "creeper", (i % 2 == 0 ? 1 : -1) * (12 + i), 24);
+            summon(world, "giant", 0, GIANT);
             context.waitTicks(200);
             check("without the spyglass", models(context), 0);
             raise(context, world);
@@ -71,16 +74,18 @@ public final class ScopedModelsScenario implements Scenario {
 
             Scene.configure(context, config -> config.scopedModels = true);
             context.waitTicks(5);
-            List<Double> nearest = models(context);
-            Scene.screenshot(context, this, "nearest");
-            check("through the spyglass", nearest, MOST);
-            for (double z : nearest) {
-                if (z < 27 || z > 28 + MOST * 2) throw new AssertionError("scopedmodels: a model at " + z + ", not one of the nearest in the spyglass: " + nearest);
+            List<Double> largest = models(context);
+            Scene.screenshot(context, this, "largest");
+            check("through the spyglass", largest, MOST);
+            // The giant, the farthest, and the nearest of the others, all as tall.
+            if (largest.stream().noneMatch(z -> z > GIANT - 1)) throw new AssertionError("scopedmodels: the giant is not a model: " + largest);
+            for (double z : largest) {
+                if (z < 27 || z > 28 + MOST * 2 && z < GIANT - 1) throw new AssertionError("scopedmodels: a model at " + z + ", not one of the largest in the spyglass: " + largest);
             }
             Scene.configure(context, config -> config.maxScopedModels = FarConfig.MAX_SCOPED_MODELS);
             context.waitTicks(5);
             // All those it shows, and still none of those beside it.
-            check("with room for all", models(context), IN_VIEW);
+            check("with room for all", models(context), IN_VIEW + 1);
             Scene.screenshot(context, this, "all");
 
             context.runOnClient(minecraft -> minecraft.options.keyUse.setDown(false));

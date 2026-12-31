@@ -658,14 +658,14 @@ public final class FarConfig {
     public static final int MIN_TURN_DISTANCE = 1, MAX_TURN_DISTANCE = 32;
 
     /**
-     * Through a spyglass, the nearest mobs, entities and players it shows are their models past
+     * Through a spyglass, the largest mobs, entities and players it shows are their models past
      * {@link #impostorDistance}, while they look taller than {@link #impostorPixels}. Off: pictures
      * there as anywhere else. Never more than {@link #maxScopedModels}: a whole crowd drawn as models
      * as the spyglass went up slowed the game. "3D Models in Spyglass".
      */
     public boolean scopedModels = false;
 
-    /** How many of them at most, the nearest first ({@code NearestModels}). "Max Spyglass Models". */
+    /** How many of them at most, the largest first, then the nearest ({@code LargestModels}). "Max Spyglass Models". */
     public int maxScopedModels = 64;
 
     /** Range of {@link #maxScopedModels}. */

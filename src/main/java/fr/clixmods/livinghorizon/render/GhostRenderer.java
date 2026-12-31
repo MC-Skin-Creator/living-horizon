@@ -18,9 +18,9 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
+import fr.clixmods.livinghorizon.render.impostor.LargestModels;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
-import fr.clixmods.livinghorizon.render.impostor.NearestModels;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
@@ -195,12 +195,12 @@ public final class GhostRenderer {
     /** Whether the player looks through a spyglass this frame. */
     private static boolean scoping;
     /** The figures a spyglass shows that are their models past the thresholds, with {@link FarConfig#scopedModels}. */
-    private static final NearestModels MODELS = new NearestModels();
+    private static final LargestModels MODELS = new LargestModels();
     /** Whether there may be any this frame: the setting on, and the spyglass up and zoomed in. */
     private static boolean scopedModels;
     /**
      * The share of the usual view under which a spyglass is zoomed in. The view narrows over a few ticks
-     * as it goes up: the nearest mobs all round were models meanwhile.
+     * as it goes up: mobs all round were models meanwhile.
      */
     private static final double ZOOMED = 0.5;
     /** Figures drawn this frame, models or pictures, and those left out: for the debug panel. */
@@ -338,7 +338,7 @@ public final class GhostRenderer {
 
     /**
      * Whether a figure past the thresholds is its model all the same: through a spyglass, one of the
-     * nearest it shows ({@link NearestModels}). Only one in the zoomed view: the game draws its own mobs
+     * largest it shows ({@link LargestModels}). Only one in the zoomed view: the game draws its own mobs
      * all over the view of the options, whatever the zoom.
      *
      * @param figure whose id counts, the same for a copy and its real mob
@@ -350,8 +350,9 @@ public final class GhostRenderer {
         double middle = dy + size * 0.5, distance = Math.sqrt(dx * dx + middle * middle + dz * dz);
         if (distance < 1e-3 || outsideView(dx, middle, dz, distance, size)) return false;
         UUID id = figure.getUUID();
-        return ImpostorThreshold.worthModel(distance, size / distance * pixelsPerRadian, MODELS.has(id), config.impostorPixels)
-                && MODELS.offer(id, distance);
+        double apparent = size / distance * pixelsPerRadian;
+        return ImpostorThreshold.worthModel(distance, apparent, MODELS.has(id), config.impostorPixels)
+                && MODELS.offer(id, size, distance);
     }
 
     private static @Nullable Mark count(@Nullable Mark why) {
@@ -1833,7 +1834,7 @@ public final class GhostRenderer {
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         boolean past = config.debugAllPictured
                 || ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels);
-        // Through a spyglass, one of the nearest it shows: its model, though past the thresholds.
+        // Through a spyglass, one of the largest it shows: its model, though past the thresholds.
         boolean picked = past && part == Dissolve.WHOLE
                 && scopedModel(shown, ax - dx, ay - dy, az - dz, size, config);
         // Near or large enough for its model, a mob coming in or going is its picture meanwhile, if there is one.
@@ -2229,7 +2230,7 @@ public final class GhostRenderer {
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), config.impostorDistance,
                 config.impostorPixels);
-        // One of the nearest a spyglass shows: the game's to draw, as it is.
+        // One of the largest a spyglass shows: the game's to draw, as it is.
         if (pictured && scopedModel(rider, dx, dy, dz, size, config)) return false;
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {

@@ -11,8 +11,8 @@ package fr.clixmods.livinghorizon.render.impostor;
  * <p>Past the thresholds a figure is a picture however large it is on screen: a giant close by,
  * a Min. Size raised. The picture is then shown larger than its pixels, sharp, as the game
  * magnifies a texture. Through a spyglass too: the same distance and size count, and a crowd brought
- * close by it is never made of models. Only a few of the nearest are, when the player asks for it
- * ({@link NearestModels}): those large enough on screen ({@link #worthModel}).
+ * close by it is never made of models. Only a few of the largest are, when the player asks for it
+ * ({@link LargestModels}): those large enough on screen ({@link #worthModel}).
  *
  * <p>A model nearing its picture turns to the way the picture will show it ({@link #approach}),
  * so that the picture takes over from a figure already standing as it does.
