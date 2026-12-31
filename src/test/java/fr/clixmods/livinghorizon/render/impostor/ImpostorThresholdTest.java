@@ -42,6 +42,18 @@ class ImpostorThresholdTest {
     }
 
     @Test
+    void throughASpyglassOnlyWhatLooksLargeIsWorthItsModel() {
+        assertTrue(ImpostorThreshold.worthModel(500, 40, false, 20));
+        assertFalse(ImpostorThreshold.worthModel(500, 15, false, 20));
+        // A model stays one down to the size, a picture comes back a little over it.
+        assertTrue(ImpostorThreshold.worthModel(500, 20.5, true, 20));
+        assertFalse(ImpostorThreshold.worthModel(500, 20.5, false, 20));
+        // No size set: a speck is no model all the same.
+        assertFalse(ImpostorThreshold.worthModel(500, 5, false, 0));
+        assertTrue(ImpostorThreshold.worthModel(500, 40, false, 0));
+    }
+
+    @Test
     void neverAtTheEye() {
         assertFalse(ImpostorThreshold.pictured(0, 0, true, 128, 20));
     }
