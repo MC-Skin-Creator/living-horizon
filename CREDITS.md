@@ -22,6 +22,8 @@ contribution: name, link to the profile, a few words on what they brought.
   properly with Fresh Animations (#348).
 - [**KIRILLAND78**](https://github.com/KIRILLAND78), who made offline players move with Epic
   Fight and distant figures follow Entity Model Features packs (#339).
+- [**cieranholmes**](https://github.com/cieranholmes), who made the nearest distant mobs 3D models
+  through a spyglass, as a setting.
 
 ## Testers
 
