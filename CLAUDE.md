@@ -680,6 +680,8 @@ come back, add it here in the same pull request: this file is what the next sess
   past the thresholds is never its model for want of a picture, it is not drawn until it has one
   (`ImpostorAtlas.awaited`, no time limit; `GhostRenderer.picture`). Never add a "meanwhile, its model", nor
   thresholds of the moment (the spyglass had its own): *Simplification Distance* and *Size* alone decide.
+  The one exception is a setting, off by default: *3D Models in Spyglass*, the nearest figures in the zoomed
+  view, never more than *Max Spyglass Models* (`NearestModels`; the `scopedmodels` scenario checks both).
   The `nomodels` scenario checks it every tick, with and without `--shaders`.
 - **Ten times more mobs drawn through a spyglass than without** (the panel's *outside the view* the same
   with and without it; the frame rate gone, mobs behind hills drawn though nothing shows): the view was

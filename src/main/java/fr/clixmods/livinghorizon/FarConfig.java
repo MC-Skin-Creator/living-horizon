@@ -657,6 +657,20 @@ public final class FarConfig {
     /** Range of {@link #impostorTurnDistance}. */
     public static final int MIN_TURN_DISTANCE = 1, MAX_TURN_DISTANCE = 32;
 
+    /**
+     * Through a spyglass, the nearest mobs, entities and players it shows are their models past
+     * {@link #impostorDistance}, while they look taller than {@link #impostorPixels}. Off: pictures
+     * there as anywhere else. Never more than {@link #maxScopedModels}: a whole crowd drawn as models
+     * as the spyglass went up slowed the game. "3D Models in Spyglass".
+     */
+    public boolean scopedModels = false;
+
+    /** How many of them at most, the nearest first ({@code NearestModels}). "Max Spyglass Models". */
+    public int maxScopedModels = 64;
+
+    /** Range of {@link #maxScopedModels}. */
+    public static final int MIN_SCOPED_MODELS = 1, MAX_SCOPED_MODELS = 256;
+
     // --- Debug -----------------------------------------------------------------------------
 
     /** A coloured box around every distant mob and player, seen through terrain. */
@@ -949,6 +963,7 @@ public final class FarConfig {
         config.impostorAnimationDistance = Math.clamp(config.impostorAnimationDistance, MIN_ANIMATION_DISTANCE,
                 MAX_ANIMATION_DISTANCE);
         config.impostorTurnDistance = Math.clamp(config.impostorTurnDistance, MIN_TURN_DISTANCE, MAX_TURN_DISTANCE);
+        config.maxScopedModels = Math.clamp(config.maxScopedModels, MIN_SCOPED_MODELS, MAX_SCOPED_MODELS);
         config.targetFps = Math.clamp(config.targetFps, MIN_TARGET_FPS, MAX_TARGET_FPS);
         config.version = CURRENT;
     }

@@ -1418,6 +1418,17 @@ broken. A picture larger than its pixels is magnified sharp (the pages' magnifyi
 Through a spyglass too: the same two settings count, the size as it is with the zoom. It used to set
 the distance aside, so that a mob brought close was its model: a crowd was drawn as models at once.
 
+*3D Models in Spyglass* (`scopedModels`, off by default, on the simplification's *Advanced* screen) brings
+those models back for the nearest figures only, *Max Spyglass Models* at most (`maxScopedModels`, 64, up to
+256; those within *Simplification Distance*, models anyway, are not counted). `GhostRenderer.scopedModel`
+is asked wherever a figure past the thresholds would be a picture: the game's own mobs (`forcedPicture`),
+other players (`pictureInstead`), the copies (`picture`, and the quick view check). It takes one in the
+zoomed view only (the game culls its own mobs by the view of the options, whatever the zoom), as tall on
+screen as *Simplification Size* (`ImpostorThreshold.worthModel`; 10 pixels when that is off), once the view
+has narrowed to half the usual one. `NearestModels` picks the nearest of a frame's figures for the next, one
+chosen keeping its place until another is 5% nearer. Birds stay pictures, and *Always Simplify* wins. The
+game's own mobs behind terrain count among the nearest: only the copies are known to be hidden.
+
 ### Baking the pictures
 
 - **No time limit.** Every figure waiting is baked in the frame that finds it (`ImpostorAtlas.BUDGET`

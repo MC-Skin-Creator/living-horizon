@@ -20,6 +20,7 @@ import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
+import fr.clixmods.livinghorizon.render.impostor.NearestModels;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorViews;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorWalk;
@@ -79,6 +80,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Adds the distant players to the frame, next to the entities the game draws itself.
@@ -192,6 +194,15 @@ public final class GhostRenderer {
     private static double scopeHigh, scopeWide, upX, upY, upZ, leftX, leftY, leftZ;
     /** Whether the player looks through a spyglass this frame. */
     private static boolean scoping;
+    /** The figures a spyglass shows that are their models past the thresholds, with {@link FarConfig#scopedModels}. */
+    private static final NearestModels MODELS = new NearestModels();
+    /** Whether there may be any this frame: the setting on, and the spyglass up and zoomed in. */
+    private static boolean scopedModels;
+    /**
+     * The share of the usual view under which a spyglass is zoomed in. The view narrows over a few ticks
+     * as it goes up: the nearest mobs all round were models meanwhile.
+     */
+    private static final double ZOOMED = 0.5;
     /** Figures drawn this frame, models or pictures, and those left out: for the debug panel. */
     private static int drawn, skipped;
     /** Pictures drawn this frame at a step of their walk, and the frame before: for the game tests. */
@@ -228,6 +239,9 @@ public final class GhostRenderer {
         viewCos = Math.cos(viewAngle);
         viewSin = Math.sin(viewAngle);
         pixelsPerRadian = DepthFar.pixelsPerRadian(minecraft);
+        FarConfig config = FarConfig.get();
+        scopedModels = scoping && config.scopedModels && !config.debugAllPictured && tan <= usual * ZOOMED;
+        MODELS.turn(scopedModels ? config.maxScopedModels : 0);
         if (LiveTrace.on) LiveTrace.view(lookX, lookY, lookZ, pixelsPerRadian, width, height);
         drawnRange = minecraft.options.getEffectiveRenderDistance() * 16 - 16;
         debug = DebugMarks.active();
@@ -320,6 +334,24 @@ public final class GhostRenderer {
         if (Apparent.outsideView(ahead / distance, size / distance, viewCos, viewSin)) return true;
         return scoping && (Apparent.pastSide(ahead, dx * upX + dy * upY + dz * upZ, size, scopeHigh)
                 || Apparent.pastSide(ahead, dx * leftX + dy * leftY + dz * leftZ, size, scopeWide));
+    }
+
+    /**
+     * Whether a figure past the thresholds is its model all the same: through a spyglass, one of the
+     * nearest it shows ({@link NearestModels}). Only one in the zoomed view: the game draws its own mobs
+     * all over the view of the options, whatever the zoom.
+     *
+     * @param figure whose id counts, the same for a copy and its real mob
+     * @param dx     its feet from the eye, with {@code dy} and {@code dz}
+     * @param size   its height or width, the larger
+     */
+    private static boolean scopedModel(@Nullable Entity figure, double dx, double dy, double dz, double size, FarConfig config) {
+        if (!scopedModels || figure == null) return false;
+        double middle = dy + size * 0.5, distance = Math.sqrt(dx * dx + middle * middle + dz * dz);
+        if (distance < 1e-3 || outsideView(dx, middle, dz, distance, size)) return false;
+        UUID id = figure.getUUID();
+        return ImpostorThreshold.worthModel(distance, size / distance * pixelsPerRadian, MODELS.has(id), config.impostorPixels)
+                && MODELS.offer(id, distance);
     }
 
     private static @Nullable Mark count(@Nullable Mark why) {
@@ -1007,7 +1039,9 @@ public final class GhostRenderer {
                 }
                 // Shown, standing where it was drawn as a picture a moment ago: drawn again from its row.
                 if ((showing || !config.hideOccludedMobs) && (!config.onlyOverTerrain || rows.grounded(row))
-                        && rows.picture(row, tick) instanceof Pictured kept && again(kept, dx, dy, dz, minecraft, config)) {
+                        && rows.picture(row, tick) instanceof Pictured kept
+                        && !(scopedModels && scopedModel(shown.get(row).puppet(), dx, dy, dz, kept.size, config))
+                        && again(kept, dx, dy, dz, minecraft, config)) {
                     grounded = config.onlyOverTerrain;
                     repictured++;
                     continue;
@@ -1797,18 +1831,22 @@ public final class GhostRenderer {
         double distance = Math.sqrt(ax * ax + ay * ay + az * az);
         Shown last = SHOWN.get(shown);
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
+        boolean past = config.debugAllPictured
+                || ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels);
+        // Through a spyglass, one of the nearest it shows: its model, though past the thresholds.
+        boolean picked = past && part == Dissolve.WHOLE
+                && scopedModel(shown, ax - dx, ay - dy, az - dz, size, config);
         // Near or large enough for its model, a mob coming in or going is its picture meanwhile, if there is one.
-        if (!config.debugAllPictured
-                && !ImpostorThreshold.pictured(distance, apparent, last != null, config.impostorDistance, config.impostorPixels)
-                && !(part != Dissolve.WHOLE && ImpostorAtlas.sheet(key) != null)) {
+        if (picked || !past && !(part != Dissolve.WHOLE && ImpostorAtlas.sheet(key) != null)) {
             if (LiveTrace.on) {
                 LiveTrace.unpictured(shown.getUUID(), kind(shown), shown, LiveTrace.Cause.THRESHOLD, LiveTrace.Outcome.MODEL,
                         ax, ay, az, distance, apparent);
             }
             // Its live tile stays its own a while: back past the thresholds, it is a picture again at once.
             if (last != null) SHOWN.remove(shown);
-            // An octahedral picture shows the figure the way it faces: its model has nothing to turn to.
-            if (seat == null && config.impostorTurn && !ImpostorAtlas.octahedral(key)) {
+            // An octahedral picture shows the figure the way it faces: its model has nothing to turn to. Nor
+            // has one through a spyglass, which is not nearing its picture.
+            if (!picked && seat == null && config.impostorTurn && !ImpostorAtlas.octahedral(key)) {
                 turn(shown, key, last, yaw, ax, az, distance, apparent, size, config);
             }
             return false;
@@ -1889,7 +1927,8 @@ public final class GhostRenderer {
             live = last.live = LiveTiles.claim(shown.getUUID(), last.live, across);
             from = LiveTiles.showing(live);
             model = live >= 0 && from < 0 && !config.debugAllPictured
-                    && ImpostorThreshold.justPast(distance, apparent, config.impostorDistance, config.impostorPixels);
+                    && (ImpostorThreshold.justPast(distance, apparent, config.impostorDistance, config.impostorPixels)
+                    || MODELS.had(shown.getUUID()));
             if (live < 0) {
                 if (LiveTrace.on) {
                     LiveTrace.figure(shown.getUUID(), kind(shown), shown, last, true, false, -1, -1, sheet,
@@ -2044,7 +2083,7 @@ public final class GhostRenderer {
             double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
             if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), config.impostorDistance,
-                    config.impostorPixels)) {
+                    config.impostorPixels) || scopedModel(entity, dx, dy, dz, size, config)) {
                 return false;
             }
         }
@@ -2190,6 +2229,8 @@ public final class GhostRenderer {
         double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
         boolean pictured = ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(rider), config.impostorDistance,
                 config.impostorPixels);
+        // One of the nearest a spyglass shows: the game's to draw, as it is.
+        if (pictured && scopedModel(rider, dx, dy, dz, size, config)) return false;
         // Still the game's to draw: turned towards its picture as it nears it, as the mod's models are.
         if (!pictured && mount == null && config.impostorTurn) {
             turn(rider, ImpostorKey.of(rider), SHOWN.get(rider), rider.yBodyRot, dx, dz, distance, apparent, size, config);

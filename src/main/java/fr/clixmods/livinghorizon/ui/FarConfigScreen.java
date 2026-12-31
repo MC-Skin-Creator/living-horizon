@@ -330,15 +330,6 @@ public final class FarConfigScreen extends SideOptionsScreen {
         if (FarConfig.get().targetFpsOn) showAdjusted();
     }
 
-    /** The rows of these settings answer, or are greyed out. */
-    private void enable(List<OptionInstance<Integer>> settings, boolean on) {
-        if (list == null) return;
-        for (OptionInstance<Integer> setting : settings) {
-            AbstractWidget row = list.findOption(setting);
-            if (row != null) row.active = on;
-        }
-    }
-
     static OptionInstance<Boolean> bool(String name, boolean value, Consumer<Boolean> set) {
         return OptionInstance.createBoolean(KEY + name, tooltip(name), value, set::accept);
     }

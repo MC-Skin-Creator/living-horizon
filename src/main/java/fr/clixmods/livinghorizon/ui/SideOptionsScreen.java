@@ -97,6 +97,15 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
         header(title.copy().withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
+    /** The rows of these settings answer, or are greyed out. */
+    protected final void enable(List<OptionInstance<Integer>> settings, boolean on) {
+        if (list == null) return;
+        for (OptionInstance<Integer> setting : settings) {
+            AbstractWidget row = list.findOption(setting);
+            if (row != null) row.active = on;
+        }
+    }
+
     /** A title over a group of settings. The list has had its own since 1.21.11; before, a label in a row. */
     protected final void header(Component title) {
         if (list == null) return;
