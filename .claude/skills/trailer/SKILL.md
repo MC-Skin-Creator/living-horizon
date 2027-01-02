@@ -43,7 +43,7 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 | `pages.py`, `Gif.java` | what the mod's pages show: a GIF, a small video and a still of each feature, and the same view without the mod and with it; the GIFs come from an encoder of its own, sharp under the 5 MB of Modrinth's gallery |
 | `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic (no sample, no tune of anyone: nothing to license), and the game's own sounds over it |
 | `edit.py` | the cut: waves between two takes of one path, blur of the fast moves, the haze taken off a long zoom |
-| `seams.py` | what jumps in a take from a frame to the next: land whose light changes as it passes from Voxy to the game, which the edit brings over gently; land or a mob missing for a frame (`--holes`); a mob that turns at once (`--turns`) |
+| `seams.py` | what jumps in a take from a frame to the next: land whose light changes as it passes from Voxy to the game, which the edit brings over gently, and the frame in between, half of each, which it mends from the one before; land or a mob missing for longer (`--holes`); a mob that turns at once (`--turns`) |
 | `jerks.py` | what goes forward in jerks in a take, or in the finished film (`--film`): points of the picture followed over 41 frames, the camera's movement taken off |
 | `words.py`, `logos.py` | everything written, in the game's own font, read from its jar at its own pixels: sentences, labels that follow a mob with its real distance, the game's sliders; and the logos of the other mods, each read from its own jar |
 
@@ -169,6 +169,9 @@ for recorders): no chunk comes up late, no far hill is refined under the camera.
   `terrainWhole`), the clock stopped; whatever else changes at once before the camera calls `Director.unsettled`.
 - **Ground that turns darker or lighter at once**: Voxy drew it, the game does now, piece by piece. The edit
   eases it (`seams.py`), except on water, whose waves change with it.
+- **Plants one sees through, a lake without its water, a cave through a hill, for one frame**: with `again`, a frame is
+  the mean of several pictures, and that land changed hands between two of them. The edit shows the frame before there,
+  moved on as the camera went; `python seams.py name` names those frames: look at a few once they are cut.
 - **A ladder of thin dark lines behind whatever goes by close to the lens** (Complementary, over the far
   land): the pack mixes a frame with those before it. `"again": 6` in the scene's `args` draws every frame six
   times more, the clock stopped: they are gone and all is sharper, at a third of the speed.

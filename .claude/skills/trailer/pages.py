@@ -276,7 +276,7 @@ def moving(film, kept: dict[int, tuple], first: int, last: int, fast: float, fil
         per = file.stat().st_size / len(frames) / wide ** 2
         for step in [s for s in STEPS if s >= step]:
             most = 0.97 * HEAVIEST["gif"] / per / len(asked(first, last, fast, step))
-            if most >= (640 if step == STEPS[0] else 600) ** 2:
+            if most >= (720 if step == STEPS[0] else 600) ** 2:  # from 720 on, a label's letters are twice as large
                 break
         wide = min(wide - 16, int(most ** 0.5) // 16 * 16)
     return f"{wide}x{wide * 9 // 16}, {FPS / step:.0f} fps, {len(frames)} frames, colours {far} off, {file.stat().st_size / MIB:.1f} MB"
