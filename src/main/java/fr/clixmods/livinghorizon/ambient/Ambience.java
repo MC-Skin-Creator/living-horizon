@@ -84,6 +84,8 @@ public final class Ambience {
         public boolean perched;
         /** 1 normally; shrinks to 0 as the bird leaves for good. */
         public float scale = 1f;
+        /** A bat with nowhere left to go, caught in water or a block or held against one: it shrinks away where it is. */
+        boolean cornered;
         /** The impostor picture shown last frame, -1 while drawn as a model. */
         int view = -1;
         /** Seen from there, no far terrain can hide it ({@link OpenSky}); null when not known. */
@@ -189,6 +191,8 @@ public final class Ambience {
         int age;
         /** Called by {@code /livinghorizon bird}: stays its time whatever the hour or the weather. */
         boolean summoned;
+        /** What its flyers keep to, for bats; null for birds, which fly in the open sky or perch. */
+        @Nullable BatAir air;
 
         Group(Type type) {
             this.type = type;
@@ -208,6 +212,33 @@ public final class Ambience {
             flee = true;
             fleeX = x;
             fleeZ = z;
+        }
+
+        /** {@link Flyer#keepClear}, for all of them: a bat never into water or a block, where it is cornered instead. */
+        void keepClear(LocalPlayer self) {
+            for (Flyer flyer : flyers) {
+                double x = flyer.x, y = flyer.y, z = flyer.z;
+                flyer.keepClear(self);
+                if (air == null || air.leads(x, y, z, flyer.x, flyer.y, flyer.z)) continue;
+                flyer.cornered = true;
+                flyer.x = x;
+                flyer.y = y;
+                flyer.z = z;
+                if (flyer.puppet != null) flyer.puppet.setPos(x, y, z);
+            }
+        }
+
+        /**
+         * Whether flyer {@code i} has nowhere left to go: it stays there and shrinks away. Where it is
+         * is looked at twice a second, each at a tick of its own: water may have come, or a block.
+         */
+        boolean cornered(int i) {
+            Flyer flyer = flyers.get(i);
+            if (air != null && !flyer.cornered && (age + i) % 10 == 0) flyer.cornered = !air.open(flyer.x, flyer.y, flyer.z);
+            if (!flyer.cornered) return false;
+            flyer.scale = Math.max(0f, flyer.scale - 0.1f);
+            flyer.moveTo(flyer.x, flyer.y, flyer.z, flyer.yaw, 0f);
+            return true;
         }
 
         /** Scatter: every bird takes off away from the others, in its own direction. */
@@ -246,12 +277,17 @@ public final class Ambience {
         boolean depart() {
             departing++;
             for (int i = 0; i < flyers.size(); i++) {
+                if (cornered(i)) continue;
                 Flyer flyer = flyers.get(i);
-                dx[i] *= 1.02;
-                dz[i] *= 1.02;
+                if (air != null) {
+                    air.turn(flyer.x, flyer.y, flyer.z, dx, dy, dz, i);
+                } else {
+                    dx[i] *= 1.02;
+                    dz[i] *= 1.02;
+                }
                 float yaw = (float) Math.toDegrees(Math.atan2(-dx[i], dz[i]));
                 flyer.moveTo(flyer.x + dx[i], flyer.y + dy[i], flyer.z + dz[i], yaw, 0f);
-                flyer.scale = departing < 40 ? 1f : Math.max(0f, 1f - (departing - 40) / 80f);
+                flyer.scale = Math.min(flyer.scale, departing < 40 ? 1f : Math.max(0f, 1f - (departing - 40) / 80f));
             }
             return departing < 120;
         }
@@ -562,11 +598,11 @@ public final class Ambience {
             group.age++;
             if (group.departing >= 0) {
                 boolean gone = !group.depart();
-                for (Flyer flyer : group.flyers) flyer.keepClear(self);
+                group.keepClear(self);
                 return gone;
             }
             boolean keep = group.tick(this, self, reach) && !config.hiddenBirds.contains(group.type.id);
-            for (Flyer flyer : group.flyers) flyer.keepClear(self);
+            group.keepClear(self);
             // Bats go home at dawn; birds take shelter when it rains.
             if (!group.summoned && group.type == Type.BATS && day) keep = false;
             if (!group.summoned && group.type != Type.BATS && rain && group.age > 200) keep = false;
@@ -574,7 +610,7 @@ public final class Ambience {
             if (!keep) group.leave(random);
             return false;
         });
-        for (Group group : groups) flyers.addAll(group.flyers);
+        for (Group group : groups) for (Flyer flyer : group.flyers) if (flyer.scale > 0) flyers.add(flyer);
         // Past where the mobs' renderer starts working on the far terrain's depth, a little nearer.
         openSky.tick(flyers, self.getEyePosition(), Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 - 32);
     }
@@ -831,9 +867,13 @@ public final class Ambience {
         return (float) (base * Math.max(1, config.birdSize));
     }
 
-    /** The lowest height sky birds fly at: above the player or the sea, plus the setting. */
+    /**
+     * The lowest height sky birds fly at: above the player or the sea, plus the setting; above the
+     * ground over a player in a cave, or they would cross the mountain's rock.
+     */
     private static double skyBase(ClientLevel level, LocalPlayer self, FarConfig config) {
-        return Math.max(self.getY(), level.getSeaLevel()) + Math.max(0, config.birdMinHeight);
+        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, self.getBlockX(), self.getBlockZ());
+        return Math.max(Math.max(self.getY(), ground), level.getSeaLevel()) + Math.max(0, config.birdMinHeight);
     }
 
     // --- Flocks crossing ------------------------------------------------------------------
@@ -1573,16 +1613,20 @@ public final class Ambience {
      * A few bats around a spot: flitting about, erratic and quick - or, near you, hanging
      * upside down under leaves, a roof, an overhang, until you come close and they drop and
      * fly off. Walk towards them and the whole lot moves off ahead of you, each bat veering
-     * away whenever it strays near.
+     * away whenever it strays near. They keep to the air ({@link BatAir}): over the ground and the
+     * water, or in a cave's own air for a player underground.
      */
     private static final class Bats extends Group {
         /** How near the player may come to the middle of the group before it moves off. */
         private static final double SHY = 16;
         /** Within this, a bat veers away from the player, the harder the closer. */
         private static final double VEER = 8;
+        /** Blocks above the player the middle of a group may be, where a hill or a lake's surface lifts it. */
+        private static final double HIGHEST = 38;
+        /** Places looked at for a group, and for each of its bats. */
+        private static final int TRIES = 6;
 
-        double cx, cz;
-        final double cy;
+        double cx, cy, cz;
         final double[] vx, vy, vz;
         final boolean[] hanging;
         final int life;
@@ -1590,20 +1634,26 @@ public final class Ambience {
         Bats(Ambience a, ClientLevel level, LocalPlayer self, double reach) {
             super(Type.BATS);
             RandomSource r = a.random;
-            double bearing = r.nextDouble() * Math.PI * 2;
+            air = new BatAir(level);
             // Half of the groups roost close by, where the chunks are loaded and ceilings known.
             boolean roost = r.nextBoolean();
-            double distance = roost ? 10 + r.nextDouble() * 30 : 18 + r.nextDouble() * (Math.min(140, reach) - 18);
-            cx = self.getX() - Math.sin(bearing) * distance;
-            cz = self.getZ() + Math.cos(bearing) * distance;
-            cy = self.getY() + 4 + r.nextDouble() * 22;
+            boolean found = false;
+            for (int tries = 0; tries < TRIES && !found; tries++) {
+                double bearing = r.nextDouble() * Math.PI * 2;
+                double distance = roost ? 10 + r.nextDouble() * 30 : 18 + r.nextDouble() * (Math.min(140, reach) - 18);
+                cx = self.getX() - Math.sin(bearing) * distance;
+                cz = self.getZ() + Math.cos(bearing) * distance;
+                cy = middle(level, self, r);
+                found = !Double.isNaN(cy);
+            }
             life = 1200 + r.nextInt(2400);
             int count = 2 + r.nextInt(6);
             vx = new double[count];
             vy = new double[count];
             vz = new double[count];
             hanging = new boolean[count];
-            for (int i = 0; i < count; i++) {
+            // All water or rock around: no group at all.
+            for (int i = 0; i < count && found; i++) {
                 Bat bat = Puppets.create(EntityType.BAT, level);
                 if (bat == null) break;
                 bat.setOnGround(false);
@@ -1616,10 +1666,39 @@ public final class Ambience {
                     flyer.yaw = flyer.yawO = r.nextFloat() * 360f;
                 } else {
                     bat.setResting(false);
-                    flyer.place(cx + r.nextGaussian() * 4, cy + r.nextGaussian() * 2, cz + r.nextGaussian() * 4);
+                    spread(flyer, r);
                 }
                 flyers.add(flyer);
             }
+        }
+
+        /** Puts a bat somewhere in the air about the middle, or right there, which is. */
+        private void spread(Flyer flyer, RandomSource r) {
+            flyer.place(cx, cy, cz);
+            for (int tries = 0; tries < TRIES; tries++) {
+                double x = cx + r.nextGaussian() * 4, y = cy + r.nextGaussian() * 2, z = cz + r.nextGaussian() * 4;
+                if (!air.open(x, y, z)) continue;
+                flyer.place(x, y, z);
+                return;
+            }
+        }
+
+        /**
+         * The height of the group's middle at its column: a little above the player, in the air, be
+         * it a cave's. In a hill or under water, above that column's surface instead; NaN when that
+         * is too far up, as for a player deep underground. Past the loaded chunks nothing is known
+         * of the column: as it comes, for a player under the open sky only.
+         */
+        private double middle(ClientLevel level, LocalPlayer self, RandomSource r) {
+            double y = self.getY() + 4 + r.nextDouble() * 22;
+            int bx = Mth.floor(cx), bz = Mth.floor(cz);
+            if (!held(level, bx, bz)) {
+                int above = level.getHeight(Heightmap.Types.WORLD_SURFACE, self.getBlockX(), self.getBlockZ());
+                return above <= self.getEyeY() ? y : Double.NaN;
+            }
+            if (air.open(cx, y, cz)) return y;
+            y = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz) + 3 + r.nextDouble() * 6;
+            return y <= self.getY() + HIGHEST && air.open(cx, y, cz) ? y : Double.NaN;
         }
 
         /**
@@ -1641,20 +1720,34 @@ public final class Ambience {
             return null;
         }
 
+        /** Someone walking into the swarm: the spot moves off, a little faster than a sprint. */
+        private void moveOff(LocalPlayer self) {
+            double fromSelf = Math.hypot(cx - self.getX(), cz - self.getZ());
+            if (fromSelf >= SHY) return;
+            double ax = fromSelf < 1e-3 ? 1 : (cx - self.getX()) / fromSelf;
+            double az = fromSelf < 1e-3 ? 0 : (cz - self.getZ()) / fromSelf;
+            double step = Math.min(0.32, SHY - fromSelf);
+            // Over a hill in the way, never into it; a cave's wall or ceiling stops it.
+            if (air.leads(cx, cy, cz, cx + ax * step, cy, cz + az * step)) {
+                cx += ax * step;
+                cz += az * step;
+            } else if (air.leads(cx, cy, cz, cx, cy + step, cz)) {
+                cy += step;
+            }
+        }
+
         @Override
         boolean tick(Ambience a, LocalPlayer self, double reach) {
             RandomSource r = a.random;
-            // Someone walking into the swarm: the spot moves off, a little faster than a sprint.
-            double fromSelf = Math.hypot(cx - self.getX(), cz - self.getZ());
-            if (fromSelf < SHY) {
-                double ax = fromSelf < 1e-3 ? 1 : (cx - self.getX()) / fromSelf;
-                double az = fromSelf < 1e-3 ? 0 : (cz - self.getZ()) / fromSelf;
-                double step = Math.min(0.32, SHY - fromSelf);
-                cx += ax * step;
-                cz += az * step;
-            }
+            moveOff(self);
+            boolean any = false;
             for (int i = 0; i < flyers.size(); i++) {
                 Flyer flyer = flyers.get(i);
+                if (cornered(i)) {
+                    any |= flyer.scale > 0;
+                    continue;
+                }
+                any = true;
                 if (hanging[i]) {
                     if (Math.hypot(flyer.x - self.getX(), flyer.z - self.getZ()) < 6
                             && Math.abs(flyer.y - self.getY()) < 6) {
@@ -1690,10 +1783,11 @@ public final class Ambience {
                     vy[i] *= 0.35 / speed;
                     vz[i] *= 0.35 / speed;
                 }
+                air.turn(flyer.x, flyer.y, flyer.z, vx, vy, vz, i);
                 float yaw = (float) Math.toDegrees(Math.atan2(-vx[i], vz[i]));
                 flyer.moveTo(flyer.x + vx[i], flyer.y + vy[i], flyer.z + vz[i], yaw, 0f);
             }
-            return age < life;
+            return any && age < life;
         }
     }
 
