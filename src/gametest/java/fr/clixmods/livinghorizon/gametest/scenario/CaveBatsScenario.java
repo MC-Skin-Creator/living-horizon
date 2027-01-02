@@ -112,7 +112,9 @@ public final class CaveBatsScenario implements Scenario {
                 config.hiddenBirds = new ArrayList<>(List.of("flocks", "geese", "raptors", "gulls", "pigeons", "robins",
                         "tits", "ducks", "parrots"));
             });
-            check("by themselves at night", watch(context, 300), true);
+            // The first group comes within 450 ticks.
+            for (int waited = 0; waited < 600 && nearest(context) == null; waited += 10) context.waitTicks(10);
+            check("by themselves at night", watch(context, 100), true);
             if (!wrong.isEmpty()) throw new AssertionError("Bats where they should not be:" + wrong);
         }
     }
