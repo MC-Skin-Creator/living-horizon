@@ -310,8 +310,8 @@ I understand that this can put you off. But software development as it used to b
 HTML, pasted in the editor's source view (`<>`).
 
 ```html
+<p><img src="https://livinghorizon.app/media/wild-horses-spyglass-animated.avif" alt="A wild horse, found with a spyglass 345 blocks away."></p>
 <p><strong>Unlimited mob render distance.</strong></p>
-<p><a href="https://www.youtube.com/watch?v=3ChD5P7Aj0E">Watch the video on YouTube</a></p>
 <p>All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with <strong>Voxy</strong> and <strong>Distant Horizons</strong>, including on the blocks they render.</p>
 <p><strong>This is not extra simulation.</strong> Distant mobs are copies of the real mobs: no AI, simple animations, and simplified images far away.</p>
 <blockquote><p><strong>The mod is in beta: expect bugs.</strong> I mainly play on 1.21.11 with Voxy, and I have not tested every loader and game version. Found a bug? Tell me on the <a href="https://github.com/MC-Skin-Creator/living-horizon/issues">issues</a> page or on the <a href="https://discord.gg/THSV9dexNj">Discord</a>.</p></blockquote>
@@ -350,7 +350,6 @@ HTML, pasted in the editor's source view (`<>`).
 </ul>
 <p><em>In single player and on any server.</em></p>
 <h2>Optimized rendering</h2>
-<p><img src="https://livinghorizon.app/media/wild-horses-spyglass-animated.avif" alt="A wild horse, found with a spyglass 345 blocks away."></p>
 <ul>
 <li>Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.</li>
 <li>Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.</li>
@@ -439,7 +438,7 @@ HTML, pasted in the editor's source view (`<>`).
 BBCode, pasted in the editor's source view (`[ ]`). It has no tables: the multiplayer one is a list.
 
 ```bbcode
-[center][youtube]3ChD5P7Aj0E[/youtube][/center]
+[center][img]https://livinghorizon.app/media/wild-horses-spyglass.gif[/img][/center]
 
 [b]Unlimited mob render distance.[/b]
 
@@ -501,8 +500,6 @@ More pictures, before and after, on [url=https://livinghorizon.app]livinghorizon
 [i]In single player and on any server.[/i]
 
 [size=5][b]Optimized rendering[/b][/size]
-
-[center][img]https://livinghorizon.app/media/wild-horses-spyglass.gif[/img][/center]
 
 [list]
 [*]Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
