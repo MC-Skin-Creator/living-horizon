@@ -124,7 +124,7 @@ Markdown, pasted as it is.
 ```markdown
 ![A wild horse, found with a spyglass 345 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/wild-horses-spyglass-animated.avif)
 
-**Unlimited mob render distance.**
+# Unlimited mob render distance
 
 All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with **Voxy** and **Distant Horizons**, including on the blocks they render.
 
@@ -314,7 +314,7 @@ its pages drop `<details>`.
 ```markdown
 ![A wild horse, found with a spyglass 345 blocks away.](https://livinghorizon.app/media/wild-horses-spyglass-animated.avif)
 
-**Unlimited mob render distance.**
+# Unlimited mob render distance
 
 All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with **Voxy** and **Distant Horizons**, including on the blocks they render.
 
@@ -473,7 +473,7 @@ BBCode, pasted in the editor's source view (`[ ]`). It has no tables: the multip
 ```bbcode
 [center][img]https://livinghorizon.app/media/wild-horses-spyglass.gif[/img][/center]
 
-[b]Unlimited mob render distance.[/b]
+[size=5][b]Unlimited mob render distance[/b][/size]
 
 All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with [b]Voxy[/b] and [b]Distant Horizons[/b], including on the blocks they render.
 
