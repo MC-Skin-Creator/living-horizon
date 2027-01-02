@@ -1237,16 +1237,32 @@ public final class GhostRenderer {
                 aside(presence, going);
                 continue;
             }
-            presence.drawn();
-            Dissolve.back(entity.getUUID(), presence);
-            MobCompats.drawn(entity);
             if (debug) DebugMarks.mark(entity, Mark.LIVE);
-            if (dissolving(minecraft, eye, entity, presence, going, partialTick, config, true)) continue;
-            EntityRenderState body = extract(dispatcher, entity, partialTick);
-            turned(entity, body, partialTick);
-            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
+            live(frame, minecraft, dispatcher, eye, entity, presence, going, partialTick, config);
         }
         DrawnGround.ask();
+    }
+
+    /**
+     * A real mob the game does not draw this frame, drawn by the mod in its place: as its picture, or
+     * as its model. The one way there for every real mob that comes to the mod ({@link #unseen},
+     * {@link #forced}), so that other mods are told of each: Entity Culling, told of those past the
+     * game's distance alone, stopped ticking in full the simplified ones inside it.
+     *
+     * @param going no longer to be drawn, and on its way out
+     * @return whether its picture stands for it, or nothing while it goes: false for its model
+     */
+    private static boolean live(List<EntityRenderState> frame, Minecraft minecraft, EntityRenderDispatcher dispatcher,
+                                Vec3 eye, Entity entity, Dissolve.Sent presence, boolean going, float partialTick,
+                                FarConfig config) {
+        presence.drawn();
+        Dissolve.back(entity.getUUID(), presence);
+        MobCompats.drawn(entity);
+        if (dissolving(minecraft, eye, entity, presence, going, partialTick, config, true)) return true;
+        EntityRenderState body = extract(dispatcher, entity, partialTick);
+        turned(entity, body, partialTick);
+        add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
+        return false;
     }
 
     /** Whether each kind of mob met this frame is one shown far away. */
@@ -2101,16 +2117,8 @@ public final class GhostRenderer {
                 presence.whole();
                 continue;
             }
-            presence.drawn();
-            Dissolve.back(entity.getUUID(), presence);
-            // The game draws it no more than one past its distance: Entity Culling would stop ticking it in full.
-            MobCompats.drawn(entity);
-            boolean pictured = dissolving(minecraft, eye, entity, presence, false, partialTick, config, true);
+            boolean pictured = live(frame, minecraft, dispatcher, eye, entity, presence, false, partialTick, config);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
-            if (pictured) continue;
-            EntityRenderState body = extract(dispatcher, entity, partialTick);
-            turned(entity, body, partialTick);
-            add(frame, minecraft, eye, body, null, false, Mark.LIVE, config, entity.getUUID());
         }
         FORCED.clear();
     }
