@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 598
 
 en: **Ragdollified**: Fixed distant mobs that had just died still showing for a moment beside their ragdoll.
 
