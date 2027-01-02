@@ -175,6 +175,10 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           OWN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          # Into main, only develop's own pull request may raise the minor: a hotfix is a patch.
+          FROM_DEVELOP: >-
+            ${{ github.base_ref != 'main' || (github.head_ref == 'develop'
+            && github.event.pull_request.head.repo.full_name == github.repository) }}
         run: |
           set -euo pipefail
           .github/scripts/build-version.sh >> "$GITHUB_OUTPUT"

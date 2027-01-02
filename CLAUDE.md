@@ -394,6 +394,10 @@ run by hand ignores the label. An AI agent adds it only when asked. Any other pu
   minor). Support for a new game version ends with a commit `feat(targets): support
   Minecraft <version>`, its other commits being `build` and `fix` ones. `1.0.0` is never computed: cut it by hand with the workflow's `version` input.
   So is a first release at a number the commits would not give.
+  **Only `develop` raises the minor**: a release that holds no merge of `develop` since the last
+  tag (a hotfix, or any other branch merged straight into `main`) is a patch whatever its commits
+  say, a `feat` or a breaking change included. A merge of `develop` is known by the subject GitHub
+  gives it ("Merge pull request #N from MC-Skin-Creator/develop"): never reword it nor squash it.
 - Each target builds on its own runner, or takes the pull request's jar
   (`.github/workflows/targets.yml`, shared with the testing build;
   `.github/scripts/release-targets.py` reads the tables of `stonecutter.properties.toml`),

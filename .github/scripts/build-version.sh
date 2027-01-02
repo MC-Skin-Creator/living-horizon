@@ -10,7 +10,8 @@
 #   testing label       -> into develop, the X.Y.Z-dev.N its merge publishes for the testers
 #   anything else       -> empty: the jars keep the version in the file
 #
-#   build-version.sh    BASE, NUMBER, ACTION, TESTING, TESTING_PR and OWN set, as in build.yml
+#   build-version.sh    BASE, NUMBER, ACTION, TESTING, TESTING_PR, OWN and FROM_DEVELOP set, as in
+#                       build.yml (FROM_DEVELOP: see next-version.sh)
 set -euo pipefail
 
 here=$(dirname "$0")
