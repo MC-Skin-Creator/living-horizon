@@ -812,11 +812,16 @@ come back, add it here in the same pull request: this file is what the next sess
 - **A hard edge between the game's terrain and Distant Horizons', on water most of all** (26.3 and later,
   without a shader pack, with a distant mob in view; gone with *DH Fade* off): the fade's mask held more
   than our figures. It guessed them, as whatever stood in front of Distant Horizons' terrain or past the
-  game's chunks: the game's water over a lake bed, and grass a little above it, never faded. It empties
-  the pixels that changed as the entities were drawn and nothing else (`far_fade_mask.fsh`, from the
+  game's chunks: the game's water over a lake bed, and grass a little above it, never faded. It brings
+  in front of the fade the pixels that changed as the entities were drawn and nothing else (`far_fade_mask.fsh`, from the
   depths `FarDepthGpu` keeps before and after each step). The `dhfade` scenario compares the ground with
   the fade left alone. `enabled` turns off the distant players only: `dhwater` compared the mod with
   itself and missed it. A picture "without the mod" takes `Scene.farDepth(config, false)`.
+- **A rim of sky, a pixel wide, along part of distant mobs' outline** (Distant Horizons, without a shader pack;
+  gone with *DH Fade* off): the pixels kept out of its fade were given the sky's depth, and the fade reads
+  the game's depth with a linear filter, so a trace of a neighbour's made them ground at the end of the world.
+  They are brought 20 blocks from the camera instead (`lhOutOfFade`), nearer than any version's fade starts.
+  Never hand another mod a depth that is right only when read exactly. The `dhrim` scenario checks it.
 - **Distant mobs behind Distant Horizons' hills all drawn, though none shows** (*Skip Hidden Mobs* skips
   nothing, their boxes say copy; 26.3 with OpenGL, without a shader pack; fine with Vulkan, with Voxy or
   with a pack; "No color buffer" in the log every frame): Distant Horizons 3.4.1 reads the depth under the

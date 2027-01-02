@@ -978,13 +978,16 @@ public final class FarDepth {
 
     // --- A far-terrain mod's fade -------------------------------------------------------------
 
-    private static int unmaskProgram, unmaskEmpty;
+    private static int unmaskProgram;
+    private static int[] unmaskUniforms;
+    private static final Matrix4f UNMASK_INVERSE = new Matrix4f();
+    private static final float[] UNMASK_MATRIX = new float[16];
 
     /**
      * A far-terrain mod is about to fade the game's picture into its terrain (a hook into its
      * renderer; {@link FarTerrainFade}). It takes anything the game drew past the render
      * distance for terrain left over, and paints its own terrain over it - the distant mobs
-     * included. For the fade, the pixels of the entities read as sky, which it leaves alone.
+     * included. For the fade, the pixels of the entities are in front of where it starts, which it leaves alone.
      */
     public static void beforeFade() {
         FarTerrainMods.fadeHooked();
@@ -1016,10 +1019,10 @@ public final class FarDepth {
                 GL11C.glViewport(0, 0, DepthCopies.width, DepthCopies.height);
                 if (unmaskProgram == 0) {
                     unmaskProgram = GlPrograms.fullScreen("Fade mask", UNMASK, "current", "written", "drawn");
-                    unmaskEmpty = GL20C.glGetUniformLocation(unmaskProgram, "empty");
+                    unmaskUniforms = GlPrograms.uniforms(unmaskProgram, "misread", "empty", "game", "zeroToOne", "inverseViewProjection");
                 }
                 GL20C.glUseProgram(unmaskProgram);
-                GL20C.glUniform1f(unmaskEmpty, FarTerrainMods.fadeEmpty());
+                setUnmaskUniforms(FarTerrainMods.fadeEmpty());
                 GL30C.glBindVertexArray(DepthCopies.vertexArray);
                 for (int unit = 0; unit < 3; unit++) {
                     GL33C.glBindSampler(unit, 0);
@@ -1040,6 +1043,16 @@ public final class FarDepth {
             FRAME.fadeMask = false;
             fail(e);
         }
+    }
+
+    /** What {@link #UNMASK} asks, its program in use; {@code empty}: what the fade takes for sky. */
+    private static void setUnmaskUniforms(float empty) {
+        float[] terms = DepthFar.terms(Minecraft.getInstance());
+        GL20C.glUniform1i(unmaskUniforms[0], FarTerrainFade.misreads(empty) ? 1 : 0);
+        GL20C.glUniform1f(unmaskUniforms[1], empty);
+        GL20C.glUniform2f(unmaskUniforms[2], terms[0], terms[1]);
+        GL20C.glUniform1i(unmaskUniforms[3], DepthFar.zeroToOne() ? 1 : 0);
+        GL20C.glUniformMatrix4fv(unmaskUniforms[4], false, VIEW_PROJECTION.invert(UNMASK_INVERSE).get(UNMASK_MATRIX));
     }
 
     /** The mod's fade is done: the entities' depth comes back. */
@@ -1064,20 +1077,30 @@ public final class FarDepth {
     }
 
     /**
-     * A screen-filling triangle that empties the depth wherever an entity was drawn and
-     * nothing was drawn over it since (translucent terrain, which the fade must still see).
+     * A screen-filling triangle that brings the depth in front of where the fade starts wherever an entity
+     * was drawn and nothing was drawn over it since (translucent terrain, which the fade must still see).
+     * A fade that misreads the game's depth gets what it takes for sky instead
+     * ({@link FarTerrainFade#misreads}).
      */
     private static final String UNMASK = """
             #version 330 core
+            #include <livinghorizon:far_depth.glsl>
             uniform sampler2D current;
             uniform sampler2D written;
             uniform sampler2D drawn;
+            uniform bool misread;
             uniform float empty;
+            uniform vec2 game;
+            uniform bool zeroToOne;
+            uniform mat4 inverseViewProjection;
             void main() {
                 ivec2 at = ivec2(gl_FragCoord.xy);
                 float entity = texelFetch(drawn, at, 0).r;
                 if (entity == texelFetch(written, at, 0).r || texelFetch(current, at, 0).r != entity) discard;
-                gl_FragDepth = empty;
+                float brought = empty;
+                vec2 seen = gl_FragCoord.xy / vec2(textureSize(drawn, 0));
+                if (!misread && !lhOutOfFade(entity, seen, inverseViewProjection, game, zeroToOne, brought)) discard;
+                gl_FragDepth = brought;
             }
             """;
 

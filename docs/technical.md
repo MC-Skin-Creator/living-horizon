@@ -2214,8 +2214,13 @@ is), and the range is the one the game sets OpenGL to, 0..1 from 26.2.
 
 Without a shader pack, Distant Horizons fades the game's picture into its terrain after the
 entities. `FarDepth.beforeFade` keeps that fade off our figures (`optDhFade`); otherwise it
-paints its terrain over distant mobs. While it runs, their pixels hold the depth that version's fade takes for sky
-(`DistantHorizonsLayout.sky`: 3.3.0 and 3.3.1 read the game's depth as laid out like their own). The mod knows them by their depth, compared exactly with what the
+paints its terrain over distant mobs. While it runs, those of their pixels farther than 20 blocks hold the depth
+of a point 20 blocks away on the same line of sight (`lhOutOfFade`, `DepthMath.broughtTo`): every version
+starts its fade at 24 blocks or farther, `(near plane + 16) * 1.5`. They used to hold the sky's depth,
+which the fade leaves alone, but it reads the game's depth with a linear filter: a trace of a neighbour's
+made such a pixel ground at the end of the world, faded out completely, a rim of sky along the outline.
+3.3.0 and 3.3.1 read the game's depth as laid out like their own, where OpenGL up to 26.1 is not: what they
+take for sky (`DistantHorizonsLayout.sky`, 0) is right in front of the camera, and our pixels keep it. The mod knows them by their depth, compared exactly with what the
 entities left: the restore after the entities writes only where the far terrain was merged and
 nothing drawn over it. The game's depth is kept as an integer there (24 bits before 1.21.5, 32
 after), and a figure's depth read and written back came out another one.
@@ -2267,7 +2272,7 @@ the giving back, the visibility test and the depth view take that fraction (`Sha
 to go between the depth and the screen.
 
 `FarDepthGpu.beforeFade` keeps the fade off our figures on a copy of the depth, put back
-after, as the OpenGL path does: the pixels emptied (`far_fade_mask.fsh`) are those whose depth
+after, as the OpenGL path does: the pixels brought in front of the fade (`far_fade_mask.fsh`) are those whose depth
 changed as the entities were drawn, in the solid step or the translucent one (`FarDepthGpu.Step`
 keeps the depth on both sides of each), and that nothing was drawn over since. The game's terrain
 and water keep theirs, and fade as without the mod. The pass is split for the fade alone too, with

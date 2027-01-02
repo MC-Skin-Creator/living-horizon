@@ -59,8 +59,8 @@ import java.util.Optional;
  * the entities instead ({@link SplitPass}): the depth is kept, Distant Horizons' merged in, and the
  * game's given back after them, with or without a shader pack. A pass that could not be split gets
  * the merge as a draw of its own, which stays in the depth for the rest of the frame. The fade,
- * outside any pass, finds the entities' pixels empty, told by the depth kept on both sides of them,
- * and nothing else changed: its terrain fades as without the mod. The depth is put back once the
+ * outside any pass, finds the entities' pixels nearer than it starts, told by the depth kept on both
+ * sides of them, and nothing else changed: its terrain fades as without the mod. The depth is put back once the
  * fade is done. With no pass split, nothing says where the entities are: the fade is left alone.
  ^/
 public final class FarDepthGpu {
@@ -113,8 +113,8 @@ public final class FarDepthGpu {
                     .withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("Before", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("After", UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("LhFarDepth", UniformType.UNIFORM_BUFFER)
                     .build())
-            .withShaderDefine("EMPTY", DepthFar.REVERSED ? 0f : 1f)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .build();
@@ -605,6 +605,7 @@ public final class FarDepthGpu {
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setPipeline(mask);
                 pass.setUniform("InSampler", copy, nearest());
+                pass.setUniform("LhFarDepth", splitUniforms);
                 scissor(pass);
                 for (Step drawn : new Step[]{SOLID, TRANSLUCENT}) {
                     if (!drawn.drawn) continue;

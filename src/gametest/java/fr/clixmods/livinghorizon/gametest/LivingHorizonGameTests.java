@@ -37,6 +37,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.DhHillScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhWaterScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhHeightScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DhRegionScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.DhRimScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FarFogScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.FollowedMobsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.HandoverScenario;
@@ -247,6 +248,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new DhClimbScenario(),
             new DhHillScenario(),
             new DhRegionScenario(),
+            new DhRimScenario(),
             new RememberedMobsScenario(),
             new GlanceScenario(),
             new SeedMobsScenario(),

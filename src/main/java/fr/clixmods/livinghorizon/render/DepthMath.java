@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The shaders do the same in GLSL, in {@code shaders/include/far_depth.glsl}: {@link #distance}
  * is its {@code lhDistance}, {@link #depth} its {@code lhGameDepth}, {@link #dhViewZ} its
- * {@code lhDhViewZ}. A change to one is made to the other, and tested here.
+ * {@code lhDhViewZ}, {@link #broughtTo} its {@code lhBroughtTo}. A change to one is made to the other, and tested here.
  */
 public final class DepthMath {
     private DepthMath() {
@@ -87,6 +87,14 @@ public final class DepthMath {
     public static float distance(float a, float b, boolean zeroToOne, float depth) {
         float ndc = zeroToOne ? depth : depth * 2.0f - 1.0f;
         return b / (ndc + a);
+    }
+
+    /**
+     * The depth of a point brought along its line of sight from {@code away} to only {@code to} blocks
+     * from the camera. The shaders' {@code lhBroughtTo}, which keeps our figures out of Distant Horizons' fade.
+     */
+    public static float broughtTo(float a, float b, boolean zeroToOne, float depth, float away, float to) {
+        return depth(a, b, zeroToOne, distance(a, b, zeroToOne, depth) * to / away);
     }
 
     /**

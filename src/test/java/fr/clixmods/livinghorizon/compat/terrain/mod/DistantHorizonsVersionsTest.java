@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.compat.terrain.mod;
 import fr.clixmods.livinghorizon.compat.InstalledMod;
 import fr.clixmods.livinghorizon.compat.ModVersion;
 import fr.clixmods.livinghorizon.compat.VersionTable;
+import fr.clixmods.livinghorizon.compat.terrain.FarTerrainFade;
 import fr.clixmods.livinghorizon.render.DepthFar;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import org.junit.jupiter.api.Test;
@@ -364,7 +365,10 @@ class DistantHorizonsVersionsTest {
         float game = DepthFar.REVERSED ? 0 : 1;
         Util31.RENDER_API_DEF = new Reversed();
         assertEquals(1f, DistantHorizonsLayout.VERSIONS.choose(version("3.0.3")).reading().sky(OLD));
-        assertEquals(0f, DistantHorizonsLayout.VERSIONS.choose(version("3.3.1")).reading().sky(NEW));
+        float misread = DistantHorizonsLayout.VERSIONS.choose(version("3.3.1")).reading().sky(NEW);
+        assertEquals(0f, misread);
+        assertEquals(!DepthFar.REVERSED, FarTerrainFade.misreads(misread));
+        assertFalse(FarTerrainFade.misreads(game));
         assertEquals(game, DistantHorizonsLayout.VERSIONS.choose(version("3.3.2")).reading().sky(NEWEST), "it asks the game's layout");
         assertEquals(game, DistantHorizonsLayout.VERSIONS.choose(version("3.5.0")).reading().sky(NEWEST));
     }
