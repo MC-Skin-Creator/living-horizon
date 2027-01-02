@@ -13,8 +13,9 @@ import java.lang.invoke.MethodType;
 /**
  * Entity Culling (tr7zw) gives an entity a shorter tick while the game does not draw it: it
  * holds every entity out of view until the game's own draw says otherwise. That tick moves a
- * mob's head without its angle of the tick before, so a mob the mod draws in the game's
- * place had its head swing between an old angle and the new one every tick (issue #184).
+ * mob's head without its angle of the tick before, and never its body, so a mob the mod draws
+ * in the game's place had its head swing between an old angle and the new one every tick
+ * (issue #184), and its picture kept facing where it had faced.
  * The mod says so for the entities it draws, as the game's draw does.
  */
 public final class EntityCullingMobCompat extends ReflectiveMobCompat implements MobDrawCompat {
