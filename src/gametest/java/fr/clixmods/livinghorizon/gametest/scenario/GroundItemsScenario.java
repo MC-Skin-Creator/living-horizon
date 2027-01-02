@@ -1,6 +1,7 @@
 package fr.clixmods.livinghorizon.gametest.scenario;
 
 import fr.clixmods.livinghorizon.FarConfig;
+import fr.clixmods.livinghorizon.Simplification;
 import fr.clixmods.livinghorizon.gametest.Scenario;
 import fr.clixmods.livinghorizon.gametest.Scene;
 import fr.clixmods.livinghorizon.platform.Network;
@@ -29,7 +30,8 @@ import java.util.function.Consumer;
 /**
  * Items on the ground past the distance the game stops drawing them at ({@link GroundItems}), with its
  * Entity Distance at 50 % and 100 %: how far they show with the setting off and on, in single player
- * and on a server; the same picture as the game's own of a block and of a flat item; gone at once when
+ * and on a server; the same picture as the game's own of a block and of a flat item, and simplified images
+ * of them that turn as they do; gone at once when
  * removed or picked up; left out behind a wall; and what hundreds of them in a mob farm cost.
  */
 public final class GroundItemsScenario implements Scenario {
@@ -116,6 +118,8 @@ public final class GroundItemsScenario implements Scenario {
     private static void samePicture(ClientGameTestContext context, TestSingleplayerContext world) {
         clear(context, world);
         Consumer<String> command = line -> Scene.command(world, line);
+        // Its models first: the pictures have their own look at them (pictures).
+        Scene.configure(context, config -> config.impostorEntities = Simplification.OFF);
         item(command, -2, 20, "diamond_block", 1);
         item(command, 0, 20, "iron_sword", 1);
         item(command, 2, 20, "redstone", 64);
@@ -135,16 +139,66 @@ public final class GroundItemsScenario implements Scenario {
         context.waitTicks(10);
         int alone = count(context, true);
         BufferedImage game = read(shot(context, "closer-game"));
+        for (Simplification mode : new Simplification[]{Simplification.CLASSIC, Simplification.OCTAHEDRAL}) {
+            pictures(context, world, mode, without);
+        }
         entityDistance(context, 0.5);
         Scene.configure(context, config -> config.groundItems = true);
         context.runOnClient(minecraft -> minecraft.options.fov().set(70));
         Scene.command(world, "tick unfreeze");
+        Scene.configure(context, config -> config.impostorEntities = new FarConfig().impostorEntities);
         int shown = differing(game, without), off = differing(game, with);
         Scene.log("grounditems closer: " + drawn + " with the mod, " + left + " without, " + alone + " by the game alone; pixels of items "
                 + shown + ", differing with the mod " + off);
         if (drawn != 4 || left != 0 || alone != 4) throw new AssertionError("Four items: " + drawn + ", " + left + ", " + alone);
         if (shown < 200) throw new AssertionError("The game's picture shows no items");
         if (off > 0) throw new AssertionError(off + " pixels differ from the game's own drawing");
+    }
+
+    /**
+     * The same four items as simplified images, at three moments of their turn: each image covers what the
+     * game's model does, turned and raised as it is. {@code empty} is the field without any.
+     */
+    private static void pictures(ClientGameTestContext context, TestSingleplayerContext world, Simplification mode,
+                                 BufferedImage empty) {
+        double least = 1;
+        for (int moment = 0; moment < 3; moment++) {
+            Scene.command(world, "tick unfreeze");
+            context.waitTicks(17);
+            Scene.command(world, "tick freeze");
+            entityDistance(context, 5);
+            Scene.configure(context, config -> config.groundItems = false);
+            context.waitTicks(10);
+            BufferedImage models = read(shot(context, "pictures-" + mode.id() + "-" + moment + "-models"));
+            Scene.configure(context, config -> {
+                config.groundItems = true;
+                config.impostorEntities = mode;
+                config.impostorDistance = 12;
+            });
+            entityDistance(context, 0.5);
+            for (int waited = 0; pictured(context) != 4; waited++) {
+                if (waited > 200) throw new AssertionError(pictured(context) + " items of 4 are simplified images");
+                context.waitTick();
+            }
+            context.waitTicks(10);
+            BufferedImage images = read(shot(context, "pictures-" + mode.id() + "-" + moment + "-images"));
+            int[] counts = new int[2];
+            band(empty, (x, y) -> {
+                boolean model = differs(models, empty, x, y), image = differs(images, empty, x, y);
+                if (model && image) counts[0]++;
+                if (model || image) counts[1]++;
+            });
+            int both = counts[0], either = counts[1];
+            double alike = both / (double) either;
+            Scene.log(String.format(Locale.ROOT, "grounditems pictures %s, moment %d: %d pixels of model or image, %.0f %% of both",
+                    mode.id(), moment, either, alike * 100));
+            least = Math.min(least, alike);
+            Scene.configure(context, config -> {
+                config.impostorEntities = Simplification.OFF;
+                config.impostorDistance = new FarConfig().impostorDistance;
+            });
+        }
+        if (least < 0.6) throw new AssertionError("An image in " + mode.id() + " covers " + least + " of its model only");
     }
 
     /** Killed or taken by a hopper, an item is off the screen as soon as the server says so; behind a wall, left out. */
@@ -169,8 +223,16 @@ public final class GroundItemsScenario implements Scenario {
 
         // No hopper left to take what comes next.
         Scene.command(world, "fill 1 -61 29 2 -61 30 grass_block");
+        // Its name on show, as some servers label their drops: the game's own drawing, which has it.
+        command.accept("summon item 0 -60 30 {Item:{id:\"minecraft:bow\",count:1},Age:-32768s,PickupDelay:32767s,"
+                + "CustomName:'\"Bow\"',CustomNameVisible:1b}");
+        context.waitTicks(20);
+        int labelled = count(context, true), simplified = pictured(context);
+        if (labelled != 1 || simplified != 0) throw new AssertionError("A named item: " + labelled + " drawn, " + simplified + " as an image");
+        clear(context, world);
         item(command, 0, 30, "diamond_block", 1);
         context.waitTicks(20);
+        if (pictured(context) != 1) throw new AssertionError("An item under Simplification Size is not a simplified image");
         int open = count(context, true);
         Scene.command(world, "fill -6 -60 20 6 -54 20 stone");
         // One that showed is drawn two seconds more (Sighting.LINGER).
@@ -210,11 +272,11 @@ public final class GroundItemsScenario implements Scenario {
     }
 
     /**
-     * What the game's thread works for a tick and its frame, the setting off, on, and on without Skip Hidden
-     * Mobs, turn about so that a slow drift cancels out. Its processor time: here a frame waits for the tick.
+     * What the game's thread works for a tick and its frame, the setting off, on with simplified images
+     * and without, and without Skip Hidden Mobs, turn about so that a slow drift cancels out. Its processor time: here a frame waits for the tick.
      */
     private static void measure(ClientGameTestContext context, String where) {
-        String[] names = {"off", "on", "on, hidden ones drawn"};
+        String[] names = {"off", "as images", "as models", "as models, hidden ones drawn"};
         long[][] spent = new long[names.length][ROUNDS];
         ThreadMXBean threads = ManagementFactory.getThreadMXBean();
         long thread = context.computeOnClient(minecraft -> Thread.currentThread().threadId());
@@ -223,9 +285,10 @@ public final class GroundItemsScenario implements Scenario {
                 int chosen = way;
                 Scene.configure(context, config -> {
                     config.groundItems = chosen > 0;
-                    config.hideOccludedMobs = chosen < 2;
+                    config.impostorEntities = chosen < 2 ? Simplification.OCTAHEDRAL : Simplification.OFF;
+                    config.hideOccludedMobs = chosen < 3;
                 });
-                context.waitTicks(where.equals("in view") || chosen != 1 ? 5 : 45);
+                context.waitTicks(where.equals("in view") || chosen == 0 || chosen == 3 ? 5 : 45);
                 long started = threads.getThreadCpuTime(thread);
                 context.waitTicks(FRAMES);
                 spent[way][round] = (threads.getThreadCpuTime(thread) - started) / FRAMES;
@@ -244,7 +307,10 @@ public final class GroundItemsScenario implements Scenario {
             return (System.nanoTime() - started) / 1000;
         });
         Scene.log(line + String.format(Locale.ROOT, " choosing them %.3f ms a tick", tick / 1e6));
-        Scene.configure(context, config -> config.groundItems = config.hideOccludedMobs = true);
+        Scene.configure(context, config -> {
+            config.groundItems = config.hideOccludedMobs = true;
+            config.impostorEntities = Simplification.OCTAHEDRAL;
+        });
         context.waitTicks(45);
     }
 
@@ -269,17 +335,33 @@ public final class GroundItemsScenario implements Scenario {
         return context.computeOnClient(minecraft -> {
             int count = 0;
             for (Entity entity : minecraft.level.entitiesForRendering()) {
-                if (entity instanceof ItemEntity && (!drawn || GhostRenderer.drawnByGame(entity))) count++;
+                if (entity instanceof ItemEntity && (!drawn || drawn(entity))) count++;
             }
             return count;
         });
+    }
+
+    /** Items drawn as simplified images in the last frames. */
+    private static int pictured(ClientGameTestContext context) {
+        return context.computeOnClient(minecraft -> {
+            int count = 0;
+            for (Entity entity : minecraft.level.entitiesForRendering()) {
+                if (entity instanceof ItemEntity && GhostRenderer.pictured(entity)) count++;
+            }
+            return count;
+        });
+    }
+
+    /** Drawn in the last frame, by the game as its model or by the mod as its picture. */
+    private static boolean drawn(Entity entity) {
+        return GhostRenderer.drawnByGame(entity) || GhostRenderer.pictured(entity);
     }
 
     private static double farthest(ClientGameTestContext context, boolean drawn) {
         return context.computeOnClient(minecraft -> {
             double farthest = 0;
             for (Entity entity : minecraft.level.entitiesForRendering()) {
-                if (entity instanceof ItemEntity && (!drawn || GhostRenderer.drawnByGame(entity))) {
+                if (entity instanceof ItemEntity && (!drawn || drawn(entity))) {
                     farthest = Math.max(farthest, entity.distanceTo(minecraft.player));
                 }
             }
@@ -295,20 +377,31 @@ public final class GroundItemsScenario implements Scenario {
         }
     }
 
-    /** Pixels that differ by more than the sky and the fog do from one frame to the next, a shade or three. */
     private static int differing(BufferedImage one, BufferedImage other) {
-        int count = 0;
-        for (int y = 0; y < one.getHeight(); y++) {
-            for (int x = 0; x < one.getWidth(); x++) {
-                int a = one.getRGB(x, y), b = other.getRGB(x, y);
-                for (int shift = 0; shift < 24; shift += 8) {
-                    if (Math.abs((a >> shift & 255) - (b >> shift & 255)) > 8) {
-                        count++;
-                        break;
-                    }
-                }
-            }
+        int[] count = new int[1];
+        band(one, (x, y) -> {
+            if (differs(one, other, x, y)) count[0]++;
+        });
+        return count[0];
+    }
+
+    /** Each pixel of the band of the picture the four items are in: the chat answers each command at the bottom of it. */
+    private static void band(BufferedImage image, Pixel pixel) {
+        for (int y = image.getHeight() * 55 / 100; y < image.getHeight() * 70 / 100; y++) {
+            for (int x = image.getWidth() / 4; x < image.getWidth() * 3 / 4; x++) pixel.at(x, y);
         }
-        return count;
+    }
+
+    private interface Pixel {
+        void at(int x, int y);
+    }
+
+    /** Whether a pixel differs by more than the sky and the fog do from one frame to the next, a shade or three. */
+    private static boolean differs(BufferedImage one, BufferedImage other, int x, int y) {
+        int a = one.getRGB(x, y), b = other.getRGB(x, y);
+        for (int shift = 0; shift < 24; shift += 8) {
+            if (Math.abs((a >> shift & 255) - (b >> shift & 255)) > 8) return true;
+        }
+        return false;
     }
 }
