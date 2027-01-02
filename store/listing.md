@@ -106,13 +106,13 @@ blocks. It is written with the `player-writing` skill of the website
 ([living-horizon-website](https://github.com/MC-Skin-Creator/living-horizon-website),
 `.claude/skills/player-writing/`), and takes its sentences from the website's English texts.
 
-The clips are the website's (`public/media/` there, listed in its README), always from
-`https://livinghorizon.app/media/`: the old `github.io` address redirects there through plain
+The clips are the website's (`public/media/` there, listed in its README), from
+`https://livinghorizon.app/media/`, but on Modrinth. Never from `github.io`: the old `github.io` address redirects there through plain
 `http`, which a browser may block.
 
 | Platform | Clips | Why |
 |---|---|---|
-| Modrinth | `<clip>-animated.webp` | It shows outside pictures through a proxy, which refuses AVIF and makes the GIFs up to three times heavier |
+| Modrinth | `<clip>-animated.avif`, from `raw.githubusercontent.com` | It shows pictures of other sites through a proxy, which refuses AVIF; it loads those of GitHub directly. Never rename or move a clip in the website's repository: the page would lose it |
 | CurseForge | `<clip>-animated.avif` | The lightest and sharpest; its editor drops videos and `<details>` |
 | Nexus Mods | `<clip>.gif` | The safest in BBCode |
 
@@ -135,7 +135,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 ## Distant mobs
 
-![A village and its villagers, 1,500 blocks away.](https://livinghorizon.app/media/village-1500-blocks-animated.webp)
+![A village and its villagers, 1,500 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/village-1500-blocks-animated.avif)
 
 - All mobs are rendered beyond your simulation distance, other mods' mobs included. It is unlimited: how far you can go depends on how powerful your computer is.
 - Distant mobs are fake mobs: copies of the real ones, not simulated. Each shows where your game or the server last simulated or loaded the real mob, which takes its place when you come near.
@@ -146,7 +146,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 ## Distant players
 
-![Your friends rendered at any distance, if the server has the mod too.](https://livinghorizon.app/media/distant-players-animated.webp)
+![Your friends rendered at any distance, if the server has the mod too.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/distant-players-animated.avif)
 
 - Players are rendered at any distance.
 - The server owner chooses what is shared: how far, with teammates only, and which players and dimensions stay hidden.
@@ -156,7 +156,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 ## Offline players
 
-![Players who logged off stay where they left.](https://livinghorizon.app/media/offline-players-animated.webp)
+![Players who logged off stay where they left.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/offline-players-animated.avif)
 
 - Players who log off stay in your world and wander around until the real player comes back.
 - They have all kinds of behaviours, for you to discover.
@@ -166,7 +166,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 ## Birds
 
-![Flocks of birds in the sky.](https://livinghorizon.app/media/birds-animated.webp)
+![Flocks of birds in the sky.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/birds-animated.avif)
 
 - Adds birds to the sky: flocks, geese, birds of prey, gulls, ducks, and bats at night.
 - You choose how far they fly, and which ones show.
@@ -176,7 +176,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 ## Optimized rendering
 
-![A wild horse, found with a spyglass 345 blocks away.](https://livinghorizon.app/media/wild-horses-spyglass-animated.webp)
+![A wild horse, found with a spyglass 345 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/wild-horses-spyglass-animated.avif)
 
 - Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
 - Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
@@ -185,7 +185,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 ## Compatibility
 
-![Works with Voxy, Distant Horizons and shader packs.](https://livinghorizon.app/media/works-with-animated.webp)
+![Works with Voxy, Distant Horizons and shader packs.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/works-with-animated.avif)
 
 You see mobs and players on the blocks rendered by the mods below, with nothing to set up. Without one, you see them on the game's own blocks, out to your render distance.
 
