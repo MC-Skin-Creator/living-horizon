@@ -1666,16 +1666,20 @@ public final class Ambience {
                     flyer.yaw = flyer.yawO = r.nextFloat() * 360f;
                 } else {
                     bat.setResting(false);
-                    // Somewhere in the air about the middle, or right there, which is.
-                    flyer.place(cx, cy, cz);
-                    for (int tries = 0; tries < TRIES; tries++) {
-                        double x = cx + r.nextGaussian() * 4, y = cy + r.nextGaussian() * 2, z = cz + r.nextGaussian() * 4;
-                        if (!air.open(x, y, z)) continue;
-                        flyer.place(x, y, z);
-                        break;
-                    }
+                    spread(flyer, r);
                 }
                 flyers.add(flyer);
+            }
+        }
+
+        /** Puts a bat somewhere in the air about the middle, or right there, which is. */
+        private void spread(Flyer flyer, RandomSource r) {
+            flyer.place(cx, cy, cz);
+            for (int tries = 0; tries < TRIES; tries++) {
+                double x = cx + r.nextGaussian() * 4, y = cy + r.nextGaussian() * 2, z = cz + r.nextGaussian() * 4;
+                if (!air.open(x, y, z)) continue;
+                flyer.place(x, y, z);
+                return;
             }
         }
 
@@ -1716,23 +1720,26 @@ public final class Ambience {
             return null;
         }
 
+        /** Someone walking into the swarm: the spot moves off, a little faster than a sprint. */
+        private void moveOff(LocalPlayer self) {
+            double fromSelf = Math.hypot(cx - self.getX(), cz - self.getZ());
+            if (fromSelf >= SHY) return;
+            double ax = fromSelf < 1e-3 ? 1 : (cx - self.getX()) / fromSelf;
+            double az = fromSelf < 1e-3 ? 0 : (cz - self.getZ()) / fromSelf;
+            double step = Math.min(0.32, SHY - fromSelf);
+            // Over a hill in the way, never into it; a cave's wall or ceiling stops it.
+            if (air.leads(cx, cy, cz, cx + ax * step, cy, cz + az * step)) {
+                cx += ax * step;
+                cz += az * step;
+            } else if (air.leads(cx, cy, cz, cx, cy + step, cz)) {
+                cy += step;
+            }
+        }
+
         @Override
         boolean tick(Ambience a, LocalPlayer self, double reach) {
             RandomSource r = a.random;
-            // Someone walking into the swarm: the spot moves off, a little faster than a sprint.
-            double fromSelf = Math.hypot(cx - self.getX(), cz - self.getZ());
-            if (fromSelf < SHY) {
-                double ax = fromSelf < 1e-3 ? 1 : (cx - self.getX()) / fromSelf;
-                double az = fromSelf < 1e-3 ? 0 : (cz - self.getZ()) / fromSelf;
-                double step = Math.min(0.32, SHY - fromSelf);
-                // Over a hill in the way, never into it; a cave's wall or ceiling stops it.
-                if (air.leads(cx, cy, cz, cx + ax * step, cy, cz + az * step)) {
-                    cx += ax * step;
-                    cz += az * step;
-                } else if (air.leads(cx, cy, cz, cx, cy + step, cz)) {
-                    cy += step;
-                }
-            }
+            moveOff(self);
             boolean any = false;
             for (int i = 0; i < flyers.size(); i++) {
                 Flyer flyer = flyers.get(i);
