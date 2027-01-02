@@ -13,7 +13,7 @@
         "width": 100
       },
       "livinghorizon.options.birdDensity": {
-        "room": 112,
+        "room": 118,
         "text": "Vogeldichte",
         "width": 57
       },
@@ -163,7 +163,7 @@
         "width": 83
       },
       "livinghorizon.options.entityMaxDistance": {
-        "room": 240,
+        "room": 246,
         "text": "Objekt‐Sichtweite",
         "width": 85
       },
@@ -191,6 +191,11 @@
         "room": 146,
         "text": "Offline‐Spieler entfernen",
         "width": 127
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "FPS-Einstellungen …",
+        "width": 102
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 128,
@@ -323,12 +328,12 @@
         "width": 63
       },
       "livinghorizon.options.maxDistantMobs": {
-        "room": 116,
+        "room": 128,
         "text": "Max. Kreaturen",
         "width": 76
       },
       "livinghorizon.options.maxOfflinePlayers": {
-        "room": 116,
+        "room": 128,
         "text": "Max. Offline",
         "width": 57
       },
@@ -518,7 +523,7 @@
         "width": 50
       },
       "livinghorizon.options.playerMaxDistance": {
-        "room": 240,
+        "room": 246,
         "text": "Spieler‐Sichtweite",
         "width": 87
       },
@@ -582,6 +587,16 @@
         "text": "Statistik...",
         "width": 45
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 128,
+        "text": "Vögel",
+        "width": 27
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 128,
+        "text": "Objekte",
+        "width": 39
+      },
       "livinghorizon.options.targetFps": {
         "room": 106,
         "text": "Ziel",
@@ -591,6 +606,41 @@
         "room": 128,
         "text": "Ziel-FPS",
         "width": 41
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 246,
+        "text": "Kürzeste Sichtweite",
+        "width": 98
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Wenigste Kreaturen",
+        "width": 98
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 128,
+        "text": "Kreaturen",
+        "width": 52
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 240,
+        "text": "Längste Sichtweite",
+        "width": 92
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Meiste Kreaturen",
+        "width": 86
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 282,
+        "text": "Nur verringern",
+        "width": 78
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 128,
+        "text": "Spieler",
+        "width": 35
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -615,7 +665,7 @@
         "width": 86
       },
       "livinghorizon.options.birdDensity": {
-        "room": 122,
+        "room": 116,
         "text": "Bird Density",
         "width": 60
       },
@@ -794,6 +844,11 @@
         "text": "Clear Offline Players",
         "width": 107
       },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "FPS Settings...",
+        "width": 68
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 128,
         "text": "Skip Hidden Mobs",
@@ -930,7 +985,7 @@
         "width": 46
       },
       "livinghorizon.options.maxOfflinePlayers": {
-        "room": 122,
+        "room": 116,
         "text": "Max Offline",
         "width": 55
       },
@@ -1184,6 +1239,16 @@
         "text": "Statistics...",
         "width": 52
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 128,
+        "text": "Birds",
+        "width": 26
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 128,
+        "text": "Entities",
+        "width": 36
+      },
       "livinghorizon.options.targetFps": {
         "room": 107,
         "text": "Target",
@@ -1193,6 +1258,41 @@
         "room": 128,
         "text": "Target FPS",
         "width": 56
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 246,
+        "text": "Shortest Distance",
+        "width": 90
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Fewest Mobs",
+        "width": 62
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 128,
+        "text": "Mobs",
+        "width": 24
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 240,
+        "text": "Longest Distance",
+        "width": 86
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Most Mobs",
+        "width": 50
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 282,
+        "text": "Only Lower",
+        "width": 55
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 128,
+        "text": "Players",
+        "width": 39
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -1395,6 +1495,11 @@
         "room": 146,
         "text": "Borrar desconectados",
         "width": 116
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Opciones de FPS...",
+        "width": 88
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 130,
@@ -1786,6 +1891,16 @@
         "text": "Estadísticas...",
         "width": 67
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 130,
+        "text": "Aves",
+        "width": 24
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 130,
+        "text": "Entidades",
+        "width": 48
+      },
       "livinghorizon.options.targetFps": {
         "room": 106,
         "text": "Objetivo",
@@ -1795,6 +1910,41 @@
         "room": 130,
         "text": "FPS objetivo",
         "width": 64
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 239,
+        "text": "Distancia mínima",
+        "width": 77
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Mínimo de criaturas",
+        "width": 97
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 130,
+        "text": "Criaturas",
+        "width": 48
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 233,
+        "text": "Distancia máxima",
+        "width": 80
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Máximo de criaturas",
+        "width": 100
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 288,
+        "text": "Solo reducir",
+        "width": 63
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 130,
+        "text": "Jugadores",
+        "width": 54
       },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
@@ -1997,6 +2147,11 @@
         "room": 146,
         "text": "Effacer les déconnectés",
         "width": 127
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Réglages FPS...",
+        "width": 73
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 122,
@@ -2388,6 +2543,16 @@
         "text": "Statistiques...",
         "width": 64
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 122,
+        "text": "Oiseaux",
+        "width": 38
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 122,
+        "text": "Entités",
+        "width": 34
+      },
       "livinghorizon.options.targetFps": {
         "room": 102,
         "text": "Cible",
@@ -2397,6 +2562,41 @@
         "room": 122,
         "text": "FPS cible",
         "width": 45
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 247,
+        "text": "Distance minimale",
+        "width": 83
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 284,
+        "text": "Minimum de créatures",
+        "width": 106
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 122,
+        "text": "Créatures",
+        "width": 52
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 241,
+        "text": "Distance maximale",
+        "width": 87
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 272,
+        "text": "Maximum de créatures",
+        "width": 110
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 278,
+        "text": "Seulement baisser",
+        "width": 91
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 122,
+        "text": "Joueurs",
+        "width": 42
       },
       "livinghorizon.options.vanishPuff": {
         "room": 118,
@@ -2599,6 +2799,11 @@
         "room": 146,
         "text": "Rimuovi disconnessi",
         "width": 96
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Opzioni FPS...",
+        "width": 62
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 131,
@@ -2990,6 +3195,16 @@
         "text": "Statistiche...",
         "width": 58
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 131,
+        "text": "Uccelli",
+        "width": 32
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 131,
+        "text": "Entità",
+        "width": 28
+      },
       "livinghorizon.options.targetFps": {
         "room": 107,
         "text": "Obiettivo",
@@ -2999,6 +3214,41 @@
         "room": 131,
         "text": "FPS obiettivo",
         "width": 64
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 243,
+        "text": "Distanza minima",
+        "width": 74
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Minimo di creature",
+        "width": 90
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 131,
+        "text": "Creature",
+        "width": 46
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 237,
+        "text": "Distanza massima",
+        "width": 84
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Massimo di creature",
+        "width": 100
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 288,
+        "text": "Solo riduzione",
+        "width": 71
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 131,
+        "text": "Giocatori",
+        "width": 44
       },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
@@ -3201,6 +3451,11 @@
         "room": 146,
         "text": "オフラインプレイヤーを消去",
         "width": 117
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "FPS設定…",
+        "width": 44
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 119,
@@ -3592,6 +3847,16 @@
         "text": "統計...",
         "width": 24
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 119,
+        "text": "鳥",
+        "width": 9
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 119,
+        "text": "エンティティ",
+        "width": 54
+      },
       "livinghorizon.options.targetFps": {
         "room": 103,
         "text": "目標",
@@ -3601,6 +3866,41 @@
         "room": 119,
         "text": "目標FPS",
         "width": 36
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 243,
+        "text": "距離の下限",
+        "width": 45
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 285,
+        "text": "Mob数の下限",
+        "width": 54
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 119,
+        "text": "Mob",
+        "width": 18
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 237,
+        "text": "距離の上限",
+        "width": 45
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 273,
+        "text": "Mob数の上限",
+        "width": 54
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 279,
+        "text": "下げるだけ",
+        "width": 45
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 119,
+        "text": "プレイヤー",
+        "width": 45
       },
       "livinghorizon.options.vanishPuff": {
         "room": 119,
@@ -3803,6 +4103,11 @@
         "room": 146,
         "text": "오프라인 플레이어 지우기",
         "width": 96
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "FPS 설정...",
+        "width": 44
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 124,
@@ -4194,6 +4499,16 @@
         "text": "통계...",
         "width": 22
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 124,
+        "text": "새",
+        "width": 8
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 124,
+        "text": "개체",
+        "width": 16
+      },
       "livinghorizon.options.targetFps": {
         "room": 106,
         "text": "목표",
@@ -4203,6 +4518,41 @@
         "room": 124,
         "text": "목표 FPS",
         "width": 38
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 262,
+        "text": "거리 하한",
+        "width": 36
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "몹 수 하한",
+        "width": 40
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 124,
+        "text": "몹",
+        "width": 8
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 256,
+        "text": "거리 상한",
+        "width": 36
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "몹 수 상한",
+        "width": 40
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 284,
+        "text": "낮추기만 하기",
+        "width": 52
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 124,
+        "text": "플레이어",
+        "width": 32
       },
       "livinghorizon.options.vanishPuff": {
         "room": 124,
@@ -4405,6 +4755,11 @@
         "room": 146,
         "text": "Usuń graczy offline",
         "width": 101
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Opcje FPS…",
+        "width": 60
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 127,
@@ -4796,6 +5151,16 @@
         "text": "Statystyki...",
         "width": 55
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 127,
+        "text": "Ptaki",
+        "width": 23
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 127,
+        "text": "Byty",
+        "width": 22
+      },
       "livinghorizon.options.targetFps": {
         "room": 106,
         "text": "Cel",
@@ -4805,6 +5170,41 @@
         "room": 127,
         "text": "Docelowe FPS",
         "width": 67
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 246,
+        "text": "Najmniejszy zasięg",
+        "width": 98
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Najmniej stworzeń",
+        "width": 94
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 127,
+        "text": "Stworzenia",
+        "width": 54
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 240,
+        "text": "Największy zasięg",
+        "width": 91
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Najwięcej stworzeń",
+        "width": 100
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 281,
+        "text": "Tylko zmniejszaj",
+        "width": 86
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 127,
+        "text": "Gracze",
+        "width": 36
       },
       "livinghorizon.options.vanishPuff": {
         "room": 121,
@@ -5007,6 +5407,11 @@
         "room": 146,
         "text": "Limpar jogadores offline",
         "width": 127
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Opções de FPS...",
+        "width": 80
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 126,
@@ -5398,6 +5803,16 @@
         "text": "Estatísticas...",
         "width": 65
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 126,
+        "text": "Aves",
+        "width": 24
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 126,
+        "text": "Entidades",
+        "width": 48
+      },
       "livinghorizon.options.targetFps": {
         "room": 128,
         "text": "Meta",
@@ -5407,6 +5822,41 @@
         "room": 126,
         "text": "FPS desejado",
         "width": 70
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 245,
+        "text": "Distância mínima",
+        "width": 77
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Mínimo de criaturas",
+        "width": 97
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 126,
+        "text": "Criaturas",
+        "width": 48
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 239,
+        "text": "Distância máxima",
+        "width": 80
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Máximo de criaturas",
+        "width": 100
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 282,
+        "text": "Apenas reduzir",
+        "width": 78
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 126,
+        "text": "Jogadores",
+        "width": 54
       },
       "livinghorizon.options.vanishPuff": {
         "room": 122,
@@ -5609,6 +6059,11 @@
         "room": 146,
         "text": "Убрать игроков офлайн",
         "width": 120
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Настройки FPS...",
+        "width": 81
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 123,
@@ -6000,6 +6455,16 @@
         "text": "Статистика...",
         "width": 65
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 123,
+        "text": "Птицы",
+        "width": 31
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 123,
+        "text": "Сущности",
+        "width": 49
+      },
       "livinghorizon.options.targetFps": {
         "room": 106,
         "text": "Цель",
@@ -6009,6 +6474,41 @@
         "room": 123,
         "text": "Целевой FPS",
         "width": 65
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 243,
+        "text": "Наименьшая дальность",
+        "width": 119
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Минимум мобов",
+        "width": 76
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 123,
+        "text": "Мобы",
+        "width": 25
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 237,
+        "text": "Наибольшая дальность",
+        "width": 119
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Максимум мобов",
+        "width": 81
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 276,
+        "text": "Только снижать",
+        "width": 81
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 123,
+        "text": "Игроки",
+        "width": 34
       },
       "livinghorizon.options.vanishPuff": {
         "room": 116,
@@ -6211,6 +6711,11 @@
         "room": 146,
         "text": "Çevrim Dışıları Temizle",
         "width": 108
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "FPS Ayarları...",
+        "width": 69
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 118,
@@ -6602,6 +7107,16 @@
         "text": "İstatistikler...",
         "width": 64
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 118,
+        "text": "Kuşlar",
+        "width": 33
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 118,
+        "text": "Varlıklar",
+        "width": 43
+      },
       "livinghorizon.options.targetFps": {
         "room": 106,
         "text": "Hedef",
@@ -6610,6 +7125,41 @@
       "livinghorizon.options.targetFpsOn": {
         "room": 118,
         "text": "Hedef FPS",
+        "width": 51
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 258,
+        "text": "En Kısa Mesafe",
+        "width": 75
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "En Az Canlı Sınırı",
+        "width": 83
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 118,
+        "text": "Canlılar",
+        "width": 38
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 252,
+        "text": "En Uzun Mesafe",
+        "width": 79
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "En Çok Canlı Sınırı",
+        "width": 88
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 266,
+        "text": "Yalnızca Azalt",
+        "width": 70
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 118,
+        "text": "Oyuncular",
         "width": 51
       },
       "livinghorizon.options.vanishPuff": {
@@ -6813,6 +7363,11 @@
         "room": 146,
         "text": "Прибрати відсутніх гравців",
         "width": 140
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "Налаштування FPS…",
+        "width": 102
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 110,
@@ -7204,6 +7759,16 @@
         "text": "Статистика...",
         "width": 65
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 110,
+        "text": "Птахи",
+        "width": 30
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 110,
+        "text": "Сутності",
+        "width": 44
+      },
       "livinghorizon.options.targetFps": {
         "room": 107,
         "text": "Ціль",
@@ -7213,6 +7778,41 @@
         "room": 110,
         "text": "Цільова част. кадрів",
         "width": 105
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 247,
+        "text": "Найменша дальність",
+        "width": 103
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 288,
+        "text": "Мінімум мобів",
+        "width": 64
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 110,
+        "text": "Моби",
+        "width": 24
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 241,
+        "text": "Найбільша дальність",
+        "width": 105
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 276,
+        "text": "Максимум мобів",
+        "width": 77
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 274,
+        "text": "Лише зменшувати",
+        "width": 88
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 110,
+        "text": "Гравці",
+        "width": 32
       },
       "livinghorizon.options.vanishPuff": {
         "room": 114,
@@ -7415,6 +8015,11 @@
         "room": 146,
         "text": "清除离线玩家",
         "width": 54
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "帧率设置…",
+        "width": 44
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 128,
@@ -7806,6 +8411,16 @@
         "text": "统计...",
         "width": 24
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 128,
+        "text": "鸟类",
+        "width": 18
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 128,
+        "text": "实体",
+        "width": 18
+      },
       "livinghorizon.options.targetFps": {
         "room": 103,
         "text": "目标",
@@ -7815,6 +8430,41 @@
         "room": 128,
         "text": "目标帧率",
         "width": 36
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 252,
+        "text": "最短距离",
+        "width": 36
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 285,
+        "text": "最少生物数量",
+        "width": 54
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 128,
+        "text": "生物",
+        "width": 18
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 246,
+        "text": "最长距离",
+        "width": 36
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 273,
+        "text": "最多生物数量",
+        "width": 54
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 288,
+        "text": "仅降低",
+        "width": 27
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 128,
+        "text": "玩家",
+        "width": 18
       },
       "livinghorizon.options.vanishPuff": {
         "room": 128,
@@ -8017,6 +8667,11 @@
         "room": 146,
         "text": "清除離線玩家",
         "width": 54
+      },
+      "livinghorizon.options.fpsSettings": {
+        "room": 146,
+        "text": "FPS 設定...",
+        "width": 46
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 119,
@@ -8408,6 +9063,16 @@
         "text": "統計...",
         "width": 24
       },
+      "livinghorizon.options.targetBirds": {
+        "room": 119,
+        "text": "鳥類",
+        "width": 18
+      },
+      "livinghorizon.options.targetEntities": {
+        "room": 119,
+        "text": "實體",
+        "width": 18
+      },
       "livinghorizon.options.targetFps": {
         "room": 103,
         "text": "目標",
@@ -8417,6 +9082,41 @@
         "room": 119,
         "text": "目標 FPS",
         "width": 40
+      },
+      "livinghorizon.options.targetLeastDistance": {
+        "room": 248,
+        "text": "最短距離",
+        "width": 36
+      },
+      "livinghorizon.options.targetLeastMobs": {
+        "room": 285,
+        "text": "最少生物數量",
+        "width": 54
+      },
+      "livinghorizon.options.targetMobs": {
+        "room": 119,
+        "text": "生物",
+        "width": 18
+      },
+      "livinghorizon.options.targetMostDistance": {
+        "room": 242,
+        "text": "最長距離",
+        "width": 36
+      },
+      "livinghorizon.options.targetMostMobs": {
+        "room": 273,
+        "text": "最多生物數量",
+        "width": 54
+      },
+      "livinghorizon.options.targetOnlyLower": {
+        "room": 279,
+        "text": "僅降低",
+        "width": 27
+      },
+      "livinghorizon.options.targetPlayers": {
+        "room": 119,
+        "text": "玩家",
+        "width": 18
       },
       "livinghorizon.options.vanishPuff": {
         "room": 119,

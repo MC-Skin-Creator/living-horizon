@@ -1,5 +1,6 @@
 package fr.clixmods.livinghorizon.render;
 
+import fr.clixmods.livinghorizon.FarConfig;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -104,9 +105,61 @@ class FrameTargetTest {
     @Test
     void itStartsAgainFromSettingsThatChanged() {
         play(120, 60, 1000, game(5, 0.5));
-        target.restart();
+        target.restart(true);
         assertEquals(0, target.step());
         assertEquals(FrameTarget.State.FULL, target.state());
+    }
+
+    @Test
+    void withNothingToRaiseAFastGameStaysAtThePlayersSettings() {
+        target.restart(false);
+        play(120, 60, 1000, game(5, 0.5));
+        assertEquals(0, highest);
+        assertEquals(0, lowest);
+        assertEquals(FrameTarget.State.FULL, target.state());
+        // A slow one still comes down, and back to them, no farther.
+        play(60, 60, 1000, game(8, 20));
+        assertTrue(target.step() > 0);
+        play(180, 60, 1000, game(5, 0.5));
+        assertEquals(0, target.step());
+        assertEquals(0, lowest);
+    }
+
+    @Test
+    void aPlayerWithTwentyFiveMobsKeepsAtMostTwentyFive() {
+        FarConfig most = new FarConfig(), lower = new FarConfig(), higher = new FarConfig();
+        most.maxDistantMobs = lower.maxDistantMobs = 25;
+        most.targetLeastMobs = most.targetMostMobs = 25;
+        lower.targetOnlyLower = true;
+        // Their own number left high, the most alone says 25; fewer allowed when the game is slow.
+        higher.targetMostMobs = 25;
+        higher.targetLeastMobs = 10;
+        for (FarConfig config : new FarConfig[]{most, lower, higher}) {
+            FrameTargetTest game = new FrameTargetTest();
+            game.target.restart(AdjustedSettings.Ends.of(config).rises());
+            // Each look at the step there is then, after the one that changed it.
+            int[] seen = {0, Integer.MAX_VALUE};
+            IntToDoubleFunction fast = step -> note(config, step, seen, 4), slow = step -> note(config, step, seen, 8 + 30 * Math.pow(0.05, step / 12.0));
+            game.play(200, 60, 1000, fast);
+            assertEquals(config.targetOnlyLower ? 0 : -FrameTarget.RISES, game.target.step(), "a fast game");
+            assertEquals(25, seen[0]);
+            assertEquals(25, seen[1]);
+            game.play(200, 60, 1000, slow);
+            assertTrue(game.target.step() > 0, "a slow game");
+            assertEquals(25, seen[0]);
+            assertTrue(config == higher ? seen[1] >= 10 && seen[1] < 25 : seen[1] == 25, "down to " + seen[1]);
+        }
+        // Without them, as before: a fast game shows more.
+        FarConfig before = new FarConfig();
+        before.maxDistantMobs = 25;
+        assertEquals(FarConfig.MAX_MOBS, AdjustedSettings.of(before, -FrameTarget.RISES).mobs());
+    }
+
+    private static double note(FarConfig config, int step, int[] seen, double millis) {
+        int mobs = AdjustedSettings.of(config, step).mobs();
+        seen[0] = Math.max(seen[0], mobs);
+        seen[1] = Math.min(seen[1], mobs);
+        return millis;
     }
 
     @Test

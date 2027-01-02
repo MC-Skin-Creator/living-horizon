@@ -83,7 +83,8 @@ public final class NumberSlider extends AbstractSliderButton {
     public static boolean asksBeforeUnlimited(String setting) {
         return switch (setting) {
             case "maxDistantMobs", "maxDistantEntities", "maxOfflinePlayers",
-                 "playerMaxDistance", "mobMaxDistance", "animationMaxDistance", "entityMaxDistance" -> true;
+                 "playerMaxDistance", "mobMaxDistance", "animationMaxDistance", "entityMaxDistance",
+                 "targetMostMobs", "targetMostMobDistance", "targetMostEntityDistance", "targetMostPlayerDistance" -> true;
             default -> false;
         };
     }
@@ -113,6 +114,11 @@ public final class NumberSlider extends AbstractSliderButton {
     /** The number that stands in for the setting's, null when none does. */
     @Nullable Integer standIn() {
         return standIn == null ? null : standIn.value;
+    }
+
+    /** Shows the setting as it is now, changed by something else than this slider. */
+    void refresh() {
+        show(option.get());
     }
 
     /** The setting's own number in words, whatever stands in for it. */

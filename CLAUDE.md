@@ -106,7 +106,7 @@ store description (`store/listing.md`) are written with the `readme-writing` ski
 
 The main screen holds what most players change; each section's *Advanced...* button opens what
 they rarely do (`SimplificationAdvancedScreen`, `PlayersAdvancedScreen`, `MobsAdvancedScreen`,
-`BirdsAdvancedScreen`), and Sodium's page opens the same screens instead of listing their rows.
+`BirdsAdvancedScreen`; *FPS Settings...*, `FpsSettingsScreen`, for what *Target FPS* may do), and Sodium's page opens the same screens instead of listing their rows.
 *Debug Options* holds only tools to look and measure, and switches to turn a fix off to compare.
 
 Every setting a player changes in game is shown twice: in the mod's own screen

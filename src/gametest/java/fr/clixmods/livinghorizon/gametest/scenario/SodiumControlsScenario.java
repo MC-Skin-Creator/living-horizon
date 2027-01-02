@@ -126,6 +126,24 @@ public final class SodiumControlsScenario implements Scenario {
             if (now == null || !live.contains(String.valueOf(now))) failures.add("mobMaxDistance: says " + live + ", not " + now);
             screenshot(context, "target-on");
             context.runOnClient(minecraft -> TargetFps.pretend(null));
+            // The mobs left out on FPS Settings: their rows answer once back on the page, the others still do not.
+            click(context, "fpsSettings");
+            context.waitTicks(5);
+            TargetFpsScenario.hover(context, "Mobs");
+            context.getInput().pressMouse(LEFT);
+            context.waitTicks(2);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            context.waitTicks(5);
+            if (!SodiumUi.isSodiumScreen(screen(context))) failures.add("fpsSettings: not back on Sodium's screen");
+            if (!Boolean.TRUE.equals(value(context, "targetFpsOn"))) failures.add("targetFpsOn: lost by opening FPS Settings");
+            for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance", "birdDensity"}) {
+                boolean own = name.equals("maxDistantMobs") || name.equals("mobMaxDistance");
+                Object before = value(context, name);
+                drag(context, name, 0.4);
+                if (own == value(context, name).equals(before)) failures.add(name + (own ? ": still greyed out" : ": changed") + " with the mobs left out");
+            }
+            screenshot(context, "target-without-mobs");
+            context.runOnClient(minecraft -> FarConfig.get().targetMobs = true);
             click(context, "targetFpsOn");
             apply(context);
             for (String name : new String[]{"maxDistantMobs", "mobMaxDistance", "entityMaxDistance", "playerMaxDistance"}) {

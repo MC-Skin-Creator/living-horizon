@@ -2886,7 +2886,7 @@ from, again whenever they change (a preset), and what is used the moment it is o
   - **Up again**: once held, one step up is tried after 6 s, since a game held to its limit never says how much room it
     has; a step that does not hold is taken back and tried again twice as late, up to 2 minutes.
   - **Past the player's settings** it climbs the same way, a step at a time, as long as 97 % of the target holds (`SPARE`):
-    until the game slows down, or the last number of each slider. Never past a slider's end, and no limit is never set.
+    until the game slows down, or the most of each setting: the last number of its slider, unless the player chose another.
   - **Feeling its way** (`feel`): short of the target even at the least, something else takes the rest, and whatever
     gains no frames is given back. Back up by one step, two, four while the frame rate stays within 2 % of the least
     settings', then between what does and what does not; straight to where it came from when the way down gained
@@ -2901,8 +2901,21 @@ from, again whenever they change (a preset), and what is used the moment it is o
 - `AdjustedSettings` says what the settings are at a step, each by the same share at every step: Max Mobs, Mob, Entity and
   Player Render Distance, Max Offline, Bird Density and Bird Distance, **and nothing else**: neither from where
   mobs are simplified, nor Animation Distance, nor Max Entities. One at 0 (none wanted) stays there.
-- Those seven are greyed out on both screens while it is on (`FarConfigScreen.adjusted`, `SodiumOptions.notAdjusted`):
-  one more in `AdjustedSettings` is greyed out there too. They show what is used right now, yellow below the player's
+- What the player allows it, on *FPS Settings...* (`FpsSettingsScreen`, opened from the main screen and Sodium's page):
+  - **Left out** (`targetMobs`, `targetEntities`, `targetPlayers` with Max Offline, `targetBirds`): those settings keep the
+    player's own numbers and stay usable. Changing one does not start the target again.
+  - **The least and the most** of Max Mobs and of the three distances. By default they are what the mod always used (the
+    lowest preset's mobs and the end of each slider). The least only stops the way down: a lower number of the
+    player's stays. The most is never passed, their own number included, except from the slider's last number on (the
+    default), where it only says how far up to go: a number typed past the slider, or no limit, is kept. A most with no limit
+    goes along the slider and has none at the last step only; it asks first, like every other. The screen moves a least and a
+    most together when one passes the other, and `FarConfig.migrate` puts a file written by hand in order.
+  - **Only Lower** (`targetOnlyLower`): no step past the player's settings.
+  - `AdjustedSettings.Ends` is where all of that leads: the target starts again when it changes, never climbs when nothing
+    can rise, and does nothing when nothing can move. Offline players and birds have no limits of their own.
+- Those seven are greyed out on both screens while it is on (`FarConfigScreen.adjusted`, `SodiumOptions.notAdjusted`),
+  but for what is left out: one more in `AdjustedSettings` is greyed out there too. Sodium keeps whether a row answers until
+  something it names changes: `UPDATE_ON_REBUILD` has it asked again as the page comes back from *FPS Settings...*. They show what is used right now, yellow below the player's
   number and green above (`NumberSlider.StandIn`), and their tooltip gives the player's own (`FarConfigScreen.adjustedNote`). Sodium shows no
   value on a row greyed out unless told to (`setControlHiddenWhenDisabled`): `SodiumOptions.live` gives it.
 - `TargetFps` is where the rest of the mod reads them (`mobDistance`, `entityDistance`, `playerDistance`, `most`,
@@ -2931,6 +2944,12 @@ once the game goes on. The mod's screens show the frame rate in their corner (`S
 | `easterEggs` | Easter Eggs | `true` | | A few surprises, now and then |
 | `targetFpsOn` | Target FPS | `false` | | How far and how many are drawn follow a frame rate by themselves, up and down from the player's settings (see [Target FPS](#target-fps)). No preset sets it |
 | `targetFps` | Target | `60` | 30 to 240 | That frame rate; hidden while *Target FPS* is off (greyed out on Sodium's page, which hides no row) |
+| `targetMobs`, `targetEntities`, `targetPlayers`, `targetBirds` | FPS Settings: Mobs, Entities, Players, Birds | `true` | | What the target adjusts; the others keep the player's own numbers |
+| `targetOnlyLower` | FPS Settings: Only Lower | `false` | | The target never goes past the player's settings |
+| `targetLeastMobs`, `targetMostMobs` | FPS Settings: Fewest Mobs, Most Mobs | `64`, `4000` | 1 to 4000, the most to no limit | What the target may use for Max Mobs |
+| `targetLeastMobDistance`, `targetMostMobDistance` | FPS Settings: Shortest Distance, Longest Distance | `128`, `4000` | 1 to 4000 blocks, the most to no limit | The same for Mob Render Distance |
+| `targetLeastEntityDistance`, `targetMostEntityDistance` | FPS Settings: Shortest Distance, Longest Distance | `256`, `4000` | 1 to 4000 blocks, the most to no limit | The same for Entity Render Distance |
+| `targetLeastPlayerDistance`, `targetMostPlayerDistance` | FPS Settings: Shortest Distance, Longest Distance | `512`, `4000` | 1 to 4000 blocks, the most to no limit | The same for Player Render Distance |
 | `dissolveMobs` | Gradual Appearance | `true` | | Distant mobs drawn as pictures come in and go out dithered, over a second, rather than all at once (`Dissolve`) |
 
 #### Performance

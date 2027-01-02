@@ -119,7 +119,7 @@ public final class DistancePreviewScenario implements Scenario {
         throw new AssertionError("No slider for " + setting + " in view");
     }
 
-    private static AbstractSelectionList<?> list(Minecraft minecraft) {
+    static AbstractSelectionList<?> list(Minecraft minecraft) {
         for (GuiEventListener child : minecraft.screen.children()) {
             if (child instanceof AbstractSelectionList<?> list) return list;
         }

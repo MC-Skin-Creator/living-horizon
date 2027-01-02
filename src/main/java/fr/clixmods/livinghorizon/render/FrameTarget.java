@@ -106,6 +106,8 @@ public final class FrameTarget {
     }
 
     private int step, target;
+    /** The steps up there are: none when nothing can go past the player's settings. */
+    private int rises = RISES;
     private int fps;
     /** The time the mod took of a frame, on the game's thread, in nanoseconds; -1 when it is not known. */
     private long cost = -1;
@@ -262,7 +264,7 @@ public final class FrameTarget {
         } else if (nextClimb == 0) {
             nextClimb = now + climb;
         }
-        if (step == -RISES || !room && now < nextClimb || step <= 0 && fps < target * SPARE) return;
+        if (step <= -rises || !room && now < nextClimb || step <= 0 && fps < target * SPARE) return;
         climbedFrom = step;
         move(step - (step > 1 && fps >= target * ROOM * ROOM ? 2 : 1), now);
     }
@@ -362,14 +364,15 @@ public final class FrameTarget {
         if (step != fast) move(fast, now);
     }
 
-    /** The player changed their settings: from those again. */
-    public void restart() {
+    /** The player changed their settings, or what it may do with them: from those again, and past them or not. */
+    public void restart(boolean mayRise) {
+        rises = mayRise ? RISES : 0;
         step = 0;
         forget();
     }
 
     private void move(int to, long now) {
-        step = Math.max(-RISES, Math.min(STEPS, to));
+        step = Math.max(-rises, Math.min(STEPS, to));
         doubted = false;
         settle(now + SETTLE);
     }

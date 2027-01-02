@@ -74,6 +74,7 @@ public final class OptionsScreenScenario implements Scenario {
                 for (String language : context.computeOnClient(OptionsScreenScenario::languages)) {
                     setLanguage(context, language);
                     look(context, language + "-settings", () -> new FarConfigScreen(null), problems);
+                    look(context, language + "-fps", () -> new fr.clixmods.livinghorizon.ui.FpsSettingsScreen(null), problems);
                     look(context, language + "-debug", () -> new DebugScreen(null), problems);
                     look(context, language + "-simplification", () -> new fr.clixmods.livinghorizon.ui.SimplificationAdvancedScreen(null), problems);
                     look(context, language + "-players", () -> new fr.clixmods.livinghorizon.ui.PlayersAdvancedScreen(null), problems);

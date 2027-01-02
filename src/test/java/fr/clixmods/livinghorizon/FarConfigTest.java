@@ -441,6 +441,24 @@ class FarConfigTest {
     }
 
     @Test
+    void theTargetsLimitsStayInOrder() {
+        // A file from before them: what the target did then.
+        FarConfig old = migrated("{\"version\": 19, \"targetFpsOn\": true}");
+        assertTrue(old.targetMobs && old.targetEntities && old.targetPlayers && old.targetBirds && !old.targetOnlyLower);
+        assertEquals(64, old.targetLeastMobs);
+        assertEquals(FarConfig.MAX_MOBS, old.targetMostMobs);
+        assertEquals(FarConfig.MAX_DISTANCE, old.targetMostPlayerDistance);
+        // By hand, a least above its most, and numbers out of range.
+        FarConfig c = migrated("{\"version\": 19, \"targetMostMobs\": 25, \"targetLeastMobDistance\": 9000, \"targetMostMobDistance\": 0, "
+                + "\"targetLeastEntityDistance\": -3, \"targetMostPlayerDistance\": -1}");
+        assertEquals(25, c.targetMostMobs);
+        assertEquals(25, c.targetLeastMobs);
+        assertEquals(FarConfig.MAX_DISTANCE, c.targetLeastMobDistance);
+        assertEquals(1, c.targetLeastEntityDistance);
+        assertEquals(0, c.targetMostPlayerDistance);
+    }
+
+    @Test
     void leavesThePicturesMemoryToTheModUnlessItWasChosen() {
         assertTrue(new FarConfig().impostorMemoryAuto);
         assertTrue(migrated("{\"version\": 18, \"impostorMobMemory\": 1024, \"impostorPlayerMemory\": 512}").impostorMemoryAuto);
