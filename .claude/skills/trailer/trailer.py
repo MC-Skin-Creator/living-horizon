@@ -101,9 +101,16 @@ def libraries() -> list[Path]:
             group, name, number, *classifier = library["name"].split(":")
             path = f"{group.replace('.', '/')}/{name}/{number}/{name}-{number}{'-' + classifier[0] if classifier else ''}.jar"
         found.append(META / "libraries" / path)
+    # Mojang changes the list of a version already out, and the launcher brings the new files only as that version is
+    # played: until then, those the game was last started with.
+    kept = WORK / "libraries.txt"
     missing = [str(path) for path in found if not path.exists()]
+    if missing and kept.exists():
+        found = [Path(line) for line in kept.read_text(encoding="utf-8").splitlines()]
+        missing = [str(path) for path in found if not path.exists()]
     if missing:
-        raise SystemExit("not installed by the launcher: " + ", ".join(missing))
+        raise SystemExit("not installed by the launcher, play the version once with it: " + ", ".join(missing))
+    kept.write_text("\n".join(map(str, found)), encoding="utf-8")
     return found
 
 
