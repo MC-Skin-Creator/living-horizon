@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 600
 
 en: **Entity Culling**: Fixed simplified images of mobs within the game's *Entity Distance* not turning when the mob turned.
 
