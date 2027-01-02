@@ -24,10 +24,10 @@ public final class TargetFps {
     private static final String KEY = "livinghorizon.options.targetFps.";
 
     private static final FrameTarget TARGET = new FrameTarget();
-    /** What stands in for the settings; null while they are as the player chose them. */
+    /** What stands in for the settings; null while they are all as the player chose them. */
     private static @Nullable AdjustedSettings adjusted;
-    /** The player's, as they were when last looked at: it starts from them, and again once they change (a preset). */
-    private static @Nullable AdjustedSettings own;
+    /** Where it can go, from the player's settings, when last looked at: it starts from those, and again once they change (a preset). */
+    private static AdjustedSettings.@Nullable Ends ends;
     private static @Nullable ClientLevel level;
     private static int refresh, refreshIn;
     /** For the game tests: the frame rate at each step, instead of this machine's, and its clock. */
@@ -86,13 +86,28 @@ public final class TargetFps {
 
     /** What the setting of this name ({@link FarConfig}'s field) is right now, as its field holds it; null while it is the player's. */
     public static @Nullable Integer now(String setting) {
-        AdjustedSettings now = now(FarConfig.get());
-        return now == null ? null : now.named(setting);
+        FarConfig config = FarConfig.get();
+        AdjustedSettings now = now(config);
+        return now == null || !AdjustedSettings.follows(config, setting) ? null : now.named(setting);
     }
 
     /** Where the settings are next to the player's: yellow below, green above. */
     public static ChatFormatting colour() {
         return step() < 0 ? ChatFormatting.GREEN : ChatFormatting.YELLOW;
+    }
+
+    /** The same for the setting of this name alone, which the most allowed may hold under the player's while others are above. */
+    public static ChatFormatting colour(String setting) {
+        FarConfig config = FarConfig.get();
+        AdjustedSettings now = now(config);
+        return now != null && AdjustedSettings.follows(setting) && under(now.named(setting), AdjustedSettings.own(config).named(setting),
+                setting.endsWith("MaxDistance")) ? ChatFormatting.YELLOW : colour();
+    }
+
+    /** With {@code endless}, 0 is no limit. */
+    private static boolean under(int now, int own, boolean endless) {
+        if (endless && now <= 0) return false;
+        return endless && own <= 0 || now < own;
     }
 
     public static FrameTarget.State state() {
@@ -127,24 +142,29 @@ public final class TargetFps {
         long cost = FrameCost.frame();
         if (!config.targetFpsOn || Benchmark.running()) {
             TARGET.frame(System.nanoTime(), 0, false, -1);
-            adjusted = own = null;
+            adjusted = null;
+            ends = null;
             return;
         }
-        AdjustedSettings chosen = AdjustedSettings.of(config, 0);
-        if (!chosen.equals(own)) TARGET.restart();
-        own = chosen;
+        AdjustedSettings.Ends allowed = AdjustedSettings.Ends.of(config);
+        if (!allowed.equals(ends)) TARGET.restart(allowed.rises());
+        ends = allowed;
+        // Everything left out, or held where it is: nothing to aim with.
+        int target = allowed.moves() ? config.targetFps : 0;
         boolean sameWorld = minecraft.level == level;
         level = minecraft.level;
         if (fake != null) {
             // Faster than time goes by: a game test does not wait minutes for the settings to come back.
             for (int i = 0; i < 30; i++) {
                 clock += 1_000_000_000L / Math.max(1, fake.applyAsInt(TARGET.step()));
-                TARGET.frame(clock, config.targetFps, sameWorld, cost);
+                TARGET.frame(clock, target, sameWorld, cost);
             }
         } else {
-            TARGET.frame(System.nanoTime(), reachable(minecraft, config.targetFps), sameWorld && playing(minecraft), cost);
+            TARGET.frame(System.nanoTime(), reachable(minecraft, target), sameWorld && playing(minecraft), cost);
         }
-        adjusted = TARGET.step() == 0 ? null : AdjustedSettings.of(config, TARGET.step());
+        // At step 0 too: the most allowed may be under the player's own.
+        AdjustedSettings now = AdjustedSettings.of(config, TARGET.step());
+        adjusted = TARGET.step() == 0 && now.equals(AdjustedSettings.own(config)) ? null : now;
     }
 
     /** Whether the frame rate is the one the player plays at. */
@@ -186,11 +206,9 @@ public final class TargetFps {
         AdjustedSettings now = now(FarConfig.get());
         Component said = switch (state()) {
             case OFF -> null;
-            case FULL -> Component.translatable(KEY + "full").withStyle(ChatFormatting.GREEN);
+            case FULL -> now == null ? Component.translatable(KEY + "full").withStyle(ChatFormatting.GREEN) : numbers(now);
             case ELSEWHERE -> Component.translatable(KEY + "elsewhere").withStyle(ChatFormatting.GOLD);
-            case LOWERED, RAISED -> now == null ? null : Component.translatable(KEY + (step() > 0 ? "lowered" : "raised"),
-                    now.mobs() >= FarConfig.UNLIMITED_MOBS ? "∞" : now.mobs(), now.mobDistance() <= 0 ? "∞" : now.mobDistance(),
-                    now.birdDensity()).withStyle(colour());
+            case LOWERED, RAISED -> now == null ? null : numbers(now);
         };
         if (said == null || fps() <= 0) return said;
         var measured = Component.literal(fps() + " / ").append(Component.translatable("options.framerate", FarConfig.get().targetFps));
@@ -199,6 +217,11 @@ public final class TargetFps {
                     Profile.millis(frameMillis() * 1e6)));
         }
         return measured.append("\n").append(said);
+    }
+
+    private static Component numbers(AdjustedSettings now) {
+        return Component.translatable(KEY + (step() < 0 ? "raised" : "lowered"), now.mobs() >= FarConfig.UNLIMITED_MOBS ? "∞" : now.mobs(),
+                now.mobDistance() <= 0 ? "∞" : now.mobDistance(), now.birdDensity()).withStyle(colour());
     }
 
     /** For the game tests: the frame rate the game would have at each step; null for its own again. */

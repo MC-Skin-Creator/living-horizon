@@ -88,6 +88,15 @@ public abstract class SideOptionsScreen extends OptionsSubScreen {
         return false;
     }
 
+    /** The rows of these settings answer, or are greyed out. */
+    protected final void enable(List<OptionInstance<Integer>> settings, boolean on) {
+        if (list == null) return;
+        for (OptionInstance<Integer> setting : settings) {
+            AbstractWidget row = list.findOption(setting);
+            if (row != null) row.active = on;
+        }
+    }
+
     private void addVideoMemory() {
         videoMemory = showsVideoMemory() ? addRenderableWidget(new VideoMemoryPanel(font)) : null;
     }

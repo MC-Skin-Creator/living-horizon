@@ -77,6 +77,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(bool(b, "targetFpsOn", d.targetFpsOn, v -> FarConfig.get().targetFpsOn = v,
                                 () -> FarConfig.get().targetFpsOn, v -> FarConfigScreen.targetFpsTooltip()))
                         .addOption(targetFps(b, d))
+                        .addOption(opens(b, "fpsSettings", FpsSettingsScreen::new))
                         .addOption(bool(b, "dissolveMobs", d.dissolveMobs, v -> FarConfig.get().dissolveMobs = v,
                                 () -> FarConfig.get().dissolveMobs))
                         .addOption(bool(b, "easterEggs", d.easterEggs, v -> FarConfig.get().easterEggs = v,
@@ -172,13 +173,13 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 () -> FarConfig.get().enabled))
                         .addOption(reach(b, "playerMaxDistance", d.playerMaxDistance,
                                 v -> FarConfig.get().playerMaxDistance = v, () -> FarConfig.get().playerMaxDistance)
-                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted())))
+                                .setEnabledProvider(notAdjusted("playerMaxDistance", state -> true), notAdjusted())))
                 .addOptionGroup(b.createOptionGroup().setName(Component.translatable(KEY + "players.offline"))
                         .addOption(bool(b, "offlinePlayers", d.offlinePlayers, v -> FarConfig.get().offlinePlayers = v,
                                 () -> FarConfig.get().offlinePlayers))
                         .addOption(count(b, "maxOfflinePlayers", FarConfig.MAX_OFFLINE, FarConfig.UNLIMITED_OFFLINE, d.maxOfflinePlayers,
                                 v -> FarConfig.get().maxOfflinePlayers = v, () -> FarConfig.get().maxOfflinePlayers)
-                                .setEnabledProvider(notAdjusted(on("offlinePlayers")), notAdjusted("offlinePlayers")))
+                                .setEnabledProvider(notAdjusted("maxOfflinePlayers", on("offlinePlayers")), notAdjusted("offlinePlayers")))
                         .addOption(bool(b, "offlineLife", d.offlineLife, v -> FarConfig.get().offlineLife = v,
                                 () -> FarConfig.get().offlineLife)
                                 .setEnabledProvider(on("offlinePlayers"), id("offlinePlayers")))
@@ -202,10 +203,10 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().seedMobs = v, () -> FarConfig.get().seedMobs))
                         .addOption(count(b, "maxDistantMobs", FarConfig.MAX_MOBS, FarConfig.UNLIMITED_MOBS, d.maxDistantMobs,
                                 v -> FarConfig.get().maxDistantMobs = v, () -> FarConfig.get().maxDistantMobs)
-                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted()))
+                                .setEnabledProvider(notAdjusted("maxDistantMobs", state -> true), notAdjusted()))
                         .addOption(reach(b, "mobMaxDistance", d.mobMaxDistance,
                                 v -> FarConfig.get().mobMaxDistance = v, () -> FarConfig.get().mobMaxDistance)
-                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted()))
+                                .setEnabledProvider(notAdjusted("mobMaxDistance", state -> true), notAdjusted()))
                         .addOption(integer(b, "animationMinPixels", 0, 40, d.animationMinPixels,
                                 v -> FarConfig.get().animationMinPixels = v, () -> FarConfig.get().animationMinPixels,
                                 unit("animationMinPixels", "pixels", 0)))
@@ -218,7 +219,7 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().maxDistantEntities = v, () -> FarConfig.get().maxDistantEntities))
                         .addOption(reach(b, "entityMaxDistance", d.entityMaxDistance,
                                 v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)
-                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted())));
+                                .setEnabledProvider(notAdjusted("entityMaxDistance", state -> true), notAdjusted())));
     }
 
     private OptionPageBuilder birds(ConfigBuilder b, FarConfig d) {
@@ -230,10 +231,10 @@ public final class SodiumOptions implements ConfigEntryPoint {
                         .addOption(integer(b, "birdDensity", 0, FarConfig.MAX_BIRD_DENSITY, d.birdDensity,
                                 v -> FarConfig.get().birdDensity = v, () -> FarConfig.get().birdDensity,
                                 unit("birdDensity", "percent", 0))
-                                .setEnabledProvider(notAdjusted(birds), notAdjusted("skyBirds")))
+                                .setEnabledProvider(notAdjusted("birdDensity", birds), notAdjusted("skyBirds")))
                         .addOption(blocks(b, "birdMaxDistance", 100, FarConfig.MAX_BIRD_DISTANCE, d.birdMaxDistance,
                                 v -> FarConfig.get().birdMaxDistance = v, () -> FarConfig.get().birdMaxDistance)
-                                .setEnabledProvider(notAdjusted(birds), notAdjusted("skyBirds"))))
+                                .setEnabledProvider(notAdjusted("birdMaxDistance", birds), notAdjusted("skyBirds"))))
                 .addOptionGroup(b.createOptionGroup()
                         .addOption(b.createEnumOption(id("birdStyle"), BirdStyle.class)
                                 .setName(Component.translatable(KEY + "birdStyle"))
@@ -556,9 +557,9 @@ public final class SodiumOptions implements ConfigEntryPoint {
         return state -> !state.readBooleanOption(id("impostorMemoryAuto")) && on.apply(state);
     }
 
-    /** The same, but off while Target FPS adjusts the setting by itself. */
-    private static Function<ConfigState, Boolean> notAdjusted(Function<ConfigState, Boolean> on) {
-        return state -> !state.readBooleanOption(id("targetFpsOn")) && on.apply(state);
+    /** The same, but off while Target FPS adjusts the setting {@code name} by itself, unless the player leaves it out. */
+    private static Function<ConfigState, Boolean> notAdjusted(String name, Function<ConfigState, Boolean> on) {
+        return state -> !(state.readBooleanOption(id("targetFpsOn")) && AdjustedSettings.follows(FarConfig.get(), name)) && on.apply(state);
     }
 
     /**
@@ -568,21 +569,22 @@ public final class SodiumOptions implements ConfigEntryPoint {
     private static ControlValueFormatter live(String name, ControlValueFormatter own, ControlValueFormatter now, IntSupplier shown) {
         return v -> {
             Integer adjusted = v == shown.getAsInt() ? TargetFps.now(name) : null;
-            return adjusted == null ? own.format(v) : now.format(adjusted).copy().withStyle(TargetFps.colour());
+            return adjusted == null ? own.format(v) : now.format(adjusted).copy().withStyle(TargetFps.colour(name));
         };
     }
 
     /** A row's tooltip, saying first that Target FPS adjusts it, and what the player's own is, while it does. */
     private static Component explained(String name, Component tooltip, ControlValueFormatter own, IntSupplier shown) {
-        if (!FarConfig.get().targetFpsOn || !AdjustedSettings.follows(name)) return tooltip;
+        if (!FarConfig.get().targetFpsOn || !AdjustedSettings.follows(FarConfig.get(), name)) return tooltip;
         return FarConfigScreen.adjustedNote(Options.genericValueLabel(Component.translatable(KEY + name), own.format(shown.getAsInt()))).append(tooltip);
     }
 
-    /** What such a row follows: these, and Target FPS. */
+    /** What such a row follows: these, Target FPS, and what it adjusts, chosen on a screen that comes back to the page. */
     private static Identifier[] notAdjusted(String... names) {
-        String[] all = java.util.Arrays.copyOf(names, names.length + 1);
-        all[names.length] = "targetFpsOn";
-        return ids(all);
+        Identifier[] all = java.util.Arrays.copyOf(ids(names), names.length + 2);
+        all[names.length] = id("targetFpsOn");
+        all[names.length + 1] = ConfigState.UPDATE_ON_REBUILD;
+        return all;
     }
 
     private static Identifier[] ids(String[] names) {

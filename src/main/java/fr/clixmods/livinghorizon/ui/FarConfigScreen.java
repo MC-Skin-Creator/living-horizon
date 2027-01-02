@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.QualityPreset;
 import fr.clixmods.livinghorizon.Simplification;
+import fr.clixmods.livinghorizon.render.AdjustedSettings;
 import fr.clixmods.livinghorizon.render.DistancePreview.Shape;
 import fr.clixmods.livinghorizon.render.TargetFps;
 import net.minecraft.ChatFormatting;
@@ -94,10 +95,9 @@ public final class FarConfigScreen extends SideOptionsScreen {
             OptionsButton.show(targetFps, v);
             showAdjusted();
         }).createButton(minecraft.options, 0, 0, 150), targetFps);
-        list.addSmall(
-                bool("dissolveMobs", c.dissolveMobs, v -> c.dissolveMobs = v).createButton(minecraft.options, 0, 0, 150),
-                Button.builder(Component.translatable(KEY + "debug"), b -> minecraft.setScreen(new DebugScreen(this)))
-                        .tooltip(Tooltip.create(Component.translatable(KEY + "debug.tooltip"))).build());
+        list.addSmall(opens(this, "fpsSettings", FpsSettingsScreen::new),
+                bool("dissolveMobs", c.dissolveMobs, v -> c.dissolveMobs = v).createButton(minecraft.options, 0, 0, 150));
+        list.addSmall(opens(this, "debug", DebugScreen::new), null);
 
         // Distances take a whole row: their names are long, as the game's own are. Each is drawn
         // in the world behind the screen while it is hovered or changed (distance()).
@@ -299,21 +299,22 @@ public final class FarConfigScreen extends SideOptionsScreen {
         return setting;
     }
 
-    /** With Target FPS on, those rows greyed out, each at what the mod uses right now; the player's own otherwise. */
+    /** With Target FPS on, those rows greyed out (but for what the player leaves out of it), each at what the mod uses right now; the player's own otherwise. */
     private void showAdjusted() {
         if (list == null) return;
         FarConfig c = FarConfig.get();
         adjusted.forEach((name, setting) -> {
             if (!(list.findOption(setting) instanceof NumberSlider row)) return;
-            row.active = !c.targetFpsOn;
-            if (!c.targetFpsOn) {
+            boolean follows = c.targetFpsOn && AdjustedSettings.follows(c, name);
+            row.active = !follows;
+            if (!follows) {
                 row.standIn(null);
                 return;
             }
             Integer now = TargetFps.now(name);
             // A distance without a limit is kept as 0.
             int shown = now == null ? setting.get() : now <= 0 && name.endsWith("MaxDistance") ? NumberSlider.UNLIMITED : now;
-            row.standIn(new NumberSlider.StandIn(shown, now == null ? ChatFormatting.GRAY : TargetFps.colour(),
+            row.standIn(new NumberSlider.StandIn(shown, now == null ? ChatFormatting.GRAY : TargetFps.colour(name),
                     adjustedNote(row.own()).append(Impact.after(Component.translatable(KEY + name + ".tooltip"), name))));
         });
     }
@@ -328,15 +329,6 @@ public final class FarConfigScreen extends SideOptionsScreen {
     public void tick() {
         super.tick();
         if (FarConfig.get().targetFpsOn) showAdjusted();
-    }
-
-    /** The rows of these settings answer, or are greyed out. */
-    private void enable(List<OptionInstance<Integer>> settings, boolean on) {
-        if (list == null) return;
-        for (OptionInstance<Integer> setting : settings) {
-            AbstractWidget row = list.findOption(setting);
-            if (row != null) row.active = on;
-        }
     }
 
     static OptionInstance<Boolean> bool(String name, boolean value, Consumer<Boolean> set) {
@@ -419,15 +411,20 @@ public final class FarConfigScreen extends SideOptionsScreen {
     private static OptionInstance<Integer> slider(String name, int min, int max, int value,
                                                   OptionInstance.CaptionBasedToString<Integer> label,
                                                   boolean unlimited, Consumer<Integer> set) {
-        NumberSlider.Range range = new NumberSlider.Range(Component.translatable(KEY + name), min, max, label, unlimited,
+        return slider(name, name, Component.translatable(KEY + name + ".tooltip"), min, max, value, label, unlimited, set);
+    }
+
+    /** The same, named by the string {@code text} and explained by {@code tooltip}, which several settings share. */
+    static OptionInstance<Integer> slider(String name, String text, Component tooltip, int min, int max, int value,
+                                          OptionInstance.CaptionBasedToString<Integer> label, boolean unlimited, Consumer<Integer> set) {
+        NumberSlider.Range range = new NumberSlider.Range(Component.translatable(KEY + text), min, max, label, unlimited,
                 NumberSlider.asksBeforeUnlimited(name));
         // Only a slider with no limit at its end takes a typed value, and says so.
-        Component tooltip = Component.translatable(KEY + name + ".tooltip");
         if (unlimited) {
             tooltip = tooltip.copy().append("\n\n")
                     .append(Component.translatable(KEY + "typeValue").withStyle(ChatFormatting.GRAY));
         }
-        return new OptionInstance<>(KEY + name, OptionInstance.cachedConstantTooltip(Impact.after(tooltip, name)), label, range,
+        return new OptionInstance<>(KEY + text, OptionInstance.cachedConstantTooltip(Impact.after(tooltip, name)), label, range,
                 value, set::accept);
     }
 

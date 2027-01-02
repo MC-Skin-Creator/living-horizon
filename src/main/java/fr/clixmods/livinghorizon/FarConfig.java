@@ -362,6 +362,22 @@ public final class FarConfig {
     public int targetFps = 60;
     /** Range of {@link #targetFps}. */
     public static final int MIN_TARGET_FPS = 30, MAX_TARGET_FPS = 240;
+    /**
+     * What the target adjusts: mobs (how many and how far), entities, players (offline ones included), birds.
+     * One left out keeps the player's own numbers, which they can change meanwhile.
+     */
+    public boolean targetMobs = true, targetEntities = true, targetPlayers = true, targetBirds = true;
+    /** The target only goes down from the player's settings, never past them. */
+    public boolean targetOnlyLower = false;
+    /**
+     * The least and the most the target may use, in place of the lowest preset's numbers and the last ones of the
+     * sliders, which these are by default ({@code render/AdjustedSettings}). A most is no limit as in the setting
+     * it is about: {@link #UNLIMITED_MOBS}, or 0 for a distance. A least is never above its most.
+     */
+    public int targetLeastMobs = 64, targetMostMobs = MAX_MOBS;
+    public int targetLeastMobDistance = 128, targetMostMobDistance = MAX_DISTANCE;
+    public int targetLeastEntityDistance = 256, targetMostEntityDistance = MAX_DISTANCE;
+    public int targetLeastPlayerDistance = 512, targetMostPlayerDistance = MAX_DISTANCE;
     /** Before version 10, {@link #easterEggs} for the one there was; read once, then dropped. */
     private @Nullable Boolean ufo;
 
@@ -950,7 +966,20 @@ public final class FarConfig {
                 MAX_ANIMATION_DISTANCE);
         config.impostorTurnDistance = Math.clamp(config.impostorTurnDistance, MIN_TURN_DISTANCE, MAX_TURN_DISTANCE);
         config.targetFps = Math.clamp(config.targetFps, MIN_TARGET_FPS, MAX_TARGET_FPS);
+        config.targetMostMobs = Math.max(1, config.targetMostMobs);
+        config.targetMostMobDistance = Math.max(0, config.targetMostMobDistance);
+        config.targetMostEntityDistance = Math.max(0, config.targetMostEntityDistance);
+        config.targetMostPlayerDistance = Math.max(0, config.targetMostPlayerDistance);
+        config.targetLeastMobs = least(config.targetLeastMobs, config.targetMostMobs, MAX_MOBS);
+        config.targetLeastMobDistance = least(config.targetLeastMobDistance, config.targetMostMobDistance, MAX_DISTANCE);
+        config.targetLeastEntityDistance = least(config.targetLeastEntityDistance, config.targetMostEntityDistance, MAX_DISTANCE);
+        config.targetLeastPlayerDistance = least(config.targetLeastPlayerDistance, config.targetMostPlayerDistance, MAX_DISTANCE);
         config.version = CURRENT;
+    }
+
+    /** A least within its slider, and never above its {@code most}, 0 for none. */
+    private static int least(int least, int most, int last) {
+        return Math.clamp(least, 1, most <= 0 ? last : Math.min(most, last));
     }
 
     /**
