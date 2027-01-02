@@ -20,7 +20,7 @@ Create > Project > **Mod**.
 |---|---|
 | Name | `Living Horizon` |
 | URL (slug) | `living-horizon` |
-| Summary (256 max) | `Unlimited mob render distance: all mobs rendered beyond your simulation distance, in an optimized way, also on the blocks rendered by Voxy and Distant Horizons. Players too, at any distance, if the server has the mod.` |
+| Summary (256 max) | `All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with Voxy and Distant Horizons, including on the blocks they render.` |
 | Visibility | Public once ready (draft until the first version is approved) |
 | Categories (pick up to 3 featured) | `Decoration`, `Mobs`, `Utility` |
 | Client side | **Required** |
@@ -102,7 +102,7 @@ Renaming a file on Nexus makes the next release create a new one beside it.
 ## Description of the mod
 
 The same text three times, in the format each platform takes: a change goes into the three
-blocks. It is written with the `player-writing` skill of the website
+blocks. Modrinth's stops after the question on AI: the one on Modrinth and the links are left out there. It is written with the `player-writing` skill of the website
 ([living-horizon-website](https://github.com/MC-Skin-Creator/living-horizon-website),
 `.claude/skills/player-writing/`), and takes its sentences from the website's English texts.
 
@@ -303,25 +303,6 @@ What this project taught me most is automation: what can be automated, how to or
 I understand that this can put you off. But software development as it used to be is over. I was a modder myself on Call of Duty: Black Ops III, starting in 2017: my mods were downloaded over a million times on the Steam Workshop (see my [portfolio](https://clixmods.github.io/)). Sadly, you have to keep up with progress.
 
 </details>
-
-<details>
-<summary>Is it on Modrinth?</summary>
-
-Yes, on [its Modrinth page](https://modrinth.com/mod/living-horizon). Modrinth had rejected the project, and it is now back, but unlisted: it does not show in Modrinth's search, you need the link. [Modrinth's rules](https://modrinth.com/legal/rules) do not allow a project made mainly with AI to be public.
-
-The same files are on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/living-horizon), [Nexus Mods](https://www.nexusmods.com/minecraft/mods/1376) and the [GitHub releases page](https://github.com/MC-Skin-Creator/living-horizon/releases).
-
-Unlisted does not mean unsafe. The code is public in its [GitHub repository](https://github.com/MC-Skin-Creator/living-horizon), GitHub builds every release from it with public build logs, and the mod has no code of its own that connects to the internet.
-
-</details>
-
-More answers in the [full FAQ](https://livinghorizon.app/#faq).
-
-## Links
-
-[Website](https://livinghorizon.app) · [Source](https://github.com/MC-Skin-Creator/living-horizon) · [Report a bug](https://github.com/MC-Skin-Creator/living-horizon/issues) · [Discord](https://discord.gg/THSV9dexNj)
-
-Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
 ```
 
 ### CurseForge
