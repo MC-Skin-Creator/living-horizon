@@ -11,7 +11,8 @@ package fr.clixmods.livinghorizon.render.impostor;
  * <p>Past the thresholds a figure is a picture however large it is on screen: a giant close by,
  * a Min. Size raised. The picture is then shown larger than its pixels, sharp, as the game
  * magnifies a texture. Through a spyglass too: the same distance and size count, and a crowd brought
- * close by it is never made of models.
+ * close by it is never made of models. Only a few of the largest are, when the player asks for it
+ * ({@link LargestModels}): those large enough on screen ({@link #worthModel}).
  *
  * <p>A model nearing its picture turns to the way the picture will show it ({@link #approach}),
  * so that the picture takes over from a figure already standing as it does.
@@ -34,6 +35,20 @@ public final class ImpostorThreshold {
         if (distance < 1e-3) return false;
         if (fromDistance > 0 && distance > (pictured ? fromDistance * RETURN : fromDistance)) return true;
         return belowPixels > 0 && pixels < (pictured ? belowPixels / RETURN : belowPixels);
+    }
+
+    /** Pixels a figure seen through a spyglass must be to be its model, when no size is set. */
+    static final int SCOPED_PIXELS = 10;
+
+    /**
+     * Whether a figure past the distance is large enough through a spyglass to be its model: as tall as
+     * the size under which it is a picture anywhere. One that is its model stays one down to that size.
+     *
+     * @param model       the figure was its model last frame
+     * @param belowPixels pixels under which a figure is a picture; 0 for none
+     */
+    public static boolean worthModel(double distance, double pixels, boolean model, int belowPixels) {
+        return !pictured(distance, pixels, !model, 0, belowPixels > 0 ? belowPixels : SCOPED_PIXELS);
     }
 
     /** How far past a threshold a figure still counts as just past it, a share of it. */
