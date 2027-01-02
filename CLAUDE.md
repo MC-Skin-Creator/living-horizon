@@ -1251,6 +1251,11 @@ come back, add it here in the same pull request: this file is what the next sess
   bird is stood again on what is under it. Birds jumping in a loop: a move is a flight once it
   is long, so a target is only moved in from a column's edge (never re-drawn on the block), and a
   duck swims as far as the water goes on (`Perchers.swims`). The `perchers` scenario counts all three.
+- **Bats in water or in rock** (a player in a flooded cave at night; issue #591): the mod's own (`Ambience.Bats`),
+  once placed and moved with no look at the blocks. Whatever moves one goes through `BatAir` (`turn`, `leads`), the
+  push away from the player and the scattering as they leave included. Copies of real bats are not it: they are off by
+  default, and stand in the air or stroll on dry ground (`MobPaths.plan`, never `free`). The `cavebats` and
+  `batcopy` scenarios check them.
 - **Crash opening one of the mod's screens from the title screen on 26.x** ("Components not bound
   yet" under `new ItemStack`, through Mod Menu): from 26.x an item has no components until a
   world's data binds them, and a stack of it throws. `MobTypesScreen.icon` goes without its icon

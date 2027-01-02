@@ -1076,6 +1076,14 @@ Purely a picture, on this client (`ambient/Ambience`): nothing is spawned and no
   Pigeons circle and land back on their perches; gulls on the beach take to the air again.
 - Ducks never let you near: they take off together for farther along the water, or for
   another water known around.
+- Bats keep to the air (`ambient/BatAir`): a group starts where its middle is open, a cave's air
+  included, or above the hill or the lake in its place when that is not too far up, and not at all
+  in a flooded cave. Each bat turns back from water and blocks, and a block is read only as a bat
+  enters it. One caught all the same (water let in, a block placed, the player pressing it against
+  a wall) shrinks away in half a second.
+- Flocks, geese, parrots and birds of prey read no block: they fly above the player, the ground
+  over the player's head and the sea by *Min. Flight Height* (`Ambience.skyBase`), so never in the
+  water or the rock round a player under it.
 - Birds that leave never vanish at once: they scatter and shrink away. All of them go at
   once only when the world changes or the birds are switched off. Birds live in the
   Overworld only.
