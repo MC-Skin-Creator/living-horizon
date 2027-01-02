@@ -218,7 +218,12 @@ public final class SodiumOptions implements ConfigEntryPoint {
                                 v -> FarConfig.get().maxDistantEntities = v, () -> FarConfig.get().maxDistantEntities))
                         .addOption(reach(b, "entityMaxDistance", d.entityMaxDistance,
                                 v -> FarConfig.get().entityMaxDistance = v, () -> FarConfig.get().entityMaxDistance)
-                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted())));
+                                .setEnabledProvider(notAdjusted(state -> true), notAdjusted()))
+                        .addOption(bool(b, "groundItems", d.groundItems, v -> FarConfig.get().groundItems = v,
+                                () -> FarConfig.get().groundItems))
+                        .addOption(blocks(b, "itemMaxDistance", FarConfig.MIN_ITEM_DISTANCE, FarConfig.MAX_ITEM_DISTANCE,
+                                d.itemMaxDistance, v -> FarConfig.get().itemMaxDistance = v, () -> FarConfig.get().itemMaxDistance)
+                                .setEnabledProvider(on("groundItems"), id("groundItems"))));
     }
 
     private OptionPageBuilder birds(ConfigBuilder b, FarConfig d) {

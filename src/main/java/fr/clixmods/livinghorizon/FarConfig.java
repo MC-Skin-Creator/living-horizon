@@ -237,6 +237,17 @@ public final class FarConfig {
     public int entityMaxDistance = MAX_DISTANCE;
 
     /**
+     * Items on the ground stay in view past the distance the game stops drawing them at, up to
+     * {@link #itemMaxDistance} ({@code render/GroundItems}): only those the server sends, never remembered.
+     */
+    public boolean groundItems = true;
+
+    /** Blocks: past this, items on the ground are left to the game alone. */
+    public int itemMaxDistance = 64;
+    /** Range of {@link #itemMaxDistance}: a server sends items 96 blocks away at most, unless set to send farther. */
+    public static final int MIN_ITEM_DISTANCE = 16, MAX_ITEM_DISTANCE = 128;
+
+    /**
      * Distant mobs are drawn only where terrain is drawn under them: a chunk the game draws, or
      * the far terrain of Voxy or Distant Horizons. Off, a mob remembered where neither has drawn
      * anything yet stands in the void.
@@ -949,6 +960,7 @@ public final class FarConfig {
         config.impostorAnimationDistance = Math.clamp(config.impostorAnimationDistance, MIN_ANIMATION_DISTANCE,
                 MAX_ANIMATION_DISTANCE);
         config.impostorTurnDistance = Math.clamp(config.impostorTurnDistance, MIN_TURN_DISTANCE, MAX_TURN_DISTANCE);
+        config.itemMaxDistance = Math.clamp(config.itemMaxDistance, MIN_ITEM_DISTANCE, MAX_ITEM_DISTANCE);
         config.targetFps = Math.clamp(config.targetFps, MIN_TARGET_FPS, MAX_TARGET_FPS);
         config.version = CURRENT;
     }

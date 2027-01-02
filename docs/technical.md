@@ -962,6 +962,29 @@ below), and other flyers and swimmers get a flat disc at their own height.
   walking (*Min. Animated Size* 0, *Animation Distance* unlimited) 3,700 copies took 4 to 8 ms
   a tick in a player's log, 60 to 300 of them drawn; here 7 ms without the switch, 0.2 with.
 
+### Items on the ground
+
+The game stops drawing an entity at a distance that grows with its size: 16 blocks for an item at a
+render distance of 8 chunks, 8 with its Entity Distance at 50 %. `render/GroundItems` keeps items in
+view up to `itemMaxDistance`, and the game goes on drawing them: `EntityMixin` answers yes to
+`Entity.shouldRender` for the items chosen. So none is drawn twice, its stack, turn, bobbing, light and
+shadow are the game's at any distance, and one picked up, merged or despawned is gone with its entity.
+Nothing is remembered: a copy would show what is no longer there.
+
+- Chosen once a tick, among the level's items past the game's own distance (less 4 blocks, so that one
+  is chosen before the player has backed away from it): the nearest 64 (`MOST`), one already chosen
+  counted a tenth nearer. A frame looks an item's id up in that choice, nothing more for one out of view.
+- One in the picture and behind terrain is left out with *Skip Hidden Mobs* (`GroundItems.hidden`, from
+  `EntityRenderDispatcherMixin`), as distant mobs are; never one within the game's own distance.
+- None goes into a shader pack's shadow map, as no distant mob does.
+- The server decides how far there are any: 96 blocks for items, times its
+  `entity-broadcast-range-percentage`. In single player the game's Entity Distance does that too: 48
+  blocks at 50 %. A server apart sends 96 whatever the player's Entity Distance is.
+- Target FPS leaves them alone, and no preset sets them.
+
+The `grounditems` scenario measures those distances, compares the picture with the game's own, and
+times a mob farm.
+
 ### Entity Model Features, Entity Texture Features and Fresh Animations
 
 The figures are drawn by the game's own renderers, so a mod that changes those changes the
@@ -2991,6 +3014,8 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `distantEntities` | Entities: Show Entities | `true` | | Remembered boats, vehicles and mannequins stay visible far away |
 | `maxDistantEntities` | Entities: Max Entities | `256` | 0 to 4000, more when typed, or no limit | How many of them are drawn at once, nearest first, apart from the mobs: a crowd of mobs never pushes an aircraft out (no limit: the slider's right end) |
 | `entityMaxDistance` | Entities: Entity Render Distance | `4000` blocks | 1 to 4000, or no limit | Past this, distant boats, vehicles and mannequins are not drawn (`0`: no limit, the right end of the slider; few, and an aircraft is seen from afar) |
+| `groundItems` | Entities: Show Dropped Items | `true` | | Items on the ground stay in view past the game's own distance, the nearest 64 |
+| `itemMaxDistance` | Entities: Item Render Distance | `64` blocks | 16 to 128 | Past this, items on the ground are left to the game; the server sends none past 96 blocks, unless set to |
 | `knownMobTypes` | (not shown) | Those met so far | | Mob types already offered once, the game's and other mods': a new one is shown from the start, then left as you set it |
 | `knownVehicles` | (not shown) | Empty | | Vehicles that are neither mobs nor boats, as found from their renderer or met, listed in *Mobs & Entities...* |
 | `seatedVehicles` | (not shown) | Empty | | Those of them that only seat their riders (a minecart): listed, never shown by default |

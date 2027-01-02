@@ -457,4 +457,14 @@ class FarConfigTest {
         assertFalse(config.depthOcclusion);
         assertFalse(config.optOcclusionQueries);
     }
+
+    @Test
+    void showsItemsOnTheGroundFromTheStart() {
+        FarConfig older = migrated("{\"version\": 19}");
+        assertTrue(older.groundItems);
+        assertEquals(64, older.itemMaxDistance);
+        assertEquals(96, migrated("{\"version\": 19, \"itemMaxDistance\": 96}").itemMaxDistance);
+        assertEquals(FarConfig.MAX_ITEM_DISTANCE, migrated("{\"version\": 19, \"itemMaxDistance\": 5000}").itemMaxDistance);
+        assertEquals(FarConfig.MIN_ITEM_DISTANCE, migrated("{\"version\": 19, \"itemMaxDistance\": 0}").itemMaxDistance);
+    }
 }

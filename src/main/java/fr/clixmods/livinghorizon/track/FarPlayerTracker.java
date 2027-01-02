@@ -5,6 +5,7 @@ import fr.clixmods.livinghorizon.LivingHorizonClient;
 import fr.clixmods.livinghorizon.Profile;
 import fr.clixmods.livinghorizon.ambient.Ambience;
 import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
+import fr.clixmods.livinghorizon.render.GroundItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -117,6 +118,7 @@ public final class FarPlayerTracker {
             lastCarried = Map.of();
             shared.clear();
             level = null;
+            GroundItems.tick(null, Vec3.ZERO, FarConfig.get());
             if (server != null) {
                 FarWorld.suspend();
                 resting.close();
@@ -153,6 +155,7 @@ public final class FarPlayerTracker {
         }
         resting.maintain();
         FarConfig config = FarConfig.get();
+        GroundItems.tick(current, minecraft.gameRenderer.getMainCamera().position(), config);
         // Paused in single player: the world is frozen, and so is everything drawn on its horizon. Who is
         // drawn there still follows the settings, which are changed from a screen that pauses the game.
         if (minecraft.isPaused()) {

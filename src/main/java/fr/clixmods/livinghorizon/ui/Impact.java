@@ -25,6 +25,8 @@ public enum Impact {
             Map.entry("impostorAnimation", LOW),
             Map.entry("impostorPlayerPostures", LOW),
             Map.entry("dissolveMobs", LOW),
+            Map.entry("groundItems", MEDIUM),
+            Map.entry("itemMaxDistance", LOW),
             Map.entry("impostorDistance", HIGH),
             Map.entry("impostorPixels", MEDIUM),
             Map.entry("impostorAnimationDistance", LOW),

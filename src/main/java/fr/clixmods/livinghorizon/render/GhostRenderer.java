@@ -384,6 +384,11 @@ public final class GhostRenderer {
         EXTRACTED.add(entity);
     }
 
+    /** Whether the game drew this entity itself in the last frame: for the game tests. */
+    public static boolean drawnByGame(Entity entity) {
+        return EXTRACTED.contains(entity);
+    }
+
     //? if >=1.21.9 {
     /** The state the game made of an entity it draws itself: its outline, when asked for. */
     public static void extracted(Entity entity, EntityRenderState state) {

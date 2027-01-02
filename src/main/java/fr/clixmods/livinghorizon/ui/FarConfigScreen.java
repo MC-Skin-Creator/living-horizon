@@ -164,6 +164,9 @@ public final class FarConfigScreen extends SideOptionsScreen {
                 integer("maxDistantEntities", 0, FarConfig.MAX_MOBS, c.maxDistantEntities,
                         v -> c.maxDistantEntities = v, FarConfig.UNLIMITED_MOBS));
         list.addBig(adjusted("entityMaxDistance", distance(Shape.AROUND, reach("entityMaxDistance", c.entityMaxDistance, v -> c.entityMaxDistance = v))));
+        list.addSmall(bool("groundItems", c.groundItems, v -> c.groundItems = v).createButton(minecraft.options, 0, 0, 150), null);
+        list.addBig(distance(Shape.AROUND, blocks("itemMaxDistance", FarConfig.MIN_ITEM_DISTANCE, FarConfig.MAX_ITEM_DISTANCE,
+                c.itemMaxDistance, v -> c.itemMaxDistance = v)));
 
         header(Component.translatable(KEY + "birds"));
         list.addSmall(
