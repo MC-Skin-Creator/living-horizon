@@ -403,10 +403,6 @@ public final class GhostRenderer {
     }
 
     /**
-     * The state of an entity as its renderer sees it this frame; the impostors are baked from
-     * it too. Null when its renderer cannot give one: that entity is not drawn far away.
-     */
-    /**
      * Where a figure was at the last tick, for the frame to go from there: a mob the server just
      * sent has not ticked yet, and its last position is still 0, 0, 0. The game sets it to where it
      * is before drawing one; drawn far away without it, the mob flashed up in the air, between the
@@ -419,6 +415,10 @@ public final class GhostRenderer {
         entity.zOld = entity.getZ();
     }
 
+    /**
+     * The state of an entity as its renderer sees it this frame; the impostors are baked from
+     * it too. Null when its renderer cannot give one: that entity is not drawn far away.
+     */
     public static @Nullable EntityRenderState extract(EntityRenderDispatcher dispatcher, Entity entity, float partialTick) {
         return extract(dispatcher, entity, partialTick,
                 light(Minecraft.getInstance().level, entity.getX(), entity.getY(), entity.getZ()));
