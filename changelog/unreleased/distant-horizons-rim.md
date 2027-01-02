@@ -1,5 +1,6 @@
 part: client
 kind: compat
+refs: 604
 
 en: **Distant Horizons**: Fixed a thin sky-coloured line along part of the outline of distant mobs and players. (Without shaders.)
 
