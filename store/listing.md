@@ -29,6 +29,7 @@ Create > Project > **Mod**.
 | License | **Custom license**, link to the `LICENSE` file of the repository (Living Horizon License) |
 | Issue tracker | `https://github.com/MC-Skin-Creator/living-horizon/issues` |
 | Source code | `https://github.com/MC-Skin-Creator/living-horizon` |
+| Website | `https://livinghorizon.app` |
 | Discord | `https://discord.gg/THSV9dexNj` |
 | Wiki | empty until it exists |
 | Donation | your link (Ko-fi, GitHub Sponsors, Patreon, PayPal), labelled as support for you |

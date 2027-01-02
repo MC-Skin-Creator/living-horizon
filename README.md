@@ -7,6 +7,8 @@ distance. It draws them on the game's terrain and on the terrain of **Voxy** and
 Horizons**. It can also help performance: you can lower your simulation distance and still
 see a living world.
 
+Website: [livinghorizon.app](https://livinghorizon.app)
+
 > ⚠️ **This is a beta, so expect bugs.** I mainly play on 1.21.11 with Voxy, and it works
 > there. I have not tested every loader and game version. Found a bug? Tell me on the
 > [issues](https://github.com/MC-Skin-Creator/living-horizon/issues) page or on the

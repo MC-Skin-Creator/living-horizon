@@ -14,7 +14,7 @@ public enum ProjectLink {
     MODRINTH("modrinth", "https://modrinth.com/mod/living-horizon"),
     CURSEFORGE("curseforge", "https://www.curseforge.com/minecraft/mc-mods/living-horizon"),
     NEXUSMODS("nexusmods", "https://www.nexusmods.com/minecraft/mods/1376"),
-    WEBSITE("website", "https://mc-skin-creator.github.io/living-horizon-website/#download");
+    WEBSITE("website", "https://livinghorizon.app/#download");
 
     /** The last part of its lang keys and the name of its 16 by 16 logo. */
     public final String key;
