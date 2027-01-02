@@ -1,5 +1,6 @@
 part: client
 kind: fixed
+refs: 599
 
 en: Fixed the bats of *Show Birds* flying under water and through rock at night, in a flooded cave for example.
 
