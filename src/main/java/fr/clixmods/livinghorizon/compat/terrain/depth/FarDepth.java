@@ -1022,13 +1022,7 @@ public final class FarDepth {
                     unmaskUniforms = GlPrograms.uniforms(unmaskProgram, "misread", "empty", "game", "zeroToOne", "inverseViewProjection");
                 }
                 GL20C.glUseProgram(unmaskProgram);
-                float empty = FarTerrainMods.fadeEmpty();
-                float[] terms = DepthFar.terms(Minecraft.getInstance());
-                GL20C.glUniform1i(unmaskUniforms[0], empty != FarTerrainFade.gameSky() ? 1 : 0);
-                GL20C.glUniform1f(unmaskUniforms[1], empty);
-                GL20C.glUniform2f(unmaskUniforms[2], terms[0], terms[1]);
-                GL20C.glUniform1i(unmaskUniforms[3], DepthFar.zeroToOne() ? 1 : 0);
-                GL20C.glUniformMatrix4fv(unmaskUniforms[4], false, VIEW_PROJECTION.invert(UNMASK_INVERSE).get(UNMASK_MATRIX));
+                setUnmaskUniforms(FarTerrainMods.fadeEmpty());
                 GL30C.glBindVertexArray(DepthCopies.vertexArray);
                 for (int unit = 0; unit < 3; unit++) {
                     GL33C.glBindSampler(unit, 0);
@@ -1049,6 +1043,16 @@ public final class FarDepth {
             FRAME.fadeMask = false;
             fail(e);
         }
+    }
+
+    /** What {@link #UNMASK} asks, its program in use; {@code empty}: what the fade takes for sky. */
+    private static void setUnmaskUniforms(float empty) {
+        float[] terms = DepthFar.terms(Minecraft.getInstance());
+        GL20C.glUniform1i(unmaskUniforms[0], FarTerrainFade.misreads(empty) ? 1 : 0);
+        GL20C.glUniform1f(unmaskUniforms[1], empty);
+        GL20C.glUniform2f(unmaskUniforms[2], terms[0], terms[1]);
+        GL20C.glUniform1i(unmaskUniforms[3], DepthFar.zeroToOne() ? 1 : 0);
+        GL20C.glUniformMatrix4fv(unmaskUniforms[4], false, VIEW_PROJECTION.invert(UNMASK_INVERSE).get(UNMASK_MATRIX));
     }
 
     /** The mod's fade is done: the entities' depth comes back. */
@@ -1076,7 +1080,7 @@ public final class FarDepth {
      * A screen-filling triangle that brings the depth in front of where the fade starts wherever an entity
      * was drawn and nothing was drawn over it since (translucent terrain, which the fade must still see).
      * A fade that misreads the game's depth gets what it takes for sky instead
-     * ({@link FarTerrainFade#empty}).
+     * ({@link FarTerrainFade#misreads}).
      */
     private static final String UNMASK = """
             #version 330 core

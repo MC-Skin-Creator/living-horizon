@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The shaders do the same in GLSL, in {@code shaders/include/far_depth.glsl}: {@link #distance}
  * is its {@code lhDistance}, {@link #depth} its {@code lhGameDepth}, {@link #dhViewZ} its
- * {@code lhDhViewZ}. A change to one is made to the other, and tested here.
+ * {@code lhDhViewZ}, {@link #broughtTo} its {@code lhBroughtTo}. A change to one is made to the other, and tested here.
  */
 public final class DepthMath {
     private DepthMath() {

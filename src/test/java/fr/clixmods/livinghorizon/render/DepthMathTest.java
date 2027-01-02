@@ -578,6 +578,12 @@ class DepthMathTest {
                 }
             }
         }
+        // Distant Horizons 3.3.0 and 3.3.1 take 0 for sky in a depth that is not reversed: right in front of the
+        // camera once filtered, whichever range they read it in.
+        for (boolean zeroToOne : new boolean[]{true, false}) {
+            float[] usual = DepthMath.terms(0.05f, 2048f, false, zeroToOne);
+            assertTrue(DepthMath.distance(usual[0], usual[1], zeroToOne, trace) < 1f);
+        }
         // What it replaces: an emptied pixel with a trace of the ground behind it is ground far past any fade.
         float[] terms = DepthMath.terms(0.05f, 2048f, true, true);
         float ground = DepthMath.depth(terms[0], terms[1], true, 60f);

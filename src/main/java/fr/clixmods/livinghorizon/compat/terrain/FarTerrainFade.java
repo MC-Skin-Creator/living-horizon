@@ -21,6 +21,11 @@ public interface FarTerrainFade {
         return gameSky();
     }
 
+    /** Whether a fade that takes {@code empty} for sky reads the game's depth another way than the game lays it out. */
+    static boolean misreads(float empty) {
+        return empty != gameSky();
+    }
+
     /** The depth of the game's sky this frame. */
     static float gameSky() {
         return DepthFar.reversed() ? 0.0f : 1.0f;
