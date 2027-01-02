@@ -183,7 +183,7 @@ final class GuessMeeting {
     /** A real mob's variant, as the server shares it; 0 where its data does not read. */
     private static int coat(Entity real, String type, ClientLevel level) {
         try {
-            return MobKinds.variant(type, EntityNbt.save(real, level));
+            return SavedVariant.of(type, EntityNbt.save(real, level));
         } catch (RuntimeException e) {
             return 0;
         }

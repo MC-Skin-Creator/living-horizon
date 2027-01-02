@@ -1,14 +1,16 @@
 name: publish
 
-# Puts a version already released on GitHub on one platform: Modrinth, CurseForge or
-# Nexus Mods. The release calls it once per platform, so each one stands alone: a
+# Puts a version already released on GitHub on one platform: Modrinth, CurseForge,
+# Nexus Mods or Hangar (PaperMC's, the server plugin alone). The release calls it once per platform, so each one stands alone: a
 # failure on one is re-run ("Re-run failed jobs") without publishing the others again
 # or announcing the release twice. It can also be started by hand for a version and a
 # platform (Actions > publish > Run workflow), when a platform was missed.
 #
 # The jars come from the GitHub release itself, never from the release run's
 # artifacts, which expire after a day. Without the token or the id of the platform,
-# nothing is published and nothing fails.
+# nothing is published and nothing fails. The server plugin (plugins/) goes with the mod's
+# jars on Modrinth (same project, Paper, Purpur, Folia, Spigot and Bukkit loaders) and Nexus Mods, to CurseForge's
+# Bukkit section only once CURSEFORGE_PLUGIN_ID names a project there, and alone to Hangar.
 on:
   workflow_call:
     inputs:
@@ -32,6 +34,7 @@ on:
           - modrinth
           - curseforge
           - nexus
+          - hangar
 
 permissions:
   contents: read
@@ -55,12 +58,14 @@ jobs:
           MODRINTH: ${{ secrets.MODRINTH_TOKEN != '' && vars.MODRINTH_ID != '' }}
           CURSEFORGE: ${{ secrets.CURSEFORGE_TOKEN != '' && vars.CURSEFORGE_ID != '' }}
           NEXUS: ${{ secrets.NEXUSMODS_TOKEN != '' && vars.NEXUSMODS_ID != '' }}
+          HANGAR: ${{ secrets.HANGAR_TOKEN != '' && vars.HANGAR_PROJECT != '' }}
         run: |
           set -euo pipefail
           case "$PLATFORM" in
             modrinth) enabled=$MODRINTH ;;
             curseforge) enabled=$CURSEFORGE ;;
             nexus) enabled=$NEXUS ;;
+            hangar) enabled=$HANGAR ;;
             *) echo "::error::Unknown platform: ${PLATFORM}"; exit 1 ;;
           esac
           if [ "$enabled" != 'true' ]; then
@@ -76,9 +81,25 @@ jobs:
           ref: v${{ inputs.version }}
 
       - name: List the targets
+        # The mod's targets and the server plugin's jar; Hangar takes the plugin alone, and
+        # CurseForge takes it only into a project of its own (its Bukkit section).
         if: steps.platform.outputs.enabled == 'true'
         id: targets
-        run: echo "targets=$(python3 .github/scripts/release-targets.py)" >> "$GITHUB_OUTPUT"
+        env:
+          CURSEFORGE_PLUGIN: ${{ vars.CURSEFORGE_PLUGIN_ID != '' }}
+        run: |
+          set -euo pipefail
+          targets=$(python3 .github/scripts/release-targets.py --plugins | python3 -c '
+          import json, os, sys
+          targets = json.load(sys.stdin)
+          platform = os.environ["PLATFORM"]
+          plugin = lambda target: target["node"].startswith("plugin-")
+          if platform == "hangar":
+              targets = [t for t in targets if plugin(t)]
+          elif platform == "curseforge" and os.environ["CURSEFORGE_PLUGIN"] != "true":
+              targets = [t for t in targets if not plugin(t)]
+          print(json.dumps(targets))')
+          echo "targets=${targets}" >> "$GITHUB_OUTPUT"
 
       - name: Read the changelog
         # This version's section of changelog/en.md, dated by the release, for the
@@ -137,10 +158,16 @@ jobs:
           suffix=''
           [ "$LOADER" = fabric ] || suffix="-${LOADER}"
           jar=''
-          while read -r mc; do
-            name="livinghorizon-${VERSION}+mc${mc}${suffix}.jar"
+          if [ "$LOADER" = paper ]; then
+            # The server plugin: one jar for every game version.
+            name="livinghorizon-plugin-${VERSION}.jar"
             if grep -qxF "$name" <<<"$assets"; then jar=$name; fi
-          done <<<"$RELEASES"
+          else
+            while read -r mc; do
+              name="livinghorizon-${VERSION}+mc${mc}${suffix}.jar"
+              if grep -qxF "$name" <<<"$assets"; then jar=$name; fi
+            done <<<"$RELEASES"
+          fi
           if [ -z "$jar" ]; then
             echo "::error::v${VERSION} has no jar for this target."
             exit 1
@@ -161,6 +188,18 @@ jobs:
           RELEASES: ${{ matrix.target.releases }}
         run: |
           set -euo pipefail
+          if [ "$LOADER" = paper ]; then
+            # The server plugin: a version number of its own on Modrinth, beside the mod's.
+            first=$(head -n1 <<<"$RELEASES")
+            last=$(tail -n1 <<<"$RELEASES")
+            {
+              echo "version=${VERSION}+paper"
+              echo "label=Paper plugin"
+              echo "nexus_name=Living Horizon (Paper plugin)"
+              echo "nexus_description=Server plugin for Paper, Purpur, Pufferfish, Leaf, Spigot and Folia, Minecraft ${first} to ${last}: shares distant players and mobs with the players who have the mod. Unzip it and put the .jar in the server's plugins folder."
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           full=$(basename "$JAR" .jar)
           full=${full#livinghorizon-}
           game=${full#*+mc}
@@ -206,32 +245,34 @@ jobs:
           name: Living Horizon ${{ inputs.version }} (${{ steps.name.outputs.label }})
           version: ${{ steps.name.outputs.version }}
           version-type: ${{ matrix.target.type }}
-          loaders: ${{ matrix.target.loader }}
+          # The plugin runs on Paper, its forks (Purpur is the one Modrinth lists apart), Folia and Spigot.
+          loaders: ${{ matrix.target.loader == 'paper' && 'paper purpur folia spigot bukkit' || matrix.target.loader }}
           game-versions: ${{ matrix.target.releases }}
           # Fabric and Quilt ask for the Fabric API, which Quilt runs as it runs any Fabric
           # mod; Voxy and Distant Horizons are both optional, alike. NeoForge and
           # Forge ask for nothing. Mod Menu is not asked for: the mod only uses its API
-          # for the settings button.
+          # for the settings button. The server plugin asks for nothing.
           dependencies: |
             ${{ (matrix.target.loader == 'fabric' || matrix.target.loader == 'quilt') && 'fabric-api(required){modrinth:P7dR8mSH}' || '' }}
             ${{ (matrix.target.loader == 'fabric' || matrix.target.loader == 'quilt') && 'voxy(optional){modrinth:fxxUqruK}' || '' }}
-            distanthorizons(optional){modrinth:uCdwusMi}
+            ${{ matrix.target.loader != 'paper' && 'distanthorizons(optional){modrinth:uCdwusMi}' || '' }}
           # The player changelog of this version, in the Changelog tab.
           changelog: ${{ needs.prepare.outputs.changelog }}
 
       - name: Publish to CurseForge
         # CurseForge's upload key cannot list the files already there: re-run only the
         # targets that failed.
+        # The server plugin goes to a project of its own, in CurseForge's Bukkit section.
         if: inputs.platform == 'curseforge'
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          curseforge-id: ${{ vars.CURSEFORGE_ID }}
+          curseforge-id: ${{ matrix.target.loader == 'paper' && vars.CURSEFORGE_PLUGIN_ID || vars.CURSEFORGE_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: ${{ steps.jar.outputs.jar }}
           name: Living Horizon ${{ inputs.version }} (${{ steps.name.outputs.label }})
           version: ${{ steps.name.outputs.version }}
           version-type: ${{ matrix.target.type }}
-          loaders: ${{ matrix.target.loader }}
+          loaders: ${{ matrix.target.loader == 'paper' && 'bukkit' || matrix.target.loader }}
           game-versions: ${{ matrix.target.releases }}
           dependencies: |
             ${{ (matrix.target.loader == 'fabric' || matrix.target.loader == 'quilt') && 'fabric-api(required){curseforge:306612}' || '' }}
@@ -255,6 +296,23 @@ jobs:
           zip -j "$zip" "$JAR"
           node .github/scripts/nexus-publish.js file \
             --file "$zip" --name "$NAME" --version "$VERSION" --description "$DESCRIPTION"
+
+      - name: Publish to Hangar
+        # The server plugin alone, on PaperMC's own platform; a version already there is left
+        # alone (hangar-publish.js asks first).
+        if: inputs.platform == 'hangar'
+        env:
+          HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
+          HANGAR_PROJECT: ${{ vars.HANGAR_PROJECT }}
+          JAR: ${{ steps.jar.outputs.jar }}
+          RELEASES: ${{ matrix.target.releases }}
+          CHANNEL: ${{ matrix.target.type == 'release' && 'Release' || 'Beta' }}
+          NOTES: ${{ needs.prepare.outputs.changelog }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$NOTES" > notes.md
+          node .github/scripts/hangar-publish.js --file "$JAR" --version "$VERSION" --channel "$CHANNEL" \
+            --releases "$RELEASES" --notes notes.md
 
   # The Nexus page's changelog, once per release rather than once per file. It does not
   # wait for the files, so a file re-run never posts it again; and a version whose

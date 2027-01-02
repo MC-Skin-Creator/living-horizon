@@ -41,17 +41,21 @@ import java.util.UUID;
  * Version 6 adds, after which part of their list a message is, whether the server lets a client
  * list the players who logged off in its player list (Tab): version 5 takes them as listed.
  * Version 7 adds, after that, whether a client may point at them on the locator bar: from an
- * older version, not known.
+ * older version, not known. Version 8 adds the {@link #WORLD} message, which version 7 leaves unread.
+ *
+ * <p>The server plugins ({@code plugins/}) build this class from these sources too and send the
+ * same bytes: a change to the layout reaches them at once, and {@code PositionsMessageTest} runs
+ * against their copy as well.
  */
 public final class PositionsMessage {
     /** The layout written here. */
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
     /** The oldest version that reads what is written here: a reader of it or newer skips what it does not know. */
-    static final int READABLE_FROM = 3;
+    public static final int READABLE_FROM = 3;
     /** The layout of the server's own file ({@link #saved}), apart from the messages'. */
-    static final int FILE_VERSION = 4;
+    public static final int FILE_VERSION = 4;
     /** The oldest version that reads the file written here. */
-    static final int FILE_READABLE_FROM = 3;
+    public static final int FILE_READABLE_FROM = 3;
     /** The layout before this one: the three dimensions of the game by number, any other as 3. */
     static final int LEGACY = 2;
     /** What version 2 meant by dimensions 0, 1 and 2; 3 was any other one, which cannot be told apart. */
@@ -68,6 +72,14 @@ public final class PositionsMessage {
      * leave a kind they do not know unread.
      */
     public static final byte SEED = 3;
+    /**
+     * Which world the server runs, as a name of its own that stays the same from one start to the
+     * next ({@link #world}): the servers behind one proxy share its address, and a client keeps
+     * what each one showed it apart by this name. Versions before it leave it unread.
+     */
+    public static final byte WORLD = 4;
+    /** Past this many characters, a world's name is cut: it names a file on the client. */
+    public static final int MAX_WORLD = 64;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Living Horizon");
     /** Bytes before the dimensions: the two versions and the kind. */
@@ -175,9 +187,15 @@ public final class PositionsMessage {
      * logged off come in {@code part} of a list that may take several messages; null for the others.
      * {@code listed}: with them, whether the server lets a client list them in its player list (Tab).
      * {@code located}: whether it lets a client point at them on the locator bar; null when it does not say.
+     * {@code world}: the name of the server's world, in a {@link #WORLD} message.
      */
     public record Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
-                          @Nullable Seed seed, boolean listed, @Nullable Boolean located) {
+                          @Nullable Seed seed, boolean listed, @Nullable Boolean located, @Nullable String world) {
+        public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs, @Nullable Part part,
+                       @Nullable Seed seed, boolean listed, @Nullable Boolean located) {
+            this(kind, players, mobs, part, seed, listed, located, null);
+        }
+
         public Decoded(byte kind, @Nullable List<Player> players, @Nullable Mobs mobs) {
             this(kind, players, mobs, null, null, true, null);
         }
@@ -220,6 +238,17 @@ public final class PositionsMessage {
             encoder.writeTable(out);
             writeRecord(out, head -> head.writeLong(seed.seed()));
             list.writeTo(out);
+        });
+    }
+
+    /** The message that names the server's world ({@link #WORLD}), cut to {@link #MAX_WORLD} characters. */
+    public static byte[] world(String name) {
+        String cut = name.length() > MAX_WORLD ? name.substring(0, MAX_WORLD) : name;
+        return write(VERSION, READABLE_FROM, out -> {
+            out.writeByte(WORLD);
+            // No dimension: an empty table, as every message has one.
+            writeVarint(out, 0);
+            writeRecord(out, head -> head.writeUTF(cut));
         });
     }
 
@@ -445,6 +474,10 @@ public final class PositionsMessage {
                 }
                 return new Decoded(kind, null, null, null, new Seed(seed, List.copyOf(grounds)));
             }
+            if (kind == WORLD) {
+                String world = readRecord(in).readUTF();
+                return world.isEmpty() ? null : new Decoded(kind, null, null, null, null, true, null, world);
+            }
             return null;
         } catch (IOException | RuntimeException e) {
             return null;
@@ -454,7 +487,7 @@ public final class PositionsMessage {
     // --- The server's file ---------------------------------------------------------------
 
     /** The server's own file: every player and every mob it knows, in the same layout, whatever its size. */
-    static byte[] saved(List<Player> players, List<Mob> mobs) {
+    public static byte[] saved(List<Player> players, List<Mob> mobs) {
         Encoder encoder = new Encoder(Integer.MAX_VALUE, 0);
         Records playerList = encoder.list();
         for (Player player : players) encoder.add(playerList, out -> writePlayer(out, encoder, player));
@@ -471,7 +504,7 @@ public final class PositionsMessage {
      * The server's file read back: the players and the mobs, or null when it does not read. A
      * file of version 2 leaves out those it put in a dimension it could not name.
      */
-    static @Nullable Saved readSaved(byte[] data) {
+    public static @Nullable Saved readSaved(byte[] data) {
         Format format = format(data);
         if (format == null || !format.readableBy(FILE_VERSION)) return null;
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
@@ -487,7 +520,7 @@ public final class PositionsMessage {
         }
     }
 
-    record Saved(List<Player> players, List<Mob> mobs) {
+    public record Saved(List<Player> players, List<Mob> mobs) {
     }
 
     // --- Writing -------------------------------------------------------------------------
