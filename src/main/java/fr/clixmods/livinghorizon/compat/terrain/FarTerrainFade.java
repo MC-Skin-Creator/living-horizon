@@ -13,8 +13,9 @@ public interface FarTerrainFade {
     boolean active();
 
     /**
-     * The depth its fade takes for sky in the game's picture, and leaves alone: what our figures are
-     * given while it runs. The game's own, unless that version reads the game's depth another way.
+     * The depth its fade takes for sky in the game's picture, and leaves alone. The game's own, unless that
+     * version reads the game's depth another way: our figures are then given this while it runs, and
+     * otherwise a depth in front of where it starts.
      */
     default float empty() {
         return gameSky();

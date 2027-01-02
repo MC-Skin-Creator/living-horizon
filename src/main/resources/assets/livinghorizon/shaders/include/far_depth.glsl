@@ -22,6 +22,22 @@ float lhBroughtTo(float depth, vec2 terms, bool zeroToOne, float away, float to)
     return lhGameDepth(-lhDistance(depth, terms, zeroToOne) * to / away, terms, zeroToOne);
 }
 
+// Blocks from the camera: every Distant Horizons starts its fade at 24 or farther, (near plane + 16) * 1.5.
+const float LH_UNFADED = 20.0;
+
+// Whether the fade could reach a depth of the game's, seen at at (0..1 from the bottom left corner)
+// through the inverse of its view-projection; brought is then that depth in front of where the fade starts.
+//
+// Never the sky's depth instead: the fade reads the game's depth with a linear filter, and a trace of a
+// neighbour's made such a pixel ground at the end of the world, faded out completely, a rim along the
+// entities' outline.
+bool lhOutOfFade(float depth, vec2 at, mat4 inverseViewProjection, vec2 terms, bool zeroToOne, out float brought) {
+    vec4 point = inverseViewProjection * vec4(at * 2.0 - 1.0, zeroToOne ? depth : depth * 2.0 - 1.0, 1.0);
+    float away = length(point.xyz / point.w);
+    brought = lhBroughtTo(depth, terms, zeroToOne, away, LH_UNFADED);
+    return away > LH_UNFADED;
+}
+
 // Distant Horizons' stored depth d back to view-space z (negative in front of the camera).
 // dh: its projection's terms a and b, 1 when its depth is -1..1, its empty depth. With its whole
 // projection's inverse known (exact), through that: view bobbing moves its depth too. at: where
