@@ -29,6 +29,7 @@ Create > Project > **Mod**.
 | License | **Custom license**, link to the `LICENSE` file of the repository (Living Horizon License) |
 | Issue tracker | `https://github.com/MC-Skin-Creator/living-horizon/issues` |
 | Source code | `https://github.com/MC-Skin-Creator/living-horizon` |
+| Website | `https://livinghorizon.app` |
 | Discord | `https://discord.gg/THSV9dexNj` |
 | Wiki | empty until it exists |
 | Donation | your link (Ko-fi, GitHub Sponsors, Patreon, PayPal), labelled as support for you |
@@ -110,6 +111,8 @@ format the headings and lists.
 **Living Horizon** shows mobs and players far past your render distance. It draws them on
 the game's terrain and on the terrain of **Voxy** and **Distant Horizons**. It can also help
 performance: you can lower your simulation distance and still see a living world.
+
+Website: [livinghorizon.app](https://livinghorizon.app)
 
 > ⚠️ **This is a beta, so expect bugs.** I mainly play on 1.21.11 with Voxy, and it works
 > there. I have not tested every loader and game version. Found a bug? Tell me on the
