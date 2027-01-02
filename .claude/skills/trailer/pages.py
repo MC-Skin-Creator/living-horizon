@@ -49,6 +49,7 @@ class Clip:
     still: tuple[str, int]  # shot, frame
     gif: tuple[int, int] | None = None  # the frames of the clip that the GIF keeps
     fast: float = 1  # how many times faster the GIF goes
+    calm: int | None = None  # the frame from which it goes at its own speed all the same: there is something to read
     texts: list[Text] | None = None  # in place of the film's own
     labels: list[Label] | None = None
     keeps: tuple[str, ...] = ()  # what else of the film's words it keeps
@@ -69,14 +70,14 @@ def low(en: str, start: float, end: float) -> Text:
 
 CLIPS = [
     Clip("distance-comes-alive", "Mobs past your simulation distance, on the blocks rendered by Voxy or Distant Horizons.",
-         [("opening", 760, 1340)], ("opening", 1290), (90, 430), 1.8,
-         [low("Blocks far away, *but no mobs.*", 20.6, 23.9), low("With Living Horizon, *mobs as far as you want.*", 28, 37.1)]),
+         [("opening", 700, 1340)], ("opening", 1290), (150, 490), 1.8,  # the GIF starts once the first words are gone
+         texts=[low("Blocks far away, *but no mobs.*", 19.6, 23.6), low("With Living Horizon, *mobs as far as you want.*", 25.5, 37.1)]),
     Clip("village-1500-blocks", "A village and its villagers, 1,500 blocks away.",
          [("village", 24, 420)], ("village", 330), (0, 340), 1.25),
     Clip("pillager-patrol", "See a pillager patrol before it sees you.", [("pillagers", 10, 284)], ("pillagers", 170)),
     Clip("wild-horses-spyglass", "A wild horse, found with a spyglass 345 blocks away.", [("spyglass", 36, 144), ("horses", 24, 142)], ("spyglass", 120)),
     Clip("distance-is-yours", "You choose the mob render distance: 3,000 blocks, more, or no limit.",
-         [("daisy", 0, 676)], ("daisy", 12), None, 2.2, keeps=("texts", "sliders", "counter")),
+         [("daisy", 0, 676)], ("daisy", 12), None, 2.2, 470, keeps=("texts", "sliders", "counter")),
     Clip("nether-ghasts", "Ghasts in the Nether, beyond the simulation distance.", [("ghasts", 0, 284)], ("ghasts", 210),
          texts=[low("Ghasts *beyond the simulation distance.*", 0.6, 7.6)], labels=[Label("ghast", en_fr("Ghast", "Ghast"), 1.4, 7.7)]),
     Clip("nether-piglins", "Piglins on the other side of the lava.", [("piglins", 10, 284)], ("piglins", 236)),
@@ -257,16 +258,21 @@ def compared(one: Versus) -> None:
     film.close()
 
 
-def asked(first: int, last: int, fast: float, step: int) -> list[int]:
-    return [first + round(k * step * fast) for k in range(int((last - first) / (step * fast)))]
+def asked(step: int, first: int, last: int, fast: float, calm: int | None) -> list[int]:
+    """The frames of a clip that its GIF keeps."""
+    out, i = [], float(first)
+    while i < last:
+        out.append(int(i))
+        i += step * (fast if calm is None or i < calm else 1)
+    return out
 
 
-def moving(film, kept: dict[int, tuple], first: int, last: int, fast: float, file) -> str:
+def moving(film, kept: dict[int, tuple], pace: tuple, file) -> str:
     """The GIF: as large and as smooth as it may be. The weight of one tried tells how large the next can be."""
     wide, step = WIDEST, STEPS[0]
     for _ in range(4):
         frames = []
-        for i in asked(first, last, fast, step):
+        for i in asked(step, *pace):
             shot, f, take, data = kept[i]
             frame = cv2.resize(cv2.imdecode(data, cv2.IMREAD_COLOR), (wide, wide * 9 // 16), interpolation=cv2.INTER_AREA)
             frames.append(film.write(frame, shot, f, take))
@@ -275,7 +281,7 @@ def moving(film, kept: dict[int, tuple], first: int, last: int, fast: float, fil
             break
         per = file.stat().st_size / len(frames) / wide ** 2
         for step in [s for s in STEPS if s >= step]:
-            most = 0.97 * HEAVIEST["gif"] / per / len(asked(first, last, fast, step))
+            most = 0.97 * HEAVIEST["gif"] / per / len(asked(step, *pace))
             if most >= (720 if step == STEPS[0] else 600) ** 2:  # from 720 on, a label's letters are twice as large
                 break
         wide = min(wide - 16, int(most ** 0.5) // 16 * 16)
@@ -291,7 +297,7 @@ def make(name: str, alone: str = "") -> str:
         if not alone:
             compared(one)
         film = Comparison(one, 1080)
-        first, last, fast = 0, len(film.frames), 1.0
+        pace = 0, len(film.frames), 1, None
     else:
         if not alone:
             shot, f = one.still
@@ -299,10 +305,10 @@ def make(name: str, alone: str = "") -> str:
             still(cv2.resize(film.picture(0)[3], (1920, 1080), interpolation=cv2.INTER_AREA), OUT / f"{name}.jpg")
             film.close()
         film = Film(one, 1080)
-        (first, last), fast = one.gif or (0, len(film.frames)), one.fast
-    sampled = {i for step in STEPS for i in asked(first, last, fast, step)} if alone != "mp4" else set()
+        pace = *(one.gif or (0, len(film.frames))), one.fast, one.calm
+    sampled = {i for step in STEPS for i in asked(step, *pace)} if alone != "mp4" else set()
     kept = {i: packed(*film.picture(i)) for i in sorted(sampled)} if alone == "gif" else video(film, OUT / f"{name}.mp4", sampled)
-    told = f"gif {moving(film, kept, first, last, fast, OUT / f'{name}.gif')}; " if kept else ""
+    told = f"gif {moving(film, kept, pace, OUT / f'{name}.gif')}; " if kept else ""
     film.close()
     return f"{name}: {told}mp4 {(OUT / f'{name}.mp4').stat().st_size / MIB:.1f} MB, {len(film.frames) / FPS:.1f} s; {time.time() - began:.0f} s"
 

@@ -113,10 +113,10 @@ asks to be written to before a commercial use, which the author of the mod is to
   In `build/trailer/` on the first machine:
   `living-horizon-trailer-en.mp4`, in 1440p as it was filmed, for YouTube, and `living-horizon-trailer-en-1080p.mp4`.
   The words are still in both languages: `--language en,fr` makes the French one too.
-- **The pages**: every file of `pages.py` was made in that look and sent on 28 December 2026, and three of them once more
-  on 2 January 2027, for the same frames (`distance-comes-alive`, `distance-is-yours`, `pillager-patrol`). Their takes
-  hold no easter egg: `horses_plain` and `birds_plain` stand there for the film's `horses` and `birds`. Their words have
-  followed the site's since: the files made before still carry the old ones.
+- **The pages**: every file of `pages.py` was made in that look and sent on 28 December 2026. On 2 January 2027 the ten
+  clips whose words now follow the site's were made again and sent, GIF and video: all the features but
+  `wild-horses-spyglass` and `works-with`, which say what they said, as the comparisons and the stills do. Their takes
+  hold no easter egg: `horses_plain` and `birds_plain` stand there for the film's `horses` and `birds`.
 - The takes stay on the machine that filmed them, in the folder its `build/trailer/heavy.txt` names, one folder per
   look. Elsewhere all of it is filmed again with the table of `SKILL.md` ("All of it again").
 - **The music**: nobody but a meter has listened to how its bars are joined. Mojang allows in videos the tracks of its list
