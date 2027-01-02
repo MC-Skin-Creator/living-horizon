@@ -5,7 +5,7 @@ long, what differs) and the edit its cuts, words, labels and sounds: one clock f
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 FPS, BEAT, BAR = 60, 36, 144
 
@@ -250,12 +250,16 @@ TAKES = {
     "compat_complementary": Film("compat", 288, 72, pack="complementary"),
     "compat_solas": Film("compat", 360, 72, pack="solas"),
 }
-# For the pages of the mod (pages.py), never in the film: the same four seconds twice, with the mod and without, from a
-# camera held where the scene has it at that second. Without it is the game as it is: its own mobs near the camera stay.
+# For the pages of the mod (pages.py), never in the film. None of them shows an easter egg: where the film's take hides
+# one, they have a take of their own.
+PLAIN_TAKES = {take: f"{take}_plain" for take in ("horses", "birds")}
+TAKES |= {plain: replace(TAKES[take], args={**TAKES[take].args, "eggs": []}) for take, plain in PLAIN_TAKES.items()}
+# And the same four seconds twice, with the mod and without, from a camera held where the scene has it at that second.
+# Without it is the game as it is: its own mobs near the camera stay.
 HELD = {"opening": 19.0, "village": 5.6, "pillagers": 3.4, "ghasts": 4.2, "endermen": 5.9, "camp": 2.6, "birds": 2.4}
 for _name, _at in HELD.items():
-    TAKES |= {f"{_name}_with": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at}),
-              f"{_name}_without": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at, **NO_LIFE, "resting": [], "flocks": [], "marks": {}})}
+    TAKES |= {f"{_name}_with": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at, "eggs": []}),
+              f"{_name}_without": Film(_name, round(_at * FPS), 4 * FPS, {"held": _at, "eggs": [], **NO_LIFE, "resting": [], "flocks": [], "marks": {}})}
 
 # How far away the land of a take is comes from another one of the same moment: the mod reads the far
 # terrain's depth, and that take was filmed without the mod.
@@ -269,12 +273,15 @@ LOOKS: dict[str, dict] = {
     **{take: NOON for take in ("open_near", "open_far", "open_life", "opening_with", "opening_without", "players")},
     "lookout": {"air": (0.10, 0.10, 0.10), "light": 1.08},
     "horses": {"air": (0.10, 0.10, 0.10), "light": 1.16},
+    # The air of three kilometres goes as the lens gets there.
+    "daisy": {"then": [(424, 458, {"air": (0.16, 0.175, 0.205), "light": 1.04, "contrast": 0.2, "colour": 0.98})]},
     # The other packs, each as its author drew it, only as clear as the next.
     "compat_voxy": {"light": 0.95, "gamma": 1.12, "contrast": 0.35, "colour": 1.35},
     "compat_bsl": {"clear": 0.35, "lift": 1.12, "contrast": 0.35, "colour": 1.12},
     "compat_complementary": {"clear": 0.4, "lift": 1.12, "contrast": 0.4, "colour": 1.1},
     "compat_solas": {"clear": 0.5, "lift": 1.1, "contrast": 0.45, "colour": 1.12},
 }
+LOOKS |= {plain: LOOKS[take] for take, plain in PLAIN_TAKES.items() if take in LOOKS}
 # "clear" takes the haze off where it is, as thick as it is there, and "lift" gives the light it took. "green" is
 # how far a green may stand out from the two other colours before it is held back: Voxy and Distant Horizons
 # draw sugar cane and bamboo in one that glows.

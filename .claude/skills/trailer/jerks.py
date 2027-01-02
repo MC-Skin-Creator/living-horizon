@@ -7,7 +7,8 @@
 Points of the picture are followed for two thirds of a second. The camera's own movement taken off (its place is
 written beside a take), the way of each should be a curve. Several points of one place off theirs together are
 said, with how far and how often: players shared five times a second were off by 12 pixels every 14 frames. A
-leg or a wing is off by two or three: look at the frames before filming anything again.
+leg or a wing is off by two or three: look at the frames before filming anything again. A finished film says
+nothing of its camera, whose quick moves read there as jerks every ten frames: look through the takes for those.
 """
 from __future__ import annotations
 

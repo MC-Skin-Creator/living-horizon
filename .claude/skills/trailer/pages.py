@@ -8,9 +8,10 @@ and a still, then the same view without the mod and with it.
     python pages.py --list             what there is, and the words to put beside each
     python pages.py --zip              puts them in archives light enough to be sent
 
-They come from the film's takes, filmed without the mod's easter eggs (trailer.py film ... --no-eggs): its pages give
-none away. A GIF weighs less than 5 MB, which is what Modrinth's gallery takes, and a still less than one, for a
-description. A video keeps its sharpness first: one of five seconds stays under 10 MB, as GitHub and Discord ask.
+They come from the film's takes, and from some of their own where the film hides an easter egg (storyboard.PLAIN_TAKES):
+the mod's pages give none away. A GIF weighs less than 5 MB, which is what Modrinth's gallery takes, and a still less
+than one, for a description. A video keeps its sharpness first: one of five seconds stays under 10 MB, as GitHub and
+Discord ask.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from dataclasses import dataclass, field, replace
 import cv2
 import numpy as np
 
+import scenes
 import storyboard as story
 import words
 from edit import Cutter
@@ -100,6 +102,14 @@ VERSUS = [
 # --- What is shown ------------------------------------------------------------------------------
 
 
+def plain(take: str) -> str:
+    """The take that stands for one of the film's: the same, or its own where the film's hides an easter egg."""
+    take = story.PLAIN_TAKES.get(take, take)
+    film = story.TAKES[take]
+    assert not {**scenes.SCENES[film.scene].args, **film.args}.get("eggs"), f"{take} hides an easter egg: give the pages a take of their own"
+    return take
+
+
 class Film:
     """A clip, frame by frame; what is written on it is written at the size it is asked for."""
 
@@ -111,7 +121,7 @@ class Film:
         shot, clip = next(s for s in story.SHOTS if s.name == name), self.clip
         extras = {k: v for k, v in shot.extras.items() if k in ("cuts", "follows", "spyglass") + clip.keeps}
         texts = clip.texts if clip.texts is not None else [t for t in shot.texts if t.where != "high" or "texts" in clip.keeps or name == "spyglass"]
-        return replace(shot, texts=texts, labels=shot.labels if clip.labels is None else clip.labels, extras=extras,
+        return replace(shot, takes=[(start, plain(take)) for start, take in shot.takes], texts=texts, labels=shot.labels if clip.labels is None else clip.labels, extras=extras,
                        small=shot.small if "small" in clip.keeps else [], sliders=shot.sliders if "sliders" in clip.keeps else [])
 
     def picture(self, i: int) -> tuple[str, int, str, np.ndarray]:
@@ -303,7 +313,7 @@ def ready(one: Clip | Versus) -> bool:
     if isinstance(one, Versus):
         takes = [f"{one.scene}_with", f"{one.scene}_without"]
     else:
-        takes = [take for name, _, _ in one.pieces for shot in story.SHOTS if shot.name == name for _, take in shot.takes if take != "open_near"]
+        takes = [plain(take) for name, _, _ in one.pieces for shot in story.SHOTS if shot.name == name for _, take in shot.takes if take != "open_near"]
     return all((TAKES / f"{take}.mp4").exists() for take in takes)
 
 

@@ -530,9 +530,8 @@ def keep_cast(args: argparse.Namespace) -> None:
     (HERE / "cast.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")
 
 
-def filmed(name: str, height: int, eggs: bool = True) -> dict:
-    """What the film script is asked for a take: the camera at every frame, and the scene as it was thought out; without
-    {eggs}, none of the mod's easter eggs, for the pictures of its pages."""
+def filmed(name: str, height: int) -> dict:
+    """What the film script is asked for a take: the camera at every frame, and the scene as it was thought out."""
     import scenes
     import storyboard as story
     take = story.TAKES[name]
@@ -548,8 +547,6 @@ def filmed(name: str, height: int, eggs: bool = True) -> dict:
     # The player apart from the camera, where the scene has them so.
     player = {"player": {"keys": [[k[0], *map(float, view[0]), *map(float, view[1]), 70.0, 0.0] for k in keys for view in (scene.player(k[0]),)], "in": True, "out": True}} if scene.player else {}
     asked["again"] = max(scenes.AGAIN, asked.get("again", 0))
-    if not eggs:
-        asked.pop("eggs", None)
     return {"dimension": scene.world, **({"time": scene.time} if scene.time is not None else {}), **asked, "settings": settings,
             "file": str(TAKES / "filming" / f"{name}.mp4"), "width": height * 16 // 9, "height": height, "fps": story.FPS, "codec": CODEC, "start": start, "frames": take.frames,
             "lead": lead, "track": {"keys": keys, "in": True, "out": True}, **player}
@@ -615,7 +612,7 @@ def film(args: argparse.Namespace) -> None:
     for name in args.takes:
         take = story.TAKES[name]
         dress(scenes.PACKS[take.pack or scenes.SCENES[take.scene].pack], scenes.SCENES[take.scene])
-        wanted = {**filmed(name, args.height, not args.no_eggs), **({"doubles": args.doubles} if args.doubles else {})}
+        wanted = {**filmed(name, args.height), **({"doubles": args.doubles} if args.doubles else {})}
         for codec in (CODEC, CODEC, CODEC_CPU):
             try:
                 report = play("Film", {**wanted, "codec": codec})
@@ -676,7 +673,6 @@ def main() -> int:
     one.add_argument("--height", type=int, default=1440)
     one.add_argument("--doubles", default="", help="a kind of mob: lists every figure of it halfway through")
     one.add_argument("--wait", type=float, default=100)
-    one.add_argument("--no-eggs", action="store_true", help="without the easter eggs, for the pictures of the mod's pages")
     one.set_defaults(call=film)
     one = commands.add_parser("stop")
     one.set_defaults(call=lambda args: say(str(ask({"stop": True}, 10))))

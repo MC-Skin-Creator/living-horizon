@@ -277,7 +277,8 @@ public final class Film implements Script {
 
         @Override
         public float near() {
-            return (float) asked.number("near", Double.NaN);
+            // Until "nearFrom" the lens may still have something close to it.
+            return asked.start + drawn < asked.number("nearFrom", -1e9) ? Float.NaN : (float) asked.number("near", Double.NaN);
         }
 
         @Override

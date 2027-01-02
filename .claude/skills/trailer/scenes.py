@@ -103,7 +103,8 @@ class Scene:
 # --- The Overworld ------------------------------------------------------------------------------
 
 FLEECE = ['{Color:0b}'] * 11 + ['{Color:8b}', '{Color:0b}', '{Color:15b}', '{Color:0b}', '{Color:12b}', '{Color:7b}']
-COATS = [2, 3 | 1 << 8, 1, 6, 4 | 1 << 8, 2 | 2 << 8, 0, 5 | 3 << 8, 3, 6 | 1 << 8, 1 | 2 << 8, 4]
+# Each of one colour: the white markings of a horse the mod draws speckle under Photon with Voxy (issue 585).
+COATS = [2, 3, 1, 6, 4, 2, 0, 5, 3, 6, 1, 4]
 HORSES = [f'{{Variant:{coat}}}' for coat in COATS]
 STILL = '{attributes:[{id:"minecraft:movement_speed",base:0.0d}]}'
 
@@ -495,7 +496,7 @@ ISLANDS = curve([(0, (1222, 70, 110), (1206, 64, -40), 66), (1.6, (1212, 80, 82)
 # One line of sight from the end of that flight: the next island, one far behind it, one on the horizon. The last
 # two Endermen are the mod's own guesses, on land no one has walked: where they stand comes from the seed.
 EYRIE = (1238.0, 104.0, -10.0)
-FIRST, SECOND, THIRD = (1206.5, 59.0, -124.5), (1078.5, 61.0, -537.5), (810.5, 60.0, -1443.5)
+FIRST, SECOND, THIRD = (1206.5, 59.0, -124.5), (1044.5, 59.0, -597.5), (810.5, 60.0, -1443.5)
 # Real ones on the islands nearby, the first of the three among them, who does not walk off; past those are the
 # ones the mod guesses, on every island.
 ENDERMEN = [Group("enders0", "enderman", (1214, 86), 24, 18, gap=5), Group("enders1", "enderman", (1150, -70), 95, 64, gap=6), Group("enders2", "enderman", (1330, -60), 90, 48, gap=6),
@@ -511,7 +512,7 @@ def endermen(t: float) -> View:
     return glances(eye, t, [
         (0, 0, lambda t: tuple(np.asarray(eye) + ahead), lambda t: rise[2]),
         (4.6, 5.45, lambda t: (FIRST[0], FIRST[1] + 1.6, FIRST[2]), lambda t: 12.5 - 0.4 * (t - 5.4)),
-        (6.5, 7.25, lambda t: (SECOND[0], SECOND[1] + 1.0, SECOND[2]), lambda t: 2.9 - 0.08 * (t - 7.2)),
+        (6.5, 7.25, lambda t: (SECOND[0], SECOND[1] + 1.0, SECOND[2]), lambda t: 2.5 - 0.07 * (t - 7.2)),
         (8.3, 9.05, lambda t: (THIRD[0], THIRD[1] + 0.8, THIRD[2]), lambda t: 1.24 - 0.02 * (t - 9))])
 
 
@@ -607,7 +608,8 @@ SCENES = {
     # The camera leaves so fast that Voxy is a moment late with the water that comes in at the sides: it shows the
     # edges of its pieces, black strokes. Every frame drawn five times has all of it.
     "daisy": Scene(daisy, time=CLEAR + 6000, args={
-        "clouds": 500, "again": 4, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}, "settings": {"stillMobTypes": ["minecraft:cow"]},
+        # Before the lens goes back to her there is nothing near it: her feet sank in the sand as she came.
+        "clouds": 500, "again": 4, "near": 8, "nearFrom": 6.8, "marks": {"daisy": {"group": "daisy", "rank": 0, "up": 1.45}}, "settings": {"stillMobTypes": ["minecraft:cow"]},
         # She shows her face, then looks after whoever leaves. While she is too far to be seen turning she
         # takes the pose she is found in: still, her flank and her face to us.
         "poses": {"daisy": [5.2, -42, -79]},
@@ -620,7 +622,7 @@ SCENES = {
         {"group": f"ghast{k}", **drift(*{5: (58.1, 74, 98.3, 70), 7: (30.8, 81.5, 97.9, 285)}.get(k, place))} for k, place in enumerate(GHASTS)]},
                      options=NETHER),
     "endermen": Scene(endermen, "the_end", args={"clouds": 600, "settings": {"seedMobs": True, "maxDistantMobs": 9000}, "marks": {
-        "first": {"group": "first", "up": 3.1}, "second": {"copy": "81ba41d3-d253-3019-81ba-2b467b470002", "up": 3.1},
+        "first": {"group": "first", "up": 3.1}, "second": {"copy": "c11d8f30-1bf8-387a-b76c-0a1c1e250001", "up": 3.1},
         "third": {"copy": "d9b87cb8-fa13-3fed-80fe-fe1ec4fe0000", "up": 3.1}}}, options=THE_END),
     # Drawn four times, a frame keeps nothing of where the gliders were in the one before.
     "players": Scene(players, time=CLEAR + 3000, args={
@@ -638,7 +640,9 @@ SCENES = {
     "compat": Scene(compat, time=CLEAR + 3000, args={"clouds": 800}, options={"AMBIENT_MULT": "100", "ATM_FOG_MULT": "0.50"}),
     "outro": Scene(outro, time=CLEAR + 12200, args={"clouds": 900, "eggs": [{"egg": 23, "at": [-2969, 145, 890], "yaw": 180, "age": 300, "when": 0, "size": 45}], "marks": {"first": {"online": 0, "up": 0.6}}, "online": [
         {"name": name, "skin": skin, "path": AWAY, "speed": AWAY_SPEED, "from": AWAY_FROM + AWAY_SPEED * SHOWN_LATE, "slot": slot, "glides": True, "gear": {"chest": "minecraft:elytra"}}
-        for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), AWAY_SLOTS)]}, options=air(0.2)),
+        for (name, skin), slot in zip((("Alex", 0), ("Sunny", 16), ("Efe", 2)), AWAY_SLOTS)]},
+                   # Straight into the sun, whose light through the grass turned it the yellow of a highlighter.
+                   options={**air(0.2), "SSS_SHEEN": "false", "SSS_INTENSITY": "0.50"}),
     # So close that the pack's shadows would show their steps on her muzzle: finer ones, over less ground.
     # Her body takes a second to follow her head.
     "button": Scene(button, time=CLEAR + 2600, args={"clouds": 520, "lead": 2.5, "movers": [

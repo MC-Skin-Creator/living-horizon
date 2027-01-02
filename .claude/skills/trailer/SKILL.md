@@ -20,7 +20,7 @@ python trailer.py film village daisy         takes, in 1440p and 60 frames a sec
 python trailer.py stop
 python edit.py --language en,fr              the film, from the takes there are; each picture is made once for both
 python edit.py --shots ghasts,piglins --height 720 --out clip.mp4   a clip of some shots, with their sound
-python trailer.py film village --no-eggs     a take for the mod's pages, without any easter egg
+python trailer.py film horses_plain          a take of the mod's pages: the film's, without what it hides
 python pages.py                              the pages' GIFs, small videos and stills, a feature each (--list, --gifs or --videos alone, --zip)
 ```
 
@@ -80,8 +80,8 @@ to the horizon. Photon and Bare Bones, set and changed for it:
 - **No limit is said with what it is**: a setting, which each player suits to their machine.
 - **The easter eggs stay secret.** `easterEggs` is off in every take but those whose scene asks for one by its
   number (`Eggs`), somewhere one has to look for it. The film never names one, and nothing here, in a commit or
-  in a pull request says more than its number. The mod's pages show none at all: `pages.py` takes what was filmed
-  with `--no-eggs`; film `horses`, `ride`, `birds` and `outro` again without it for the film.
+  in a pull request says more than its number. The mod's pages show none at all: where the film hides one, they have
+  a take of their own (`PLAIN_TAKES` in `storyboard.py`), and `pages.py` refuses any other.
 - **The packs stay on this computer**, those made here included, and so do the films: never committed, never sent.
 - The words follow the project's: *mobs*, *guessed mobs*, *offline players*, no promise the mod does not keep.
 - The last picture says it is not an official Minecraft product.
@@ -103,9 +103,10 @@ neither the edit nor the music; `daisy` and the opening take minutes. Every new 
 
 `setup.json` holds Distant Horizons 3.3.4: the later ones refuse this Iris.
 
-For the pages, with `--no-eggs`: every take but `open_near`, `ride`, `outro` and `button`, then the views held still, one
-without the mod and one with it: `opening`, `village`, `pillagers`, `ghasts`, `endermen`, `camp` and `birds`, each with
-`_without` and `_with` after its name (`HELD` in `storyboard.py`: the second of the path at which the camera stays).
+For the pages: every take but `open_near`, `ride`, `outro` and `button`, `horses_plain` and `birds_plain` in place of
+those two, then the views held still, one without the mod and one with it: `opening`, `village`, `pillagers`,
+`ghasts`, `endermen`, `camp` and `birds`, each with `_without` and `_with` after its name (`HELD` in `storyboard.py`:
+the second of the path at which the camera stays).
 
 In `open_near`, `open_far` and `open_far_depth` nothing lives, not even the game's own mobs near the camera
 (`entities: 0`): `open_life` brings everybody at once, with the light of its wave (`WAVES`).
@@ -132,7 +133,8 @@ Whoever is found by a long zoom keeps still (`ai=False` in its `Group`), and tak
 while it is too far to be seen turning: `poses`, by the name of its mark: from when, its body, its head.
 Low among a herd, `"entities": 0`: the game draws none of its own, only the mod's copies, or each mob near
 the camera turns or nods at once as the game's takes over. A camera high up that looks at mobs a thousand
-blocks away starts to draw farther than the game does (`near`, in blocks, with nothing nearer than that).
+blocks away starts to draw farther than the game does (`near`, in blocks, with nothing nearer than that;
+`nearFrom`, from which second on, where the shot begins close to something).
 At a hundred blocks a second and more the player goes ahead of the camera (the scene's `player`), or the
 edge of the game's own land shows on the water.
 
