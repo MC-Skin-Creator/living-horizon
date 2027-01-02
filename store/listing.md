@@ -324,7 +324,7 @@ All mobs and all players can now be rendered at any distance, in an optimized wa
 
 More pictures, before and after, on [livinghorizon.app](https://livinghorizon.app).
 
-## Distant mobs
+# Distant mobs
 
 ![A village and its villagers, 1,500 blocks away.](https://livinghorizon.app/media/village-1500-blocks-animated.avif)
 
@@ -335,7 +335,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *In single player and on any server.*
 
-## Distant players
+# Distant players
 
 ![Your friends rendered at any distance, if the server has the mod too.](https://livinghorizon.app/media/distant-players-animated.avif)
 
@@ -345,7 +345,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *On LAN, and on servers with the mod.*
 
-## Offline players
+# Offline players
 
 ![Players who logged off stay where they left.](https://livinghorizon.app/media/offline-players-animated.avif)
 
@@ -355,7 +355,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *In single player and on any server.*
 
-## Birds
+# Birds
 
 ![Flocks of birds in the sky.](https://livinghorizon.app/media/birds-animated.avif)
 
@@ -365,14 +365,14 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *In single player and on any server.*
 
-## Optimized rendering
+# Optimized rendering
 
 - Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
 - Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
 - The more mobs you render, the more FPS it costs. A preset sets everything at once.
 - **Careful**: with no limit on both the number of mobs and their render distance, the game can crash.
 
-## Compatibility
+# Compatibility
 
 ![Works with Voxy, Distant Horizons and shader packs.](https://livinghorizon.app/media/works-with-animated.avif)
 
@@ -389,7 +389,7 @@ You see mobs and players on the blocks rendered by the mods below, with nothing 
 
 See [which other mods work](https://livinghorizon.app/mods), and which nobody has tested yet.
 
-## Multiplayer
+# Multiplayer
 
 Everything works in single player. On a server, some features need the mod on the server:
 
@@ -407,7 +407,7 @@ Everything works in single player. On a server, some features need the mod on th
 - The server can also share the world's seed, so your game guesses mobs farther away. This is off by default: whoever has the seed knows the whole world.
 - The owner chooses what is shared in the [server settings](https://github.com/MC-Skin-Creator/living-horizon#server-settings).
 
-## Download
+# Download
 
 - Minecraft 1.20 to 1.21.11, and 26.1 to 26.4.1.
 - Fabric and Quilt, with the [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api). Not on Quilt for 26.4 yet.
@@ -415,47 +415,47 @@ Everything works in single player. On a server, some features need the mod on th
 
 Pick the file for your game version and loader, then put it in your `mods` folder.
 
-## FAQ
+# FAQ
 
-### Are distant mobs simulated?
+## Are distant mobs simulated?
 
 No, and it is on purpose: that is what makes the mod optimized. Minecraft stops simulating entities past the simulation distance. Living Horizon goes beyond that distance, but it does not simulate: it renders copies of the mobs, which imitate what could happen there.
 
-### Will it lower my frame rate?
+## Will it lower my frame rate?
 
 A little: drawing more mobs costs frames. If your game slows down, keep the simplified images on and pick a lower preset.
 
-### Do I need Voxy or Distant Horizons?
+## Do I need Voxy or Distant Horizons?
 
 No. Without them, you see distant mobs and players on the game's own blocks, out to your render distance. With one of them, you also see them on the blocks it renders.
 
-### Do mobs from other mods show far away?
+## Do mobs from other mods show far away?
 
 Yes, unless their mod makes them in a way too different from Minecraft. If one does not show, ask for support for its mod in an [issue](https://github.com/MC-Skin-Creator/living-horizon/issues) or on the [Discord](https://discord.gg/THSV9dexNj).
 
-### Does it change my world or load chunks?
+## Does it change my world or load chunks?
 
 No. It changes nothing in your world and loads no chunk. It keeps what it remembers in files of its own. Removing the mod leaves your world as it was.
 
-### I see no distant mobs or players. Why?
+## I see no distant mobs or players. Why?
 
 To see distant players, the server needs the mod too. Its owner may also limit who is shared. On a server without the mod, you only see the mobs you met. With Voxy or Distant Horizons, you also see guessed ones.
 
-### Does it work on Paper or Spigot servers?
+## Does it work on Paper or Spigot servers?
 
 You can play on them with the mod, as on any server without it. But the mod itself only goes on Fabric, Quilt, NeoForge and Forge servers, so a Paper or Spigot server shares nothing. A plugin for Paper is discussed in [#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
 
-### Can it be used to cheat? Is it allowed on servers?
+## Can it be used to cheat? Is it allowed on servers?
 
 Distant players only show on a server that has the mod, and its owner chooses what it shares. Sneaking players are shared, for now ([#269](https://github.com/MC-Skin-Creator/living-horizon/issues/269)).
 
 On other servers, you only see what your own game saw, and mobs guessed from the blocks Voxy or Distant Horizons recorded. The mod sends nothing to the server. Each server has its own rules about mods, though: ask its staff.
 
-### Can I put it in a modpack?
+## Can I put it in a modpack?
 
 Yes. Use the official file and credit it.
 
-### Was it made with AI?
+## Was it made with AI?
 
 Yes, on purpose. Living Horizon is first of all a playground for me, where I build my skills in orchestrating AI. AI is now part of how software is made, and one day it will run locally for everyone: we need to get ready for it, and I chose to do it with this project. I also made it because this mod did not exist and I needed it.
 
