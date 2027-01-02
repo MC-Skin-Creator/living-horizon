@@ -20,7 +20,7 @@ Create > Project > **Mod**.
 |---|---|
 | Name | `Living Horizon` |
 | URL (slug) | `living-horizon` |
-| Summary (256 max) | `All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with Voxy and Distant Horizons, including on the blocks they render.` |
+| Summary (256 max) | `Unlimited mob render distance. Mobs and players rendered beyond your simulation distance, in an optimized way, also on the blocks rendered by Voxy, Distant Horizons and more...` |
 | Visibility | Public once ready (draft until the first version is approved) |
 | Categories (pick up to 3 featured) | `Decoration`, `Mobs`, `Utility` |
 | Client side | **Required** |
@@ -57,7 +57,7 @@ Create > Project > Class **Mods** (Minecraft).
 |---|---|
 | Project name | `Living Horizon` |
 | Slug | `living-horizon` |
-| Summary (200 to stay safe) | `Unlimited mob render distance. Mobs and players rendered beyond your simulation distance, in an optimized way, also on the blocks rendered by Voxy and Distant Horizons.` |
+| Summary (200 to stay safe) | `Unlimited mob render distance. Mobs and players rendered beyond your simulation distance, in an optimized way, also on the blocks rendered by Voxy, Distant Horizons and more...` |
 | Main category | **Cosmetic** |
 | Additional categories | **Mobs**, **Utility & QoL** |
 | License | **Custom** (Living Horizon License), link to the `LICENSE` file |
