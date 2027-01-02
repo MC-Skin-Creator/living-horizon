@@ -24,8 +24,11 @@ import java.nio.file.Path;
  * `--with distanthorizons`; without it, it says so and stops.
  */
 public final class DhRimScenario implements Scenario {
-    /** A pixel whose red, green or blue differs by more than this differs. */
-    private static final int MOVED = 8;
+    /**
+     * A pixel whose red, green or blue differs by more than this differs: the rim's did by 50 at least,
+     * the line of the horizon by 14 at most, as Distant Horizons goes on building its terrain.
+     */
+    private static final int MOVED = 32;
     /** Blocks away: past half the game's entity distance, before Distant Horizons' fade. */
     private static final int AWAY = 45;
     private static final int COWS = 7;
