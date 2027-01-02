@@ -90,6 +90,14 @@ public final class DepthMath {
     }
 
     /**
+     * The depth of a point brought along its line of sight from {@code away} to only {@code to} blocks
+     * from the camera. The shaders' {@code lhBroughtTo}, which keeps our figures out of Distant Horizons' fade.
+     */
+    public static float broughtTo(float a, float b, boolean zeroToOne, float depth, float away, float to) {
+        return depth(a, b, zeroToOne, distance(a, b, zeroToOne, depth) * to / away);
+    }
+
+    /**
      * The game's chunks round the camera, relative to it: {@code {lowest x, lowest z, highest x,
      * highest z}}, the camera's chunk and {@code renderDistance} chunks each way. The shaders'
      * {@code lhOverChunks} tests a point against it, as {@link #overChunks} does.

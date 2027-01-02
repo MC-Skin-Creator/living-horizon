@@ -16,6 +16,12 @@ float lhGameDepth(float z, vec2 terms, bool zeroToOne) {
     return zeroToOne ? depth : depth * 0.5 + 0.5;
 }
 
+// The depth of a point brought along its line of sight from away to only to blocks from the camera
+// (DepthMath.broughtTo), through the game's projection's two terms a and b.
+float lhBroughtTo(float depth, vec2 terms, bool zeroToOne, float away, float to) {
+    return lhGameDepth(-lhDistance(depth, terms, zeroToOne) * to / away, terms, zeroToOne);
+}
+
 // Distant Horizons' stored depth d back to view-space z (negative in front of the camera).
 // dh: its projection's terms a and b, 1 when its depth is -1..1, its empty depth. With its whole
 // projection's inverse known (exact), through that: view bobbing moves its depth too. at: where
