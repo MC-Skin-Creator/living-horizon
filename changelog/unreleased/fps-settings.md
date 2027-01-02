@@ -1,5 +1,6 @@
 part: client
 kind: added
+refs: 597
 
 en: Added *FPS Settings...*, where you choose what *Target FPS* adjusts, the least and the most it may use for mobs and distances, and whether it goes past your own settings. To keep at most 25 mobs, for example, set *Most Mobs* to 25.
 
