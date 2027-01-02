@@ -14,7 +14,9 @@ import fr.clixmods.livinghorizon.gametest.scenario.VideoMemoryScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ViewCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BenchmarkWorldScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.BatCopyScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdCommandScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.CaveBatsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BobbyScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.BirdsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.DedicatedServerScenario;
@@ -315,6 +317,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new BirdsScenario(),
             new PerchersScenario(),
             new BirdCommandScenario(),
+            new CaveBatsScenario(),
+            new BatCopyScenario(),
             new LanShareScenario(),
             new EndReturnScenario(),
             new TrimmedCopiesScenario(),
