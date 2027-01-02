@@ -18,9 +18,9 @@ import java.util.TreeMap;
  * A mob gone in front of the player leaves no copy behind (issue #524). The server's last word on
  * the mobs, a few seconds old, still has it where it stood before: read again, it brought a
  * standing copy back for a moment. Several rounds, since that depends on when the mob goes between
- * two of the server's words. In each, four mobs go at once: dead with its animation, or taken away
- * at once, as a mod that turns the dead into ragdolls does; close by, or farther than the 32
- * blocks a mob gone is known at on any server.
+ * two of the server's words. In each, six mobs go at once: dead with its animation, or taken away
+ * at once, as a mod that turns the dead into ragdolls does; close by, at 16 blocks
+ * (issue #590), or farther than the 32 blocks a mob gone is known at on any server.
  */
 public final class DeadMobsScenario implements Scenario {
     private static final int ROUNDS = 5;
@@ -28,6 +28,7 @@ public final class DeadMobsScenario implements Scenario {
     private static final int WATCHED = 130;
     private static final Map<String, String> CASES = Map.of(
             "minecraft:pig", "killed close by", "minecraft:cow", "taken away close by",
+            "minecraft:wolf", "killed at 16 blocks", "minecraft:cat", "taken away at 16 blocks",
             "minecraft:sheep", "killed at 45 blocks", "minecraft:goat", "taken away at 45 blocks");
 
     @Override
@@ -51,6 +52,8 @@ public final class DeadMobsScenario implements Scenario {
     private void round(ClientGameTestContext context, TestSingleplayerContext world, int round, List<String> ghosts) {
         Scene.summon(world, "pig", -3, 8, 90);
         Scene.summon(world, "cow", 0, 8, 90);
+        Scene.summon(world, "wolf", 5, 16, 90);
+        Scene.summon(world, "cat", -6, 16, 90);
         Scene.summon(world, "sheep", -6, 45, 90);
         Scene.summon(world, "goat", 0, 45, 90);
         // Long enough for the server to share them, at another moment between two words each round.
@@ -61,11 +64,13 @@ public final class DeadMobsScenario implements Scenario {
         int live = context.computeOnClient(minecraft -> FarPlayerTracker.get().mobs().live().size());
         if (live < CASES.size()) throw new AssertionError("only " + live + " of the mobs were sent");
         Scene.command(world, "kill @e[type=pig]");
+        Scene.command(world, "kill @e[type=wolf]");
         Scene.command(world, "kill @e[type=sheep]");
         world.getServer().runOnServer(server -> {
             List<Entity> taken = new ArrayList<>();
             for (Entity entity : server.overworld().getAllEntities()) {
-                if (entity.getType() == EntityType.COW || entity.getType() == EntityType.GOAT) taken.add(entity);
+                EntityType<?> type = entity.getType();
+                if (type == EntityType.COW || type == EntityType.CAT || type == EntityType.GOAT) taken.add(entity);
             }
             taken.forEach(Entity::discard);
         });
