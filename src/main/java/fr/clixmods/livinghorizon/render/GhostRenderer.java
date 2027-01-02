@@ -2103,6 +2103,8 @@ public final class GhostRenderer {
             }
             presence.drawn();
             Dissolve.back(entity.getUUID(), presence);
+            // The game draws it no more than one past its distance: Entity Culling would stop ticking it in full.
+            MobCompats.drawn(entity);
             boolean pictured = dissolving(minecraft, eye, entity, presence, false, partialTick, config, true);
             if (LiveTrace.on) LiveTrace.forced(entity.getUUID(), kind(entity), pictured);
             if (pictured) continue;
