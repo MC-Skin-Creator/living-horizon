@@ -556,4 +556,31 @@ class DepthMathTest {
         assertTrue(DepthMath.sameDepth(0.9998f, Math.nextUp(0.9998f), false));
         assertFalse(DepthMath.sameDepth(0.9998f, 0.99981f, false));
     }
+
+    /**
+     * Distant Horizons' fade reads the game's depth with a linear filter: a pixel of ours that takes a
+     * trace of its neighbour's depth must still be nearer than where the fade starts, 24 blocks or more.
+     */
+    @Test
+    void aFigureKeptOutOfTheFadeStaysOutOnceFiltered() {
+        float trace = 1f / 256f;
+        for (boolean zeroToOne : new boolean[]{true, false}) {
+            for (boolean reversed : new boolean[]{true, false}) {
+                float[] terms = DepthMath.terms(0.05f, 2048f, reversed, zeroToOne);
+                float sky = reversed ? 0f : 1f;
+                for (float away : new float[]{45f, 200f, 1000f}) {
+                    // Off the middle of the screen, a point is farther than it is deep.
+                    float deep = away * 0.8f, depth = DepthMath.depth(terms[0], terms[1], zeroToOne, deep);
+                    float brought = DepthMath.broughtTo(terms[0], terms[1], zeroToOne, depth, away, 20f);
+                    float filtered = brought + (sky - brought) * trace;
+                    float seen = DepthMath.distance(terms[0], terms[1], zeroToOne, filtered) * away / deep;
+                    assertEquals(20f, seen, 1f, "from " + away + ", reversed " + reversed + ", 0..1 " + zeroToOne);
+                }
+            }
+        }
+        // What it replaces: an emptied pixel with a trace of the ground behind it is ground far past any fade.
+        float[] terms = DepthMath.terms(0.05f, 2048f, true, true);
+        float ground = DepthMath.depth(terms[0], terms[1], true, 60f);
+        assertTrue(DepthMath.distance(terms[0], terms[1], true, ground * trace) > 1000f);
+    }
 }
