@@ -44,9 +44,10 @@ def inside() -> bool:
     return current() == NAME
 
 
-def run_again() -> int:
+def run_again(memory: int = 0) -> int:
     """Runs this same command on the bench's desktop, its output here; its exit code. Everything it
-    starts, the game included, stays there. Ended with this process, however it ends."""
+    starts, the game included, stays there. Ended with this process, however it ends. Past
+    `memory` bytes in all, 0 for no limit, Windows refuses it more: never the user's programs."""
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     user32.CreateDesktopW.restype = wintypes.HANDLE
@@ -59,7 +60,8 @@ def run_again() -> int:
     # A job that ends with this process takes the game with it: nobody could close it by hand there.
     job = wintypes.HANDLE(kernel32.CreateJobObjectW(None, None))
     limits = (ctypes.c_byte * 144)()  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION, 64 bits
-    ctypes.c_uint32.from_buffer(limits, 16).value = 0x2000  # LimitFlags: KILL_ON_JOB_CLOSE
+    ctypes.c_uint32.from_buffer(limits, 16).value = 0x2000 | (0x200 if memory else 0)  # LimitFlags: KILL_ON_JOB_CLOSE, JOB_MEMORY
+    ctypes.c_uint64.from_buffer(limits, 120).value = memory  # JobMemoryLimit
     if not kernel32.SetInformationJobObject(job, 9, limits, len(limits)):
         raise ctypes.WinError(ctypes.get_last_error())
     out = wintypes.HANDLE(kernel32.GetStdHandle(-11 & 0xFFFFFFFF))

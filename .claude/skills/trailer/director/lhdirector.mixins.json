@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "fr.clixmods.trailer.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraMixin",
+    "DeltaTimerMixin",
+    "FramerateLimitMixin",
+    "GameRendererMixin",
+    "HudMixin",
+    "IrisTimerMixin",
+    "MinecraftMixin",
+    "SectionsMixin",
+    "ServerMixin",
+    "WindowMixin",
+    "PaletteMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
