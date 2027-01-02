@@ -134,7 +134,7 @@ All mobs and all players can now be rendered at any distance, in an optimized wa
 
 More pictures, before and after, on [livinghorizon.app](https://livinghorizon.app).
 
-## Distant mobs
+# Distant mobs
 
 ![A village and its villagers, 1,500 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/village-1500-blocks-animated.avif)
 
@@ -145,7 +145,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *In single player and on any server.*
 
-## Distant players
+# Distant players
 
 ![Your friends rendered at any distance, if the server has the mod too.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/distant-players-animated.avif)
 
@@ -155,7 +155,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *On LAN, and on servers with the mod.*
 
-## Offline players
+# Offline players
 
 ![Players who logged off stay where they left.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/offline-players-animated.avif)
 
@@ -165,7 +165,7 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *In single player and on any server.*
 
-## Birds
+# Birds
 
 ![Flocks of birds in the sky.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/birds-animated.avif)
 
@@ -175,14 +175,14 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 
 *In single player and on any server.*
 
-## Optimized rendering
+# Optimized rendering
 
 - Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
 - Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
 - The more mobs you render, the more FPS it costs. A preset sets everything at once.
 - **Careful**: with no limit on both the number of mobs and their render distance, the game can crash.
 
-## Compatibility
+# Compatibility
 
 ![Works with Voxy, Distant Horizons and shader packs.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/works-with-animated.avif)
 
@@ -199,7 +199,7 @@ You see mobs and players on the blocks rendered by the mods below, with nothing 
 
 See [which other mods work](https://livinghorizon.app/mods), and which nobody has tested yet.
 
-## Multiplayer
+# Multiplayer
 
 Everything works in single player. On a server, some features need the mod on the server:
 
@@ -217,7 +217,7 @@ Everything works in single player. On a server, some features need the mod on th
 - The server can also share the world's seed, so your game guesses mobs farther away. This is off by default: whoever has the seed knows the whole world.
 - The owner chooses what is shared in the [server settings](https://github.com/MC-Skin-Creator/living-horizon#server-settings).
 
-## Download
+# Download
 
 - Minecraft 1.20 to 1.21.11, and 26.1 to 26.4.1.
 - Fabric and Quilt, with the [Fabric API](https://modrinth.com/mod/fabric-api). Not on Quilt for 26.4 yet.
@@ -225,7 +225,7 @@ Everything works in single player. On a server, some features need the mod on th
 
 Pick the file for your game version and loader, then put it in your `mods` folder.
 
-## FAQ
+# FAQ
 
 <details>
 <summary>Are distant mobs simulated?</summary>
