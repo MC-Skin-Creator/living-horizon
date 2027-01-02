@@ -915,6 +915,12 @@ come back, add it here in the same pull request: this file is what the next sess
   went. One taken away without dying past 32 blocks was remembered as if out of range: `goneInSight`
   tells the two apart in single player, by how far the server sends that kind; on a server only the
   nearest are sure, and a farther one's copy stays until `reconcile`. The `deadmobs` scenario checks it.
+- **A mob that just died still drawn beside its ragdoll, for a second** (Ragdollified; past the game's
+  own entity distance only, 22 blocks for a wolf with *Entity Distance* at 50 % and 8 chunks; issue #590): no copy,
+  the real mob. Ragdollified leaves it in the world and only keeps the game from drawing it, and past that
+  distance the mod draws it. `RagdollifiedMobCompat.leftToGame` asks Ragdollified what it hides. Another mod that
+  cancels the game's draw of an entity needs the same hook. The `ragdolls` scenario checks it
+  (`LH_LOADER=0.19.5 LH_NODE=26.3.x run.sh ragdolls --with ragdollified,zarith`; not with an older loader).
 - **Distant mobs flashing up in the air, then jumping to their place** (as they come into view far
   away, for a frame): a mob the server has just sent has not ticked, and its last position
   (`xOld`) is still 0, 0, 0; the game sets it to where it is before drawing one with `tickCount` 0.

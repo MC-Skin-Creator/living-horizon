@@ -40,6 +40,7 @@ file says how well each one is supported; a pull request that changes that updat
 | Walks when it should fly | Its flight is not known by type | `MobCopyCompat.flight(type)`: `MobFlight.WHEEL`, `SOAR`... | Ambient Birds, The Graveyard |
 | Head shaking, missing light, nothing drawn, drawn through the far terrain | **Drawn outside the game's draw**: the mod's hooks on that draw never run | `MobDrawCompat`: `drawn` (told it is drawn), `drawing` (around each figure, before 1.21.9), `drawDeferred` (a queue drawn later) | Entity Culling, ETF, GeckoLib 5, Lycanites, FAUNA (#443) |
 | Drawn in the wrong place | Its mod places the entity itself (a shipyard) | `MobDrawCompat.leftToGame` | Valkyrien Skies |
+| Drawn though its mod hides it | Its mod cancels the game's draw of it only | `MobDrawCompat.leftToGame` | Ragdollified |
 | A crash in the state, all drawn as one mob | Its renderer has no state of its own, or draws the entity it was last handed | generic: `render/ReusedStates` (1.21.2 to 1.21.8) | GeckoLib 4 and 5 |
 | Drawn black far away | Its renderer keeps its own light, read as it extracts | generic: `EntityRendererLightMixin` | Immersive Aircraft |
 | Gone while part of it is in view | Its model is bigger than its hitbox | generic: `render/CullBox` | modded bosses |

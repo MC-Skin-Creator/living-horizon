@@ -1043,6 +1043,7 @@ causes that come back, how to write one and how well each is supported.
 | Ice and Fire | `IceAndFireMobCompat` | look: `picturedFromHeights` |
 | Entity Culling | `EntityCullingMobCompat` | draw: `drawn` |
 | Valkyrien Skies | `ValkyrienSkiesMobCompat` | draw: `leftToGame` |
+| Ragdollified | `RagdollifiedMobCompat` (`RagdollifiedBodies`, by version) | draw: `leftToGame` |
 | GeckoLib | `GeckoLibMobCompat` | draw: `drawing` (its state's light, 1.21.5 to 1.21.8) |
 | Lycanites Mobs | `LycanitesMobCompat` | draw: `drawDeferred` |
 | FAUNA Engine (Book of Dragons) | `FaunaEngineMobCompat` | draw: `drawing` |
@@ -1884,7 +1885,8 @@ that a mob met in an earlier game is read back rather than baked.
   them), a mob carrying another that is not a player, the 2D birds, parrots and bats, and the
   types whose renderer failed once (`GhostRenderer.drawable`). Nor drawn far away at all: what
   Valkyrien Skies carries on a ship (`compat/mob/mod/ValkyrienSkiesMobCompat`), which sits in its shipyard and which
-  its renderer places on the ship itself.
+  its renderer places on the ship itself; and a mob Ragdollified hides from the game because its
+  ragdoll stands for it (`compat/mob/mod/RagdollifiedMobCompat`).
 - **GeckoLib** mobs. From 1.21.2 to 1.21.8 its renderers (GeckoLib 4, then 5 from 1.21.5) make
   no state of their own: `createRenderState()` returns null and `createRenderState(entity, tick)`
   fills the one state they reuse. `render/ReusedStates` gives each figure a state of that class,
