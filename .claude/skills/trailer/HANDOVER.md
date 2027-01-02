@@ -108,8 +108,9 @@ asks to be written to before a commercial use, which the author of the mod is to
   `D:/living-horizon-trailer/version3/` on the first machine.
 - **The fourth, in the new look** (`TRAILER_LOOK`, `NETHER`, `THE_END` and `AGAIN` in `scenes.py`), with our own music, is
   commit `9831b7b2`, sent on 2 January 2027. Its films are in `build/trailer/version4/` on the first machine.
-- **The fifth** is the fourth's takes, cut again on "otherside" with the site's words (123.8 s): not one was filmed again,
-  and each shot lost a little of its end, or of its start (`skips`). In `build/trailer/` on the first machine:
+- **The fifth**, commit `eebb18af`, sent on 2 January 2027, is the fourth's takes, cut again on "otherside" with the
+  site's words (123.8 s): not one was filmed again, and each shot lost a little of its end, or of its start (`skips`).
+  In `build/trailer/` on the first machine:
   `living-horizon-trailer-en.mp4`, in 1440p as it was filmed, for YouTube, and `living-horizon-trailer-en-1080p.mp4`.
   The words are still in both languages: `--language en,fr` makes the French one too.
 - **The pages**: every file of `pages.py` was made in that look and sent on 28 December 2026, and three of them once more
