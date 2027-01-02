@@ -48,6 +48,18 @@ class FarConfigTest {
     }
 
     @Test
+    void modelsThroughASpyglassAreOffAndWithinBounds() {
+        FarConfig config = new FarConfig();
+        assertFalse(config.scopedModels);
+        config.maxScopedModels = 0;
+        FarConfig.migrate(config);
+        assertEquals(FarConfig.MIN_SCOPED_MODELS, config.maxScopedModels);
+        config.maxScopedModels = 100_000;
+        FarConfig.migrate(config);
+        assertEquals(FarConfig.MAX_SCOPED_MODELS, config.maxScopedModels);
+    }
+
+    @Test
     void version2ShrinksGiantPlayers() {
         assertEquals(0, migrated("{\"version\": 1, \"minApparentPixels\": 14}").minApparentPixels);
         assertEquals(14, migrated("{\"version\": 2, \"minApparentPixels\": 14}").minApparentPixels);

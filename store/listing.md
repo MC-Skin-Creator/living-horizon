@@ -20,12 +20,12 @@ Create > Project > **Mod**.
 |---|---|
 | Name | `Living Horizon` |
 | URL (slug) | `living-horizon` |
-| Summary (256 max) | `Shows mobs and players far past your render distance, on the game's terrain and on Voxy and Distant Horizons terrain. Players who logged off live on, and birds fill the sky.` |
+| Summary (256 max) | `Unlimited mob render distance. Mobs and players rendered beyond your simulation distance, in an optimized way, also on the blocks rendered by Voxy, Distant Horizons and more.` |
 | Visibility | Public once ready (draft until the first version is approved) |
 | Categories (pick up to 3 featured) | `Decoration`, `Mobs`, `Utility` |
 | Client side | **Required** |
 | Server side | **Optional** (shares the players and the mobs) |
-| Description | the block below |
+| Description | the Modrinth block below |
 | License | **Custom license**, link to the `LICENSE` file of the repository (Living Horizon License) |
 | Issue tracker | `https://github.com/MC-Skin-Creator/living-horizon/issues` |
 | Source code | `https://github.com/MC-Skin-Creator/living-horizon` |
@@ -58,11 +58,11 @@ Create > Project > Class **Mods** (Minecraft).
 |---|---|
 | Project name | `Living Horizon` |
 | Slug | `living-horizon` |
-| Summary (200 to stay safe) | `Shows mobs and players far past your render distance, on the game's terrain and on Voxy and Distant Horizons terrain, with birds in the sky.` |
+| Summary (200 to stay safe) | `Unlimited mob render distance. Mobs and players rendered beyond your simulation distance, in an optimized way, also on the blocks rendered by Voxy, Distant Horizons and more.` |
 | Main category | **Cosmetic** |
 | Additional categories | **Mobs**, **Utility & QoL** |
 | License | **Custom** (Living Horizon License), link to the `LICENSE` file |
-| Description | the block below, pasted in the editor |
+| Description | the CurseForge block below |
 | Logo | `src/main/resources/assets/livinghorizon/icon.png` (512x512) |
 | Links | Source and Issues as above; Donation: your link |
 | Allow others to distribute | leave **allowed**: the license allows the unchanged jar in modpacks, with credit |
@@ -88,7 +88,7 @@ The API cannot create a page: create it by hand, once, under the game **Minecraf
 | Name | `Living Horizon` |
 | Category | **Miscellaneous** (no category fits a client-side visual mod better) |
 | Summary | the CurseForge one |
-| Description | the block below, in Nexus's editor (BBCode: headings and lists by hand) |
+| Description | the Nexus Mods block below |
 | Requirements | Fabric API (off-site link to Modrinth), noted "Fabric and Quilt only"; Voxy, Distant Horizons, Lodistance, Ecstatic and Mod Menu as optional, in the description |
 | Permissions | the Living Horizon License: no modified upload, no asset reuse, redistribution of the unchanged jar with credit, link to `LICENSE` |
 | AI content | Nexus asks every page to declare generative AI use: tick it and say what for |
@@ -100,262 +100,189 @@ versions in its description, then adds a version to that same file on every rele
 archives the previous one. The page's changelog gets the release notes once per release.
 Renaming a file on Nexus makes the next release create a new one beside it.
 
-## Description of the mod (both platforms)
+## Description of the mod
 
-Markdown. Modrinth takes it as is; on CurseForge, paste it in the editor and let it
-format the headings and lists.
+The same text three times, in the format each platform takes: a change goes into the three
+blocks. A mod is linked to its page on the same platform, and named without a link when it has none
+there (Voxy on CurseForge, Lodistance and Far View on Modrinth). Nexus Mods keeps the links to both. It is written with the `player-writing` skill of the website
+([living-horizon-website](https://github.com/MC-Skin-Creator/living-horizon-website),
+`.claude/skills/player-writing/`), and takes its sentences from the website's English texts.
+
+The clips are the website's (`public/media/` there, listed in its README), from
+`https://livinghorizon.app/media/`, but on Modrinth. Never from `github.io`: the old `github.io` address redirects there through plain
+`http`, which a browser may block.
+
+| Platform | Clips | Why |
+|---|---|---|
+| Modrinth | `<clip>-animated.avif`, from `raw.githubusercontent.com` | It shows pictures of other sites through a proxy, which refuses AVIF; it loads those of GitHub directly. Never rename or move a clip in the website's repository: the page would lose it |
+| CurseForge | `<clip>-animated.avif` | The lightest and sharpest; its editor drops videos and `<details>` |
+| Nexus Mods | `<clip>.gif` | The safest in BBCode |
+
+### Modrinth
+
+Markdown, pasted as it is.
 
 ```markdown
-# Living Horizon
+![A wild horse, found with a spyglass 345 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/wild-horses-spyglass-animated.avif)
 
-**Living Horizon** shows mobs and players far past your render distance. It draws them on
-the game's terrain and on the terrain of **Voxy** and **Distant Horizons**. It can also help
-performance: you can lower your simulation distance and still see a living world.
+# Unlimited mob render distance with Living Horizon
 
-Website: [livinghorizon.app](https://livinghorizon.app)
+All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with **Voxy** and **Distant Horizons**, including on the blocks they render.
 
-> ⚠️ **This is a beta, so expect bugs.** I mainly play on 1.21.11 with Voxy, and it works
-> there. I have not tested every loader and game version. Found a bug? Tell me on the
-> [issues](https://github.com/MC-Skin-Creator/living-horizon/issues) page or on the
-> [Discord](https://discord.gg/THSV9dexNj). Thanks to anyone who helps!
+**This is not extra simulation.** Distant mobs are copies of the real mobs: no AI, simple animations, and simplified images far away.
 
-## Features
+> **The mod is in beta: expect bugs.** I mainly play on 1.21.11 with Voxy, and I have not tested every loader and game version. Found a bug? Tell me on the [issues](https://github.com/MC-Skin-Creator/living-horizon/issues) page or on the [Discord](https://discord.gg/THSV9dexNj).
 
-### Mobs on the horizon
+More pictures, before and after, on [livinghorizon.app](https://livinghorizon.app).
 
-All mobs are visible from far away, on the game's terrain and **on Voxy and Distant
-Horizons terrain**. This works for any entity Minecraft can draw, mobs and vehicles from
-other mods included. Choose which ones in *Mobs & Entities...*.
+# Distant mobs
 
-Land nobody has explored yet has its mobs too. The mod guesses from the world's seed which
-mobs the game will put there, and where. A guessed mob may not be there when you arrive.
-This works in single player and on servers with the mod. On other servers, the mod guesses
-from the biomes Voxy or Distant Horizons recorded. Look through a spyglass to see them
-farther away, or press *Guess Nearby Mobs* to show them up to 1024 chunks around.
+![A village and its villagers, 1,500 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/village-1500-blocks-animated.avif)
 
-### Players at any distance
+- All mobs are rendered beyond your simulation distance, other mods' mobs included. It is unlimited: how far you can go depends on how powerful your computer is.
+- Distant mobs are fake mobs: copies of the real ones, not simulated. Each shows where your game or the server last simulated or loaded the real mob, which takes its place when you come near.
+- Chunks nobody has explored have mobs too, guessed from the seed. They may differ, or be gone, once you get there.
+- **Only visual**: mob farms, spawning and the mob cap do not change.
 
-Other players are visible at any distance, with their gear and their mount.
+*In single player and on any server.*
 
-**Players who logged off live on.** When a player logs off, a copy with their name appears
-where they left. It walks around, sits, opens chests and sleeps at night, until the player
-comes back.
+# Distant players
 
-### Birds in the sky
+![Your friends rendered at any distance, if the server has the mod too.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/distant-players-animated.avif)
 
-Birds fly over the land and are visible from far away: flocks, geese, birds of prey, gulls,
-ducks, bats... They land on trees, buildings, fields and beaches.
+- Players are rendered at any distance.
+- The server owner chooses what is shared: how far, with teammates only, and which players and dimensions stay hidden.
+- Players in spectator mode and invisible players are never shared.
 
-## Performance
+*On LAN, and on servers with the mod.*
 
-- **No AI far away.** Far entities play ready-made animations that fit the ground around
-  them. Players who logged off and birds have a small AI only when you are close.
-- **Simplified Entities.** Far mobs, vehicles and players are drawn as flat pictures instead
-  of 3D models. It costs much less to draw, so you can show many more entities. Each kind
-  can be *Classic* or *Octahedral*, pictured from all round and from above.
-- **Everything runs on your computer.** The server only shares positions, so two players
-  can see the same far mob doing different things.
+# Offline players
 
-Players who logged off are only visual: you walk through them, they cannot block or push
-you, and mobs ignore them.
+![Players who logged off stay where they left.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/offline-players-animated.avif)
 
-**Careful:** *Max Mobs* and *Mob Render Distance* both on *Unlimited* can crash the game.
+- Players who log off stay in your world and wander around until the real player comes back.
+- They have all kinds of behaviours, for you to discover.
+- **Only visual**: they are simulated in your game only, and mobs ignore them.
 
-## Multiplayer
+*In single player and on any server.*
+
+# Birds
+
+![Flocks of birds in the sky.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/birds-animated.avif)
+
+- Adds birds to the sky: flocks, geese, birds of prey, gulls, ducks, and bats at night.
+- You choose how far they fly, and which ones show.
+- **Only visual**: nobody else sees them, and nothing is added to your world.
+
+*In single player and on any server.*
+
+# Optimized rendering
+
+- Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
+- Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
+- The more mobs you render, the more FPS it costs. A preset sets everything at once.
+- **Careful**: with no limit on both the number of mobs and their render distance, the game can crash.
+
+# Compatibility
+
+![Works with Voxy, Distant Horizons and shader packs.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/works-with-animated.avif)
+
+You see mobs and players on the blocks rendered by the mods below, with nothing to set up. Without one, you see them on the game's own blocks, out to your render distance.
+
+- **[Voxy](https://modrinth.com/mod/voxy)**: shader packs included.
+- **[Distant Horizons](https://modrinth.com/mod/distanthorizons)**: version 2.3 and later.
+- **[Farfield](https://modrinth.com/mod/farfield-lakio)**: without shaders.
+- **Lodistance**: Fabric, Minecraft 26.3, with OpenGL and without shaders.
+- **Far View**: mobs only. Forge and NeoForge, Minecraft 1.20.1 to 1.21.4.
+- **[Ecstatic](https://modrinth.com/mod/ecstatic)**: mobs only. NeoForge, Minecraft 1.21.1, single player, without shaders.
+- **[Bobby](https://modrinth.com/mod/bobby)**: on the blocks it keeps past the server's view distance.
+- **[Iris](https://modrinth.com/mod/iris)**: shader packs work, such as Photon and Complementary Unbound.
+
+See [which other mods work](https://livinghorizon.app/mods), and which nobody has tested yet.
+
+# Multiplayer
 
 Everything works in single player. On a server, some features need the mod on the server:
 
-| Feature | Single player | LAN | Server with the mod | Server without the mod |
+| Feature | Single player | LAN world | Server with the mod | Server without the mod |
 |---|---|---|---|---|
-| Mobs on the horizon | ✓ | ✓ | ✓ | Only the mobs you met |
+| Distant mobs | ✓ | ✓ | ✓ | Only the mobs you met |
 | Players at any distance | — | ✓ | ✓ | ✗ |
-| Players who logged off | ✓ | ✓ | ✓ | Only those you saw leave |
+| Players who logged off | ✓ | ✓ | Even those who left before you joined | Only those you saw leave |
+| Guessed mobs | ✓ | ✓ | ✓ | Only with Voxy or Distant Horizons |
 | Birds | ✓ | ✓ | ✓ | ✓ |
 
-To set up a server, put the same file in its `mods` folder. Nothing else to set up. Players
-without the mod can still join. The server shares every player's position with the players
-who have the mod: tell your players. Players in spectator mode or invisible are never shared.
+- **Install it on your server**: put the same file in its `mods` folder, plus the Fabric API on Fabric and Quilt. Nothing to set up.
+- Players without the mod can still join.
+- **Tell your players**: the server shares every player's position with the players who have the mod.
+- The server can also share the world's seed, so your game guesses mobs farther away. This is off by default: whoever has the seed knows the whole world.
+- The owner chooses what is shared in the [server settings](https://github.com/MC-Skin-Creator/living-horizon#server-settings).
 
-The server writes `config/livinghorizon-server.json` the first time it starts. Edit it to
-choose what it shares: players online, players who logged off, mobs, how far, with teammates
-only, and which players and dimensions are never shared. Changes apply after a few seconds.
+# Download
 
-## Getting started
+- Minecraft 1.20 to 1.21.11, and 26.1 to 26.4.1.
+- Fabric and Quilt, with the [Fabric API](https://modrinth.com/mod/fabric-api). Not on Quilt for 26.4 yet.
+- NeoForge (Minecraft 1.20.6 and later) and Forge: nothing else needed.
 
-1. Install the file for your game version and loader. Voxy, Distant Horizons, Lodistance and
-   Ecstatic are optional.
-2. Keep the default settings. *Restore Defaults* puts them back.
+Pick the file for your game version and loader, then put it in your `mods` folder.
 
-Open the settings from the Options screen, Mod Menu, Sodium's *Video Settings* or
-`/livinghorizon config`.
-
-## Requirements
-
-- Minecraft 1.20 to 1.21.11 and 26.1 to 26.4.1.
-- Fabric or Quilt (with [Fabric API](https://modrinth.com/mod/fabric-api)), NeoForge or Forge. On 26.4, not on Quilt yet.
-- [Voxy](https://modrinth.com/mod/voxy), [Distant Horizons](https://modrinth.com/mod/distanthorizons), [Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance) or [Ecstatic](https://modrinth.com/mod/ecstatic): optional.
-- [Mod Menu](https://modrinth.com/mod/modmenu): optional, on Fabric and Quilt.
-
-## FAQ
-
-### How it works
+# FAQ
 
 <details>
-<summary>Is it only visual? Does it break mob farms?</summary>
+<summary>Are distant mobs simulated?</summary>
 
-It is only visual, no AI. The real mobs work as without the mod, so farms, spawning and the
-mob cap do not change. You cannot hit a distant mob.
+No, and it is on purpose: that is what makes the mod optimized. Minecraft stops simulating entities past the simulation distance. Living Horizon goes beyond that distance, but it does not simulate: it renders copies of the mobs, which imitate what could happen there.
 
 </details>
 
 <details>
-<summary>Are the distant mobs real, or placed at random?</summary>
+<summary>Will it lower my frame rate?</summary>
 
-They are real mobs, where your game or the server last saw them. One that died or despawned
-since can still show until you come near it. Then it is forgotten.
-
-</details>
-
-<details>
-<summary>How is it different from a higher simulation or entity distance?</summary>
-
-A higher simulation distance makes the server run more real mobs, which costs a lot, and the
-server still only sends them so far. Living Horizon draws copies that the server does not
-run. They play ready-made animations, and far away they become flat pictures (*Simplified
-Entities*).
+A little: drawing more mobs costs frames. If your game slows down, keep the simplified images on and pick a lower preset.
 
 </details>
 
 <details>
-<summary>How far does it show mobs and players?</summary>
+<summary>Do I need Voxy or Distant Horizons?</summary>
 
-Mobs: 512 blocks by default, up to *Unlimited* with *Mob Render Distance*. Players, boats and
-vehicles: any distance by default, which *Player Render Distance* and *Entity Render Distance*
-can limit. A mob only shows once your game or the server has seen it.
-
-</details>
-
-### Compatibility
-
-<details>
-<summary>Does it work with my mod?</summary>
-
-Most likely. Voxy, Distant Horizons (2.3 and later), Lodistance (Fabric 26.3, with OpenGL and
-without shaders), Ecstatic (NeoForge 1.21.1, single player, without shaders), Bobby, Sodium, Iris and shader packs work with it; Photon and Complementary were checked. Living Horizon only adds its own figures: it does not change how other
-mods draw the world. Mods not tested yet are listed under the
-[`mod compatibility`](https://github.com/MC-Skin-Creator/living-horizon/labels/mod%20compatibility)
-label. If something breaks, open an
-[issue](https://github.com/MC-Skin-Creator/living-horizon/issues) with the mod's name and
-version.
+No. Without them, you see distant mobs and players on the game's own blocks, out to your render distance. With one of them, you also see them on the blocks it renders.
 
 </details>
 
 <details>
 <summary>Do mobs from other mods show far away?</summary>
 
-Yes, as long as they use Minecraft's own entity system. If a mod's entities work too
-differently, ask me to add support for it, in an
-[issue](https://github.com/MC-Skin-Creator/living-horizon/issues) or on the
-[Discord](https://discord.gg/THSV9dexNj) :)
-
-</details>
-
-<details>
-<summary>Do I need Voxy, Distant Horizons, Lodistance or Ecstatic?</summary>
-
-No. Without them, distant mobs and players show on the game's own terrain, out to your
-render distance. With one of them, they also show on its far terrain.
-
-</details>
-
-### Performance and settings
-
-<details>
-<summary>Will it lower my frame rate?</summary>
-
-Drawing more entities costs frame rate. If your game slows down, keep *Simplified Mobs* and
-*Simplified Entities* on and pick a lower *Preset*. *Max Mobs* and *Mob Render Distance* both on *Unlimited* can
-crash the game.
-
-</details>
-
-<details>
-<summary>Can I choose what is shown?</summary>
-
-Yes. *Show Mobs*, *Show Players*, *Offline Players* and *Show Birds* turn each part on or
-off. *Mobs & Entities...* chooses mob by mob.
+Yes, unless their mod makes them in a way too different from Minecraft. If one does not show, ask for support for its mod in an [issue](https://github.com/MC-Skin-Creator/living-horizon/issues) or on the [Discord](https://discord.gg/THSV9dexNj).
 
 </details>
 
 <details>
 <summary>Does it change my world or load chunks?</summary>
 
-No. It changes nothing in your world and loads no chunk. It keeps what it remembers in files
-of its own: in the `config` folder, and in `livinghorizon-positions.dat` in the world folder
-for what the server shares. Removing the mod leaves your world as it was.
-
-On a server, the mod only sends positions to the players who have it.
-
-</details>
-
-### Multiplayer
-
-<details>
-<summary>Does the server need the mod?</summary>
-
-No. Almost everything works in single player, and you can join any server with it. But
-players at any distance need the mod on the server, and the server then shares more mobs and
-players who logged off. See *Multiplayer*.
-
-</details>
-
-<details>
-<summary>Does it work on Paper or Spigot servers?</summary>
-
-You can play on them with the mod, as on any server without it. The server side runs on
-Fabric, Quilt, NeoForge and Forge only, so a Paper or Spigot server shares nothing. A
-plugin for Paper is discussed in
-[#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
+No. It changes nothing in your world and loads no chunk. It keeps what it remembers in files of its own. Removing the mod leaves your world as it was.
 
 </details>
 
 <details>
 <summary>I see no distant mobs or players. Why?</summary>
 
-- Distant players need the mod on the server. Its owner may also limit who is shared.
-- On a server without the mod, only the mobs you met show.
+To see distant players, the server needs the mod too. Its owner may also limit who is shared. On a server without the mod, you only see the mobs you met. With Voxy or Distant Horizons, you also see guessed ones.
+
+</details>
+
+<details>
+<summary>Does it work on Paper or Spigot servers?</summary>
+
+You can play on them with the mod, as on any server without it. But the mod itself only goes on Fabric, Quilt, NeoForge and Forge servers, so a Paper or Spigot server shares nothing. A plugin for Paper is discussed in [#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
 
 </details>
 
 <details>
 <summary>Can it be used to cheat? Is it allowed on servers?</summary>
 
-It only shows other players where the server allows it. Distant players only show on a
-server that has the mod, and its owner chooses what it shares: how far, with teammates
-only, and which players and dimensions stay hidden. `"sharePlayers": false` in the server's
-settings turns it off. Invisible players and players in spectator mode are never shared.
-Sneaking players are, for now
-([#269](https://github.com/MC-Skin-Creator/living-horizon/issues/269)).
+Distant players only show on a server that has the mod, and its owner chooses what it shares. Sneaking players are shared, for now ([#269](https://github.com/MC-Skin-Creator/living-horizon/issues/269)).
 
-On other servers, you only see what your own game saw. The mod sends nothing to the server.
-Each server has its own rules about mods, though: ask its staff.
-
-</details>
-
-### Downloads and license
-
-<details>
-<summary>Is there a Bedrock version?</summary>
-
-No. Living Horizon is a mod for Minecraft Java Edition.
-
-</details>
-
-<details>
-<summary>My game version is not supported. Will it be?</summary>
-
-Tell me on the [Discord](https://discord.gg/THSV9dexNj) which version and loader you play.
-It helps me choose what comes next.
+On other servers, you only see what your own game saw, and mobs guessed from the blocks Voxy or Distant Horizons recorded. The mod sends nothing to the server. Each server has its own rules about mods, though: ask its staff.
 
 </details>
 
@@ -367,55 +294,342 @@ Yes. Use the official file and credit it.
 </details>
 
 <details>
-<summary>What if the project is abandoned?</summary>
-
-The license plans for it. Once the project is declared abandoned (its GitHub repository
-archived, or its README saying so), its license turns into the GPL: anyone may carry the project on,
-with credit. See section 5 of the [LICENSE](https://github.com/MC-Skin-Creator/living-horizon/blob/main/LICENSE).
-
-</details>
-
-### AI
-
-<details>
 <summary>Was it made with AI?</summary>
 
-Yes. I am a full-stack developer, specialised in video games, and it is my job. I have made
-mods since 2017: Call of Duty: Black Ops III maps such as
-[Nuketown Zombies Legacy](https://steamcommunity.com/sharedfiles/filedetails/?id=2180904327),
-with over a million downloads on the Steam Workshop (see my
-[portfolio](https://clixmods.github.io/)). The ideas and the techniques come from game
-development: impostors, LODs and ready-made animations are tricks games have used for years.
-AI writes much of the code. I decide how the mod works, test it in the game and fix what
-goes wrong. Without AI, a project this size would have taken me too long to make at all.
+Yes, on purpose. Living Horizon is first of all a playground for me, where I build my skills in orchestrating AI. AI is now part of how software is made, and one day it will run locally for everyone: we need to get ready for it, and I chose to do it with this project. I also made it because this mod did not exist and I needed it.
+
+AI writes much of the code. I decide how the mod works, test every change in the game and fix what goes wrong. I know how it works: its techniques, such as impostors, LODs and ready-made animations, are common in game development, my job. Without AI, this project could not exist: it runs on four loaders and about fifteen Minecraft versions, alongside many other mods, and every version brings a lot to adapt and fix.
+
+What this project taught me most is automation: what can be automated, how to organise the project, what AI can and cannot do. I understand everything that has been set up, and I keep challenging its structure. Asking AI to do everything does not work: you need to know the craft and guide it. A project like this is not within everyone's reach, not yet. It still takes me time: tests, reading, understanding what the automations do, a lot of thinking.
+
+I understand that this can put you off. But software development as it used to be is over. I was a modder myself on Call of Duty: Black Ops III, starting in 2017: my mods were downloaded over a million times on the Steam Workshop (see my [portfolio](https://clixmods.github.io/)). Sadly, you have to keep up with progress.
 
 </details>
+```
 
-<details>
-<summary>Is it on Modrinth? Why is it unlisted there?</summary>
+### CurseForge
 
-It is on Modrinth, but unlisted: it does not show in Modrinth's search. Since August 2026,
-[Modrinth's rules](https://modrinth.com/legal/rules) do not allow a project made mainly
-with AI to be public, so its staff unlisted it. CurseForge, Nexus Mods and the
-[releases](https://github.com/MC-Skin-Creator/living-horizon/releases) page have the same
-files.
+Markdown, pasted with the description set to Markdown. Each question of the FAQ is a heading there:
+its pages drop `<details>`.
 
-Unlisted does not mean unsafe. It is about how the mod is made, not about what it does:
+```markdown
+![A wild horse, found with a spyglass 345 blocks away.](https://livinghorizon.app/media/wild-horses-spyglass-animated.avif)
 
-- The code is public: anyone can read it on [GitHub](https://github.com/MC-Skin-Creator/living-horizon).
-- GitHub builds every release from this code, and its build logs are public.
-- The mod has no code of its own that connects to the internet. Player skins come from
-  Mojang through the game, and the Discord link opens only when you click it.
+# Unlimited mob render distance with Living Horizon
 
-</details>
+All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with **Voxy** and **Distant Horizons**, including on the blocks they render.
 
-## Made with AI
+**This is not extra simulation.** Distant mobs are copies of the real mobs: no AI, simple animations, and simplified images far away.
 
-AI is part of this project's workflow: Living Horizon is made with [Claude](https://claude.ai).
+> **The mod is in beta: expect bugs.** I mainly play on 1.21.11 with Voxy, and I have not tested every loader and game version. Found a bug? Tell me on the [issues](https://github.com/MC-Skin-Creator/living-horizon/issues) page or on the [Discord](https://discord.gg/THSV9dexNj).
 
-## Links
+More pictures, before and after, on [livinghorizon.app](https://livinghorizon.app).
 
-[Source and issues](https://github.com/MC-Skin-Creator/living-horizon) · [Discord](https://discord.gg/THSV9dexNj)
+# Distant mobs
+
+![A village and its villagers, 1,500 blocks away.](https://livinghorizon.app/media/village-1500-blocks-animated.avif)
+
+- All mobs are rendered beyond your simulation distance, other mods' mobs included. It is unlimited: how far you can go depends on how powerful your computer is.
+- Distant mobs are fake mobs: copies of the real ones, not simulated. Each shows where your game or the server last simulated or loaded the real mob, which takes its place when you come near.
+- Chunks nobody has explored have mobs too, guessed from the seed. They may differ, or be gone, once you get there.
+- **Only visual**: mob farms, spawning and the mob cap do not change.
+
+*In single player and on any server.*
+
+# Distant players
+
+![Your friends rendered at any distance, if the server has the mod too.](https://livinghorizon.app/media/distant-players-animated.avif)
+
+- Players are rendered at any distance.
+- The server owner chooses what is shared: how far, with teammates only, and which players and dimensions stay hidden.
+- Players in spectator mode and invisible players are never shared.
+
+*On LAN, and on servers with the mod.*
+
+# Offline players
+
+![Players who logged off stay where they left.](https://livinghorizon.app/media/offline-players-animated.avif)
+
+- Players who log off stay in your world and wander around until the real player comes back.
+- They have all kinds of behaviours, for you to discover.
+- **Only visual**: they are simulated in your game only, and mobs ignore them.
+
+*In single player and on any server.*
+
+# Birds
+
+![Flocks of birds in the sky.](https://livinghorizon.app/media/birds-animated.avif)
+
+- Adds birds to the sky: flocks, geese, birds of prey, gulls, ducks, and bats at night.
+- You choose how far they fly, and which ones show.
+- **Only visual**: nobody else sees them, and nothing is added to your world.
+
+*In single player and on any server.*
+
+# Optimized rendering
+
+- Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
+- Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
+- The more mobs you render, the more FPS it costs. A preset sets everything at once.
+- **Careful**: with no limit on both the number of mobs and their render distance, the game can crash.
+
+# Compatibility
+
+![Works with Voxy, Distant Horizons and shader packs.](https://livinghorizon.app/media/works-with-animated.avif)
+
+You see mobs and players on the blocks rendered by the mods below, with nothing to set up. Without one, you see them on the game's own blocks, out to your render distance.
+
+- **Voxy**: shader packs included.
+- **[Distant Horizons](https://www.curseforge.com/minecraft/mc-mods/distant-horizons)**: version 2.3 and later.
+- **[Farfield](https://www.curseforge.com/minecraft/mc-mods/farfield)**: without shaders.
+- **[Lodistance](https://www.curseforge.com/minecraft/mc-mods/lodistance)**: Fabric, Minecraft 26.3, with OpenGL and without shaders.
+- **[Far View](https://www.curseforge.com/minecraft/mc-mods/far-view)**: mobs only. Forge and NeoForge, Minecraft 1.20.1 to 1.21.4.
+- **[Ecstatic](https://www.curseforge.com/minecraft/mc-mods/ecstatic)**: mobs only. NeoForge, Minecraft 1.21.1, single player, without shaders.
+- **[Bobby](https://www.curseforge.com/minecraft/mc-mods/bobby)**: on the blocks it keeps past the server's view distance.
+- **[Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders)**: shader packs work, such as Photon and Complementary Unbound.
+
+See [which other mods work](https://livinghorizon.app/mods), and which nobody has tested yet.
+
+# Multiplayer
+
+Everything works in single player. On a server, some features need the mod on the server:
+
+| Feature | Single player | LAN world | Server with the mod | Server without the mod |
+|---|---|---|---|---|
+| Distant mobs | ✓ | ✓ | ✓ | Only the mobs you met |
+| Players at any distance | — | ✓ | ✓ | ✗ |
+| Players who logged off | ✓ | ✓ | Even those who left before you joined | Only those you saw leave |
+| Guessed mobs | ✓ | ✓ | ✓ | Only with Voxy or Distant Horizons |
+| Birds | ✓ | ✓ | ✓ | ✓ |
+
+- **Install it on your server**: put the same file in its `mods` folder, plus the Fabric API on Fabric and Quilt. Nothing to set up.
+- Players without the mod can still join.
+- **Tell your players**: the server shares every player's position with the players who have the mod.
+- The server can also share the world's seed, so your game guesses mobs farther away. This is off by default: whoever has the seed knows the whole world.
+- The owner chooses what is shared in the [server settings](https://github.com/MC-Skin-Creator/living-horizon#server-settings).
+
+# Download
+
+- Minecraft 1.20 to 1.21.11, and 26.1 to 26.4.1.
+- Fabric and Quilt, with the [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api). Not on Quilt for 26.4 yet.
+- NeoForge (Minecraft 1.20.6 and later) and Forge: nothing else needed.
+
+Pick the file for your game version and loader, then put it in your `mods` folder.
+
+# FAQ
+
+## Are distant mobs simulated?
+
+No, and it is on purpose: that is what makes the mod optimized. Minecraft stops simulating entities past the simulation distance. Living Horizon goes beyond that distance, but it does not simulate: it renders copies of the mobs, which imitate what could happen there.
+
+## Will it lower my frame rate?
+
+A little: drawing more mobs costs frames. If your game slows down, keep the simplified images on and pick a lower preset.
+
+## Do I need Voxy or Distant Horizons?
+
+No. Without them, you see distant mobs and players on the game's own blocks, out to your render distance. With one of them, you also see them on the blocks it renders.
+
+## Do mobs from other mods show far away?
+
+Yes, unless their mod makes them in a way too different from Minecraft. If one does not show, ask for support for its mod in an [issue](https://github.com/MC-Skin-Creator/living-horizon/issues) or on the [Discord](https://discord.gg/THSV9dexNj).
+
+## Does it change my world or load chunks?
+
+No. It changes nothing in your world and loads no chunk. It keeps what it remembers in files of its own. Removing the mod leaves your world as it was.
+
+## I see no distant mobs or players. Why?
+
+To see distant players, the server needs the mod too. Its owner may also limit who is shared. On a server without the mod, you only see the mobs you met. With Voxy or Distant Horizons, you also see guessed ones.
+
+## Does it work on Paper or Spigot servers?
+
+You can play on them with the mod, as on any server without it. But the mod itself only goes on Fabric, Quilt, NeoForge and Forge servers, so a Paper or Spigot server shares nothing. A plugin for Paper is discussed in [#156](https://github.com/MC-Skin-Creator/living-horizon/issues/156).
+
+## Can it be used to cheat? Is it allowed on servers?
+
+Distant players only show on a server that has the mod, and its owner chooses what it shares. Sneaking players are shared, for now ([#269](https://github.com/MC-Skin-Creator/living-horizon/issues/269)).
+
+On other servers, you only see what your own game saw, and mobs guessed from the blocks Voxy or Distant Horizons recorded. The mod sends nothing to the server. Each server has its own rules about mods, though: ask its staff.
+
+## Can I put it in a modpack?
+
+Yes. Use the official file and credit it.
+
+## Was it made with AI?
+
+Yes, on purpose. Living Horizon is first of all a playground for me, where I build my skills in orchestrating AI. AI is now part of how software is made, and one day it will run locally for everyone: we need to get ready for it, and I chose to do it with this project. I also made it because this mod did not exist and I needed it.
+
+AI writes much of the code. I decide how the mod works, test every change in the game and fix what goes wrong. I know how it works: its techniques, such as impostors, LODs and ready-made animations, are common in game development, my job. Without AI, this project could not exist: it runs on four loaders and about fifteen Minecraft versions, alongside many other mods, and every version brings a lot to adapt and fix.
+
+What this project taught me most is automation: what can be automated, how to organise the project, what AI can and cannot do. I understand everything that has been set up, and I keep challenging its structure. Asking AI to do everything does not work: you need to know the craft and guide it. A project like this is not within everyone's reach, not yet. It still takes me time: tests, reading, understanding what the automations do, a lot of thinking.
+
+I understand that this can put you off. But software development as it used to be is over. I was a modder myself on Call of Duty: Black Ops III, starting in 2017: my mods were downloaded over a million times on the Steam Workshop (see my [portfolio](https://clixmods.github.io/)). Sadly, you have to keep up with progress.
+```
+
+### Nexus Mods
+
+BBCode, pasted in the editor's source view (`[ ]`). It has no tables: the multiplayer one is a list.
+
+```bbcode
+[center][img]https://livinghorizon.app/media/wild-horses-spyglass.gif[/img][/center]
+
+[size=5][b]Unlimited mob render distance with Living Horizon[/b][/size]
+
+All mobs and all players can now be rendered at any distance, in an optimized way, beyond your render and simulation distance. Works with [b]Voxy[/b] and [b]Distant Horizons[/b], including on the blocks they render.
+
+[b]This is not extra simulation.[/b] Distant mobs are copies of the real mobs: no AI, simple animations, and simplified images far away.
+
+[quote][b]The mod is in beta: expect bugs.[/b] I mainly play on 1.21.11 with Voxy, and I have not tested every loader and game version. Found a bug? Tell me on the [url=https://github.com/MC-Skin-Creator/living-horizon/issues]issues[/url] page or on the [url=https://discord.gg/THSV9dexNj]Discord[/url].[/quote]
+
+More pictures, before and after, on [url=https://livinghorizon.app]livinghorizon.app[/url].
+
+[size=5][b]Distant mobs[/b][/size]
+
+[center][img]https://livinghorizon.app/media/village-1500-blocks.gif[/img][/center]
+
+[list]
+[*]All mobs are rendered beyond your simulation distance, other mods' mobs included. It is unlimited: how far you can go depends on how powerful your computer is.
+[*]Distant mobs are fake mobs: copies of the real ones, not simulated. Each shows where your game or the server last simulated or loaded the real mob, which takes its place when you come near.
+[*]Chunks nobody has explored have mobs too, guessed from the seed. They may differ, or be gone, once you get there.
+[*][b]Only visual[/b]: mob farms, spawning and the mob cap do not change.
+[/list]
+
+[i]In single player and on any server.[/i]
+
+[size=5][b]Distant players[/b][/size]
+
+[center][img]https://livinghorizon.app/media/distant-players.gif[/img][/center]
+
+[list]
+[*]Players are rendered at any distance.
+[*]The server owner chooses what is shared: how far, with teammates only, and which players and dimensions stay hidden.
+[*]Players in spectator mode and invisible players are never shared.
+[/list]
+
+[i]On LAN, and on servers with the mod.[/i]
+
+[size=5][b]Offline players[/b][/size]
+
+[center][img]https://livinghorizon.app/media/offline-players.gif[/img][/center]
+
+[list]
+[*]Players who log off stay in your world and wander around until the real player comes back.
+[*]They have all kinds of behaviours, for you to discover.
+[*][b]Only visual[/b]: they are simulated in your game only, and mobs ignore them.
+[/list]
+
+[i]In single player and on any server.[/i]
+
+[size=5][b]Birds[/b][/size]
+
+[center][img]https://livinghorizon.app/media/birds.gif[/img][/center]
+
+[list]
+[*]Adds birds to the sky: flocks, geese, birds of prey, gulls, ducks, and bats at night.
+[*]You choose how far they fly, and which ones show.
+[*][b]Only visual[/b]: nobody else sees them, and nothing is added to your world.
+[/list]
+
+[i]In single player and on any server.[/i]
+
+[size=5][b]Optimized rendering[/b][/size]
+
+[list]
+[*]Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
+[*]Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
+[*]The more mobs you render, the more FPS it costs. A preset sets everything at once.
+[*][b]Careful[/b]: with no limit on both the number of mobs and their render distance, the game can crash.
+[/list]
+
+[size=5][b]Compatibility[/b][/size]
+
+[center][img]https://livinghorizon.app/media/works-with.gif[/img][/center]
+
+You see mobs and players on the blocks rendered by the mods below, with nothing to set up. Without one, you see them on the game's own blocks, out to your render distance.
+
+[list]
+[*][b][url=https://modrinth.com/mod/voxy]Voxy[/url][/b]: shader packs included.
+[*][b][url=https://modrinth.com/mod/distanthorizons]Distant Horizons[/url][/b]: version 2.3 and later.
+[*][b][url=https://modrinth.com/mod/farfield-lakio]Farfield[/url][/b]: without shaders.
+[*][b][url=https://www.curseforge.com/minecraft/mc-mods/lodistance]Lodistance[/url][/b]: Fabric, Minecraft 26.3, with OpenGL and without shaders.
+[*][b][url=https://www.curseforge.com/minecraft/mc-mods/far-view]Far View[/url][/b]: mobs only. Forge and NeoForge, Minecraft 1.20.1 to 1.21.4.
+[*][b][url=https://modrinth.com/mod/ecstatic]Ecstatic[/url][/b]: mobs only. NeoForge, Minecraft 1.21.1, single player, without shaders.
+[*][b][url=https://modrinth.com/mod/bobby]Bobby[/url][/b]: on the blocks it keeps past the server's view distance.
+[*][b][url=https://modrinth.com/mod/iris]Iris[/url][/b]: shader packs work, such as Photon and Complementary Unbound.
+[/list]
+
+See [url=https://livinghorizon.app/mods]which other mods work[/url], and which nobody has tested yet.
+
+[size=5][b]Multiplayer[/b][/size]
+
+Everything works in single player. On a server, some features need the mod on the server:
+
+[list]
+[*][b]Distant mobs[/b]: single player: yes; LAN world: yes; server with the mod: yes; server without the mod: only the mobs you met.
+[*][b]Players at any distance[/b]: single player: no other players; LAN world: yes; server with the mod: yes; server without the mod: no.
+[*][b]Players who logged off[/b]: single player: yes; LAN world: yes; server with the mod: even those who left before you joined; server without the mod: only those you saw leave.
+[*][b]Guessed mobs[/b]: single player: yes; LAN world: yes; server with the mod: yes; server without the mod: only with Voxy or Distant Horizons.
+[*][b]Birds[/b]: single player: yes; LAN world: yes; server with the mod: yes; server without the mod: yes.
+[/list]
+
+[list]
+[*][b]Install it on your server[/b]: put the same file in its mods folder, plus the Fabric API on Fabric and Quilt. Nothing to set up.
+[*]Players without the mod can still join.
+[*][b]Tell your players[/b]: the server shares every player's position with the players who have the mod.
+[*]The server can also share the world's seed, so your game guesses mobs farther away. This is off by default: whoever has the seed knows the whole world.
+[*]The owner chooses what is shared in the [url=https://github.com/MC-Skin-Creator/living-horizon#server-settings]server settings[/url].
+[/list]
+
+[size=5][b]Download[/b][/size]
+
+[list]
+[*]Minecraft 1.20 to 1.21.11, and 26.1 to 26.4.1.
+[*]Fabric and Quilt, with the [url=https://modrinth.com/mod/fabric-api]Fabric API[/url]. Not on Quilt for 26.4 yet.
+[*]NeoForge (Minecraft 1.20.6 and later) and Forge: nothing else needed.
+[/list]
+
+Pick the file for your game version and loader, then put it in your mods folder.
+
+[size=5][b]FAQ[/b][/size]
+
+[b]Are distant mobs simulated?[/b]
+No, and it is on purpose: that is what makes the mod optimized. Minecraft stops simulating entities past the simulation distance. Living Horizon goes beyond that distance, but it does not simulate: it renders copies of the mobs, which imitate what could happen there.
+
+[b]Will it lower my frame rate?[/b]
+A little: drawing more mobs costs frames. If your game slows down, keep the simplified images on and pick a lower preset.
+
+[b]Do I need Voxy or Distant Horizons?[/b]
+No. Without them, you see distant mobs and players on the game's own blocks, out to your render distance. With one of them, you also see them on the blocks it renders.
+
+[b]Do mobs from other mods show far away?[/b]
+Yes, unless their mod makes them in a way too different from Minecraft. If one does not show, ask for support for its mod in an [url=https://github.com/MC-Skin-Creator/living-horizon/issues]issue[/url] or on the [url=https://discord.gg/THSV9dexNj]Discord[/url].
+
+[b]Does it change my world or load chunks?[/b]
+No. It changes nothing in your world and loads no chunk. It keeps what it remembers in files of its own. Removing the mod leaves your world as it was.
+
+[b]I see no distant mobs or players. Why?[/b]
+To see distant players, the server needs the mod too. Its owner may also limit who is shared. On a server without the mod, you only see the mobs you met. With Voxy or Distant Horizons, you also see guessed ones.
+
+[b]Does it work on Paper or Spigot servers?[/b]
+You can play on them with the mod, as on any server without it. But the mod itself only goes on Fabric, Quilt, NeoForge and Forge servers, so a Paper or Spigot server shares nothing. A plugin for Paper is discussed in [url=https://github.com/MC-Skin-Creator/living-horizon/issues/156]#156[/url].
+
+[b]Can it be used to cheat? Is it allowed on servers?[/b]
+Distant players only show on a server that has the mod, and its owner chooses what it shares. Sneaking players are shared, for now ([url=https://github.com/MC-Skin-Creator/living-horizon/issues/269]#269[/url]).
+
+On other servers, you only see what your own game saw, and mobs guessed from the blocks Voxy or Distant Horizons recorded. The mod sends nothing to the server. Each server has its own rules about mods, though: ask its staff.
+
+[b]Can I put it in a modpack?[/b]
+Yes. Use the official file and credit it.
+
+[b]Was it made with AI?[/b]
+Yes, on purpose. Living Horizon is first of all a playground for me, where I build my skills in orchestrating AI. AI is now part of how software is made, and one day it will run locally for everyone: we need to get ready for it, and I chose to do it with this project. I also made it because this mod did not exist and I needed it.
+
+AI writes much of the code. I decide how the mod works, test every change in the game and fix what goes wrong. I know how it works: its techniques, such as impostors, LODs and ready-made animations, are common in game development, my job. Without AI, this project could not exist: it runs on four loaders and about fifteen Minecraft versions, alongside many other mods, and every version brings a lot to adapt and fix.
+
+What this project taught me most is automation: what can be automated, how to organise the project, what AI can and cannot do. I understand everything that has been set up, and I keep challenging its structure. Asking AI to do everything does not work: you need to know the craft and guide it. A project like this is not within everyone's reach, not yet. It still takes me time: tests, reading, understanding what the automations do, a lot of thinking.
+
+I understand that this can put you off. But software development as it used to be is over. I was a modder myself on Call of Duty: Black Ops III, starting in 2017: my mods were downloaded over a million times on the Steam Workshop (see my [url=https://clixmods.github.io/]portfolio[/url]). Sadly, you have to keep up with progress.
 ```
 
 ## Gallery, in this order

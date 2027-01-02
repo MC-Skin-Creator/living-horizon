@@ -332,6 +332,11 @@
         "text": "Max. Offline",
         "width": 57
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Max. Modelle im Fernrohr",
+        "width": 124
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 122,
         "text": "Mindestgröße",
@@ -556,6 +561,11 @@
         "room": 77,
         "text": "Scanradius",
         "width": 56
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 282,
+        "text": "3D-Modelle im Fernrohr",
+        "width": 118
       },
       "livinghorizon.options.seedMobs": {
         "room": 128,
@@ -934,6 +944,11 @@
         "text": "Max Offline",
         "width": 55
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Max Spyglass Models",
+        "width": 104
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 122,
         "text": "Minimum Size",
@@ -1158,6 +1173,11 @@
         "room": 77,
         "text": "Scan Radius",
         "width": 60
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 282,
+        "text": "3D Models in Spyglass",
+        "width": 110
       },
       "livinghorizon.options.seedMobs": {
         "room": 128,
@@ -1536,6 +1556,11 @@
         "text": "Máx. desconectados",
         "width": 100
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Máx. de modelos con el catalejo",
+        "width": 161
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 128,
         "text": "Tamaño mínimo",
@@ -1760,6 +1785,11 @@
         "room": 77,
         "text": "Escaneo",
         "width": 42
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 288,
+        "text": "Modelos 3D con el catalejo",
+        "width": 137
       },
       "livinghorizon.options.seedMobs": {
         "room": 130,
@@ -2138,6 +2168,11 @@
         "text": "Déconnectés max",
         "width": 86
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 284,
+        "text": "Modèles max à la longue-vue",
+        "width": 145
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 118,
         "text": "Taille minimale",
@@ -2362,6 +2397,11 @@
         "room": 73,
         "text": "Zone du scan",
         "width": 68
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 278,
+        "text": "Modèles 3D à la longue-vue",
+        "width": 139
       },
       "livinghorizon.options.seedMobs": {
         "room": 122,
@@ -2740,6 +2780,11 @@
         "text": "Limite disconnessi",
         "width": 88
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Limite modelli nel cannocchiale",
+        "width": 150
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 128,
         "text": "Dimensione minima",
@@ -2964,6 +3009,11 @@
         "room": 83,
         "text": "Area di ricerca",
         "width": 78
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 288,
+        "text": "Modelli 3D nel cannocchiale",
+        "width": 136
       },
       "livinghorizon.options.seedMobs": {
         "room": 131,
@@ -3342,6 +3392,11 @@
         "text": "最大オフライン数",
         "width": 72
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 285,
+        "text": "望遠鏡の最大モデル数",
+        "width": 90
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 119,
         "text": "最小サイズ",
@@ -3566,6 +3621,11 @@
         "room": 77,
         "text": "スキャン範囲",
         "width": 54
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 279,
+        "text": "望遠鏡での3Dモデル",
+        "width": 84
       },
       "livinghorizon.options.seedMobs": {
         "room": 119,
@@ -3944,6 +4004,11 @@
         "text": "최대 오프라인 수",
         "width": 64
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "망원경 최대 모델 수",
+        "width": 76
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 124,
         "text": "최소 크기",
@@ -4168,6 +4233,11 @@
         "room": 88,
         "text": "스캔 반지름",
         "width": 44
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 284,
+        "text": "망원경 속 3D 모델",
+        "width": 72
       },
       "livinghorizon.options.seedMobs": {
         "room": 124,
@@ -4546,6 +4616,11 @@
         "text": "Maks. offline",
         "width": 62
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Maks. modeli w lunecie",
+        "width": 107
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 121,
         "text": "Minimalny rozmiar",
@@ -4770,6 +4845,11 @@
         "room": 71,
         "text": "Zasięg skanu",
         "width": 65
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 281,
+        "text": "Modele 3D w lunecie",
+        "width": 98
       },
       "livinghorizon.options.seedMobs": {
         "room": 127,
@@ -5148,6 +5228,11 @@
         "text": "Máx. offline",
         "width": 57
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Máx. de modelos na luneta",
+        "width": 130
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 122,
         "text": "Tamanho mínimo",
@@ -5372,6 +5457,11 @@
         "room": 77,
         "text": "Raio de busca",
         "width": 70
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 282,
+        "text": "Modelos 3D na luneta",
+        "width": 106
       },
       "livinghorizon.options.seedMobs": {
         "room": 126,
@@ -5750,6 +5840,11 @@
         "text": "Макс. офлайн",
         "width": 65
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Макс. моделей в трубе",
+        "width": 116
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 116,
         "text": "Мин. размер",
@@ -5974,6 +6069,11 @@
         "room": 77,
         "text": "Зона поиска",
         "width": 63
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 276,
+        "text": "3D-модели в подзорной трубе",
+        "width": 158
       },
       "livinghorizon.options.seedMobs": {
         "room": 123,
@@ -6352,6 +6452,11 @@
         "text": "En Fazla Çevrim Dışı",
         "width": 99
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "En Fazla Dürbün Modeli",
+        "width": 116
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 106,
         "text": "En Az Boyut",
@@ -6576,6 +6681,11 @@
         "room": 90,
         "text": "Tarama Menzili",
         "width": 71
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 266,
+        "text": "Dürbünde 3B Modeller",
+        "width": 110
       },
       "livinghorizon.options.seedMobs": {
         "room": 118,
@@ -6954,6 +7064,11 @@
         "text": "Макс. не в мережі",
         "width": 87
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 288,
+        "text": "Макс. моделей у трубі",
+        "width": 112
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 114,
         "text": "Мін. розмір",
@@ -7178,6 +7293,11 @@
         "room": 81,
         "text": "Радіус пошуку",
         "width": 72
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 274,
+        "text": "3D-моделі в підзорній трубі",
+        "width": 142
       },
       "livinghorizon.options.seedMobs": {
         "room": 110,
@@ -7556,6 +7676,11 @@
         "text": "最大离线玩家数",
         "width": 63
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 285,
+        "text": "望远镜最大模型数量",
+        "width": 81
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 128,
         "text": "最小尺寸",
@@ -7780,6 +7905,11 @@
         "room": 86,
         "text": "扫描半径",
         "width": 36
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 288,
+        "text": "望远镜中的 3D 模型",
+        "width": 83
       },
       "livinghorizon.options.seedMobs": {
         "room": 128,
@@ -8158,6 +8288,11 @@
         "text": "最大離線玩家數",
         "width": 63
       },
+      "livinghorizon.options.maxScopedModels": {
+        "room": 285,
+        "text": "望遠鏡最大模型數量",
+        "width": 81
+      },
       "livinghorizon.options.minApparentPixels": {
         "room": 119,
         "text": "最小尺寸",
@@ -8382,6 +8517,11 @@
         "room": 82,
         "text": "掃描半徑",
         "width": 36
+      },
+      "livinghorizon.options.scopedModels": {
+        "room": 279,
+        "text": "望遠鏡中的 3D 模型",
+        "width": 83
       },
       "livinghorizon.options.seedMobs": {
         "room": 119,

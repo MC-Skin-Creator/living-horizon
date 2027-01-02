@@ -71,6 +71,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.OctaOptionsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.OctaSwitchScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveCrowdScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.NoModelsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.ScopedModelsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.SpyglassViewScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveFlickerScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.LiveReloadScenario;
@@ -210,7 +211,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OctaSwitchScenario(),
             new LiveFlickerScenario(),
             new LiveCrowdScenario(),
-            new NoModelsScenario(), new SpyglassViewScenario(),
+            new NoModelsScenario(), new SpyglassViewScenario(), new ScopedModelsScenario(),
             new LiveReloadScenario(),
             new OctaFullScenario(),
             new VideoMemoryScenario(),

@@ -16,10 +16,11 @@ the mod does, in plain words, and nothing else. Everything technical lives in
    server, when something happens). Setting and screen names come from
    `src/main/resources/assets/livinghorizon/lang/en_us.json`, exactly as the game shows them.
 3. Write the change following the rules below.
-4. Change the store description in the same commit, so both say the same thing. It is the
-   README without *Useful commands*, the versions table, *Compatibility* and *More*, and
-   with *Performance* in three bullets. Keep the two summaries of `store/listing.md` in their
-   limits (256 characters on Modrinth, 200 on CurseForge).
+4. A new feature or a changed fact goes into the store description in the same commit, in its
+   three blocks (Modrinth, CurseForge, Nexus Mods: `store/listing.md` says which format and
+   clips each takes). Its text follows the website's `player-writing` skill, not the structure
+   and tone below. Keep the two summaries of `store/listing.md` in their limits (256 characters
+   on Modrinth, 200 on CurseForge).
 5. Commit as `docs(readme): ...`. Documentation gets no changelog entry.
 6. Tell the user that the platform pages are not updated by any workflow: the description
    is pasted by hand on Modrinth, CurseForge and Nexus Mods.
