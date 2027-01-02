@@ -254,6 +254,8 @@ extra["lhMixins"] = buildList {
     add("MinecraftFrameMixin")
     // Before 1.21.2 a figure sits only when it rides: the render states carry the pose after.
     if (!atLeast("1.21.2")) add("LivingEntityRendererMixin")
+    // Before 1.21.2 an item on the ground is turned itself to be pictured: no state to turn.
+    if (!atLeast("1.21.2")) add("ItemEntityAccessor")
     // The world's extraction left the level renderer for a class of its own in 26.2.
     if (atLeast("26.2")) add("LevelExtractorMixin")
     add("ModelPartMixin")

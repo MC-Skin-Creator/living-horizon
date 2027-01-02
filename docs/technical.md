@@ -962,6 +962,39 @@ below), and other flyers and swimmers get a flat disc at their own height.
   walking (*Min. Animated Size* 0, *Animation Distance* unlimited) 3,700 copies took 4 to 8 ms
   a tick in a player's log, 60 to 300 of them drawn; here 7 ms without the switch, 0.2 with.
 
+### Items on the ground
+
+The game stops drawing an entity at a distance that grows with its size: 16 blocks for an item at a
+render distance of 8 chunks, 8 with its Entity Distance at 50 %. `render/GroundItems` keeps items in
+view up to `itemMaxDistance`, and the game goes on drawing them: `EntityMixin` answers yes to
+`Entity.shouldRender` for the items chosen. So none is drawn twice, its stack, turn, bobbing, light and
+shadow are the game's at any distance, and one picked up, merged or despawned is gone with its entity.
+Nothing is remembered: a copy would show what is no longer there.
+
+- Chosen once a tick, among the level's items past the game's own distance (less 4 blocks, so that one
+  is chosen before the player has backed away from it): the nearest 64 (`MOST`), one already chosen
+  counted a tenth nearer. A frame looks an item's id up in that choice, nothing more for one out of view.
+- Past *Simplification Distance* or under *Simplification Size* an item is a picture, in the mode of
+  *Simplified Entities*, one the game still draws too: the game leaves it to the mod as it does a boat
+  (`GhostRenderer.forcedPicture`). `ItemFigure` says what the game makes of an item: its model is larger
+  than its box, it turns and bobs with its age, and a stack is one to five models, which is all of its
+  count that goes into the picture's key. It is baked halfway through its bobbing, facing each way in
+  turn; on screen its turn chooses the view as a mob's body does, and its bobbing raises the picture. The
+  stack never goes through what the keys learn to leave out (`RESTLESS`): a stack growing would have
+  given every item one picture. One with its name or an outline on show stays the game's.
+- One in the picture and behind terrain is left out with *Skip Hidden Mobs* (`GroundItems.hidden`, from
+  `EntityRenderDispatcherMixin`), as distant mobs are; never one within the game's own distance. With a
+  far-terrain mod, only past the render distance: nearer, the test alone would have its depth merged
+  round each item, and Distant Horizons' fade then leaves a rim of sky on their edges, as on near mobs.
+- None goes into a shader pack's shadow map, as no distant mob does.
+- The server decides how far there are any: 96 blocks for items, times its
+  `entity-broadcast-range-percentage`. In single player the game's Entity Distance does that too: 48
+  blocks at 50 %. A server apart sends 96 whatever the player's Entity Distance is.
+- Target FPS leaves them alone, and no preset sets them.
+
+The `grounditems` scenario measures those distances, compares the models and the simplified images with
+the game's own drawing, and times a mob farm.
+
 ### Entity Model Features, Entity Texture Features and Fresh Animations
 
 The figures are drawn by the game's own renderers, so a mod that changes those changes the
@@ -1137,7 +1170,7 @@ or the weather (`Ambience.summon`).
 In game: four settings, each on by default and on its own, each a mode (`Simplification`: *OFF*,
 *Classic*, *Octahedral*; the birds *OFF* or *Classic* only): *Simplified Mobs* (`impostors`),
 *Simplified Birds* (`impostorBirds`: the 3D birds, whatever else is drawn far away, so the
-pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles and mannequins, the
+pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles, mannequins and items on the ground, the
 *Entities* tab of the list of mobs, `GhostRenderer.creature`) and *Simplified Players*
 (`impostorPlayers`). Past `impostorDistance` blocks, a distant figure is not extracted and
 submitted as a model: a flat picture of it, always turned to the camera, is drawn instead
@@ -2939,7 +2972,7 @@ once the game goes on. The mod's screens show the frame rate in their corner (`S
 |---|---|---|---|---|
 | `impostors` | Simplified Mobs | `octahedral` | `off`, `classic`, `octahedral` | Far mobs drawn as a picture of themselves (see [Impostors](#impostors)), flat or octahedral |
 | `impostorBirds` | Simplified Birds | `classic` | `off`, `classic` | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
-| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles and mannequins drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
+| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles, mannequins and items on the ground drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
 | `impostorPlayers` | Simplified Players | `octahedral` | `off`, `classic`, `octahedral` | Distant players become impostors too; off, they keep their whole model at any distance |
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |
@@ -2991,6 +3024,8 @@ In three parts, on both screens: *General*, *Mobs* (the living kinds, mannequins
 | `distantEntities` | Entities: Show Entities | `true` | | Remembered boats, vehicles and mannequins stay visible far away |
 | `maxDistantEntities` | Entities: Max Entities | `256` | 0 to 4000, more when typed, or no limit | How many of them are drawn at once, nearest first, apart from the mobs: a crowd of mobs never pushes an aircraft out (no limit: the slider's right end) |
 | `entityMaxDistance` | Entities: Entity Render Distance | `4000` blocks | 1 to 4000, or no limit | Past this, distant boats, vehicles and mannequins are not drawn (`0`: no limit, the right end of the slider; few, and an aircraft is seen from afar) |
+| `groundItems` | Entities: Show Dropped Items | `true` | | Items on the ground stay in view past the game's own distance, the nearest 64 |
+| `itemMaxDistance` | Entities: Item Render Distance | `64` blocks | 16 to 128 | Past this, items on the ground are left to the game; the server sends none past 96 blocks, unless set to |
 | `knownMobTypes` | (not shown) | Those met so far | | Mob types already offered once, the game's and other mods': a new one is shown from the start, then left as you set it |
 | `knownVehicles` | (not shown) | Empty | | Vehicles that are neither mobs nor boats, as found from their renderer or met, listed in *Mobs & Entities...* |
 | `seatedVehicles` | (not shown) | Empty | | Those of them that only seat their riders (a minecart): listed, never shown by default |

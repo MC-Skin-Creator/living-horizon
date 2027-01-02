@@ -18,6 +18,7 @@ import fr.clixmods.livinghorizon.debug.DebugMarks.Mark;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorAtlas;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorKey;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorRenderer;
+import fr.clixmods.livinghorizon.render.impostor.ItemFigure;
 import fr.clixmods.livinghorizon.render.impostor.LiveTiles;
 import fr.clixmods.livinghorizon.render.impostor.LiveTrace;
 import fr.clixmods.livinghorizon.render.impostor.ImpostorThreshold;
@@ -66,6 +67,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.AABB;
@@ -166,6 +168,11 @@ public final class GhostRenderer {
         farthest = Math.max(farthest, distance);
         FarDepth.around(x, y, z, radius);
         if (distance > drawnRange) FarDepth.needed();
+    }
+
+    /** Whether something this far away is past the terrain the game draws. */
+    static boolean pastDrawn(double distance) {
+        return distance > drawnRange;
     }
 
     /**
@@ -382,6 +389,11 @@ public final class GhostRenderer {
     /** The game extracted this entity itself this frame. */
     public static void extracted(Entity entity) {
         EXTRACTED.add(entity);
+    }
+
+    /** Whether the game drew this entity itself in the last frame: for the game tests. */
+    public static boolean drawnByGame(Entity entity) {
+        return EXTRACTED.contains(entity);
     }
 
     //? if >=1.21.9 {
@@ -1511,12 +1523,22 @@ public final class GhostRenderer {
      * asks, but its distance and size, which change as it walks and as the player looks round.
      */
     private static boolean pictureable(Minecraft minecraft, Entity entity, FarConfig config) {
-        boolean living = entity instanceof LivingEntity;
-        return config.enabled && (living || fr.clixmods.livinghorizon.track.Vehicles.is(entity))
+        return config.enabled && figure(entity, config)
                 && simplified(entity, config)
                 && !entity.isPassenger() && !entity.isVehicle() && !entity.isInvisible()
                 && !(entity instanceof LivingEntity glider && glider.isFallFlying())
                 && !unpictured(entity) && drawable(minecraft.getEntityRenderDispatcher(), entity);
+    }
+
+    /**
+     * An entity the mod pictures though the game draws it: a mob, a boat, a vehicle, and an item with
+     * {@link GroundItems} on. Not one with its name or an outline on show (a server's labels), which a picture has not.
+     */
+    private static boolean figure(Entity entity, FarConfig config) {
+        if (entity instanceof ItemEntity) {
+            return config.groundItems && !entity.isCustomNameVisible() && !entity.isCurrentlyGlowing();
+        }
+        return entity instanceof LivingEntity || fr.clixmods.livinghorizon.track.Vehicles.is(entity);
     }
 
     private static void prewarm(FarConfig config) {
@@ -1661,8 +1683,10 @@ public final class GhostRenderer {
         if (!(entity instanceof Player) && !simplified(entity, config)) return false;
         sinceLastTick(entity);
         ImpostorKey key = ImpostorKey.of(entity);
-        // A mob's body turns on its own; a boat or a vehicle is the way it faces.
-        float yaw = !Float.isNaN(facing) ? facing : entity instanceof LivingEntity living
+        if (entity instanceof ItemEntity item) dy += ItemFigure.lift(item, partialTick);
+        // A mob's body turns on its own, and so does an item; a boat or a vehicle is the way it faces.
+        float yaw = !Float.isNaN(facing) ? facing : entity instanceof ItemEntity item ? ItemFigure.yaw(item, partialTick)
+                : entity instanceof LivingEntity living
                 ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
                 : Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
         boolean aloft = fromHeights(entity) || ImpostorAtlas.octahedral(key);
@@ -1678,7 +1702,7 @@ public final class GhostRenderer {
         // An octahedral sheet is centred like a flier's, but a mob on its feet still walks.
         int walk = !mayWalk || fromHeights(entity) ? 0 : stride(entity, key, partialTick, config);
         return picture(minecraft, eye, entity, entity, key, null, 0, partialTick, config,
-                dx, dy, dz, yaw, Math.max(entity.getBbHeight(), entity.getBbWidth()), aloft, walk);
+                dx, dy, dz, yaw, Math.max(ItemFigure.height(entity), ItemFigure.width(entity)), aloft, walk);
     }
 
     /** Whether a figure is within {@code blocks} of the camera. */
@@ -2024,10 +2048,9 @@ public final class GhostRenderer {
      */
     public static boolean forcedPicture(Entity entity) {
         FarConfig config = FarConfig.get();
-        // A mob, or a boat or vehicle (an entity the mod knows as one, never an arrow or an item);
+        // A mob, a boat or vehicle (an entity the mod knows as one, never an arrow) or an item on the ground;
         // one carrying someone stays a model, a player and their mount being pictured together.
-        boolean living = entity instanceof LivingEntity;
-        if (!config.enabled || !ImpostorAtlas.usable() || !living && !fr.clixmods.livinghorizon.track.Vehicles.is(entity)
+        if (!config.enabled || !ImpostorAtlas.usable() || !figure(entity, config)
                 || entity instanceof Player || !simplified(entity, config)
                 || entity.isPassenger() || entity.isVehicle()
                 || entity instanceof LivingEntity glider && glider.isFallFlying()
@@ -2036,12 +2059,14 @@ public final class GhostRenderer {
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || entity.level() != minecraft.level) return false;
+        Vec3 eye = minecraft.gameRenderer.getMainCamera().position();
+        // An item neither the game nor GroundItems keeps in view: nothing to picture.
+        if (entity instanceof ItemEntity && !entity.shouldRender(eye.x, eye.y, eye.z)) return false;
         if (!config.debugAllPictured) {
             // The thresholds the copies past the game's distance go by, from the camera.
-            Vec3 eye = minecraft.gameRenderer.getMainCamera().position();
             double dx = entity.getX() - eye.x, dy = entity.getY() - eye.y, dz = entity.getZ() - eye.z;
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            double size = Math.max(entity.getBbHeight(), entity.getBbWidth());
+            double size = Math.max(ItemFigure.height(entity), ItemFigure.width(entity));
             double apparent = distance < 1e-3 ? Double.MAX_VALUE : size / distance * pixelsPerRadian;
             if (!ImpostorThreshold.pictured(distance, apparent, SHOWN.containsKey(entity), config.impostorDistance,
                     config.impostorPixels)) {
@@ -2051,7 +2076,7 @@ public final class GhostRenderer {
         if (!drawable(minecraft.getEntityRenderDispatcher(), entity)) return false;
         ImpostorKey key = ImpostorKey.of(entity);
         if (fromHeights(entity) && !ImpostorAtlas.octahedral(key)) {
-            key = seenFrom(key, entity, minecraft.gameRenderer.getMainCamera().position(), 1f, 0, ImpostorAtlas.middle(entity), 0);
+            key = seenFrom(key, entity, eye, 1f, 0, ImpostorAtlas.middle(entity), 0);
         }
         if (ImpostorAtlas.sheet(key) != null) return true;
         ImpostorAtlas.request(key, entity);
@@ -2100,6 +2125,11 @@ public final class GhostRenderer {
                 if (LiveTrace.on) LiveTrace.absent(entity.getUUID(), LiveTrace.Cause.OUTSIDE);
                 presence.whole();
                 continue;
+            }
+            if (entity instanceof ItemEntity) {
+                if (GroundItems.hidden(entity, eye.x, eye.y, eye.z)) continue;
+                // There or not, as the game has it: taken or dropped, an item never comes or goes little by little.
+                presence.whole();
             }
             presence.drawn();
             Dissolve.back(entity.getUUID(), presence);

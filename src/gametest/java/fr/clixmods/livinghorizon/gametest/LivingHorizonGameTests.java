@@ -93,6 +93,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.PausedSettingsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.TargetFpsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.TrimmedCopiesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.StackedGuessesScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.GroundItemsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.GuessMeetingScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.NoSeedScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ServerGhostsScenario;
@@ -342,7 +343,8 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OtherDimensionScenario(),
             new DeadMobsScenario(),
             new DeadPlayersScenario(),
-            new CrewScenario());
+            new CrewScenario(),
+            new GroundItemsScenario());
 
     @Override
     public void runTest(ClientGameTestContext context) {
