@@ -24,6 +24,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 //? if >=1.21.2
 import net.minecraft.client.renderer.entity.state.BoatRenderState;
+//? if >=1.21.2
+import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -32,6 +34,8 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+//? if <1.21.2
+/*import net.minecraft.world.entity.item.ItemEntity;*/
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -104,7 +108,7 @@ public final class ImpostorAtlas {
 
     /** Blocks from a flying mob's feet to the middle it is pictured round, from a height. */
     public static double middle(Entity entity) {
-        return entity.getBbHeight() / 2;
+        return ItemFigure.height(entity) / 2;
     }
 
     /** Blocks from a mount's feet to the middle it and its rider are pictured round, from a height. */
@@ -565,8 +569,8 @@ public final class ImpostorAtlas {
         /** Blocks along a side of its tiles: a mount's, with its rider on top. */
         double size() {
             if (figure != null) return figure.worldSize();
-            double height = rider == null ? puppet.getBbHeight() : Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight());
-            double width = rider == null ? puppet.getBbWidth() : Math.max(puppet.getBbWidth(), rider.entity.getBbWidth());
+            double height = rider == null ? ItemFigure.height(puppet) : Math.max(puppet.getBbHeight(), rider.seat.y + rider.entity.getBbHeight());
+            double width = rider == null ? ItemFigure.width(puppet) : Math.max(puppet.getBbWidth(), rider.entity.getBbWidth());
             // Seen from any side and from above, round its middle: as wide as its box is across.
             if (octahedral()) return octahedralSize(height, width) * grow;
             if (rider == null) return ImpostorAtlas.size(puppet) * grow;
@@ -1719,7 +1723,7 @@ public final class ImpostorAtlas {
 
     /** Blocks along a side of a figure's tiles. */
     private static double size(Entity puppet) {
-        return ImpostorViews.worldSize(Math.max(0.3, puppet.getBbHeight()), Math.max(0.3, puppet.getBbWidth()));
+        return ImpostorViews.worldSize(Math.max(0.3, ItemFigure.height(puppet)), Math.max(0.3, ItemFigure.width(puppet)));
     }
 
     /**
@@ -1953,6 +1957,8 @@ public final class ImpostorAtlas {
         puppet.yRotO = facing;
         puppet.setXRot(0f);
         puppet.xRotO = 0f;
+        //? if <1.21.2
+        /*if (puppet instanceof ItemEntity item) ItemFigure.turn(item, facing);*/
         if (puppet instanceof LivingEntity living) {
             living.yBodyRot = living.yBodyRotO = facing;
             living.yHeadRot = living.yHeadRotO = facing;
@@ -1962,8 +1968,12 @@ public final class ImpostorAtlas {
     /** What puts back the way an entity faces, turned view by view while baked ({@link #turn}). */
     private static Runnable facingBack(Entity puppet) {
         float yaw = puppet.getYRot(), yawO = puppet.yRotO, pitch = puppet.getXRot(), pitchO = puppet.xRotO;
+        //? if <1.21.2
+        /*Runnable turned = puppet instanceof ItemEntity item ? ItemFigure.back(item) : () -> { };*/
         if (!(puppet instanceof LivingEntity living)) {
             return () -> {
+                //? if <1.21.2
+                /*turned.run();*/
                 puppet.setYRot(yaw);
                 puppet.yRotO = yawO;
                 puppet.setXRot(pitch);
@@ -2457,6 +2467,8 @@ public final class ImpostorAtlas {
         state.nameTag = null;
         state.ageInTicks = 0;
         state.displayFireAnimation = false;
+        //? if >=1.21.2
+        if (state instanceof ItemEntityRenderState item) ItemFigure.turn(item, facing);
         if (state instanceof LivingEntityRenderState living) {
             living.bodyRot = facing;
             living.yRot = 0;

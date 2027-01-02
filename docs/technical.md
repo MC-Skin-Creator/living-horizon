@@ -974,16 +974,26 @@ Nothing is remembered: a copy would show what is no longer there.
 - Chosen once a tick, among the level's items past the game's own distance (less 4 blocks, so that one
   is chosen before the player has backed away from it): the nearest 64 (`MOST`), one already chosen
   counted a tenth nearer. A frame looks an item's id up in that choice, nothing more for one out of view.
+- Past *Simplification Distance* or under *Simplification Size* an item is a picture, in the mode of
+  *Simplified Entities*, one the game still draws too: the game leaves it to the mod as it does a boat
+  (`GhostRenderer.forcedPicture`). `ItemFigure` says what the game makes of an item: its model is larger
+  than its box, it turns and bobs with its age, and a stack is one to five models, which is all of its
+  count that goes into the picture's key. It is baked halfway through its bobbing, facing each way in
+  turn; on screen its turn chooses the view as a mob's body does, and its bobbing raises the picture. The
+  stack never goes through what the keys learn to leave out (`RESTLESS`): a stack growing would have
+  given every item one picture. One with its name or an outline on show stays the game's.
 - One in the picture and behind terrain is left out with *Skip Hidden Mobs* (`GroundItems.hidden`, from
-  `EntityRenderDispatcherMixin`), as distant mobs are; never one within the game's own distance.
+  `EntityRenderDispatcherMixin`), as distant mobs are; never one within the game's own distance. With a
+  far-terrain mod, only past the render distance: nearer, the test alone would have its depth merged
+  round each item, and Distant Horizons' fade then leaves a rim of sky on their edges, as on near mobs.
 - None goes into a shader pack's shadow map, as no distant mob does.
 - The server decides how far there are any: 96 blocks for items, times its
   `entity-broadcast-range-percentage`. In single player the game's Entity Distance does that too: 48
   blocks at 50 %. A server apart sends 96 whatever the player's Entity Distance is.
 - Target FPS leaves them alone, and no preset sets them.
 
-The `grounditems` scenario measures those distances, compares the picture with the game's own, and
-times a mob farm.
+The `grounditems` scenario measures those distances, compares the models and the simplified images with
+the game's own drawing, and times a mob farm.
 
 ### Entity Model Features, Entity Texture Features and Fresh Animations
 
@@ -1160,7 +1170,7 @@ or the weather (`Ambience.summon`).
 In game: four settings, each on by default and on its own, each a mode (`Simplification`: *OFF*,
 *Classic*, *Octahedral*; the birds *OFF* or *Classic* only): *Simplified Mobs* (`impostors`),
 *Simplified Birds* (`impostorBirds`: the 3D birds, whatever else is drawn far away, so the
-pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles and mannequins, the
+pictures are baked with nothing but birds on, `FarConfig.birdImpostors`), *Simplified Entities* (`impostorEntities`: boats, vehicles, mannequins and items on the ground, the
 *Entities* tab of the list of mobs, `GhostRenderer.creature`) and *Simplified Players*
 (`impostorPlayers`). Past `impostorDistance` blocks, a distant figure is not extracted and
 submitted as a model: a flat picture of it, always turned to the camera, is drawn instead
@@ -2962,7 +2972,7 @@ once the game goes on. The mod's screens show the frame rate in their corner (`S
 |---|---|---|---|---|
 | `impostors` | Simplified Mobs | `octahedral` | `off`, `classic`, `octahedral` | Far mobs drawn as a picture of themselves (see [Impostors](#impostors)), flat or octahedral |
 | `impostorBirds` | Simplified Birds | `classic` | `off`, `classic` | 3D birds past the same distance or size drawn as pictures, even with every distant figure off |
-| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles and mannequins drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
+| `impostorEntities` | Simplified Entities | `octahedral` | `off`, `classic`, `octahedral` | Far boats, vehicles, mannequins and items on the ground drawn as pictures too, from every height; set from `impostors` when it came (layout 12) |
 | `impostorPlayers` | Simplified Players | `octahedral` | `off`, `classic`, `octahedral` | Distant players become impostors too; off, they keep their whole model at any distance |
 | `impostorShading` | Shader Lighting | `true` | | Under a shader pack that reads normal maps, the pictures are baked evenly lit with a normal map each, so the pack lights them like the models; twice the video memory. From 1.21.6; the classic pictures only (the octahedral ones go through the live tiles) |
 | `impostorDistance` | Simplification Distance | `128` blocks | 0 to 2000 | Past this distance an impostor stands in for the model (`0`: the size alone) |

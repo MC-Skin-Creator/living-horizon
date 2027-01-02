@@ -13,7 +13,7 @@
         "width": 100
       },
       "livinghorizon.options.birdDensity": {
-        "room": 112,
+        "room": 118,
         "text": "Vogeldichte",
         "width": 57
       },
@@ -163,7 +163,7 @@
         "width": 83
       },
       "livinghorizon.options.entityMaxDistance": {
-        "room": 240,
+        "room": 246,
         "text": "Objekt‐Sichtweite",
         "width": 85
       },
@@ -191,6 +191,11 @@
         "room": 146,
         "text": "Offline‐Spieler entfernen",
         "width": 127
+      },
+      "livinghorizon.options.groundItems": {
+        "room": 128,
+        "text": "Gegenstände anzeigen",
+        "width": 112
       },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 128,
@@ -287,6 +292,11 @@
         "text": "Vereinfachte Kreaturen",
         "width": 121
       },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 252,
+        "text": "Gegenstand‐Sichtweite",
+        "width": 110
+      },
       "livinghorizon.options.joinFollowGround": {
         "room": 128,
         "text": "Boden folgen",
@@ -323,12 +333,12 @@
         "width": 63
       },
       "livinghorizon.options.maxDistantMobs": {
-        "room": 116,
+        "room": 128,
         "text": "Max. Kreaturen",
         "width": 76
       },
       "livinghorizon.options.maxOfflinePlayers": {
-        "room": 116,
+        "room": 128,
         "text": "Max. Offline",
         "width": 57
       },
@@ -518,7 +528,7 @@
         "width": 50
       },
       "livinghorizon.options.playerMaxDistance": {
-        "room": 240,
+        "room": 246,
         "text": "Spieler‐Sichtweite",
         "width": 87
       },
@@ -794,6 +804,11 @@
         "text": "Clear Offline Players",
         "width": 107
       },
+      "livinghorizon.options.groundItems": {
+        "room": 128,
+        "text": "Show Dropped Items",
+        "width": 100
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 128,
         "text": "Skip Hidden Mobs",
@@ -888,6 +903,11 @@
         "room": 245,
         "text": "Simplified Mobs",
         "width": 72
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 252,
+        "text": "Item Render Distance",
+        "width": 106
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 128,
@@ -1396,6 +1416,11 @@
         "text": "Borrar desconectados",
         "width": 116
       },
+      "livinghorizon.options.groundItems": {
+        "room": 130,
+        "text": "Mostrar objetos",
+        "width": 84
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 130,
         "text": "Omitir criaturas ocultas",
@@ -1490,6 +1515,11 @@
         "room": 246,
         "text": "Criaturas simplificadas",
         "width": 114
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 245,
+        "text": "Renderizado de objetos",
+        "width": 122
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 130,
@@ -1998,6 +2028,11 @@
         "text": "Effacer les déconnectés",
         "width": 127
       },
+      "livinghorizon.options.groundItems": {
+        "room": 122,
+        "text": "Afficher les objets au sol",
+        "width": 134
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 122,
         "text": "Ignorer cachés",
@@ -2092,6 +2127,11 @@
         "room": 236,
         "text": "Créatures simplifiées",
         "width": 106
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 253,
+        "text": "Distance d'affichage des objets",
+        "width": 162
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 122,
@@ -2600,6 +2640,11 @@
         "text": "Rimuovi disconnessi",
         "width": 96
       },
+      "livinghorizon.options.groundItems": {
+        "room": 131,
+        "text": "Mostra oggetti a terra",
+        "width": 114
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 131,
         "text": "Salta creature nascoste",
@@ -2694,6 +2739,11 @@
         "room": 248,
         "text": "Creature semplificate",
         "width": 108
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 249,
+        "text": "Visibilità oggetti",
+        "width": 77
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 131,
@@ -3202,6 +3252,11 @@
         "text": "オフラインプレイヤーを消去",
         "width": 117
       },
+      "livinghorizon.options.groundItems": {
+        "room": 119,
+        "text": "落ちたアイテムを表示",
+        "width": 90
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 119,
         "text": "隠れたMobを省略",
@@ -3296,6 +3351,11 @@
         "room": 270,
         "text": "簡略化Mob",
         "width": 45
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 249,
+        "text": "アイテムの描画距離",
+        "width": 81
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 119,
@@ -3804,6 +3864,11 @@
         "text": "오프라인 플레이어 지우기",
         "width": 96
       },
+      "livinghorizon.options.groundItems": {
+        "room": 124,
+        "text": "떨어진 아이템 표시",
+        "width": 72
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 124,
         "text": "가려진 몹 건너뛰기",
@@ -3898,6 +3963,11 @@
         "room": 276,
         "text": "간소화된 몹",
         "width": 44
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 268,
+        "text": "아이템 렌더 거리",
+        "width": 64
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 124,
@@ -4406,6 +4476,11 @@
         "text": "Usuń graczy offline",
         "width": 101
       },
+      "livinghorizon.options.groundItems": {
+        "room": 127,
+        "text": "Pokazuj przedmioty",
+        "width": 99
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 127,
         "text": "Pomijaj zasłonięte",
@@ -4500,6 +4575,11 @@
         "room": 231,
         "text": "Uproszczone stworzenia",
         "width": 124
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 252,
+        "text": "Zasięg render. przedmiotów",
+        "width": 138
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 127,
@@ -5008,6 +5088,11 @@
         "text": "Limpar jogadores offline",
         "width": 127
       },
+      "livinghorizon.options.groundItems": {
+        "room": 126,
+        "text": "Mostrar itens no chão",
+        "width": 112
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 126,
         "text": "Pular criaturas ocultas",
@@ -5102,6 +5187,11 @@
         "room": 246,
         "text": "Criaturas simplificadas",
         "width": 114
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 251,
+        "text": "Distância dos itens",
+        "width": 94
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 126,
@@ -5610,6 +5700,11 @@
         "text": "Убрать игроков офлайн",
         "width": 120
       },
+      "livinghorizon.options.groundItems": {
+        "room": 123,
+        "text": "Предметы на земле",
+        "width": 100
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 123,
         "text": "Не рисовать скрытых",
@@ -5704,6 +5799,11 @@
         "room": 258,
         "text": "Упрощённые мобы",
         "width": 91
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 249,
+        "text": "Прорисовка предметов",
+        "width": 118
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 123,
@@ -6212,6 +6312,11 @@
         "text": "Çevrim Dışıları Temizle",
         "width": 108
       },
+      "livinghorizon.options.groundItems": {
+        "room": 118,
+        "text": "Yerdeki Eşyaları Göster",
+        "width": 120
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 118,
         "text": "Gizli Canlıları Atla",
@@ -6306,6 +6411,11 @@
         "room": 246,
         "text": "Basit Canlılar",
         "width": 66
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 264,
+        "text": "Eşya Görüş Mesafesi",
+        "width": 105
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 118,
@@ -6814,6 +6924,11 @@
         "text": "Прибрати відсутніх гравців",
         "width": 140
       },
+      "livinghorizon.options.groundItems": {
+        "room": 110,
+        "text": "Предмети на землі",
+        "width": 95
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 110,
         "text": "Пропуск схованих",
@@ -6908,6 +7023,11 @@
         "room": 258,
         "text": "Спрощені моби",
         "width": 73
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 253,
+        "text": "Промальовка предметів",
+        "width": 120
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 110,
@@ -7416,6 +7536,11 @@
         "text": "清除离线玩家",
         "width": 54
       },
+      "livinghorizon.options.groundItems": {
+        "room": 128,
+        "text": "显示掉落物品",
+        "width": 54
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 128,
         "text": "跳过被遮挡的生物",
@@ -7510,6 +7635,11 @@
         "room": 270,
         "text": "简化生物",
         "width": 36
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 258,
+        "text": "物品渲染距离",
+        "width": 54
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 128,
@@ -8018,6 +8148,11 @@
         "text": "清除離線玩家",
         "width": 54
       },
+      "livinghorizon.options.groundItems": {
+        "room": 119,
+        "text": "顯示掉落物品",
+        "width": 54
+      },
       "livinghorizon.options.hideOccludedMobs": {
         "room": 119,
         "text": "略過被遮擋的生物",
@@ -8112,6 +8247,11 @@
         "room": 270,
         "text": "簡化生物",
         "width": 36
+      },
+      "livinghorizon.options.itemMaxDistance": {
+        "room": 254,
+        "text": "物品顯示距離",
+        "width": 54
       },
       "livinghorizon.options.joinFollowGround": {
         "room": 119,

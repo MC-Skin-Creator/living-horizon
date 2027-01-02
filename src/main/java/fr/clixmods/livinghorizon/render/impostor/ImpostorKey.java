@@ -27,6 +27,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -269,6 +270,7 @@ public record ImpostorKey(String type, long appearance, int posture) {
     private static ImpostorKey look(Entity entity) {
         long now = System.currentTimeMillis();
         Known known = KNOWN.get(entity);
+        if (entity instanceof ItemEntity item) return dropped(item, known, now);
         if (known != null && now - known.when < KEEP + (System.identityHashCode(entity) & SPREAD)) return known.key;
         if (KNOWN.size() > knownLimit) {
             // Only the figures not asked for since their key was last kept: a copy let go, a mob gone.
@@ -281,6 +283,19 @@ public record ImpostorKey(String type, long appearance, int posture) {
         if (known != null && learn(RESTLESS, type(entity), known.values, values, changes, now)) learnt++;
         ImpostorKey key = compute(entity, values);
         KNOWN.put(entity, new Known(key, now, values, changes));
+        return key;
+    }
+
+    /**
+     * The key of an item on the ground: what it is, and how many models its stack is drawn as. Read again
+     * only once the server sends another stack for it, and nothing learnt from that: one growing as others
+     * join it changes every few seconds, and taken as restless it gave every item one picture.
+     */
+    private static ImpostorKey dropped(ItemEntity item, @Nullable Known known, long now) {
+        ItemStack stack = item.getItem();
+        if (known != null && known.values.get(0) == stack) return known.key;
+        ImpostorKey key = new ImpostorKey(type(item), item(stack) * 31 + ItemFigure.models(stack.getCount()));
+        KNOWN.put(item, new Known(key, now, Map.of(0, stack), Map.of()));
         return key;
     }
 

@@ -401,7 +401,7 @@ public final class FarConfig {
      */
     public Simplification impostors = Simplification.OCTAHEDRAL;
 
-    /** Boats, vehicles and mannequins as pictures too, as mobs are ("Simplified Entities"). */
+    /** Boats, vehicles, mannequins and items on the ground as pictures too, as mobs are ("Simplified Entities"). */
     public Simplification impostorEntities = Simplification.OCTAHEDRAL;
 
     /**

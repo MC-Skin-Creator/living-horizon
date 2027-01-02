@@ -3,6 +3,7 @@ package fr.clixmods.livinghorizon.render;
 import fr.clixmods.livinghorizon.FarConfig;
 import fr.clixmods.livinghorizon.compat.shader.ShaderPacks;
 import fr.clixmods.livinghorizon.compat.terrain.depth.OcclusionQueries;
+import fr.clixmods.livinghorizon.compat.terrain.world.FarWorld;
 import fr.clixmods.livinghorizon.track.ByDistance;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -23,6 +24,9 @@ import java.util.Arrays;
  * item is ever drawn twice, and its stack, its turn, its bobbing, its light and its shadow are the
  * game's own at any distance. Only items the server sends are there, never a copy: one picked up,
  * merged or despawned is gone from the level, and from the screen with it.
+ *
+ * <p>Past <i>Simplification Distance</i> or under <i>Simplification Size</i>, the game leaves one to the mod
+ * instead, which draws its picture as it does a boat's ({@code impostor/ItemFigure}, <i>Simplified Entities</i>).
  *
  * <p>Which ones is chosen once a tick, the nearest first ({@link #choose}); a frame only looks an
  * item up. One behind terrain is left out, as the distant mobs are ({@link Occlusion}).
@@ -105,16 +109,18 @@ public final class GroundItems {
             OcclusionQueries.forget(entity.getUUID());
             return false;
         }
-        // Past the render distance the far terrain may stand before it: its depth must reach there.
-        GhostRenderer.noteDistance(Math.sqrt(distance), entity.getX() - eyeX, entity.getY() - eyeY, entity.getZ() - eyeZ, 1);
+        distance = Math.sqrt(distance);
+        if (GhostRenderer.pastDrawn(distance)) {
+            // The far terrain may stand before it: its depth must reach there.
+            GhostRenderer.noteDistance(distance, entity.getX() - eyeX, entity.getY() - eyeY, entity.getZ() - eyeZ, 1);
+        } else if (FarWorld.present()) {
+            // Nearer, only the game's terrain does, yet the test would have the far terrain's depth merged for
+            // it, and Distant Horizons' fade worked on round it: more than an item costs, and it shows at its edges.
+            return false;
+        }
         if (!FarConfig.get().hideOccludedMobs) return false;
         // Its model floats above its box, and a stack spreads past its sides.
         AABB box = entity.getBoundingBox().inflate(0.15, 0, 0.15).expandTowards(0, 0.5, 0);
         return Occlusion.hidden(entity.getUUID(), box, eyeX, eyeY, eyeZ, 1, false);
-    }
-
-    /** How many items are chosen, for the game tests. */
-    public static int count() {
-        return chosen.size();
     }
 }
