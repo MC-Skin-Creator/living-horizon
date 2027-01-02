@@ -11,7 +11,7 @@ const { execFileSync } = require('child_process');
 const SCRIPT = path.join(__dirname, 'release-version.sh');
 
 // A repository tagged v0.21.0, then a fix and the given tags; prints release-version.sh's answer.
-function releaseVersion(args, tags = []) {
+function releaseVersion(args, tags = [], subject = 'fix(mobs): stop copies drawn twice') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-version-'));
   const git = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' }).toString();
   try {
@@ -20,7 +20,7 @@ function releaseVersion(args, tags = []) {
     git('config', 'user.email', 'test@example.com');
     git('commit', '-q', '--allow-empty', '-m', 'chore: release v0.21.0');
     git('tag', 'v0.21.0');
-    git('commit', '-q', '--allow-empty', '-m', 'fix(mobs): stop copies drawn twice');
+    git('commit', '-q', '--allow-empty', '-m', subject);
     for (const tag of tags) git('tag', tag);
     return execFileSync('bash', [SCRIPT, ...args], { cwd: dir, stdio: 'pipe' }).toString().trim();
   } finally {
@@ -30,6 +30,7 @@ function releaseVersion(args, tags = []) {
 
 test('develop counts its commits', () => {
   assert.strictEqual(releaseVersion(['develop']), '0.21.1-dev.2');
+  assert.strictEqual(releaseVersion(['develop'], [], 'feat(birds): add owls'), '0.22.0-dev.2');
 });
 
 test("a pull request's first build is its build 1", () => {

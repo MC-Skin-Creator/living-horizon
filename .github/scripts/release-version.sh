@@ -5,7 +5,8 @@
 # request build runs it on the merge GitHub prepares, so both stamp the same number on
 # the jars and the workflow can take the pull request's jars instead of building again.
 #
-#   release-version.sh main      -> X.Y.Z from next-version.sh, or nothing
+#   release-version.sh main      -> X.Y.Z from next-version.sh, or nothing (a patch at most
+#                                   without a merge of develop, or FROM_DEVELOP=true)
 #   release-version.sh develop   -> X.Y.Z-dev.N, N the number of commits in HEAD
 #   release-version.sh pr <n>    -> X.Y.Z-pr.<n>.B, B that pull request's build: 1 + the
 #                                   highest of its tags, so each build of it is a new one
@@ -28,7 +29,7 @@ case "${1:-}" in
     develop)
         # Always a version, even with nothing release-worthy since the last release.
         # The -dev. suffix sorts below the release it previews.
-        base=$("$here/next-version.sh" --min-patch)
+        base=$(FROM_DEVELOP=true "$here/next-version.sh" --min-patch)
         echo "${base}-dev.$(git rev-list --count HEAD)"
         ;;
     pr)

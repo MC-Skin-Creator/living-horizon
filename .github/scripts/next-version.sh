@@ -9,6 +9,11 @@
 #   fix: / perf:               -> patch
 #   anything else              -> no release
 #
+# Only develop raises the minor (or the major): a release that holds no merge of develop
+# since the last tag, a hotfix, is a patch whatever its commits say. Such a merge is known by
+# the subject GitHub gives it on main. Before it exists (a pull request's build), and on
+# develop itself, FROM_DEVELOP=true says so.
+#
 # A minor is for what players get: a feature (an optimisation such as the octahedral
 # pictures), another mod's support (`feat(compat)`) or a new Minecraft version
 # (`feat(targets): support Minecraft X`). So a feat whose subject says "debug", in its
@@ -65,6 +70,15 @@ fi
 # The debug features are left out before anything else is read.
 subjects=$(grep -viE '^feat(\(|!|:).*debug' <<<"$subjects" || true)
 
+# Whether what is released comes from develop. Never asked of the develop branch itself, which
+# sync-develop brings up to main, hotfix included, as soon as it is pushed.
+from_develop() {
+    [ "${FROM_DEVELOP:-false}" = true ] && return 0
+    local merges
+    merges=$(git log --first-parent --merges --format='%s' ${range:+"$range"})
+    grep -qE "^Merge pull request #[0-9]+ from ${GITHUB_REPOSITORY_OWNER:-[^/]+}/develop\$" <<<"$merges"
+}
+
 bump=none
 if grep -qE '^[a-zA-Z]+(\([^)]*\))?!:' <<<"$subjects" \
     || grep -qE '^BREAKING[ -]CHANGE:' <<<"$bodies"; then
@@ -74,6 +88,10 @@ elif grep -qE '^feat(\([^)]*\))?:' <<<"$subjects"; then
 elif grep -qE '^(fix|perf)(\([^)]*\))?:' <<<"$subjects"; then
     bump=patch
 elif [ "$min_patch" = true ]; then
+    bump=patch
+fi
+
+if [[ $bump = breaking || $bump = minor ]] && ! from_develop; then
     bump=patch
 fi
 

@@ -60,3 +60,11 @@ test('into develop, a version only with a testing label', () => {
   assert.deepStrictEqual(buildVersion({ BASE: 'develop', TESTING: 'true', TESTING_PR: 'true' }), { version: '0.21.1-pr.512.1', pr: 'true' });
   assert.deepStrictEqual(buildVersion({ BASE: 'develop', TESTING_PR: 'true', ACTION: 'unlabeled' }), { version: '', pr: 'false' });
 });
+
+test('a feature into main raises the minor only from develop', () => {
+  const feature = { subject: 'feat(birds): add owls' };
+  assert.strictEqual(buildVersion({ BASE: 'main', FROM_DEVELOP: 'true' }, feature).version, '0.22.0');
+  assert.strictEqual(buildVersion({ BASE: 'main', FROM_DEVELOP: 'false' }, feature).version, '0.21.1');
+  assert.strictEqual(buildVersion({ BASE: 'main', FROM_DEVELOP: 'false', TESTING_PR: 'true' }, feature).version, '0.21.1-pr.512.1');
+  assert.strictEqual(buildVersion({ BASE: 'develop', FROM_DEVELOP: 'true', TESTING_PR: 'true' }, feature).version, '0.22.0-pr.512.1');
+});
