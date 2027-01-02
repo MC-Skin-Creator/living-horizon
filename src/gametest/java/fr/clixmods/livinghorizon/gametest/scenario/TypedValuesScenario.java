@@ -167,7 +167,7 @@ public final class TypedValuesScenario implements Scenario {
     }
 
     /** Right click on the setting's slider, then the text: the field holds the value, all selected. */
-    private static void type(ClientGameTestContext context, String setting, String text) {
+    static void type(ClientGameTestContext context, String setting, String text) {
         double[] at = middle(context, setting);
         context.getInput().setCursorPos(at[0], at[1]);
         context.getInput().pressMouse(RIGHT);
@@ -189,7 +189,7 @@ public final class TypedValuesScenario implements Scenario {
         context.waitTicks(2);
     }
 
-    private static void drag(ClientGameTestContext context, String setting, double fraction) {
+    static void drag(ClientGameTestContext context, String setting, double fraction) {
         double[] b = show(context, setting);
         double[] track = {b[0], b[2], b[1] + b[3] / 2};
         context.getInput().setCursorPos(track[0] + track[1] * 0.3, track[2]);
@@ -202,7 +202,7 @@ public final class TypedValuesScenario implements Scenario {
     }
 
     /** Yes or no on the question, when there is one; whether there was. */
-    private static boolean answer(ClientGameTestContext context, boolean yes) {
+    static boolean answer(ClientGameTestContext context, boolean yes) {
         double[] at = context.computeOnClient(minecraft -> {
             if (!(minecraft.screen instanceof ConfirmScreen confirm)) return null;
             List<Button> buttons = confirm.children().stream().filter(c -> c instanceof Button).map(c -> (Button) c).toList();
@@ -217,7 +217,7 @@ public final class TypedValuesScenario implements Scenario {
         return true;
     }
 
-    private static double[] middle(ClientGameTestContext context, String setting) {
+    static double[] middle(ClientGameTestContext context, String setting) {
         double[] b = show(context, setting);
         return new double[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
     }

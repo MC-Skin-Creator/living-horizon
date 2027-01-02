@@ -8,6 +8,7 @@ import fr.clixmods.livinghorizon.render.FrameTarget;
 import fr.clixmods.livinghorizon.render.TargetFps;
 import fr.clixmods.livinghorizon.track.FarPlayerTracker;
 import fr.clixmods.livinghorizon.ui.FarConfigScreen;
+import fr.clixmods.livinghorizon.ui.FpsSettingsScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
@@ -19,7 +20,8 @@ import java.util.function.IntUnaryOperator;
  * drawn until the target is held; with a fast one they all come back and the settings go past the player's, their
  * sliders following in the screen that pauses the game; where the mod costs nothing, none is taken. The
  * player's settings never change, and are used again as soon as it is off. The frame rates are made up, since those of this machine say
- * nothing of a player's. Screenshots {@code targetfps-<step>}.
+ * nothing of a player's. Then FPS Settings, with the mouse and the keyboard: at most 25 mobs, whatever the frame rate, and
+ * the birds left out. Screenshots {@code targetfps-<step>}.
  */
 public final class TargetFpsScenario implements Scenario {
     private static final int HERD = 400;
@@ -125,6 +127,7 @@ public final class TargetFpsScenario implements Scenario {
             waitFor(context, "off", () -> TargetFps.state() == FrameTarget.State.OFF && shown() >= all);
             clicks(context);
             if (!settings(context).equals(mine)) throw new AssertionError("targetfps: the player's settings changed: " + mine + " to " + settings(context));
+            limits(context);
         } finally {
             context.setScreen(() -> null);
             context.runOnClient(minecraft -> TargetFps.pretend(null));
@@ -135,6 +138,9 @@ public final class TargetFpsScenario implements Scenario {
                 config.debugHud = false;
                 config.targetFpsOn = false;
                 config.targetFps = before.targetFps;
+                config.targetBirds = before.targetBirds;
+                config.targetLeastMobs = before.targetLeastMobs;
+                config.targetMostMobs = before.targetMostMobs;
             });
         }
     }
@@ -226,7 +232,93 @@ public final class TargetFpsScenario implements Scenario {
         return widget.visible;
     }
 
-    private static void hover(ClientGameTestContext context, String label) {
+    /** FPS Settings as a player uses them, opened from the main screen and closed back to it. */
+    private void limits(ClientGameTestContext context) {
+        play(context, 60, step -> 200);
+        context.setScreen(() -> new FarConfigScreen(null));
+        context.waitTicks(2);
+        hover(context, "FPS Settings");
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        if (!context.computeOnClient(minecraft -> minecraft.screen instanceof FpsSettingsScreen)) throw new AssertionError("targetfps: FPS Settings does not open");
+        Scene.screenshot(context, this, "settings");
+        // The most typed under the least takes it along, and the least dragged past the most too.
+        TypedValuesScenario.type(context, "targetMostMobs", "25");
+        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+        context.waitTicks(2);
+        limited(context, 25, 25);
+        TypedValuesScenario.drag(context, "targetLeastMobs", 0.5);
+        int dragged = context.computeOnClient(minecraft -> FarConfig.get().targetLeastMobs);
+        if (dragged <= 25) throw new AssertionError("targetfps: the least did not move: " + dragged);
+        limited(context, dragged, dragged);
+        // No limit asks first, and no keeps what there was.
+        TypedValuesScenario.drag(context, "targetMostMobs", 1.2);
+        if (!TypedValuesScenario.answer(context, false)) throw new AssertionError("targetfps: no limit for the most is not asked about");
+        int kept = context.computeOnClient(minecraft -> FarConfig.get().targetMostMobs);
+        if (kept == FarConfig.UNLIMITED_MOBS) throw new AssertionError("targetfps: no limit kept after no");
+        TypedValuesScenario.type(context, "targetMostMobs", "25");
+        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+        context.waitTicks(2);
+        limited(context, 25, 25);
+        double[] most = TypedValuesScenario.middle(context, "targetMostMobs");
+        context.getInput().setCursorPos(most[0], most[1]);
+        context.waitTicks(15);
+        Scene.screenshot(context, this, "settings-most");
+        context.runOnClient(minecraft -> DistancePreviewScenario.list(minecraft).setScrollAmount(0));
+        context.waitTicks(2);
+        hover(context, "Birds");
+        context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(2);
+        context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        context.waitTicks(3);
+        context.runOnClient(minecraft -> {
+            if (!(minecraft.screen instanceof FarConfigScreen)) throw new AssertionError("targetfps: FPS Settings closes to " + minecraft.screen);
+            FarConfig c = FarConfig.get();
+            if (c.targetBirds) throw new AssertionError("targetfps: the birds are not left out");
+            minecraft.screen.tick();
+            for (String name : new String[]{"birdDensity", "birdMaxDistance"}) {
+                if (!row(net.minecraft.network.chat.Component.translatable("livinghorizon.options." + name).getString()).active) {
+                    throw new AssertionError("targetfps: " + name + " greyed out, though left out");
+                }
+            }
+            says("birdDensity", c.birdDensity);
+            if (row("Max Mobs").active) throw new AssertionError("targetfps: Max Mobs can be changed");
+        });
+        // Max Mobs is at 400: 25 with a fast game, then a slow one, the rest going up and down.
+        waitFor(context, "the most with a fast game", () -> TargetFps.step() == -FrameTarget.RISES && shown() == 25);
+        context.runOnClient(minecraft -> {
+            minecraft.screen.tick();
+            says("maxDistantMobs", 25);
+            says("birdDensity", FarConfig.get().birdDensity);
+        });
+        DistancePreviewScenario.hover(context, "maxDistantMobs");
+        context.waitTicks(15);
+        Scene.screenshot(context, this, "capped");
+        context.setScreen(() -> null);
+        log(context, "fast, 25 at most", HERD);
+        play(context, 60, step -> 40 + step * 35 / FrameTarget.STEPS);
+        for (int i = 0; i < 40; i++) {
+            context.waitTicks(5);
+            int now = context.computeOnClient(minecraft -> shown());
+            if (now > 25) throw new AssertionError("targetfps: " + now + " mobs, 25 at most");
+        }
+        waitFor(context, "the target held with 25 at most", () -> TargetFps.step() > 0 && shown() == 25);
+        log(context, "slow, 25 at most", HERD);
+        play(context, 0, null);
+    }
+
+    private static void limited(ClientGameTestContext context, int least, int most) {
+        context.runOnClient(minecraft -> {
+            FarConfig c = FarConfig.get();
+            if (c.targetLeastMobs != least || c.targetMostMobs != most) {
+                throw new AssertionError("targetfps: from " + c.targetLeastMobs + " to " + c.targetMostMobs + " mobs, not " + least + " to " + most);
+            }
+            says("targetLeastMobs", least);
+            says("targetMostMobs", most);
+        });
+    }
+
+    static void hover(ClientGameTestContext context, String label) {
         int[] at = context.computeOnClient(minecraft -> {
             net.minecraft.client.gui.components.AbstractWidget w = row(label);
             double scale = minecraft.getWindow().getGuiScale();
