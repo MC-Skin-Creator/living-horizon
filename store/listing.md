@@ -121,7 +121,7 @@ The clips are the website's (`public/media/` there, listed in its README), from
 Markdown, pasted as it is.
 
 ```markdown
-<iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/3ChD5P7Aj0E" allowfullscreen></iframe>
+![A wild horse, found with a spyglass 345 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/wild-horses-spyglass-animated.avif)
 
 **Unlimited mob render distance.**
 
@@ -175,8 +175,6 @@ More pictures, before and after, on [livinghorizon.app](https://livinghorizon.ap
 *In single player and on any server.*
 
 ## Optimized rendering
-
-![A wild horse, found with a spyglass 345 blocks away.](https://raw.githubusercontent.com/MC-Skin-Creator/living-horizon-website/main/public/media/wild-horses-spyglass-animated.avif)
 
 - Far away, mobs, players, vehicles and birds are rendered as simplified images instead of 3D models. They cost much less, so you can see many more.
 - Distant mobs have no AI, only simple animations: you can lower your simulation distance and still see mobs far away.
