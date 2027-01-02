@@ -1137,7 +1137,10 @@ come back, add it here in the same pull request: this file is what the next sess
   entity out of view until the game's own `renderEntity` draws it, and gives it a shorter tick
   that turns the head without `yHeadRotO`. A mob the mod draws in the game's place is told seen
   (`compat/mob/mod/EntityCullingMobCompat.drawn`, from `GhostRenderer`); the `headturn` scenario checks it with
-  Entity Culling in `-Plh.mods`.
+  Entity Culling in `-Plh.mods`. A simplified mob's picture not turning with its mob, inside the
+  game's entity distance, was the same: that tick never turns the body (`yBodyRot`) either, and only
+  the mobs past the game's distance were told seen. Every real mob the mod draws goes through
+  `GhostRenderer.live`, which tells it; a new way for one to reach the mod must too.
 - **Distant mobs wrong with Entity Texture Features, Entity Model Features or Fresh Animations**
   (every far cow of a pack of random textures in one texture as an impostor; Fresh Animations'
   fish lying on their side far away; before 1.21.9, far mobs in the game's textures, or all in
