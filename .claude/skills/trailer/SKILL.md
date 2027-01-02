@@ -5,7 +5,7 @@ description: Make or change Living Horizon's trailer (or any film of the mod) - 
 
 # The trailer
 
-Everything is a script: the places, the camera's paths, the cast, the music, the words. The same
+Everything is a script: the places, the camera's paths, the cast, the cut, the words. The same
 commands give the same film, so a shot is changed by changing its lines, and a new version of the mod
 is filmed again without anyone playing. `HANDOVER.md` sets a new machine up and says what is left to film.
 
@@ -32,7 +32,7 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 
 | File | What it holds |
 |---|---|
-| `storyboard.py` | the shots on the music's grid (100 beats a minute: a beat is 36 frames, a bar 144), their words, labels and sounds, and the takes to film for them |
+| `storyboard.py` | the music's bars and the shots on its beats, their words, labels and sounds, and the takes to film for them |
 | `scenes.py` | each scene: the camera's path as a function of the second, the hour, the shader pack and its options, who is there and how they move |
 | `setup.json`, `cast.json` | the versions of everything, each file's address and fingerprint, the world's seed and the settings; where the cast stands (`trailer.py cast` writes it again after a change to the groups) |
 | `director/` | the mod that films: a clock of its own (each frame is 1/60 s of the game, however long it takes to draw), the camera, the picture sent to ffmpeg. Never shipped |
@@ -41,7 +41,8 @@ named in `build/trailer/heavy.txt`. Films and pictures are never committed.
 | `look.py` | pictures to judge by: a scene in the open game, frames of a take, a moving mob close up over time; the same moments under other settings of the shader pack (`try`), how light a picture is (`tones`) |
 | `textures.py` | the resource pack, fitted to the film's game: its overlays folded in, each picture where 26.3 looks for it |
 | `pages.py`, `Gif.java` | what the mod's pages show: a GIF, a small video and a still of each feature, and the same view without the mod and with it; the GIFs come from an encoder of its own, sharp under the 5 MB of Modrinth's gallery |
-| `score.py`, `sound.py`, `mix.py` | the music, written note by note and played by arithmetic (no sample, no tune of anyone: nothing to license), and the game's own sounds over it |
+| `mix.py`, `sound.py` | the music, bars of one of the game's own tracks, and over it the game's sounds and those of the edit |
+| `score.py` | the music of the fourth version, written note by note and played by arithmetic; of it the film uses the last touch alone (`master`) |
 | `edit.py` | the cut: waves between two takes of one path, blur of the fast moves, the haze taken off a long zoom |
 | `seams.py` | what jumps in a take from a frame to the next: land whose light changes as it passes from Voxy to the game, which the edit brings over gently, and the frame in between, half of each, which it mends from the one before; land or a mob missing for longer (`--holes`); a mob that turns at once (`--turns`) |
 | `jerks.py` | what goes forward in jerks in a take, or in the finished film (`--film`): points of the picture followed over 41 frames, the camera's movement taken off |
@@ -62,6 +63,30 @@ to the horizon. Photon and Bare Bones, set and changed for it:
 - `look.py tones` gives the light of a picture next to that of the game's trailers; `look.py try` films a moment under
   other options. Judge at full size: a picture made smaller hides the grain, one made larger makes a blur of its own.
 
+## The music and the cut
+
+"otherside" by Lena Raine, 92 beats a minute, a beat every 39.13 frames. Mojang has it on its list of tracks a video may
+use ([its page](https://www.minecraft.net/en-us/article/can-i-use-minecraft-music-)); the last picture credits it. It is
+read from the launcher's files, the heaviest copy there (newer versions of the game hold a lighter one), and never
+copied into the repository.
+
+- `BARS` names the bars heard from the light on (frame `LIGHT`, the track's bar 9, where its drums come in). None is
+  heard twice: the music jumps on a bar line, between two chords that follow each other in the track. `mix.py` joins
+  them there, lets what is cut off ring a little, and raises the quiet bars (`RAISED`).
+- Two clocks. Every shot is cut on a beat of the music (`beats`). What happens inside it is told in units of 36 frames
+  from the start of its take (`BEAT`), so a shot may move without its words, labels and sounds being written again.
+- `skips` leaves out the first frames of a take, so that what it shows falls on a beat: the eye in the village, the last
+  island of the End as the drums come back.
+- `python storyboard.py` checks that the shots follow each other, that their takes are long enough, and that the music
+  ends with the picture. Another track: its first bar must start with the file, or `song` in `mix.py` be told where it does.
+
+## The words
+
+Those of the mod's site, by its skill `player-writing` (repository `living-horizon-website`): read it before writing any.
+Every sentence says something the mod does: what it renders, how far, with what. No image ("gives life", "live on"), no
+slogan, no exclamation mark; a guess is always called one; what a limit contradicts is not promised. How far chunks are
+drawn is not this mod's: of the game's settings the film shows the simulation distance alone.
+
 ## Rules
 
 - **The computer is the user's.** The game never starts while they have one open or when memory is
@@ -74,16 +99,15 @@ to the horizon. Photon and Bare Bones, set and changed for it:
   picture is never painted over, and the "before" is the same path filmed with the mod off.
 - **Players have the game's default skins**: never the skin or the name of someone real, the mod's own
   test players included.
-- **The settings on the picture are those of the game that filmed it**: a render distance of 2 chunks and a
-  simulation distance of 5 (`RENDER`, `SIMULATION`), the lowest there are, in every take. Change them in one
-  place, and film everything again.
+- **The simulation distance on the picture is that of the game that filmed it**: 5 chunks (`SIMULATION`), the lowest
+  there is, in every take, with a render distance of 2. Another one means filming everything again.
 - **No limit is said with what it is**: a setting, which each player suits to their machine.
 - **The easter eggs stay secret.** `easterEggs` is off in every take but those whose scene asks for one by its
   number (`Eggs`), somewhere one has to look for it. The film never names one, and nothing here, in a commit or
   in a pull request says more than its number. The mod's pages show none at all: where the film hides one, they have
   a take of their own (`PLAIN_TAKES` in `storyboard.py`), and `pages.py` refuses any other.
-- **The packs stay on this computer**, those made here included, and so do the films: never committed, never sent.
-- The words follow the project's: *mobs*, *guessed mobs*, *offline players*, no promise the mod does not keep.
+- **The packs stay on this computer**, those made here included, and so do the films and the music's file: never
+  committed, never sent.
 - The last picture says it is not an official Minecraft product.
 
 ## All of it again
@@ -116,7 +140,7 @@ In `open_near`, `open_far` and `open_far_depth` nothing lives, not even the game
 1. **Find the place** on a map of the land (`run Survey`, then `land.py`), and check the lines of sight:
    a mob needs 70 pixels of height to be seen for what it is. At 1440p a block one block away is
    `720 / tan(fov / 2)` pixels, divided by its distance: an enderman 400 blocks away wants a lens of 6 degrees.
-2. **Write the scene** in `scenes.py` and the shot in `storyboard.py`; `python storyboard.py` checks the grid.
+2. **Write the scene** in `scenes.py` and the shot in `storyboard.py`; `python storyboard.py` checks the cut.
 3. **Look at it without the game**: `python animatic.py --sheet out.jpg name:0,2,4`.
 4. **Look at it in the game**, a picture or a small take (`film name --height 360`), then film it.
 5. Look at the pictures of every take before cutting: a mob in a wall, a chunk not loaded, a label over a face.

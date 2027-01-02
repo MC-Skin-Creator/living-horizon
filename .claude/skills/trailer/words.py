@@ -260,17 +260,15 @@ def counter(frame: np.ndarray, distance: float, t: float, start: float, end: flo
     text(unit, pixel, GOLD).onto(frame, x + SPACES[" "] * pixel, base, seen)
 
 
-def corner(frame: np.ndarray, lines: list[str], t: float, start: float, end: float) -> None:
+def corner(frame: np.ndarray, words: str, t: float, start: float, end: float) -> None:
     """What the game is set to, in the picture's corner, as the game's own debug screen writes it."""
     seen = shown(t, start, end, 0.4, 0.25)
     if seen <= 0.003:
         return
     pixel = dots(PRINT, frame.shape[0])
     left, top = 7 * pixel, 7 * pixel
-    for k, words in enumerate(lines):
-        y = top + 9 * k * pixel
-        box(frame, left - pixel, y - pixel, left + width(words, pixel) + pixel, y + 8 * pixel, (58, 58, 62), 0.62 * seen)
-        text(words, pixel, (232, 232, 232), False).onto(frame, left, y + 7 * pixel, seen)
+    box(frame, left - pixel, top - pixel, left + width(words, pixel) + pixel, top + 8 * pixel, (58, 58, 62), 0.62 * seen)
+    text(words, pixel, (232, 232, 232), False).onto(frame, left, top + 7 * pixel, seen)
 
 
 # --- Name tags ----------------------------------------------------------------------------------

@@ -79,16 +79,18 @@ class Reader:
         if not self.file.exists():
             return card(self.name, self.width, self.height, i).copy()
         if self.process is None:
-            seek = ["-ss", f"{max(0, i - 0.5) / FPS:.6f}"] if i else []
-            rate = f"select='not(mod(n,{self.step}))'," if self.step > 1 else ""
-            self.process = subprocess.Popen(
-                ["ffmpeg", "-v", "error", *THREADS, *seek, "-i", str(self.file), "-vf",
-                 f"{rate}scale={self.width}:{self.height}:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24",
-                 "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=self.width * self.height * 3)
-            self.at = i
+            self.open(i)
+        tries = 0
         while self.at <= i:
             data = self.process.stdout.read(self.width * self.height * 3)
             if len(data) < self.width * self.height * 3:
+                # Short of memory for a moment, it ends before its first frame.
+                if self.last is None and tries < 3:
+                    tries += 1
+                    self.close()
+                    time.sleep(3 * tries)
+                    self.open(i)
+                    continue
                 if self.last is None:
                     raise SystemExit(f"{self.name} has no frame {i}")
                 print(f"{self.name}: shorter than asked, frame {i}", flush=True)
@@ -98,6 +100,15 @@ class Reader:
                 self.last = self.eased.frame(self.at, self.last)
             self.at += self.step
         return self.last.copy()
+
+    def open(self, i: int) -> None:
+        seek = ["-ss", f"{max(0, i - 0.5) / FPS:.6f}"] if i else []
+        rate = f"select='not(mod(n,{self.step}))'," if self.step > 1 else ""
+        self.process = subprocess.Popen(
+            ["ffmpeg", "-v", "error", *THREADS, *seek, "-i", str(self.file), "-vf",
+             f"{rate}scale={self.width}:{self.height}:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24",
+             "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=self.width * self.height * 3)
+        self.at = i
 
     def close(self) -> None:
         if self.process:
@@ -356,7 +367,7 @@ class Cutter:
 
     def picture(self, take: str, f: int) -> np.ndarray:
         reader = self.reader(take)
-        i = f - story.TAKES[take].start
+        i = max(0, f - story.TAKES[take].start)
         frame = reader.frame(i)
         # From its beat on the eye goes along with whoever it found: they are the ones that stay sharp.
         if f < self.shot.extras.get("follows", 1e9) * story.BEAT:
@@ -364,7 +375,7 @@ class Cutter:
         return graded(frame, story.look(take, i))
 
     def frames(self, f: int) -> list[np.ndarray]:
-        """Frame f of the shot, once a language."""
+        """Frame f of the shot, counted from where its takes begin, once a language."""
         take, drawn = self.drawn(f)
         out = []
         for language in self.languages:
@@ -377,7 +388,7 @@ class Cutter:
     def drawn(self, f: int) -> tuple[str, np.ndarray]:
         """The picture before the words, and the take it comes from."""
         shot, extras, t = self.shot, self.shot.extras, f / FPS
-        n = max(k for k, (start, _) in enumerate(shot.takes) if start <= f)
+        n = max(k for k, (start, _) in enumerate(shot.takes) if start <= max(0, f))
         start, take = shot.takes[n]
         frame = self.picture(take, f)
         long = story.WAVES.get(take, story.WAVE)
@@ -401,7 +412,7 @@ class Cutter:
         noted = self.reader(take).notes
         i = f - story.TAKES[take].start
         if shot.name in story.SETTINGS:
-            words.corner(frame, [w[language] for w in (story.RENDER, story.SIMULATION)], t, -1, shot.frames / FPS + 9)
+            words.corner(frame, story.SIMULATION[language], t, -1, shot.frames / FPS + 9)
         if noted and i < len(noted):
             at, marks = pose(noted, i), noted[i].get("marks", {})
             for one in shot.labels:
@@ -482,7 +493,7 @@ def cut(job: tuple) -> tuple[str, float]:
     cutter = Cutter(shot, languages, height, step, bare)
     outs = [encoder(half, cutter.w, cutter.h, FPS / step, quality) for half in halves]
     try:
-        for f in range(0, shot.frames, step):
+        for f in range(shot.skips, shot.skips + shot.frames, step):
             for out, frame in zip(outs, cutter.frames(f)):
                 out.stdin.write(frame.tobytes())
     finally:
@@ -592,7 +603,7 @@ def stills(args) -> int:
         f = round(second * FPS)
         shot = next(s for s in story.SHOTS if s.first <= f < s.first + s.frames)
         cutter = Cutter(shot, args.languages, args.height, 1, args.bare, still=True)
-        frames += cutter.frames(f - shot.first)
+        frames += cutter.frames(f - shot.first + shot.skips)
         cutter.close()
     columns = min(len(frames), 3 if len(frames) > 4 else 2)
     rows = -(-len(frames) // columns)
