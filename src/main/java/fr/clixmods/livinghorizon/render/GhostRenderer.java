@@ -491,7 +491,8 @@ public final class GhostRenderer {
 
     /**
      * Whether the mod may draw this entity far away: not when its renderer failed once, nor
-     * when another mod places it itself (Valkyrien Skies, on a ship).
+     * when another mod places it itself (Valkyrien Skies, on a ship) or hides it (Ragdollified, a
+     * ragdoll in its place).
      */
     public static boolean drawable(EntityRenderDispatcher dispatcher, Entity entity) {
         return !LEFT_OUT.contains(entity.getType()) && !MobCompats.leftToGame(entity);
@@ -1237,6 +1238,7 @@ public final class GhostRenderer {
                 aside(presence, going);
                 continue;
             }
+            if (!drawable(dispatcher, entity)) continue;
             presence.drawn();
             Dissolve.back(entity.getUUID(), presence);
             MobCompats.drawn(entity);
