@@ -1,5 +1,6 @@
 part: client
 kind: added
+refs: 601
 
 en: Added *Show Dropped Items*, on by default: items on the ground stay visible farther than the game's Entity Distance shows them, 64 blocks away by default and 128 at most with *Item Render Distance*, under *Distant Mobs & Entities*. They only show as far as the server sends them: 96 blocks usually, and 48 in single player with Entity Distance at 50%. Like boats and vehicles, they become simplified images with *Simplified Entities*.
 
