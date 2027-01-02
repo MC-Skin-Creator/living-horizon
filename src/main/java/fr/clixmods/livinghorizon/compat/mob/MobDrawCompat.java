@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * the batch.
  */
 public interface MobDrawCompat extends MobCompat {
-    /** Whether the game alone may draw this entity, never the mod far away: its mod places it itself. */
+    /** Whether the game alone may draw this entity, never the mod far away: its mod places it itself, or hides it. */
     default boolean leftToGame(Entity entity) {
         return false;
     }

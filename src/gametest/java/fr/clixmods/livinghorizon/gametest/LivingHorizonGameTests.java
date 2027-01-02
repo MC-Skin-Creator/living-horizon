@@ -127,6 +127,7 @@ import fr.clixmods.livinghorizon.gametest.scenario.BirdCostScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PlayerPosturesScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.PlayerSizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RememberedMobsScenario;
+import fr.clixmods.livinghorizon.gametest.scenario.RagdollsScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RegressionScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.ResizeScenario;
 import fr.clixmods.livinghorizon.gametest.scenario.RestKeptScenario;
@@ -342,6 +343,7 @@ public final class LivingHorizonGameTests implements FabricClientGameTest {
             new OtherDimensionScenario(),
             new DeadMobsScenario(),
             new DeadPlayersScenario(),
+            new RagdollsScenario(),
             new CrewScenario());
 
     @Override

@@ -14,6 +14,7 @@ import fr.clixmods.livinghorizon.compat.mob.mod.IceAndFireMobCompat;
 import fr.clixmods.livinghorizon.compat.mob.mod.LycanitesMobCompat;
 import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveMobCompat;
 import fr.clixmods.livinghorizon.compat.mob.mod.MinecraftComesAliveLook;
+import fr.clixmods.livinghorizon.compat.mob.mod.RagdollifiedMobCompat;
 import fr.clixmods.livinghorizon.compat.mob.mod.UselessReptileMobCompat;
 import fr.clixmods.livinghorizon.compat.mob.mod.ValkyrienSkiesMobCompat;
 import fr.clixmods.livinghorizon.platform.Platform;
@@ -48,6 +49,7 @@ public final class MobCompats {
             new Entry("Ice and Fire", () -> Platform.isModLoaded("iceandfire"), IceAndFireMobCompat::new),
             new Entry("Entity Culling", () -> Platform.isModLoaded("entityculling"), EntityCullingMobCompat::new),
             new Entry("Valkyrien Skies", () -> Platform.isModLoaded("valkyrienskies"), ValkyrienSkiesMobCompat::new),
+            new Entry("Ragdollified", () -> Platform.isModLoaded("ragdollified"), RagdollifiedMobCompat::new),
             new Entry("GeckoLib", () -> Platform.isModLoaded("geckolib"), GeckoLibMobCompat::new),
             new Entry("Lycanites Mobs", () -> Platform.isModLoaded("lycanitesmobs"), LycanitesMobCompat::new),
             new Entry("FAUNA Engine", () -> Platform.isModLoaded("faunaengine"), FaunaEngineMobCompat::new),
@@ -103,7 +105,10 @@ public final class MobCompats {
         for (MobCopyCompat compat : registry().of(MobCompatRegistry.COPY, copy.getClass())) compat.animate(copy, moving);
     }
 
-    /** Whether another mod draws this entity itself, never the mod far away: Valkyrien Skies' ships carry it. */
+    /**
+     * Whether another mod draws this entity itself, or hides it, never the mod far away: Valkyrien Skies'
+     * ships carry it, Ragdollified laid its ragdoll in its place.
+     */
     public static boolean leftToGame(Entity entity) {
         for (MobDrawCompat compat : registry().of(MobCompatRegistry.DRAW, entity.getClass())) {
             if (compat.leftToGame(entity)) return true;
